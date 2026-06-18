@@ -1743,7 +1743,10 @@ WrapLBS(py::module& slv)
     use_gpus : bool, default=False
         A flag specifying whether GPU acceleration is used for the sweep. Both
         ``AAH`` and ``CBC`` sweep types support GPU acceleration. Time-dependent
-        mode on GPUs requires ``sweep_type="AAH"``.
+        mode on GPUs requires ``sweep_type="AAH"``. With ``sweep_type="AAH"`` and
+        ``fused_aao_sweep=False``, each rank launches angle sets on a pool of host
+        threads. ``OPENSN_NUM_THREADS``, if set, caps its size. Otherwise the pool
+        has one thread per angle set.
 
     Notes
     -----
