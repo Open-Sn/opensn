@@ -1276,6 +1276,28 @@
   },
   {
     "file": "transport_3d_4_cycles_1_gpu.py",
+    "outfileprefix": "transport_3d_4_cycles_1_gpu_threads1",
+    "comment": "3D LinearBSolver Test Extruded-Unstructured Mesh with cycles - PWLD (all-at-once GPU thread pool capped at 1 thread per rank)",
+    "requires_gpu": "True",
+    "num_procs": 4,
+    "env": {"OPENSN_NUM_THREADS": 1},
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Max-value1=",
+        "goldvalue": 5.55349e-01,
+        "abs_tol": 0.0001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Max-value2=",
+        "goldvalue": 4.08422e-10,
+        "abs_tol": 0.0001
+      }
+    ]
+  },
+  {
+    "file": "transport_3d_4_cycles_1_gpu.py",
     "outfileprefix": "transport_3d_4_cycles_1_fused_gpu",
     "comment": "3D LinearBSolver Test Extruded-Unstructured Mesh with cycles - PWLD (fused AAO GPU scheduler)",
     "requires_gpu": "True",
@@ -2761,6 +2783,31 @@
     "outfileprefix": "transport_fixed_source_verification_gpu",
     "num_procs": 2,
     "requires_gpu": true,
+    "args": [
+      "use_gpus=True"
+    ],
+    "checks": [
+      {"type": "KeyValuePair", "key": "FSV_SLAB_IN_ERR", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "FSV_SLAB_ABS_ERR", "goldvalue": 0, "abs_tol": 5e-06},
+      {"type": "KeyValuePair", "key": "FSV_SLAB_OUT_ERR", "goldvalue": 0, "abs_tol": 5e-05},
+      {"type": "KeyValuePair", "key": "FSV_SLAB_ABS_ORDER", "goldvalue": 2.95, "abs_tol": 0.25},
+      {"type": "KeyValuePair", "key": "FSV_SLAB_OUT_ORDER", "goldvalue": 2.95, "abs_tol": 0.25},
+      {"type": "KeyValuePair", "key": "FSV_ARBITRARY_DIFF", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "FSV_INF_MAX_ERR_1D", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "FSV_INF_MAX_ERR_2D", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "FSV_INF_MAX_ERR_3D", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "FSV_INF_MAX_ERR_2D_AGS", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "FSV_POINT_PROD_ERR", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "FSV_POINT_BALANCE", "goldvalue": 0, "abs_tol": 1e-08}
+    ]
+  },
+  {
+    "file": "transport_fixed_source_verification.py",
+    "comment": "Fixed-source verification: isotropic slab inflow/absorption/outflow vs discrete-ordinates exponentials with PWLD order, 1D/2D/3D two-group infinite medium, arbitrary vs isotropic boundary, and point-source balance (GPU AAH sweeps, all-at-once thread pool capped at 2 threads per rank)",
+    "outfileprefix": "transport_fixed_source_verification_gpu_threads2",
+    "num_procs": 2,
+    "requires_gpu": true,
+    "env": {"OPENSN_NUM_THREADS": 2},
     "args": [
       "use_gpus=True"
     ],
