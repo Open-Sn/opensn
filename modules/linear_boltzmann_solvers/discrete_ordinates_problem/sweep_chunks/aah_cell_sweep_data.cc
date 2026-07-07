@@ -29,7 +29,7 @@ AAHCellSweepData::AAHCellSweepData(const Mesh& grid,
   for (std::size_t c = 0; c < num_cells; ++c)
   {
     const auto& cell = grid.GetLocalCell(c);
-    const auto& mapping = discretization.GetCellMapping(cell);
+    const auto& mapping = discretization.GetLocalCellMapping(c);
     const std::size_t n = mapping.GetNumNodes();
     num_faces += cell.faces.size();
     num_vectors += n * n;
@@ -50,7 +50,7 @@ AAHCellSweepData::AAHCellSweepData(const Mesh& grid,
   for (std::size_t c = 0; c < num_cells; ++c)
   {
     const auto& cell = grid.GetLocalCell(c);
-    const auto& mapping = discretization.GetCellMapping(cell);
+    const auto& mapping = discretization.GetLocalCellMapping(c);
     const auto& matrices = unit_cell_matrices[c];
     const auto& transport_view = cell_transport_views[c];
     const std::size_t n = mapping.GetNumNodes();
