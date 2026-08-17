@@ -273,10 +273,58 @@
     ]
   },
   {
+    "file": "transport_3d_5_cycles_2.py",
+    "outfileprefix": "transport_3d_5_cycles_2_cbc",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "comment": "3D LinearBSolver Test STAR-CCM+ mesh - PWLD (CBC)",
+    "num_procs": 4,
+    "weight_class": "intermediate",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Max-value1=",
+        "goldvalue": 6.55387,
+        "abs_tol": 0.0001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Max-value2=",
+        "goldvalue": 1.0294,
+        "abs_tol": 0.0001
+      }
+    ]
+  },
+  {
     "file": "transport_3d_5_cycles_2_restart.py",
     "comment": "3D LinearBSolver Test STAR-CCM+ mesh restart - PWLD",
     "num_procs": 4,
     "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Max-value1=",
+        "goldvalue": 6.55387,
+        "abs_tol": 0.0001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Max-value2=",
+        "goldvalue": 1.0294,
+        "abs_tol": 0.0001
+      }
+    ]
+  },
+  {
+    "file": "transport_3d_5_cycles_2_restart.py",
+    "outfileprefix": "transport_3d_5_cycles_2_restart_cbc",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "comment": "3D LinearBSolver Test STAR-CCM+ mesh restart - PWLD (CBC)",
+    "num_procs": 4,
+    "weight_class": "intermediate",
     "checks": [
       {
         "type": "KeyValuePair",
@@ -313,10 +361,58 @@
     ]
   },
   {
+    "file": "transport_3d_5_cycles_2_crichardson.py",
+    "outfileprefix": "transport_3d_5_cycles_2_crichardson_cbc",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "comment": "3D LinearBSolver Test STAR-CCM+ mesh with Classic Richardson - PWLD (CBC)",
+    "num_procs": 4,
+    "weight_class": "intermediate",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Max-value1=",
+        "goldvalue": 6.55387,
+        "abs_tol": 0.0001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Max-value2=",
+        "goldvalue": 1.0294,
+        "abs_tol": 0.0001
+      }
+    ]
+  },
+  {
     "file": "transport_3d_5_cycles_2_bicgstab.py",
     "comment": "3D LinearBSolver Test STAR-CCM+ mesh with BiCGStab - PWLD",
     "num_procs": 4,
     "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Max-value1=",
+        "goldvalue": 6.55387,
+        "abs_tol": 0.0001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Max-value2=",
+        "goldvalue": 1.0294,
+        "abs_tol": 0.0001
+      }
+    ]
+  },
+  {
+    "file": "transport_3d_5_cycles_2_bicgstab.py",
+    "outfileprefix": "transport_3d_5_cycles_2_bicgstab_cbc",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "comment": "3D LinearBSolver Test STAR-CCM+ mesh with BiCGStab - PWLD (CBC)",
+    "num_procs": 4,
+    "weight_class": "intermediate",
     "checks": [
       {
         "type": "KeyValuePair",
@@ -501,7 +597,7 @@
   },
   {
     "file": "aah_send_window.py",
-    "comment": "AAH sweep limited to 1 posted send per rank (max_mpi_outstanding_sends), with split messages and delayed successors from partition cycles, agrees bitwise with the unlimited run and conserves particles. CBC rejects the option.",
+    "comment": "The AAH sweep uses one posted send per rank (max_mpi_outstanding_sends), split messages, and delayed successors from partition cycles. It agrees bitwise with the unlimited run and conserves particles. GPU sweeps reject this option.",
     "outfileprefix": "aah_send_window_steady",
     "num_procs": 4,
     "args": [
@@ -511,7 +607,7 @@
       {"type": "KeyValuePair", "key": "SEND_WINDOW_PHI_MATCH=", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "SEND_WINDOW_LEAKAGE_MATCH=", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "SEND_WINDOW_RELATIVE_BALANCE=", "goldvalue": 0, "abs_tol": 1e-10},
-      {"type": "KeyValuePair", "key": "SEND_WINDOW_CBC_REJECTED=", "goldvalue": 1, "abs_tol": 0}
+      {"type": "KeyValuePair", "key": "SEND_WINDOW_GPU_REJECTED=", "goldvalue": 1, "abs_tol": 0}
     ]
   },
   {
@@ -1093,6 +1189,29 @@
   {
     "file": "transport_3d_4_cycles_1.py",
     "comment": "3D LinearBSolver Test Extruded-Unstructured Mesh - PWLD",
+    "num_procs": 4,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Max-value1=",
+        "goldvalue": 0.555349,
+        "abs_tol": 0.0001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Max-value2=",
+        "goldvalue": 0.000374343,
+        "abs_tol": 0.0001
+      }
+    ]
+  },
+  {
+    "file": "transport_3d_4_cycles_1.py",
+    "outfileprefix": "transport_3d_4_cycles_1_cbc",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "comment": "3D LinearBSolver Test Extruded-Unstructured Mesh - PWLD (CBC)",
     "num_procs": 4,
     "checks": [
       {
@@ -3336,6 +3455,279 @@
         "key": "PHI_1_AVG=",
         "goldvalue": 7.5,
         "abs_tol": 7.5e-10
+      }
+    ]
+  },
+  {
+    "file": "cbc_local_cycle_rejected.py",
+    "comment": "With allow_cycles=False, CBC collectively rejects a cell cycle local to rank 0.",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_LOCAL_CYCLE_REJECTED_RANK_0=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_LOCAL_CYCLE_REJECTED_RANK_1=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "richardson_lagged_psi_convergence.py",
+    "comment": "The test checks CBC Classic Richardson convergence with near-zero lagged flux on a tetrahedral cube. It checks particle balance and agreement with GMRES.",
+    "outfileprefix": "richardson_lagged_psi_convergence_cbc",
+    "num_procs": 4,
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RICHARDSON_CONVERGED=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PHI_MAX_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RICHARDSON_REL_BALANCE=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "GMRES_REL_BALANCE=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transport_dsa_reflecting_residual.py",
+    "comment": "The test compares the CBC WGDSA residual for local and inter-partition cycles with the analytic infinite-medium solution.",
+    "outfileprefix": "transport_dsa_reflecting_residual_cycles_cbc",
+    "num_procs": 2,
+    "args": [
+      "case_set=\"cycles\"",
+      "sweep_type=\"CBC\""
+    ],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "DSA_REFLECTING_RESIDUAL_MAX_REL_ERR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 5e-05
+      }
+    ]
+  },
+  {
+    "file": "cbc_distributed_cycle_rejected.py",
+    "comment": "With allow_cycles=False, CBC collectively rejects a cell cycle that crosses the two ranks. Each local cell graph is acyclic.",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_GLOBAL_CYCLE_REJECTED_RANK_0=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_GLOBAL_CYCLE_REJECTED_RANK_1=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "cbc_acyclic_modes.py",
+    "comment": "AAH, CBC with allow_cycles=False and CBC with allow_cycles=True agree in scalar flux and balance on a hex and a tet mesh. Both meshes have acyclic cell graphs and cyclic rank graphs. The limits are 10 and 5 times the sum of the solver tolerance 1e-11 and the final lagged angular flux change (at most 1e-11).",
+    "num_procs": 4,
+    "weight_class": "short",
+    "args": [
+      "-v 1"
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_ACYCLIC_HEX_MAX_CLOSURE=",
+        "goldvalue": 0.0,
+        "abs_tol": 2e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_ACYCLIC_HEX_MAX_DIFFERENCE=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_ACYCLIC_TET_MAX_CLOSURE=",
+        "goldvalue": 0.0,
+        "abs_tol": 2e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_ACYCLIC_TET_MAX_DIFFERENCE=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "StrCompare",
+        "key": "CBC acyclic modes agree"
+      }
+    ]
+  },
+  {
+    "file": "cbc_no_lag_equilibrium.py",
+    "outfileprefix": "cbc_no_lag_equilibrium",
+    "args": ["-v 1"],
+    "num_procs": 4,
+    "checks": [
+      {"type": "IntCompareCheck", "key": "WGS groups [0-47] unknowns", "wordnum": 13, "gold": 0},
+      {"type": "IntCompareCheck", "key": "WGS groups [48-48] unknowns", "wordnum": 13, "gold": 0},
+      {
+        "type": "KeyValuePair",
+        "key": "CBC global cell cycle check, nontrivial rank SCC=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_EQUILIBRIUM_ERROR=",
+        "goldvalue": 0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_EQUILIBRIUM_BALANCE=",
+        "goldvalue": 0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "cbc_no_lag_equilibrium.py",
+    "outfileprefix": "cbc_fragment_equilibrium",
+    "args": [
+      "allow_cycles=True",
+      "max_mpi_outstanding_sends=1"
+    ],
+    "num_procs": 4,
+    "checks": [
+      {"type": "IntCompareCheck", "key": "WGS groups [0-47] unknowns", "wordnum": 13, "gold": 0},
+      {"type": "IntCompareCheck", "key": "WGS groups [48-48] unknowns", "wordnum": 13, "gold": 0},
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_EQUILIBRIUM_ERROR=",
+        "goldvalue": 0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_EQUILIBRIUM_BALANCE=",
+        "goldvalue": 0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "cbc_host_cycle_exact.py",
+    "outfileprefix": "cbc_host_cycle_exact_1",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_EXACT_ERROR_0",
+        "goldvalue": 0,
+        "abs_tol": 5e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_EXACT_ERROR_1",
+        "goldvalue": 0,
+        "abs_tol": 5e-09
+      }
+    ]
+  },
+  {
+    "file": "cbc_host_cycle_exact.py",
+    "outfileprefix": "cbc_host_cycle_exact_2",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_EXACT_ERROR_0",
+        "goldvalue": 0,
+        "abs_tol": 5e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_EXACT_ERROR_1",
+        "goldvalue": 0,
+        "abs_tol": 5e-09
+      }
+    ]
+  },
+  {
+    "file": "cbc_host_cycle_exact.py",
+    "outfileprefix": "cbc_host_cycle_exact_4",
+    "num_procs": 4,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_EXACT_ERROR_0",
+        "goldvalue": 0,
+        "abs_tol": 5e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_EXACT_ERROR_1",
+        "goldvalue": 0,
+        "abs_tol": 5e-09
+      }
+    ]
+  },
+  {
+    "file": "cbc_host_cycle_exact.py",
+    "outfileprefix": "cbc_host_cycle_rebuild",
+    "num_procs": 4,
+    "args": [
+      "multi=True"
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_EXACT_ERROR_1",
+        "goldvalue": 0,
+        "abs_tol": 5e-09
+      }
+    ]
+  },
+  {
+    "file": "cbc_host_cycle_exact.py",
+    "outfileprefix": "cbc_host_cycle_near_zero",
+    "num_procs": 2,
+    "args": [
+      "near_zero=True"
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_EXACT_ERROR_1",
+        "goldvalue": 0,
+        "abs_tol": 5e-09
       }
     ]
   }
