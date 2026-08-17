@@ -4,6 +4,7 @@
 """
 3D PWLD unstructure mesh Transport test with vacuum boundary conditions
 Test: Max-value1=6.55387e+00 Max-value2=1.02940e+00
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -81,7 +82,8 @@ if __name__ == "__main__":
             # "write_delayed_psi_to_restart": True,
             # "write_restart_path": "transport_3d_5_cycles_2_restart/transport_3d_5_cycles_2",
             "read_restart_path": "transport_3d_5_cycles_2_restart/transport_3d_5_cycles_2",
-        }
+        },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
     ss_solver = SteadyStateSourceSolver(problem=phys)
     ss_solver.Initialize()
