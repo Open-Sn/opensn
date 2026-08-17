@@ -14,13 +14,17 @@
 #include "framework/runtime.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep_parallel_for.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep_setup_error.h"
 #include "framework/utils/error.h"
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <set>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -117,72 +121,8 @@ SweepOrderingOmega(const AngularQuadrature& quadrature,
 namespace
 {
 
-// Pass any exception message to `on_failure` from within its catch block. The fallback message is
-// a fixed literal. This function does not allocate memory, thus every rank reaches the collective
-// operation that follows.
-template <typename Function, typename OnFailure>
-void
-RunSweepSetupStep(const Function& function, const OnFailure& on_failure)
-{
-  constexpr std::string_view unknown_error = "Unknown exception during sweep setup.";
-  try
-  {
-    function();
-  }
-  catch (const std::exception& error)
-  {
-    const std::string_view message = error.what();
-    on_failure(message.empty() ? unknown_error : message);
-  }
-  catch (...)
-  {
-    on_failure(unknown_error);
-  }
-}
-
-// Propagate failures collectively from work that does not call MPI.
-template <typename Function>
-void
-RunSweepSetupCollectively(const Function& function, const std::string& sweep_type)
-{
-  bool local_failed = false;
-  std::array<char, 2048> error_buffer{};
-  RunSweepSetupStep(function,
-                    [&](std::string_view message)
-                    {
-                      local_failed = true;
-                      std::copy_n(message.begin(),
-                                  std::min(message.size(), error_buffer.size() - 1),
-                                  error_buffer.begin());
-                    });
-
-  const int comm_size = opensn::mpi_comm.size();
-  const int local_failure_rank = local_failed ? opensn::mpi_comm.rank() : comm_size;
-  int failure_rank = comm_size;
-  opensn::mpi_comm.all_reduce(local_failure_rank, failure_rank, mpi::op::min<int>());
-  if (failure_rank == comm_size)
-    return;
-
-  opensn::mpi_comm.broadcast(
-    error_buffer.data(), static_cast<int>(error_buffer.size()), failure_rank);
-  throw std::logic_error(sweep_type + " sweep setup failed on rank " +
-                         std::to_string(failure_rank) + ": " + error_buffer.data());
-}
-
-// Abort if work containing collectives fails because peers may already be blocked.
-template <typename Function>
-void
-RunSweepCollectiveSequence(const Function& function, const std::string& sweep_type)
-{
-  RunSweepSetupStep(function,
-                    [&](std::string_view message)
-                    {
-                      log.LogAllError()
-                        << sweep_type << " setup failed during MPI exchange: " << message;
-                      opensn::mpi_comm.abort(1);
-                      throw;
-                    });
-}
+using detail::RunSweepCollectiveSequence;
+using detail::RunSweepSetupCollectively;
 
 void
 AppendNonEmptyGrouping(UniqueSOGroupings& unique_so_groupings, DirIDs dir_ids)
@@ -450,6 +390,7 @@ BuildSPDSForSweepOrderings(
 }
 
 std::vector<std::shared_ptr<AAH_SPDS>> GetAAHSPDSList(const SweepRuntime& runtime);
+std::vector<std::shared_ptr<CBC_SPDS>> GetCBCSPDSList(const SweepRuntime& runtime);
 
 void
 BuildAAHSPDS(
@@ -488,18 +429,36 @@ BuildCBCSPDS(
   const std::shared_ptr<Mesh>& grid,
   const SPDSFaceNeighborInfoVec& face_neighbor_info,
   const std::map<std::shared_ptr<AngularQuadrature>, bool>& allow_cycles_map,
-  const std::map<std::shared_ptr<AngularQuadrature>, AngleAggregationType>& aggregation_map)
+  const std::map<std::shared_ptr<AngularQuadrature>, AngleAggregationType>& aggregation_map,
+  bool use_gpus)
 {
-  BuildSPDSForSweepOrderings(runtime,
-                             aggregation_map,
-                             [&grid, &face_neighbor_info, &allow_cycles_map](
-                               const std::shared_ptr<AngularQuadrature>& quadrature,
-                               size_t,
-                               const Vector3& omega) -> std::shared_ptr<SPDS>
-                             {
-                               return std::make_shared<CBC_SPDS>(
-                                 omega, grid, face_neighbor_info, allow_cycles_map.at(quadrature));
-                             });
+  // Number the SPDS objects across all quadratures in the same order on each rank.
+  // The numbers set the order of CBC collectives.
+  std::map<std::shared_ptr<AngularQuadrature>, size_t> ordinal_offsets;
+  size_t num_sweep_orderings = 0;
+  for (const auto& quadrature : runtime.quadrature_order)
+  {
+    ordinal_offsets[quadrature] = num_sweep_orderings;
+    num_sweep_orderings += runtime.quadrature_unq_so_grouping_map.at(quadrature).first.size();
+  }
+  OpenSnLogicalErrorIf(num_sweep_orderings > static_cast<size_t>(std::numeric_limits<int>::max()),
+                       "The CBC sweep ordering count exceeds the SPDS ordinal range.");
+
+  BuildSPDSForSweepOrderings(
+    runtime,
+    aggregation_map,
+    [&grid, &face_neighbor_info, &allow_cycles_map, &ordinal_offsets, use_gpus](
+      const std::shared_ptr<AngularQuadrature>& quadrature,
+      size_t sweep_ordering_id,
+      const Vector3& omega) -> std::shared_ptr<SPDS>
+    {
+      return std::make_shared<CBC_SPDS>(
+        static_cast<int>(ordinal_offsets.at(quadrature) + sweep_ordering_id),
+        omega,
+        grid,
+        face_neighbor_info,
+        allow_cycles_map.at(quadrature) and not use_gpus);
+    });
 }
 
 std::vector<std::shared_ptr<AAH_SPDS>>
@@ -514,6 +473,19 @@ GetAAHSPDSList(const SweepRuntime& runtime)
   }
 
   return aah_spds_list;
+}
+
+std::vector<std::shared_ptr<CBC_SPDS>>
+GetCBCSPDSList(const SweepRuntime& runtime)
+{
+  std::vector<std::shared_ptr<CBC_SPDS>> cbc_spds_list;
+  for (const auto& [quadrature, spds_list] : runtime.quadrature_spds_map)
+    for (const auto& spds : spds_list)
+      cbc_spds_list.push_back(std::static_pointer_cast<CBC_SPDS>(spds));
+
+  std::ranges::sort(cbc_spds_list, {}, &CBC_SPDS::GetId);
+
+  return cbc_spds_list;
 }
 
 int
@@ -792,7 +764,7 @@ BuildAAHGlobalSweepGraph(SweepRuntime& runtime)
   {
     const size_t batch_end = std::min(batch_begin + batch_size, spds_list.size());
     RunSweepCollectiveSequence(
-      [&] { GatherAAHGlobalEdgeWeights(spds_list, batch_begin, batch_end); }, "AAH");
+      [&] { GatherAAHGlobalEdgeWeights(spds_list, batch_begin, batch_end); }, "AAH setup");
 
     std::vector<std::optional<AAH_SPDS::GlobalSweepMetadata>> metadata;
     RunSweepSetupCollectively(
@@ -807,8 +779,48 @@ BuildAAHGlobalSweepGraph(SweepRuntime& runtime)
 
     RunSweepCollectiveSequence(
       [&] { DistributeAAHGlobalSweepMetadata(spds_list, batch_begin, batch_end, metadata); },
-      "AAH");
+      "AAH setup");
   }
+}
+
+void
+CheckCBCNoLagCellGraphs(const SweepRuntime& runtime, bool use_gpus)
+{
+  std::vector<std::shared_ptr<CBC_SPDS>> spds_list;
+  RunSweepSetupCollectively([&] { spds_list = GetCBCSPDSList(runtime); }, "CBC");
+  // Check participation over the full list before selecting orderings that prohibit cycle cuts.
+  for (const auto& spds : spds_list)
+    if (not spds->AllowCycles())
+    {
+      const auto witness = spds->CheckGlobalCellCycles();
+      RunSweepSetupCollectively(
+        [&]
+        {
+          if (not witness.empty())
+            throw std::logic_error(
+              "CBC ordering " + std::to_string(spds->GetId()) + ": " + witness +
+              (use_gpus ? ". GPU CBC cannot break cycles." : ". Set allow_cycles=True."));
+        },
+        "CBC");
+    }
+}
+
+void
+BuildCBCGlobalSweepGraph(const SweepRuntime& runtime, const SPDSFaceNeighborInfoVec& neighbors)
+{
+  std::vector<std::shared_ptr<CBC_SPDS>> orderings;
+  std::vector<int> owners;
+  RunSweepSetupCollectively(
+    [&]
+    {
+      orderings = GetCBCSPDSList(runtime);
+      std::erase_if(orderings, [](const auto& spds) { return not spds->AllowCycles(); });
+      owners.reserve(orderings.size());
+      for (std::size_t i = 0; i < orderings.size(); ++i)
+        owners.push_back(GetSweepGraphOwner(i, orderings.size()));
+    },
+    "CBC");
+  CBC_SPDS::BreakCycles(orderings, neighbors, owners);
 }
 
 void
@@ -858,30 +870,91 @@ BuildCBCCPUFludsCommonData(SweepRuntime& runtime,
   struct WorkItem
   {
     std::shared_ptr<AngularQuadrature> quadrature;
-    std::shared_ptr<SPDS> spds;
+    std::shared_ptr<CBC_SPDS> spds;
   };
   std::vector<WorkItem> work;
-  for (const auto& quadrature : runtime.quadrature_order)
-  {
-    const auto& spds_list = runtime.quadrature_spds_map.at(quadrature);
-    for (const auto& spds : spds_list)
-      work.push_back({quadrature, spds});
-  }
-  if (work.empty())
-    return;
+  std::vector<std::unique_ptr<CBC_FLUDSCommonData>> result;
+  RunSweepSetupCollectively(
+    [&]
+    {
+      for (const auto& quadrature : runtime.quadrature_order)
+      {
+        const auto& spds_list = runtime.quadrature_spds_map.at(quadrature);
+        runtime.quadrature_fluds_commondata_map[quadrature].reserve(spds_list.size());
+        for (const auto& spds : spds_list)
+          work.push_back({quadrature, std::static_pointer_cast<CBC_SPDS>(spds)});
+      }
+      if (work.empty())
+        return;
 
-  const size_t nthreads = std::min<size_t>(std::max(1U, opensn_num_threads), work.size());
-  log.Log() << "FLUDS construction: " << work.size() << " angles (" << nthreads << " threads(s))";
-  std::vector<std::unique_ptr<CBC_FLUDSCommonData>> result(work.size());
-  ParallelFor(work.size(),
-              nthreads,
-              [&](size_t i)
-              { result[i] = CBC_FLUDSCommonData::MakeAlpha(*work[i].spds, grid_nodal_mappings); });
+      std::ranges::sort(work, {}, [](const WorkItem& item) { return item.spds->GetId(); });
+      const auto nthreads = std::min<size_t>(std::max(1U, opensn_num_threads), work.size());
+      log.Log() << "FLUDS construction: " << work.size() << " angles (" << nthreads
+                << " thread(s))";
+      result.resize(work.size());
+      ParallelFor(
+        work.size(),
+        nthreads,
+        [&](size_t i)
+        { result[i] = CBC_FLUDSCommonData::MakeAlpha(*work[i].spds, grid_nodal_mappings); });
+    },
+    "CBC");
   for (auto& fluds : result)
     fluds->FinalizeBeta();
   for (size_t i = 0; i < work.size(); ++i)
-    runtime.quadrature_fluds_commondata_map[work[i].quadrature].push_back(std::move(result[i]));
+    runtime.quadrature_fluds_commondata_map.at(work[i].quadrature).push_back(std::move(result[i]));
   log.Log() << "FLUDS construction done";
+}
+
+std::vector<std::uint64_t>
+BuildCBCOrderingDescriptor(const SweepRuntime& runtime,
+                           const std::vector<LBSGroupset>& groupsets,
+                           const std::map<std::shared_ptr<AngularQuadrature>, bool>& allow_cycles,
+                           bool use_gpus)
+{
+  std::vector<std::uint64_t> descriptor;
+  descriptor.push_back(groupsets.size());
+  for (const auto& groupset : groupsets)
+  {
+    const auto quadrature = std::ranges::find(runtime.quadrature_order, groupset.quadrature);
+    descriptor.push_back(groupset.first_group);
+    descriptor.push_back(groupset.last_group);
+    descriptor.push_back(std::distance(runtime.quadrature_order.begin(), quadrature));
+  }
+  const auto orderings = GetCBCSPDSList(runtime);
+  descriptor.push_back(orderings.size());
+  for (std::size_t i = 0; i < orderings.size(); ++i)
+  {
+    OpenSnLogicalErrorIf(orderings[i]->GetId() < 0 or std::cmp_not_equal(orderings[i]->GetId(), i),
+                         "CBC SPDS ordinals must form a contiguous sequence.");
+    descriptor.push_back(static_cast<std::uint64_t>(orderings[i]->GetId()));
+    descriptor.push_back(orderings[i]->AllowCycles());
+    const auto& omega = orderings[i]->GetOmega();
+    descriptor.push_back(std::bit_cast<std::uint64_t>(omega.x));
+    descriptor.push_back(std::bit_cast<std::uint64_t>(omega.y));
+    descriptor.push_back(std::bit_cast<std::uint64_t>(omega.z));
+  }
+  descriptor.push_back(runtime.quadrature_order.size());
+  for (const auto& quadrature : runtime.quadrature_order)
+  {
+    descriptor.push_back(allow_cycles.at(quadrature));
+    descriptor.push_back(use_gpus);
+    const auto& groupings = runtime.quadrature_unq_so_grouping_map.at(quadrature).first;
+    descriptor.push_back(groupings.size());
+    for (const auto& grouping : groupings)
+    {
+      descriptor.push_back(grouping.size());
+      for (const auto direction : grouping)
+      {
+        descriptor.push_back(direction);
+        const auto& omega = quadrature->GetOmega(direction);
+        descriptor.push_back(std::bit_cast<std::uint64_t>(omega.x));
+        descriptor.push_back(std::bit_cast<std::uint64_t>(omega.y));
+        descriptor.push_back(std::bit_cast<std::uint64_t>(omega.z));
+      }
+    }
+  }
+  return descriptor;
 }
 
 } // namespace
@@ -900,14 +973,22 @@ BuildSweepRuntime(const std::string& problem_name,
   std::map<std::shared_ptr<AngularQuadrature>, AngleAggregationType> quadrature_aggregation_map;
 
   const auto geometry_type = grid->GetGeometryType();
-  BuildSweepOrderingGroups(runtime,
-                           problem_name,
-                           groupsets,
-                           grid,
-                           geometry_type,
-                           quadrature_allow_cycles_map,
-                           quadrature_aggregation_map);
-  const auto face_neighbor_info = BuildSPDSFaceNeighborInfo(*grid);
+  SPDSFaceNeighborInfoVec face_neighbor_info;
+  const auto build_ordering_groups_and_neighbors = [&]
+  {
+    BuildSweepOrderingGroups(runtime,
+                             problem_name,
+                             groupsets,
+                             grid,
+                             geometry_type,
+                             quadrature_allow_cycles_map,
+                             quadrature_aggregation_map);
+    face_neighbor_info = BuildSPDSFaceNeighborInfo(*grid);
+  };
+  if (sweep_type == "CBC")
+    RunSweepSetupCollectively(build_ordering_groups_and_neighbors, "CBC");
+  else
+    build_ordering_groups_and_neighbors();
 
   if (sweep_type == "AAH")
   {
@@ -925,8 +1006,31 @@ BuildSweepRuntime(const std::string& problem_name,
     BuildAAHGlobalSweepGraph(runtime);
   }
   else if (sweep_type == "CBC")
-    BuildCBCSPDS(
-      runtime, grid, face_neighbor_info, quadrature_allow_cycles_map, quadrature_aggregation_map);
+  {
+    RunSweepSetupCollectively(
+      [&]
+      {
+        BuildCBCSPDS(runtime,
+                     grid,
+                     face_neighbor_info,
+                     quadrature_allow_cycles_map,
+                     quadrature_aggregation_map,
+                     use_gpus);
+      },
+      "CBC");
+    std::vector<std::uint64_t> descriptor;
+    RunSweepSetupCollectively(
+      [&]
+      {
+        descriptor =
+          BuildCBCOrderingDescriptor(runtime, groupsets, quadrature_allow_cycles_map, use_gpus);
+      },
+      "CBC");
+    CBC_SPDS::CheckOrderingAgreement(descriptor);
+    CheckCBCNoLagCellGraphs(runtime, use_gpus);
+    if (not use_gpus)
+      BuildCBCGlobalSweepGraph(runtime, face_neighbor_info);
+  }
   else
     OpenSnInvalidArgument("Unsupported sweep type \"" + sweep_type + "\"");
 

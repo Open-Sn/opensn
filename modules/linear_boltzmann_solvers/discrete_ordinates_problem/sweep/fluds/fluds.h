@@ -77,6 +77,15 @@ public:
   using DelayedFluxCorrection =
     std::function<double(std::uint32_t, unsigned int, unsigned int, unsigned int)>;
 
+  /**
+   * Identify the order of lagged angular flux in local and nonlocal banks for restart fingerprints.
+   * Zero denotes the base AAH layout and contributes nothing to the fingerprint.
+   * Override this method for a different order. Change the identifier when the order changes.
+   *
+   * \return Identifier for the order of values in the delayed banks.
+   */
+  virtual std::uint64_t GetDelayedPsiLayoutIdentifier() const { return 0; }
+
   /// Whether this FLUDS stores delayed (lagged) angular fluxes, within or between locations.
   bool HasDelayedAngularFlux() const
   {
