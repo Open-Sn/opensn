@@ -4,6 +4,7 @@
 """
 transport_2d_cyl_2_multigroup.py: 2-group fixed-source with leakage
 Expected: Max-valueG1=1.0, Max-valueG2=0.25.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -66,6 +67,7 @@ if __name__ == "__main__":
     # Create and configure the curvilinear solver for cylindrical geometry
     phys = DiscreteOrdinatesCurvilinearProblem(
         mesh=grid,
+        sweep_type=globals().get("sweep_type", "AAH"),
         num_groups=ngrp,
         groupsets=[
             {

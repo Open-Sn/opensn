@@ -8,6 +8,7 @@ Cylinder with r=0.2 m and h=0.1 m, axisymmetric (rmin reflecting), vacuum
 boundaries at rmax/zmin/zmax.
 K_EIGEN = 0.0900968 from 3D disk keigen vacuum transport solution
 (transport_3d_disk_keigen_vacuum_bcs.py).
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -50,6 +51,7 @@ if __name__ == "__main__":
 
     phys = DiscreteOrdinatesCurvilinearProblem(
         mesh=grid,
+        sweep_type=globals().get("sweep_type", "AAH"),
         num_groups=1,
         groupsets=[
             {

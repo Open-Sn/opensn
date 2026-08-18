@@ -12,6 +12,7 @@ optional arguments boundary_closure and h_perp_convention select the WGDSA bound
 penalty length; the converged flux does not depend on them. With wgdsa="off", WGDSA is off and the
 limit is 2000 iterations: unaccelerated source iteration converges in 559, which gives the reference
 solution, independent of the DSA code.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -57,6 +58,7 @@ if __name__ == "__main__":
 
     phys = DiscreteOrdinatesCurvilinearProblem(
         mesh=grid,
+        sweep_type=globals().get("sweep_type", "AAH"),
         num_groups=1,
         groupsets=[
             {

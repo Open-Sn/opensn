@@ -8,6 +8,7 @@ Top=36.173790857624596
 Bottom=36.17379086382096
 Side=39.74878117223803
 Total=112.0963628936836
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -57,6 +58,7 @@ if __name__ == "__main__":
 
     phys = DiscreteOrdinatesCurvilinearProblem(
         mesh=grid,
+        sweep_type=globals().get("sweep_type", "AAH"),
         num_groups=1,
         groupsets=[
             {

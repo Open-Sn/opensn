@@ -21,6 +21,7 @@ A separate problem with a point source of strength S = 3 (a ring in RZ) on a mes
 by four cells, and vacuum outer
 boundaries must report a production rate of exactly S, and ComputeLeakage must accept a single
 RZ boundary name and match the balance-table outflow.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import math
@@ -50,6 +51,7 @@ if "opensn_console" not in globals():
 def make_problem(grid, xs, bcs, **sources):
     problem = DiscreteOrdinatesCurvilinearProblem(
         mesh=grid,
+        sweep_type=globals().get("sweep_type", "AAH"),
         num_groups=1,
         groupsets=[
             {

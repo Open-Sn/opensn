@@ -9,6 +9,7 @@ X on rmax, zmin, and zmax, the exact solution is psi = X in every direction. Ope
 quadrature weights to sum to one, so the scalar flux is phi = X everywhere, as in Cartesian
 geometry. The cross section of 1e-8 per cm over a 2 cm domain perturbs phi by less than 1e-7.
 Expected: PHI_MIN = PHI_MAX = 2.5.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -40,6 +41,7 @@ if __name__ == "__main__":
     quad = GLCProductQuadrature2DRZ(n_polar=4, n_azimuthal=8, scattering_order=0)
     problem = DiscreteOrdinatesCurvilinearProblem(
         mesh=grid,
+        sweep_type=globals().get("sweep_type", "AAH"),
         num_groups=1,
         groupsets=[
             {
