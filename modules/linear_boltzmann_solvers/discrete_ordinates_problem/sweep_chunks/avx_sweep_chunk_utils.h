@@ -6,6 +6,7 @@
 #include "framework/simd/simd.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 
@@ -230,6 +231,53 @@ SimdBatchSolve(const double* Am, const double* Mm, const double* sigma_t, double
   PRAGMA_UNROLL
   for (int row = 0; row < N; ++row)
     rhs[row].Scatter(b, MakeGatherIndex<N>(row));
+}
+
+/**
+ * Solve the cell system of one group with a compile-time node count.
+ * This is the scalar counterpart of SimdBatchSolve<N>. It forms A = Am + sigma_tg * Mm and solves
+ * A x = bg in place by Gaussian elimination without pivoting, in natural row order. The fixed-node
+ * kernels use it for the groups of a group block that do not fill a whole Simd::size lane group.
+ *
+ * \tparam N Number of cell nodes.
+ * \param Am Row-major N x N streaming matrix.
+ * \param Mm Row-major N x N mass matrix.
+ * \param sigma_tg Total cross section of the group.
+ * \param bg Right-hand side of length N. On return, it holds the solution x.
+ */
+template <int N>
+inline void
+ScalarSolve(const double* Am, const double* Mm, double sigma_tg, double* __restrict bg)
+{
+  std::array<double, static_cast<std::size_t>(N) * N> A{};
+  PRAGMA_UNROLL
+  for (int i = 0; i < N; ++i)
+  {
+    PRAGMA_UNROLL
+    for (int j = 0; j < N; ++j)
+      A[i * N + j] = Am[i * N + j] + sigma_tg * Mm[i * N + j];
+  }
+
+  for (int pivot = 0; pivot < N; ++pivot)
+  {
+    const double inv = 1.0 / A[pivot * N + pivot];
+    for (int row = pivot + 1; row < N; ++row)
+    {
+      const double factor = A[row * N + pivot] * inv;
+      bg[row] -= factor * bg[pivot];
+      PRAGMA_UNROLL
+      for (int col = pivot + 1; col < N; ++col)
+        A[row * N + col] -= factor * A[pivot * N + col];
+    }
+  }
+
+  for (int pivot = N - 1; pivot >= 0; --pivot)
+  {
+    PRAGMA_UNROLL
+    for (int col = pivot + 1; col < N; ++col)
+      bg[pivot] -= A[pivot * N + col] * bg[col];
+    bg[pivot] /= A[pivot * N + pivot];
+  }
 }
 
 /**
