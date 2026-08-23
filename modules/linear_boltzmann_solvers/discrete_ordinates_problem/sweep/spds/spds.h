@@ -56,6 +56,9 @@ public:
             offsets_[cell_local_id + 1] - offsets_[cell_local_id]};
   }
 
+  /// Prefix offsets into the flat face array, by local cell ID.
+  const std::vector<std::uint32_t>& GetOffsets() const noexcept { return offsets_; }
+
   /// Returns the number of cells.
   std::size_t size() const { return offsets_.empty() ? 0 : offsets_.size() - 1; }
 

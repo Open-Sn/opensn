@@ -2,13 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/cbc.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep_setup_error.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/logging/log.h"
-#include "framework/utils/timer.h"
 #include "framework/runtime.h"
 #include "framework/graphs/feedback_arc_set.h"
 #include "caliper/cali.h"
-#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep_setup_error.h"
 #include <boost/graph/strong_components.hpp>
 #include <boost/graph/topological_sort.hpp>
 #include <algorithm>
@@ -17,8 +16,10 @@
 #include <cmath>
 #include <cstdint>
 #include <iterator>
+#include <limits>
 #include <map>
 #include <set>
+#include <stdexcept>
 #include <unordered_map>
 #include <utility>
 
@@ -28,9 +29,18 @@ namespace opensn
 namespace
 {
 
+std::uint32_t
+CheckedCBCTaskCount(std::uint32_t count, std::size_t increment)
+{
+  if (increment > std::numeric_limits<std::uint32_t>::max() - count)
+    throw std::length_error("CBC host task count exceeds its 32-bit storage range.");
+  return count + static_cast<std::uint32_t>(increment);
+}
+
 std::uint64_t
 PackDirectedEdge(const std::uint32_t upstream_id, const std::uint32_t downstream_id) noexcept
 {
+  // Each uint32_t endpoint occupies one half of the uint64_t key.
   return (static_cast<std::uint64_t>(upstream_id) << 32) |
          static_cast<std::uint64_t>(downstream_id);
 }
@@ -41,82 +51,84 @@ CBC_SPDS::CBC_SPDS(int id,
                    const Vector3& omega,
                    const std::shared_ptr<Mesh>& grid,
                    const SPDSFaceNeighborInfoVec& face_neighbor_info,
-                   bool allow_cycles)
-  : SPDS(omega, grid), id_(id), allow_cycles_(allow_cycles)
+                   bool allow_cycles,
+                   TaskStorage task_storage)
+  : SPDS(omega, grid), id_(id), allow_cycles_(allow_cycles), task_storage_(task_storage)
 {
+  CALI_CXX_MARK_SCOPE("CBC_SPDS::CBC_SPDS");
 
   const auto num_loc_cells = grid->GetLocalCellCount();
+  if (task_storage_ == TaskStorage::HOST_CSR)
+    CheckedCBCTaskCount(0, num_loc_cells);
 
-  // Populate cell relationships
-  std::vector<std::vector<std::pair<std::uint32_t, double>>> cell_successors(num_loc_cells);
-  std::vector<int> location_successors;
-  std::vector<int> location_dependencies;
-
-  PopulateCellRelationships(
-    omega, face_neighbor_info, location_dependencies, location_successors, cell_successors);
-
-  location_successors_ = std::move(location_successors);
-  location_dependencies_ = std::move(location_dependencies);
-
-  // Build local cell graph
-  Graph local_cell_graph(num_loc_cells);
-
-  // With cycles allowed, each outgoing local face is weighted by its node count, so the
-  // weighted FAS favors smaller lagged storage and copy work (exact only for small SCCs).
-  if (allow_cycles) // NOLINT
+  // Free the cell graph before CBC builds the tasks.
   {
-    std::vector<LocalFaceEdge> face_edges;
-    for (const auto& cell_ptr : grid->GetLocalCells())
+    std::vector<std::vector<std::pair<std::uint32_t, double>>> cell_successors(num_loc_cells);
+    std::vector<int> location_successors;
+    std::vector<int> location_dependencies;
+
+    PopulateCellRelationships(
+      omega, face_neighbor_info, location_dependencies, location_successors, cell_successors);
+
+    location_successors_ = std::move(location_successors);
+    location_dependencies_ = std::move(location_dependencies);
+
+    Graph local_cell_graph(num_loc_cells);
+
+    // Use the face-node count as the cut weight to favor smaller delayed banks.
+    if (allow_cycles) // NOLINT
     {
-      const auto& cell = *cell_ptr;
-      for (std::size_t f = 0; f < cell.faces.size(); ++f)
+      std::vector<LocalFaceEdge> face_edges;
+      for (const auto& cell_ptr : grid->GetLocalCells())
       {
-        const auto& face = cell.faces[f];
-        if (cell_face_orientations_[cell.local_id][f] == FaceOrientation::OUTGOING and
-            face.has_neighbor and face.IsNeighborLocal(grid.get()))
-          face_edges.push_back({static_cast<std::uint32_t>(cell.local_id),
-                                static_cast<std::uint32_t>(face.GetNeighborLocalID(grid.get())),
-                                static_cast<double>(face.vertex_ids.size())});
+        const auto& cell = *cell_ptr;
+        for (std::size_t f = 0; f < cell.faces.size(); ++f)
+        {
+          const auto& face = cell.faces[f];
+          if (cell_face_orientations_[cell.local_id][f] == FaceOrientation::OUTGOING and
+              face.has_neighbor and face.IsNeighborLocal(grid.get()))
+            face_edges.push_back({static_cast<std::uint32_t>(cell.local_id),
+                                  static_cast<std::uint32_t>(face.GetNeighborLocalID(grid.get())),
+                                  static_cast<double>(face.vertex_ids.size())});
+        }
+      }
+
+      local_sweep_fas_ = RemoveLocalCellCycles(local_cell_graph, face_edges);
+      for (const auto& [upwind, downwind] : local_sweep_fas_)
+        delayed_local_dependency_set_.insert(PackDirectedEdge(upwind, downwind));
+      if (task_storage_ == TaskStorage::DEVICE_TASKS and local_sweep_fas_.empty())
+      {
+        local_cell_graph = Graph(num_loc_cells);
+        for (std::size_t cell_id = 0; cell_id < cell_successors.size(); ++cell_id)
+          for (const auto& [successor_id, weight] : cell_successors[cell_id])
+            boost::add_edge(cell_id, successor_id, weight, local_cell_graph);
       }
     }
+    else
+      for (std::size_t cell_id = 0; cell_id < cell_successors.size(); ++cell_id)
+        for (const auto& [successor_id, weight] : cell_successors[cell_id])
+          boost::add_edge(cell_id, successor_id, weight, local_cell_graph);
 
-    local_sweep_fas_ = RemoveLocalCellCycles(local_cell_graph, face_edges);
-    for (const auto& [upwind, downwind] : local_sweep_fas_)
-      delayed_local_dependency_set_.insert(PackDirectedEdge(upwind, downwind));
+    spls_.clear();
+    try
+    {
+      // An explicit color map avoids analyzer false positives in Boost's shared_array map.
+      std::vector<boost::default_color_type> colors(num_loc_cells, boost::white_color);
+      boost::topological_sort(
+        local_cell_graph,
+        std::back_inserter(spls_),
+        boost::color_map(boost::make_iterator_property_map(
+          colors.begin(), boost::get(boost::vertex_index, local_cell_graph)))); // NOLINT
+    }
+    catch (const boost::not_a_dag&)
+    {
+      throw std::logic_error("CBC_SPDS: Cyclic dependencies found in the local cell graph.\n"
+                             "Host CBC breaks cycles with allow_cycles=True. GPU CBC cannot "
+                             "break cycles.");
+    }
+    std::reverse(spls_.begin(), spls_.end());
   }
-  else
-    for (std::size_t cell_id = 0; cell_id < cell_successors.size(); ++cell_id)
-      for (const auto& [successor_id, weight] : cell_successors[cell_id])
-        boost::add_edge(cell_id, successor_id, weight, local_cell_graph);
 
-  // Generate topological sorting
-  spls_.clear();
-  try
-  {
-    // An explicit color map avoids analyzer false positives in Boost's shared_array map.
-    std::vector<boost::default_color_type> colors(num_loc_cells, boost::white_color);
-    boost::topological_sort(
-      local_cell_graph,
-      std::back_inserter(spls_),
-      boost::color_map(boost::make_iterator_property_map(
-        colors.begin(), boost::get(boost::vertex_index, local_cell_graph)))); // NOLINT
-  }
-  catch (const boost::not_a_dag&)
-  {
-    throw std::logic_error("CBC_SPDS: Cyclic dependencies found in the local cell graph.\n"
-                           "Cycles need to be allowed by the calling application.");
-  }
-  std::reverse(spls_.begin(), spls_.end());
-
-  face_offsets_.reserve(grid->GetLocalCellCount() + 1);
-  face_offsets_.push_back(0);
-  for (const auto& cell : grid->GetLocalCells())
-  {
-    const auto first = face_offsets_.back();
-    if (cell->faces.size() > std::numeric_limits<std::uint32_t>::max() - first)
-      throw std::length_error("CBC face indices exceed their range.");
-    face_offsets_.push_back(first + static_cast<std::uint32_t>(cell->faces.size()));
-  }
   BuildTaskList();
 }
 
@@ -157,6 +169,12 @@ void
 CBC_SPDS::BuildTaskList()
 {
   CALI_CXX_MARK_SCOPE("CBC_SPDS::BuildTaskList");
+
+  if (task_storage_ == TaskStorage::HOST_CSR)
+  {
+    BuildHostTaskGraph();
+    return;
+  }
 
   const auto& grid = *grid_;
   constexpr auto INCOMING = FaceOrientation::INCOMING;
@@ -218,12 +236,138 @@ CBC_SPDS::BuildTaskList()
   for (std::uint32_t task = 0; task < initial_task_dependency_counts_.size(); ++task)
     if (initial_task_dependency_counts_[task] == 0)
       initial_ready_tasks_.push_back(task);
+
+  if (not host_task_graph_.successor_offsets.empty())
+    BuildHostTaskGraphFromTasks();
+}
+
+void
+CBC_SPDS::BuildHostTaskGraph()
+{
+  const auto& grid = *grid_;
+  const std::size_t num_cells = CheckedCBCTaskCount(0, grid.GetLocalCellCount());
+  if (num_cells == std::numeric_limits<std::size_t>::max())
+    throw std::length_error("CBC host task offsets require a final sentinel entry.");
+  CBC_SPDS::HostTaskGraph graph;
+  graph.cells.resize(num_cells);
+  graph.successor_offsets.resize(static_cast<std::size_t>(num_cells) + 1, 0);
+  std::vector<unsigned int> dependency_counts(num_cells, 0);
+  std::vector<std::uint32_t> ready_tasks;
+
+  // Mesh::AddGlobalCell assigns local IDs in GetLocalCells() order.
+  std::uint32_t num_edges = 0;
+  for (const auto& cell_ptr : grid.GetLocalCells())
+  {
+    const auto& cell = *cell_ptr;
+    CheckedCBCTaskCount(0, cell.faces.size());
+    graph.cells[cell.local_id] = &cell;
+    for (std::size_t f = 0; f < cell.faces.size(); ++f)
+    {
+      const auto& face = cell.faces[f];
+      if (cell_face_orientations_[cell.local_id][f] == FaceOrientation::OUTGOING and
+          face.has_neighbor and face.IsNeighborLocal(&grid))
+      {
+        const auto successor = grid.GetGlobalCell(face.neighbor_id).local_id;
+        if (not(allow_cycles_ and IsDelayedLocalDependency(cell.local_id, successor)))
+          num_edges = CheckedCBCTaskCount(num_edges, 1);
+      }
+    }
+    graph.successor_offsets[cell.local_id + 1] = num_edges;
+  }
+  graph.successors.resize(num_edges);
+
+  for (const auto& cell_ptr : grid.GetLocalCells())
+  {
+    const auto& cell = *cell_ptr;
+    auto edge = graph.successor_offsets[cell.local_id];
+    auto& dependencies = dependency_counts[cell.local_id];
+    for (std::size_t f = 0; f < cell.faces.size(); ++f)
+    {
+      const auto& face = cell.faces[f];
+      const auto orientation = cell_face_orientations_[cell.local_id][f];
+      if (orientation == FaceOrientation::INCOMING and face.has_neighbor)
+      {
+        if (face.IsNeighborLocal(&grid))
+        {
+          const auto upwind = grid.GetGlobalCell(face.neighbor_id).local_id;
+          if (allow_cycles_ and IsDelayedLocalDependency(upwind, cell.local_id))
+            continue;
+        }
+        else
+        {
+          if (IsDelayedRemoteFace(cell.local_id, f))
+            continue;
+        }
+        ++dependencies; // Bounded by the checked face count for this cell.
+      }
+      else if (orientation == FaceOrientation::OUTGOING and face.has_neighbor and
+               face.IsNeighborLocal(&grid))
+      {
+        const auto successor = grid.GetGlobalCell(face.neighbor_id).local_id;
+        if (not(allow_cycles_ and IsDelayedLocalDependency(cell.local_id, successor)))
+          graph.successors[edge++] = successor;
+      }
+    }
+    assert(edge == graph.successor_offsets[cell.local_id + 1]);
+  }
+
+  for (std::uint32_t task = 0; task < num_cells; ++task)
+    if (dependency_counts[task] == 0)
+      ready_tasks.push_back(task);
+
+  // Each angle set borrows the graph object. Replace its arrays together.
+  host_task_graph_ = std::move(graph);
+  initial_task_dependency_counts_ = std::move(dependency_counts);
+  initial_ready_tasks_ = std::move(ready_tasks);
 }
 
 const std::vector<Task>&
 CBC_SPDS::GetTaskList() const
 {
+  if (task_storage_ != TaskStorage::DEVICE_TASKS)
+    throw std::logic_error("CBC_SPDS::GetTaskList requires DEVICE_TASKS storage.");
   return task_list_;
+}
+
+void
+CBC_SPDS::BuildHostTaskGraphFromTasks() const
+{
+  const std::size_t num_cells = CheckedCBCTaskCount(0, task_list_.size());
+  if (num_cells == std::numeric_limits<std::size_t>::max())
+    throw std::length_error("CBC host task offsets require a final sentinel entry.");
+  CBC_SPDS::HostTaskGraph graph;
+  graph.cells.resize(num_cells);
+  graph.successor_offsets.resize(num_cells + 1, 0);
+  std::uint32_t num_edges = 0;
+  for (std::size_t cell = 0; cell < num_cells; ++cell)
+  {
+    graph.cells[cell] = task_list_[cell].cell_ptr;
+    num_edges = CheckedCBCTaskCount(num_edges, task_list_[cell].successors.size());
+    graph.successor_offsets[cell + 1] = num_edges;
+  }
+  graph.successors.resize(num_edges);
+  for (std::size_t cell = 0; cell < num_cells; ++cell)
+    if (not task_list_[cell].successors.empty())
+      std::copy(task_list_[cell].successors.begin(),
+                task_list_[cell].successors.end(),
+                graph.successors.begin() + graph.successor_offsets[cell]);
+  host_task_graph_ = std::move(graph);
+}
+
+const CBC_SPDS::HostTaskGraph&
+CBC_SPDS::PrepareHostTaskGraph() const
+{
+  if (host_task_graph_.successor_offsets.empty())
+    BuildHostTaskGraphFromTasks();
+  return host_task_graph_;
+}
+
+const CBC_SPDS::HostTaskGraph&
+CBC_SPDS::GetHostTaskGraph() const
+{
+  if (host_task_graph_.successor_offsets.empty())
+    throw std::logic_error("CBC_SPDS::GetHostTaskGraph requires host setup first.");
+  return host_task_graph_;
 }
 
 bool
@@ -237,7 +381,11 @@ CBC_SPDS::IsDelayedLocalDependency(const std::uint32_t upwind_local_id,
 std::span<const std::uint32_t>
 CBC_SPDS::GetLocalSuccessors(const std::uint32_t cell) const
 {
-  return task_list_.at(cell).successors;
+  if (task_storage_ == TaskStorage::DEVICE_TASKS)
+    return task_list_.at(cell).successors;
+  const auto first = host_task_graph_.successor_offsets.at(cell);
+  const auto end = host_task_graph_.successor_offsets.at(static_cast<std::size_t>(cell) + 1);
+  return std::span<const std::uint32_t>(host_task_graph_.successors).subspan(first, end - first);
 }
 
 void

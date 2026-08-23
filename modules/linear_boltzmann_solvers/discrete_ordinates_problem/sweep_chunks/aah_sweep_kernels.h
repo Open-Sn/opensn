@@ -53,35 +53,6 @@ struct AAHSweepData
   SweepChunk::GroupsetMoments moments;
 };
 
-/**
- * Adds the angular source of direction m2d_row at every node of a cell to nodal_source.
- * Entry i * gs_size + g receives the source of group g at node i, from the groupset's source
- * moments. This is ComputeAngularSource with the moments located by `moments` instead of the
- * cell's transport view.
- */
-inline void
-ComputeAngularSource(const SweepChunk::GroupsetMoments& moments,
-                     std::size_t first_node,
-                     std::size_t num_nodes,
-                     unsigned int num_moments,
-                     std::size_t gs_size,
-                     const double* m2d_row,
-                     double* nodal_source)
-{
-  std::fill_n(nodal_source, num_nodes * gs_size, 0.0);
-  for (std::size_t i = 0; i < num_nodes; ++i)
-  {
-    double* __restrict s_i = nodal_source + i * gs_size;
-    for (unsigned int m = 0; m < num_moments; ++m)
-    {
-      const double w = m2d_row[m];
-      const double* __restrict q = moments.source + moments.Index(first_node + i, m);
-      for (std::size_t g = 0; g < gs_size; ++g)
-        s_i[g] += w * q[g];
-    }
-  }
-}
-
 /// Generic sweep kernel (scalar), parameterized by time dependence.
 template <bool time_dependent>
 inline void

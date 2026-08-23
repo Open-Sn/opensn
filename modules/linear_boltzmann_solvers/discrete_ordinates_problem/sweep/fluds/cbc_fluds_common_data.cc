@@ -4,14 +4,17 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbc_fluds_common_data.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbc_layout_hash.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/cbc.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbc_slot_planner.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/spds.h"
 #include "framework/mesh/mesh/cell.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/runtime.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep_setup_error.h"
 #include <boost/unordered/unordered_flat_map.hpp>
+#include <algorithm>
 #include <map>
 #include <memory>
+#include <span>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -38,6 +41,14 @@ struct RemoteFaceSlot
   std::size_t delayed_offset = 0;
 };
 
+std::uint16_t
+CheckedOrdinaryFaceNodeCount(std::size_t nodes)
+{
+  if (nodes > std::numeric_limits<std::uint16_t>::max())
+    throw std::length_error("CBC ordinary face node count exceeds its 16-bit range.");
+  return static_cast<std::uint16_t>(nodes);
+}
+
 } // namespace
 
 std::unique_ptr<CBC_FLUDSCommonData>
@@ -60,9 +71,11 @@ CBC_FLUDSCommonData::CBC_FLUDSCommonData(
 
   const auto num_local_faces = face_offsets_.back();
   std::size_t num_incoming_faces = 0;
+  std::size_t num_ordinary_local_faces = 0;
   for (const auto& cell_ptr : grid.GetLocalCells())
   {
     const auto& cell = *cell_ptr;
+    num_ordinary_local_faces += cbc_spds.GetLocalSuccessors(cell.local_id).size();
     const auto cell_orientations = face_orientations[cell.local_id];
 
     for (std::size_t f = 0; f < cell.faces.size(); ++f)
@@ -83,12 +96,12 @@ CBC_FLUDSCommonData::CBC_FLUDSCommonData(
   }
 
   if (num_incoming_faces != 0)
-    incoming_face_slots_.assign(num_local_faces, INVALID_FACE_SLOT);
+    incoming_face_slots_.assign(num_local_faces, INVALID_COMPACT_FACE_INDEX);
   incoming_face_cells_.reserve(num_incoming_faces);
   if (num_outgoing_faces_ != 0)
   {
-    outgoing_face_slots_.assign(num_local_faces, INVALID_FACE_SLOT);
-    outgoing_peer_indices_.assign(num_local_faces, INVALID_PEER_INDEX);
+    outgoing_face_slots_.assign(num_local_faces, INVALID_COMPACT_FACE_INDEX);
+    outgoing_peer_indices_.assign(num_local_faces, INVALID_COMPACT_FACE_INDEX);
   }
   lagged_layout_ = BuildLaggedLayout(cbc_spds);
   if (not lagged_layout_.local.empty() or not lagged_layout_.incoming.empty() or
@@ -167,7 +180,7 @@ CBC_FLUDSCommonData::CBC_FLUDSCommonData(
         }
 
         const auto slot = num_incoming_faces_;
-        incoming_face_slots_[face_index] = slot;
+        incoming_face_slots_[face_index] = static_cast<std::uint32_t>(slot);
         incoming_face_cells_.push_back(cell.local_id);
         records.push_back(cell.global_id);
         records.push_back(static_cast<std::uint64_t>(f));
@@ -177,6 +190,89 @@ CBC_FLUDSCommonData::CBC_FLUDSCommonData(
       }
     }
   }
+
+  BuildOrdinaryFaceSlotPlan(cbc_spds, num_ordinary_local_faces);
+}
+
+void
+CBC_FLUDSCommonData::BuildOrdinaryFaceSlotPlan(const CBC_SPDS& spds,
+                                               std::size_t num_ordinary_local_faces)
+{
+  const auto& grid = *spds.GetGrid();
+  const auto& order = spds.GetLocalSubgrid();
+  const auto& orientations = spds.GetCellFaceOrientations();
+  std::vector<std::uint32_t> task_by_cell(order.size());
+  for (std::uint32_t task = 0; task < order.size(); ++task)
+    task_by_cell[order[task]] = task;
+
+  std::vector<detail::CBCOrdinaryFace> faces;
+  faces.reserve(num_incoming_faces_ + num_ordinary_local_faces);
+  faces.resize(num_incoming_faces_);
+
+  // Number local outgoing faces in sweep order.
+  const auto num_faces = face_offsets_.back();
+  if (num_faces != 0)
+    face_slot_node_offsets_ = std::make_unique_for_overwrite<std::uint32_t[]>(num_faces);
+  const std::span offsets(face_slot_node_offsets_.get(), num_faces);
+  std::ranges::fill(offsets, INVALID_COMPACT_FACE_INDEX);
+  for (const auto cell_id : order)
+  {
+    const auto& cell = grid.GetLocalCell(cell_id);
+    const auto cell_orientations = orientations[cell_id];
+    for (unsigned int f = 0; f < cell.faces.size(); ++f)
+    {
+      const auto& face = cell.faces[f];
+      const auto index = face_offsets_[cell_id] + f;
+      if (not incoming_face_slots_.empty() and
+          incoming_face_slots_[index] != INVALID_COMPACT_FACE_INDEX)
+      {
+        const auto id = incoming_face_slots_[index];
+        faces[id] = {
+          detail::CBC_NO_FACE,
+          task_by_cell[cell_id],
+          CheckedOrdinaryFaceNodeCount(GetFaceNodalMapping(cell_id, f).face_node_mapping_.size())};
+        offsets[index] = id;
+        continue;
+      }
+
+      if (cell_orientations[f] != FaceOrientation::OUTGOING or not face.has_neighbor or
+          not face.IsNeighborLocal(&grid) or IsDelayedLocalOutgoingFace(cell_id, f))
+        continue;
+
+      const auto reader = face.GetNeighborLocalID(&grid);
+      const auto adjacent_face = GetFaceNodalMapping(cell_id, f).associated_face_;
+      if (adjacent_face < 0 or
+          std::cmp_greater_equal(adjacent_face, face_offsets_[reader + 1] - face_offsets_[reader]))
+        throw std::logic_error("CBC ordinary local face has an invalid adjacent face index.");
+      const auto id = static_cast<std::uint32_t>(faces.size());
+      faces.push_back({task_by_cell[cell_id],
+                       task_by_cell[reader],
+                       CheckedOrdinaryFaceNodeCount(face.vertex_ids.size())});
+      offsets[index] = id;
+      offsets[face_offsets_[reader] + static_cast<std::uint32_t>(adjacent_face)] = id;
+    }
+  }
+
+  const auto plan =
+    detail::BuildCBCIncomingLocalFaceSlotPlan(static_cast<std::uint32_t>(order.size()), faces);
+  SetTotalOrdinaryFaceSlotNodes(spds, plan.slot_node_offsets.back());
+
+  const auto slot_offset = [&](std::size_t id)
+  { return static_cast<std::uint32_t>(plan.slot_node_offsets[plan.slots[id]]); };
+  for (auto& offset : offsets)
+    if (offset != INVALID_COMPACT_FACE_INDEX)
+      offset = slot_offset(offset);
+}
+
+void
+CBC_FLUDSCommonData::SetTotalOrdinaryFaceSlotNodes(const CBC_SPDS& spds, std::uint64_t total)
+{
+  constexpr auto limit = std::numeric_limits<std::uint32_t>::max();
+  if (total > limit)
+    throw std::length_error("CBC ordering " + std::to_string(spds.GetId()) + " requires " +
+                            std::to_string(total) + " ordinary bank nodes. The 32-bit limit is " +
+                            std::to_string(limit) + ".");
+  total_ordinary_face_slot_nodes_ = static_cast<std::uint32_t>(total);
 }
 
 void
@@ -290,7 +386,8 @@ CBC_FLUDSCommonData::InitializeBetaElements(
     for (std::size_t i = 0; i < records.size(); i += FACE_SLOT_RECORD_SIZE)
     {
       if (std::cmp_greater(records[i + 1], std::numeric_limits<unsigned int>::max()) or
-          records[i + 3] > 1 or (records[i + 3] == 0 and records[i + 2] >= INVALID_FACE_SLOT))
+          records[i + 3] > 1 or
+          (records[i + 3] == 0 and records[i + 2] >= INVALID_COMPACT_FACE_INDEX))
         throw std::logic_error("CBC face-slot record has an invalid face, slot or delayed flag");
       const CellFaceKey key{records[i], static_cast<unsigned int>(records[i + 1])};
       const auto entry = downstream_slot_by_face.find(key);
@@ -336,8 +433,8 @@ CBC_FLUDSCommonData::InitializeBetaElements(
       if (remote_slot.delayed)
         continue;
       const auto peer_index = outgoing_peer_index_by_location.at(neighbor_location);
-      outgoing_face_slots_[face_index] = remote_slot.slot;
-      outgoing_peer_indices_[face_index] = peer_index;
+      outgoing_face_slots_[face_index] = static_cast<std::uint32_t>(remote_slot.slot);
+      outgoing_peer_indices_[face_index] = static_cast<std::uint32_t>(peer_index);
     }
   }
   incoming_slot_records_by_upstream_location_.clear();
@@ -409,7 +506,8 @@ CBC_FLUDSCommonData::IncomingFaceSlot(std::uint32_t cell_local_id, unsigned int 
   CheckFinalized();
   if (incoming_face_slots_.empty())
     return INVALID_FACE_SLOT;
-  return incoming_face_slots_[face_offsets_[cell_local_id] + face_id];
+  const auto index = incoming_face_slots_[face_offsets_[cell_local_id] + face_id];
+  return index == INVALID_COMPACT_FACE_INDEX ? INVALID_FACE_SLOT : index;
 }
 
 std::size_t
@@ -418,7 +516,8 @@ CBC_FLUDSCommonData::OutgoingFaceSlot(std::uint32_t cell_local_id, unsigned int 
   CheckFinalized();
   if (outgoing_face_slots_.empty())
     return INVALID_FACE_SLOT;
-  return outgoing_face_slots_[face_offsets_[cell_local_id] + face_id];
+  const auto index = outgoing_face_slots_[face_offsets_[cell_local_id] + face_id];
+  return index == INVALID_COMPACT_FACE_INDEX ? INVALID_FACE_SLOT : index;
 }
 
 std::size_t
@@ -427,7 +526,8 @@ CBC_FLUDSCommonData::OutgoingPeerIndex(std::uint32_t cell_local_id, unsigned int
   CheckFinalized();
   if (outgoing_peer_indices_.empty())
     return INVALID_PEER_INDEX;
-  return outgoing_peer_indices_[face_offsets_[cell_local_id] + face_id];
+  const auto index = outgoing_peer_indices_[face_offsets_[cell_local_id] + face_id];
+  return index == INVALID_COMPACT_FACE_INDEX ? INVALID_PEER_INDEX : index;
 }
 
 std::uint32_t

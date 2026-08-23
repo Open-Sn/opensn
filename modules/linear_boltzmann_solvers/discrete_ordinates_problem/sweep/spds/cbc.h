@@ -5,7 +5,9 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/spds.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep.h"
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <set>
 #include <span>
 #include <string>
@@ -21,12 +23,30 @@ class Communicator;
 namespace opensn
 {
 
-/// CBC sweep-plane data structure.
+/// Cell-by-cell sweep ordering with task dependencies.
 class CBC_SPDS : public SPDS
 {
   struct CyclicRankPeers;
 
 public:
+  /// Host task graph in compressed sparse row format, indexed by local cell ID.
+  struct HostTaskGraph
+  {
+    /// Cell pointers from the SPDS mesh.
+    std::vector<const Cell*> cells;
+    /// Start of each cell's entries in successors. The last entry is the end offset.
+    std::vector<std::uint32_t> successor_offsets;
+    /// Downwind cell IDs. Each ordinary local outgoing face contributes one entry.
+    std::vector<std::uint32_t> successors;
+  };
+
+  /// Task representation that sweep setup selects.
+  enum class TaskStorage
+  {
+    DEVICE_TASKS, ///< Per-cell task objects for device sweeps and task-list callers.
+    HOST_CSR      ///< Host compressed sparse row task arrays.
+  };
+
   /// Dependency through a local face from the upwind cell to the downwind cell.
   struct LocalFaceEdge
   {
@@ -39,35 +59,22 @@ public:
   };
 
   /**
-   * Add the local cell graph and remove a weighted feedback arc set (FAS) from it.
-   *
-   * Faces between the same ordered pair of cells become one edge whose weight is the sum of their
-   * weights, added in the order of the first such face, so the FAS lists every removed cell pair
-   * once. Lagging a removed pair lags all faces between the two cells. The shared algorithm is
-   * exact for small SCCs and greedy above MAX_EXACT_FAS_SCC_SIZE.
-   *
-   * \param graph Graph with one vertex per local cell and no edges. On return it holds the
-   *        acyclic cell graph.
-   * \param face_edges One entry per outgoing local face. The upwind and downwind cells differ.
-   * \return The removed (upwind, downwind) cell pairs.
-   */
-  static std::vector<std::pair<std::uint32_t, std::uint32_t>>
-  RemoveLocalCellCycles(Graph& graph, const std::vector<LocalFaceEdge>& face_edges);
-
-  /**
-   * Construct a cell-by-cell sweep-plane data structure for the given direction and grid.
+   * Cell-by-cell sweep ordering for one direction and mesh.
    *
    * \param id Process-independent CBC SPDS ordinal.
    * \param omega The angular direction vector.
    * \param grid Reference to the grid.
    * \param face_neighbor_info Cached neighbor information for every local cell face.
    * \param allow_cycles True to permit local and nonlocal cycle cuts.
+   * \param task_storage Task representation. Runtime setup selects it from use_gpus.
+   * Direct C++ calls use per-cell tasks by default.
    */
   CBC_SPDS(int id,
            const Vector3& omega,
            const std::shared_ptr<Mesh>& grid,
            const SPDSFaceNeighborInfoVec& face_neighbor_info,
-           bool allow_cycles);
+           bool allow_cycles,
+           TaskStorage task_storage = TaskStorage::DEVICE_TASKS);
 
   /// Compare the ordering descriptions on all ranks before CBC starts per-ordering exchanges.
   static void CheckOrderingAgreement(std::span<const std::uint64_t> descriptor);
@@ -117,12 +124,41 @@ public:
   /// Check whether CBC can use lagged angular flux to break cycles.
   bool AllowCycles() const noexcept { return allow_cycles_; }
 
-  /// Collectively return a global cell-cycle witness for this no-lag ordering, or an empty string.
-  /// All ranks participate, including ranks without cells. No sweep state is modified.
+  /**
+   * Check for a global cell cycle when the configuration prohibits cycles.
+   * All ranks in mpi_comm participate, including ranks without cells.
+   * The check leaves the sweep state unchanged.
+   *
+   * \return The same cycle witness on every rank, or an empty string for an acyclic graph.
+   * \throw std::logic_error If AllowCycles is true.
+   */
   std::string CheckGlobalCellCycles() const;
 
-  /// Return the local cell task list.
+  /**
+   * Return the per-cell task list.
+   *
+   * \return Reference to the task list that this SPDS owns. A task rebuild replaces the list.
+   * \throw std::logic_error If this SPDS uses HOST_CSR storage.
+   */
   const std::vector<Task>& GetTaskList() const;
+
+  /**
+   * Prepare the host CSR graph during angle set construction.
+   * A device-task SPDS caches a CSR graph for host callers. Call only during setup.
+   * Keep task rebuilds and sweeps separate from this call.
+   *
+   * \return Read-only reference valid until the next task rebuild or SPDS destruction.
+   */
+  const HostTaskGraph& PrepareHostTaskGraph() const;
+
+  /**
+   * Return the host task graph.
+   * Reset angle sets before a task rebuild. For DEVICE_TASKS, call PrepareHostTaskGraph first.
+   *
+   * \return Read-only graph that the SPDS owns. A task rebuild replaces its arrays.
+   * \throw std::logic_error If the host graph is unavailable.
+   */
+  const HostTaskGraph& GetHostTaskGraph() const;
 
   /// Return the ordinary local successors of one cell during setup.
   std::span<const std::uint32_t> GetLocalSuccessors(std::uint32_t cell) const;
@@ -135,8 +171,6 @@ public:
 
   /// Return the nonlocal face cuts in flat face index order.
   std::span<const std::uint32_t> GetRemoteCycleFaces() const { return remote_cycle_faces_; }
-
-  const std::vector<std::uint32_t>& GetCellFaceOffsets() const { return face_offsets_; }
 
   /// Return the initial count of unsatisfied dependencies for each local task.
   const std::vector<unsigned int>& GetInitialTaskDependencyCounts() const noexcept
@@ -160,24 +194,61 @@ public:
   bool IsDelayedLocalDependency(std::uint32_t upwind_local_id,
                                 std::uint32_t downwind_local_id) const noexcept;
 
+  /**
+   * Return the cell-face offsets that host CBC FLUDS common data shares.
+   * The vector lives as long as this SPDS.
+   * Keep the mesh fixed while FLUDS common data uses the offsets.
+   *
+   * \return Prefix offsets owned by the SPDS and valid for its lifetime.
+   */
+  const std::vector<std::uint32_t>& GetCellFaceOffsets() const noexcept
+  {
+    return cell_face_orientations_.GetOffsets();
+  }
+
 protected:
   /// Build local sweep tasks. Exclude delayed faces from the initial dependency counts.
   void BuildTaskList();
+
+  /// Build the host CSR without per-cell successor vectors. Check counts against index limits.
+  void BuildHostTaskGraph();
+
+  /// Build the host CSR graph from the per-cell task list.
+  void BuildHostTaskGraphFromTasks() const;
 
   /// Ordinal that orders CBC collectives and has the same value on all ranks.
   int id_ = 0;
   /// Flag that permits lagged angular flux to break cycles.
   bool allow_cycles_ = false;
-  /// Cell-by-cell task list.
+  /// Task representation for the lifetime of this SPDS.
+  TaskStorage task_storage_;
+  /// Per-cell tasks. Host CSR uses no per-cell task list.
   std::vector<Task> task_list_;
+  /// Host CSR arrays. A device ordering creates them only for host callers.
+  mutable HostTaskGraph host_task_graph_;
   /// Contiguous initial dependency counts for each angle set to copy at sweep reset.
   std::vector<unsigned int> initial_task_dependency_counts_;
   /// Initially ready tasks in local-cell order.
   std::vector<std::uint32_t> initial_ready_tasks_;
-  /// Delayed local upwind-to-downwind cell dependencies.
-  std::vector<std::uint32_t> face_offsets_;
+  /// Flat face indices for nonlocal face cuts.
   std::vector<std::uint32_t> remote_cycle_faces_;
+
+  /// Delayed local upwind-to-downwind cell dependencies.
   std::set<std::uint64_t> delayed_local_dependency_set_;
+
+public:
+  /**
+   * Build the local cell graph. Remove a weighted feedback arc set (FAS) from it.
+   * Combine parallel faces into one edge with the sum of their weights. Use first-face order.
+   * A cut edge delays every face from the upwind cell to the downwind cell.
+   *
+   * \param graph Graph with one vertex per local cell and no edges. On return it holds the
+   * acyclic cell graph.
+   * \param face_edges One entry per outgoing local face. The upwind and downwind cells differ.
+   * \return Pairs of upwind and downwind cells for edges in the FAS.
+   */
+  static std::vector<std::pair<std::uint32_t, std::uint32_t>>
+  RemoveLocalCellCycles(Graph& graph, const std::vector<LocalFaceEdge>& face_edges);
 
 private:
   using RankEdges = std::set<std::pair<int, int>>;

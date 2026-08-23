@@ -103,7 +103,7 @@ TEST(CBCFaceSlotSetup, MixedSuccessorIndicesAndRebuiltCommonData)
     GTEST_SKIP() << "Mixed ordinary and delayed successor locations require at least three ranks";
   const auto grid = MakeFaceMesh({0, 1, 2}, {{0, 1}, {0, 2}, {2, 0}});
   const auto info = BuildSPDSFaceNeighborInfo(*grid);
-  CBC_SPDS spds(0, Vector3{1, 0, 0}, grid, info, true);
+  CBC_SPDS spds(0, Vector3{1, 0, 0}, grid, info, true, CBC_SPDS::TaskStorage::HOST_CSR);
   const auto mappings = MakeMappings(*grid);
   // Location 2 has index zero in rank 0's delayed successor list.
   // Ranks outside the three-cell fixture participate without cells.
@@ -131,11 +131,31 @@ TEST(CBCFaceSlotSetup, MixedSuccessorIndicesAndRebuiltCommonData)
   }
 }
 
+TEST(CBCFaceSlotSetup, ReusesOneSlotAcrossCellsWithDifferentFaceCounts)
+{
+  const auto grid = MakeFaceMesh(std::vector<int>(3, mpi_comm.rank()), {{0, 1}, {1, 2}});
+  const auto info = BuildSPDSFaceNeighborInfo(*grid);
+  for (const auto storage : {CBC_SPDS::TaskStorage::HOST_CSR, CBC_SPDS::TaskStorage::DEVICE_TASKS})
+  {
+    CBC_SPDS spds(0, Vector3{1, 0, 0}, grid, info, false, storage);
+    const auto mappings = MakeMappings(*grid);
+    auto common = CBC_FLUDSCommonData::MakeAlpha(spds, mappings);
+    common->FinalizeBeta();
+
+    EXPECT_EQ(spds.GetCellFaceOffsets(), (std::vector<std::uint32_t>{0, 1, 3, 4}));
+    EXPECT_EQ(common->GetTotalOrdinaryFaceSlotNodes(), 1U);
+    EXPECT_EQ(common->GetFaceSlotNodeOffset(0, 0), 0U);
+    EXPECT_EQ(common->GetFaceSlotNodeOffset(1, 0), 0U);
+    EXPECT_EQ(common->GetFaceSlotNodeOffset(1, 1), 0U);
+    EXPECT_EQ(common->GetFaceSlotNodeOffset(2, 0), 0U);
+  }
+}
+
 TEST(CBCFaceSlotSetup, LocalOnlyCyclesHaveNoNonlocalPeers)
 {
   const auto grid = MakeFaceMesh(std::vector<int>(3, mpi_comm.rank()), {{0, 1}, {1, 2}, {2, 0}});
   const auto info = BuildSPDSFaceNeighborInfo(*grid);
-  CBC_SPDS spds(0, Vector3{1, 0, 0}, grid, info, true);
+  CBC_SPDS spds(0, Vector3{1, 0, 0}, grid, info, true, CBC_SPDS::TaskStorage::HOST_CSR);
   const auto mappings = MakeMappings(*grid);
   // Use a nonfatal check so that every rank gets to the collective setup in FinalizeBeta.
   EXPECT_FALSE(spds.GetLocalSweepFAS().empty());
@@ -201,7 +221,7 @@ ExpectRejectedSlots(const std::vector<std::uint64_t>& records, bool delayed)
 {
   const auto grid = MakeFaceMesh({0, 1}, {{0, 1}, {0, 1}});
   const auto info = BuildSPDSFaceNeighborInfo(*grid);
-  CBC_SPDS spds(0, Vector3{1, 0, 0}, grid, info, true);
+  CBC_SPDS spds(0, Vector3{1, 0, 0}, grid, info, true, CBC_SPDS::TaskStorage::HOST_CSR);
   if (delayed)
   {
     spds.ApplyRemoteCycleFaces({0, 1});
@@ -242,6 +262,9 @@ TEST(CBCFaceSlotSetup, MalformedReceivedSlotRecords)
   }
   ExpectRejectedSlots({1, 0, 0, 0, 1, 0, 1, 0}, false); // Duplicate receiving endpoint.
   ExpectRejectedSlots({std::numeric_limits<std::uint64_t>::max(), 0, 0, 0, 1, 1, 1, 0}, false);
+  constexpr std::uint64_t compact_sentinel = std::numeric_limits<std::uint32_t>::max();
+  ExpectRejectedSlots({1, 0, compact_sentinel, 0, 1, 1, 1, 0}, false);
+  ExpectRejectedSlots({1, 0, compact_sentinel + 1, 0, 1, 1, 1, 0}, false);
   ExpectRejectedSlots({1, 0, CBC_FLUDSCommonData::INVALID_FACE_SLOT, 0, 1, 1, 1, 0}, false);
   ExpectRejectedSlots({1, 0, 0, 0, 1, 1, 1}, false); // Truncated record.
   ExpectRejectedSlots({}, false);                    // Missing records.
