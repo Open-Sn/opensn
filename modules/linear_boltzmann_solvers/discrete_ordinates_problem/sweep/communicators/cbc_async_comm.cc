@@ -147,7 +147,7 @@ CBC_AsynchronousCommunicator::BuildMessageStructure()
       if (slot != CBC_FLUDSCommonData::INVALID_FACE_SLOT)
         preloc_msg_data_[slot] = {
           sweep_communicator_.GetPeerRank(cell_ptr->faces[f].GetNeighborPartitionID(&grid)),
-          cbc_fluds_.GetIncomingNonlocalPsiSize(slot)};
+          cbc_fluds_.GetIncomingNonlocalPsiSize(cell_ptr->local_id, static_cast<unsigned int>(f))};
     }
   for (const auto& slot : preloc_msg_data_)
     if (slot.peer < 0 or slot.peer >= num_receive_sources_ or slot.size == 0)

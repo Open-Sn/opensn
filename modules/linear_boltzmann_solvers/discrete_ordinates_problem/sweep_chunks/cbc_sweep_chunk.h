@@ -28,6 +28,8 @@ protected:
   template <unsigned int NumNodes, bool time_dependent, class SweepChunkT>
   friend void CBC_Sweep_FixedN(SweepChunkT& sweep_chunk, AngleSet& angle_set);
 
+  /// Cell data shared by the problem's host sweep chunks.
+  const AAHCellSweepData& cell_data_;
   CBC_FLUDS* fluds_ = nullptr;
   CBC_AsynchronousCommunicator* async_comm_ = nullptr;
 

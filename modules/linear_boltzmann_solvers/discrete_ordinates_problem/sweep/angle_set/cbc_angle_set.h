@@ -5,13 +5,13 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/angle_set.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/cbc_async_comm.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/cbc.h"
 #include <cstdint>
 #include <vector>
 
 namespace opensn
 {
 
-class CBC_SPDS;
 /// Host CBC angle set.
 class CBC_AngleSet : public AngleSet
 {
@@ -95,8 +95,11 @@ public:
 protected:
   /// CBC sweep-plane data structure.
   const CBC_SPDS& cbc_spds_;
-  /// Current CBC task list.
-  const std::vector<Task>* task_list_ = nullptr;
+  /**
+   * Borrowed SPDS task graph.
+   * A rebuild can replace its arrays.
+   */
+  const CBC_SPDS::HostTaskGraph* task_graph_ = nullptr;
   /// Unsatisfied dependency count by task.
   std::vector<unsigned int> remaining_dependency_counts_;
   /// Ready task stack.
@@ -107,6 +110,8 @@ protected:
   std::size_t num_completed_tasks_ = 0;
   /// Maximum number of buffered messages.
   int max_buffer_messages_ = 0;
+  /// Flag for initial dependency counts and ready tasks in this sweep.
+  bool task_state_initialized_ = false;
   /// CBC asynchronous communicator.
   CBC_AsynchronousCommunicator async_comm_;
 };

@@ -240,4 +240,40 @@ ComputeAngularSource(const CellLBSView& cell_transport_view,
   }
 }
 
+/**
+ * Write the angular source for one direction at each cell node.
+ * Entry i * gs_size + g receives the source for group g at node i.
+ * This overload uses moments to locate the source moments. The other uses the transport view.
+ *
+ * \param moments Groupset view of the source moments.
+ * \param first_node Index of the first cell node in that view.
+ * \param num_nodes Number of cell nodes.
+ * \param num_moments Number of source moments per node.
+ * \param gs_size Number of groups in the groupset.
+ * \param m2d_row Moment-to-discrete coefficients for this direction.
+ * \param nodal_source Writable output with num_nodes times gs_size entries.
+ */
+inline void
+ComputeAngularSource(const SweepChunk::GroupsetMoments& moments,
+                     std::size_t first_node,
+                     std::size_t num_nodes,
+                     unsigned int num_moments,
+                     std::size_t gs_size,
+                     const double* m2d_row,
+                     double* nodal_source)
+{
+  std::fill_n(nodal_source, num_nodes * gs_size, 0.0);
+  for (std::size_t i = 0; i < num_nodes; ++i)
+  {
+    double* __restrict s_i = nodal_source + i * gs_size;
+    for (unsigned int m = 0; m < num_moments; ++m)
+    {
+      const double w = m2d_row[m];
+      const double* __restrict q = moments.source + moments.Index(first_node + i, m);
+      for (std::size_t g = 0; g < gs_size; ++g)
+        s_i[g] += w * q[g];
+    }
+  }
+}
+
 } // namespace opensn

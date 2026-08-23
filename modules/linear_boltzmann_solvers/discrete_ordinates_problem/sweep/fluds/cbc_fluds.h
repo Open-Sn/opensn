@@ -41,14 +41,19 @@ public:
   const CBC_FLUDSCommonData& GetCommonData() const;
 
   /**
-   * Return local upwind cell psi for a mapped face node.
+   * Return a pointer to the first group at an ordinary local incoming face node.
+   * Wait for the upwind cell to finish. Read the values before another face reuses the slot.
    *
-   * \param face_neighbor Local upwind neighbor cell.
-   * \param adj_cell_node Mapped node in the upwind cell.
-   * \param as_ss_idx Angle-set subset index.
-   * \return Local upwind cell psi for the specified node and angle subset.
+   * \param cell_local_id Local downwind cell ID.
+   * \param face_id Incoming face index in the downwind cell.
+   * \param face_node_mapped Face-node index in the upwind cell's node order.
+   * \param as_ss_idx Direction index in the angle set.
+   * \return Pointer to num_groups contiguous values that this FLUDS owns.
    */
-  double* UpwindPsi(const Cell& face_neighbor, unsigned int adj_cell_node, std::size_t as_ss_idx);
+  double* UpwindPsi(std::uint32_t cell_local_id,
+                    unsigned int face_id,
+                    unsigned int face_node_mapped,
+                    std::size_t as_ss_idx) noexcept;
 
   /**
    * Return the old lagged angular flux at a delayed local face node.
@@ -65,14 +70,20 @@ public:
                            std::size_t as_ss_idx);
 
   /**
-   * Return writable outgoing cell psi for a cell node.
+   * Return a pointer to the first group at an ordinary local outgoing face node.
+   * If a slot permits same-cell reuse, obey this rule for each direction and group. Read all
+   * ordinary incoming values before the first outgoing write.
    *
-   * \param cell Local cell.
-   * \param cell_node Local cell node.
-   * \param as_ss_idx Angle-set subset index.
-   * \return Local outgoing cell psi for the specified node and angle subset.
+   * \param cell_local_id Local upwind cell ID.
+   * \param face_id Outgoing face index in the upwind cell.
+   * \param face_node Face-node index in the upwind cell's node order.
+   * \param as_ss_idx Direction index in the angle set.
+   * \return Pointer to num_groups contiguous writable values that this FLUDS owns.
    */
-  double* OutgoingPsi(const Cell& cell, unsigned int cell_node, std::size_t as_ss_idx);
+  double* OutgoingPsi(std::uint32_t cell_local_id,
+                      unsigned int face_id,
+                      unsigned int face_node,
+                      std::size_t as_ss_idx) noexcept;
 
   /**
    * Return writable storage for new lagged angular flux at a delayed local face node.
@@ -209,10 +220,11 @@ public:
   /**
    * Return the number of angular flux values for an ordinary incoming nonlocal face.
    *
-   * \param incoming_face_slot Valid receiving face slot in finalized common data.
+   * \param cell_local_id Local downwind cell ID.
+   * \param face_id Incoming face index in that cell.
    * \return Face-node count times the group count times the direction count in the angle set.
    */
-  std::size_t GetIncomingNonlocalPsiSize(std::size_t incoming_face_slot) const noexcept;
+  std::size_t GetIncomingNonlocalPsiSize(std::uint32_t cell_local_id, unsigned int face_id) const;
 
 protected:
   std::vector<std::vector<double>> delayed_remote_sends_;
@@ -221,13 +233,9 @@ protected:
    * The problem keeps this metadata valid for the lifetime of this FLUDS.
    */
   const CBC_FLUDSCommonData& common_data_;
-  /// Ordinary local angular flux by cell node.
-  std::vector<double> local_psi_data_;
-  /// Angular flux offsets by local cell.
-  std::vector<std::size_t> cell_psi_start_;
-  /// Contiguous storage for received nonlocal face psi.
-  std::vector<double> incoming_nonlocal_psi_;
-  /// Offsets into received nonlocal face-psi storage.
+  /// Slot bank for ordinary local faces and ordinary incoming nonlocal faces.
+  std::vector<double> ordinary_psi_data_;
+  /// Ordinary bank offsets in doubles, indexed by logical receive ID.
   std::vector<std::size_t> incoming_nonlocal_psi_offsets_;
   /// Receive epoch for each nonlocal face slot.
   std::vector<std::uint32_t> incoming_psi_epoch_;

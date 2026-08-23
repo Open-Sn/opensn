@@ -140,6 +140,28 @@ public:
   /// Return the total number of delayed local face nodes.
   std::size_t GetNumDelayedLocalFaceNodes() const { return lagged_layout_.local_nodes; }
 
+  /// Return the number of nodes in the ordinary slot bank.
+  std::size_t GetTotalOrdinaryFaceSlotNodes() const noexcept
+  {
+    return total_ordinary_face_slot_nodes_;
+  }
+
+  /**
+   * Return the planned slot offset for a face.
+   * If the SPDS supplies a local-only plan, FLUDS assigns separate offsets for received faces.
+   *
+   * \param cell_local_id Local cell ID.
+   * \param face_id Face index in that cell.
+   * \return Offset in face nodes in the ordinary bank, or INVALID_FACE_SLOT for faces outside
+   * the plan.
+   */
+  std::size_t GetFaceSlotNodeOffset(std::uint32_t cell_local_id,
+                                    unsigned int face_id) const noexcept
+  {
+    const auto offset = face_slot_node_offsets_[face_offsets_[cell_local_id] + face_id];
+    return offset == std::numeric_limits<std::uint32_t>::max() ? INVALID_FACE_SLOT : offset;
+  }
+
   /**
    * Check whether a cell face reads lagged local incoming angular flux.
    *
@@ -241,6 +263,9 @@ public:
 
 private:
   // A rank has at most UINT32_MAX local faces. Valid slots and peer indices are smaller.
+  static constexpr std::uint32_t INVALID_COMPACT_FACE_INDEX =
+    std::numeric_limits<std::uint32_t>::max();
+
   /// Independent delayed-flux classifications for a local cell face.
   enum DelayedFaceFlag : std::uint8_t
   {
@@ -252,6 +277,8 @@ private:
 
   CBC_FLUDSCommonData(const SPDS& spds,
                       const std::vector<CellFaceNodalMapping>& grid_nodal_mappings);
+  void BuildOrdinaryFaceSlotPlan(const CBC_SPDS& spds, std::size_t num_ordinary_local_faces);
+  void SetTotalOrdinaryFaceSlotNodes(const CBC_SPDS& spds, std::uint64_t total);
 
   LaggedLayout BuildLaggedLayout(const CBC_SPDS& spds) const;
 
@@ -265,13 +292,13 @@ private:
   /// Borrowed SPDS offsets into arrays indexed by local face.
   const std::vector<std::uint32_t>& face_offsets_;
   /// Local-face-indexed incoming slots.
-  std::vector<std::size_t> incoming_face_slots_;
+  std::vector<std::uint32_t> incoming_face_slots_;
   /// Slot-indexed local cells associated with received face psi.
   std::vector<std::uint32_t> incoming_face_cells_;
   /// Local-face-indexed downstream incoming slots.
-  std::vector<std::size_t> outgoing_face_slots_;
+  std::vector<std::uint32_t> outgoing_face_slots_;
   /// Ordinary successor peer indices by local face.
-  std::vector<std::size_t> outgoing_peer_indices_;
+  std::vector<std::uint32_t> outgoing_peer_indices_;
   /// Incoming face-slot records grouped by upstream location.
   std::map<int, std::vector<std::uint64_t>> incoming_slot_records_by_upstream_location_;
   /**
@@ -292,6 +319,10 @@ private:
   std::vector<std::vector<std::pair<std::size_t, std::size_t>>> delayed_send_swaps_;
   /// Flags for delayed-face classification, by local face.
   std::vector<std::uint8_t> delayed_face_flags_;
+  /// Total number of nodes in the ordinary face slot bank.
+  std::uint32_t total_ordinary_face_slot_nodes_ = 0;
+  /// Slot offsets in face nodes, by cell face.
+  std::unique_ptr<std::uint32_t[]> face_slot_node_offsets_;
 
 public:
   /**

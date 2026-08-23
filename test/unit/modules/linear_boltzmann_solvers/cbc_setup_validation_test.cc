@@ -212,7 +212,8 @@ TEST(CBCSetupValidation, NonemptyFLUDSRequiresFinalization)
   cell->global_id = static_cast<std::uint64_t>(mpi_comm.rank());
   cell->partition_id = mpi_comm.rank();
   mesh->AddGlobalCell(cell);
-  CBC_SPDS spds(0, Vector3{1, 0, 0}, mesh, SPDSFaceNeighborInfoVec(1), false);
+  CBC_SPDS spds(
+    0, Vector3{1, 0, 0}, mesh, SPDSFaceNeighborInfoVec(1), false, CBC_SPDS::TaskStorage::HOST_CSR);
   const std::vector<CellFaceNodalMapping> mappings(1);
   const auto common = CBC_FLUDSCommonData::MakeAlpha(spds, mappings);
   EXPECT_THROW((CBC_FLUDS(1, 1, *common)), std::logic_error);
