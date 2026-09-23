@@ -72,6 +72,8 @@ OpenSn-specific variants:
 - `sycl_arch=<value>`: SYCL target architecture. Default: `spir64_gen`.
 - `sycl_target_backend=<value>`: optional SYCL target backend value.
 - `sycl_register_alloc_mode=<value>`: optional SYCL register allocation mode.
+- `+tcmalloc` / `~tcmalloc`: link the console and unit tests with TCMalloc from
+  `gperftools`. Default: `~tcmalloc`, which uses the system allocator.
 
 The package also inherits standard `CMakePackage` variants such as
 `build_type`, `generator`, and `ipo`.

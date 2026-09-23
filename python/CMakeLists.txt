@@ -94,4 +94,7 @@ target_link_libraries(opensn
     PRIVATE
     libopensnpy
 )
+if(OPENSN_WITH_TCMALLOC)
+  target_link_libraries(opensn PRIVATE ${TCMALLOC_LIBRARY})
+endif()
 target_compile_options(opensn PRIVATE ${OPENSN_CXX_FLAGS})

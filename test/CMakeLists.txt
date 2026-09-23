@@ -23,6 +23,9 @@ target_link_libraries(opensn-unit
     GTest::gmock_main
     GTest::gtest_main
 )
+if(OPENSN_WITH_TCMALLOC)
+  target_link_libraries(opensn-unit PRIVATE ${TCMALLOC_LIBRARY})
+endif()
 if(OPENSN_WITH_PRECICE)
   # The exchange tests run a reference preCICE receiver beside the OpenSn participant.
   target_link_libraries(opensn-unit PRIVATE opensn_precice precice::precice)

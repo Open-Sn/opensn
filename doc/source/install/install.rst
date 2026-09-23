@@ -305,6 +305,37 @@ shuts down. Both do so after the input's objects, which use PETSc and MPI, are
 destroyed. An input finalizes nothing itself. An input that calls
 ``MPI.Finalize()`` stops with an error.
 
+Memory allocator
+^^^^^^^^^^^^^^^^
+
+If CMake finds TCMalloc from gperftools, it links the console application and
+the unit tests with it. TCMalloc keeps per-thread caches, which avoids the
+growth in memory use that the glibc allocator can show when many threads
+allocate. The configure output reports the library on the ``Found TCMalloc:``
+line.
+
+TCMalloc is optional. You can install it with
+``apt install libgoogle-perftools-dev``, ``brew install gperftools``, or
+``spack install gperftools``, and add a non-system prefix to
+``CMAKE_PREFIX_PATH``. The dependency build installs it when configured with
+``-DENABLE_TCMALLOC=ON``. CMake searches for ``libtcmalloc_minimal`` first and
+then ``libtcmalloc``. Set ``TCMALLOC_LIBRARY`` to use a particular library.
+
+``OPENSN_USE_TCMALLOC`` controls the search:
+
+- ``AUTO`` (default) uses TCMalloc if it is found.
+- ``ON`` requires TCMalloc and stops the configuration if it is not found.
+- ``OFF`` uses the system allocator.
+
+Builds with the address, memory, or thread sanitizer do not use TCMalloc,
+because the sanitizer replaces the allocator. An allocator takes effect only
+when the program loads it at startup, so the ``pyopensn`` module is not linked
+with TCMalloc. To use it with the module on Linux, preload it:
+
+.. code-block:: shell
+
+   LD_PRELOAD=/path/to/libtcmalloc_minimal.so python3 input.py
+
 GPU builds
 ^^^^^^^^^^
 

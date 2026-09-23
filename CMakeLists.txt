@@ -167,6 +167,11 @@ if(OPENSN_WITH_PYTHON_MODULE)
   set(OPENSN_WITH_PYTHON ON CACHE BOOL "Python support requested for building module" FORCE)
 endif()
 
+# TCMalloc for the opensn console and unit-test executables
+set(OPENSN_USE_TCMALLOC AUTO CACHE STRING
+    "Link the opensn console and unit tests with TCMalloc: AUTO (if found), ON, or OFF")
+set_property(CACHE OPENSN_USE_TCMALLOC PROPERTY STRINGS AUTO ON OFF)
+
 # dependencies
 if((OPENSN_USE_GPU_AWARE_MPI AND OPENSN_WITH_GPU) OR (OPENSN_WITH_PYTHON AND OPENSN_CHECK_MPI4PY))
   # FindMPI then reports MPI_Get_library_version, which the GPU-aware MPI and mpi4py checks read.
@@ -276,6 +281,41 @@ message(STATUS "BLAS/LAPACK: ${PETSC_BLASLAPACK_LIBRARIES}")
 find_package(caliper REQUIRED)
 if(caliper_FOUND)
   message(STATUS "Found Caliper: ${caliper_DIR}")
+endif()
+
+# An allocator replaces malloc only when the program loads it at startup, so only the executables
+# link TCMalloc. Address, memory, and thread sanitizers replace malloc themselves.
+string(TOUPPER "${OPENSN_USE_TCMALLOC}" OPENSN_USE_TCMALLOC)
+if(NOT OPENSN_USE_TCMALLOC MATCHES "^(AUTO|ON|OFF)$")
+  message(FATAL_ERROR "OPENSN_USE_TCMALLOC must be AUTO, ON, or OFF, not \"${OPENSN_USE_TCMALLOC}\"")
+endif()
+set(OPENSN_WITH_TCMALLOC OFF)
+if(NOT OPENSN_USE_TCMALLOC STREQUAL "OFF")
+  set(_opensn_malloc_flags "${CMAKE_CXX_FLAGS} ${CMAKE_EXE_LINKER_FLAGS}")
+  if(CMAKE_BUILD_TYPE)
+    string(TOUPPER "${CMAKE_BUILD_TYPE}" _config)
+    string(APPEND _opensn_malloc_flags
+           " ${CMAKE_CXX_FLAGS_${_config}} ${CMAKE_EXE_LINKER_FLAGS_${_config}}")
+  endif()
+  if(_opensn_malloc_flags MATCHES "-fsanitize=[^ ]*(address|memory|thread)")
+    if(OPENSN_USE_TCMALLOC STREQUAL "ON")
+      message(FATAL_ERROR "OPENSN_USE_TCMALLOC=ON cannot be used with a sanitizer that replaces malloc")
+    endif()
+    message(STATUS "TCMalloc: not used with a sanitizer that replaces malloc")
+  else()
+    find_library(TCMALLOC_LIBRARY NAMES tcmalloc_minimal tcmalloc
+                 DOC "TCMalloc library for the opensn console and unit tests")
+    if(TCMALLOC_LIBRARY)
+      set(OPENSN_WITH_TCMALLOC ON)
+      message(STATUS "Found TCMalloc: ${TCMALLOC_LIBRARY}")
+    elseif(OPENSN_USE_TCMALLOC STREQUAL "ON")
+      message(FATAL_ERROR
+        "OPENSN_USE_TCMALLOC=ON but TCMalloc was not found. Add the gperftools install prefix to "
+        "CMAKE_PREFIX_PATH or set TCMALLOC_LIBRARY to the library.")
+    else()
+      message(STATUS "TCMalloc: not found, using the system allocator")
+    endif()
+  endif()
 endif()
 
 if(OPENSN_WITH_PRECICE)
