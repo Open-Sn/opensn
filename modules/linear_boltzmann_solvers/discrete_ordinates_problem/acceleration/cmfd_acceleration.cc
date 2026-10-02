@@ -478,13 +478,13 @@ CMFDAcceleration::Initialize()
   coarse_phi_new_.clear();
 
   if (coarse_mesh_type_ == "identity")
-    coarse_mesh_ = CMFDCoarseMesh::BuildIdentity(*do_problem_.GetGrid());
+    coarse_mesh_ = CMFDCoarseMesh::BuildIdentity(*do_problem_.GetMesh());
   else if (coarse_mesh_type_ == "local_aggregation")
     coarse_mesh_ = CMFDCoarseMesh::BuildLocalAggregation(
-      *do_problem_.GetGrid(), aggregation_size_, allow_mixed_material_aggregation_);
+      *do_problem_.GetMesh(), aggregation_size_, allow_mixed_material_aggregation_);
   else if (coarse_mesh_type_ == "global_aggregation")
     coarse_mesh_ = CMFDCoarseMesh::BuildGlobalAggregation(
-      *do_problem_.GetGrid(), aggregation_size_, allow_mixed_material_aggregation_);
+      *do_problem_.GetMesh(), aggregation_size_, allow_mixed_material_aggregation_);
 
   if (update_wgs_max_its_ > 1 and update_wgs_abs_tol_ > balance_residual_tolerance_)
     log.Log0Warning() << "CMFD update_wgs_abs_tol (" << update_wgs_abs_tol_
@@ -956,7 +956,7 @@ CMFDAcceleration::FineGroupEnd(const unsigned int coarse_group) const
 void
 CMFDAcceleration::InitializeHomogenization()
 {
-  const auto& grid = *do_problem_.GetGrid();
+  const auto& grid = *do_problem_.GetMesh();
   const auto& unit_cell_matrices = do_problem_.GetUnitCellMatrices();
   const auto& xs_map = do_problem_.GetBlockID2XSMap();
   const auto num_groups = static_cast<std::size_t>(num_groups_);
@@ -1113,7 +1113,7 @@ CMFDAcceleration::BuildHomogenizedXS(const std::vector<double>& phi, const bool 
   std::size_t local_invalid_buffers = 0;
   if (use_flux)
   {
-    const auto& grid = *do_problem_.GetGrid();
+    const auto& grid = *do_problem_.GetMesh();
     const auto& transport_views = do_problem_.GetCellTransportViews();
     const auto& unit_cell_matrices = do_problem_.GetUnitCellMatrices();
     std::map<int, std::vector<double>> pid_values;
@@ -1498,7 +1498,7 @@ CMFDAcceleration::BuildCoarseFluxCache()
 void
 CMFDAcceleration::BuildFaceCurrentCache()
 {
-  const auto& grid = *do_problem_.GetGrid();
+  const auto& grid = *do_problem_.GetMesh();
   const auto& outflow_views = do_problem_.GetCellOutflowViews();
 
   std::map<int, std::set<std::tuple<uint64_t, std::size_t, uint64_t, unsigned int>>>
@@ -1772,7 +1772,7 @@ CMFDAcceleration::ComputePartialOutwardCurrents(const CMFDCoarseCell& coarse_cel
                                                 const std::size_t face_index,
                                                 const unsigned int coarse_group) const
 {
-  const auto& grid = *do_problem_.GetGrid();
+  const auto& grid = *do_problem_.GetMesh();
   const auto& coarse_face = coarse_cell.faces.at(face_index);
   const auto& outflow_views = do_problem_.GetCellOutflowViews();
 
@@ -2086,7 +2086,7 @@ CMFDAcceleration::FluxUpdateDiagnostics
 CMFDAcceleration::AnalyzeFluxUpdate(const std::vector<double>& phi, const double k_eff) const
 {
   const auto& transport_views = do_problem_.GetCellTransportViews();
-  const auto& grid = *do_problem_.GetGrid();
+  const auto& grid = *do_problem_.GetMesh();
   double local_min_phi = std::numeric_limits<double>::max();
   bool local_nonfinite = false;
   for (const auto& cell : grid.GetLocalCells())
