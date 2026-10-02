@@ -1121,11 +1121,11 @@ CMFDAcceleration::BuildHomogenizedXS(const std::vector<double>& phi, const bool 
       pid_values[pid].assign(count * num_groups, 0.0);
     for (const auto& cell : grid.GetLocalCells())
     {
-      const auto& [pid, record] = homogenization_send_records_[cell->local_id];
+      const auto& [pid, record] = homogenization_send_records_[cell.local_id];
       auto& integrals = pid_values.at(pid);
       const auto offset = record * num_groups;
-      const auto& view = transport_views[cell->local_id];
-      const auto& intV_shapeI = unit_cell_matrices[cell->local_id].intV_shapeI;
+      const auto& view = transport_views[cell.local_id];
+      const auto& intV_shapeI = unit_cell_matrices[cell.local_id].intV_shapeI;
       for (int i = 0; i < view.GetNumNodes(); ++i)
       {
         const auto phi_map = view.MapDOF(i, 0, first_group_);
@@ -2091,7 +2091,7 @@ CMFDAcceleration::AnalyzeFluxUpdate(const std::vector<double>& phi, const double
   bool local_nonfinite = false;
   for (const auto& cell : grid.GetLocalCells())
   {
-    const auto& transport_view = transport_views[cell->local_id];
+    const auto& transport_view = transport_views[cell.local_id];
     for (int i = 0; i < transport_view.GetNumNodes(); ++i)
     {
       const auto phi_map = transport_view.MapDOF(i, 0, first_group_);
