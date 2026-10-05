@@ -971,15 +971,16 @@ CMFDAcceleration::InitializeHomogenization()
   std::size_t local_invalid_volumes = 0;
   for (const auto& membership : coarse_mesh_.LocalFineCellMemberships())
   {
-    const auto& cell = grid.GetGlobalCell(membership.fine_cell_id);
-    const auto& intV_shapeI = unit_cell_matrices[cell.local_id].intV_shapeI;
+    const auto cell_local_id = grid.MapCellGlobalID2LocalID(membership.fine_cell_id);
+    const auto& cell = grid.GetLocalCell(cell_local_id);
+    const auto& intV_shapeI = unit_cell_matrices[cell_local_id].intV_shapeI;
     const double volume = std::accumulate(intV_shapeI.begin(), intV_shapeI.end(), 0.0);
     if (not std::isfinite(volume) or volume <= 0.0)
       ++local_invalid_volumes;
     const RecordKey key{
       membership.coarse_cell_partition_id, membership.coarse_cell_id, cell.block_id};
-    fine_cell_keys[cell.local_id] = key;
-    has_record[cell.local_id] = true;
+    fine_cell_keys[cell_local_id] = key;
+    has_record[cell_local_id] = true;
     record_volumes[key] += volume;
   }
 
@@ -1119,13 +1120,13 @@ CMFDAcceleration::BuildHomogenizedXS(const std::vector<double>& phi, const bool 
     std::map<int, std::vector<double>> pid_values;
     for (const auto& [pid, count] : homogenization_send_counts_)
       pid_values[pid].assign(count * num_groups, 0.0);
-    for (const auto& cell : grid.GetLocalCells())
+    for (std::uint32_t cell_local_id = 0; cell_local_id < grid.GetLocalCellCount(); ++cell_local_id)
     {
-      const auto& [pid, record] = homogenization_send_records_[cell.local_id];
+      const auto& [pid, record] = homogenization_send_records_[cell_local_id];
       auto& integrals = pid_values.at(pid);
       const auto offset = record * num_groups;
-      const auto& view = transport_views[cell.local_id];
-      const auto& intV_shapeI = unit_cell_matrices[cell.local_id].intV_shapeI;
+      const auto& view = transport_views[cell_local_id];
+      const auto& intV_shapeI = unit_cell_matrices[cell_local_id].intV_shapeI;
       for (int i = 0; i < view.GetNumNodes(); ++i)
       {
         const auto phi_map = view.MapDOF(i, 0, first_group_);
