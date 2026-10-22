@@ -215,10 +215,10 @@ AAH_ASynchronousCommunicator::ReceiveDelayedData()
     for (int m = 0; m < delayed_preloc_msg_data_[i].size(); ++m)
     {
       const auto& [source, size, block_pos] = delayed_preloc_msg_data_[i][m];
-      const int psi_tag = GetMessageTag(m, 0);
+      const auto psi_tag = GetMessageTag(m, 0);
       if (not delayed_preloc_msg_received_[i][m])
       {
-        const int psiE_tag = csda_enabled_ ? GetMessageTag(m, 1) : 0;
+        const mpi::Tag psiE_tag = csda_enabled_ ? GetMessageTag(m, 1) : mpi::Tag{0};
         if (not comm.iprobe(source, psi_tag) or
             (csda_enabled_ and not comm.iprobe(source, psiE_tag)))
         {
@@ -266,10 +266,10 @@ AAH_ASynchronousCommunicator::ReceiveUpstreamPsi()
     for (int m = 0; m < preloc_msg_data_[i].size(); ++m)
     {
       const auto& [source, size, block_pos] = preloc_msg_data_[i][m];
-      const int psi_tag = GetMessageTag(m, 0);
+      const auto psi_tag = GetMessageTag(m, 0);
       if (not preloc_msg_received_[i][m])
       {
-        const int psiE_tag = csda_enabled_ ? GetMessageTag(m, 1) : 0;
+        const mpi::Tag psiE_tag = csda_enabled_ ? GetMessageTag(m, 1) : mpi::Tag{0};
         if (not comm.iprobe(source, psi_tag) or
             (csda_enabled_ and not comm.iprobe(source, psiE_tag)))
         {
