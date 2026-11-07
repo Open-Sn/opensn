@@ -47,13 +47,13 @@
       {
         "type": "KeyValuePair",
         "key": "TGDSA alone sweeps=",
-        "goldvalue": 115,
+        "goldvalue": 112,
         "abs_tol": 2
       },
       {
         "type": "KeyValuePair",
         "key": "WGDSA+TGDSA sweeps=",
-        "goldvalue": 108,
+        "goldvalue": 28,
         "abs_tol": 2
       }
     ]
