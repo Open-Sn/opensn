@@ -1471,24 +1471,29 @@ CMFDAcceleration::BuildHomogenizedXS(std::span<const double> phi, const bool use
 
       // The diffusion coefficient only sets the coupling that the current correction completes,
       // so it uses weight magnitudes, which keep it positive. Each fine group's transport cross
-      // section is homogenized in space before it is inverted.
+      // section is homogenized in space before it is inverted. Where it is void, the group uses the
+      // weighted diffusion coefficients of the acceleration methods instead, which are V / S in
+      // void materials (DiscreteOrdinatesProblem::GetDSADiffusionCoefficient).
       double diffusion_numerator = 0.0;
       double diffusion_denominator = 0.0;
       for (auto g = g_begin; g < g_end; ++g)
       {
         double group_weight = 0.0;
         double transport_rate = 0.0;
+        double dsa_diffusion_rate = 0.0;
         for (const auto& material : coarse_xs.materials)
         {
+          const auto& xs = *xs_map.at(material.block_id);
           const double weight = std::fabs(material.weights[g]);
           group_weight += weight;
-          transport_rate += xs_map.at(material.block_id)->GetSigmaTransport(adjoint)[g] * weight;
+          transport_rate += xs.GetSigmaTransport(adjoint)[g] * weight;
+          dsa_diffusion_rate += do_problem_.GetDSADiffusionCoefficient(xs)[g] * weight;
         }
         if (group_weight == 0.0)
           continue;
         const double sigma_tr = transport_rate / group_weight;
         const double diffusion = sigma_tr < MultiGroupXS::TRANSPORT_XS_TOLERANCE
-                                   ? MultiGroupXS::MAX_DIFFUSION_COEFFICIENT
+                                   ? dsa_diffusion_rate / group_weight
                                    : 1.0 / (3.0 * sigma_tr);
         diffusion_numerator += group_weight * diffusion;
         diffusion_denominator += group_weight;
