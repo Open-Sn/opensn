@@ -75,16 +75,17 @@ SMMAcceleration::CheckRequirements(std::vector<std::string>& errors) const
                           "supported.");
   // The low-order source correction divides the second-moment closure by the transport cross
   // section, so it is not defined in a void group.
+  const double sigma_tr_min = do_problem_.GetOptions().dsa_void_sigma_tr;
   for (const auto& [block_id, xs] : do_problem_.GetBlockID2XSMap())
   {
     const auto& sigma_tr = xs->GetSigmaTransport(do_problem_.GetOptions().adjoint);
     for (auto g = front_gs_.first_group; g <= front_gs_.last_group; ++g)
-      if (std::fabs(sigma_tr.at(g)) < MultiGroupXS::TRANSPORT_XS_TOLERANCE)
+      if (std::fabs(sigma_tr.at(g)) < sigma_tr_min)
       {
         std::ostringstream message;
         message << GetName() << ": the material of block " << block_id << " is void in group " << g
-                << " (transport cross section below " << MultiGroupXS::TRANSPORT_XS_TOLERANCE
-                << "), which SMM does not support.";
+                << " (transport cross section below " << sigma_tr_min
+                << ", option dsa_void_sigma_tr), which SMM does not support.";
         errors.emplace_back(message.str());
         break;
       }

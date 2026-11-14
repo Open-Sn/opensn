@@ -196,6 +196,7 @@ Problem options available in Python include:
 * ``ags_tolerance``
 * ``ags_convergence_check``
 * ``ags_groupset_order``
+* ``dsa_void_sigma_tr`` (see :doc:`iterative_methods`)
 * ``field_function_prefix_option``
 * ``field_function_prefix``
 * ``fused_aao_sweep`` and ``fused_aao_lanes`` for GPU ``"AAH"`` sweeps (see
