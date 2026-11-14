@@ -35,8 +35,10 @@ public:
   static constexpr double STOPPING_POWER_TOLERANCE = 1.0e-12;
   /**
    * Transport cross-section magnitude below which a group is void in the diffusion acceleration
-   * methods. Such groups get D = MAX_DIFFUSION_COEFFICIENT here. A DiscreteOrdinatesProblem replaces
-   * it with a length of its geometry (DiscreteOrdinatesProblem::GetDSADiffusionCoefficient).
+   * methods. Such groups get D = MAX_DIFFUSION_COEFFICIENT here. It is also the default of the
+   * problem option dsa_void_sigma_tr, below which a DiscreteOrdinatesProblem replaces the
+   * coefficient with a length of its geometry
+   * (DiscreteOrdinatesProblem::GetDSADiffusionCoefficient).
    */
   static constexpr double TRANSPORT_XS_TOLERANCE = 1.0e-12;
   /// Upper bound on diffusion coefficients in void and near-void groups.
