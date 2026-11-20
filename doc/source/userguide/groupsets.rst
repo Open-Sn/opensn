@@ -118,7 +118,10 @@ Important rules:
 ----------------------
 
 ``angular_quadrature`` is also required. It defines the angular quadrature used
-for the groupset.
+for the groupset. Groupsets may use different angular directions and weights.
+Their quadratures must have the same scattering order and the same sequence
+of spherical harmonics :math:`(\ell,m)` because the groupsets share flux-moment
+storage.
 
 Example:
 

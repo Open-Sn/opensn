@@ -2048,6 +2048,15 @@
     ]
   },
   {
+    "file": "groupset_moment_layout.py",
+    "comment": "Reject incompatible ordered harmonics collectively, including a rank-local permutation",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "LAYOUT_P1_REJECTED_RANKS=", "goldvalue": 2, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "LAYOUT_P2_REJECTED_RANKS=", "goldvalue": 2, "abs_tol": 0}
+    ]
+  },
+  {
     "file": "problem_configuration_rejections.py",
     "comment": "Problem configuration rules reject incomplete or non-consecutive groupset partitions, missing cross sections on one rank (reduced across ranks), short cross sections, restart options, TGDSA on a single-group groupset, missing quadratures, combined violations, spherical/RZ meshes on the Cartesian problem, azimuthal aggregation on unstructured RZ meshes, non-planar reflecting boundaries (owned by one rank), and an unusable restart directory (rank 0 only). Rejected RZ and non-planar boundary changes leave the problem unchanged",
     "num_procs": 2,
