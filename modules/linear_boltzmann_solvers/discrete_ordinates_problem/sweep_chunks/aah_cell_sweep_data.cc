@@ -30,11 +30,12 @@ AAHCellSweepData::AAHCellSweepData(const Mesh& grid,
   {
     const auto& cell = grid.GetLocalCell(c);
     const auto& mapping = discretization.GetLocalCellMapping(c);
+    const auto cell_faces = grid.GetCellFaces(c);
     const std::size_t n = mapping.GetNumNodes();
-    num_faces += cell.faces.size();
+    num_faces += cell_faces.size();
     num_vectors += n * n;
     num_scalars += n * n;
-    for (std::size_t f = 0; f < cell.faces.size(); ++f)
+    for (std::size_t f = 0; f < cell_faces.size(); ++f)
     {
       const std::size_t nf = mapping.GetNumFaceNodes(f);
       num_scalars += nf * nf + nf;
@@ -50,6 +51,7 @@ AAHCellSweepData::AAHCellSweepData(const Mesh& grid,
   for (std::size_t c = 0; c < num_cells; ++c)
   {
     const auto& cell = grid.GetLocalCell(c);
+    const auto cell_faces = grid.GetCellFaces(c);
     const auto& mapping = discretization.GetLocalCellMapping(c);
     const auto& matrices = unit_cell_matrices[c];
     const auto& transport_view = cell_transport_views[c];
@@ -66,7 +68,7 @@ AAHCellSweepData::AAHCellSweepData(const Mesh& grid,
     entry.vector_offset = vectors_.size();
     entry.scalar_offset = scalars_.size();
     entry.num_nodes = static_cast<std::uint32_t>(n);
-    entry.num_faces = static_cast<std::uint32_t>(cell.faces.size());
+    entry.num_faces = static_cast<std::uint32_t>(cell_faces.size());
     cells_.push_back(entry);
 
     for (std::size_t i = 0; i < n; ++i)
@@ -76,9 +78,9 @@ AAHCellSweepData::AAHCellSweepData(const Mesh& grid,
       for (std::size_t j = 0; j < n; ++j)
         scalars_.push_back(matrices.intV_shapeI_shapeJ(i, j));
 
-    for (std::size_t f = 0; f < cell.faces.size(); ++f)
+    for (std::size_t f = 0; f < cell_faces.size(); ++f)
     {
-      const auto& cell_face = cell.faces[f];
+      const auto& cell_face = cell_faces[f];
       const std::size_t nf = mapping.GetNumFaceNodes(f);
 
       Face face;
