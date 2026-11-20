@@ -160,12 +160,11 @@ CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem& do_problem,
     for (int i = 0; i < transport_view.GetNumNodes(); ++i)
     {
       const auto node_volume = cell_matrices.intV_shapeI(i);
-      const auto phi_map = transport_view.MapDOF(i, 0, first_group);
       for (unsigned int cg = 0; cg < num_coarse_groups; ++cg)
         for (unsigned int gsg = CoarseGroupBegin(cg, group_aggregation_size);
              gsg < CoarseGroupEnd(cg, num_groups, group_aggregation_size);
              ++gsg)
-          group_integrals[cg] += phi[phi_map + gsg] * node_volume;
+          group_integrals[cg] += phi[transport_view.MapDOF(i, 0, first_group + gsg)] * node_volume;
     }
 
     auto& keys = pid_keys[membership.coarse_cell_partition_id];
@@ -329,12 +328,11 @@ CMFDApplyFineCellRatios(const DiscreteOrdinatesProblem& do_problem,
     for (int i = 0; i < transport_view.GetNumNodes(); ++i)
       for (unsigned int m = 0; m < num_moments; ++m)
       {
-        const auto phi_map = transport_view.MapDOF(i, m, first_group);
         for (unsigned int cg = 0; cg < num_coarse_groups; ++cg)
           for (unsigned int gsg = CoarseGroupBegin(cg, group_aggregation_size);
                gsg < CoarseGroupEnd(cg, num_groups, group_aggregation_size);
                ++gsg)
-            phi[phi_map + gsg] *= ratios[cg];
+            phi[transport_view.MapDOF(i, m, first_group + gsg)] *= ratios[cg];
       }
   }
 }

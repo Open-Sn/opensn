@@ -106,12 +106,11 @@ ComputeFissionProductionImpl(const LBSProblem& lbs_problem,
     const int num_nodes = transport_view.GetNumNodes();
     for (int i = 0; i < num_nodes; ++i)
     {
-      const auto uk_map = transport_view.MapDOF(i, 0, 0);
       const double IntV_ShapeI = cell_matrices.intV_shapeI(i);
 
       for (unsigned int gp = first_grp; gp <= last_grp; ++gp)
       {
-        const double value = production[gp] * phi[uk_map + gp] * IntV_ShapeI;
+        const double value = production[gp] * phi[transport_view.MapDOF(i, 0, gp)] * IntV_ShapeI;
         local_production += value;
         cell_production += value;
       }
@@ -215,12 +214,11 @@ ComputeFissionRate(const LBSProblem& lbs_problem, const std::vector<double>& phi
     const int num_nodes = transport_view.GetNumNodes();
     for (auto i = 0; i < num_nodes; ++i)
     {
-      const auto uk_map = transport_view.MapDOF(i, 0, 0);
       const double IntV_ShapeI = cell_matrices.intV_shapeI(i);
 
       // Loop over groups
       for (unsigned int g = first_grp; g <= last_grp; ++g)
-        local_fission_rate += sigma_f[g] * phi[uk_map + g] * IntV_ShapeI;
+        local_fission_rate += sigma_f[g] * phi[transport_view.MapDOF(i, 0, g)] * IntV_ShapeI;
     } // for node
   } // for cell
 
@@ -263,10 +261,9 @@ ComputePrecursors(LBSProblem& lbs_problem)
 
     for (int i = 0; i < transport_view.GetNumNodes(); ++i)
     {
-      const auto uk_map = transport_view.MapDOF(i, 0, 0);
       double delayed_production = 0.0;
       for (unsigned int g = 0; g < lbs_problem.GetNumGroups(); ++g)
-        delayed_production += nu_delayed_sigma_f[g] * phi_new_local[uk_map + g];
+        delayed_production += nu_delayed_sigma_f[g] * phi_new_local[transport_view.MapDOF(i, 0, g)];
 
       const size_t node_base = discretization.MapDOFLocal(*cell, i) * J;
       for (unsigned int j = 0; j < precursors.size(); ++j)
