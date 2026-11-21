@@ -119,7 +119,7 @@ CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem& do_problem,
                        const unsigned int first_group,
                        const unsigned int num_groups,
                        const CMFDCoarseMesh& coarse_mesh,
-                       const std::vector<double>& phi)
+                       std::span<const double> phi)
 {
   return CMFDRestrictScalarFlux(do_problem, first_group, num_groups, 1, coarse_mesh, phi);
 }
@@ -130,12 +130,12 @@ CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem& do_problem,
                        const unsigned int num_groups,
                        const unsigned int group_aggregation_size,
                        const CMFDCoarseMesh& coarse_mesh,
-                       const std::vector<double>& phi)
+                       std::span<const double> phi)
 {
   const auto& transport_views = do_problem.GetCellTransportViews();
   const auto& unit_cell_matrices = do_problem.GetUnitCellMatrices();
 
-  OpenSnInvalidArgumentIf(phi.size() != do_problem.GetPhiNewLocal().size(),
+  OpenSnInvalidArgumentIf(phi.size() != do_problem.GetFluxMomentLayout().GetNumLocalDOFs(),
                           "Input scalar flux vector size does not match the transport problem.");
 
   OpenSnInvalidArgumentIf(group_aggregation_size == 0,
@@ -307,7 +307,7 @@ CMFDApplyFineCellRatios(const DiscreteOrdinatesProblem& do_problem,
                         const unsigned int group_aggregation_size,
                         const std::vector<double>& fine_cell_ratios,
                         const bool all_moments,
-                        std::vector<double>& phi)
+                        std::span<double> phi)
 {
   OpenSnInvalidArgumentIf(group_aggregation_size == 0,
                           "CMFD group aggregation size must be greater than zero.");
@@ -316,7 +316,7 @@ CMFDApplyFineCellRatios(const DiscreteOrdinatesProblem& do_problem,
   const auto& transport_views = do_problem.GetCellTransportViews();
   OpenSnInvalidArgumentIf(fine_cell_ratios.size() != grid.GetLocalCellCount() * num_coarse_groups,
                           "CMFD fine-cell ratio vector size mismatch.");
-  OpenSnInvalidArgumentIf(phi.size() != do_problem.GetPhiNewLocal().size(),
+  OpenSnInvalidArgumentIf(phi.size() != do_problem.GetFluxMomentLayout().GetNumLocalDOFs(),
                           "Output scalar flux vector size does not match the transport problem.");
   const unsigned int num_moments = all_moments ? do_problem.GetNumMoments() : 1;
 

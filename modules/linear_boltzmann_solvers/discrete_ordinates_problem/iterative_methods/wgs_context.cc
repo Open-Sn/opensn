@@ -66,8 +66,10 @@ WGSContext::MatrixAction(Mat& matrix, Vec& action_vector, Vec& action)
   LBSVecOps::SetGSScopedValues(do_problem, groupset, 0.0, do_problem.GetQMomentsLocal());
   {
     CALI_CXX_MARK_SCOPE("Source");
-    set_source_function(
-      groupset, do_problem.GetQMomentsLocal(), do_problem.GetPhiOldLocal(), lhs_src_scope_);
+    set_source_function(groupset,
+                        do_problem.GetQMomentsLocal().Blocks(),
+                        do_problem.GetPhiOldLocal().ConstBlocks(),
+                        lhs_src_scope_);
   }
 
   // Disable RHS time term in Krylov operator

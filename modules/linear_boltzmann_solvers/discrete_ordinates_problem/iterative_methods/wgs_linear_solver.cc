@@ -193,8 +193,10 @@ WGSLinearSolver::SetRHS()
     const auto scope = gs_context_ptr->GetRHSSourceScope() | ZERO_INCOMING_DELAYED_PSI;
     {
       CALI_CXX_MARK_SCOPE("Source");
-      gs_context_ptr->set_source_function(
-        groupset, do_problem.GetQMomentsLocal(), do_problem.GetPhiOldLocal(), scope);
+      gs_context_ptr->set_source_function(groupset,
+                                          do_problem.GetQMomentsLocal().Blocks(),
+                                          do_problem.GetPhiOldLocal().ConstBlocks(),
+                                          scope);
     }
 
     // Enable RHS time (tau*psi^n)
@@ -227,8 +229,10 @@ WGSLinearSolver::SetRHS()
     const auto scope = gs_context_ptr->GetRHSSourceScope() | gs_context_ptr->GetLHSSourceScope();
     {
       CALI_CXX_MARK_SCOPE("Source");
-      gs_context_ptr->set_source_function(
-        groupset, do_problem.GetQMomentsLocal(), do_problem.GetPhiOldLocal(), scope);
+      gs_context_ptr->set_source_function(groupset,
+                                          do_problem.GetQMomentsLocal().Blocks(),
+                                          do_problem.GetPhiOldLocal().ConstBlocks(),
+                                          scope);
     }
 
     // Apply transport operator
