@@ -4,6 +4,7 @@
 #pragma once
 
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h"
+#include "modules/linear_boltzmann_solvers/lbs_problem/groupset_blocked_vector.h"
 #include "framework/mesh/mesh/mesh.h"
 #include <petscksp.h>
 #include <cstdint>
@@ -59,11 +60,11 @@ public:
                                                          Vec src,
                                                          PhiSTLOption dest);
 
-  /// Copies one groupset scope from source STL vector to destination STL vector.
+  /// Copies the block of one groupset from a source to a destination flux-moment vector.
   static void GSScopedCopyPrimarySTLvectors(LBSProblem& lbs_problem,
                                             const LBSGroupset& groupset,
-                                            const std::vector<double>& src,
-                                            std::vector<double>& dest);
+                                            const GroupsetBlockedSpan<const double>& src,
+                                            const GroupsetBlockedSpan<double>& dest);
 
   /// Copies one groupset scope between primary STL vectors selected by phi options.
   static void GSScopedCopyPrimarySTLvectors(LBSProblem& lbs_problem,
@@ -71,23 +72,23 @@ public:
                                             PhiSTLOption src,
                                             PhiSTLOption dest);
 
-  /// Copies the groupset part of a primary STL vector into a packed vector of that size.
+  /// Copies the block of one groupset of a flux-moment vector into a vector of the block size.
   static void GetGSScopedValues(LBSProblem& lbs_problem,
                                 const LBSGroupset& groupset,
-                                const std::vector<double>& src,
+                                const GroupsetBlockedVector& src,
                                 std::vector<double>& packed);
 
-  /// Copies a packed vector made by GetGSScopedValues into the groupset part of a primary vector.
+  /// Copies a vector made by GetGSScopedValues into the block of one groupset.
   static void SetGSScopedValues(LBSProblem& lbs_problem,
                                 const LBSGroupset& groupset,
                                 const std::vector<double>& packed,
-                                std::vector<double>& dest);
+                                GroupsetBlockedVector& dest);
 
-  /// Sets the groupset part of a primary STL vector to a value.
+  /// Sets the block of one groupset of a flux-moment vector to a value.
   static void SetGSScopedValues(LBSProblem& lbs_problem,
                                 const LBSGroupset& groupset,
                                 double value,
-                                std::vector<double>& dest);
+                                GroupsetBlockedVector& dest);
 
   /// Assembles a PETSc vector from multiple groupsets.
   static void SetMultiGSPETScVecFromPrimarySTLvector(LBSProblem& lbs_problem,
@@ -103,8 +104,9 @@ public:
 
 private:
   /**
-   * Calls `func(idx, mapped_idx)` for groups [gsi, gsi + gss) at every local node and moment. The
-   * groups must belong to one groupset, whose groups are stored contiguously.
+   * Calls `func(idx, mapped_idx)` for groups [gsi, gsi + gss) at every local node and moment, with
+   * `mapped_idx` relative to the groupset's block. The groups must belong to one groupset, whose
+   * groups are stored contiguously.
    */
   template <typename Functor>
   static int64_t
