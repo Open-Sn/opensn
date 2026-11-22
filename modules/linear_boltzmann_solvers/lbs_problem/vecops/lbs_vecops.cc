@@ -4,9 +4,6 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/vecops/lbs_vecops.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
 #include "framework/math/petsc_utils/petsc_utils.h"
-#include "framework/utils/error.h"
-#include <algorithm>
-#include <string>
 #include <utility>
 
 namespace opensn
@@ -155,30 +152,6 @@ LBSVecOps::SetGSPETScVecFromPrimarySTLvector(
 }
 
 void
-LBSVecOps::SetPrimarySTLvectorFromGSPETScVec(
-  LBSProblem& lbs_problem, const LBSGroupset& groupset, Vec src, PhiSTLOption dest, int64_t offset)
-{
-  auto& dest_vector =
-    (dest == PhiSTLOption::PHI_NEW) ? lbs_problem.GetPhiNewLocal() : lbs_problem.GetPhiOldLocal();
-  const auto dest_phi = dest_vector.Block(lbs_problem.GetFluxBlock(groupset));
-  const PetscScalar* petsc_src = nullptr;
-  OpenSnPETScCall(VecGetArrayRead(src, &petsc_src));
-  int64_t index = offset + GroupsetScopedCopy(lbs_problem,
-                                              groupset.first_group,
-                                              groupset.GetNumGroups(),
-                                              [&](int64_t idx, size_t mapped_idx)
-                                              { dest_phi[mapped_idx] = petsc_src[offset + idx]; });
-  if (groupset.angle_agg)
-  {
-    if (dest == PhiSTLOption::PHI_NEW)
-      groupset.angle_agg->SetNewDelayedAngularDOFsFromArray(index, petsc_src);
-    else if (dest == PhiSTLOption::PHI_OLD)
-      groupset.angle_agg->SetOldDelayedAngularDOFsFromArray(index, petsc_src);
-  }
-  OpenSnPETScCall(VecRestoreArrayRead(src, &petsc_src));
-}
-
-void
 LBSVecOps::SetGroupScopedPETScVecFromPrimarySTLvector(LBSProblem& lbs_problem,
                                                       unsigned int first_group_id,
                                                       unsigned int last_group_id,
@@ -253,40 +226,6 @@ LBSVecOps::GSScopedCopyPrimarySTLvectors(LBSProblem& lbs_problem,
     else if (src == PhiSTLOption::PHI_OLD and dest == PhiSTLOption::PHI_NEW)
       groupset.angle_agg->SetDelayedPsiOld2New();
   }
-}
-
-void
-LBSVecOps::GetGSScopedValues(LBSProblem& lbs_problem,
-                             const LBSGroupset& groupset,
-                             const GroupsetBlockedVector& src,
-                             std::vector<double>& packed)
-{
-  const auto block = src.Block(lbs_problem.GetFluxBlock(groupset));
-  packed.assign(block.begin(), block.end());
-}
-
-void
-LBSVecOps::SetGSScopedValues(LBSProblem& lbs_problem,
-                             const LBSGroupset& groupset,
-                             const std::vector<double>& packed,
-                             GroupsetBlockedVector& dest)
-{
-  const auto block = dest.Block(lbs_problem.GetFluxBlock(groupset));
-  OpenSnLogicalErrorIf(packed.size() != block.size(),
-                       "LBSVecOps::SetGSScopedValues: the saved values do not match the size of "
-                       "groupset " +
-                         std::to_string(groupset.id) + ".");
-  std::copy(packed.begin(), packed.end(), block.begin());
-}
-
-void
-LBSVecOps::SetGSScopedValues(LBSProblem& lbs_problem,
-                             const LBSGroupset& groupset,
-                             double value,
-                             GroupsetBlockedVector& dest)
-{
-  const auto block = dest.Block(lbs_problem.GetFluxBlock(groupset));
-  std::fill(block.begin(), block.end(), value);
 }
 
 void

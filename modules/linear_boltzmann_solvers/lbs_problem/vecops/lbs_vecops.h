@@ -39,13 +39,6 @@ public:
                                                 PhiSTLOption src,
                                                 int64_t offset = 0);
 
-  /// Disassembles a groupset-scoped PETSc vector back into a primary STL vector.
-  static void SetPrimarySTLvectorFromGSPETScVec(LBSProblem& lbs_problem,
-                                                const LBSGroupset& groupset,
-                                                Vec src,
-                                                PhiSTLOption dest,
-                                                int64_t offset = 0);
-
   /// Assembles a vector for a given group span from a source vector.
   static void SetGroupScopedPETScVecFromPrimarySTLvector(LBSProblem& lbs_problem,
                                                          unsigned int first_group_id,
@@ -71,24 +64,6 @@ public:
                                             const LBSGroupset& groupset,
                                             PhiSTLOption src,
                                             PhiSTLOption dest);
-
-  /// Copies the block of one groupset of a flux-moment vector into a vector of the block size.
-  static void GetGSScopedValues(LBSProblem& lbs_problem,
-                                const LBSGroupset& groupset,
-                                const GroupsetBlockedVector& src,
-                                std::vector<double>& packed);
-
-  /// Copies a vector made by GetGSScopedValues into the block of one groupset.
-  static void SetGSScopedValues(LBSProblem& lbs_problem,
-                                const LBSGroupset& groupset,
-                                const std::vector<double>& packed,
-                                GroupsetBlockedVector& dest);
-
-  /// Sets the block of one groupset of a flux-moment vector to a value.
-  static void SetGSScopedValues(LBSProblem& lbs_problem,
-                                const LBSGroupset& groupset,
-                                double value,
-                                GroupsetBlockedVector& dest);
 
   /// Assembles a PETSc vector from multiple groupsets.
   static void SetMultiGSPETScVecFromPrimarySTLvector(LBSProblem& lbs_problem,
