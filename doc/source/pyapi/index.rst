@@ -503,9 +503,9 @@ Discrete ordinates k-eigen acceleration
    :nosignatures:
    :template: python.rst
 
-   solver.SCDSAAcceleration
    solver.SMMAcceleration
    solver.CMFDAcceleration
+   solver.CoarseSCDSAAcceleration
 
 
 Multiphysics coupling

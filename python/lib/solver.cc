@@ -9,7 +9,7 @@
 #include "framework/field_functions/field_function_grid_based.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/discrete_ordinates_keigen_acceleration.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_acceleration.h"
-#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/scdsa_acceleration.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/coarse_scdsa_acceleration.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/smm_acceleration.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_curvilinear_problem/discrete_ordinates_curvilinear_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
@@ -2788,9 +2788,10 @@ WrapPIteration(py::module& slv)
         an iteration is one sweep with ``classic_richardson``, and the PETSc methods make
         additional sweeps, for the right-hand side and to rebuild the angular flux. ``0``
         selects 1, or the deprecated ``update_wgs_max_its`` of
-        :class:`pyopensn.solver.CMFDAcceleration` when that is given. Use 2: it changes the total
-        sweeps little and can make the power iteration converge where one iteration oscillates. Applies only with
-        :class:`pyopensn.solver.CMFDAcceleration`; other acceleration methods reject it.
+        :class:`pyopensn.solver.CMFDAcceleration` when that is given. With CMFD, use 2: it changes
+        the total sweeps little and can make the power iteration converge where one iteration
+        oscillates. Applies only with :class:`pyopensn.solver.CMFDAcceleration` and
+        :class:`pyopensn.solver.CoarseSCDSAAcceleration`. Other acceleration methods reject it.
     reset_phi0: bool, default=True
         If true, reinitializes scalar fluxes to 1.0.
     compute_balance: bool, default=False
@@ -2912,57 +2913,6 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     Wrapper of :cpp:class:`opensn::DiscreteOrdinatesKEigenAcceleration`.
     )"
   );
-  // SCDSA acceleration
-  auto scdsa_acceleration = py::class_<SCDSAAcceleration,
-                                       std::shared_ptr<SCDSAAcceleration>,
-                                       DiscreteOrdinatesKEigenAcceleration>(
-    slv,
-    "SCDSAAcceleration",
-    R"(
-    Construct an SCDSA accelerator for the power iteration k-eigenvalue solver.
-
-    Wrapper of :cpp:class:`opensn::SCDSAAcceleration`.
-
-    Requires a single groupset and, with the AAH sweep, ``l_max_its`` greater than one.
-    ``sdm='pwlc'`` is not supported in 1D spherical geometry. The owning solver checks these
-    requirements in ``Initialize()``. With ``l_max_its`` greater than one, each power iteration
-    performs one sweep after the groupset solve to form the scalar-flux change, i.e. one sweep more
-    than ``l_max_its``.
-    )"
-  );
-  scdsa_acceleration.def(
-    py::init(
-      [](py::kwargs& params)
-      {
-        return SCDSAAcceleration::Create(kwargs_to_param_block(params));
-      }
-    ),
-    R"(
-    SCDSA acceleration for the power iteration k-eigenvalue solver.
-
-    Parameters
-    ----------
-    problem: pyopensn.solver.DiscreteOrdinatesProblem
-        Existing DiscreteOrdinatesProblem instance.
-    l_abs_tol: float, default=1.0e-10
-        Residual tolerance of the diffusion solves, relative to the norm of their right-hand
-        side (the name is historical).
-    max_iters: int, default=100
-        Maximum allowable iterations.
-    verbose: bool, default=False
-        If true, enables verbose output.
-    petsc_options: str, default="ssss"
-        Additional PETSc options.
-    pi_max_its: int, default=50
-        Maximum allowable iterations for inner power iterations.
-    pi_k_tol: float, default=1.0e-10
-        k-eigenvalue tolerance for the inner power iterations.
-    sdm: str, default="pwld"
-        Spatial discretization method to use for the diffusion solver. Valid choices are:
-            - 'pwld' : Piecewise Linear Discontinuous
-            - 'pwlc' : Piecewise Linear Continuous
-    )"
-  );
   // SMM acceleration
   auto smm_acceleration = py::class_<SMMAcceleration,
                                      std::shared_ptr<SMMAcceleration>,
@@ -3016,6 +2966,154 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
         Spatial discretization method to use for the diffusion solver. Valid choices are:
             - 'pwld' : Piecewise Linear Discontinuous
             - 'pwlc' : Piecewise Linear Continuous
+    )"
+  );
+  // Coarse-mesh SCDSA acceleration
+  auto coarse_scdsa_acceleration = py::class_<CoarseSCDSAAcceleration,
+                                              std::shared_ptr<CoarseSCDSAAcceleration>,
+                                              DiscreteOrdinatesKEigenAcceleration>(
+    slv,
+    "CoarseSCDSAAcceleration",
+    R"(
+    Construct a coarse-mesh SCDSA accelerator for the power iteration k-eigenvalue solver.
+
+    Wrapper of :cpp:class:`opensn::CoarseSCDSAAcceleration`.
+    )"
+  );
+  coarse_scdsa_acceleration.def(
+    py::init(
+      [](py::kwargs& params)
+      {
+        return CoarseSCDSAAcceleration::Create(kwargs_to_param_block(params));
+      }
+    ),
+    R"(
+    Source-corrected diffusion synthetic acceleration on a coarse mesh.
+
+    Each power iteration runs the solver's ``sweeps_per_update`` transport sweeps (one by
+    default). The scattering residual of the last sweep and the fission source of the update are
+    restricted to a coarse mesh, where a diffusion problem for the error and for ``k`` is solved
+    directly. The solution is added to the transport scalar flux through a continuous
+    prolongation. The correction is additive: it never divides by a coarse flux, the coarse
+    operator does not depend on the iterate, and the transport solution is unchanged for any
+    coarse mesh.
+
+    The coarse operator uses volume-averaged cross sections, harmonic face coupling, Marshak
+    vacuum faces and reflecting faces with zero current. In adjoint mode it is the transpose of
+    the forward operator. The coarse problem, ``(L - S_x - mu F) eps - mu R F phi* = R (r - f)``
+    with ``p^T eps = 0`` for the correction ``eps`` and ``mu = 1 / k``, is solved by Newton's
+    method on the bordered system with a sparse direct solver (SuperLU_DIST or MUMPS). Newton
+    converges in two to six steps. The factorization is kept while ``1 / k`` changes little, so
+    most updates need none.
+
+    The prolongation is a partition of unity of compactly supported kernels on the coarse-cell
+    centroids, with extra kernels at boundary faces: the face value of the coarse Marshak
+    solution on vacuum faces and the mirror image of the centroid on reflecting faces. It is
+    continuous across coarse faces on any coarse mesh, which the stability of an additive
+    correction on optically thick coarse cells requires.
+
+    Coarse cells thicker than ``max_coarse_cell_mfp`` mean free paths along an axis are split
+    into equal intervals of that axis. A coarse cell many mean free paths thick cannot represent
+    the error modes that a sweep barely damps, and next to vacuum the correction is then unstable.
+    The splitting cannot make a coarse cell smaller than a transport cell, so transport cells many
+    mean free paths thick, such as coarse meshes of black absorbers, still converge slowly or not
+    at all.
+
+    Safeguards: a correction that would make the coarse flux negative is shortened, which keeps
+    the iteration on the fundamental mode, and one whose corrected flux has no positive fission
+    production is skipped. Convergence also requires the last correction to be below 100 times the
+    power-iteration tolerance relative to the coarse flux: an iteration that is unstable on its
+    coarse mesh can otherwise settle at a state that is not a transport eigenpair.
+
+    The last transport pass of each power iteration must have a known scattering source. With
+    ``sweeps_per_update`` m > 1 the solver's pass does m - 1 sweeps per groupset and the
+    accelerator runs one more pass of one sweep per groupset, so m sweeps per groupset in all.
+
+    Requirements: every groupset uses the ``classic_richardson`` inner solver without WGDSA or
+    TGDSA, the problem is not CSDA, 1D spherical or 1D cylindrical, ``max_ags_iterations`` is unset
+    or 1, every material has diffusion data, and PETSc has SuperLU_DIST or MUMPS. RZ problems are
+    supported.
+
+    Parameters
+    ----------
+    problem: pyopensn.solver.DiscreteOrdinatesProblem
+        Existing DiscreteOrdinatesProblem instance.
+    coarse_mesh: str or dict, default="local_aggregation"
+        The coarse mesh, with the types and keys of
+        :class:`pyopensn.solver.CMFDAcceleration`. Coarse cells may contain several materials.
+        Their coefficients are volume averages of the material cross sections, computed once per
+        ``Execute()``.
+    coarse_groups: int or str, default="auto"
+        Number of coarse energy groups, with the splitting of
+        :class:`pyopensn.solver.CMFDAcceleration`: consecutive coarse groups of
+        ``ceil(G / coarse_groups)`` transport groups, and ``"auto"`` keeps every group when
+        ``G <= 16`` and targets 16 coarse groups otherwise. The coarse cross sections are collapsed
+        with a fixed spectrum per coarse cell, the infinite-medium flux of its homogenized material
+        driven by the fission source of the whole problem, and the correction returns to the
+        transport groups with that spectrum. Collapse makes the coarse problem smaller at the cost
+        of some convergence rate.
+    prolongation_radius: float, default=1.5
+        Radius of the prolongation kernels in coarse-cell extents along each axis. Must be at
+        least 0.5. Radii below about 1.5 are unstable on coarse cells thicker than a few mean
+        free paths.
+    max_coarse_cell_mfp: float, default=3.0
+        Largest optical thickness of a coarse cell along each axis, in transport mean free paths
+        of its homogenized material weighted by its infinite-medium spectrum. Thicker cells are
+        split. Pin cells of light-water lattices are about 2 to 3 mean free paths thick and are
+        kept. Smaller values give fewer power iterations and more coarse unknowns. Zero keeps the
+        coarse cells of ``coarse_mesh``.
+    verbose: bool, default=False
+        If true, prints the coarse Newton solve and k of each correction.
+    petsc_options: str, default=""
+        PETSc options for the coarse direct solver. Their prefix is the accelerator ``name``
+        followed by an underscore, for example
+        ``-CoarseSCDSAAcceleration_pc_factor_mat_solver_type mumps``.
+    name: str, default="CoarseSCDSAAcceleration"
+        Name of the accelerator, and the PETSc options prefix of its coarse solver.
+
+    Notes
+    -----
+    Every rank holds the centroid, bounding box and boundary points of every coarse cell for
+    the prolongation. Each correction exchanges only the coarse values next to a rank's cells.
+    The inherited ``l_abs_tol``, ``max_iters``, ``pi_max_its`` and ``pi_k_tol`` are
+    not used.
+    )"
+  );
+  coarse_scdsa_acceleration.def(
+    "GetNumCoarseCells",
+    &CoarseSCDSAAcceleration::GetNumCoarseCells,
+    R"(
+    Return the global number of coarse cells.
+
+    The owning solver builds the coarse mesh at the start of each ``Execute()``. Before the first
+    ``Execute()`` the count is zero.
+    )"
+  );
+  coarse_scdsa_acceleration.def(
+    "GetNumSkippedCorrections",
+    &CoarseSCDSAAcceleration::GetNumSkippedCorrections,
+    R"(
+    Return the number of corrections skipped in the last ``Execute()`` because the coarse solve
+    failed.
+    )"
+  );
+  coarse_scdsa_acceleration.def(
+    "GetNumShortenedCorrections",
+    &CoarseSCDSAAcceleration::GetNumShortenedCorrections,
+    R"(
+    Return the number of corrections in the last ``Execute()`` that were shortened so that the
+    coarse flux stays positive.
+    )"
+  );
+  coarse_scdsa_acceleration.def(
+    "GetNumFactorizations",
+    &CoarseSCDSAAcceleration::GetNumFactorizations,
+    R"(
+    Return the number of factorizations of the coarse Newton matrix in the last ``Execute()``.
+
+    The coarse solve keeps a factorization while ``1 / k`` changes by less than one percent and
+    each step is at most half the previous one, so this is usually far below the number of Newton
+    steps.
     )"
   );
   // CMFD acceleration

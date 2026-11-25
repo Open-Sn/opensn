@@ -356,8 +356,8 @@ TEST(CMFDCoarseMesh, LogicalVolumeOverlayRejectsHolesAndOverlaps)
   const auto left =
     std::make_shared<PredicateLogicalVolume>([](const Vector3& point) { return point.z < 2.0; });
 
-  EXPECT_THROW(CMFDCoarseMesh::BuildLogicalVolumeOverlay(*grid, {all, all}), std::logic_error);
-  EXPECT_THROW(CMFDCoarseMesh::BuildLogicalVolumeOverlay(*grid, {left}), std::logic_error);
+  EXPECT_THROW(CMFDCoarseMesh::BuildLogicalVolumeOverlay(*grid, {all, all}), std::invalid_argument);
+  EXPECT_THROW(CMFDCoarseMesh::BuildLogicalVolumeOverlay(*grid, {left}), std::invalid_argument);
 }
 
 TEST(CMFDCoarseMesh, LogicalVolumeOverlaySplitsDisconnectedRegion)
@@ -511,7 +511,8 @@ TEST(CMFDCoarseMesh, CartesianOverlayUsesHalfOpenIntervalsAndValidatesCoverage)
   EXPECT_THROW(CMFDCoarseMesh::BuildCartesianOverlay(*grid, {}, {}, {}), std::invalid_argument);
   EXPECT_THROW(CMFDCoarseMesh::BuildCartesianOverlay(*grid, {}, {}, {0.0, 1.0, 1.0}),
                std::invalid_argument);
-  EXPECT_THROW(CMFDCoarseMesh::BuildCartesianOverlay(*grid, {}, {}, {0.0, 3.0}), std::logic_error);
+  EXPECT_THROW(CMFDCoarseMesh::BuildCartesianOverlay(*grid, {}, {}, {0.0, 3.0}),
+               std::invalid_argument);
 }
 
 TEST(CMFDCoarseMesh, CartesianOverlayReportsConformingInterfaces)

@@ -5,6 +5,7 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/discrete_ordinates_keigen_acceleration.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_coarse_mesh.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_coarse_mesh_spec.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h"
 #include "framework/math/petsc_utils/petsc_utils.h"
 #include <petscksp.h>
@@ -150,31 +151,11 @@ private:
     std::vector<double> diffusion;
   };
 
-  /// The coarse mesh selected by the coarse_mesh parameter.
-  struct CoarseMeshSpec
-  {
-    /**
-     * One of identity, local_aggregation, global_aggregation, reactor_lattice, cartesian, or
-     * logical_volumes.
-     */
-    std::string type;
-    /// Target fine cells per coarse cell of an aggregation.
-    int size = 32;
-    std::vector<double> x_edges;
-    std::vector<double> y_edges;
-    std::vector<double> z_edges;
-    std::vector<std::shared_ptr<LogicalVolume>> logical_volumes;
-    std::vector<double> lattice_origin;
-    std::vector<double> lattice_pitch;
-    std::vector<int> lattice_shape;
-    std::vector<double> lattice_axial_edges;
-  };
-
   /**
    * Parses the coarse_mesh parameter and the deprecated aggregation_size. Throws on input that
    * does not match the schema of the selected type.
    */
-  static CoarseMeshSpec ParseCoarseMeshSpec(const InputParameters& params);
+  static CMFDCoarseMeshSpec ParseCoarseMeshSpec(const InputParameters& params);
   /**
    * Number of fine groups per coarse group for the coarse_groups parameter and the deprecated
    * group_aggregation_size.
@@ -261,7 +242,7 @@ private:
                              bool& skipped_correction,
                              std::string& skip_reason);
 
-  const CoarseMeshSpec coarse_mesh_spec_;
+  const CMFDCoarseMeshSpec coarse_mesh_spec_;
   /**
    * The deprecated update_wgs_max_its when given, which then overrides the sweeps of the owning
    * solver's automatic choice.

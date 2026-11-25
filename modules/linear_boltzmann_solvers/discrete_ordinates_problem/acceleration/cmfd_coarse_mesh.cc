@@ -16,6 +16,7 @@
 #include <limits>
 #include <optional>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <tuple>
@@ -89,7 +90,7 @@ BuildGhostFineToCoarseMap(const Mesh& grid, const CMFDCoarseMesh& coarse_mesh)
   std::map<uint64_t, uint64_t> ghost_fine_to_coarse;
   for (const auto& [_, response] : received_responses)
   {
-    OpenSnLogicalErrorIf(response.size() % 2 != 0, "Invalid CMFD fine-to-coarse mapping response.");
+    OpenSnLogicalErrorIf(response.size() % 2 != 0, "Invalid fine-to-coarse mapping response.");
     for (std::size_t i = 0; i < response.size(); i += 2)
       ghost_fine_to_coarse[response[i]] = response[i + 1];
   }
@@ -140,7 +141,7 @@ BuildRemoteCoarseCellMetadataMap(const Mesh& grid,
   const auto received_responses = MapAllToAll(pid_responses);
   for (const auto& [_, response] : received_responses)
   {
-    OpenSnLogicalErrorIf(response.size() % 6 != 0, "Invalid CMFD coarse-cell metadata response.");
+    OpenSnLogicalErrorIf(response.size() % 6 != 0, "Invalid coarse-cell metadata response.");
     for (std::size_t i = 0; i < response.size(); i += 6)
     {
       CoarseCellMetadata coarse_cell_metadata;
@@ -249,7 +250,7 @@ GatherCoarseTopology(const CMFDCoarseMesh& provisional)
   {
     OpenSnLogicalErrorIf(key_index + 5 > global_keys.size() or
                            value_index + 4 > global_values.size(),
-                         "Invalid CMFD coarse-topology buffer.");
+                         "Invalid coarse-topology buffer.");
     CoarseTopologyNode node;
     node.global_id = global_keys[key_index++];
     node.partition_id = static_cast<int>(global_keys[key_index++]);
@@ -257,7 +258,7 @@ GatherCoarseTopology(const CMFDCoarseMesh& provisional)
     node.fine_cell_count = static_cast<std::size_t>(global_keys[key_index++]);
     const auto num_neighbors = static_cast<std::size_t>(global_keys[key_index++]);
     OpenSnLogicalErrorIf(key_index + num_neighbors > global_keys.size(),
-                         "Invalid CMFD coarse-topology neighbor buffer.");
+                         "Invalid coarse-topology neighbor buffer.");
     node.same_block_neighbor_ids.assign(
       global_keys.begin() + static_cast<std::ptrdiff_t>(key_index),
       global_keys.begin() + static_cast<std::ptrdiff_t>(key_index + num_neighbors));
@@ -271,7 +272,7 @@ GatherCoarseTopology(const CMFDCoarseMesh& provisional)
     topology.push_back(std::move(node));
   }
 
-  OpenSnLogicalErrorIf(value_index != global_values.size(), "Unused CMFD coarse-topology values.");
+  OpenSnLogicalErrorIf(value_index != global_values.size(), "Unused coarse-topology values.");
   return topology;
 }
 
@@ -497,7 +498,7 @@ FetchProvisionalCoarseCells(const CMFDCoarseMesh& provisional,
   {
     const auto values_it = received_response_values.find(pid);
     OpenSnLogicalErrorIf(values_it == received_response_values.end(),
-                         "Missing CMFD provisional-cell response values.");
+                         "Missing provisional-cell response values.");
     const auto& values = values_it->second;
     std::size_t key_index = 0;
     std::size_t value_index = 0;
@@ -506,8 +507,7 @@ FetchProvisionalCoarseCells(const CMFDCoarseMesh& provisional,
       auto cell = DeserializeCoarseCell(keys, key_index, values, value_index);
       fetched[cell.global_id] = std::move(cell);
     }
-    OpenSnLogicalErrorIf(value_index != values.size(),
-                         "Unused CMFD provisional-cell response values.");
+    OpenSnLogicalErrorIf(value_index != values.size(), "Unused provisional-cell response values.");
   }
 
   return fetched;
@@ -525,7 +525,46 @@ ThrowIfAnyRankCounted(const std::size_t local_count, const std::string& what)
   opensn::mpi_comm.all_reduce(local_count, count, mpi::op::sum<std::size_t>());
   // Thrown directly: the message names the operation, which is the useful context.
   if (count > 0)
-    throw std::logic_error("CMFD coarse mesh: " + std::to_string(count) + " " + what + ".");
+    throw std::logic_error("Coarse mesh: " + std::to_string(count) + " " + what + ".");
+}
+
+/**
+ * Throws std::invalid_argument on every rank if any rank flagged fine cells that the input does not
+ * place in exactly one coarse cell. The message gives the global count and `what`, then `detail`,
+ * then the global ID and centroid of the flagged cell with the lowest global ID. Collective.
+ */
+void
+ThrowIfAnyCellFlagged(const std::vector<const Cell*>& local_flagged,
+                      const std::string& what,
+                      const std::string& detail)
+{
+  std::size_t count = 0;
+  opensn::mpi_comm.all_reduce(local_flagged.size(), count, mpi::op::sum<std::size_t>());
+  if (count == 0)
+    return;
+
+  const Cell* local_first = nullptr;
+  for (const auto* cell : local_flagged)
+    if (local_first == nullptr or cell->global_id < local_first->global_id)
+      local_first = cell;
+  const uint64_t local_first_id =
+    local_first ? local_first->global_id : std::numeric_limits<uint64_t>::max();
+  uint64_t first_id = 0;
+  opensn::mpi_comm.all_reduce(local_first_id, first_id, mpi::op::min<uint64_t>());
+
+  // Only the owner of the first cell contributes its centroid to the minimum.
+  constexpr double unset = std::numeric_limits<double>::infinity();
+  std::array<double, 3> local_centroid{unset, unset, unset};
+  if (local_first and local_first->global_id == first_id)
+    local_centroid = {local_first->centroid.x, local_first->centroid.y, local_first->centroid.z};
+  std::array<double, 3> centroid{};
+  opensn::mpi_comm.all_reduce(local_centroid.data(), 3, centroid.data(), mpi::op::min<double>());
+
+  std::ostringstream message;
+  message << "Coarse mesh: " << count << " fine cells " << what << "." << detail
+          << " The first is cell " << first_id << " with centroid (" << centroid[0] << ", "
+          << centroid[1] << ", " << centroid[2] << ").";
+  throw std::invalid_argument(message.str());
 }
 
 struct FinalNodeSummary
@@ -555,7 +594,7 @@ GatherOverlayFragmentTopology(const CMFDCoarseMesh& provisional,
                               const std::vector<uint64_t>& local_region_ids)
 {
   OpenSnLogicalErrorIf(local_region_ids.size() != provisional.NumLocalCells(),
-                       "CMFD overlay region metadata size mismatch.");
+                       "Overlay region metadata size mismatch.");
 
   std::vector<uint64_t> local_keys;
   std::vector<double> local_values;
@@ -596,7 +635,7 @@ GatherOverlayFragmentTopology(const CMFDCoarseMesh& provisional,
   {
     OpenSnLogicalErrorIf(key_index + 5 > global_keys.size() or
                            value_index + 4 > global_values.size(),
-                         "Invalid CMFD overlay-topology buffer.");
+                         "Invalid overlay-topology buffer.");
     OverlayFragmentNode node;
     node.global_id = global_keys[key_index++];
     node.partition_id = static_cast<int>(global_keys[key_index++]);
@@ -604,7 +643,7 @@ GatherOverlayFragmentTopology(const CMFDCoarseMesh& provisional,
     node.minimum_fine_cell_id = global_keys[key_index++];
     const auto num_neighbors = static_cast<std::size_t>(global_keys[key_index++]);
     OpenSnLogicalErrorIf(key_index + num_neighbors > global_keys.size(),
-                         "Invalid CMFD overlay neighbor buffer.");
+                         "Invalid overlay neighbor buffer.");
     node.neighbor_ids.assign(global_keys.begin() + static_cast<std::ptrdiff_t>(key_index),
                              global_keys.begin() +
                                static_cast<std::ptrdiff_t>(key_index + num_neighbors));
@@ -616,7 +655,7 @@ GatherOverlayFragmentTopology(const CMFDCoarseMesh& provisional,
     value_index += 3;
     topology.push_back(std::move(node));
   }
-  OpenSnLogicalErrorIf(value_index != global_values.size(), "Unused CMFD overlay-topology values.");
+  OpenSnLogicalErrorIf(value_index != global_values.size(), "Unused overlay-topology values.");
   return topology;
 }
 
@@ -626,13 +665,13 @@ ValidateCartesianEdges(const std::vector<double>& edges, const std::string& name
   if (edges.empty())
     return;
   OpenSnInvalidArgumentIf(edges.size() < 2,
-                          "CMFD Cartesian overlay requires at least two " + name + " values.");
+                          "Cartesian overlay requires at least two " + name + " values.");
   for (std::size_t i = 0; i < edges.size(); ++i)
   {
     OpenSnInvalidArgumentIf(not std::isfinite(edges[i]),
-                            "CMFD Cartesian overlay requires finite " + name + " values.");
+                            "Cartesian overlay requires finite " + name + " values.");
     OpenSnInvalidArgumentIf(i > 0 and edges[i] <= edges[i - 1],
-                            "CMFD Cartesian overlay requires strictly increasing " + name + ".");
+                            "Cartesian overlay requires strictly increasing " + name + ".");
   }
 }
 
@@ -856,7 +895,7 @@ CMFDCoarseMesh::BuildExteriorFaces(const Mesh& grid)
         {
           const auto metadata_it = coarse_cell_metadata.find(coarse_face.neighbor_id);
           OpenSnLogicalErrorIf(metadata_it == coarse_cell_metadata.end(),
-                               "Missing CMFD coarse-cell metadata for neighbor.");
+                               "Missing coarse-cell metadata for neighbor.");
           coarse_face.neighbor_partition_id = metadata_it->second.partition_id;
           coarse_face.neighbor_block_id = metadata_it->second.block_id;
           coarse_face.neighbor_centroid = metadata_it->second.centroid;
@@ -945,7 +984,7 @@ CMFDCoarseMesh::BuildLocalAggregation(const Mesh& grid,
                                       const bool allow_mixed_materials)
 {
   OpenSnInvalidArgumentIf(target_fine_cells_per_coarse_cell == 0,
-                          "CMFD aggregation size must be greater than zero.");
+                          "Coarse-mesh aggregation size must be greater than zero.");
 
   CMFDCoarseMesh coarse_mesh;
   coarse_mesh.local_cells_.reserve(
@@ -1040,7 +1079,7 @@ CMFDCoarseMesh::BuildGlobalAggregation(const Mesh& grid,
                                        const bool allow_mixed_materials)
 {
   OpenSnInvalidArgumentIf(target_fine_cells_per_coarse_cell == 0,
-                          "CMFD aggregation size must be greater than zero.");
+                          "Coarse-mesh aggregation size must be greater than zero.");
 
   // Phase 1: local-only aggregation (BuildLocalAggregation already builds exterior faces too,
   // which gives cross-rank adjacency for free).
@@ -1190,7 +1229,7 @@ CMFDCoarseMesh::BuildGlobalAggregation(const Mesh& grid,
     merged.faces.reserve(face_map.size());
     for (auto& [_, face] : face_map)
     {
-      OpenSnLogicalErrorIf(face.area <= 0.0, "CMFD coarse face has non-positive area.");
+      OpenSnLogicalErrorIf(face.area <= 0.0, "Coarse face has non-positive area.");
       face.centroid = face.centroid / face.area;
       face.normal = face.normal.Normalized();
       merged.faces.push_back(std::move(face));
@@ -1253,15 +1292,15 @@ CMFDCoarseMesh::BuildLogicalVolumeOverlay(
   const Mesh& grid, const std::vector<std::shared_ptr<LogicalVolume>>& logical_volumes)
 {
   OpenSnInvalidArgumentIf(logical_volumes.empty(),
-                          "CMFD logical-volume overlay requires at least one logical volume.");
+                          "Logical-volume overlay requires at least one logical volume.");
   OpenSnInvalidArgumentIf(std::any_of(logical_volumes.begin(),
                                       logical_volumes.end(),
                                       [](const auto& volume) { return volume == nullptr; }),
-                          "CMFD logical-volume overlay contains a null logical volume.");
+                          "Logical-volume overlay contains a null logical volume.");
 
   std::map<uint64_t, OverlayKey> local_cell_keys;
-  std::size_t local_unassigned = 0;
-  std::size_t local_overlapping = 0;
+  std::vector<const Cell*> local_unassigned;
+  std::vector<const Cell*> local_overlapping;
   for (const auto& cell : grid.GetLocalCells())
   {
     uint64_t region_id = 0;
@@ -1275,15 +1314,18 @@ CMFDCoarseMesh::BuildLogicalVolumeOverlay(
       }
 
     if (num_matches == 0)
-      ++local_unassigned;
+      local_unassigned.push_back(cell.get());
     else if (num_matches > 1)
-      ++local_overlapping;
+      local_overlapping.push_back(cell.get());
     else
       local_cell_keys[cell->global_id] = region_id;
   }
-  ThrowIfAnyRankCounted(local_unassigned, "fine cells are not assigned to a logical-volume region");
-  ThrowIfAnyRankCounted(local_overlapping,
-                        "fine cells are assigned to multiple logical-volume regions");
+  ThrowIfAnyCellFlagged(local_unassigned,
+                        "have centroids inside none of the logical volumes",
+                        " The logical volumes must cover the mesh.");
+  ThrowIfAnyCellFlagged(local_overlapping,
+                        "have centroids inside more than one logical volume",
+                        " The logical volumes must not overlap.");
 
   return BuildOverlay(grid, local_cell_keys);
 }
@@ -1295,7 +1337,7 @@ CMFDCoarseMesh::BuildCartesianOverlay(const Mesh& grid,
                                       const std::vector<double>& z_edges)
 {
   OpenSnInvalidArgumentIf(x_edges.empty() and y_edges.empty() and z_edges.empty(),
-                          "CMFD Cartesian overlay requires at least one nonempty edge array.");
+                          "Cartesian overlay requires at least one nonempty edge array.");
   ValidateCartesianEdges(x_edges, "x_edges");
   ValidateCartesianEdges(y_edges, "y_edges");
   ValidateCartesianEdges(z_edges, "z_edges");
@@ -1305,10 +1347,10 @@ CMFDCoarseMesh::BuildCartesianOverlay(const Mesh& grid,
   const auto nz = z_edges.empty() ? std::size_t{1} : z_edges.size() - 1;
   OpenSnInvalidArgumentIf(nx > std::numeric_limits<uint64_t>::max() / ny or
                             nx * ny > std::numeric_limits<uint64_t>::max() / nz,
-                          "CMFD Cartesian overlay region count exceeds uint64_t range.");
+                          "Cartesian overlay region count exceeds uint64_t range.");
 
   std::map<uint64_t, OverlayKey> local_cell_keys;
-  std::size_t local_unassigned = 0;
+  std::vector<const Cell*> local_unassigned;
   for (const auto& cell : grid.GetLocalCells())
   {
     const auto ix = FindCartesianInterval(cell->centroid.x, x_edges);
@@ -1316,13 +1358,24 @@ CMFDCoarseMesh::BuildCartesianOverlay(const Mesh& grid,
     const auto iz = FindCartesianInterval(cell->centroid.z, z_edges);
     if (not ix or not iy or not iz)
     {
-      ++local_unassigned;
+      local_unassigned.push_back(cell.get());
       continue;
     }
     local_cell_keys[cell->global_id] = (*iz * ny + *iy) * nx + *ix;
   }
-  ThrowIfAnyRankCounted(local_unassigned,
-                        "fine cells are not assigned to a Cartesian overlay region");
+  std::ostringstream extent;
+  extent << " The overlay spans";
+  const std::array<const std::vector<double>*, 3> all_edges{&x_edges, &y_edges, &z_edges};
+  const char* separator = "";
+  for (std::size_t axis = 0; axis < 3; ++axis)
+    if (not all_edges[axis]->empty())
+    {
+      extent << separator << " " << "xyz"[axis] << " [" << all_edges[axis]->front() << ", "
+             << all_edges[axis]->back() << "]";
+      separator = ",";
+    }
+  extent << " and must cover the mesh.";
+  ThrowIfAnyCellFlagged(local_unassigned, "have centroids outside the overlay", extent.str());
   auto coarse_mesh = BuildOverlay(grid, local_cell_keys);
   coarse_mesh.overlay_diagnostics_ =
     ComputeCartesianOverlayDiagnostics(grid, {&x_edges, &y_edges, &z_edges});
@@ -1333,7 +1386,7 @@ CMFDCoarseMesh
 CMFDCoarseMesh::BuildOverlay(const Mesh& grid, const std::map<uint64_t, uint64_t>& local_cell_keys)
 {
   OpenSnLogicalErrorIf(local_cell_keys.size() != grid.GetLocalCells().size(),
-                       "CMFD overlay key count does not match the local fine-cell count.");
+                       "Overlay key count does not match the local fine-cell count.");
 
   // Build rank-local connected fragments. A final overlay cell can span ranks, but constructing
   // connected fragments first lets BuildExteriorFaces use only locally available fine cells.
@@ -1465,8 +1518,7 @@ CMFDCoarseMesh::BuildOverlay(const Mesh& grid, const std::map<uint64_t, uint64_t
       if (owner == nullptr or node.minimum_fine_cell_id < owner->minimum_fine_cell_id)
         owner = &node;
     }
-    OpenSnLogicalErrorIf(owner == nullptr or volume <= 0.0,
-                         "Invalid CMFD logical-volume overlay cell.");
+    OpenSnLogicalErrorIf(owner == nullptr or volume <= 0.0, "Invalid logical-volume overlay cell.");
     final_summaries[final_id] = {owner->partition_id, 0, volume, weighted_centroid / volume};
   }
 
@@ -1550,8 +1602,7 @@ CMFDCoarseMesh::BuildOverlay(const Mesh& grid, const std::map<uint64_t, uint64_t
     final_cell.faces.reserve(face_map.size());
     for (auto& [_, face] : face_map)
     {
-      OpenSnLogicalErrorIf(face.area <= 0.0,
-                           "CMFD logical-volume overlay face has non-positive area.");
+      OpenSnLogicalErrorIf(face.area <= 0.0, "Logical-volume overlay face has non-positive area.");
       face.centroid = face.centroid / face.area;
       face.normal = face.normal.Normalized();
       final_cell.faces.push_back(std::move(face));
@@ -1588,7 +1639,7 @@ const CMFDCoarseCell&
 CMFDCoarseMesh::LocalCellFromGlobalID(const uint64_t coarse_cell_global_id) const
 {
   OpenSnInvalidArgumentIf(not HasLocalCoarseCell(coarse_cell_global_id),
-                          "Coarse cell is not present in the local CMFD coarse mesh.");
+                          "Coarse cell is not present in the local coarse mesh.");
   return local_cells_.at(coarse_to_local_cell_.at(coarse_cell_global_id));
 }
 
@@ -1610,7 +1661,7 @@ uint64_t
 CMFDCoarseMesh::MapFineCell(const uint64_t fine_cell_global_id) const
 {
   OpenSnInvalidArgumentIf(not HasCoarseCell(fine_cell_global_id),
-                          "Fine cell is not present in the CMFD coarse mesh.");
+                          "Fine cell is not present in the coarse mesh.");
   return fine_to_coarse_cell_.at(fine_cell_global_id);
 }
 

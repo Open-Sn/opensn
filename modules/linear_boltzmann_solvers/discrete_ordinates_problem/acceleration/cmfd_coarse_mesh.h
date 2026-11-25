@@ -130,6 +130,16 @@ private:
   std::optional<CMFDOverlayDiagnostics> overlay_diagnostics_;
 
 public:
+  /**
+   * Builds decomposition-independent coarse regions from a region key of every local fine cell,
+   * by global fine-cell ID. The fine cells of one key form one region, split only by
+   * face-connected component. Collective.
+   */
+  static CMFDCoarseMesh BuildFromRegionKeys(const Mesh& grid,
+                                            const std::map<uint64_t, uint64_t>& local_cell_keys)
+  {
+    return BuildOverlay(grid, local_cell_keys);
+  }
   static CMFDCoarseMesh BuildIdentity(const Mesh& grid);
   /**
    * Build connected aggregates of local fine cells that do not cross MPI rank boundaries.

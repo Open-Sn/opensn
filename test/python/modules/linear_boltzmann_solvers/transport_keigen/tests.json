@@ -397,7 +397,7 @@
     ],
     "outfileprefix": "keigenvalue_transport_2d_cmfd_overlay_reactor_lattice"
   },
-      {
+  {
     "file": "keigenvalue_transport_2d_cmfd_overlay.py",
     "comment": "2D 3x3 UO2 pin lattice on 4 ranks, CMFD on a logical-volume pin overlay agrees with unaccelerated PI",
     "num_procs": 4,
@@ -431,6 +431,712 @@
       }
     ],
     "outfileprefix": "keigenvalue_transport_2d_cmfd_overlay_logical_volume"
+  },
+  {
+    "file": "keigenvalue_transport_2d_2g_coarse_scdsa_infinite_medium.py",
+    "comment": "2D 2-group infinite medium with lagged reflecting fluxes, coarse SCDSA k equals the analytic k_inf",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python k_inf:",
+        "goldvalue": 0.625641025641,
+        "abs_tol": 1e-11
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python k_inf error:",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python skipped corrections:",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse cells:",
+        "goldvalue": 6,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python accelerates:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ],
+    "weight_class": "short",
+    "outfileprefix": "keigenvalue_transport_2d_2g_coarse_scdsa_infinite_medium"
+  },
+  {
+    "file": "keigenvalue_transport_2d_2g_coarse_scdsa_infinite_medium.py",
+    "comment": "2D 2-group infinite medium, coarse SCDSA in adjoint mode with 2 sweeps per update on 2 ranks equals k_inf",
+    "num_procs": 2,
+    "args": [
+      "adjoint=True",
+      "sweeps=2"
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python k_inf:",
+        "goldvalue": 0.625641025641,
+        "abs_tol": 1e-11
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python k_inf error:",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python skipped corrections:",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse cells:",
+        "goldvalue": 6,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python accelerates:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ],
+    "weight_class": "short",
+    "outfileprefix": "keigenvalue_transport_2d_2g_coarse_scdsa_infinite_medium_adjoint"
+  },
+  {
+    "file": "keigenvalue_transport_2d_coarse_scdsa_minicore.py",
+    "comment": "2D 7-group quarter mini-core, coarse SCDSA on 2x2-pin coarse cells with vacuum faces and 2 sweeps per update on 4 ranks agrees with unaccelerated PI",
+    "num_procs": 4,
+    "args": [
+      "coarse_mesh=\"pin2\"",
+      "sweeps=2"
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python PI k-eigenvalue:",
+        "goldvalue": 0.3327613435,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA-PI k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 5e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA skipped corrections:",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA accelerates:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ],
+    "weight_class": "short",
+    "outfileprefix": "keigenvalue_transport_2d_coarse_scdsa_minicore_pin2"
+  },
+  {
+    "file": "keigenvalue_transport_2d_coarse_scdsa_minicore.py",
+    "comment": "2D 7-group quarter mini-core, coarse SCDSA on pin coarse cells agrees with unaccelerated PI",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python PI k-eigenvalue:",
+        "goldvalue": 0.3327613435,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA-PI k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 5e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA skipped corrections:",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA accelerates:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ],
+    "weight_class": "intermediate",
+    "outfileprefix": "keigenvalue_transport_2d_coarse_scdsa_minicore_pin"
+  },
+  {
+    "file": "keigenvalue_transport_2d_coarse_scdsa_minicore.py",
+    "comment": "2D 7-group quarter mini-core, coarse SCDSA on aggregates that span ranks agrees with unaccelerated PI",
+    "num_procs": 4,
+    "args": [
+      "coarse_mesh=\"global_aggregation\""
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python PI k-eigenvalue:",
+        "goldvalue": 0.3327613435,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA-PI k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 5e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA skipped corrections:",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA accelerates:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ],
+    "weight_class": "intermediate",
+    "outfileprefix": "keigenvalue_transport_2d_coarse_scdsa_minicore_global_aggregation"
+  },
+  {
+    "file": "keigenvalue_transport_2d_coarse_scdsa_minicore.py",
+    "comment": "2D 7-group quarter mini-core, coarse SCDSA on rank-local aggregates agrees with unaccelerated PI",
+    "num_procs": 2,
+    "args": [
+      "coarse_mesh=\"local_aggregation\""
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python PI k-eigenvalue:",
+        "goldvalue": 0.3327613435,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA-PI k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 5e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA skipped corrections:",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA accelerates:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ],
+    "weight_class": "intermediate",
+    "outfileprefix": "keigenvalue_transport_2d_coarse_scdsa_minicore_local_aggregation"
+  },
+  {
+    "file": "keigenvalue_transport_2d_coarse_scdsa_minicore.py",
+    "comment": "2D 7-group quarter mini-core, coarse SCDSA in adjoint mode agrees with unaccelerated adjoint PI",
+    "num_procs": 2,
+    "args": [
+      "adjoint=True"
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python PI k-eigenvalue:",
+        "goldvalue": 0.3327613435,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA-PI k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 5e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA skipped corrections:",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA accelerates:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ],
+    "weight_class": "intermediate",
+    "outfileprefix": "keigenvalue_transport_2d_coarse_scdsa_minicore_adjoint"
+  },
+  {
+    "file": "keigenvalue_transport_2d_coarse_scdsa_minicore.py",
+    "comment": "2D 7-group quarter mini-core, coarse SCDSA with two groupsets (Gauss-Seidel residual) agrees with unaccelerated PI",
+    "num_procs": 2,
+    "args": [
+      "groupsets=2"
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python PI k-eigenvalue:",
+        "goldvalue": 0.3327613435,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA-PI k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 5e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA skipped corrections:",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA accelerates:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ],
+    "weight_class": "intermediate",
+    "outfileprefix": "keigenvalue_transport_2d_coarse_scdsa_minicore_groupsets"
+  },
+  {
+    "file": "keigenvalue_transport_3d_coarse_scdsa_pincell.py",
+    "comment": "3D 7-group pin cell with lagged reflecting fluxes and an axial reflector, coarse SCDSA on axial pin-cell layers with METIS partitioning on 4 ranks agrees with unaccelerated PI",
+    "num_procs": 4,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python PI k-eigenvalue:",
+        "goldvalue": 1.1014407246,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA-PI k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 5e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA skipped corrections:",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA coarse cells:",
+        "goldvalue": 15,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA accelerates:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ],
+    "weight_class": "short",
+    "outfileprefix": "keigenvalue_transport_3d_coarse_scdsa_pincell"
+  },
+  {
+    "file": "keigenvalue_transport_3d_coarse_scdsa_pincell.py",
+    "comment": "3D 7-group pin cell, coarse SCDSA collapsed to 2 coarse groups with 2 sweeps per update on 4 ranks agrees with unaccelerated PI",
+    "num_procs": 4,
+    "args": [
+      "coarse_groups=2",
+      "sweeps=2"
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python PI k-eigenvalue:",
+        "goldvalue": 1.1014407246,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA-PI k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 5e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA skipped corrections:",
+        "goldvalue": 0,
+        "abs_tol": 3
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA coarse cells:",
+        "goldvalue": 15,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA accelerates:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ],
+    "weight_class": "short",
+    "outfileprefix": "keigenvalue_transport_3d_coarse_scdsa_pincell_collapse"
+  },
+  {
+    "file": "keigenvalue_transport_3d_coarse_scdsa_pincell.py",
+    "comment": "3D 7-group pin cell, coarse SCDSA collapsed to 1 coarse group agrees with unaccelerated PI",
+    "num_procs": 1,
+    "args": [
+      "coarse_groups=1"
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python PI k-eigenvalue:",
+        "goldvalue": 1.1014407246,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA-PI k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 5e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA skipped corrections:",
+        "goldvalue": 0,
+        "abs_tol": 3
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA coarse cells:",
+        "goldvalue": 15,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA accelerates:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ],
+    "weight_class": "intermediate",
+    "outfileprefix": "keigenvalue_transport_3d_coarse_scdsa_pincell_one_group"
+  },
+  {
+    "file": "keigenvalue_transport_2d_coarse_scdsa_minicore.py",
+    "comment": "2D 7-group quarter mini-core, coarse SCDSA collapsed to 2 coarse groups in adjoint mode agrees with unaccelerated adjoint PI",
+    "num_procs": 2,
+    "args": [
+      "coarse_groups=2",
+      "adjoint=True"
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python PI k-eigenvalue:",
+        "goldvalue": 0.3327613435,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA-PI k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 5e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA skipped corrections:",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA accelerates:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ],
+    "weight_class": "intermediate",
+    "outfileprefix": "keigenvalue_transport_2d_coarse_scdsa_minicore_collapse_adjoint"
+  },
+  {
+    "file": "keigenvalue_transport_rz_coarse_scdsa.py",
+    "comment": "RZ 7-group cylinder with a water reflector, coarse SCDSA with r-weighted coarse volumes and face areas agrees with unaccelerated PI",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python PI k-eigenvalue:",
+        "goldvalue": 0.2083921676,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA-PI k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 5e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA skipped corrections:",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA accelerates:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ],
+    "weight_class": "short",
+    "outfileprefix": "keigenvalue_transport_rz_coarse_scdsa"
+  },
+  {
+    "file": "keigenvalue_transport_2d_coarse_scdsa_void.py",
+    "comment": "2D two-group core with void gaps and channels, coarse SCDSA with entirely void coarse cells agrees with unaccelerated PI and accelerates",
+    "num_procs": 4,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python PI k-eigenvalue:",
+        "goldvalue": 0.9191691696,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA-PI k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 5e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA skipped corrections:",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA accelerates:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ],
+    "weight_class": "short",
+    "outfileprefix": "keigenvalue_transport_2d_coarse_scdsa_void"
+  },
+  {
+    "file": "keigenvalue_transport_2d_coarse_scdsa_unstable.py",
+    "comment": "2D one-group thick medium where coarse SCDSA is unstable next to vacuum: the solve must not converge to the spurious fixed point",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA no false convergence:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ],
+    "weight_class": "short",
+    "outfileprefix": "keigenvalue_transport_2d_coarse_scdsa_unstable"
+  },
+  {
+    "file": "keigenvalue_transport_2d_coarse_scdsa_thick.py",
+    "comment": "2D one-group 96-mfp square on 16-mfp coarse cells next to vacuum: coarse SCDSA splits the coarse cells to 3 mfp and converges to the unaccelerated k",
+    "num_procs": 2,
+    "args": [
+      "case=\"homogeneous\""
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python PI k-eigenvalue:",
+        "goldvalue": 1.1792390594,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA-PI k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 5e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA coarse cells:",
+        "goldvalue": 576,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA accelerates:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ],
+    "weight_class": "short",
+    "outfileprefix": "keigenvalue_transport_2d_coarse_scdsa_thick_homogeneous"
+  },
+  {
+    "file": "keigenvalue_transport_2d_coarse_scdsa_thick.py",
+    "comment": "2D one-group 1-mfp checkerboard of fuel, scatterer, and absorber on two ranks: coarse SCDSA converges to the fundamental mode, not a higher one",
+    "num_procs": 2,
+    "args": [
+      "case=\"checkerboard\""
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python PI k-eigenvalue:",
+        "goldvalue": 0.2235234553,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA-PI k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 5e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA coarse cells:",
+        "goldvalue": 64,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA accelerates:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ],
+    "weight_class": "short",
+    "outfileprefix": "keigenvalue_transport_2d_coarse_scdsa_thick_checkerboard"
   },
   {
     "file": "keigenvalue_transport_2d_cmfd_overlay_nonconvex.py",
@@ -887,7 +1593,7 @@
     ],
     "outfileprefix": "keigenvalue_transport_2d_1a_qblock_cmfd_agg_cbc"
   },
-    {
+  {
     "file": "keigenvalue_transport_3d_openmcxs_U235.py",
     "comment": "3D 172G keigenvalue test using OpenMX MGXS cross-sections and power iteration",
     "num_procs": 4,
@@ -1025,7 +1731,7 @@
   },
   {
     "file": "keigenvalue_transport_2d_1c_qblock.py",
-    "comment": "2D 2G KEigenvalue::Solver test using Power Iteration with SCDSA",
+    "comment": "2D 2G KEigenvalue::Solver test using Power Iteration with coarse-mesh SCDSA",
     "num_procs": 4,
     "checks": [
       {
@@ -1087,7 +1793,7 @@
   },
   {
     "file": "keigenvalue_transport_2d_1c_qblock_cbc.py",
-    "comment": "2D 2G KEigenvalue::Solver test using Power Iteration with SCDSA",
+    "comment": "2D 2G KEigenvalue::Solver test using Power Iteration with coarse-mesh SCDSA",
     "num_procs": 4,
     "checks": [
       {
@@ -1975,7 +2681,7 @@
   },
   {
     "file": "keigen_acceleration_requirements.py",
-    "comment": "k-eigenvalue acceleration requirements (SCDSA/SMM single groupset, SMM P0, stored psi, and vacuum/reflecting boundaries, AAH sweep count, acceleration built for another problem, NLKE DSA single groupset, CMFD and SCDSA-pwlc rejected in 1D spherical, invalid reactor-lattice overlays, and mixed-material aggregation on a non-aggregation mesh) raise ValueError on every rank at Initialize(); neighboring valid configurations, including CMFD in RZ, SCDSA-pwld in 1D spherical, and a 2-by-2 reactor lattice, are accepted",
+    "comment": "k-eigenvalue acceleration requirements (coarse SCDSA classic Richardson inner solver and no WGDSA, SMM single groupset, P0, stored psi, and vacuum/reflecting boundaries, acceleration built for another problem, NLKE DSA single groupset, CMFD and coarse SCDSA rejected in 1D spherical, invalid reactor-lattice overlays, sweeps_per_update with SMM) raise ValueError on every rank at Initialize(); neighboring valid configurations, including CMFD and coarse SCDSA in RZ and a 2-by-2 reactor lattice, are accepted",
     "num_procs": 2,
     "checks": [
       {
@@ -1989,7 +2695,7 @@
   },
   {
     "file": "keigen_acceleration_repeated_execute.py",
-    "comment": "Repeated PI solves with SCDSA, SMM, and CMFD: a second Execute() reproduces k (SCDSA with AAH and l_max_its=2 is accepted again), SetXSMap() between solves rebuilds the acceleration (k matches a new problem and solver), and CMFD leaves the within-group solve settings unchanged",
+    "comment": "Repeated PI solves with coarse-mesh SCDSA, SMM, and CMFD: a second Execute() reproduces k (SMM with AAH and l_max_its=2 is accepted again), SetXSMap() between solves rebuilds the acceleration (k matches a new problem and solver), and CMFD leaves the within-group solve settings unchanged",
     "num_procs": 2,
     "checks": [
       {
@@ -2013,15 +2719,6 @@
         "gold": 1,
         "abs_tol": 1e-12
       }
-    ]
-  },
-  {
-    "file": "keigen_scdsa_heterogeneous.py",
-    "comment": "SCDSA with PWLD and PWLC diffusion on a heterogeneous 2D two-group core must reproduce the unaccelerated k-eigenvalue",
-    "num_procs": 2,
-    "checks": [
-      {"type": "KeyValuePair", "key": "SCDSA_PWLD_K_DIFF_PCM", "goldvalue": 0, "abs_tol": 1e-03},
-      {"type": "KeyValuePair", "key": "SCDSA_PWLC_K_DIFF_PCM", "goldvalue": 0, "abs_tol": 1e-03}
     ]
   },
   {
@@ -2117,7 +2814,7 @@
       {"type": "KeyValuePair", "key": "CMFD_CUBE_FIELD_ERROR", "goldvalue": 0, "abs_tol": 1e-06}
     ]
   },
-        {
+  {
     "file": "keigenvalue_transport_2d_cmfd_conservation.py",
     "comment": "Every column sum of the condensed CMFD loss matrix must equal the cell absorption (exact neutron balance for any trial vector)",
     "outfileprefix": "keigenvalue_transport_2d_cmfd_conservation",

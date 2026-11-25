@@ -3,6 +3,7 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_acceleration.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_vector_tools.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_coarse_mesh_spec.h"
 #include "framework/parameters/input_parameters.h"
 #include "framework/logging/log.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
@@ -63,11 +64,6 @@ constexpr double zero_flux_fraction = 1.0e-14;
 // Within-group tolerance of a transport update. Small enough that each update runs its full
 // number of sweeps.
 constexpr double transport_update_abs_tol = 1.0e-12;
-// Largest reactor_lattice shape value. It bounds the edge array of an axis to 128 MiB on every
-// rank, far beyond any lattice of transport cells.
-constexpr int max_lattice_cells_per_axis = 1 << 24;
-// Number of coarse groups the automatic coarse_groups choice targets.
-constexpr unsigned int auto_coarse_groups = 16;
 // An LU factorization of the coarse operator is used while its estimated memory is at most this
 // many bytes per MPI rank.
 constexpr double coarse_direct_bytes_per_rank = 1.0 * 1024 * 1024 * 1024;
@@ -96,16 +92,6 @@ bool
 FitsMPICount(const std::size_t count)
 {
   return count <= static_cast<std::size_t>(std::numeric_limits<int>::max());
-}
-
-std::vector<double>
-BuildUniformEdges(const double origin, const double pitch, const int count)
-{
-  const auto num_edges = static_cast<std::size_t>(count) + 1;
-  std::vector<double> edges(num_edges);
-  for (std::size_t i = 0; i < num_edges; ++i)
-    edges[i] = origin + static_cast<double>(i) * pitch;
-  return edges;
 }
 
 /**
@@ -247,32 +233,9 @@ CMFDAcceleration::GetInputParameters()
 {
   auto params = DiscreteOrdinatesKEigenAcceleration::GetInputParameters();
 
-  params.AddOptionalParameter(
-    "coarse_mesh",
-    std::string("local_aggregation"),
-    "CMFD coarse mesh. A string selects a type with its defaults, which only \"identity\" and "
-    "the aggregation types have, and a dict selects a type with its parameters. The type "
-    "\"local_aggregation\" (dict key \"size\", the target number of fine cells per coarse cell, "
-    "default 32) builds aggregates within each MPI rank. The type \"global_aggregation\" (key "
-    "\"size\") builds connected aggregates that may span ranks. The overlay types assign each "
-    "transport cell by its centroid and give one coarse cell per face-connected part of the "
-    "transport cells of each region, so an empty region gives none. Their regions are the lattice "
-    "cells and axial layers of \"reactor_lattice\" (keys \"origin\" [x, y], \"pitch\" [px, py], "
-    "\"shape\" [nx, ny] and optional \"axial_edges\"), the boxes of \"cartesian\" (keys "
-    "\"x_edges\", \"y_edges\", \"z_edges\", each optional but not all empty) and the volumes "
-    "of \"logical_volumes\" (key \"volumes\"). The type "
-    "\"identity\" gives one coarse cell per transport cell and is meant for testing. Coarse "
-    "cells may contain several materials. The coarse-cell coefficients are homogenized from "
-    "the transport flux.");
-  params.SetParameterTypeMismatchAllowed("coarse_mesh");
-  params.AddOptionalParameter(
-    "coarse_groups",
-    std::string("auto"),
-    "Number of CMFD energy groups, or \"auto\". The transport groups are split into consecutive "
-    "coarse groups of ceil(G / coarse_groups) fine groups each, which may give fewer coarse "
-    "groups than requested. The choice \"auto\" keeps every group when G <= 16 and targets 16 "
-    "coarse groups otherwise.");
-  params.SetParameterTypeMismatchAllowed("coarse_groups");
+  AddCMFDCoarseMeshParameter(
+    params, "The coarse-cell coefficients are homogenized from the transport flux.");
+  AddCMFDCoarseGroupsParameter(params);
 
   // Names released before the CMFD interface was simplified. Each is accepted for one release
   // with a warning that names the replacement. Values that contradict the fixed method are errors
@@ -381,97 +344,15 @@ WasGiven(const InputParameters& params, const std::string& name)
   return params.GetParametersAtAssignment().Has(name);
 }
 
-/**
- * The numbers of an optional array parameter as doubles. Python stores an integer element such as
- * 0 in [0, 1.5] as an integer, so each element is converted on its own.
- */
-std::vector<double>
-OptionalDoubles(const ParameterBlock& block, const std::string& key)
-{
-  std::vector<double> values;
-  if (not block.Has(key))
-    return values;
-  const auto& array = block.GetParam(key);
-  if (array.GetType() != ParameterBlockType::ARRAY)
-    throw std::invalid_argument("CMFDAcceleration coarse_mesh: \"" + key + "\" must be a list.");
-  for (const auto& element : array.GetParameters())
-  {
-    if (element.GetType() == ParameterBlockType::INTEGER)
-      values.push_back(static_cast<double>(element.GetValue().GetIntegerValue()));
-    else if (element.GetType() == ParameterBlockType::FLOAT)
-      values.push_back(element.GetValue().GetFloatValue());
-    else
-      throw std::invalid_argument("CMFDAcceleration coarse_mesh: \"" + key +
-                                  "\" must hold numbers.");
-  }
-  return values;
-}
-
 } // namespace
 
-CMFDAcceleration::CoarseMeshSpec
+CMFDCoarseMeshSpec
 CMFDAcceleration::ParseCoarseMeshSpec(const InputParameters& params)
 {
-  CoarseMeshSpec spec;
   const auto& coarse_mesh = params.GetParam("coarse_mesh");
+  auto spec = ParseCMFDCoarseMeshSpec(coarse_mesh, "CMFDAcceleration");
   const auto Fail = [](const std::string& message)
   { throw std::invalid_argument("CMFDAcceleration coarse_mesh: " + message); };
-
-  if (coarse_mesh.GetType() == ParameterBlockType::STRING)
-    spec.type = coarse_mesh.GetValue().GetStringValue();
-  else if (coarse_mesh.GetType() == ParameterBlockType::BLOCK)
-  {
-    if (not coarse_mesh.Has("type"))
-      Fail("a dict needs a \"type\" key.");
-    spec.type = coarse_mesh.GetParamValue<std::string>("type");
-  }
-  else
-    Fail("expected a string or a dict.");
-
-  const std::map<std::string, std::set<std::string>> allowed_keys = {
-    {"identity", {"type"}},
-    {"local_aggregation", {"type", "size"}},
-    {"global_aggregation", {"type", "size"}},
-    {"reactor_lattice", {"type", "origin", "pitch", "shape", "axial_edges"}},
-    {"cartesian", {"type", "x_edges", "y_edges", "z_edges"}},
-    {"logical_volumes", {"type", "volumes"}}};
-  const auto allowed = allowed_keys.find(spec.type);
-  if (allowed == allowed_keys.end())
-    Fail("unknown type \"" + spec.type +
-         "\". Valid types are identity, local_aggregation, global_aggregation, "
-         "reactor_lattice, cartesian, and logical_volumes.");
-
-  if (coarse_mesh.GetType() == ParameterBlockType::BLOCK)
-  {
-    for (const auto& entry : coarse_mesh.GetParameters())
-      if (allowed->second.count(entry.GetName()) == 0)
-        Fail("type \"" + spec.type + "\" does not take the key \"" + entry.GetName() + "\".");
-    if (coarse_mesh.Has("size"))
-      spec.size = coarse_mesh.GetParamValue<int>("size");
-    spec.x_edges = OptionalDoubles(coarse_mesh, "x_edges");
-    spec.y_edges = OptionalDoubles(coarse_mesh, "y_edges");
-    spec.z_edges = OptionalDoubles(coarse_mesh, "z_edges");
-    spec.lattice_origin = OptionalDoubles(coarse_mesh, "origin");
-    spec.lattice_pitch = OptionalDoubles(coarse_mesh, "pitch");
-    spec.lattice_axial_edges = OptionalDoubles(coarse_mesh, "axial_edges");
-    if (coarse_mesh.Has("shape"))
-      spec.lattice_shape = coarse_mesh.GetParamVectorValue<int>("shape");
-    if (coarse_mesh.Has("volumes"))
-      spec.logical_volumes =
-        coarse_mesh.GetParamVectorValue<std::shared_ptr<LogicalVolume>>("volumes");
-    if (spec.type == "reactor_lattice" and
-        (spec.lattice_origin.empty() or spec.lattice_pitch.empty() or spec.lattice_shape.empty()))
-      Fail(R"(type "reactor_lattice" needs "origin", "pitch", and "shape".)");
-    if (spec.type == "logical_volumes" and spec.logical_volumes.empty())
-      Fail(R"(type "logical_volumes" needs a nonempty "volumes" list.)");
-    if (spec.type == "cartesian" and spec.x_edges.empty() and spec.y_edges.empty() and
-        spec.z_edges.empty())
-      Fail(R"(type "cartesian" needs at least one of "x_edges", "y_edges", "z_edges".)");
-  }
-  else if (spec.type == "reactor_lattice" or spec.type == "cartesian" or
-           spec.type == "logical_volumes")
-    Fail("type \"" + spec.type + "\" needs a dict with its geometry.");
-
   if (WasGiven(params, "aggregation_size"))
   {
     if (spec.type != "local_aggregation" and spec.type != "global_aggregation")
@@ -498,25 +379,7 @@ CMFDAcceleration::ParseGroupAggregationSize(const InputParameters& params,
                                   "group_aggregation_size, not both.");
     return static_cast<unsigned int>(params.GetParamValue<int>("group_aggregation_size"));
   }
-  unsigned int target = 0;
-  if (coarse_groups.GetType() == ParameterBlockType::STRING)
-  {
-    if (coarse_groups.GetValue().GetStringValue() != "auto")
-      throw std::invalid_argument(
-        "CMFDAcceleration coarse_groups: expected a positive integer or \"auto\".");
-    target = num_groups <= auto_coarse_groups ? num_groups : auto_coarse_groups;
-  }
-  else if (coarse_groups.GetType() == ParameterBlockType::INTEGER)
-  {
-    const auto value = coarse_groups.GetValue().GetIntegerValue();
-    if (value < 1)
-      throw std::invalid_argument("CMFDAcceleration coarse_groups: must be at least 1.");
-    target = static_cast<unsigned int>(std::min<int64_t>(value, num_groups));
-  }
-  else
-    throw std::invalid_argument(
-      "CMFDAcceleration coarse_groups: expected a positive integer or \"auto\".");
-  return (num_groups + target - 1) / target;
+  return ParseCMFDCoarseGroups(coarse_groups, num_groups, "CMFDAcceleration");
 }
 
 CMFDAcceleration::CMFDAcceleration(const InputParameters& params)
@@ -609,68 +472,7 @@ CMFDAcceleration::CheckRequirements(std::vector<std::string>& errors) const
   if (do_problem_.GetGeometryType() == GeometryType::ONED_SPHERICAL)
     errors.emplace_back(GetName() + " is not supported in 1D spherical geometry.");
 
-  const auto& spec = coarse_mesh_spec_;
-  const auto CheckEdges = [&](const std::vector<double>& edges, const std::string& name)
-  {
-    if (edges.empty())
-      return;
-    if (edges.size() < 2)
-    {
-      errors.emplace_back(GetName() + " requires at least two " + name + " values.");
-      return;
-    }
-    for (std::size_t i = 0; i < edges.size(); ++i)
-    {
-      if (not std::isfinite(edges[i]))
-      {
-        errors.emplace_back(GetName() + " requires finite " + name + " values.");
-        return;
-      }
-      if (i > 0 and edges[i] <= edges[i - 1])
-      {
-        errors.emplace_back(GetName() + " requires strictly increasing " + name + ".");
-        return;
-      }
-    }
-  };
-  if (spec.type == "cartesian")
-  {
-    CheckEdges(spec.x_edges, "x_edges");
-    CheckEdges(spec.y_edges, "y_edges");
-    CheckEdges(spec.z_edges, "z_edges");
-  }
-  else if (spec.type == "reactor_lattice")
-  {
-    if (spec.lattice_origin.size() != 2)
-      errors.emplace_back(GetName() + " requires two reactor_lattice origin values (x and y).");
-    if (spec.lattice_pitch.size() != 2 or
-        std::any_of(spec.lattice_pitch.begin(),
-                    spec.lattice_pitch.end(),
-                    [](const double value) { return not std::isfinite(value) or value <= 0.0; }))
-      errors.emplace_back(GetName() + " requires two finite positive reactor_lattice pitches.");
-    if (spec.lattice_shape.size() != 2 or std::any_of(spec.lattice_shape.begin(),
-                                                      spec.lattice_shape.end(),
-                                                      [](const int value) { return value <= 0; }))
-      errors.emplace_back(GetName() + " requires two positive reactor_lattice shape values.");
-    // Each shape value sets the length of an edge array that every rank builds, so it is bounded.
-    // Lattice cells may be empty, so the bound is not tied to the number of transport cells.
-    if (std::any_of(spec.lattice_shape.begin(),
-                    spec.lattice_shape.end(),
-                    [](const int value) { return value > max_lattice_cells_per_axis; }))
-      errors.emplace_back(GetName() + " reactor_lattice shape values must not exceed " +
-                          std::to_string(max_lattice_cells_per_axis) + ".");
-    if (std::any_of(spec.lattice_origin.begin(),
-                    spec.lattice_origin.end(),
-                    [](const double value) { return not std::isfinite(value); }))
-      errors.emplace_back(GetName() + " requires finite reactor_lattice origin values.");
-    if (spec.lattice_origin.size() == 2 and spec.lattice_pitch.size() == 2 and
-        spec.lattice_shape.size() == 2)
-      for (std::size_t d = 0; d < 2; ++d)
-        if (not std::isfinite(spec.lattice_origin[d] +
-                              spec.lattice_pitch[d] * static_cast<double>(spec.lattice_shape[d])))
-          errors.emplace_back(GetName() + " reactor_lattice extent must be finite.");
-    CheckEdges(spec.lattice_axial_edges, "reactor_lattice axial_edges");
-  }
+  CheckCMFDCoarseMeshSpec(coarse_mesh_spec_, GetName(), errors);
 
   const bool adjoint = do_problem_.GetOptions().adjoint;
   for (const auto& [block_id, xs] : do_problem_.GetBlockID2XSMap())
@@ -706,46 +508,7 @@ CMFDAcceleration::Initialize()
   // Every coarse-mesh type may combine materials in one coarse cell. Homogenization weights each
   // material by its transport flux, so that the coarse cell preserves the reaction rates.
   const auto& spec = coarse_mesh_spec_;
-  const auto& grid = *do_problem_.GetGrid();
-  if (spec.type == "identity")
-    coarse_mesh_ = CMFDCoarseMesh::BuildIdentity(grid);
-  else if (spec.type == "local_aggregation")
-    coarse_mesh_ = CMFDCoarseMesh::BuildLocalAggregation(grid, spec.size, true);
-  else if (spec.type == "global_aggregation")
-    coarse_mesh_ = CMFDCoarseMesh::BuildGlobalAggregation(grid, spec.size, true);
-  else if (spec.type == "logical_volumes")
-    coarse_mesh_ = CMFDCoarseMesh::BuildLogicalVolumeOverlay(grid, spec.logical_volumes);
-  else if (spec.type == "cartesian")
-    coarse_mesh_ =
-      CMFDCoarseMesh::BuildCartesianOverlay(grid, spec.x_edges, spec.y_edges, spec.z_edges);
-  else if (spec.type == "reactor_lattice")
-    coarse_mesh_ = CMFDCoarseMesh::BuildCartesianOverlay(
-      grid,
-      BuildUniformEdges(
-        spec.lattice_origin.at(0), spec.lattice_pitch.at(0), spec.lattice_shape.at(0)),
-      BuildUniformEdges(
-        spec.lattice_origin.at(1), spec.lattice_pitch.at(1), spec.lattice_shape.at(1)),
-      spec.lattice_axial_edges);
-  else
-    OpenSnLogicalError("Unknown CMFD coarse mesh type " + spec.type + ".");
-
-  if (const auto& diagnostics = coarse_mesh_.OverlayDiagnostics())
-  {
-    const double area_fraction = diagnostics->interface_area > 0.0
-                                   ? diagnostics->nonconforming_area / diagnostics->interface_area
-                                   : 0.0;
-    log.Log() << "CMFD overlay: " << coarse_mesh_.NumGlobalCells() << " coarse cells. "
-              << diagnostics->num_nonconforming_faces << " of " << diagnostics->num_interface_faces
-              << " coarse-interface fine faces do not lie on an overlay plane (area fraction "
-              << area_fraction << ").";
-    if (diagnostics->num_thin_intervals > 0)
-      log.Log0Warning() << "CMFD overlay has " << diagnostics->num_thin_intervals
-                        << " occupied intervals narrower than "
-                        << CMFDCoarseMesh::overlay_sliver_fraction
-                        << " of the median occupied width of their axis (smallest ratio "
-                        << diagnostics->min_interval_width_ratio
-                        << "). Thin coarse cells give poorly scaled coarse-operator rows.";
-  }
+  coarse_mesh_ = BuildCMFDCoarseMesh(spec, *do_problem_.GetGrid(), "CMFD");
 
   // The centroid of a nonconvex coarse cell can lie on one of its faces. The diffusion coupling
   // then uses the neighbor's half alone, but a face on which both centroids lie has no coupling.
