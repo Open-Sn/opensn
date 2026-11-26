@@ -71,8 +71,7 @@ AAH_ASynchronousCommunicator::RetireCompletedSends()
 
   // MPI sets completed requests to MPI_REQUEST_NULL. Remove them so later tests skip them.
   std::erase_if(posted_requests_,
-                [](const mpi::Request& request)
-                { return static_cast<const MPI_Request&>(request) == MPI_REQUEST_NULL; });
+                [](const mpi::Request& request) { return request.native() == MPI_REQUEST_NULL; });
   // MPI_Testsome reports the completion count as an int.
   send_window_->Release(static_cast<int>(completed_requests_.size()));
 }
