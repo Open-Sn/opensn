@@ -71,8 +71,7 @@ AAH_ASynchronousCommunicator::RetireCompletedSends()
 
   // MPI sets completed requests to MPI_REQUEST_NULL. Remove them so later tests skip them.
   std::erase_if(posted_requests_,
-                [](const mpi::Request& request)
-                { return static_cast<const MPI_Request&>(request) == MPI_REQUEST_NULL; });
+                [](const mpi::Request& request) { return request.native() == MPI_REQUEST_NULL; });
   // MPI_Testsome reports the completion count as an int.
   send_window_->Release(static_cast<int>(completed_requests_.size()));
 }
@@ -215,10 +214,10 @@ AAH_ASynchronousCommunicator::ReceiveDelayedData()
     for (int m = 0; m < delayed_preloc_msg_data_[i].size(); ++m)
     {
       const auto& [source, size, block_pos] = delayed_preloc_msg_data_[i][m];
-      const int psi_tag = GetMessageTag(m, 0);
+      const auto psi_tag = GetMessageTag(m, 0);
       if (not delayed_preloc_msg_received_[i][m])
       {
-        const int psiE_tag = csda_enabled_ ? GetMessageTag(m, 1) : 0;
+        const mpi::Tag psiE_tag = csda_enabled_ ? GetMessageTag(m, 1) : mpi::Tag{0};
         if (not comm.iprobe(source, psi_tag) or
             (csda_enabled_ and not comm.iprobe(source, psiE_tag)))
         {
@@ -266,10 +265,10 @@ AAH_ASynchronousCommunicator::ReceiveUpstreamPsi()
     for (int m = 0; m < preloc_msg_data_[i].size(); ++m)
     {
       const auto& [source, size, block_pos] = preloc_msg_data_[i][m];
-      const int psi_tag = GetMessageTag(m, 0);
+      const auto psi_tag = GetMessageTag(m, 0);
       if (not preloc_msg_received_[i][m])
       {
-        const int psiE_tag = csda_enabled_ ? GetMessageTag(m, 1) : 0;
+        const mpi::Tag psiE_tag = csda_enabled_ ? GetMessageTag(m, 1) : mpi::Tag{0};
         if (not comm.iprobe(source, psi_tag) or
             (csda_enabled_ and not comm.iprobe(source, psiE_tag)))
         {
