@@ -38,6 +38,8 @@ Includes
 
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/acceleration.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_acceleration.h`)
 
+- ``mpicpp-lite/mpicpp-lite.h``
+
 - ``petscksp.h``
 
 
