@@ -98,8 +98,13 @@ def moments(view):
 
 
 def order_errors(view, phi_exact):
-    """Largest relative error of the scalar flux and largest first moment."""
+    """Largest relative error of the scalar flux and largest first moment.
+
+    Non-finite flux gives infinite errors: a NaN would otherwise vanish in the builtin max.
+    """
     values = moments(view)
+    if not np.all(np.isfinite(values)):
+        return float("inf"), float("inf")
     phi0_err = float(np.max(np.abs(values[:, 0, :] / phi_exact - 1.0))) if values.size else 0.0
     phi1_max = float(np.max(np.abs(values[:, 1, :]))) if values.size else 0.0
     return phi0_err, phi1_max
