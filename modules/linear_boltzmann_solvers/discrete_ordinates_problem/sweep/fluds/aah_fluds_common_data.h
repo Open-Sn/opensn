@@ -130,8 +130,10 @@ protected:
   std::vector<const short*> inco_face_upwind_dofs_;
 
 private:
-  /// The slots of one face category, which hold outgoing faces until their downwind cell reads
-  /// them.
+  /**
+   * The slots of one face category, which hold outgoing faces until their downwind cell reads
+   * them.
+   */
   struct LockBox
   {
     /// Global cell ID and face index in each slot. A slot without a cell ID is free.
