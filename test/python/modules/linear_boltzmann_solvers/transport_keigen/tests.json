@@ -433,6 +433,43 @@
     "outfileprefix": "keigenvalue_transport_2d_cmfd_overlay_logical_volume"
   },
   {
+    "file": "keigenvalue_transport_2d_cmfd_overlay_nonconvex.py",
+    "comment": "2D CMFD logical-volume overlay with a nonconvex coarse cell whose centroid lies on one of its coarse faces agrees with unaccelerated PI",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python PI k-eigenvalue:",
+        "goldvalue": 0.8184389803,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python CMFD-PI k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python CMFD coarse cells:",
+        "goldvalue": 5,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python CMFD skipped corrections:",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python CMFD converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
     "file": "keigenvalue_transport_3d_cmfd_overlay.py",
     "comment": "3D 2x2 UO2 pin lattice with a water axial reflector, CMFD on a reactor-lattice overlay with axial planes agrees with unaccelerated PI",
     "num_procs": 1,

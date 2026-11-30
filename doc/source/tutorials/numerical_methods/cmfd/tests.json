@@ -410,7 +410,7 @@
   },
   {
     "file": "c5g7_benchmark.py",
-    "comment": "C5G7 core with equal-area square pins and eight directions, accelerated by CMFD on a pin-cell coarse mesh. The eigenvalue matches 1.185125978, the eigenvalue of this square-pin model from unaccelerated power iteration with GMRES within-group solves converged to k_tol=1e-11 and fission_source_tol=1e-9 (1.1851259777), which earlier CMFD solves with an identity coarse mesh and with mixed 9-cell aggregates converged to k_tol=1e-10 also gave. The assembly powers and the extreme pin fission rates are within 3% of the benchmark's MCNP reference, about 1% and 2% here, the differences coming from the square pins and the quadrature.",
+    "comment": "C5G7 core with equal-area square pins and eight directions, accelerated by CMFD on a pin-cell coarse mesh. The eigenvalue matches 1.185125978, the eigenvalue of this square-pin model from unaccelerated power iteration with GMRES within-group solves converged to k_tol=1e-11 and fission_source_tol=1e-9 (1.1851259777), which earlier CMFD solves with an identity coarse mesh and with mixed 9-cell aggregates converged to k_tol=1e-10 also gave. The assembly powers and the extreme pin fission rates are within 3% of the benchmark's MCNP reference, about 1% and 2% here. The pin rates are not compared with an unaccelerated solve of the same model, so this bound does not separate the square pins, the quadrature and the iteration error.",
     "num_procs": 4,
     "checks": [
       {

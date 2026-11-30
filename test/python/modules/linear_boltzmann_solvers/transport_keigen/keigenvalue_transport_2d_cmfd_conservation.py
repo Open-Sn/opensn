@@ -91,18 +91,25 @@ if __name__ == "__main__":
         MPIBarrier()
         error = 0.0
         if rank == 0:
-            with open(matrix_path) as stream:
-                matrices = stream.read().split("Mat Object:")[1:]
-            assert len(matrices) > 0, "Require at least one printed CMFD matrix"
-            for matrix in matrices:
-                column_sums = [0.0, 0.0]
-                rows = re.findall(r"row (\d+):([^\n]+)", matrix)
-                assert len(rows) == 2, "Require the complete two-cell matrix"
-                for row, entries in rows:
-                    assert int(row) in [0, 1]
-                    for col, value in re.findall(r"\((\d+), ([\d.eE+-]+)\)", entries):
-                        column_sums[int(col)] += float(value)
-                error = max(error, abs(column_sums[0] - 0.4), abs(column_sums[1] - 0.02))
+            # A missing or incomplete matrix sets an infinite error rather than raising here, so
+            # that every rank reaches the reduction below and fails together.
+            try:
+                with open(matrix_path) as stream:
+                    matrices = stream.read().split("Mat Object:")[1:]
+                if not matrices:
+                    raise ValueError("no printed CMFD matrix")
+                for matrix in matrices:
+                    column_sums = [0.0, 0.0]
+                    rows = re.findall(r"row (\d+):([^\n]+)", matrix)
+                    if len(rows) != 2 or any(int(row) not in [0, 1] for row, _ in rows):
+                        raise ValueError("incomplete two-cell matrix")
+                    for row, entries in rows:
+                        for col, value in re.findall(r"\((\d+), ([\d.eE+-]+)\)", entries):
+                            column_sums[int(col)] += float(value)
+                    error = max(error, abs(column_sums[0] - 0.4), abs(column_sums[1] - 0.02))
+            except (OSError, ValueError) as exception:
+                print(f"CMFD conservation matrix check failed: {exception}")
+                error = float("inf")
             # PETSc's default ASCII view rounds to six significant digits. The tolerance allows
             # that output rounding, not a physical balance error. The original defect exceeds 1e-3.
         error = MPIAllReduce(error, "max")

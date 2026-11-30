@@ -92,6 +92,8 @@ if __name__ == "__main__":
         ("the net closure", dict(current_closure="net")),
         ("a relaxation other than 1", dict(relaxation=0.5)),
         ("inactive iterations", dict(inactive_iterations=1)),
+        ("aggregates kept within one material",
+         dict(allow_mixed_material_aggregation=False)),
         ("an unknown coarse-mesh type", dict(coarse_mesh="octree")),
         ("an unknown coarse-mesh key",
          dict(coarse_mesh={"type": "local_aggregation", "pitch": [1.0, 1.0]})),
@@ -130,6 +132,7 @@ if __name__ == "__main__":
          None),
         (dict(group_aggregation_size=1), dict(coarse_groups=1), None),
         (dict(update_wgs_max_its=2), dict(), dict(sweeps_per_update=2)),
+        (dict(allow_mixed_material_aggregation=True), dict(), None),
     ):
         old = cmfd_result(deprecated)
         new = cmfd_result(replacement, solver_options)
@@ -157,6 +160,14 @@ if __name__ == "__main__":
     # same name created afterwards, without options, applies its corrections.
     phys = make_problem()
     cmfd = CMFDAcceleration(problem=phys)
+    execute(phys, cmfd, iterations=3)
+    assert cmfd.GetNumSkippedCorrections() == 0, cmfd.GetNumSkippedCorrections()
+
+    # On one rank, PETSc's own LU factors the coarse operator, which CMFD chooses when PETSc has
+    # neither SuperLU_DIST nor MUMPS. That LU takes only a sequential matrix.
+    phys = make_problem()
+    cmfd = CMFDAcceleration(problem=phys,
+                            petsc_options="-CMFDAccelerationpc_factor_mat_solver_type petsc")
     execute(phys, cmfd, iterations=3)
     assert cmfd.GetNumSkippedCorrections() == 0, cmfd.GetNumSkippedCorrections()
 

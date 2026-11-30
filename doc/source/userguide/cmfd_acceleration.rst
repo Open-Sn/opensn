@@ -19,8 +19,10 @@ The method is fixed. Users choose only the coarse mesh and the number of coarse 
 * The coarse operator uses the partial-current (pCMFD) closure, which reproduces both transport
   partial currents on every coarse face. It stays stable unrelaxed on optically thin and thick
   coarse cells, where the net-current closure oscillates or diverges.
-* Corrections are unrelaxed. A coarse value whose correction would change the sign of the
-  transport flux keeps the transport flux, and the rest of the correction is applied. A
+* Corrections are unrelaxed. A coarse value whose restricted transport flux is negative, or
+  whose correction ratio is negative or not finite, keeps the shape of the transport flux,
+  scaled by the overall amplitude of the coarse solution, and the rest of the correction is
+  applied. A
   correction whose coarse linear solve fails, or whose coarse eigensolve does not converge, is
   skipped, and that power iteration keeps the transport update.
 * The coarse eigenproblem is solved by a power iteration that starts unshifted, which always
@@ -104,7 +106,9 @@ Choosing The Coarse Mesh
   One coarse cell per transport cell. It is meant for testing and small problems.
 
 The lattice, Cartesian and logical-volume coarse meshes classify transport cells by centroid,
-so they do not depend on the MPI decomposition. A coarse cell may span ranks. It is owned by the
+so they do not depend on the MPI decomposition. Each region gives one coarse cell per
+face-connected part of the transport cells in it, so a region in two disconnected parts gives two
+coarse cells and an empty region gives none. A coarse cell may span ranks. It is owned by the
 rank owning its fine cell with the smallest global id. At setup, CMFD logs the number of coarse
 cells and the number of fine faces between coarse cells that do not lie on a coarse-mesh plane.
 A nonzero count means the transport mesh does not conform to the coarse mesh. The coarse
@@ -155,9 +159,14 @@ linear in the flux, so they are the same summed over fine cells or over
 regions. The magnitudes below are taken after this sum, as
 :math:`|\Phi_{C,m,g}|`.
 
-:math:`W_{C,G}` is replaced only when it is zero, non-finite, or within
-:math:`64\epsilon` of :math:`\sum_{m\in C}\sum_{g\in G}|\Phi_{C,m,g}|`
-(cancellation). OpenSn then uses the physical volumes
+:math:`W_{C,G}` is replaced only when it is non-finite or when the signed fluxes cancel to
+roundoff,
+
+.. math::
+
+   |W_{C,G}| \le 64\epsilon \sum_{m\in C}\sum_{g\in G}|\Phi_{C,m,g}| ,
+
+which includes :math:`W_{C,G}=0`. OpenSn then uses the physical volumes
 :math:`V_i=\sum_n V_{i,n}` in place of :math:`\Phi_{i,g}` for that coarse group,
 and the coarse rates of that group no longer match the transport rates. OpenSn
 reports the number of coarse energy groups using this fallback once per
@@ -229,8 +238,10 @@ k settles long before the flux shape. A k-only test can stop while pin powers ar
 far more than ``k_tol``, so leave ``fission_source_tol`` on for any result that uses the flux.
 An update whose CMFD correction was skipped never ends the iteration.
 
-``sweeps_per_update`` on the power iteration solver sets the transport sweeps between
-corrections. The default is 1. Use 2. Two sweeps per update change the total number of sweeps
+``sweeps_per_update`` on the power iteration solver sets the within-group sweeps of each
+groupset in each across-groupset pass. A power iteration makes one such pass unless the problem
+sets ``max_ags_iterations``, so this is the number of sweeps between corrections. The default
+is 1. Use 2. Two sweeps per update change the total number of sweeps
 little, with AAH and CBC sweeps alike. The C5G7 benchmark takes 33 sweeps with 1 and 40 with 2,
 and a 2D BEAVRS assembly takes 102 and 108. VERA problem 2A takes 68 and 55. Two sweeps can also
 make the power iteration converge where one sweep oscillates. A 2D BEAVRS quarter core oscillates
@@ -359,9 +370,16 @@ for one release with a warning that names the replacement:
    * - Earlier parameter
      - Replacement
    * - ``aggregation_size=n``
-     - ``coarse_mesh={"type": "local_aggregation", "size": n}``
+     - ``coarse_mesh={"type": t, "size": n}``, with ``t`` the aggregation type in use,
+       ``"local_aggregation"`` by default
    * - ``group_aggregation_size=s``
-     - ``coarse_groups=ceil(G / s)``
+     - ``coarse_groups=ceil(G / s)``. This gives the same number of coarse groups, but their
+       boundaries can move: with ``G = 7``, ``s = 5`` gives groups of 5 and 2, and
+       ``coarse_groups=2`` gives 4 and 3. Iteration counts can then change.
+   * - ``allow_mixed_material_aggregation=True``
+     - Remove it. ``False`` is an error. Aggregates may now always contain several materials,
+       where earlier releases kept each aggregate within one mesh block by default, so the
+       default aggregates and the iteration counts change.
    * - ``update_wgs_max_its=n``
      - ``sweeps_per_update=n`` on the power iteration solver
    * - ``balance_residual_tolerance``

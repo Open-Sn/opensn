@@ -150,12 +150,16 @@ if __name__ == "__main__":
         )
     elif k_method == "pi_cmfd":
         # Small spatial aggregates with three coarse energy groups keep the coarse problem
-        # effective and the direct solve affordable. The balance tolerance is an additional CMFD
-        # convergence check; this test compares only the eigenvalue.
+        # effective and the direct solve affordable. This test compares only the eigenvalue.
+        coarse_mesh_type = get_option("cmfd_coarse_mesh", "local_aggregation")
+        if coarse_mesh_type == "identity":
+            coarse_mesh = "identity"
+        else:
+            coarse_mesh = {"type": coarse_mesh_type,
+                           "size": int(get_option("cmfd_aggregation_size", 2))}
         cmfd = CMFDAcceleration(
             problem=phys,
-            coarse_mesh={"type": get_option("cmfd_coarse_mesh", "local_aggregation"),
-                         "size": int(get_option("cmfd_aggregation_size", 2))},
+            coarse_mesh=coarse_mesh,
             coarse_groups=int(get_option("cmfd_coarse_groups", 3)),
             verbose=get_bool_option("cmfd_verbose", False),
         )

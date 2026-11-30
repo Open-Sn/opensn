@@ -2778,9 +2778,11 @@ WrapPIteration(py::module& slv)
         such as a zero flux with ``reset_phi0=False``, raises an error when
         :meth:`Execute` starts. ``0`` disables it.
     sweeps_per_update: int, default = 0
-        Number of transport sweeps (within-group iterations of every groupset) between CMFD
-        corrections. ``0`` selects 1. Use 2: it changes the total sweeps little and can make the
-        power iteration converge where one sweep oscillates. Applies only with
+        Number of within-group sweeps of each groupset in each across-groupset (AGS) pass of a
+        power iteration, so the transport sweeps between CMFD corrections when the power
+        iteration makes one AGS pass, as it does unless ``max_ags_iterations`` is set. ``0``
+        selects 1. Use 2: it changes the total sweeps little and can make the power iteration
+        converge where one sweep oscillates. Applies only with
         :class:`pyopensn.solver.CMFDAcceleration`; other acceleration methods reject it.
     reset_phi0: bool, default=True
         If true, reinitializes scalar fluxes to 1.0.
@@ -3037,11 +3039,13 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     coarse cell and coarse group by the ratio of the coarse solution to the restricted flux. The
     method is fixed: the partial-current closure, unrelaxed corrections, a Wielandt-shifted
     coarse power iteration converged to a fraction of the transport change, and an automatic
-    coarse linear solver. A coarse value whose correction would change the sign of the transport
-    flux keeps the transport flux, and the rest of the correction is applied. A correction whose
-    coarse linear solve fails, whose coarse eigensolve does not converge to a positive, finite
-    production and k, or that gives an invalid k, is skipped and the unaccelerated transport
-    update is used for that power iteration.
+    coarse linear solver. A coarse value whose restricted transport flux is negative, or whose
+    correction ratio is negative or not finite, keeps the shape of the transport flux: its fine
+    flux is scaled by the overall amplitude of the coarse solution instead of its own ratio. The
+    rest of the correction is applied. A correction whose coarse linear solve fails, whose coarse
+    eigensolve does not converge within 1000 iterations to a positive, finite production and k,
+    or that gives an invalid k, is skipped and the unaccelerated transport update is used for
+    that power iteration.
 
     The owning solver's ``k_tol`` and ``fission_source_tol`` decide convergence. An update whose
     correction was skipped never ends the iteration.
@@ -3071,15 +3075,28 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
           part of each logical volume. Each cell centroid must lie in exactly one volume.
         - ``"identity"``: one coarse cell per transport cell, for testing.
 
+        The overlays (``reactor_lattice``, ``cartesian`` and ``logical_volumes``) assign each
+        transport cell by its centroid. Every centroid must lie in exactly one region, and a
+        centroid outside the lattice, outside the given edges of an axis, or in no logical
+        volume is an error. A region becomes one coarse cell per face-connected part of the
+        transport cells in it, so a region in two disconnected parts gives two coarse cells and
+        an empty region gives none.
+
         Coarse cells may contain several materials. Their coefficients are homogenized from the
-        transport flux before every correction, preserving the reaction rates. The lattice and
+        transport flux before every correction, which preserves the reaction rates of the
+        transport iterate. Where the fluxes of a coarse group cancel within roundoff, the
+        coefficients of that group use volume weights instead and do not preserve the rates. The
+        lattice and
         Cartesian types log the number of fine faces between coarse cells that do not lie on a
         coarse-mesh plane, and warn about intervals narrower than a tenth of the median width
         along their axis.
     coarse_groups: int or str, default="auto"
         Number of CMFD energy groups. The ``G`` transport groups are split into consecutive
         coarse groups of ``ceil(G / coarse_groups)`` groups each, which may give fewer coarse
-        groups than requested. ``"auto"`` keeps every group when ``G <= 16`` and targets 16
+        groups than requested. The value is a target count, not a width, so not every split of
+        the deprecated ``group_aggregation_size`` can be reproduced. For example, ``G = 10``
+        with ``group_aggregation_size=6`` gives groups of 6 and 4, and ``coarse_groups=2``
+        gives 5 and 5. ``"auto"`` keeps every group when ``G <= 16`` and targets 16
         coarse groups otherwise.
     verbose: bool, default=False
         If true, prints the coarse-cell optical thickness, operator sign counts, balance
@@ -3095,8 +3112,8 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
 
     Notes
     -----
-    **Coarse linear solver.** CMFD factorizes the coarse operator with SuperLU_DIST or MUMPS
-    when the estimated memory of the factorization is at most 1 GiB per MPI rank, and otherwise
+    **Coarse linear solver.** CMFD factorizes the coarse operator with SuperLU_DIST or MUMPS,
+    or with PETSc's own LU on one rank, when the estimated memory of the factorization is at most 1 GiB per MPI rank, and otherwise
     uses FGMRES with an additive Schwarz preconditioner and ILU(0) subdomain solves. A coarse
     solve is accepted only if its true residual is small, so a failed iterative solve skips the
     correction instead of applying it.
@@ -3109,15 +3126,18 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     be finer than the transport mesh.
 
     **Deprecated parameters.** These names are accepted with a warning for one release:
-    ``aggregation_size`` (use ``coarse_mesh={"type": "local_aggregation", "size": n}``),
-    ``group_aggregation_size`` (use ``coarse_groups``), ``update_wgs_max_its`` (use
+    ``aggregation_size`` (use ``coarse_mesh={"type": t, "size": n}`` with ``t`` the
+    aggregation type in use), ``group_aggregation_size`` (use ``coarse_groups``, which gives the
+    same number of coarse groups but can move their boundaries), ``update_wgs_max_its`` (use
     ``sweeps_per_update`` of the solver; the deprecated value is used while that is
-    automatic), and ``current_closure="partial"``, ``relaxation=1``,
+    automatic), ``allow_mixed_material_aggregation=True`` (aggregates may always contain several
+    materials, where earlier releases kept them within one mesh block by default), and ``current_closure="partial"``, ``relaxation=1``,
     ``inactive_iterations=0``, ``update_wgs_abs_tol``, ``balance_residual_tolerance``,
     ``correction_max_attempts``, ``correction_min_damping``, ``coarse_solver_policy``,
     ``coarse_direct_solve_threshold``, ``l_abs_tol``, ``l_rel_tol``, ``max_iters``,
     ``pi_max_its``, ``pi_k_tol`` and ``pi_phi_tol``, which are ignored. ``current_closure="net"``,
-    ``relaxation`` other than 1, and ``inactive_iterations`` other than 0 are errors.
+    ``relaxation`` other than 1, ``inactive_iterations`` other than 0, and
+    ``allow_mixed_material_aggregation=False`` are errors.
     )"
   );
   cmfd_acceleration.def(
@@ -3251,7 +3271,8 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
 
     A correction is skipped when a coarse linear solve does not converge, when the coarse power
     iteration breaks down with a coarse fission production or k that is not positive and
-    finite, or when the correction would give a non-finite flux or an invalid k. The power
+    finite, when it does not meet its tolerances within 1000 iterations, or when the correction
+    would give a non-finite flux or an invalid k. The power
     iteration then uses the unaccelerated transport update. The count is reset at the start of
     each solve.
     )"

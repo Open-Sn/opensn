@@ -306,7 +306,8 @@ TEST(CMFDCoarseMesh, LogicalVolumeOverlayMergesMaterialsAndIsDistributed)
 
   const auto coarse_mesh = CMFDCoarseMesh::BuildLogicalVolumeOverlay(*grid, regions);
   ASSERT_EQ(coarse_mesh.NumGlobalCells(), 2);
-  ASSERT_EQ(coarse_mesh.LocalFineCellMemberships().size(), grid->GetLocalCellCount());
+  // The reductions below are collective, so a rank-local failure must not return early.
+  EXPECT_EQ(coarse_mesh.LocalFineCellMemberships().size(), grid->GetLocalCellCount());
 
   for (const auto& cell : grid->GetLocalCells())
   {

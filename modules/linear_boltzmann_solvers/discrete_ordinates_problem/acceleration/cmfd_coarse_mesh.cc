@@ -13,6 +13,7 @@
 #include <array>
 #include <cmath>
 #include <deque>
+#include <limits>
 #include <optional>
 #include <set>
 #include <stdexcept>
@@ -154,6 +155,31 @@ BuildRemoteCoarseCellMetadataMap(const Mesh& grid,
   return metadata;
 }
 
+/**
+ * Gather the size of every rank's buffer for an all-gather of `what`. MPI counts and displacements
+ * are ints, so every rank throws if the gathered sizes sum past the int range. The check uses the
+ * gathered sizes, so all ranks throw together.
+ */
+std::vector<int>
+GatherCounts(const std::size_t local_count, const std::string& what)
+{
+  std::vector<uint64_t> counts(opensn::mpi_comm.size(), 0);
+  opensn::mpi_comm.all_gather(static_cast<uint64_t>(local_count), counts);
+  uint64_t total = 0;
+  for (const auto count : counts)
+    total += count;
+  const auto limit = static_cast<uint64_t>(std::numeric_limits<int>::max());
+  if (total > limit)
+    throw std::runtime_error("CMFD coarse mesh: gathering the " + what + " needs " +
+                             std::to_string(total) + " values, more than the " +
+                             std::to_string(limit) +
+                             " an MPI all-gather can hold. Use larger coarse cells.");
+  std::vector<int> int_counts(counts.size(), 0);
+  for (std::size_t i = 0; i < counts.size(); ++i)
+    int_counts[i] = static_cast<int>(counts[i]);
+  return int_counts;
+}
+
 std::vector<int>
 BuildDisplacements(const std::vector<int>& counts)
 {
@@ -205,12 +231,8 @@ GatherCoarseTopology(const CMFDCoarseMesh& provisional)
     local_values.push_back(coarse_cell.centroid.z);
   }
 
-  const int local_key_count = static_cast<int>(local_keys.size());
-  const int local_value_count = static_cast<int>(local_values.size());
-  std::vector<int> key_counts(opensn::mpi_comm.size(), 0);
-  std::vector<int> value_counts(opensn::mpi_comm.size(), 0);
-  opensn::mpi_comm.all_gather(local_key_count, key_counts);
-  opensn::mpi_comm.all_gather(local_value_count, value_counts);
+  const auto key_counts = GatherCounts(local_keys.size(), "coarse-mesh topology");
+  const auto value_counts = GatherCounts(local_values.size(), "coarse-mesh geometry");
   const auto key_displacements = BuildDisplacements(key_counts);
   const auto value_displacements = BuildDisplacements(value_counts);
 
@@ -525,12 +547,8 @@ GatherOverlayFragmentTopology(const CMFDCoarseMesh& provisional,
     local_values.push_back(coarse_cell.centroid.z);
   }
 
-  const int local_key_count = static_cast<int>(local_keys.size());
-  const int local_value_count = static_cast<int>(local_values.size());
-  std::vector<int> key_counts(opensn::mpi_comm.size(), 0);
-  std::vector<int> value_counts(opensn::mpi_comm.size(), 0);
-  opensn::mpi_comm.all_gather(local_key_count, key_counts);
-  opensn::mpi_comm.all_gather(local_value_count, value_counts);
+  const auto key_counts = GatherCounts(local_keys.size(), "overlay topology");
+  const auto value_counts = GatherCounts(local_values.size(), "overlay geometry");
 
   std::vector<uint64_t> global_keys;
   std::vector<double> global_values;

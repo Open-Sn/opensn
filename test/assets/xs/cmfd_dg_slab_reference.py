@@ -126,13 +126,18 @@ def solve(cell_materials, totals, scatter, nu_sigma_f, chi):
 if __name__ == "__main__":
     here = Path(__file__).resolve().parent
     digest = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+    # Solve and check every case before writing any file, so that a failed check leaves the
+    # checked-in cross sections and references consistent.
+    solutions = {
+        filename: solve(case["cell_materials"], case["totals"], case["scatter"],
+                        case["nu_sigma_f"], case["chi"])
+        for filename, case in CASES.items()
+    }
     for filename, case in CASES.items():
         for material, xs_file in enumerate(case["xs_files"]):
             write_xs(here / xs_file, case["totals"][material], case["scatter"][material],
                      case["nu_sigma_f"][material], case["chi"][material])
-        k, leakage, phi, relative_residual = solve(
-            case["cell_materials"], case["totals"], case["scatter"], case["nu_sigma_f"],
-            case["chi"])
+        k, leakage, phi, relative_residual = solutions[filename]
         np.savetxt(here / filename, np.r_[k, leakage, phi.ravel()], fmt="%.17e",
                    header="k, outgoing group currents, then scalar flux [cell,node,group]; "
                           "integrated nu-fission production=1; "

@@ -166,7 +166,7 @@ if __name__ == "__main__":
 
     pi_k, pi_sweeps = run_power_iteration()
     cmfd_k, cmfd_sweeps, cmfd_converged, coarse_cells = run_cmfd(
-        get_option("cmfd_coarse_mesh", "cartesian_overlay")
+        get_option("cmfd_coarse_mesh", "cartesian")
     )
 
     if rank == 0:

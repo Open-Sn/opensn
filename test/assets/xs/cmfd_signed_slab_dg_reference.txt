@@ -1,4 +1,4 @@
-# k, outgoing group currents, then scalar flux [cell,node,group]; integrated nu-fission production=1; generator_sha256=58d4bbb614c09f7ebfffa9403bd245a14c662dfd9b0e1ff9d4a05239dce3dc20
+# k, outgoing group currents, then scalar flux [cell,node,group]; integrated nu-fission production=1; generator_sha256=bfe3ee34789590fb252dc914c7c5f93743b6caea5a40cd5a924581f2c49c6588
 1.46074201526609060e+00
 1.78873136015606337e-05
 1.47096643219551070e-03

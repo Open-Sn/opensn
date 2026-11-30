@@ -60,11 +60,15 @@ std::size_t CMFDCountSignChangingRatios(const std::vector<double>& coarse_phi_ol
 /**
  * Compute the CMFD correction ratio coarse_phi_new / coarse_phi_old of every local fine cell.
  *
- * The ratio of a fine cell is that of its coarse cell and coarse group, or one where the old
- * coarse value is negligible. Coarse cells owned by other ranks send their ratios, so the
- * operation is collective.
+ * The groups are split into num_coarse_groups = ceil(num_groups / group_aggregation_size)
+ * consecutive coarse groups. `coarse_phi_old` and `coarse_phi_new` hold the values of the local
+ * coarse cells, indexed by `coarse cell local id * num_coarse_groups + coarse group`. The ratio of
+ * a fine cell is that of its coarse cell and coarse group, or one where the old coarse value is
+ * negligible. Coarse cells owned by other ranks send their ratios, so the operation is collective.
  *
  * \return Ratios indexed by `fine cell local id * num_coarse_groups + coarse group`.
+ * \throw std::invalid_argument If group_aggregation_size is zero or a coarse vector has the wrong
+ *        size.
  */
 std::vector<double> CMFDComputeFineCellRatios(const DiscreteOrdinatesProblem& do_problem,
                                               unsigned int num_groups,
@@ -76,8 +80,14 @@ std::vector<double> CMFDComputeFineCellRatios(const DiscreteOrdinatesProblem& do
 /**
  * Scale the fine flux moments by the fine-cell ratios of CMFDComputeFineCellRatios.
  *
- * Only the scalar moment is scaled unless `all_moments` is true. Scaling every moment by the same
- * ratio scales the angular flux of the cell, so the moments keep their ratios to one another.
+ * `phi` is a full local flux-moment vector of the problem and is modified in place for the groups
+ * first_group to first_group + num_groups - 1. `fine_cell_ratios` has one entry per local cell and
+ * coarse group, with the same group_aggregation_size as the call that computed it. Only the
+ * scalar moment is scaled unless `all_moments` is true. Scaling every moment by the same ratio
+ * scales the angular flux of the cell, so the moments keep their ratios to one another. The
+ * operation is local to the rank.
+ *
+ * \throw std::invalid_argument If group_aggregation_size is zero or a vector has the wrong size.
  */
 void CMFDApplyFineCellRatios(const DiscreteOrdinatesProblem& do_problem,
                              unsigned int first_group,

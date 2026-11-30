@@ -114,11 +114,12 @@ if __name__ == "__main__":
     def run_cmfd():
         phys = make_problem()
         coarse_mesh_type = get_option("cmfd_coarse_mesh", "local_aggregation")
-        # In the heterogeneous case, the coarse cell [40, 55] deliberately straddles the material
+        # In the heterogeneous case, the coarse cell [40, 56] deliberately straddles the material
         # interface at z=50, and on four ranks also a rank boundary. This exercises spatial
-        # homogenization rather than merely grouping material-pure fine cells.
+        # homogenization rather than merely grouping material-pure fine cells. Every edge is a
+        # mesh node, so no fine-cell centroid lies on two logical volumes, whose bounds are closed.
         if heterogeneous:
-            overlay_edges = [0.0, 10.0, 20.0, 30.0, 40.0, 55.0, 60.0, 70.0, 80.0, 90.0, 100.0]
+            overlay_edges = [0.0, 10.0, 20.0, 30.0, 40.0, 56.0, 60.0, 70.0, 80.0, 90.0, 100.0]
         else:
             overlay_edges = [10.0 * i for i in range(11)]
         if coarse_mesh_type == "logical_volumes":
@@ -139,6 +140,8 @@ if __name__ == "__main__":
         elif coarse_mesh_type == "reactor_lattice":
             coarse_mesh = {"type": "reactor_lattice", "origin": [-1.0, -1.0], "pitch": [2.0, 2.0],
                            "shape": [1, 1], "axial_edges": overlay_edges}
+        elif coarse_mesh_type == "identity":
+            coarse_mesh = "identity"
         else:
             coarse_mesh = {"type": coarse_mesh_type,
                            "size": get_option("cmfd_aggregation_size", 2)}

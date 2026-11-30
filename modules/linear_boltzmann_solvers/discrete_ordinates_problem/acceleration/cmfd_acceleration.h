@@ -180,11 +180,10 @@ private:
   /// additive Schwarz preconditioner otherwise. Collective.
   void ConfigureCoarseLinearSolver();
   void ConfigureTransportSolve(unsigned int max_iterations, double residual_tolerance);
-  /// Cache the diffusion coefficient and, once a transport iterate exists, the coarse flux of
-  /// every local and face-neighbor coarse cell.
+  /// Cache the diffusion coefficient and, once a transport iterate exists, the restricted
+  /// transport flux of every local and face-neighbor coarse cell. AssembleOperator holds a
+  /// neighbor by the same test it applies to its own values.
   void BuildCoarseFluxCache();
-  /// The coarse flux a neighbor's closure sees: non-positive for a held value.
-  double CachedCoarseFlux(std::size_t local_index) const;
   void BuildFaceCurrentCache();
   void InitializeHomogenization();
   /// Homogenize with the weights of phi, or with volume weights if use_flux is false. Collective.

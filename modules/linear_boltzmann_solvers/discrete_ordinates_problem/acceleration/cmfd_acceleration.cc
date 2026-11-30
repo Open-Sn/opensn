@@ -116,6 +116,9 @@ BuildUniformEdges(const double origin, const double pitch, const int count)
  * The non-orthogonal remainder, which those methods add as an explicit correction, needs no
  * separate term here: the CMFD current correction (D-hat) makes the coarse currents reproduce the
  * transport currents for any coupling, so the coupling affects only the stability of the iteration.
+ *
+ * The centroid of a nonconvex coarse cell can lie on one of its faces. That half has no resistance,
+ * so its transmissibility is infinite and the interface coupling is the neighbor's half.
  */
 double
 HalfTransmissibility(const double diffusion_coefficient,
@@ -124,17 +127,26 @@ HalfTransmissibility(const double diffusion_coefficient,
                      const double face_area)
 {
   const double distance = (face_centroid - cell_centroid).Norm();
-  OpenSnLogicalErrorIf(distance <= 0.0,
-                       "CMFD coarse face centroid coincides with its cell centroid.");
+  if (distance <= 0.0)
+    return std::numeric_limits<double>::infinity();
   return diffusion_coefficient * face_area / distance;
 }
 
 /// Diffusion coupling of two coarse cells across a face: the harmonic combination of the two
-/// half transmissibilities.
+/// half transmissibilities. An infinite half leaves the other half.
 double
 InterfaceDiffusionCoefficient(const double owner_half_transmissibility,
                               const double neighbor_half_transmissibility)
 {
+  const bool owner_infinite = std::isinf(owner_half_transmissibility);
+  const bool neighbor_infinite = std::isinf(neighbor_half_transmissibility);
+  OpenSnLogicalErrorIf(owner_infinite and neighbor_infinite,
+                       "The centroids of two neighboring CMFD coarse cells both lie on their "
+                       "common face.");
+  if (owner_infinite)
+    return neighbor_half_transmissibility;
+  if (neighbor_infinite)
+    return owner_half_transmissibility;
   const double sum = owner_half_transmissibility + neighbor_half_transmissibility;
   return sum > 0.0 ? owner_half_transmissibility * neighbor_half_transmissibility / sum : 0.0;
 }
@@ -259,10 +271,20 @@ CMFDAcceleration::GetInputParameters()
   // in ParseCoarseMeshSpec or CheckRequirements.
   params.AddOptionalParameter("aggregation_size", 32, "Deprecated. Use coarse_mesh.");
   params.MarkParameterDeprecatedWarning(
-    "aggregation_size", R"(Use coarse_mesh={"type": "local_aggregation", "size": n}.)");
+    "aggregation_size",
+    R"(Use coarse_mesh={"type": t, "size": n}, with t the aggregation type in use, )"
+    R"("local_aggregation" by default.)");
   params.AddOptionalParameter("group_aggregation_size", 1, "Deprecated. Use coarse_groups.");
-  params.MarkParameterDeprecatedWarning("group_aggregation_size",
-                                        "Use coarse_groups = ceil(G / group_aggregation_size).");
+  params.MarkParameterDeprecatedWarning(
+    "group_aggregation_size",
+    "Use coarse_groups = ceil(G / group_aggregation_size). It gives the same number of coarse "
+    "groups, but their boundaries can move, which can change the iteration count.");
+  params.AddOptionalParameter("allow_mixed_material_aggregation",
+                              true,
+                              "Deprecated. Aggregates may always contain several materials.");
+  params.MarkParameterDeprecatedWarning(
+    "allow_mixed_material_aggregation",
+    "Aggregates may always contain several materials, and false is an error.");
   params.AddOptionalParameter(
     "current_closure", std::string("partial"), "Deprecated. CMFD always uses the partial closure.");
   params.MarkParameterDeprecatedWarning(
@@ -489,6 +511,9 @@ CMFDAcceleration::CMFDAcceleration(const InputParameters& params)
     Reject("relaxation is fixed at 1. Remove the parameter.");
   if (params.GetParamValue<int>("inactive_iterations") != 0)
     Reject("inactive_iterations is no longer supported. Remove the parameter.");
+  if (not params.GetParamValue<bool>("allow_mixed_material_aggregation"))
+    Reject("allow_mixed_material_aggregation=False is no longer supported. Aggregates may contain "
+           "several materials. Remove the parameter.");
 }
 
 CMFDAcceleration::~CMFDAcceleration()
@@ -972,13 +997,17 @@ CMFDAcceleration::PostPowerIteration()
   t0 = NowSeconds();
   // Wielandt-shifted power iteration: each iterate solves (A - F/k_s) x = (1/k - 1/k_s) F phi,
   // which converges by (1/k_0 - 1/k_s) / (1/k_1 - 1/k_s) per iteration instead of the coarse
-  // dominance ratio k_1 / k_0. It converges to the fundamental mode only if k_s is above the
-  // fundamental eigenvalue k_0; with k_s below k_0 it converges to another mode. So the solve
-  // starts unshifted (k_s infinite), which converges to the fundamental mode from any start, and
-  // takes the shift k_s = k (1 + wielandt_shift) once the extrapolated error of the k estimate,
-  // its change / (1 - rho), is below half the margin, which puts k_s above k_0. The estimate of a
-  // poor transport iterate, as in early updates, can be far from k_0. The shift is then raised if
-  // the estimate comes within half the margin, so that the shifted operator stays nonsingular.
+  // dominance ratio k_1 / k_0. It converges to the mode whose 1/k is nearest 1/k_s. A shift above
+  // the fundamental eigenvalue k_0 selects the fundamental mode, and one below it can select
+  // another mode. So the solve starts unshifted (k_s infinite), which converges to the fundamental
+  // mode from any start with a component along it, and takes the shift k_s = k (1 + wielandt_shift)
+  // once the extrapolated error of the k estimate, its change / (1 - rho), is below half the
+  // margin. That test estimates that k_s is above k_0 but does not prove it. It can fail only for
+  // an iterate with almost no fundamental component. The free coarse values start from the
+  // restricted transport flux, which is positive wherever a value is free. Where the coarse
+  // operator is an M-matrix the fundamental mode and its adjoint are positive, so such a start has
+  // a fundamental component that is not small. The shift is raised if the estimate comes within
+  // half the margin, so that the shifted operator stays nonsingular.
   double k_shift = std::numeric_limits<double>::infinity();
   int shifted_iterations = 0;
   if (not coarse_eigensolve_failed)
@@ -1027,7 +1056,11 @@ CMFDAcceleration::PostPowerIteration()
       ++shifted_iterations;
 
     // Unshifted iterations count toward convergence too; shifted ones need one after the switch.
-    if ((std::isinf(k_shift) ? m > 0 : shifted_iterations > 1) and k_change < coarse_k_tolerance and
+    // The tolerances vanish with the transport change, so a k change at round-off level passes, as
+    // a flux change does in Converged.
+    const bool k_converged =
+      k_change < coarse_k_tolerance or k_change < ConvergenceRateEstimator::kRoundoffRelativeChange;
+    if ((std::isinf(k_shift) ? m > 0 : shifted_iterations > 1) and k_converged and
         rate_estimator.Converged(coarse_phi_tolerance))
     {
       coarse_pi_converged = true;
@@ -1084,6 +1117,8 @@ CMFDAcceleration::PostPowerIteration()
 
   t0 = NowSeconds();
   FluxUpdateDiagnostics correction_diagnostics;
+  // ApplyFluxCorrection counts the kept values. An update skipped before it keeps none.
+  last_kept_coarse_values_ = 0;
   bool skipped_correction = false;
   std::string correction_skip_reason;
   if (not coarse_linear_solves_converged)
@@ -1633,9 +1668,12 @@ CMFDAcceleration::InitializeLinearSystem()
   const auto global_unknowns = static_cast<PetscInt>(GlobalUnknownCount());
 
   OpenSnPETScCall(MatCreate(opensn::mpi_comm, &A_));
-  OpenSnPETScCall(MatSetType(A_, MATMPIAIJ));
+  // MATAIJ is sequential on one rank, where PETSc's own LU factors it. That LU does not take an
+  // MPI matrix, even on one rank.
+  OpenSnPETScCall(MatSetType(A_, MATAIJ));
   OpenSnPETScCall(
     MatSetSizes(A_, local_unknowns, local_unknowns, global_unknowns, global_unknowns));
+  OpenSnPETScCall(MatSeqAIJSetPreallocation(A_, 16, nullptr));
   OpenSnPETScCall(MatMPIAIJSetPreallocation(A_, 16, nullptr, 16, nullptr));
   OpenSnPETScCall(MatSetOption(A_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
   OpenSnPETScCall(MatSetOption(A_, MAT_IGNORE_ZERO_ENTRIES, PETSC_TRUE));
@@ -1726,17 +1764,6 @@ CMFDAcceleration::ConfigureTransportSolve(const unsigned int max_iterations,
     do_problem_.SetWGSSolveSettings(gsid, max_iterations, residual_tolerance);
 }
 
-double
-CMFDAcceleration::CachedCoarseFlux(const std::size_t local_index) const
-{
-  // A value held in the previous coarse solve stays held, and its neighbors see that from a
-  // non-positive cached flux. The closure reads the flux of a free neighbor only.
-  const double phi = coarse_phi_new_[local_index];
-  if (held_.size() == coarse_phi_new_.size() and held_[local_index])
-    return std::min(phi, 0.0);
-  return phi;
-}
-
 void
 CMFDAcceleration::BuildCoarseFluxCache()
 {
@@ -1753,7 +1780,7 @@ CMFDAcceleration::BuildCoarseFluxCache()
       const auto key = std::make_tuple(coarse_cell.global_id, cg);
       diffusion_coefficient_cache_[key] = homogenized_xs_[coarse_cell.local_id].diffusion[cg];
       if (has_coarse_phi)
-        coarse_phi_cache_[key] = CachedCoarseFlux(offset + cg);
+        coarse_phi_cache_[key] = coarse_phi_new_[offset + cg];
     }
   }
 
@@ -1807,7 +1834,7 @@ CMFDAcceleration::BuildCoarseFluxCache()
       response_keys.push_back(cg);
       response_values.push_back(homogenized_xs_[coarse_local_id].diffusion[cg]);
       if (has_coarse_phi)
-        response_values.push_back(CachedCoarseFlux(coarse_local_id * num_coarse_groups_ + cg));
+        response_values.push_back(coarse_phi_new_[coarse_local_id * num_coarse_groups_ + cg]);
     }
   }
 
