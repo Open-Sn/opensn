@@ -63,6 +63,9 @@ constexpr double zero_flux_fraction = 1.0e-14;
 // Within-group tolerance of a transport update. Small enough that each update runs its full
 // number of sweeps.
 constexpr double transport_update_abs_tol = 1.0e-12;
+// Largest reactor_lattice shape value. It bounds the edge array of an axis to 128 MiB on every
+// rank, far beyond any lattice of transport cells.
+constexpr int max_lattice_cells_per_axis = 1 << 24;
 // Number of coarse groups the automatic coarse_groups choice targets.
 constexpr unsigned int auto_coarse_groups = 16;
 // An LU factorization of the coarse operator is used while its estimated memory is at most this
@@ -649,18 +652,13 @@ CMFDAcceleration::CheckRequirements(std::vector<std::string>& errors) const
                                                       spec.lattice_shape.end(),
                                                       [](const int value) { return value <= 0; }))
       errors.emplace_back(GetName() + " requires two positive reactor_lattice shape values.");
-    // Every occupied lattice cell holds at least one transport cell, so a shape value above the
-    // number of transport cells only adds empty edges, and a huge one would exhaust memory.
-    const auto num_cells = do_problem_.GetGrid()->GetGlobalNumberOfCells();
-    const int max_shape = static_cast<int>(
-      std::min<std::size_t>(num_cells, static_cast<std::size_t>(std::numeric_limits<int>::max())));
+    // Each shape value sets the length of an edge array that every rank builds, so it is bounded.
+    // Lattice cells may be empty, so the bound is not tied to the number of transport cells.
     if (std::any_of(spec.lattice_shape.begin(),
                     spec.lattice_shape.end(),
-                    [max_shape](const int value) { return value > max_shape; }))
-      errors.emplace_back(GetName() +
-                          " reactor_lattice shape values must not exceed the number "
-                          "of transport cells (" +
-                          std::to_string(num_cells) + ").");
+                    [](const int value) { return value > max_lattice_cells_per_axis; }))
+      errors.emplace_back(GetName() + " reactor_lattice shape values must not exceed " +
+                          std::to_string(max_lattice_cells_per_axis) + ".");
     if (std::any_of(spec.lattice_origin.begin(),
                     spec.lattice_origin.end(),
                     [](const double value) { return not std::isfinite(value); }))

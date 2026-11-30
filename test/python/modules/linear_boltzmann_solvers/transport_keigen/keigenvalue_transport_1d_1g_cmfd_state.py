@@ -142,6 +142,25 @@ if __name__ == "__main__":
     mixed = cmfd_result(dict(coarse_mesh={"type": "cartesian", "z_edges": [0, 50.0, 100]}))
     assert mixed[2] == 2, mixed
 
+    # A lattice may have empty cells, even more of them than the 50 transport cells: the slab's
+    # cells all lie in the first of 64 lattice cells along x, which gives one coarse column. A
+    # shape that would need an excessive edge array is rejected when the solver checks its
+    # requirements.
+    def lattice(shape):
+        return dict(coarse_mesh={"type": "reactor_lattice", "origin": [-1.0, -1.0],
+                                 "pitch": [2.0, 2.0], "shape": shape})
+
+    sparse = cmfd_result(lattice([64, 1]))
+    assert sparse[2] == 1, sparse
+
+    def initialize_huge_lattice():
+        phys = make_problem()
+        cmfd = CMFDAcceleration(problem=phys, **lattice([2**24 + 1, 1]))
+        PowerIterationKEigenSolver(problem=phys, acceleration=cmfd).Initialize()
+
+    message = assert_rejected("a lattice shape above the edge-array bound", initialize_huge_lattice)
+    assert "must not exceed" in message, message
+
     # The equivalence above would also hold if both sweep options were ignored. By default every
     # one of the six power iterations makes exactly one sweep. Two within-group iterations of
     # this PETSc Richardson solver cost more sweeps than one, because PETSc also sweeps for the
