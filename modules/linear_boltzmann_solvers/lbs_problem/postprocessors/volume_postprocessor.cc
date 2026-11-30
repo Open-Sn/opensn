@@ -378,12 +378,12 @@ VolumePostprocessor::Execute()
     bool any_block_has_xs = false;
     for (const auto& [block_id, xs] : lbs_problem_->GetBlockID2XSMap())
     {
-      // Only the materials of the selected blocks contribute, so only they need the cross
-      // section.
-      if (not block_ids_.empty() and
-          std::find(block_ids_.begin(), block_ids_.end(), static_cast<int>(block_id)) ==
-            block_ids_.end())
-        continue;
+      // Only the materials of the selected blocks contribute, so only they need a custom cross
+      // section and only their values are used.
+      const bool selected =
+        block_ids_.empty() or
+        std::find(block_ids_.begin(), block_ids_.end(), static_cast<int>(block_id)) !=
+          block_ids_.end();
       const std::vector<double>* coeffs = nullptr;
       try
       {
@@ -391,14 +391,20 @@ VolumePostprocessor::Execute()
       }
       catch (const std::logic_error& error)
       {
-        // An unknown name is invalid input.
-        throw std::invalid_argument("VolumePostprocessor: " + std::string(error.what()));
+        // An unknown name, or a custom cross section missing from a selected material, is invalid
+        // input.
+        if (selected)
+          throw std::invalid_argument("VolumePostprocessor: " + std::string(error.what()));
+        continue;
       }
+      // Any material that has the cross section shows that the problem defines it.
+      any_block_has_xs = any_block_has_xs or coeffs != nullptr;
+      if (not selected)
+        continue;
       OpenSnInvalidArgumentIf(coeffs != nullptr and coeffs->size() != num_groups,
                               "VolumePostprocessor: cross section \"" + xs_multiplier_.value() +
                                 "\" on block " + std::to_string(block_id) +
                                 " does not have one value per group.");
-      any_block_has_xs = any_block_has_xs or coeffs != nullptr;
     }
     // A material without the cross section contributes zero, but a problem without it would
     // silently report zero.

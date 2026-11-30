@@ -4,14 +4,16 @@
 """
 VolumePostprocessor with a custom cross section that only some materials carry (2 ranks).
 
-Both blocks use the 172-group UO2 library of test/assets/xs/uo2.h5. Only the block 1 copy loads
-its "prompt-nu-fission" data as a custom cross section, as a library does for a quantity that
-only some materials have.
+Block 0 is non-fissile HDPE (test/assets/xs/HDPE.h5) and block 1 is UO2 (test/assets/xs/uo2.h5),
+both with 172 groups. Only block 1 loads its "prompt-nu-fission" data as a custom cross section,
+as a library does for a quantity that only some materials have.
 
 - With block_ids=[1] the custom cross section is defined on every selected material, so the
   integral is accepted. Prompt production is total production less the delayed part, so its ratio
   to the nu_sigma_f integral over the same block lies in (0.98, 1).
 - Over the whole domain block 0 lacks it, which is rejected on every rank.
+- The sigma_f integral over block 0 alone is exactly zero. The selected material has no sigma_f
+  and contributes zero, and the unselected block 1 shows that the problem defines sigma_f.
 """
 
 import os
@@ -41,11 +43,11 @@ if __name__ == "__main__":
     grid.SetBlockIDFromLogicalVolume(
         RPPLogicalVolume(xmin=0.0, xmax=0.5, infy=True, infz=True), 1, True)
 
-    library = "../../../../assets/xs/uo2.h5"
-    plain = MultiGroupXS()
-    plain.LoadFromOpenMC(library, "set1", 294.0)
+    hdpe = MultiGroupXS()
+    hdpe.LoadFromOpenMC("../../../../assets/xs/HDPE.h5", "set1", 294.0)
     with_prompt = MultiGroupXS()
-    with_prompt.LoadFromOpenMC(library, "set1", 294.0, extra_xs_names=["prompt-nu-fission"])
+    with_prompt.LoadFromOpenMC("../../../../assets/xs/uo2.h5", "set1", 294.0,
+                               extra_xs_names=["prompt-nu-fission"])
     num_groups = 172
 
     problem = DiscreteOrdinatesProblem(
@@ -61,7 +63,7 @@ if __name__ == "__main__":
                 "l_abs_tol": 1.0e-10,
             }
         ],
-        xs_map=[{"block_ids": [0], "xs": plain}, {"block_ids": [1], "xs": with_prompt}],
+        xs_map=[{"block_ids": [0], "xs": hdpe}, {"block_ids": [1], "xs": with_prompt}],
         volumetric_sources=[VolumetricSource(block_ids=[0, 1], group_strength=[1.0] * num_groups)],
         options={"verbose_inner_iterations": False},
     )
@@ -85,7 +87,13 @@ if __name__ == "__main__":
     except ValueError:
         rejected = 1
 
+    nonfissile = VolumePostprocessor(problem=problem, value_type="integral",
+                                     xs_multiplier="sigma_f", block_ids=[0])
+    nonfissile.Execute()
+    nonfissile_sigma_f = float(abs(nonfissile.GetValue()).sum())
+
     if rank == 0:
+        print(f"PP_NONFISSILE_SIGMA_F= {nonfissile_sigma_f:.10e}")
         print(f"PP_PROMPT_OVER_TOTAL_IN_RANGE= {int(0.98 < ratio < 1.0)}")
         print(f"PP_PROMPT_OVER_TOTAL= {ratio:.10f}")
     rejected_everywhere = int(global_sum(rejected) == size)

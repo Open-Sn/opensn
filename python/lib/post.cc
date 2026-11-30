@@ -86,9 +86,9 @@ WrapPostprocessors(py::module& post)
     Raises
     ------
     ValueError
-        If ``xs_multiplier`` is not a known cross-section name, no selected material has that
-        cross section, a custom cross section is missing from some selected material, or the
-        cross section of some material does not have one value per group.
+        If ``xs_multiplier`` is not a known cross-section name, no material in the problem has
+        that cross section, a custom cross section is missing from some selected material, or the
+        cross section of some selected material does not have one value per group.
     )"
   );
   vp.def(
