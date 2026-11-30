@@ -35,6 +35,11 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   structopensn_1_1_a_a_h___f_l_u_d_s_common_data_1_1_lock_box.rst
+
+.. toctree::
+   :maxdepth: 1
+
    structopensn_1_1_a_a_h___message_details.rst
 
 .. toctree::

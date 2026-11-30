@@ -34,15 +34,21 @@ Includes
 
 - ``cstdint``
 
+- ``functional``
+
 - ``memory`` (:ref:`file_framework_utils_memory.h`)
 
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/fluds_common_data.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_fluds_common_data.h`)
 
 - ``optional``
 
+- ``queue``
+
 - ``set`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_angle_set_aah_angle_set.h`)
 
 - ``unordered_map``
+
+- ``unordered_set``
 
 
 
@@ -65,6 +71,8 @@ Namespaces
 Classes
 -------
 
+
+- :ref:`exhale_struct_structopensn_1_1_a_a_h___f_l_u_d_s_common_data_1_1_lock_box`
 
 - :ref:`exhale_class_classopensn_1_1_a_a_h___f_l_u_d_s_common_data`
 
