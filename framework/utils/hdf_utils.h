@@ -51,6 +51,30 @@ private:
   hid_t file_id_ = H5I_INVALID_HID;
 };
 
+/// Owns an HDF5 identifier and closes it with `close` when it goes out of scope.
+class H5IdHandle
+{
+public:
+  H5IdHandle(const hid_t id, herr_t (*close)(hid_t)) : id_(id), close_(close) {}
+
+  H5IdHandle(const H5IdHandle&) = delete;
+  H5IdHandle& operator=(const H5IdHandle&) = delete;
+  H5IdHandle(H5IdHandle&&) = delete;
+  H5IdHandle& operator=(H5IdHandle&&) = delete;
+
+  ~H5IdHandle()
+  {
+    if (id_ >= 0)
+      close_(id_);
+  }
+
+  hid_t Id() const { return id_; }
+
+private:
+  hid_t id_;
+  herr_t (*close_)(hid_t);
+};
+
 template <typename T>
 hid_t get_datatype();
 
@@ -356,10 +380,15 @@ H5GetDataset1DSize(hid_t id, const std::string& name, std::uint64_t& size)
 
 /**
  * Read parts of the 1D dataset `name`. Each range is a pair of the first element and the number
- * of elements. The ranges must be in increasing order and must not overlap. `data` receives the
- * elements of the ranges one after the other, and only those, so a reader of a large dataset
- * needs memory for its part only. Returns false, with `data` empty, if `name` is not a 1D
- * dataset, the ranges are out of order, overlap, or extend past its end, or the read fails.
+ * of elements. Ranges with no elements are ignored. The other ranges must be in increasing order,
+ * must not overlap, and must lie within the dataset. `data` receives the elements of the ranges
+ * one after the other, and only those, so a reader of a large dataset needs memory for its part
+ * only. Returns false, with `data` empty, if `name` is not a 1D dataset, the ranges break these
+ * rules, or the read fails.
+ *
+ * The ranges are read in batches of at most `max_ranges_per_read`. HDF5 merges each range added
+ * to a selection with the ranges already in it, so one selection of n ranges costs O(n^2). The
+ * batches bound this cost to O(n * max_ranges_per_read).
  */
 template <typename T>
 bool
@@ -371,65 +400,85 @@ H5ReadDataset1DRanges(hid_t id,
   static_assert(
     !std::is_same_v<T, bool>,
     "H5ReadDataset1DRanges does not support std::vector<bool>. Use std::vector<unsigned char>.");
+  constexpr size_t max_ranges_per_read = 1024;
 
   data.clear();
-  auto dataset = H5Dopen2(id, name.c_str(), H5P_DEFAULT);
-  if (dataset == H5I_INVALID_HID)
-    return false;
-
-  bool success = false;
-  auto file_space = H5Dget_space(dataset);
-  if (file_space != H5I_INVALID_HID)
+  const auto read = [&]()
   {
-    const auto npoints = H5Sget_simple_extent_npoints(file_space);
-    bool valid = H5Sget_simple_extent_ndims(file_space) == 1 and npoints >= 0 and
-                 H5Sselect_none(file_space) >= 0;
-    const auto extent = valid ? static_cast<std::uint64_t>(npoints) : 0;
+    const H5IdHandle dataset(H5Dopen2(id, name.c_str(), H5P_DEFAULT), H5Dclose);
+    if (dataset.Id() == H5I_INVALID_HID)
+      return false;
+    const H5IdHandle file_space(H5Dget_space(dataset.Id()), H5Sclose);
+    if (file_space.Id() == H5I_INVALID_HID)
+      return false;
+    const auto npoints = H5Sget_simple_extent_npoints(file_space.Id());
+    if (H5Sget_simple_extent_ndims(file_space.Id()) != 1 or npoints < 0)
+      return false;
+
+    // Check the ranges and count their elements before allocating.
+    const auto extent = static_cast<std::uint64_t>(npoints);
     std::uint64_t total = 0;
     std::uint64_t end_of_previous = 0;
     for (const auto& [first, count] : ranges)
     {
-      if (not valid)
-        break;
       if (count == 0)
         continue;
-      valid = first >= end_of_previous and first <= extent and count <= extent - first;
-      if (valid)
-      {
-        const hsize_t start = first;
-        const hsize_t block = count;
-        valid =
-          H5Sselect_hyperslab(file_space, H5S_SELECT_OR, &start, nullptr, &block, nullptr) >= 0;
-      }
+      if (first < end_of_previous or first > extent or count > extent - first)
+        return false;
       end_of_previous = first + count;
       total += count;
     }
+    if (total == 0)
+      return true;
+    if (total > data.max_size())
+      return false;
+    data.resize(static_cast<size_t>(total));
 
-    if (valid and total == 0)
-      success = true;
-    else if (valid)
+    // Each batch of ranges is one selection, read into the next part of `data`.
+    size_t next = 0;
+    std::uint64_t offset = 0;
+    while (next < ranges.size())
     {
-      const hsize_t memory_size = total;
-      auto memory_space = H5Screate_simple(1, &memory_size, nullptr);
-      if (memory_space != H5I_INVALID_HID)
+      if (H5Sselect_none(file_space.Id()) < 0)
+        return false;
+      std::uint64_t batch_total = 0;
+      for (size_t num_selected = 0; next < ranges.size() and num_selected < max_ranges_per_read;
+           ++next)
       {
-        data.resize(static_cast<size_t>(total));
-        success =
-          H5Dread(dataset, get_datatype<T>(), memory_space, file_space, H5P_DEFAULT, data.data()) >=
-          0;
-        H5Sclose(memory_space);
+        const auto& [first, count] = ranges[next];
+        if (count == 0)
+          continue;
+        const hsize_t start = first;
+        const hsize_t block = count;
+        if (H5Sselect_hyperslab(file_space.Id(), H5S_SELECT_OR, &start, nullptr, &block, nullptr) <
+            0)
+          return false;
+        batch_total += count;
+        ++num_selected;
       }
+      if (batch_total == 0)
+        continue;
+      const hsize_t memory_size = batch_total;
+      const H5IdHandle memory_space(H5Screate_simple(1, &memory_size, nullptr), H5Sclose);
+      if (memory_space.Id() == H5I_INVALID_HID or H5Dread(dataset.Id(),
+                                                          get_datatype<T>(),
+                                                          memory_space.Id(),
+                                                          file_space.Id(),
+                                                          H5P_DEFAULT,
+                                                          data.data() + offset) < 0)
+        return false;
+      offset += batch_total;
     }
-    H5Sclose(file_space);
-  }
-  H5Dclose(dataset);
+    return true;
+  };
 
-  if (not success)
+  if (not read())
   {
     data.clear();
     data.shrink_to_fit();
+    return false;
   }
-  return success;
+  return true;
 }
 
 template <typename T>

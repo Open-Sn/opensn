@@ -186,7 +186,8 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
 
   // The local cells in file order, merged into runs of cells that follow each other in the file.
   // A run is one contiguous range of every dataset. Each local cell gets the position of its
-  // data in the buffers that hold the runs one after the other.
+  // data in the buffers that hold the runs one after the other. The node counts of the file are
+  // checked against the mesh first, so that the buffers are sized by the local mesh.
   std::vector<size_t> local_in_file_order;
   local_in_file_order.reserve(num_local_cells);
   for (const auto& cell : grid->GetLocalCells())
@@ -201,6 +202,9 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
         .append("\".");
       OpenSnInvalidArgument(missing_cell_error);
     }
+    OpenSnInvalidArgumentIf(
+      file_cells[cell->local_id].num_nodes != discretization.GetCellNumNodes(*cell),
+      problem_name + ": node count mismatch for cell " + std::to_string(cell->global_id) + ".");
     local_in_file_order.push_back(cell->local_id);
   }
   std::sort(local_in_file_order.begin(),
@@ -254,9 +258,6 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
   for (const auto& cell : grid->GetLocalCells())
   {
     const auto num_nodes = discretization.GetCellNumNodes(*cell);
-    OpenSnInvalidArgumentIf(file_cells[cell->local_id].num_nodes != num_nodes,
-                            problem_name + ": node count mismatch for cell " +
-                              std::to_string(cell->global_id) + ".");
     const auto node_offset = buffer_node_offset[cell->local_id];
     for (size_t i = 0; i < num_nodes; ++i)
     {

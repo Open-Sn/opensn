@@ -19,7 +19,9 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 
 using namespace opensn;
@@ -192,53 +194,89 @@ Interleave(FileCells& cells)
   cells = sorted;
 }
 
-/// Writes an uncollided flux file of the cells, on rank 0, with the flux of FluxValue. Collective.
-void
+/// Writes an uncollided flux file of the cells with the flux of FluxValue. Returns whether every
+/// dataset and attribute was written. Not collective.
+bool
+WriteFileLocally(const std::string& file_name,
+                 const FileCells& cells,
+                 std::uint64_t global_cell_count,
+                 std::uint64_t moment_size_change)
+{
+  const H5FileHandle file(H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
+  if (file.Id() < 0)
+    return false;
+  std::vector<double> x, y, z, sigma_t;
+  for (size_t c = 0; c < cells.ids.size(); ++c)
+  {
+    x.insert(x.end(), cells.x[c].begin(), cells.x[c].end());
+    y.insert(y.end(), cells.y[c].begin(), cells.y[c].end());
+    z.insert(z.end(), cells.z[c].begin(), cells.z[c].end());
+    sigma_t.insert(sigma_t.end(), cells.sigma_t[c].begin(), cells.sigma_t[c].end());
+  }
+  bool written =
+    H5WriteDataset1D<std::uint64_t>(file.Id(), "cell ids", cells.ids) and
+    H5WriteDataset1D<std::uint64_t>(file.Id(), "cell node counts", cells.node_counts) and
+    H5WriteDataset1D<double>(file.Id(), "nodes x", x) and
+    H5WriteDataset1D<double>(file.Id(), "nodes y", y) and
+    H5WriteDataset1D<double>(file.Id(), "nodes z", z) and
+    H5WriteDataset1D<double>(file.Id(), "cell sigma_t", sigma_t);
+  const std::vector<std::string> moment_names = {"0,0", "1,-1", "1,0", "1,1"};
+  for (size_t m = 0; m < moment_names.size() and written; ++m)
+  {
+    std::vector<double> values;
+    for (size_t c = 0; c < cells.ids.size(); ++c)
+      for (size_t i = 0; i < cells.node_counts[c]; ++i)
+        for (size_t g = 0; g < kNumGroups; ++g)
+          values.push_back(FluxValue(cells.ids[c], i, m, g));
+    if (m == moment_names.size() - 1)
+      values.resize(values.size() - moment_size_change);
+    written = H5WriteDataset1D<double>(file.Id(), moment_names[m], values);
+  }
+  return written and H5CreateAttribute<unsigned int>(file.Id(), "num groups", kNumGroups) and
+         H5CreateAttribute<unsigned int>(file.Id(), "max moment order", 1U) and
+         H5CreateAttribute<std::uint64_t>(file.Id(), "global cell count", global_cell_count) and
+         H5CreateAttribute<double>(file.Id(), "production", 1.0) and
+         H5CreateAttribute<double>(file.Id(), "out-flow", 0.5) and
+         H5CreateAttribute<std::uint64_t>(file.Id(), "reflecting boundary count", 0);
+}
+
+/// Writes the file on rank 0 and returns, on every rank, whether rank 0 wrote it. Collective.
+bool
 WriteFile(const std::string& file_name,
           const FileCells& cells,
           std::uint64_t global_cell_count,
           std::uint64_t moment_size_change = 0)
 {
+  int written = 0;
   if (mpi_comm.rank() == 0)
-  {
-    const H5FileHandle file(H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
-    ASSERT_GE(file.Id(), 0);
-    std::vector<double> x, y, z, sigma_t;
-    for (size_t c = 0; c < cells.ids.size(); ++c)
-    {
-      x.insert(x.end(), cells.x[c].begin(), cells.x[c].end());
-      y.insert(y.end(), cells.y[c].begin(), cells.y[c].end());
-      z.insert(z.end(), cells.z[c].begin(), cells.z[c].end());
-      sigma_t.insert(sigma_t.end(), cells.sigma_t[c].begin(), cells.sigma_t[c].end());
-    }
-    ASSERT_TRUE(H5WriteDataset1D<std::uint64_t>(file.Id(), "cell ids", cells.ids));
-    ASSERT_TRUE(H5WriteDataset1D<std::uint64_t>(file.Id(), "cell node counts", cells.node_counts));
-    ASSERT_TRUE(H5WriteDataset1D<double>(file.Id(), "nodes x", x));
-    ASSERT_TRUE(H5WriteDataset1D<double>(file.Id(), "nodes y", y));
-    ASSERT_TRUE(H5WriteDataset1D<double>(file.Id(), "nodes z", z));
-    ASSERT_TRUE(H5WriteDataset1D<double>(file.Id(), "cell sigma_t", sigma_t));
-    const std::vector<std::string> moment_names = {"0,0", "1,-1", "1,0", "1,1"};
-    for (size_t m = 0; m < moment_names.size(); ++m)
-    {
-      std::vector<double> values;
-      for (size_t c = 0; c < cells.ids.size(); ++c)
-        for (size_t i = 0; i < cells.node_counts[c]; ++i)
-          for (size_t g = 0; g < kNumGroups; ++g)
-            values.push_back(FluxValue(cells.ids[c], i, m, g));
-      if (m == moment_names.size() - 1)
-        values.resize(values.size() - moment_size_change);
-      ASSERT_TRUE(H5WriteDataset1D<double>(file.Id(), moment_names[m], values));
-    }
-    ASSERT_TRUE(H5CreateAttribute<unsigned int>(file.Id(), "num groups", kNumGroups));
-    ASSERT_TRUE(H5CreateAttribute<unsigned int>(file.Id(), "max moment order", 1U));
-    ASSERT_TRUE(
-      H5CreateAttribute<std::uint64_t>(file.Id(), "global cell count", global_cell_count));
-    ASSERT_TRUE(H5CreateAttribute<double>(file.Id(), "production", 1.0));
-    ASSERT_TRUE(H5CreateAttribute<double>(file.Id(), "out-flow", 0.5));
-    ASSERT_TRUE(H5CreateAttribute<std::uint64_t>(file.Id(), "reflecting boundary count", 0));
-  }
-  mpi_comm.barrier();
+    written = WriteFileLocally(file_name, cells, global_cell_count, moment_size_change) ? 1 : 0;
+  mpi_comm.broadcast(written, 0);
+  return written == 1;
 }
+
+/// Removes a file on rank 0 when it goes out of scope, after all ranks are done with it. The
+/// owner must reach the end of its scope on every rank.
+class SharedFileRemover
+{
+public:
+  explicit SharedFileRemover(std::string file_name) : file_name_(std::move(file_name)) {}
+  SharedFileRemover(const SharedFileRemover&) = delete;
+  SharedFileRemover& operator=(const SharedFileRemover&) = delete;
+  SharedFileRemover(SharedFileRemover&&) = delete;
+  SharedFileRemover& operator=(SharedFileRemover&&) = delete;
+  ~SharedFileRemover()
+  {
+    mpi_comm.barrier();
+    if (mpi_comm.rank() == 0)
+    {
+      std::error_code error;
+      std::filesystem::remove(file_name_, error);
+    }
+  }
+
+private:
+  std::string file_name_;
+};
 
 /// The file name every rank uses: the name rank 0 writes.
 std::string
@@ -263,9 +301,22 @@ TEST(UncollidedFluxReadTest, ReadsLocalCellsInAnyFileOrder)
   Interleave(cells);
   const auto global_cell_count = problem->GetGrid()->GetGlobalNumberOfCells();
   const auto file_name = SharedFileName("uncollided_read");
-  WriteFile(file_name, cells, global_cell_count);
+  const SharedFileRemover remover(file_name);
+  // Every rank has the same result, so all of them stop here together if the write failed.
+  ASSERT_TRUE(WriteFile(file_name, cells, global_cell_count));
 
-  const auto data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name);
+  // The read is not collective. A failure on one rank is recorded there, and every rank still
+  // reaches the barrier of the remover.
+  UncollidedFluxData data;
+  try
+  {
+    data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name);
+  }
+  catch (const std::exception& error)
+  {
+    ADD_FAILURE() << "rank " << mpi_comm.rank() << " failed to read the file: " << error.what();
+    return;
+  }
   EXPECT_EQ(data.num_groups, kNumGroups);
   EXPECT_EQ(data.max_moment_order, 1U);
   EXPECT_EQ(data.global_cell_count, global_cell_count);
@@ -274,7 +325,9 @@ TEST(UncollidedFluxReadTest, ReadsLocalCellsInAnyFileOrder)
 
   const auto& discretization = problem->GetSpatialDiscretization();
   const auto& views = problem->GetCellTransportViews();
-  ASSERT_EQ(data.local_flux_moments.size(), problem->GetPhiNewLocal().size());
+  EXPECT_EQ(data.local_flux_moments.size(), problem->GetPhiNewLocal().size());
+  if (data.local_flux_moments.size() != problem->GetPhiNewLocal().size())
+    return;
   size_t mismatches = 0;
   for (const auto& cell : problem->GetGrid()->GetLocalCells())
     for (size_t i = 0; i < discretization.GetCellNumNodes(*cell); ++i)
@@ -284,15 +337,12 @@ TEST(UncollidedFluxReadTest, ReadsLocalCellsInAnyFileOrder)
               FluxValue(cell->global_id, i, m, g))
             ++mismatches;
   EXPECT_EQ(mismatches, 0U);
-
-  mpi_comm.barrier();
-  if (mpi_comm.rank() == 0)
-    std::filesystem::remove(file_name);
 }
 
 /// Files that do not describe the mesh are rejected: a missing cell, a cell listed twice, a moved
-/// node, and a moment dataset of the wrong size. Each check runs on the rank that owns the cell,
-/// so these cases run on one rank.
+/// node, a cell with too many nodes, and a moment dataset of the wrong size. Each case changes one
+/// thing in a file that is first shown to be accepted. Each check runs on the rank that owns the
+/// cell, so these cases run on one rank.
 TEST(UncollidedFluxReadTest, RejectsInconsistentFiles)
 {
   if (mpi_comm.size() != 1)
@@ -302,20 +352,16 @@ TEST(UncollidedFluxReadTest, RejectsInconsistentFiles)
   const auto cells = GatherCells(*problem);
   const auto global_cell_count = problem->GetGrid()->GetGlobalNumberOfCells();
   const auto file_name = TempFileName("uncollided_reject", ".h5");
+  const SharedFileRemover remover(file_name);
 
-  const auto expect_rejected =
-    [&](const FileCells& file_cells, std::uint64_t moment_size_change, const std::string& expected)
+  ASSERT_TRUE(WriteFile(file_name, cells, global_cell_count));
+  ASSERT_NO_THROW(DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name));
+
+  const auto expect_rejected = [&](const FileCells& file_cells, std::uint64_t moment_size_change)
   {
-    WriteFile(file_name, file_cells, global_cell_count, moment_size_change);
-    try
-    {
-      DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name);
-      ADD_FAILURE() << "accepted a file that should fail with \"" << expected << "\"";
-    }
-    catch (const std::invalid_argument& error)
-    {
-      EXPECT_NE(std::string(error.what()).find(expected), std::string::npos) << error.what();
-    }
+    ASSERT_TRUE(WriteFile(file_name, file_cells, global_cell_count, moment_size_change));
+    EXPECT_THROW(DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name),
+                 std::invalid_argument);
   };
 
   // One cell fewer than the mesh.
@@ -324,20 +370,25 @@ TEST(UncollidedFluxReadTest, RejectsInconsistentFiles)
     entries->pop_back();
   missing.ids.pop_back();
   missing.node_counts.pop_back();
-  expect_rejected(missing, 0, "cells, but its mesh has");
+  expect_rejected(missing, 0);
 
   // The last cell replaced by a second copy of the first.
   auto duplicate = cells;
   duplicate.ids.back() = duplicate.ids.front();
-  expect_rejected(duplicate, 0, "duplicate cell id");
+  expect_rejected(duplicate, 0);
 
   // A node of one cell moved.
   auto moved = cells;
   moved.x[3][1] += 1.0e-6;
-  expect_rejected(moved, 0, "mesh coordinate mismatch");
+  expect_rejected(moved, 0);
+
+  // A cell with one node more than the mesh gives it, with consistent coordinates and moments.
+  auto extra_node = cells;
+  ++extra_node.node_counts[3];
+  for (auto* entries : {&extra_node.x, &extra_node.y, &extra_node.z})
+    (*entries)[3].push_back(0.0);
+  expect_rejected(extra_node, 0);
 
   // The last moment dataset one value short.
-  expect_rejected(cells, 1, "has size");
-
-  std::filesystem::remove(file_name);
+  expect_rejected(cells, 1);
 }

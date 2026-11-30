@@ -166,9 +166,11 @@ first-collision workflow described in `Uncollided and First-Collision
 Transport`_ below.
 
 The file lists every cell of the mesh exactly once. Any number of MPI ranks can
-read it. Each rank scans the cell list and then reads only the coordinates,
-total cross sections, and flux moments of the cells it owns, so the memory used
-by the read follows the local mesh and the file is read once in total.
+read it. Every rank scans the cell IDs and node counts of the whole file, in
+chunks of bounded size, to find its cells. It then reads only the coordinates,
+total cross sections, and flux moments of the cells it owns. The memory used by
+the read therefore follows the local mesh, but the time to scan the cell list
+grows with the global number of cells on every rank.
 
 ``options``
 -----------
