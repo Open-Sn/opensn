@@ -33,7 +33,7 @@ std::vector<double> CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem& do_pr
 
 /**
  * Return whether the prolongation ratio `coarse_phi_new / coarse_phi_old` of one coarse value is
- * not admissible: the old value is not negligible, and it is negative, or the ratio is negative
+ * not admissible: the old value is not zero, and it is negative, or the ratio is negative
  * or not finite. A negative old value is not rescaled, because a positive ratio of two negative
  * values can be large and would amplify the negative fine flux. See CMFDCountSignChangingRatios.
  */
@@ -43,7 +43,7 @@ bool CMFDRatioChangesSign(double coarse_phi_old, double coarse_phi_new);
  * Count the coarse values whose prolongation ratio would not preserve the sign of the fine flux.
  *
  * CMFDApplyFineCellRatios scales the fine flux of each coarse cell and coarse group by
- * `coarse_phi_new / coarse_phi_old`, or by one where the old value is negligible. A negative or
+ * `coarse_phi_new / coarse_phi_old`, or by one where the old value is zero. A negative or
  * non-finite ratio would change the sign of, or destroy, the fine flux it scales, and a negative
  * old value is not rescaled at all (see CMFDRatioChangesSign). A zero ratio sets the fine flux to
  * zero, which is the coarse solution of a source-free region that no face couples to the rest of
@@ -64,7 +64,7 @@ std::size_t CMFDCountSignChangingRatios(const std::vector<double>& coarse_phi_ol
  * consecutive coarse groups. `coarse_phi_old` and `coarse_phi_new` hold the values of the local
  * coarse cells, indexed by `coarse cell local id * num_coarse_groups + coarse group`. The ratio of
  * a fine cell is that of its coarse cell and coarse group, or one where the old coarse value is
- * negligible. Coarse cells owned by other ranks send their ratios, so the operation is collective.
+ * zero. Coarse cells owned by other ranks send their ratios, so the operation is collective.
  *
  * \return Ratios indexed by `fine cell local id * num_coarse_groups + coarse group`.
  * \throw std::invalid_argument If group_aggregation_size is zero or a coarse vector has the wrong

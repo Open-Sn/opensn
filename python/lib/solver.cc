@@ -3033,7 +3033,8 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     R"(
     CMFD acceleration for the power iteration k-eigenvalue solver.
 
-    Each power iteration runs the solver's ``sweeps_per_update`` transport sweeps (one by
+    Each power iteration runs the transport update, with at most ``sweeps_per_update``
+    within-group sweeps of each groupset in each across-groupset pass (one sweep and one pass by
     default), restricts the transport flux and currents to a coarse mesh, solves the coarse
     partial-current CMFD (pCMFD) eigenproblem, and scales the transport scalar flux of each
     coarse cell and coarse group by the ratio of the coarse solution to the restricted flux. The

@@ -17,18 +17,21 @@ converged transport solution.
 The method is fixed. Users choose only the coarse mesh and the number of coarse energy groups:
 
 * The coarse operator uses the partial-current (pCMFD) closure, which reproduces both transport
-  partial currents on every coarse face. It stays stable unrelaxed on optically thin and thick
-  coarse cells, where the net-current closure oscillates or diverges.
+  partial currents on every coarse face. In OpenSn's tests it stayed stable unrelaxed on
+  optically thin and thick coarse cells, where the net-current closure oscillated or diverged.
+  This is an observed result, not a guarantee: one sweep per update can still oscillate, as the
+  2D BEAVRS quarter core below shows.
 * Corrections are unrelaxed. A coarse value whose restricted transport flux is negative, or
   whose correction ratio is negative or not finite, keeps the shape of the transport flux,
   scaled by the overall amplitude of the coarse solution, and the rest of the correction is
-  applied. A
-  correction whose coarse linear solve fails, or whose coarse eigensolve does not converge, is
-  skipped, and that power iteration keeps the transport update.
-* The coarse eigenproblem is solved by a power iteration that starts unshifted, which always
-  finds the fundamental mode, and takes a Wielandt shift once its eigenvalue estimate is
-  reliable. Its tolerance is a fraction of the change the transport update made, so the coarse
-  solve error never limits the outer iteration.
+  applied. A correction whose coarse linear solve fails, or whose coarse eigensolve does not
+  converge, is skipped, and that power iteration keeps the transport update.
+* The coarse eigenproblem is solved by a power iteration that starts unshifted, which finds the
+  fundamental mode when the start has a component along it, and takes a Wielandt shift once its
+  eigenvalue estimate settles. That test estimates that the shift lies above the fundamental
+  eigenvalue but does not prove it (see the theory manual). The tolerance of the coarse solve is
+  a fraction of the change the transport update made, so the coarse solve error does not limit
+  the outer iteration.
 * The coarse linear solver is chosen from the size of the coarse system (see below).
 
 The :doc:`CMFD tutorials <../tutorials/numerical_methods/cmfd/index>` show these behaviors on the
@@ -70,7 +73,10 @@ Choosing The Coarse Mesh
 ========================
 
 ``coarse_mesh`` takes a string, which selects a type with its defaults, or a dict with a
-``"type"`` key and that type's parameters. Unknown types and keys are errors.
+``"type"`` key and that type's parameters. Only ``"local_aggregation"``,
+``"global_aggregation"`` and ``"identity"`` have defaults and work as strings. The three overlays,
+``reactor_lattice``, ``cartesian`` and ``logical_volumes``, need a dict with their geometry.
+Unknown types and keys are errors.
 
 ``"local_aggregation"`` or ``{"type": "local_aggregation", "size": 32}``
   Connected aggregates of about ``size`` fine cells within each MPI rank. This is the default
@@ -94,8 +100,10 @@ Choosing The Coarse Mesh
 
 ``{"type": "cartesian", "x_edges": [...], "y_edges": [...], "z_edges": [...]}``
   One coarse cell per Cartesian box. Each edge list is optional and strictly increasing, and at
-  least one is required. An omitted list leaves that axis undivided. Use it for nonuniform
-  pitches, symmetry cuts through pins and assembly gaps.
+  least one is required. A given list must cover every transport-cell centroid along its axis:
+  with ``x_edges=[0, 1]``, a centroid at ``x = 1.25`` is an error. An omitted list leaves that
+  axis undivided and unrestricted. Use it for nonuniform pitches, symmetry cuts through pins and
+  assembly gaps.
 
 ``{"type": "logical_volumes", "volumes": [lv, ...]}``
   One coarse cell per connected part of each logical volume. Each transport-cell centroid must
@@ -226,22 +234,26 @@ updates. Keep at least the default unless the coarse solve dominates the run tim
 Convergence
 ===========
 
-The power iteration solver decides convergence. It requires both of these:
+The power iteration solver decides convergence. It requires these tests:
 
 * ``k_tol``: the estimated relative error of k, which is the relative change between power
   iterations divided by ``1 - rho``, with ``rho`` the estimated convergence rate.
-* ``fission_source_tol`` (default ``1.0e-6``): the estimated error of the fission-source shape,
-  which is the root-mean-square relative change of the normalized cell fission sources divided
-  by ``1 - rho``.
+* ``fission_source_tol`` (default ``1.0e-6``, ``0`` disables the test): the estimated error of
+  the fission-source shape, which is the root-mean-square relative change of the normalized cell
+  fission sources divided by ``1 - rho``. Each fissionable cell counts in the mean, but a cell
+  whose previous source is not positive adds no change to it.
+
+A change below the round-off level, about ``2.2e-14``, also passes its test.
 
 k settles long before the flux shape. A k-only test can stop while pin powers are still off by
 far more than ``k_tol``, so leave ``fission_source_tol`` on for any result that uses the flux.
 An update whose CMFD correction was skipped never ends the iteration.
 
-``sweeps_per_update`` on the power iteration solver sets the within-group sweeps of each
-groupset in each across-groupset pass. A power iteration makes one such pass unless the problem
-sets ``max_ags_iterations``, so this is the number of sweeps between corrections. The default
-is 1. Use 2. Two sweeps per update change the total number of sweeps
+``sweeps_per_update`` on the power iteration solver limits the within-group sweeps of each
+groupset in each across-groupset (AGS) pass. A power iteration makes one AGS pass unless the
+problem sets ``max_ags_iterations``. With one pass this is the number of sweeps of each groupset
+between corrections. With ``max_ags_iterations=n`` a groupset can sweep up to ``n`` times as
+often. The default is 1. Use 2. Two sweeps per update change the total number of sweeps
 little, with AAH and CBC sweeps alike. The C5G7 benchmark takes 33 sweeps with 1 and 40 with 2,
 and a 2D BEAVRS assembly takes 102 and 108. VERA problem 2A takes 68 and 55. Two sweeps can also
 make the power iteration converge where one sweep oscillates. A 2D BEAVRS quarter core oscillates
@@ -269,9 +281,13 @@ update is:
      - 0.99
 
 The coarse mesh cannot be finer than the transport mesh, so thick transport cells limit the
-rate whatever the coarse mesh. At setup CMFD computes each coarse cell's optical thickness along
-each axis from its flux-weighted transport cross section. It warns once if any coarse cell is
-thicker than 3 mean free paths, naming the thickest axis and quoting the expected rate.
+rate whatever the coarse mesh. After the first transport update, CMFD estimates each coarse
+cell's optical thickness along each axis: the spread of its face centroids along the axis times
+a transport cross section, :math:`1/(3D)` averaged with the coarse-group fluxes. It warns once if
+any coarse cell is thicker than 3 mean free paths, naming the thickest axis and quoting the rate
+of the table above for that thickness. The table comes from a 1D slab with one sweep per update
+and scattering ratio 0.99, so the quoted rate indicates the trend, not the rate of the current
+problem.
 
 The remedy is thinner transport cells along that axis: a 3D assembly with 28.75 cm axial layers
 converged at about 0.99 per update, and with 2 cm layers it converged in 62 updates.
@@ -328,21 +344,22 @@ Skipped Corrections
 
 CMFD scales the transport flux of each coarse cell and coarse group by the ratio of corrected to
 uncorrected coarse flux. A negative or non-finite ratio would flip or destroy the flux it scales,
-and where the restricted transport flux is itself negative a positive ratio of two negative
-values can be large and would amplify it. Negative restricted fluxes occur with a discontinuous
-discretization where the flux falls steeply, for example in reflectors and in long thin cells.
-Those coarse values keep the transport flux, scaled to the amplitude of the coarse solution, and the rest of
-the correction is applied. All ratios tend to one at convergence, so the converged solution does
-not depend on this. CMFD warns the first time it happens, and ``verbose=True`` reports the count
-of each update and lists where. A zero ratio is applied: the coarse solution is zero in a
-source-free region that no face couples to the rest of the problem, for example a piece of a mesh
-that does not share faces with its neighbors.
+and where the restricted transport flux is itself negative a positive ratio of two negative values
+can be large and would amplify it. Negative restricted fluxes occur with a discontinuous
+discretization where the flux falls steeply, for example in reflectors and in long thin cells. Those
+coarse values keep the transport flux, scaled to the amplitude of the coarse solution, and the rest
+of the correction is applied. All ratios tend to one at convergence, so the converged solution does
+not depend on this. CMFD warns the first time it happens, and ``verbose=True`` reports the count of
+each update and lists where. A zero ratio is applied: the coarse solution is zero in a source-free
+region that no face couples to the rest of the problem, for example a piece of a mesh that does not
+share faces with its neighbors.
 
-In the coarse solve itself, a coarse value whose restricted transport flux is not positive is
+In the coarse solve itself, a coarse value whose restricted transport flux is at most ``1e-14``
+times the largest magnitude in its coarse group, which includes every value that is not positive, is
 held at that flux, scaled with the coarse iterate, because the partial-current closure divides by
-it. Its neighbors couple to it through their transport partial currents. The converged solution
-does not depend on this either. ``verbose=True`` prints a line with the number of negative
-restricted fluxes in each coarse group.
+it. Its neighbors couple to it through their transport partial currents. The converged solution does
+not depend on this either. ``verbose=True`` prints a line with the number of negative restricted
+fluxes in each coarse group.
 
 CMFD never applies an untrusted correction. A skipped correction keeps the transport update and
 its raw k for that power iteration, so the power iteration continues unaccelerated. The reasons
@@ -351,6 +368,12 @@ are:
 ``coarse_linear_solve_not_converged``
   A coarse linear solve failed or left a large true residual. Use ``petsc_options`` for a
   stronger solver, or reduce the coarse system with fewer coarse groups or larger coarse cells.
+
+``coarse_eigensolve_failed``
+  The coarse power iteration broke down, with a coarse fission production or k that is not
+  positive and finite, or it did not meet its tolerances within 1000 iterations. The first case
+  is typical of early updates of adjoint problems, and the second of very slowly converging
+  coarse problems. CMFD warns once when the iteration limit is reached.
 
 ``invalid_k`` or ``nonfinite_flux``
   The corrected flux gives a nonpositive or non-finite k or flux.

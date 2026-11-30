@@ -20,14 +20,14 @@ namespace opensn
 namespace
 {
 
-// Coarse scalar fluxes at or below this magnitude are treated as zero: prolongation leaves the fine
-// flux of such a coarse value unchanged.
-constexpr double negligible_coarse_flux = 1.0e-14;
-
+// Prolongation leaves the fine flux of a zero coarse value unchanged, since it has no ratio.
+// CMFDAcceleration decides which small values to hold with a threshold relative to each coarse
+// group, and a held value comes back with a finite ratio to its transport value. An absolute
+// threshold here would disagree with that choice in problems whose fluxes are small.
 bool
-IsNegligibleCoarseFlux(const double coarse_phi)
+IsZeroCoarseFlux(const double coarse_phi)
 {
-  return std::fabs(coarse_phi) <= negligible_coarse_flux;
+  return coarse_phi == 0.0;
 }
 
 unsigned int
@@ -88,7 +88,7 @@ CMFDRelativeBalanceResidual(const std::vector<std::pair<double, double>>& residu
 bool
 CMFDRatioChangesSign(const double coarse_phi_old, const double coarse_phi_new)
 {
-  if (IsNegligibleCoarseFlux(coarse_phi_old))
+  if (IsZeroCoarseFlux(coarse_phi_old))
     return false;
   // A negative transport value is not rescaled: the coarse solution there comes from a closure
   // that divides by it, and a large positive ratio of two negative values would amplify the
@@ -251,9 +251,8 @@ CMFDComputeFineCellRatios(const DiscreteOrdinatesProblem& do_problem,
       for (unsigned int cg = 0; cg < num_coarse_groups; ++cg)
       {
         const double denominator = coarse_phi_old[coarse_offset + cg];
-        const double ratio = IsNegligibleCoarseFlux(denominator)
-                               ? 1.0
-                               : coarse_phi_new[coarse_offset + cg] / denominator;
+        const double ratio =
+          IsZeroCoarseFlux(denominator) ? 1.0 : coarse_phi_new[coarse_offset + cg] / denominator;
         values.push_back(ratio);
       }
     }

@@ -153,8 +153,10 @@ private:
   /// The coarse mesh selected by the coarse_mesh parameter.
   struct CoarseMeshSpec
   {
-    /// One of identity, local_aggregation, global_aggregation, reactor_lattice, cartesian, or
-    /// logical_volumes.
+    /**
+     * One of identity, local_aggregation, global_aggregation, reactor_lattice, cartesian, or
+     * logical_volumes.
+     */
     std::string type;
     /// Target fine cells per coarse cell of an aggregation.
     int size = 32;
@@ -168,21 +170,29 @@ private:
     std::vector<double> lattice_axial_edges;
   };
 
-  /// Parses the coarse_mesh parameter and the deprecated aggregation_size. Throws on input that
-  /// does not match the schema of the selected type.
+  /**
+   * Parses the coarse_mesh parameter and the deprecated aggregation_size. Throws on input that
+   * does not match the schema of the selected type.
+   */
   static CoarseMeshSpec ParseCoarseMeshSpec(const InputParameters& params);
-  /// Number of fine groups per coarse group for the coarse_groups parameter and the deprecated
-  /// group_aggregation_size.
+  /**
+   * Number of fine groups per coarse group for the coarse_groups parameter and the deprecated
+   * group_aggregation_size.
+   */
   static unsigned int ParseGroupAggregationSize(const InputParameters& params,
                                                 unsigned int num_groups);
   void InitializeLinearSystem();
-  /// Chooses the coarse linear solver: LU while its estimated memory is small, FGMRES with an
-  /// additive Schwarz preconditioner otherwise. Collective.
+  /**
+   * Chooses the coarse linear solver: LU while its estimated memory is small, FGMRES with an
+   * additive Schwarz preconditioner otherwise. Collective.
+   */
   void ConfigureCoarseLinearSolver();
   void ConfigureTransportSolve(unsigned int max_iterations, double residual_tolerance);
-  /// Cache the diffusion coefficient and, once a transport iterate exists, the restricted
-  /// transport flux of every local and face-neighbor coarse cell. AssembleOperator holds a
-  /// neighbor by the same test it applies to its own values.
+  /**
+   * Cache the diffusion coefficient and, once a transport iterate exists, the restricted
+   * transport flux of every local and face-neighbor coarse cell. AssembleOperator holds a
+   * neighbor by the same test it applies to its own values.
+   */
   void BuildCoarseFluxCache();
   void BuildFaceCurrentCache();
   void InitializeHomogenization();
@@ -252,8 +262,10 @@ private:
                              std::string& skip_reason);
 
   const CoarseMeshSpec coarse_mesh_spec_;
-  /// The deprecated update_wgs_max_its when given, which then overrides the sweeps of the owning
-  /// solver's automatic choice.
+  /**
+   * The deprecated update_wgs_max_its when given, which then overrides the sweeps of the owning
+   * solver's automatic choice.
+   */
   const unsigned int legacy_update_wgs_max_its_;
   const unsigned int first_group_ = 0;
   const unsigned int num_groups_;
@@ -272,17 +284,23 @@ private:
   bool warned_homogenization_fallback_ = false;
   bool warned_coarse_pi_limit_ = false;
   bool warned_kept_coarse_values_ = false;
-  /// Per local coarse value, 1 if the coarse solve holds it at its restricted transport flux (see
-  /// AssembleOperator).
+  /**
+   * Per local coarse value, 1 if the coarse solve holds it at its restricted transport flux (see
+   * AssembleOperator).
+   */
   std::vector<char> held_;
-  /// Per local coarse value: a held value's restricted transport flux, or a free value's incoming
-  /// partial currents from held neighbors.
+  /**
+   * Per local coarse value: a held value's restricted transport flux, or a free value's incoming
+   * partial currents from held neighbors.
+   */
   std::vector<double> held_source_;
   /// Global number of coarse values that kept the transport flux in the last correction.
   std::size_t last_kept_coarse_values_ = 0;
   bool checked_optical_thickness_ = false;
-  /// Global count of face closures that fell back to the diffusion coupling alone because a
-  /// coarse flux was zero, over the last solve.
+  /**
+   * Global count of face closures that fell back to the diffusion coupling alone because a
+   * coarse flux was zero, over the last solve.
+   */
   std::size_t num_closure_fallbacks_ = 0;
   std::string last_correction_skip_reason_;
   double last_transport_current_balance_relative_l2_ = std::numeric_limits<double>::infinity();

@@ -98,6 +98,12 @@ public:
 
   size_t NumLocalCells() const { return local_cells_.size(); }
   size_t NumGlobalCells() const { return num_global_cells_; }
+  /**
+   * Number of sides of interior coarse faces on which both coarse-cell centroids lie, summed over
+   * all ranks. Such a face, between two nonconvex coarse cells, has no diffusion distance. A face
+   * counts once from each side. Collective.
+   */
+  size_t CountFacesWithBothCentroidsOnFace() const;
   /// Geometry diagnostics of a Cartesian or reactor-lattice overlay. Empty for other coarse meshes.
   const std::optional<CMFDOverlayDiagnostics>& OverlayDiagnostics() const
   {

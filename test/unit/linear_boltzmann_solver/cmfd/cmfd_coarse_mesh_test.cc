@@ -371,6 +371,52 @@ TEST(CMFDCoarseMesh, LogicalVolumeOverlaySplitsDisconnectedRegion)
   }
 }
 
+TEST(CMFDCoarseMesh, CountsFacesWithBothCentroidsOnFace)
+{
+  // Unit cells with x centroids -8.5, ..., 7.5 and y centroids -3, ..., 3. Regions A and B are
+  // nonconvex and face connected, and both have the centroid (0, 0). Their two A-to-B faces with
+  // normal +x, at (0, 1) and (0, -1), form one coarse face with the centroid (0, 0), so the face
+  // has no diffusion distance on either side. All other cells form the third region.
+  std::vector<double> x_nodes;
+  for (int i = -9; i <= 8; ++i)
+    x_nodes.push_back(static_cast<double>(i));
+  std::vector<double> y_nodes;
+  for (int j = -3; j <= 4; ++j)
+    y_nodes.push_back(static_cast<double>(j) - 0.5);
+  auto grid = BuildOrthogonalMesh({x_nodes, y_nodes});
+
+  const auto At = [](const Vector3& point, const double x, const double y)
+  { return std::fabs(point.x - x) < 1.0e-9 and std::fabs(point.y - y) < 1.0e-9; };
+  const auto InA = [At](const Vector3& point)
+  {
+    if (std::fabs(point.y) < 1.0e-9 and point.x > -4.0 and point.x < 4.0)
+      return true;
+    for (const double x : {-3.5, -0.5, 1.5, 2.5})
+      if (At(point, x, 1.0) or At(point, x, -1.0))
+        return true;
+    return false;
+  };
+  const auto InB = [At](const Vector3& point)
+  {
+    if (std::fabs(std::fabs(point.y) - 3.0) < 1.0e-9 and point.x > -9.0 and point.x < 6.0)
+      return true;
+    if (std::fabs(point.x - 5.5) < 1.0e-9 and std::fabs(point.y) < 2.5)
+      return true;
+    for (const double y : {-2.0, -1.0, 1.0, 2.0})
+      if (At(point, 0.5, y))
+        return true;
+    return At(point, 4.5, 2.0) or At(point, 4.5, -2.0) or At(point, 6.5, 0.0);
+  };
+  std::vector<std::shared_ptr<LogicalVolume>> regions;
+  regions.push_back(std::make_shared<PredicateLogicalVolume>(InA));
+  regions.push_back(std::make_shared<PredicateLogicalVolume>(InB));
+  regions.push_back(std::make_shared<PredicateLogicalVolume>(
+    [InA, InB](const Vector3& point) { return not InA(point) and not InB(point); }));
+
+  const auto coarse_mesh = CMFDCoarseMesh::BuildLogicalVolumeOverlay(*grid, regions);
+  EXPECT_EQ(coarse_mesh.CountFacesWithBothCentroidsOnFace(), 2);
+}
+
 TEST(CMFDCoarseMesh, CartesianOverlayUsesHalfOpenIntervalsAndValidatesCoverage)
 {
   auto grid = BuildLineMesh(4.0, 4, 0.0);
@@ -486,8 +532,11 @@ TEST(CMFDCorrection, SignChangingRatiosAreCountedAndExistingSignsAreKept)
   // A zero corrected value sets the fine flux to zero without a sign change, as the coarse
   // solution of a decoupled source-free region does. Negative zero is zero.
   EXPECT_EQ(CMFDCountSignChangingRatios({3.0, 3.0}, {0.0, -0.0}), 0U);
-  // A negligible uncorrected value is not rescaled, so its corrected value is irrelevant.
-  EXPECT_EQ(CMFDCountSignChangingRatios({0.0, 1.0e-15, -1.0e-15}, {-1.0, -1.0, 1.0}), 0U);
+  // A zero uncorrected value is not rescaled, so its corrected value is irrelevant. A small one is
+  // rescaled like any other, whatever its absolute size.
+  EXPECT_EQ(CMFDCountSignChangingRatios({0.0, -0.0}, {-1.0, 1.0}), 0U);
+  EXPECT_EQ(CMFDCountSignChangingRatios({1.0e-15, 1.0e-30}, {2.0e-15, 3.0e-30}), 0U);
+  EXPECT_EQ(CMFDCountSignChangingRatios({1.0e-15, -1.0e-15}, {-1.0, 1.0}), 2U);
   // A non-finite uncorrected value has no admissible ratio.
   EXPECT_EQ(CMFDCountSignChangingRatios({nan}, {1.0}), 1U);
   EXPECT_EQ(CMFDCountSignChangingRatios({}, {}), 0U);

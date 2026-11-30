@@ -132,8 +132,10 @@ HalfTransmissibility(const double diffusion_coefficient,
   return diffusion_coefficient * face_area / distance;
 }
 
-/// Diffusion coupling of two coarse cells across a face: the harmonic combination of the two
-/// half transmissibilities. An infinite half leaves the other half.
+/**
+ * Diffusion coupling of two coarse cells across a face: the harmonic combination of the two half
+ * transmissibilities. An infinite half leaves the other half.
+ */
 double
 InterfaceDiffusionCoefficient(const double owner_half_transmissibility,
                               const double neighbor_half_transmissibility)
@@ -712,6 +714,16 @@ CMFDAcceleration::Initialize()
                         << "). Thin coarse cells give poorly scaled coarse-operator rows.";
   }
 
+  // The centroid of a nonconvex coarse cell can lie on one of its faces. The diffusion coupling
+  // then uses the neighbor's half alone, but a face on which both centroids lie has no coupling.
+  // The geometry is rejected here on every rank, before the collective operator assembly.
+  if (const auto degenerate_faces = coarse_mesh_.CountFacesWithBothCentroidsOnFace();
+      degenerate_faces > 0)
+    throw std::invalid_argument(
+      "CMFDAcceleration coarse_mesh: " + std::to_string(degenerate_faces) +
+      " coarse-face sides lie between two coarse cells whose centroids are both on the face, so "
+      "the face has no diffusion coupling. Split the nonconvex coarse regions.");
+
   InitializeLinearSystem();
   InitializeHomogenization();
   BuildHomogenizedXS({}, false);
@@ -1056,11 +1068,10 @@ CMFDAcceleration::PostPowerIteration()
       ++shifted_iterations;
 
     // Unshifted iterations count toward convergence too; shifted ones need one after the switch.
-    // The tolerances vanish with the transport change, so a k change at round-off level passes, as
-    // a flux change does in Converged.
-    const bool k_converged =
-      k_change < coarse_k_tolerance or k_change < ConvergenceRateEstimator::kRoundoffRelativeChange;
-    if ((std::isinf(k_shift) ? m > 0 : shifted_iterations > 1) and k_converged and
+    // Both changes are compared with their tolerance scaled by (1 - rho). The tolerances vanish
+    // with the transport change, so a change at round-off level passes.
+    if ((std::isinf(k_shift) ? m > 0 : shifted_iterations > 1) and
+        rate_estimator.Passes(k_change, coarse_k_tolerance) and
         rate_estimator.Converged(coarse_phi_tolerance))
     {
       coarse_pi_converged = true;

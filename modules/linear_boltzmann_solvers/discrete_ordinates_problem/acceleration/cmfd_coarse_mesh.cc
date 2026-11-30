@@ -440,6 +440,31 @@ DeserializeCoarseCell(const std::vector<uint64_t>& keys,
   return cell;
 }
 
+/**
+ * Check that no rank receives more values from an all-to-all exchange of `what` than the int counts
+ * and displacements of MPI can hold. Every rank sums the same per-destination counts, so all ranks
+ * throw together.
+ */
+template <typename T>
+void
+CheckAllToAllReceiveCounts(const std::map<int, std::vector<T>>& send, const std::string& what)
+{
+  const auto num_ranks = static_cast<std::size_t>(opensn::mpi_comm.size());
+  std::vector<uint64_t> local_counts(num_ranks, 0);
+  for (const auto& [pid, values] : send)
+    local_counts.at(static_cast<std::size_t>(pid)) = values.size();
+  std::vector<uint64_t> received(num_ranks, 0);
+  opensn::mpi_comm.all_reduce(
+    local_counts.data(), static_cast<int>(num_ranks), received.data(), mpi::op::sum<uint64_t>());
+  const auto limit = static_cast<uint64_t>(std::numeric_limits<int>::max());
+  const auto largest = *std::max_element(received.begin(), received.end());
+  if (largest > limit)
+    throw std::runtime_error("CMFD coarse mesh: exchanging the " + what + " sends " +
+                             std::to_string(largest) + " values to one rank, more than the " +
+                             std::to_string(limit) +
+                             " an MPI exchange can hold. Use smaller coarse cells.");
+}
+
 std::map<uint64_t, CMFDCoarseCell>
 FetchProvisionalCoarseCells(const CMFDCoarseMesh& provisional,
                             const std::map<int, std::vector<uint64_t>>& requests_per_rank)
@@ -456,6 +481,8 @@ FetchProvisionalCoarseCells(const CMFDCoarseMesh& provisional,
       SerializeCoarseCell(provisional.LocalCellFromGlobalID(id), keys, values);
   }
 
+  CheckAllToAllReceiveCounts(response_keys, "provisional coarse-cell topology");
+  CheckAllToAllReceiveCounts(response_values, "provisional coarse-cell geometry");
   const auto received_response_keys = MapAllToAll(response_keys);
   const auto received_response_values = MapAllToAll(response_values);
 
@@ -1557,6 +1584,20 @@ CMFDCoarseMesh::LocalCellFromGlobalID(const uint64_t coarse_cell_global_id) cons
   OpenSnInvalidArgumentIf(not HasLocalCoarseCell(coarse_cell_global_id),
                           "Coarse cell is not present in the local CMFD coarse mesh.");
   return local_cells_.at(coarse_to_local_cell_.at(coarse_cell_global_id));
+}
+
+size_t
+CMFDCoarseMesh::CountFacesWithBothCentroidsOnFace() const
+{
+  std::size_t local_count = 0;
+  for (const auto& coarse_cell : local_cells_)
+    for (const auto& face : coarse_cell.faces)
+      if (face.has_neighbor and (face.centroid - coarse_cell.centroid).Norm() <= 0.0 and
+          (face.centroid - face.neighbor_centroid).Norm() <= 0.0)
+        ++local_count;
+  std::size_t count = 0;
+  opensn::mpi_comm.all_reduce(local_count, count, mpi::op::sum<std::size_t>());
+  return count;
 }
 
 uint64_t
