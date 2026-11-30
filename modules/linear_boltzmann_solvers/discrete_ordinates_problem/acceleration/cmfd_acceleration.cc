@@ -860,14 +860,14 @@ void
 CMFDAcceleration::PrePowerIteration()
 {
   // The owning solver starts each Execute() with the caller's WGS settings and restores them
-  // when Execute() returns. Every transport update between CMFD corrections is
-  // sweeps_per_update_ within-group iterations.
+  // when Execute() returns. Each groupset makes at most sweeps_per_update_ within-group iterations
+  // in each AGS pass of a transport update.
   if (outer_iteration_ == 0)
   {
     ConfigureTransportSolve(sweeps_per_update_, transport_update_abs_tol);
     log.Log() << no_wrap << program_timer.GetTimeString() << " CMFD switching " << groupsets_.size()
               << " groupset WGS solver(s) to " << sweeps_per_update_
-              << " iteration(s) per transport update.";
+              << " within-group iteration(s) per groupset in each AGS pass.";
   }
 
   const double t0 = NowSeconds();

@@ -235,7 +235,7 @@
   },
   {
     "file": "keigenvalue_transport_1d_1g_cmfd.py",
-    "comment": "Serial heterogeneous Cartesian overlay homogenizes a coarse cell spanning two materials and agrees with unaccelerated transport",
+    "comment": "Serial heterogeneous Cartesian overlay homogenizes a coarse cell spanning two materials, and CMFD and unaccelerated transport both reproduce the independently computed DG-S32 eigenvalue",
     "num_procs": 1,
     "args": [
       "heterogeneous=True",

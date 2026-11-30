@@ -2778,11 +2778,14 @@ WrapPIteration(py::module& slv)
         such as a zero flux with ``reset_phi0=False``, raises an error when
         :meth:`Execute` starts. ``0`` disables it.
     sweeps_per_update: int, default = 0
-        Number of within-group sweeps of each groupset in each across-groupset (AGS) pass of a
-        power iteration, so the transport sweeps between CMFD corrections when the power
-        iteration makes one AGS pass, as it does unless ``max_ags_iterations`` is set. ``0``
-        selects 1. Use 2: it changes the total sweeps little and can make the power iteration
-        converge where one sweep oscillates. Applies only with
+        Maximum number of within-group iterations of each groupset in each across-groupset (AGS)
+        pass of a power iteration. A power iteration makes one AGS pass unless
+        ``max_ags_iterations`` is set. The number of sweeps depends on the within-group method:
+        an iteration is one sweep with ``classic_richardson``, and the PETSc methods make
+        additional sweeps, for the right-hand side and to rebuild the angular flux. ``0``
+        selects 1, or the deprecated ``update_wgs_max_its`` of
+        :class:`pyopensn.solver.CMFDAcceleration` when that is given. Use 2: it changes the total
+        sweeps little and can make the power iteration converge where one iteration oscillates. Applies only with
         :class:`pyopensn.solver.CMFDAcceleration`; other acceleration methods reject it.
     reset_phi0: bool, default=True
         If true, reinitializes scalar fluxes to 1.0.
@@ -3034,8 +3037,8 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     CMFD acceleration for the power iteration k-eigenvalue solver.
 
     Each power iteration runs the transport update, with at most ``sweeps_per_update``
-    within-group sweeps of each groupset in each across-groupset pass (one sweep and one pass by
-    default), restricts the transport flux and currents to a coarse mesh, solves the coarse
+    within-group iterations of each groupset in each across-groupset pass (one iteration and one
+    pass by default), restricts the transport flux and currents to a coarse mesh, solves the coarse
     partial-current CMFD (pCMFD) eigenproblem, and scales the transport scalar flux of each
     coarse cell and coarse group by the ratio of the coarse solution to the restricted flux. The
     method is fixed: the partial-current closure, unrelaxed corrections, a Wielandt-shifted
@@ -3045,7 +3048,7 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     flux is scaled by the overall amplitude of the coarse solution instead of its own ratio. The
     rest of the correction is applied. A correction whose coarse linear solve fails, whose coarse
     eigensolve does not converge within 1000 iterations to a positive, finite production and k,
-    or that gives an invalid k, is skipped and the unaccelerated transport update is used for
+    or that gives an invalid k or a non-finite flux, is skipped and the unaccelerated transport update is used for
     that power iteration.
 
     The owning solver's ``k_tol`` and ``fission_source_tol`` decide convergence. An update whose
@@ -3065,12 +3068,13 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
         - ``{"type": "global_aggregation", "size": 32}``: aggregates that may span MPI ranks.
           It does not repartition the transport mesh.
         - ``{"type": "reactor_lattice", "origin": [x0, y0], "pitch": [px, py],
-          "shape": [nx, ny], "axial_edges": [z0, z1, ...]}``: one coarse cell per lattice cell
-          and axial layer, covering ``[x0, x0 + nx px]`` by ``[y0, y0 + ny py]``. Without
-          ``axial_edges``, one coarse cell per connected column. The recommended coarse mesh for
-          lattice problems.
+          "shape": [nx, ny], "axial_edges": [z0, z1, ...]}``: one coarse cell per face-connected
+          part of the transport cells in each lattice cell and axial layer, covering
+          ``[x0, x0 + nx px]`` by ``[y0, y0 + ny py]``. Without ``axial_edges``, the lattice
+          cells are whole columns. The recommended coarse mesh for lattice problems.
         - ``{"type": "cartesian", "x_edges": [...], "y_edges": [...], "z_edges": [...]}``:
-          one coarse cell per Cartesian box. Each edge list is strictly increasing and optional,
+          one coarse cell per face-connected part of the transport cells in each Cartesian box.
+          Each edge list is strictly increasing and optional,
           and an omitted list leaves that axis undivided. At least one is required.
         - ``{"type": "logical_volumes", "volumes": [lv, ...]}``: one coarse cell per connected
           part of each logical volume. Each cell centroid must lie in exactly one volume.

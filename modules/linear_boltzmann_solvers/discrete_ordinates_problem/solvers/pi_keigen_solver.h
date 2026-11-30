@@ -33,8 +33,9 @@ public:
    */
   double GetFissionSourceChange() const { return fission_source_change_; }
   /**
-   * Return the number of transport sweeps between acceleration corrections: sweeps_per_update
-   * when it is set, otherwise 1.
+   * Return sweeps_per_update when it is set, otherwise 1. CMFD uses this value as the limit on the
+   * within-group iterations of each groupset in each AGS pass, unless sweeps_per_update is not set
+   * and the deprecated CMFD option update_wgs_max_its is given.
    */
   unsigned int GetSweepsPerUpdate() const
   {

@@ -161,6 +161,10 @@ if __name__ == "__main__":
     message = assert_rejected("a lattice shape above the edge-array bound", initialize_huge_lattice)
     assert "must not exceed" in message, message
 
+    # A shape value beyond the int range is rejected, not wrapped to 1.
+    assert_rejected("a lattice shape beyond the int range",
+                    lambda: CMFDAcceleration(problem=make_problem(), **lattice([2**32 + 1, 1])))
+
     # The equivalence above would also hold if both sweep options were ignored. By default every
     # one of the six power iterations makes exactly one sweep. Two within-group iterations of
     # this PETSc Richardson solver cost more sweeps than one, because PETSc also sweeps for the

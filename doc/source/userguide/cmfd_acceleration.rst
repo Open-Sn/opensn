@@ -255,12 +255,14 @@ k settles long before the flux shape. A k-only test can stop while pin powers ar
 far more than ``k_tol``, so leave ``fission_source_tol`` on for any result that uses the flux.
 An update whose CMFD correction was skipped never ends the iteration.
 
-``sweeps_per_update`` on the power iteration solver limits the within-group sweeps of each
-groupset in each across-groupset (AGS) pass. A power iteration makes one AGS pass unless the
-problem sets ``max_ags_iterations``. With one pass this is the number of sweeps of each groupset
-between corrections. With ``max_ags_iterations=n`` a groupset can sweep up to ``n`` times as
-often. The default is 1. Use 2. Two sweeps per update change the total number of sweeps
-little, with AAH and CBC sweeps alike. The C5G7 benchmark takes 33 sweeps with 1 and 40 with 2,
+``sweeps_per_update`` on the power iteration solver limits the within-group iterations of each
+groupset in each across-groupset (AGS) pass. With ``classic_richardson`` an iteration is one
+sweep. The PETSc methods make additional sweeps, for the right-hand side and to rebuild the
+angular flux, so they sweep more often than the limit. A power iteration makes one AGS pass unless
+the problem sets ``max_ags_iterations``. With one pass and ``classic_richardson``, the limit is
+the number of sweeps of each groupset between corrections. With ``max_ags_iterations=n`` a
+groupset can iterate up to ``n`` times as often. The default is 1. Use 2. Two iterations per
+update change the total number of sweeps little, with AAH and CBC sweeps alike. The C5G7 benchmark takes 33 sweeps with 1 and 40 with 2,
 and a 2D BEAVRS assembly takes 102 and 108. VERA problem 2A takes 68 and 55. Two sweeps can also
 make the power iteration converge where one sweep oscillates. A 2D BEAVRS quarter core oscillates
 with 1 and converges in 31 power iterations with 2.
