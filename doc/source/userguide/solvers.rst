@@ -833,9 +833,11 @@ At a high level, the solver:
 3. solves the transport problem with the problem's AGS/groupset iteration
 4. updates ``k_eff``
 5. repeats until the relative eigenvalue change is below
-   :math:`(1-\rho)\,` ``k_tol`` in two consecutive iterations and the
-   fission-source change is below :math:`(1-\rho)\,` ``fission_source_tol``, or
-   ``max_iters`` is reached. The convergence rate :math:`\rho` is estimated from
+   :math:`(1-\rho)\,` ``k_tol`` in two consecutive iterations, the
+   fission-source change is below :math:`(1-\rho)\,` ``fission_source_tol``
+   unless ``fission_source_tol`` is ``0``, and the acceleration method, if any,
+   allows convergence, or until ``max_iters`` is reached. A change below the
+   round-off level :math:`100\epsilon`, about ``2.2e-14``, also passes its test. The convergence rate :math:`\rho` is estimated from
    the change of the production-normalized flux between iterations. A single
    small change also occurs where an accelerated eigenvalue sequence overshoots
    and turns around, so one is not taken as convergence. The eigenvalue can

@@ -203,3 +203,19 @@ TEST(FissionProductionTest, FissionSourceHelpersBoundaryCases)
   phi.push_back(1.0);
   EXPECT_THROW(ComputeNormalizedCellFissionSources(*problem, phi), std::logic_error);
 }
+
+TEST(FissionProductionTest, NormalizedSourcesOfSubnormalProduction)
+{
+  // A flux of 1e-309 gives a positive subnormal production, whose reciprocal overflows. The
+  // normalized sources do not depend on the flux scale, so they match those of a unit flux to the
+  // precision of the subnormal values.
+  auto [problem, right_xs] = MakeProductionProblem(false, false);
+  auto phi = problem->GetPhiNewLocal();
+  std::fill(phi.begin(), phi.end(), 1.0);
+  const auto reference = ComputeNormalizedCellFissionSources(*problem, phi);
+  std::fill(phi.begin(), phi.end(), 1.0e-309);
+  const auto small = ComputeNormalizedCellFissionSources(*problem, phi);
+  ASSERT_EQ(small.size(), reference.size());
+  for (std::size_t i = 0; i < small.size(); ++i)
+    EXPECT_NEAR(small[i], reference[i], 1.0e-10 * reference[i]);
+}

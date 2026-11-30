@@ -149,10 +149,10 @@ ComputeNormalizedCellFissionSources(const LBSProblem& lbs_problem, const std::ve
                        "Normalized cell fission sources require a positive, finite global fission "
                        "production.");
   // The global production includes the curvilinear angular extent, and the cell sources do not.
-  const double scale =
-    IntegralMeasureScale(lbs_problem.GetGrid()->GetCoordinateSystem()) / production;
+  // Dividing each source first avoids the overflow of 1 / production for a subnormal production.
+  const double measure = IntegralMeasureScale(lbs_problem.GetGrid()->GetCoordinateSystem());
   for (auto& value : sources)
-    value *= scale;
+    value = value / production * measure;
   return sources;
 }
 

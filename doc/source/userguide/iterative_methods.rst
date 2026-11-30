@@ -1050,9 +1050,12 @@ What it does:
   one across-groupset pass unless the problem sets ``max_ags_iterations``
 - updates ``k_eff``
 - repeats until the relative eigenvalue change is below
-  :math:`(1-\rho)\,` ``k_tol`` in two consecutive power iterations and the
-  fission-source change is below :math:`(1-\rho)\,` ``fission_source_tol``,
-  or ``max_iters`` is reached
+  :math:`(1-\rho)\,` ``k_tol`` in two consecutive power iterations, the
+  fission-source change is below :math:`(1-\rho)\,` ``fission_source_tol``
+  unless ``fission_source_tol`` is ``0``, and the acceleration method, if any,
+  allows convergence, or until ``max_iters`` is reached. A change below
+  :math:`100\epsilon`, about ``2.2e-14``, also passes its test, because
+  round-off cannot resolve smaller changes
 
 ``k_tol`` is the tolerance on the estimated relative error of the eigenvalue.
 A power iteration converging at rate :math:`\rho` changes :math:`k` by only

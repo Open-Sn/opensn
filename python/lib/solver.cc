@@ -2770,7 +2770,8 @@ WrapPIteration(py::module& slv)
         Tolerance on the estimated error of the fission-source shape. Each fissionable cell's
         fission production is divided by the total production, and the root-mean-square relative
         change of these cell sources between power iterations must be below
-        ``fission_source_tol * (1 - rho)``, with ``rho`` as for ``k_tol``. A cell whose previous
+        ``fission_source_tol * (1 - rho)``, with ``rho`` as for ``k_tol``, or below the round-off
+        level ``100 * eps`` (about ``2.2e-14``), which also passes. A cell whose previous
         source is not positive adds nothing to the sum but counts as a cell. This test is applied
         in addition to the ``k_tol`` test, because k can settle while the flux shape still
         changes. ``0`` disables it.
