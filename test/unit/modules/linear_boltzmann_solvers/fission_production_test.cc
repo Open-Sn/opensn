@@ -13,7 +13,9 @@
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -175,4 +177,29 @@ TEST(FissionProductionTest, RMSChangeCountsNonpositivePreviousSources)
   const auto& local_current = first_rank_only ? current : empty;
   EXPECT_NEAR(
     ComputeFissionSourceRMSChange(local_previous, local_current), std::sqrt(0.25 / 3.0), 1.0e-15);
+}
+
+TEST(FissionProductionTest, FissionSourceHelpersBoundaryCases)
+{
+  // No rank has a fissionable cell, so the RMS change is zero.
+  const std::vector<double> empty;
+  EXPECT_EQ(ComputeFissionSourceRMSChange(empty, empty), 0.0);
+
+  // Vectors of different sizes are rejected on every rank, before any collective.
+  EXPECT_THROW(ComputeFissionSourceRMSChange({1.0, 2.0}, {1.0}), std::logic_error);
+
+  // The normalization needs a positive, finite global production. Every rank sees the same
+  // global production, so all ranks throw together.
+  auto [problem, right_xs] = MakeProductionProblem(false, false);
+  auto phi = problem->GetPhiNewLocal();
+  std::fill(phi.begin(), phi.end(), 0.0);
+  EXPECT_THROW(ComputeNormalizedCellFissionSources(*problem, phi), std::logic_error);
+  std::fill(phi.begin(), phi.end(), std::numeric_limits<double>::quiet_NaN());
+  EXPECT_THROW(ComputeNormalizedCellFissionSources(*problem, phi), std::logic_error);
+  std::fill(phi.begin(), phi.end(), std::numeric_limits<double>::infinity());
+  EXPECT_THROW(ComputeNormalizedCellFissionSources(*problem, phi), std::logic_error);
+
+  // A flux vector of the wrong size is rejected.
+  phi.push_back(1.0);
+  EXPECT_THROW(ComputeNormalizedCellFissionSources(*problem, phi), std::logic_error);
 }
