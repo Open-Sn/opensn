@@ -891,6 +891,12 @@ problem with outer power iteration.</p>
 relative change of <code class="docutils literal notranslate"><span class="pre">k_eff</span></code> between power iterations divided by
 <span class="math notranslate nohighlight">\(1-\rho\)</span>, with <span class="math notranslate nohighlight">\(\rho\)</span> the estimated convergence rate; values
 below <code class="docutils literal notranslate"><span class="pre">1.0e-12</span></code> are treated as <code class="docutils literal notranslate"><span class="pre">1.0e-12</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code>: tolerance on the estimated error of the fission-source
+shape (default <code class="docutils literal notranslate"><span class="pre">1.0e-6</span></code>, <code class="docutils literal notranslate"><span class="pre">0</span></code> disables the test): the root-mean-square
+relative change of the cell fission sources, normalized by the total fission
+production, divided by <span class="math notranslate nohighlight">\(1-\rho\)</span>. Every fissionable cell counts in the
+mean, but a cell whose previous source is not positive adds no change, so a
+cell that has just started to produce is not tested in that iteration</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">reset_phi0</span></code>: whether to reset scalar fluxes to 1.0 before solving</p></li>
 </ul>
 <p>The problem must be in steady-state mode and have no external sources: no
@@ -932,13 +938,19 @@ acceleration.</p>
 <li><p>solves the transport problem with the problem’s AGS/groupset iteration</p></li>
 <li><p>updates <code class="docutils literal notranslate"><span class="pre">k_eff</span></code></p></li>
 <li><p>repeats until the relative eigenvalue change is below
-<span class="math notranslate nohighlight">\((1-\rho)\,\)</span> <code class="docutils literal notranslate"><span class="pre">k_tol</span></code> in two consecutive iterations, or <code class="docutils literal notranslate"><span class="pre">max_iters</span></code>
-is reached. The convergence rate <span class="math notranslate nohighlight">\(\rho\)</span> is estimated from the change of
-the production-normalized flux between iterations. A single small change
-also occurs where an accelerated eigenvalue sequence overshoots and turns
-around, so one is not taken as convergence. With an acceleration method, the
-method must also allow convergence (for CMFD, see
-<code class="docutils literal notranslate"><span class="pre">balance_residual_tolerance</span></code>)</p></li>
+<span class="math notranslate nohighlight">\((1-\rho)\,\)</span> <code class="docutils literal notranslate"><span class="pre">k_tol</span></code> in two consecutive iterations, the
+fission-source change is below <span class="math notranslate nohighlight">\((1-\rho)\,\)</span> <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code>
+unless <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code> is <code class="docutils literal notranslate"><span class="pre">0</span></code>, and the acceleration method, if any,
+allows convergence (for CMFD, see <code class="docutils literal notranslate"><span class="pre">balance_residual_tolerance</span></code>), or until
+<code class="docutils literal notranslate"><span class="pre">max_iters</span></code> is reached. A change below the round-off level
+<span class="math notranslate nohighlight">\(100\epsilon\)</span>, about <code class="docutils literal notranslate"><span class="pre">2.2e-14</span></code>, also passes its test. The convergence
+rate <span class="math notranslate nohighlight">\(\rho\)</span> is estimated from the change of the production-normalized
+flux between iterations. A single small change also occurs where an
+accelerated eigenvalue sequence overshoots and turns around, so one is not
+taken as convergence. The eigenvalue can settle while the fission source
+still changes, which the fission-source test detects. That test sees only
+the fission production of fissionable cells, so it does not detect a change
+of the flux in cells that do not fission</p></li>
 <li><p>in adjoint mode, reorients the solution: each direction’s angular flux is
 swapped with that of its opposite direction and each flux moment of degree
 <span class="math notranslate nohighlight">\(\ell\)</span> is multiplied by <span class="math notranslate nohighlight">\((-1)^\ell\)</span> (see <a class="reference internal" href="../theory/adjoint.html"><span class="doc">Adjoint Flux Formalism</span></a>). This happens after the final restart dump, so

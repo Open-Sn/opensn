@@ -299,6 +299,7 @@ within-groupset solve).</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">max_iters</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">k_tol</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">reset_phi0</span></code></p></li>
 </ul>
 <p>For <a class="reference internal" href="../pyapi/generated/pyopensn.solver.NonLinearKEigenSolver.html#pyopensn.solver.NonLinearKEigenSolver" title="pyopensn.solver.NonLinearKEigenSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.NonLinearKEigenSolver</span></code></a>:</p>
@@ -1141,6 +1142,7 @@ iteration on top of the transport solve.</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">max_iters</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">k_tol</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">reset_phi0</span></code></p></li>
 </ul>
 <p>What it does:</p>
@@ -1150,8 +1152,12 @@ iteration on top of the transport solve.</p>
 one across-groupset pass unless the problem sets <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code></p></li>
 <li><p>updates <code class="docutils literal notranslate"><span class="pre">k_eff</span></code></p></li>
 <li><p>repeats until the relative eigenvalue change is below
-<span class="math notranslate nohighlight">\((1-\rho)\,\)</span> <code class="docutils literal notranslate"><span class="pre">k_tol</span></code> in two consecutive power iterations, or
-<code class="docutils literal notranslate"><span class="pre">max_iters</span></code> is reached</p></li>
+<span class="math notranslate nohighlight">\((1-\rho)\,\)</span> <code class="docutils literal notranslate"><span class="pre">k_tol</span></code> in two consecutive power iterations, the
+fission-source change is below <span class="math notranslate nohighlight">\((1-\rho)\,\)</span> <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code>
+unless <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code> is <code class="docutils literal notranslate"><span class="pre">0</span></code>, and the acceleration method, if any,
+allows convergence, or until <code class="docutils literal notranslate"><span class="pre">max_iters</span></code> is reached. A change below
+<span class="math notranslate nohighlight">\(100\epsilon\)</span>, about <code class="docutils literal notranslate"><span class="pre">2.2e-14</span></code>, also passes its test, because
+round-off cannot resolve smaller changes</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">k_tol</span></code> is the tolerance on the estimated relative error of the eigenvalue.
 A power iteration converging at rate <span class="math notranslate nohighlight">\(\rho\)</span> changes <span class="math notranslate nohighlight">\(k\)</span> by only
@@ -1165,6 +1171,22 @@ accelerated eigenvalue sequence can overshoot and show one small change where it
 turns around. <code class="docutils literal notranslate"><span class="pre">1.0e-8</span></code> to
 <code class="docutils literal notranslate"><span class="pre">1.0e-10</span></code> is a reasonable production range, with <code class="docutils literal notranslate"><span class="pre">1.0e-10</span></code> being common
 when a fairly tight <code class="docutils literal notranslate"><span class="pre">k_eff</span></code> is desired.</p>
+<p><code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code> is the tolerance on the estimated error of the
+fission-source shape. The fission production of each fissionable cell is
+divided by the total production, and the fission-source change is the
+root-mean-square of the relative changes of these cell sources between power
+iterations. A cell whose previous source is not positive adds nothing to the
+sum but counts as a cell. The change must be below <span class="math notranslate nohighlight">\((1-\rho)\,\)</span>
+<code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code>, with the same <span class="math notranslate nohighlight">\(\rho\)</span> as for <code class="docutils literal notranslate"><span class="pre">k_tol</span></code>. The
+eigenvalue is insensitive to small errors of the flux shape, so it can settle
+while the shape, and the pin powers, still change. This happens with
+accelerated iterations whose eigenvalue comes from a converged low-order
+problem, and in large, loosely coupled cores. The default, <code class="docutils literal notranslate"><span class="pre">1.0e-6</span></code>, bounds
+the estimated root-mean-square error of the cell fission sources. The test sees
+only the fission production of fissionable cells, not the flux elsewhere. It is
+on by default, so a run can take more power iterations than with the eigenvalue
+test alone, or reach <code class="docutils literal notranslate"><span class="pre">max_iters</span></code> where that test would have stopped. <code class="docutils literal notranslate"><span class="pre">0</span></code>
+disables it, which leaves only the eigenvalue test.</p>
 <p>With more than one groupset, each power iteration makes one across-groupset
 pass unless the problem options set <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code>, in which case it
 makes up to that many. The fission source of a power iteration is itself only an

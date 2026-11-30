@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a9491c57551bae76af9cf6c5d1bd93a56:
+
+Function opensn::FormatKEigenOuterIteration
+===========================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_iterative_methods_iteration_logging.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::FormatKEigenOuterIteration(const std::string&, const unsigned int, const double, const double, const double, const IterationSummary&, const std::vector<IterationSummary>&, const IterationStatus, const std::optional<double>)
+   :project: opensn

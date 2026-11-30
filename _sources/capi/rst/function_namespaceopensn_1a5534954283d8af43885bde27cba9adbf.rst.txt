@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a5534954283d8af43885bde27cba9adbf:
+
+Function opensn::ComputeFissionSourceRMSChange
+==============================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_compute_lbs_compute.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ComputeFissionSourceRMSChange(const std::vector<double>&, const std::vector<double>&)
+   :project: opensn

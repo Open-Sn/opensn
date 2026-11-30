@@ -116,6 +116,23 @@
 <span class="kt">double</span><span class="w"> </span><span class="nf">ComputeFissionProduction</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">phi</span><span class="p">);</span>
 
 <span class="cm">/**</span>
+<span class="cm"> * Fission production of each fissionable local cell divided by the sum of these productions over</span>
+<span class="cm"> * all ranks, in local cell order. The sources of all ranks sum to one in every coordinate system.</span>
+<span class="cm"> * Collective. Throws if the sum is not positive and finite.</span>
+<span class="cm"> */</span>
+<span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ComputeNormalizedCellFissionSources</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span>
+<span class="w">                                                        </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">phi</span><span class="p">);</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Root-mean-square over all fissionable cells of the relative change from previous to current,</span>
+<span class="cm"> * two results of ComputeNormalizedCellFissionSources for the same problem. A cell whose previous</span>
+<span class="cm"> * source is not positive adds nothing to the sum but counts as a cell, as in OpenMOC. Returns zero</span>
+<span class="cm"> * when no rank has a fissionable cell. Collective.</span>
+<span class="cm"> */</span>
+<span class="kt">double</span><span class="w"> </span><span class="nf">ComputeFissionSourceRMSChange</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">previous</span><span class="p">,</span>
+<span class="w">                                     </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">current</span><span class="p">);</span>
+
+<span class="cm">/**</span>
 <span class="cm"> * Computes the total fission rate in the problem.</span>
 <span class="cm"> */</span>
 <span class="kt">double</span><span class="w"> </span><span class="nf">ComputeFissionRate</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">phi</span><span class="p">);</span>

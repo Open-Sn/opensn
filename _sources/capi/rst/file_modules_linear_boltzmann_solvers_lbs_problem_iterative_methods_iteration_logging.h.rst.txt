@@ -40,6 +40,8 @@ Includes
 
 - ``framework/runtime.h`` (:ref:`file_framework_runtime.h`)
 
+- ``optional``
+
 - ``sstream``
 
 - ``string`` (:ref:`file_framework_logging_stringstream_color.h`)
@@ -88,7 +90,7 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a66c48c926e7b022bd7acdd2fedcf6d69`
 
-- :ref:`exhale_function_namespaceopensn_1a90c16e420675056069165cf90da2ab72`
+- :ref:`exhale_function_namespaceopensn_1a9491c57551bae76af9cf6c5d1bd93a56`
 
 - :ref:`exhale_function_namespaceopensn_1a7c5ca2547e75fc9cf995fb052a971333`
 
@@ -104,9 +106,9 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1abee8953dfa92ef294cfc22a8ab1f8d03`
 
-- :ref:`exhale_function_namespaceopensn_1a172e62c208313f9c13a0db472c3e189a`
-
 - :ref:`exhale_function_namespaceopensn_1a48e592260894c3ded46a677237e9723e`
+
+- :ref:`exhale_function_namespaceopensn_1a172e62c208313f9c13a0db472c3e189a`
 
 - :ref:`exhale_function_namespaceopensn_1a7ffcdf7f77a323b46e84a61fdcdcc6a6`
 

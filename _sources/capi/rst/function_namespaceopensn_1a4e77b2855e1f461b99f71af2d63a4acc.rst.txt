@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a4e77b2855e1f461b99f71af2d63a4acc:
+
+Function opensn::ComputeNormalizedCellFissionSources
+====================================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_compute_lbs_compute.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ComputeNormalizedCellFissionSources(const LBSProblem&, const std::vector<double>&)
+   :project: opensn

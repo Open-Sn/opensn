@@ -190,6 +190,13 @@ validated before they are used. <code class="docutils literal notranslate"><span
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="pyopensn.solver.PowerIterationKEigenSolver.GetFissionSourceChange">
+<span class="sig-name descname"><span class="pre">GetFissionSourceChange</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pyopensn.solver.PowerIterationKEigenSolver" title="pyopensn.solver.PowerIterationKEigenSolver"><span class="pre">pyopensn.solver.PowerIterationKEigenSolver</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">float</span></span></span><a class="headerlink" href="#pyopensn.solver.PowerIterationKEigenSolver.GetFissionSourceChange" title="Link to this definition"></a></dt>
+<dd><p>Return the root-mean-square relative change of the normalized cell fission sources in the
+last power iteration of <a class="reference internal" href="#pyopensn.solver.PowerIterationKEigenSolver.Execute" title="pyopensn.solver.PowerIterationKEigenSolver.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a>. Returns 0 when <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code> is 0.</p>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="pyopensn.solver.PowerIterationKEigenSolver.GetNumPowerIterations">
 <span class="sig-name descname"><span class="pre">GetNumPowerIterations</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pyopensn.solver.PowerIterationKEigenSolver" title="pyopensn.solver.PowerIterationKEigenSolver"><span class="pre">pyopensn.solver.PowerIterationKEigenSolver</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="headerlink" href="#pyopensn.solver.PowerIterationKEigenSolver.GetNumPowerIterations" title="Link to this definition"></a></dt>
 <dd><p>Return the number of completed power iterations.</p>
@@ -216,9 +223,10 @@ again clears the previous initialized state first.</p>
 <dt class="sig sig-object py" id="pyopensn.solver.PowerIterationKEigenSolver.IsConverged">
 <span class="sig-name descname"><span class="pre">IsConverged</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pyopensn.solver.PowerIterationKEigenSolver" title="pyopensn.solver.PowerIterationKEigenSolver"><span class="pre">pyopensn.solver.PowerIterationKEigenSolver</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="headerlink" href="#pyopensn.solver.PowerIterationKEigenSolver.IsConverged" title="Link to this definition"></a></dt>
 <dd><p>Return True if the last <a class="reference internal" href="#pyopensn.solver.PowerIterationKEigenSolver.Execute" title="pyopensn.solver.PowerIterationKEigenSolver.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a> met the convergence criteria.</p>
-<p>Convergence requires the k-eigenvalue test on <code class="docutils literal notranslate"><span class="pre">k_tol</span></code> to pass and, when an
-acceleration method is attached, its own convergence check (for CMFD, the balance
-residual) to pass. Returns False if <code class="docutils literal notranslate"><span class="pre">max_iters</span></code> was reached first.</p>
+<p>Convergence requires the k-eigenvalue test on <code class="docutils literal notranslate"><span class="pre">k_tol</span></code> and the fission-source test on
+<code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code> to pass and, when an acceleration method is attached, its own
+convergence check (for CMFD, the balance residual) to pass. Returns False if <code class="docutils literal notranslate"><span class="pre">max_iters</span></code>
+was reached first.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -239,6 +247,16 @@ when the relative change of k between power iterations is below <code class="doc
 in two consecutive iterations, where <code class="docutils literal notranslate"><span class="pre">rho</span></code> is the convergence rate estimated from the
 change of the production-normalized flux. Values below <code class="docutils literal notranslate"><span class="pre">1.0e-12</span></code> are treated as
 <code class="docutils literal notranslate"><span class="pre">1.0e-12</span></code>.</p></li>
+<li><p><strong>fission_source_tol</strong> (<em>float</em><em>, </em><em>default = 1.0e-6</em>) – Tolerance on the estimated error of the fission-source shape. Each fissionable cell’s
+fission production is divided by the total production, and the root-mean-square relative
+change of these cell sources between power iterations must be below
+<code class="docutils literal notranslate"><span class="pre">fission_source_tol</span> <span class="pre">*</span> <span class="pre">(1</span> <span class="pre">-</span> <span class="pre">rho)</span></code>, with <code class="docutils literal notranslate"><span class="pre">rho</span></code> as for <code class="docutils literal notranslate"><span class="pre">k_tol</span></code>, or below the round-off
+level <code class="docutils literal notranslate"><span class="pre">100</span> <span class="pre">*</span> <span class="pre">eps</span></code> (about <code class="docutils literal notranslate"><span class="pre">2.2e-14</span></code>), which also passes. A cell whose previous
+source is not positive adds nothing to the sum but counts as a cell. This test is applied
+in addition to the <code class="docutils literal notranslate"><span class="pre">k_tol</span></code> test, because k can settle while the flux shape still
+changes. It needs a positive, finite fission production: a starting flux without one,
+such as a zero flux with <code class="docutils literal notranslate"><span class="pre">reset_phi0=False</span></code>, raises an error when
+<a class="reference internal" href="#pyopensn.solver.PowerIterationKEigenSolver.Execute" title="pyopensn.solver.PowerIterationKEigenSolver.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a> starts. <code class="docutils literal notranslate"><span class="pre">0</span></code> disables it.</p></li>
 <li><p><strong>reset_phi0</strong> (<em>bool</em><em>, </em><em>default=True</em>) – If true, reinitializes scalar fluxes to 1.0.</p></li>
 <li><p><strong>compute_balance</strong> (<em>bool</em><em>, </em><em>default=False</em>) – If true, print the balance table, with production scaled by <code class="docutils literal notranslate"><span class="pre">1/k_eff</span></code>, after
 <a class="reference internal" href="#pyopensn.solver.PowerIterationKEigenSolver.Execute" title="pyopensn.solver.PowerIterationKEigenSolver.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a> completes.</p></li>
