@@ -202,7 +202,7 @@ TEST(CMFDCoarseMesh, MixedMaterialLocalAggregationCrossesBlockBoundaries)
   const auto num_fine_cells = 4U * static_cast<unsigned int>(opensn::mpi_comm.size());
   auto grid = BuildLineMesh(static_cast<double>(num_fine_cells), num_fine_cells, 0.0);
   for (auto& cell : grid->GetLocalCells())
-    cell->block_id = static_cast<unsigned int>(cell->global_id % 2);
+    cell.block_id = static_cast<unsigned int>(cell.global_id % 2);
   for (const auto ghost_id : grid->GetGhostGlobalIDs())
   {
     auto& cell = grid->GetGlobalCell(ghost_id);
@@ -265,7 +265,7 @@ TEST(CMFDCoarseMesh, MixedMaterialGlobalAggregationCanMergeAcrossRanks)
   const auto num_fine_cells = 4U * static_cast<unsigned int>(opensn::mpi_comm.size());
   auto grid = BuildLineMesh(static_cast<double>(num_fine_cells), num_fine_cells, 0.0);
   for (auto& cell : grid->GetLocalCells())
-    cell->block_id = static_cast<unsigned int>(cell->global_id % 2);
+    cell.block_id = static_cast<unsigned int>(cell.global_id % 2);
   for (const auto ghost_id : grid->GetGhostGlobalIDs())
   {
     auto& cell = grid->GetGlobalCell(ghost_id);
