@@ -13,6 +13,7 @@
 #include <memory>
 #include <string>
 #include <tuple>
+#include <span>
 #include <vector>
 
 namespace opensn
@@ -152,7 +153,7 @@ private:
   void BuildFaceCurrentCache();
   void InitializeHomogenization();
   /// Homogenize with the weights of phi, or with volume weights if use_flux is false. Collective.
-  void BuildHomogenizedXS(const std::vector<double>& phi, bool use_flux);
+  void BuildHomogenizedXS(std::span<const double> phi, bool use_flux);
   const CoarseCellXS& LocalHomogenizedXS(uint64_t coarse_cell_global_id) const;
   /// Throw if a cross-section object of the last assembly has changed its group count.
   void CheckAssembledGroupCount(const MultiGroupXS& xs, unsigned int block_id) const;
@@ -182,8 +183,8 @@ private:
                                                           unsigned int coarse_group) const;
   unsigned int FineGroupBegin(unsigned int coarse_group) const;
   unsigned int FineGroupEnd(unsigned int coarse_group) const;
-  FluxUpdateDiagnostics AnalyzeFluxUpdate(const std::vector<double>& phi, double k_eff) const;
-  double ApplyFluxCorrectionWithDamping(const std::vector<double>& transport_phi_new,
+  FluxUpdateDiagnostics AnalyzeFluxUpdate(std::span<const double> phi, double k_eff) const;
+  double ApplyFluxCorrectionWithDamping(std::span<const double> transport_phi_new,
                                         const std::vector<double>& coarse_phi,
                                         double old_fission_production,
                                         double transport_k_eff,
