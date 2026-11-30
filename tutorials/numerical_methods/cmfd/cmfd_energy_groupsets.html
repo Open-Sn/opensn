@@ -29,7 +29,7 @@
     <script src="../../../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../../../genindex.html" />
     <link rel="search" title="Search" href="../../../search.html" />
-    <link rel="next" title="5.4.4. CMFD Current Closure and Relaxation" href="cmfd_closure_relaxation.html" />
+    <link rel="next" title="5.4.4. CMFD Transport Updates" href="cmfd_transport_update.html" />
     <link rel="prev" title="5.4.2. CMFD Coarse Mesh" href="cmfd_coarse_mesh.html" /> 
 </head>
 
@@ -69,10 +69,9 @@
 <li class="toctree-l4"><a class="reference internal" href="cmfd_basics.html">5.4.1. CMFD Basics</a></li>
 <li class="toctree-l4"><a class="reference internal" href="cmfd_coarse_mesh.html">5.4.2. CMFD Coarse Mesh</a></li>
 <li class="toctree-l4 current"><a class="current reference internal" href="#">5.4.3. CMFD Energy Groups and Groupsets</a></li>
-<li class="toctree-l4"><a class="reference internal" href="cmfd_closure_relaxation.html">5.4.4. CMFD Current Closure and Relaxation</a></li>
-<li class="toctree-l4"><a class="reference internal" href="cmfd_transport_update.html">5.4.5. CMFD Transport Updates</a></li>
-<li class="toctree-l4"><a class="reference internal" href="cmfd_convergence_diagnostics.html">5.4.6. CMFD Convergence and Diagnostics</a></li>
-<li class="toctree-l4"><a class="reference internal" href="c5g7_benchmark.html">5.4.7. C5G7 Benchmark with CMFD</a></li>
+<li class="toctree-l4"><a class="reference internal" href="cmfd_transport_update.html">5.4.4. CMFD Transport Updates</a></li>
+<li class="toctree-l4"><a class="reference internal" href="cmfd_convergence_diagnostics.html">5.4.5. CMFD Convergence and Diagnostics</a></li>
+<li class="toctree-l4"><a class="reference internal" href="c5g7_benchmark.html">5.4.6. C5G7 Benchmark with CMFD</a></li>
 </ul>
 </li>
 </ul>
@@ -115,7 +114,7 @@
              
   <section id="CMFD-Energy-Groups-and-Groupsets">
 <h1><span class="section-number">5.4.3. </span>CMFD Energy Groups and Groupsets<a class="headerlink" href="#CMFD-Energy-Groups-and-Groupsets" title="Link to this heading"></a></h1>
-<p>The CMFD coarse problem can use fewer energy groups than the transport problem. This tutorial studies <code class="docutils literal notranslate"><span class="pre">group_aggregation_size</span></code>, the number of transport groups in each CMFD coarse group, and shows how CMFD works with more than one groupset.</p>
+<p>The CMFD coarse problem can use fewer energy groups than the transport problem. This tutorial studies <code class="docutils literal notranslate"><span class="pre">coarse_groups</span></code>, the number of CMFD energy groups, and shows how CMFD works with more than one groupset.</p>
 <section id="The-C5G7-model">
 <h2><span class="section-number">5.4.3.1. </span>The C5G7 model<a class="headerlink" href="#The-C5G7-model" title="Link to this heading"></a></h2>
 <p>The C5G7 benchmark [Lewis et al., NEA/NSC/DOC(2003)16] is a quarter core of four 17 x 17 pin assemblies and a water reflector. The UO<span class="math notranslate nohighlight">\(_2\)</span> assemblies sit on the diagonal. The MOX assemblies have three enrichment zones (4.3%, 7.0% and 8.7%). Every assembly has 24 guide tubes and a central fission chamber. The pin pitch is 1.26 cm and the reflector is one assembly (21.42 cm) thick. The core center is in the lower-left corner, so the left and bottom boundaries are reflecting and the right
@@ -129,8 +128,8 @@ and top boundaries are vacuum. The benchmark provides seven-group cross sections
 </section>
 <section id="Model-and-measurement-code">
 <h2><span class="section-number">5.4.3.2. </span>Model and measurement code<a class="headerlink" href="#Model-and-measurement-code" title="Link to this heading"></a></h2>
-<p>The next two cells build the C5G7 problem and measure a solve. They are the same in every tutorial of this series. <code class="docutils literal notranslate"><span class="pre">solve()</span></code> builds a fresh problem for each case, so every solve starts from the same state. It returns the eigenvalue, the number of power iterations (outers), the number of transport sweeps, the number of CMFD coarse cells, the number of skipped CMFD corrections, whether the solve converged, the wall time, and the fission rate of every fuel pin normalized to the average fuel pin.
-The wall time covers building the problem, initializing the solver, and the solve. Building the problem is the same in every case.</p>
+<p>The next two cells build the C5G7 problem and measure a solve. They are the same in every tutorial of this series. <code class="docutils literal notranslate"><span class="pre">solve()</span></code> builds a fresh problem for each case, so every solve starts from the same state. Its <code class="docutils literal notranslate"><span class="pre">cmfd</span></code> argument holds the <code class="docutils literal notranslate"><span class="pre">CMFDAcceleration</span></code> options, and without it the power iteration is unaccelerated. Its <code class="docutils literal notranslate"><span class="pre">solver</span></code> argument holds further <code class="docutils literal notranslate"><span class="pre">PowerIterationKEigenSolver</span></code> options, such as <code class="docutils literal notranslate"><span class="pre">sweeps_per_update</span></code>. It returns the eigenvalue, the number of power iterations (outers),
+the number of transport sweeps, the number of CMFD coarse cells, the number of skipped CMFD corrections, whether the solve converged, the wall time, and the fission rate of every fuel pin normalized to the average fuel pin. The wall time covers building the problem, initializing the solver, and the solve. Building the problem is the same in every case.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
@@ -333,29 +332,31 @@ The wall time covers building the problem, initializing the solver, and the solv
     <span class="k">return</span> <span class="p">{</span><span class="n">pin</span><span class="p">:</span> <span class="n">rate</span> <span class="o">/</span> <span class="n">mean</span> <span class="k">for</span> <span class="n">pin</span><span class="p">,</span> <span class="n">rate</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">pins</span><span class="p">,</span> <span class="n">rates</span><span class="p">)}</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">solve</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">k_tol</span><span class="o">=</span><span class="mf">1.0e-7</span><span class="p">,</span> <span class="n">max_iters</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span> <span class="o">**</span><span class="n">problem_options</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">solve</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">solver</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">k_tol</span><span class="o">=</span><span class="mf">1.0e-7</span><span class="p">,</span> <span class="n">max_iters</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span> <span class="o">**</span><span class="n">problem_options</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Build a fresh problem, solve it with power iteration, and return the metrics.</span>
 
 <span class="sd">    cmfd holds the CMFDAcceleration options. Without it the power iteration is unaccelerated.</span>
+<span class="sd">    solver holds further PowerIterationKEigenSolver options, such as sweeps_per_update.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">comm</span><span class="o">.</span><span class="n">Barrier</span><span class="p">()</span>
     <span class="n">start</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">Wtime</span><span class="p">()</span>
     <span class="n">problem</span><span class="p">,</span> <span class="n">cross_sections</span> <span class="o">=</span> <span class="n">make_problem</span><span class="p">(</span><span class="o">**</span><span class="n">problem_options</span><span class="p">)</span>
     <span class="n">acceleration</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">solver_options</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;problem&quot;</span><span class="p">:</span> <span class="n">problem</span><span class="p">,</span> <span class="s2">&quot;k_tol&quot;</span><span class="p">:</span> <span class="n">k_tol</span><span class="p">,</span> <span class="s2">&quot;max_iters&quot;</span><span class="p">:</span> <span class="n">max_iters</span><span class="p">}</span>
+    <span class="n">solver_options</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">solver</span> <span class="ow">or</span> <span class="p">{})</span>
     <span class="k">if</span> <span class="n">cmfd</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">acceleration</span> <span class="o">=</span> <span class="n">CMFDAcceleration</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">,</span> <span class="o">**</span><span class="n">cmfd</span><span class="p">)</span>
         <span class="n">solver_options</span><span class="p">[</span><span class="s2">&quot;acceleration&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">acceleration</span>
-    <span class="n">solver</span> <span class="o">=</span> <span class="n">PowerIterationKEigenSolver</span><span class="p">(</span><span class="o">**</span><span class="n">solver_options</span><span class="p">)</span>
-    <span class="n">solver</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>
-    <span class="n">solver</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+    <span class="n">power_iteration</span> <span class="o">=</span> <span class="n">PowerIterationKEigenSolver</span><span class="p">(</span><span class="o">**</span><span class="n">solver_options</span><span class="p">)</span>
+    <span class="n">power_iteration</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>
+    <span class="n">power_iteration</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
     <span class="n">seconds</span> <span class="o">=</span> <span class="n">comm</span><span class="o">.</span><span class="n">allreduce</span><span class="p">(</span><span class="n">MPI</span><span class="o">.</span><span class="n">Wtime</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span><span class="p">,</span> <span class="n">op</span><span class="o">=</span><span class="n">MPI</span><span class="o">.</span><span class="n">MAX</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">&quot;label&quot;</span><span class="p">:</span> <span class="n">label</span><span class="p">,</span>
-        <span class="s2">&quot;k&quot;</span><span class="p">:</span> <span class="n">solver</span><span class="o">.</span><span class="n">GetEigenvalue</span><span class="p">(),</span>
-        <span class="s2">&quot;outers&quot;</span><span class="p">:</span> <span class="n">solver</span><span class="o">.</span><span class="n">GetNumPowerIterations</span><span class="p">(),</span>
-        <span class="s2">&quot;sweeps&quot;</span><span class="p">:</span> <span class="n">solver</span><span class="o">.</span><span class="n">GetNumSweeps</span><span class="p">(),</span>
-        <span class="s2">&quot;converged&quot;</span><span class="p">:</span> <span class="n">solver</span><span class="o">.</span><span class="n">IsConverged</span><span class="p">(),</span>
+        <span class="s2">&quot;k&quot;</span><span class="p">:</span> <span class="n">power_iteration</span><span class="o">.</span><span class="n">GetEigenvalue</span><span class="p">(),</span>
+        <span class="s2">&quot;outers&quot;</span><span class="p">:</span> <span class="n">power_iteration</span><span class="o">.</span><span class="n">GetNumPowerIterations</span><span class="p">(),</span>
+        <span class="s2">&quot;sweeps&quot;</span><span class="p">:</span> <span class="n">power_iteration</span><span class="o">.</span><span class="n">GetNumSweeps</span><span class="p">(),</span>
+        <span class="s2">&quot;converged&quot;</span><span class="p">:</span> <span class="n">power_iteration</span><span class="o">.</span><span class="n">IsConverged</span><span class="p">(),</span>
         <span class="s2">&quot;coarse_cells&quot;</span><span class="p">:</span> <span class="n">acceleration</span><span class="o">.</span><span class="n">GetNumCoarseCells</span><span class="p">()</span> <span class="k">if</span> <span class="n">acceleration</span> <span class="k">else</span> <span class="mi">0</span><span class="p">,</span>
         <span class="s2">&quot;skipped&quot;</span><span class="p">:</span> <span class="n">acceleration</span><span class="o">.</span><span class="n">GetNumSkippedCorrections</span><span class="p">()</span> <span class="k">if</span> <span class="n">acceleration</span> <span class="k">else</span> <span class="mi">0</span><span class="p">,</span>
         <span class="s2">&quot;seconds&quot;</span><span class="p">:</span> <span class="n">seconds</span><span class="p">,</span>
@@ -393,34 +394,37 @@ The wall time covers building the problem, initializing the solver, and the solv
 </section>
 <section id="Energy-collapse">
 <h2><span class="section-number">5.4.3.3. </span>Energy collapse<a class="headerlink" href="#Energy-collapse" title="Link to this heading"></a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">group_aggregation_size</span></code> is the number of transport groups per coarse group, not the number of coarse groups. With seven groups, sizes 1, 2, 4 and 7 give 7, 4, 2 and 1 coarse groups. For at most a target number of coarse groups, use</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">group_aggregation_size</span> <span class="o">=</span> <span class="p">(</span><span class="n">num_groups</span> <span class="o">+</span> <span class="n">target_coarse_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">//</span> <span class="n">target_coarse_groups</span>
-<span class="n">num_coarse_groups</span> <span class="o">=</span> <span class="p">(</span><span class="n">num_groups</span> <span class="o">+</span> <span class="n">group_aggregation_size</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">//</span> <span class="n">group_aggregation_size</span>
-</pre></div>
-</div>
-<p>The target is an upper bound, not an exact count. Seven groups with a target of five give <code class="docutils literal notranslate"><span class="pre">group_aggregation_size=2</span></code> and therefore four coarse groups. A target of two gives size 4 and two coarse groups.</p>
-<p>CMFD collapses the cross sections with the transport flux of the current iterate, so the collapsed coarse problem reproduces the transport reaction rates at convergence. The reference eigenvalue is 1.188819461.</p>
+<p><code class="docutils literal notranslate"><span class="pre">coarse_groups</span></code> sets the number of CMFD energy groups. The <code class="docutils literal notranslate"><span class="pre">G</span></code> transport groups are split into consecutive coarse groups of <code class="docutils literal notranslate"><span class="pre">ceil(G</span> <span class="pre">/</span> <span class="pre">coarse_groups)</span></code> groups each, which can give fewer coarse groups than requested. With seven groups, <code class="docutils literal notranslate"><span class="pre">coarse_groups=4</span></code> gives four coarse groups of 2, 2, 2 and 1 groups, and <code class="docutils literal notranslate"><span class="pre">coarse_groups=2</span></code> gives the fast groups 0 to 3 and the thermal groups 4 to 6. The default, <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code>, keeps every group when <code class="docutils literal notranslate"><span class="pre">G</span> <span class="pre">&lt;=</span> <span class="pre">16</span></code> and targets 16 coarse groups otherwise, so here
+it keeps all seven.</p>
+<p>CMFD collapses the cross sections with the transport flux of the current iterate, so the collapsed coarse problem reproduces the transport reaction rates at convergence. Every case uses the pin-lattice coarse mesh of the <a class="reference internal" href="cmfd_basics.html"><span class="doc">basics tutorial</span></a>. The reference eigenvalue is 1.188819461.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
 <div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">K_REFERENCE</span> <span class="o">=</span> <span class="mf">1.188819461</span>
-<span class="n">BASE</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;aggregation_size&quot;</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span> <span class="s2">&quot;allow_mixed_material_aggregation&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">&quot;update_wgs_max_its&quot;</span><span class="p">:</span> <span class="mi">4</span><span class="p">}</span>
+<span class="n">PIN_LATTICE</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;reactor_lattice&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;origin&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span>
+    <span class="s2">&quot;pitch&quot;</span><span class="p">:</span> <span class="p">[</span><span class="n">PITCH</span><span class="p">,</span> <span class="n">PITCH</span><span class="p">],</span>
+    <span class="s2">&quot;shape&quot;</span><span class="p">:</span> <span class="p">[</span><span class="n">DOMAIN_PINS</span><span class="p">,</span> <span class="n">DOMAIN_PINS</span><span class="p">],</span>
+<span class="p">}</span>
 
-<span class="n">results</span> <span class="o">=</span> <span class="p">[]</span>
-<span class="k">for</span> <span class="n">size</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">7</span><span class="p">):</span>
-    <span class="n">coarse_groups</span> <span class="o">=</span> <span class="o">-</span><span class="p">(</span><span class="o">-</span><span class="mi">7</span> <span class="o">//</span> <span class="n">size</span><span class="p">)</span>
+<span class="n">results</span> <span class="o">=</span> <span class="p">[</span><span class="n">solve</span><span class="p">(</span><span class="s2">&quot;7 coarse groups (auto)&quot;</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;coarse_mesh&quot;</span><span class="p">:</span> <span class="n">PIN_LATTICE</span><span class="p">})]</span>
+<span class="k">for</span> <span class="n">coarse_groups</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
     <span class="n">label</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">coarse_groups</span><span class="si">}</span><span class="s2"> coarse group&quot;</span> <span class="o">+</span> <span class="p">(</span><span class="s2">&quot;s&quot;</span> <span class="k">if</span> <span class="n">coarse_groups</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">&quot;&quot;</span><span class="p">)</span>
-    <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">solve</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">BASE</span><span class="p">,</span> <span class="s2">&quot;group_aggregation_size&quot;</span><span class="p">:</span> <span class="n">size</span><span class="p">}))</span>
+    <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+        <span class="n">solve</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;coarse_mesh&quot;</span><span class="p">:</span> <span class="n">PIN_LATTICE</span><span class="p">,</span> <span class="s2">&quot;coarse_groups&quot;</span><span class="p">:</span> <span class="n">coarse_groups</span><span class="p">})</span>
+    <span class="p">)</span>
 <span class="n">report</span><span class="p">(</span><span class="n">results</span><span class="p">,</span> <span class="n">K_REFERENCE</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
-<p>Collapsing the energy groups shrinks the coarse problem and its factorization. Two coarse groups, one fast and one thermal, keep most of the acceleration, so they are the fastest here. A single coarse group loses the coupling between the fast and thermal spectra, and the C5G7 thermal groups have upscattering, so it needs more power iterations.</p>
+<p>All seven coarse groups give the fewest power iterations, 34. Four and two coarse groups need 35 and 39, so two coarse groups, one fast and one thermal, keep almost all of the acceleration. A single coarse group loses the coupling between the fast and thermal spectra, and the C5G7 thermal groups have upscattering, so it needs 79 power iterations.</p>
+<p>Collapsing the energy groups shrinks the coarse problem. The coarse operator couples all coarse groups of a coarse cell, so its factorization grows faster than the number of coarse groups. On this small mesh the coarse solve then dominates: seven coarse groups take five to seven times the wall time of two. Keep the default unless the coarse solve dominates the run time, as it does here.</p>
 </section>
 <section id="More-than-one-groupset">
 <h2><span class="section-number">5.4.3.4. </span>More than one groupset<a class="headerlink" href="#More-than-one-groupset" title="Link to this heading"></a></h2>
-<p>CMFD is one accelerator for the whole problem, not one per groupset. Each transport update is one pass over the groupsets, with <code class="docutils literal notranslate"><span class="pre">update_wgs_max_its</span></code> iterations in each, and the coarse problem couples all groups at once. Here the fast groups 0 to 3 and the thermal groups 4 to 6 are separate groupsets. Unaccelerated power iteration treats the upscattering from the thermal to the fast groups by iterating over the groupsets, while CMFD corrects all groups together.</p>
+<p>CMFD is one accelerator for the whole problem, not one per groupset. Each transport update is one pass over the groupsets, with <code class="docutils literal notranslate"><span class="pre">sweeps_per_update</span></code> iterations in each, and the coarse problem couples all groups at once. Here the fast groups 0 to 3 and the thermal groups 4 to 6 are separate groupsets. Unaccelerated power iteration treats the upscattering from the thermal to the fast groups by iterating over the groupsets, while CMFD corrects all groups together.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
@@ -435,7 +439,7 @@ The wall time covers building the problem, initializing the solver, and the solv
     <span class="p">),</span>
     <span class="n">solve</span><span class="p">(</span>
         <span class="s2">&quot;CMFD two groupsets&quot;</span><span class="p">,</span>
-        <span class="n">cmfd</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">BASE</span><span class="p">,</span> <span class="s2">&quot;group_aggregation_size&quot;</span><span class="p">:</span> <span class="mi">4</span><span class="p">},</span>
+        <span class="n">cmfd</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;coarse_mesh&quot;</span><span class="p">:</span> <span class="n">PIN_LATTICE</span><span class="p">,</span> <span class="s2">&quot;coarse_groups&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">},</span>
         <span class="n">group_ranges</span><span class="o">=</span><span class="n">split</span><span class="p">,</span>
     <span class="p">),</span>
 <span class="p">]</span>
@@ -443,7 +447,7 @@ The wall time covers building the problem, initializing the solver, and the solv
 </pre></div>
 </div>
 </div>
-<p>With two groupsets, every transport update sweeps both groupsets, so a CMFD power iteration costs twice the sweeps of the one-groupset case. CMFD still needs far fewer sweeps than unaccelerated power iteration.</p>
+<p>With two groupsets, every transport update sweeps both groupsets, so a CMFD power iteration costs two sweeps. CMFD needs the same 39 power iterations as with one groupset, and a tenth of the sweeps of unaccelerated power iteration.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
@@ -453,7 +457,8 @@ The wall time covers building the problem, initializing the solver, and the solv
     <span class="k">assert</span> <span class="n">result</span><span class="p">[</span><span class="s2">&quot;converged&quot;</span><span class="p">]</span>
     <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="s2">&quot;k&quot;</span><span class="p">]</span> <span class="o">-</span> <span class="n">K_REFERENCE</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1.0e-6</span>
 <span class="k">assert</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;1 coarse group&quot;</span><span class="p">][</span><span class="s2">&quot;outers&quot;</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;2 coarse groups&quot;</span><span class="p">][</span><span class="s2">&quot;outers&quot;</span><span class="p">]</span>
-<span class="k">assert</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;CMFD two groupsets&quot;</span><span class="p">][</span><span class="s2">&quot;sweeps&quot;</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;PI two groupsets&quot;</span><span class="p">][</span><span class="s2">&quot;sweeps&quot;</span><span class="p">]</span> <span class="o">/</span> <span class="mi">2</span>
+<span class="k">assert</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;CMFD two groupsets&quot;</span><span class="p">][</span><span class="s2">&quot;sweeps&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;CMFD two groupsets&quot;</span><span class="p">][</span><span class="s2">&quot;outers&quot;</span><span class="p">]</span>
+<span class="k">assert</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;CMFD two groupsets&quot;</span><span class="p">][</span><span class="s2">&quot;sweeps&quot;</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;PI two groupsets&quot;</span><span class="p">][</span><span class="s2">&quot;sweeps&quot;</span><span class="p">]</span> <span class="o">/</span> <span class="mi">5</span>
 </pre></div>
 </div>
 </div>
@@ -482,7 +487,7 @@ The wall time covers building the problem, initializing the solver, and the solv
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
         <a href="cmfd_coarse_mesh.html" class="btn btn-neutral float-left" title="5.4.2. CMFD Coarse Mesh" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="cmfd_closure_relaxation.html" class="btn btn-neutral float-right" title="5.4.4. CMFD Current Closure and Relaxation" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="cmfd_transport_update.html" class="btn btn-neutral float-right" title="5.4.4. CMFD Transport Updates" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

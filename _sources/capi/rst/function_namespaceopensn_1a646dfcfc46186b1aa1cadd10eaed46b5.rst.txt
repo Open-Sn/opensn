@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a646dfcfc46186b1aa1cadd10eaed46b5:
+
+Function opensn::CMFDComputeFineCellRatios
+==========================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::CMFDComputeFineCellRatios(const DiscreteOrdinatesProblem&, unsigned int, unsigned int, const CMFDCoarseMesh&, const std::vector<double>&, const std::vector<double>&)
+   :project: opensn

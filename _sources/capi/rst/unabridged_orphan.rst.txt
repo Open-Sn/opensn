@@ -210,7 +210,17 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   structopensn_1_1_c_m_f_d_acceleration_1_1_coarse_mesh_spec.rst
+
+.. toctree::
+   :maxdepth: 1
+
    structopensn_1_1_c_m_f_d_acceleration_1_1_flux_update_diagnostics.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   structopensn_1_1_c_m_f_d_acceleration_1_1_operator_sign_counts.rst
 
 .. toctree::
    :maxdepth: 1
@@ -231,6 +241,11 @@ Classes and Structs
    :maxdepth: 1
 
    structopensn_1_1_c_m_f_d_local_fine_cell_membership.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   structopensn_1_1_c_m_f_d_overlay_diagnostics.rst
 
 .. toctree::
    :maxdepth: 1

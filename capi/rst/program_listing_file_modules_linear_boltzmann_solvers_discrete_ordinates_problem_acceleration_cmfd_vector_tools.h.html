@@ -119,33 +119,70 @@
 <span class="w">                                           </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">phi</span><span class="p">);</span>
 
 <span class="cm">/**</span>
+<span class="cm"> * Return whether the prolongation ratio `coarse_phi_new / coarse_phi_old` of one coarse value is</span>
+<span class="cm"> * not admissible: the old value is not zero, and it is negative, or the ratio is negative</span>
+<span class="cm"> * or not finite. A negative old value is not rescaled, because a positive ratio of two negative</span>
+<span class="cm"> * values can be large and would amplify the negative fine flux. See CMFDCountSignChangingRatios.</span>
+<span class="cm"> */</span>
+<span class="kt">bool</span><span class="w"> </span><span class="nf">CMFDRatioChangesSign</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">coarse_phi_old</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">coarse_phi_new</span><span class="p">);</span>
+
+<span class="cm">/**</span>
 <span class="cm"> * Count the coarse values whose prolongation ratio would not preserve the sign of the fine flux.</span>
 <span class="cm"> *</span>
-<span class="cm"> * CMFDProlongateScalarFluxRatio scales the fine flux of each coarse cell and coarse group by</span>
-<span class="cm"> * `coarse_phi_new / coarse_phi_old`, or by one where the old value is negligible. A negative or</span>
-<span class="cm"> * non-finite ratio would change the sign of, or destroy, the fine flux it scales. A zero ratio</span>
-<span class="cm"> * sets the fine flux to zero, which is the coarse solution of a source-free region that no face</span>
-<span class="cm"> * couples to the rest of the problem.</span>
+<span class="cm"> * CMFDApplyFineCellRatios scales the fine flux of each coarse cell and coarse group by</span>
+<span class="cm"> * `coarse_phi_new / coarse_phi_old`, or by one where the old value is zero. A negative or</span>
+<span class="cm"> * non-finite ratio would change the sign of, or destroy, the fine flux it scales, and a negative</span>
+<span class="cm"> * old value is not rescaled at all (see CMFDRatioChangesSign). A zero ratio sets the fine flux to</span>
+<span class="cm"> * zero, which is the coarse solution of a source-free region that no face couples to the rest of</span>
+<span class="cm"> * the problem.</span>
 <span class="cm"> *</span>
 <span class="cm"> * \param coarse_phi_old Coarse scalar flux before the correction.</span>
 <span class="cm"> * \param coarse_phi_new Corrected coarse scalar flux.</span>
-<span class="cm"> * \return The number of local coarse values with a negative or non-finite ratio.</span>
+<span class="cm"> * \return The number of local coarse values with an inadmissible ratio.</span>
 <span class="cm"> * \throw std::invalid_argument If the two vectors differ in size.</span>
 <span class="cm"> */</span>
 <span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">CMFDCountSignChangingRatios</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">coarse_phi_old</span><span class="p">,</span>
 <span class="w">                                        </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">coarse_phi_new</span><span class="p">);</span>
 
 <span class="cm">/**</span>
-<span class="cm"> * Scale fine scalar-flux moments by coarse-cell, coarse-group ratios.</span>
+<span class="cm"> * Compute the CMFD correction ratio coarse_phi_new / coarse_phi_old of every local fine cell.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The groups are split into num_coarse_groups = ceil(num_groups / group_aggregation_size)</span>
+<span class="cm"> * consecutive coarse groups. `coarse_phi_old` and `coarse_phi_new` hold the values of the local</span>
+<span class="cm"> * coarse cells, indexed by `coarse cell local id * num_coarse_groups + coarse group`. The ratio of</span>
+<span class="cm"> * a fine cell is that of its coarse cell and coarse group, or one where the old coarse value is</span>
+<span class="cm"> * zero. Coarse cells owned by other ranks send their ratios, so the operation is collective.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \return Ratios indexed by `fine cell local id * num_coarse_groups + coarse group`.</span>
+<span class="cm"> * \throw std::invalid_argument If group_aggregation_size is zero or a coarse vector has the wrong</span>
+<span class="cm"> *        size.</span>
 <span class="cm"> */</span>
-<span class="kt">void</span><span class="w"> </span><span class="nf">CMFDProlongateScalarFluxRatio</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">do_problem</span><span class="p">,</span>
-<span class="w">                                   </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">first_group</span><span class="p">,</span>
-<span class="w">                                   </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_groups</span><span class="p">,</span>
-<span class="w">                                   </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">group_aggregation_size</span><span class="p">,</span>
-<span class="w">                                   </span><span class="k">const</span><span class="w"> </span><span class="n">CMFDCoarseMesh</span><span class="o">&amp;</span><span class="w"> </span><span class="n">coarse_mesh</span><span class="p">,</span>
-<span class="w">                                   </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">coarse_phi_old</span><span class="p">,</span>
-<span class="w">                                   </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">coarse_phi_new</span><span class="p">,</span>
-<span class="w">                                   </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">phi</span><span class="p">);</span>
+<span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">CMFDComputeFineCellRatios</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">do_problem</span><span class="p">,</span>
+<span class="w">                                              </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_groups</span><span class="p">,</span>
+<span class="w">                                              </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">group_aggregation_size</span><span class="p">,</span>
+<span class="w">                                              </span><span class="k">const</span><span class="w"> </span><span class="n">CMFDCoarseMesh</span><span class="o">&amp;</span><span class="w"> </span><span class="n">coarse_mesh</span><span class="p">,</span>
+<span class="w">                                              </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">coarse_phi_old</span><span class="p">,</span>
+<span class="w">                                              </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">coarse_phi_new</span><span class="p">);</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Scale the fine flux moments by the fine-cell ratios of CMFDComputeFineCellRatios.</span>
+<span class="cm"> *</span>
+<span class="cm"> * `phi` is a full local flux-moment vector of the problem and is modified in place for the groups</span>
+<span class="cm"> * first_group to first_group + num_groups - 1. `fine_cell_ratios` has one entry per local cell and</span>
+<span class="cm"> * coarse group, with the same group_aggregation_size as the call that computed it. Only the</span>
+<span class="cm"> * scalar moment is scaled unless `all_moments` is true. Scaling every moment by the same ratio</span>
+<span class="cm"> * scales the angular flux of the cell, so the moments keep their ratios to one another. The</span>
+<span class="cm"> * operation is local to the rank.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \throw std::invalid_argument If group_aggregation_size is zero or a vector has the wrong size.</span>
+<span class="cm"> */</span>
+<span class="kt">void</span><span class="w"> </span><span class="nf">CMFDApplyFineCellRatios</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">do_problem</span><span class="p">,</span>
+<span class="w">                             </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">first_group</span><span class="p">,</span>
+<span class="w">                             </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_groups</span><span class="p">,</span>
+<span class="w">                             </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">group_aggregation_size</span><span class="p">,</span>
+<span class="w">                             </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">fine_cell_ratios</span><span class="p">,</span>
+<span class="w">                             </span><span class="kt">bool</span><span class="w"> </span><span class="n">all_moments</span><span class="p">,</span>
+<span class="w">                             </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">phi</span><span class="p">);</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>
 </pre></div>

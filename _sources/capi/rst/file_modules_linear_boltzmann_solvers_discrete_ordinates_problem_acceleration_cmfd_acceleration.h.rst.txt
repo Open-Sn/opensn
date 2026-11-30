@@ -76,7 +76,11 @@ Classes
 
 - :ref:`exhale_struct_structopensn_1_1_c_m_f_d_acceleration_1_1_coarse_mesh_diagnostics`
 
+- :ref:`exhale_struct_structopensn_1_1_c_m_f_d_acceleration_1_1_coarse_mesh_spec`
+
 - :ref:`exhale_struct_structopensn_1_1_c_m_f_d_acceleration_1_1_flux_update_diagnostics`
+
+- :ref:`exhale_struct_structopensn_1_1_c_m_f_d_acceleration_1_1_operator_sign_counts`
 
 - :ref:`exhale_class_classopensn_1_1_c_m_f_d_acceleration`
 

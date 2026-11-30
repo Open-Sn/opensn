@@ -64,13 +64,19 @@
 <li class="toctree-l2"><a class="reference internal" href="iterative_methods.html">8. Iterative Methods</a></li>
 <li class="toctree-l2 current"><a class="current reference internal" href="#">9. CMFD Acceleration</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#basic-usage">9.1. Basic Usage</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#common-user-options">9.2. Common User Options</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#developer-and-debug-options">9.3. Developer And Debug Options</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#multi-groupset-behavior">9.4. Multi-Groupset Behavior</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#diagnostics">9.5. Diagnostics</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#correction-safeties-and-warnings">9.6. Correction Safeties And Warnings</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#supported-scope">9.7. Supported Scope</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#limitations">9.8. Limitations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#choosing-the-coarse-mesh">9.2. Choosing The Coarse Mesh</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#spatial-homogenization">9.2.1. Spatial homogenization</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#coarse-energy-groups">9.3. Coarse Energy Groups</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#convergence">9.4. Convergence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#optically-thick-coarse-cells">9.5. Optically Thick Coarse Cells</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#coarse-linear-solver">9.6. Coarse Linear Solver</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#multi-groupset-behavior">9.7. Multi-Groupset Behavior</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#diagnostics">9.8. Diagnostics</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#skipped-corrections">9.9. Skipped Corrections</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#migrating-from-earlier-parameters">9.10. Migrating From Earlier Parameters</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#supported-scope-and-limitations">9.11. Supported Scope And Limitations</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="boundary_conditions_sources.html">10. Boundary Conditions and Sources</a></li>
@@ -134,115 +140,124 @@
              
   <section id="cmfd-acceleration">
 <h1><span class="section-number">9. </span>CMFD Acceleration<a class="headerlink" href="#cmfd-acceleration" title="Link to this heading"></a></h1>
-<p>Coarse-mesh finite difference (CMFD) acceleration can be used with
+<p>Coarse-mesh finite difference (CMFD) acceleration speeds up
 <a class="reference internal" href="../pyapi/generated/pyopensn.solver.PowerIterationKEigenSolver.html#pyopensn.solver.PowerIterationKEigenSolver" title="pyopensn.solver.PowerIterationKEigenSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.PowerIterationKEigenSolver</span></code></a> through
 <a class="reference internal" href="../pyapi/generated/pyopensn.solver.CMFDAcceleration.html#pyopensn.solver.CMFDAcceleration" title="pyopensn.solver.CMFDAcceleration"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.CMFDAcceleration</span></code></a>.</p>
-<p>CMFD is a low-order scalar-flux acceleration method. The transport solve still
-handles angular fluxes, sweeps, material cross sections, and higher-order
-scattering moments. After each power-iteration transport update, CMFD restricts
-the scalar flux and face currents to a coarse system, solves a low-order
-k-eigenvalue balance equation, and prolongs a bounded scalar-flux correction
-back to the transport solution.</p>
-<p>With CMFD, each power iteration performs a configured number of high-order WGS
-transport update iterations, then applies a bounded low-order scalar-flux
-correction. The defaults use one WGS update iteration, the partial-current
-closure, fixed correction relaxation, and a transport-current balance check
-before outer power iteration is allowed to converge, against a fixed
-tolerance (<code class="docutils literal notranslate"><span class="pre">balance_residual_tolerance</span></code>). See the description of
-<code class="docutils literal notranslate"><span class="pre">balance_residual_tolerance</span></code> below.</p>
-<p>The <a class="reference internal" href="../tutorials/numerical_methods/cmfd/index.html"><span class="doc">CMFD tutorials</span></a> show the effect of each
-option on the C5G7 benchmark core.</p>
-<p>CMFD owns the WGS update controls through <code class="docutils literal notranslate"><span class="pre">update_wgs_max_its</span></code> and
-<code class="docutils literal notranslate"><span class="pre">update_wgs_abs_tol</span></code>. The default is a one-iteration transport update before
-each CMFD correction. To make each transport update more tightly converged
-before CMFD is applied, increase <code class="docutils literal notranslate"><span class="pre">update_wgs_max_its</span></code> and tighten
-<code class="docutils literal notranslate"><span class="pre">update_wgs_abs_tol</span></code>.</p>
+<p>Each power iteration runs a transport update, one sweep of every groupset by default. CMFD then
+restricts the transport scalar flux and the face partial currents to a coarse mesh and coarse
+energy groups. It solves the coarse k-eigenvalue problem and scales the transport scalar flux of
+each coarse cell and coarse group by the ratio of the coarse solution to the restricted flux.
+The transport sweep still handles the angular flux, the higher scattering moments and the
+material cross sections. CMFD changes only the iterative path. A converged CMFD solution is the
+converged transport solution.</p>
+<p>The method is fixed. Users choose only the coarse mesh and the number of coarse energy groups:</p>
+<ul class="simple">
+<li><p>The coarse operator uses the partial-current (pCMFD) closure, which reproduces both transport
+partial currents on the coarse faces between free coarse values. Values held because their flux
+is too small, and faces whose closure coefficients are not finite, are treated differently (see
+<a class="reference internal" href="#skipped-corrections">Skipped Corrections</a>). In OpenSn’s tests it stayed stable unrelaxed on
+optically thin and thick coarse cells, where the net-current closure oscillated or diverged.
+This is an observed result, not a guarantee: one sweep per update can still oscillate, as the
+2D BEAVRS quarter core below shows.</p></li>
+<li><p>Corrections are unrelaxed. A coarse value whose restricted transport flux is negative, or
+whose correction ratio is negative or not finite, keeps the shape of the transport flux,
+scaled by the overall amplitude of the coarse solution, and the rest of the correction is
+applied. A correction whose coarse linear solve fails, or whose coarse eigensolve does not
+converge, is skipped, and that power iteration keeps the transport update.</p></li>
+<li><p>The coarse eigenproblem is solved by a power iteration that starts unshifted, which finds the
+fundamental mode when the start has a component along it, and takes a Wielandt shift once its
+eigenvalue estimate settles. That test estimates that the shift lies above the fundamental
+eigenvalue but does not prove it (see the theory manual). The tolerance of the coarse solve is
+a fraction of the change the transport update made, so the coarse solve error does not limit
+the outer iteration.</p></li>
+<li><p>The coarse linear solver is chosen from the size of the coarse system (see below).</p></li>
+</ul>
+<p>The <a class="reference internal" href="../tutorials/numerical_methods/cmfd/index.html"><span class="doc">CMFD tutorials</span></a> show these behaviors on the
+C5G7 benchmark core.</p>
 <section id="basic-usage">
 <h2><span class="section-number">9.1. </span>Basic Usage<a class="headerlink" href="#basic-usage" title="Link to this heading"></a></h2>
-<p>Construct the transport problem as usual, then pass a CMFD acceleration object
-to the power-iteration solver:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.solver</span><span class="w"> </span><span class="kn">import</span> <span class="n">CMFDAcceleration</span><span class="p">,</span> <span class="n">PowerIterationKEigenSolver</span>
 
 <span class="n">cmfd</span> <span class="o">=</span> <span class="n">CMFDAcceleration</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">)</span>
-
-<span class="n">solver</span> <span class="o">=</span> <span class="n">PowerIterationKEigenSolver</span><span class="p">(</span>
-    <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
-    <span class="n">acceleration</span><span class="o">=</span><span class="n">cmfd</span><span class="p">,</span>
-    <span class="n">max_iters</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span>
-    <span class="n">k_tol</span><span class="o">=</span><span class="mf">1.0e-6</span><span class="p">,</span>
-<span class="p">)</span>
+<span class="n">solver</span> <span class="o">=</span> <span class="n">PowerIterationKEigenSolver</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span> <span class="n">acceleration</span><span class="o">=</span><span class="n">cmfd</span><span class="p">,</span>
+                                    <span class="n">k_tol</span><span class="o">=</span><span class="mf">1.0e-8</span><span class="p">,</span> <span class="n">fission_source_tol</span><span class="o">=</span><span class="mf">1.0e-6</span><span class="p">)</span>
 <span class="n">solver</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>
 <span class="n">solver</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 </pre></div>
 </div>
-<p>For large multigroup lattice problems, start by tuning only the spatial and
-energy aggregation:</p>
+<p>The defaults aggregate about 32 fine cells per coarse cell within each MPI rank and keep up to 16
+coarse energy groups. For lattice problems, a pin-resolved coarse mesh converges faster and
+does not depend on the partitioning:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">cmfd</span> <span class="o">=</span> <span class="n">CMFDAcceleration</span><span class="p">(</span>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
-    <span class="n">current_closure</span><span class="o">=</span><span class="s2">&quot;partial&quot;</span><span class="p">,</span>
-    <span class="n">aggregation_size</span><span class="o">=</span><span class="mi">32</span><span class="p">,</span>
-    <span class="n">group_aggregation_size</span><span class="o">=</span><span class="p">(</span><span class="n">num_groups</span> <span class="o">+</span> <span class="mi">3</span><span class="p">)</span> <span class="o">//</span> <span class="mi">4</span><span class="p">,</span>  <span class="c1"># about 4 CMFD energy groups</span>
-    <span class="n">relaxation</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
-    <span class="n">update_wgs_max_its</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-    <span class="n">update_wgs_abs_tol</span><span class="o">=</span><span class="mf">1.0e-12</span><span class="p">,</span>
-    <span class="c1"># balance_residual_tolerance left at its default (1.0e-6); pass it explicitly only</span>
-    <span class="c1"># when a different fixed target is actually needed (e.g. a benchmark comparison).</span>
-<span class="p">)</span>
-
-<span class="n">solver</span> <span class="o">=</span> <span class="n">PowerIterationKEigenSolver</span><span class="p">(</span>
-    <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
-    <span class="n">acceleration</span><span class="o">=</span><span class="n">cmfd</span><span class="p">,</span>
-    <span class="n">k_tol</span><span class="o">=</span><span class="mf">1.0e-6</span><span class="p">,</span>
-    <span class="n">max_iters</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span>
+    <span class="n">coarse_mesh</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;reactor_lattice&quot;</span><span class="p">,</span> <span class="s2">&quot;origin&quot;</span><span class="p">:</span> <span class="p">[</span><span class="o">-</span><span class="mf">10.71</span><span class="p">,</span> <span class="o">-</span><span class="mf">10.71</span><span class="p">],</span>
+                 <span class="s2">&quot;pitch&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mf">1.26</span><span class="p">,</span> <span class="mf">1.26</span><span class="p">],</span> <span class="s2">&quot;shape&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mi">17</span><span class="p">,</span> <span class="mi">17</span><span class="p">],</span>
+                 <span class="s2">&quot;axial_edges&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">,</span> <span class="mf">6.0</span><span class="p">]},</span>
+    <span class="n">coarse_groups</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>
-<p>The expression <code class="docutils literal notranslate"><span class="pre">(num_groups</span> <span class="pre">+</span> <span class="pre">N</span> <span class="pre">-</span> <span class="pre">1)</span> <span class="pre">//</span> <span class="pre">N</span></code> chooses a
-<code class="docutils literal notranslate"><span class="pre">group_aggregation_size</span></code> that gives approximately <code class="docutils literal notranslate"><span class="pre">N</span></code> total CMFD energy
-groups. For example, with 361 transport groups, <code class="docutils literal notranslate"><span class="pre">(361</span> <span class="pre">+</span> <span class="pre">3)</span> <span class="pre">//</span> <span class="pre">4</span></code> gives a
-group aggregation size of 91 and therefore 4 CMFD energy groups.</p>
+<p>Groupsets for CMFD use one sweep per transport update. Set
+<code class="docutils literal notranslate"><span class="pre">inner_linear_method=&quot;classic_richardson&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">l_max_its=1</span></code> and a small <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code> on each
+groupset, or leave the groupset settings as they are: CMFD sets every groupset to
+<code class="docutils literal notranslate"><span class="pre">sweeps_per_update</span></code> iterations while the solver runs and restores the settings afterwards.</p>
 </section>
-<section id="common-user-options">
-<h2><span class="section-number">9.2. </span>Common User Options<a class="headerlink" href="#common-user-options" title="Link to this heading"></a></h2>
-<p>These are the options most users should tune.</p>
-<dl>
-<dt><code class="docutils literal notranslate"><span class="pre">coarse_mesh</span></code></dt><dd><p>Coarse-mesh construction method. The default is <code class="docutils literal notranslate"><span class="pre">&quot;local_aggregation&quot;</span></code>.
-<code class="docutils literal notranslate"><span class="pre">&quot;local_aggregation&quot;</span></code> builds connected aggregates locally on each MPI rank.
-<code class="docutils literal notranslate"><span class="pre">&quot;global_aggregation&quot;</span></code> builds connected aggregates that may span MPI ranks
-and can reduce the coarse problem size on larger distributed meshes. Both
-preserve material-block boundaries by default. <code class="docutils literal notranslate"><span class="pre">&quot;identity&quot;</span></code> creates one
-CMFD cell per transport cell and is mainly useful for debugging and method
-comparisons.</p>
-<p>Both aggregation modes are logical CMFD coarse-space constructions. They do
-not repartition the transport mesh, create a new mesh, or change
-the ownership of high-order transport cells. Transport sweeps, material
-lookup, and angular-flux communication continue to use the original fine-mesh
-partitioning.</p>
-<p>With <code class="docutils literal notranslate"><span class="pre">&quot;global_aggregation&quot;</span></code>, every CMFD coarse cell has a single owning MPI
-rank even when its member fine cells span multiple ranks. Ownership is chosen
-from the rank containing the largest number of member fine cells, with ties
-resolved by the lower rank. Only the owner stores the full coarse cell and
-owns the corresponding PETSc rows. Ranks that own member fine cells store
-local fine-cell membership records so scalar fluxes, currents, and CMFD
-corrections can be restricted to and prolonged from the coarse-cell owner.</p>
-<p><code class="docutils literal notranslate"><span class="pre">&quot;global_aggregation&quot;</span></code> currently has these restrictions:</p>
-<ul class="simple">
-<li><p>a coarse cell contains only connected fine cells and, by default, stays
-within one mesh block;</p></li>
-<li><p>connectivity is based on face-neighbor adjacency;</p></li>
-<li><p>disconnected regions with the same block id become separate coarse cells;</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">aggregation_size</span></code> is a target, not a maximum: an undersized aggregate is
-merged with one same-block neighbor, so a merged aggregate holds fewer than
-twice <code class="docutils literal notranslate"><span class="pre">aggregation_size</span></code> fine cells, and boundary and disconnected
-aggregates may contain fewer;</p></li>
-<li><p>setting <code class="docutils literal notranslate"><span class="pre">allow_mixed_material_aggregation=True</span></code> permits cross-block
-aggregation; such coarse cells are homogenized as described below.</p></li>
-</ul>
-<p>The global mode gathers enough distributed cell and face metadata to build
-the logical coarse graph consistently on all ranks. This is usually worthwhile
-when rank-local aggregation creates too many small coarse cells, but it can
-increase setup memory and communication compared with <code class="docutils literal notranslate"><span class="pre">&quot;local_aggregation&quot;</span></code>.</p>
-<p class="rubric">Spatial homogenization</p>
+<section id="choosing-the-coarse-mesh">
+<h2><span class="section-number">9.2. </span>Choosing The Coarse Mesh<a class="headerlink" href="#choosing-the-coarse-mesh" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">coarse_mesh</span></code> takes a string, which selects a type with its defaults, or a dict with a
+<code class="docutils literal notranslate"><span class="pre">&quot;type&quot;</span></code> key and that type’s parameters. Only <code class="docutils literal notranslate"><span class="pre">&quot;local_aggregation&quot;</span></code>,
+<code class="docutils literal notranslate"><span class="pre">&quot;global_aggregation&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;identity&quot;</span></code> have defaults and work as strings. The three overlays,
+<code class="docutils literal notranslate"><span class="pre">reactor_lattice</span></code>, <code class="docutils literal notranslate"><span class="pre">cartesian</span></code> and <code class="docutils literal notranslate"><span class="pre">logical_volumes</span></code>, need a dict with their geometry.
+Unknown types and keys are errors.</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">&quot;local_aggregation&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">{&quot;type&quot;:</span> <span class="pre">&quot;local_aggregation&quot;,</span> <span class="pre">&quot;size&quot;:</span> <span class="pre">32}</span></code></dt><dd><p>Connected aggregates of about <code class="docutils literal notranslate"><span class="pre">size</span></code> fine cells within each MPI rank. This is the default
+and the general choice for unstructured meshes. Aggregates may contain several materials.
+They follow face connectivity, not axial layers, so on extruded meshes prefer a lattice or
+Cartesian coarse mesh.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">{&quot;type&quot;:</span> <span class="pre">&quot;global_aggregation&quot;,</span> <span class="pre">&quot;size&quot;:</span> <span class="pre">32}</span></code></dt><dd><p>Connected aggregates that may span MPI ranks, which reduces the number of small aggregates at
+rank boundaries. Each coarse cell is owned by the rank holding most of its fine cells, with
+ties going to the lower rank. Other ranks keep membership records for restriction and
+prolongation. It gathers distributed cell and face metadata at setup, so it costs more memory
+and communication than local aggregation. Neither aggregation type repartitions the transport
+mesh.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">{&quot;type&quot;:</span> <span class="pre">&quot;reactor_lattice&quot;,</span> <span class="pre">&quot;origin&quot;:</span> <span class="pre">[x0,</span> <span class="pre">y0],</span> <span class="pre">&quot;pitch&quot;:</span> <span class="pre">[px,</span> <span class="pre">py],</span> <span class="pre">&quot;shape&quot;:</span> <span class="pre">[nx,</span> <span class="pre">ny],</span> <span class="pre">&quot;axial_edges&quot;:</span> <span class="pre">[...]}</span></code></dt><dd><p>One coarse cell per face-connected part of the transport cells in each lattice cell and axial
+layer, covering <span class="math notranslate nohighlight">\([x_0,x_0+n_xp_x]\times[y_0,y_0+n_yp_y]\)</span>. <code class="docutils literal notranslate"><span class="pre">origin</span></code> is the lower-left
+lattice corner, not a pin center. Without <code class="docutils literal notranslate"><span class="pre">axial_edges</span></code>, each connected column is one coarse
+cell. Transport cells whose centroids lie outside the lattice are rejected.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">{&quot;type&quot;:</span> <span class="pre">&quot;cartesian&quot;,</span> <span class="pre">&quot;x_edges&quot;:</span> <span class="pre">[...],</span> <span class="pre">&quot;y_edges&quot;:</span> <span class="pre">[...],</span> <span class="pre">&quot;z_edges&quot;:</span> <span class="pre">[...]}</span></code></dt><dd><p>One coarse cell per face-connected part of the transport cells in each Cartesian box. Each edge
+list is optional and strictly increasing, and at least one is required. A given list must cover every transport-cell centroid along its axis:
+with <code class="docutils literal notranslate"><span class="pre">x_edges=[0,</span> <span class="pre">1]</span></code>, a centroid at <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">=</span> <span class="pre">1.25</span></code> is an error. An omitted list leaves that
+axis undivided and unrestricted. Use it for nonuniform pitches, symmetry cuts through pins and
+assembly gaps.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">{&quot;type&quot;:</span> <span class="pre">&quot;logical_volumes&quot;,</span> <span class="pre">&quot;volumes&quot;:</span> <span class="pre">[lv,</span> <span class="pre">...]}</span></code></dt><dd><p>One coarse cell per connected part of each logical volume. Each transport-cell centroid must
+lie in exactly one volume. Holes and overlaps are rejected. Rectangular logical volumes include
+their boundaries, so do not place a boundary through a cell centroid.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">&quot;identity&quot;</span></code></dt><dd><p>One coarse cell per transport cell. It is meant for testing and small problems.</p>
+</dd>
+</dl>
+<p>The lattice, Cartesian and logical-volume coarse meshes classify transport cells by centroid,
+so they do not depend on the MPI decomposition. Each region gives one coarse cell per
+face-connected part of the transport cells in it, so a region in two disconnected parts gives two
+coarse cells and an empty region gives none. A coarse cell may span ranks. It is owned by the
+rank owning its fine cell with the smallest global id.</p>
+<p>The lattice and Cartesian coarse meshes have planes, so CMFD checks them against the transport
+mesh at setup. Logical volumes have no planes and get neither check. CMFD logs the number of
+coarse cells and the number of fine faces between coarse cells that do not lie on a coarse-mesh
+plane. A nonzero count means the transport mesh does not conform to the coarse mesh. The coarse
+currents are still exact sums of fine-face currents, but the coarse cells have ragged
+boundaries. CMFD also warns about intervals narrower than a tenth of the median width along
+their axis, which give poorly scaled coarse rows. Merge such an interval into a neighbor.</p>
+<p>The coarse mesh sets both the cost of the coarse solve and the convergence rate. Smaller coarse
+cells converge in fewer power iterations, down to the limit set by the transport mesh (see
+<a class="reference internal" href="#cmfd-optically-thick"><span class="std std-ref">Optically Thick Coarse Cells</span></a>). A pin-cell coarse mesh with one coarse cell per transport axial
+layer is the recommended choice for reactor lattices.</p>
+<section id="spatial-homogenization">
+<h3><span class="section-number">9.2.1. </span>Spatial homogenization<a class="headerlink" href="#spatial-homogenization" title="Link to this heading"></a></h3>
 <p>CMFD coefficients are homogenized from the constituent fine cells of every
 coarse cell, whether the coarse mesh is <code class="docutils literal notranslate"><span class="pre">&quot;identity&quot;</span></code>, material pure, or
 mixed material. For a fine cell <span class="math notranslate nohighlight">\(i\)</span> and transport group <span class="math notranslate nohighlight">\(g\)</span>,
@@ -270,9 +285,11 @@ material region with flux integral
 linear in the flux, so they are the same summed over fine cells or over
 regions. The magnitudes below are taken after this sum, as
 <span class="math notranslate nohighlight">\(|\Phi_{C,m,g}|\)</span>.</p>
-<p><span class="math notranslate nohighlight">\(W_{C,G}\)</span> is replaced only when it is zero, non-finite, or within
-<span class="math notranslate nohighlight">\(64\epsilon\)</span> of <span class="math notranslate nohighlight">\(\sum_{m\in C}\sum_{g\in G}|\Phi_{C,m,g}|\)</span>
-(cancellation). OpenSn then uses the physical volumes
+<p><span class="math notranslate nohighlight">\(W_{C,G}\)</span> is replaced only when it is non-finite or when the signed fluxes cancel to
+roundoff,</p>
+<div class="math notranslate nohighlight">
+\[|W_{C,G}| \le 64\epsilon \sum_{m\in C}\sum_{g\in G}|\Phi_{C,m,g}| ,\]</div>
+<p>which includes <span class="math notranslate nohighlight">\(W_{C,G}=0\)</span>. OpenSn then uses the physical volumes
 <span class="math notranslate nohighlight">\(V_i=\sum_n V_{i,n}\)</span> in place of <span class="math notranslate nohighlight">\(\Phi_{i,g}\)</span> for that coarse group,
 and the coarse rates of that group no longer match the transport rates. OpenSn
 reports the number of coarse energy groups using this fallback once per
@@ -306,325 +323,236 @@ groups with weights 0.75 and 0.25, a forward transfer of 0.3 from the first
 to the second fine group subtracts 0.225, and the transposed transfer
 subtracts 0.075. The diffusion coefficient uses the adjoint transport cross
 section, which subtracts the P1 in-scatter instead of the P1 out-scatter.</p>
-<p>Homogenization is recomputed before every active CMFD correction from the
+<p>Homogenization is recomputed before every CMFD correction from the
 transport iterate of that power iteration. It does not modify the problem’s
 material cross sections or the fine-mesh transport operator.</p>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">current_closure</span></code></dt><dd><p>Face-current closure used in the CMFD operator. Valid choices are
-<code class="docutils literal notranslate"><span class="pre">&quot;partial&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;net&quot;</span></code>. The default is <code class="docutils literal notranslate"><span class="pre">&quot;partial&quot;</span></code>.</p>
-<p><code class="docutils literal notranslate"><span class="pre">&quot;partial&quot;</span></code> is the partial-current CMFD (pCMFD) closure: each outgoing
-partial current on the two sides of a coarse face is modeled with half of the
-diffusion coupling plus its own nonlinear correction, so both one-sided
-transport partial currents are reproduced. <code class="docutils literal notranslate"><span class="pre">&quot;net&quot;</span></code> matches the signed
-transport current across each coarse face using a single current-correction
-term in the coarse diffusion operator. Both closures reproduce the
-transport currents at convergence, so they have the same fixed point; they
-differ in convergence rate and stability.</p>
-<p>The partial-current closure is the recommended choice. It is typically stable
-with an unrelaxed correction (<code class="docutils literal notranslate"><span class="pre">relaxation=1.0</span></code>) on both optically thin and
-optically thick coarse cells. The net-current closure, like standard CMFD in
-general, can oscillate or diverge when coarse cells are optically thick, and
-it is not always stabilized by <code class="docutils literal notranslate"><span class="pre">relaxation</span></code>. <code class="docutils literal notranslate"><span class="pre">&quot;net&quot;</span></code> can converge in
-fewer iterations on some problems with optically thin coarse cells; use it
-mainly for method comparisons or benchmark reproduction. On a face where an adjacent coarse
-flux is essentially zero, so that the partial-current coefficients cannot be
-formed, the partial-current closure uses the plain diffusion coupling for
-that face.</p>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">aggregation_size</span></code></dt><dd><p>Target number of fine cells per aggregated CMFD coarse cell for
-<code class="docutils literal notranslate"><span class="pre">&quot;local_aggregation&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;global_aggregation&quot;</span></code>. The default is <code class="docutils literal notranslate"><span class="pre">32</span></code>.
-Larger values reduce the cost of the coarse solve but make the coarse
-correction less detailed. Smaller values increase coarse-system cost but can
-improve robustness. For lattice problems, values from roughly 8 to 64 are
-typical exploration points. Use wall time and final k agreement, not only the
-number of power iterations, when comparing values. An aggregate that spans
-many mean free paths cannot represent the slowly converging spatial modes
-inside it, so in optically thick regions large aggregates accelerate little;
-use smaller aggregates (or <code class="docutils literal notranslate"><span class="pre">coarse_mesh=&quot;identity&quot;</span></code>) there.</p>
-<p>By default, aggregates never cross mesh-block boundaries, so on finely divided
-heterogeneous geometry (for example, pin cells with separate fuel, clad, and
-moderator blocks) many aggregates are smaller than the target, and the
-realized number of fine cells per coarse cell (printed at initialization) can
-be well below <code class="docutils literal notranslate"><span class="pre">aggregation_size</span></code>. When the error that remains after a few
-transport sweeps varies within each aggregate, the outer convergence rate
-stalls at roughly the unaccelerated sweep rate. Smaller aggregates remove
-this limit; combining them with <code class="docutils literal notranslate"><span class="pre">group_aggregation_size</span></code> keeps the direct
-coarse solve affordable.</p>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">allow_mixed_material_aggregation</span></code></dt><dd><p>When <code class="docutils literal notranslate"><span class="pre">True</span></code>, permits <code class="docutils literal notranslate"><span class="pre">&quot;local_aggregation&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;global_aggregation&quot;</span></code>
-coarse cells to cross mesh-block boundaries; their coefficients are
-homogenized as described above. The default is <code class="docutils literal notranslate"><span class="pre">False</span></code>, which keeps every
-aggregate within one mesh block. This option changes the generated coarse topology:
-for the same <code class="docutils literal notranslate"><span class="pre">aggregation_size</span></code>, removing material boundaries generally
-produces fewer, larger aggregates. Retune <code class="docutils literal notranslate"><span class="pre">aggregation_size</span></code> when comparing
-the two policies.</p>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">group_aggregation_size</span></code></dt><dd><p>Number of transport energy groups per CMFD coarse energy group. This is not
-the final number of CMFD energy groups. The default is <code class="docutils literal notranslate"><span class="pre">1</span></code>, which preserves
-the full transport group structure in the low-order system. To target a
-specific number of coarse groups, use:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">group_aggregation_size</span> <span class="o">=</span> <span class="p">(</span><span class="n">num_groups</span> <span class="o">+</span> <span class="n">target_coarse_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">//</span> <span class="n">target_coarse_groups</span>
-</pre></div>
-</div>
-<p>For example, <code class="docutils literal notranslate"><span class="pre">group_aggregation_size=16</span></code> means 16 transport groups per CMFD
-coarse group. By contrast, <code class="docutils literal notranslate"><span class="pre">(num_groups</span> <span class="pre">+</span> <span class="pre">15)</span> <span class="pre">//</span> <span class="pre">16</span></code> chooses an aggregation
-size that gives about 16 total CMFD coarse groups.</p>
-<p>A few coarse energy groups usually retain most of the acceleration while
-reducing the coarse-system size, which can reduce the cost of each direct
-factorization. Collapsing to a single coarse group gives up the spectral
-coupling and can noticeably slow convergence when there is significant
-upscattering.</p>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">relaxation</span></code></dt><dd><p>Strictly positive relaxation factor for the scalar-flux correction. The default is
-<code class="docutils literal notranslate"><span class="pre">1.0</span></code>, the full correction, which the partial-current closure usually
-tolerates. The correction limiter may reduce the damping for a single update or
-skip that update if the correction would produce non-finite values or an
-invalid k-eigenvalue, or would change the sign of the scalar flux in some
-coarse cell and coarse group. A relaxation factor
-<span class="math notranslate nohighlight">\(\omega &lt; 1\)</span> is more conservative and can reduce oscillation, but even an
-ideal correction then leaves about a fraction <span class="math notranslate nohighlight">\(1-\omega\)</span> of the error,
-which increases the number of outer iterations.
-Reduce it when the log shows repeatedly damped or skipped corrections, or when
-using the net-current closure on optically thick coarse cells.</p>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">update_wgs_max_its</span></code></dt><dd><p>Maximum WGS iterations used for each transport update. The default is <code class="docutils literal notranslate"><span class="pre">1</span></code>.
-Increasing this can make each transport update more accurate, but also more
-expensive. The usual fast CMFD workflow keeps this small and lets CMFD provide
-the outer acceleration. For a tightly converged-transport workflow, increase
-this value and set a tight <code class="docutils literal notranslate"><span class="pre">update_wgs_abs_tol</span></code>.</p>
-<p>The cost of an update also depends on the groupset <code class="docutils literal notranslate"><span class="pre">inner_linear_method</span></code>.
-Each <code class="docutils literal notranslate"><span class="pre">&quot;classic_richardson&quot;</span></code> iteration is one sweep, while a Krylov update
-adds a few sweeps of fixed overhead to its iterations. Because CMFD provides the outer
-acceleration, a few Richardson sweeps per update (for example
-<code class="docutils literal notranslate"><span class="pre">inner_linear_method=&quot;classic_richardson&quot;</span></code> with <code class="docutils literal notranslate"><span class="pre">update_wgs_max_its</span></code> of
-about 4) are often the cheapest choice.</p>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">update_wgs_abs_tol</span></code></dt><dd><p>WGS absolute tolerance used for each transport update. The default is
-<code class="docutils literal notranslate"><span class="pre">1.0e-12</span></code>. When <code class="docutils literal notranslate"><span class="pre">update_wgs_max_its=1</span></code>, this tolerance is normally not the
-stopping criterion because only one WGS iteration is allowed. It matters when
-<code class="docutils literal notranslate"><span class="pre">update_wgs_max_its</span></code> is large enough for the WGS solve to stop by residual
-tolerance before reaching the iteration limit. Keep it well below
-<code class="docutils literal notranslate"><span class="pre">balance_residual_tolerance</span></code>: a transport update stopped at a loose
-tolerance leaves an error that the correction cannot remove, and the balance
-residual then stalls near that tolerance while the eigenvalue oscillates.</p>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">balance_residual_tolerance</span></code></dt><dd><p>Restricted transport-current balance residual required before CMFD permits the
-outer power iteration to converge. This is an additional convergence check
-beyond <code class="docutils literal notranslate"><span class="pre">k_eff_change</span></code> and prevents false convergence when the eigenvalue
-appears stable but the CMFD-restricted transport balance is still
-inconsistent.</p>
-<p>This residual is a CMFD consistency guard, not an estimate of the
-k-eigenvalue error, and it has no single correct absolute value: the
-residual floor CMFD can actually reach depends on the coarse-mesh
-construction, aggregation, and current closure, none of which are known in
-advance. The default is <code class="docutils literal notranslate"><span class="pre">1.0e-6</span></code>. A tighter value should not
-automatically be assumed to be better: it should not be made
-tighter than the requested outer <code class="docutils literal notranslate"><span class="pre">k_tol</span></code> without reason, since for large
-3D problems an unnecessarily strict value can force iterations well past
-the point where the eigenvalue has already reached the requested accuracy.</p>
-</dd>
-</dl>
 </section>
-<section id="developer-and-debug-options">
-<h2><span class="section-number">9.3. </span>Developer And Debug Options<a class="headerlink" href="#developer-and-debug-options" title="Link to this heading"></a></h2>
-<p>The following options remain available for investigations, regression tests, and
-method development. Production inputs should usually leave them at their
-defaults.</p>
-<dl class="simple">
-<dt><code class="docutils literal notranslate"><span class="pre">inactive_iterations</span></code></dt><dd><p>Number of initial power iterations before applying CMFD corrections. The
-default is <code class="docutils literal notranslate"><span class="pre">0</span></code>. Inactive iterations retain the <code class="docutils literal notranslate"><span class="pre">DiscreteOrdinatesProblem</span></code>
-groupset WGS limits and tolerance. CMFD applies <code class="docutils literal notranslate"><span class="pre">update_wgs_max_its</span></code> and
-<code class="docutils literal notranslate"><span class="pre">update_wgs_abs_tol</span></code> starting with the first active iteration. The power
-iteration solver restores the problem’s groupset settings when <code class="docutils literal notranslate"><span class="pre">Execute()</span></code>
-returns.
-Increase this only when debugging startup behavior where
-very early CMFD corrections are repeatedly rejected.</p>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">correction_max_attempts</span></code>, <code class="docutils literal notranslate"><span class="pre">correction_min_damping</span></code></dt><dd><p>Internal correction-limiter controls. They set how many times a rejected
-correction is halved before it is skipped. A correction is rejected when it
-would change the sign of the scalar flux in some coarse cell and coarse
-group, or when it produces a non-finite flux or an invalid k-eigenvalue.
-Leave these at their defaults unless you are debugging rejected corrections.
-Lowering the minimum damping can hide instability; changing these should be
-accompanied by checks of final k and scalar-flux behavior.</p>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code>, <code class="docutils literal notranslate"><span class="pre">l_rel_tol</span></code>, and <code class="docutils literal notranslate"><span class="pre">max_iters</span></code></dt><dd><p>Coarse linear solver tolerances and maximum iterations. Defaults are
-<code class="docutils literal notranslate"><span class="pre">1.0e-7</span></code>, <code class="docutils literal notranslate"><span class="pre">1.0e-8</span></code>, and <code class="docutils literal notranslate"><span class="pre">100</span></code>. An iterative coarse solve converges when
-either the absolute or the relative residual tolerance is met; the relative
-tolerance does not depend on the arbitrary normalization of the coarse flux.
-These control the CMFD coarse linear solves, not the outer transport
-convergence. CMFD corrections are not applied when a coarse
-linear solve fails to converge, because an unconverged low-order solve can
-produce a misleading correction. If this occurs with an iterative coarse
-solver, use a direct coarse solve for modest coarse systems, increase
-<code class="docutils literal notranslate"><span class="pre">max_iters</span></code>, or provide stronger PETSc solver options. The default
-direct-solve threshold is intended to avoid automatic LU factorization of
-very large coarse systems; direct solves are limited by host memory and
-factorization cost.</p>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">pi_max_its</span></code>, <code class="docutils literal notranslate"><span class="pre">pi_k_tol</span></code>, and <code class="docutils literal notranslate"><span class="pre">pi_phi_tol</span></code></dt><dd><p>Coarse k-eigenvalue power-iteration controls. <code class="docutils literal notranslate"><span class="pre">pi_max_its</span></code> must be at least 1.
-Defaults are <code class="docutils literal notranslate"><span class="pre">50</span></code>, <code class="docutils literal notranslate"><span class="pre">1.0e-8</span></code>, and <code class="docutils literal notranslate"><span class="pre">1.0e-6</span></code>. These control the inner CMFD
-coarse k solve and are separate from <code class="docutils literal notranslate"><span class="pre">PowerIterationKEigenSolver(k_tol=...)</span></code>.
-The coarse power iteration stops when the relative change of the coarse
-eigenvalue is below <code class="docutils literal notranslate"><span class="pre">pi_k_tol</span></code> and the estimated error of the coarse flux
-shape is below <code class="docutils literal notranslate"><span class="pre">pi_phi_tol</span></code>, or after <code class="docutils literal notranslate"><span class="pre">pi_max_its</span></code> iterations. The shape
-error is estimated as the relative L2 change of the production-normalized
-coarse flux divided by <span class="math notranslate nohighlight">\(1-\rho\)</span>, where <span class="math notranslate nohighlight">\(\rho\)</span> is the convergence
-rate estimated from successive changes, so at least two iterations are done.
-The eigenvalue converges much faster than the shape; stopping on the
-eigenvalue alone leaves the slowly converging fundamental mode unaccelerated,
-and the number of power iterations then grows with the dominance ratio of the
-problem. Each coarse iteration is one coarse linear solve (a back substitution
-with the direct coarse solver).</p>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">coarse_solver_policy</span></code> and <code class="docutils literal notranslate"><span class="pre">coarse_direct_solve_threshold</span></code></dt><dd><p>PETSc coarse-solver selection controls. <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> uses a direct PETSc LU
-solve for coarse systems below <code class="docutils literal notranslate"><span class="pre">coarse_direct_solve_threshold</span></code> global
-unknowns and an iterative GMRES solve preconditioned with hypre BoomerAMG
-otherwise. The default threshold
-is <code class="docutils literal notranslate"><span class="pre">150000</span></code> global unknowns. Force <code class="docutils literal notranslate"><span class="pre">&quot;direct&quot;</span></code> only for small or moderate
-coarse systems that fit comfortably in host memory. Use <code class="docutils literal notranslate"><span class="pre">&quot;iterative&quot;</span></code> when
-direct factorization is too expensive. A coarse solve counts as converged
-only if PETSc reports convergence and the true residual norm
-<span class="math notranslate nohighlight">\(\|b - A x\|\)</span> is at most 100 times
-<span class="math notranslate nohighlight">\(\max(\texttt{l\_rel\_tol}\,\|b\|, \texttt{l\_abs\_tol})\)</span>. The
-check applies to iterative and direct solves alike. It is a safeguard against
-solves that leave a large residual, such as a direct solve of a nearly
-singular operator. It does not bound the error of the solution, which can be
-large for an ill-conditioned coarse operator even when the residual is small.
-If a coarse solve does not converge, CMFD stops the coarse power iteration
-and skips the correction for that power iteration. Then increase
-<code class="docutils literal notranslate"><span class="pre">max_iters</span></code>, use <code class="docutils literal notranslate"><span class="pre">&quot;petsc_options&quot;</span></code> with a stronger PETSc configuration,
-reduce coarse-system stiffness with finer aggregation, or switch to
-<code class="docutils literal notranslate"><span class="pre">&quot;direct&quot;</span></code> when memory permits. If several consecutive corrections are
-skipped, CMFD logs a warning that the power iteration is proceeding without
-acceleration. After a solve, <code class="docutils literal notranslate"><span class="pre">PowerIterationKEigenSolver.IsConverged()</span></code> and
-<code class="docutils literal notranslate"><span class="pre">CMFDAcceleration.GetNumSkippedCorrections()</span></code> report whether the solve
-converged and how many corrections were skipped.</p>
-</dd>
-<dt><code class="docutils literal notranslate"><span class="pre">petsc_options</span></code></dt><dd><p>Additional PETSc options for developer experiments. This is normally empty.
-Options are intended for CMFD coarse-solver experiments, not for routine input
-tuning.</p>
-</dd>
-</dl>
+</section>
+<section id="coarse-energy-groups">
+<h2><span class="section-number">9.3. </span>Coarse Energy Groups<a class="headerlink" href="#coarse-energy-groups" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">coarse_groups</span></code> sets the number of CMFD energy groups. The <code class="docutils literal notranslate"><span class="pre">G</span></code> transport groups are split
+into consecutive coarse groups of <code class="docutils literal notranslate"><span class="pre">ceil(G</span> <span class="pre">/</span> <span class="pre">coarse_groups)</span></code> groups, with a shorter last group
+when that width does not divide <code class="docutils literal notranslate"><span class="pre">G</span></code>, which can give fewer coarse groups than requested. The
+default <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> keeps every group when <code class="docutils literal notranslate"><span class="pre">G</span> <span class="pre">&lt;=</span> <span class="pre">16</span></code> and targets 16 coarse groups otherwise. For
+example, 70 groups give 14 coarse groups of 5, and 361 groups give 15 coarse groups of 23 and one
+of 16.</p>
+<p>Fewer coarse groups make the coarse solve cheaper but couple the spectrum less tightly. On a 3D
+assembly with 8 transport groups, 8, 2 and 1 coarse groups converged in 62, 82 and more than 150
+updates. Keep at least the default unless the coarse solve dominates the run time.</p>
+</section>
+<section id="convergence">
+<h2><span class="section-number">9.4. </span>Convergence<a class="headerlink" href="#convergence" title="Link to this heading"></a></h2>
+<p>The power iteration solver decides convergence. It requires these tests:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">k_tol</span></code>: the estimated relative error of k, which is the relative change between power
+iterations divided by <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">-</span> <span class="pre">rho</span></code>, with <code class="docutils literal notranslate"><span class="pre">rho</span></code> the estimated convergence rate.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code> (default <code class="docutils literal notranslate"><span class="pre">1.0e-6</span></code>, <code class="docutils literal notranslate"><span class="pre">0</span></code> disables the test): the estimated error of
+the fission-source shape, which is the root-mean-square relative change of the normalized cell
+fission sources divided by <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">-</span> <span class="pre">rho</span></code>. Each fissionable cell counts in the mean, but a cell
+whose previous source is not positive adds no change to it.</p></li>
+</ul>
+<p>A change below the round-off level, about <code class="docutils literal notranslate"><span class="pre">2.2e-14</span></code>, also passes its test.</p>
+<p>k settles long before the flux shape. A k-only test can stop while pin powers are still off by
+far more than <code class="docutils literal notranslate"><span class="pre">k_tol</span></code>, so leave <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code> on for any result that uses the flux.
+An update whose CMFD correction was skipped never ends the iteration.</p>
+<p><code class="docutils literal notranslate"><span class="pre">sweeps_per_update</span></code> on the power iteration solver limits the within-group iterations of each
+groupset in each across-groupset (AGS) pass. With <code class="docutils literal notranslate"><span class="pre">classic_richardson</span></code> an iteration is one
+sweep. The PETSc methods make additional sweeps, for the right-hand side and to rebuild the
+angular flux, so they sweep more often than the limit. A power iteration makes one AGS pass unless
+the problem sets <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code>. With one pass and <code class="docutils literal notranslate"><span class="pre">classic_richardson</span></code>, the limit is
+the number of sweeps of each groupset between corrections. With <code class="docutils literal notranslate"><span class="pre">max_ags_iterations=n</span></code> a
+groupset can iterate up to <code class="docutils literal notranslate"><span class="pre">n</span></code> times as often. The default is 1. Use 2. Two iterations per
+update change the total number of sweeps little, with AAH and CBC sweeps alike. The C5G7 benchmark takes 33 sweeps with 1 and 40 with 2,
+and a 2D BEAVRS assembly takes 102 and 108. VERA problem 2A takes 68 and 55. Two sweeps can also
+make the power iteration converge where one sweep oscillates. A 2D BEAVRS quarter core oscillates
+with 1 and converges in 31 power iterations with 2.</p>
+</section>
+<section id="optically-thick-coarse-cells">
+<span id="cmfd-optically-thick"></span><h2><span class="section-number">9.5. </span>Optically Thick Coarse Cells<a class="headerlink" href="#optically-thick-coarse-cells" title="Link to this heading"></a></h2>
+<p>With one sweep per update, CMFD converges at a rate that approaches the scattering ratio as the
+coarse cells become optically thick. In a 1D slab with scattering ratio 0.99, the rate per
+update is:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Coarse-cell thickness (mean free paths)</p></th>
+<th class="head"><p>Convergence rate per update</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>1.35</p></td>
+<td><p>0.67</p></td>
+</tr>
+<tr class="row-odd"><td><p>5.4</p></td>
+<td><p>0.89</p></td>
+</tr>
+<tr class="row-even"><td><p>22</p></td>
+<td><p>0.99</p></td>
+</tr>
+</tbody>
+</table>
+<p>The coarse mesh cannot be finer than the transport mesh, so thick transport cells limit the
+rate whatever the coarse mesh. After the first transport update, CMFD estimates each coarse
+cell’s optical thickness along each axis: the spread of its face centroids along the axis times
+a transport cross section, <span class="math notranslate nohighlight">\(1/(3D)\)</span> averaged with the coarse-group fluxes. It warns once if
+any coarse cell is thicker than 3 mean free paths, naming the thickest axis and quoting the rate
+of the table above for that thickness. The table comes from a 1D slab with one sweep per update
+and scattering ratio 0.99, so the quoted rate indicates the trend, not the rate of the current
+problem.</p>
+<p>The remedy is thinner transport cells along that axis: a 3D assembly with 28.75 cm axial layers
+converged at about 0.99 per update, and with 2 cm layers it converged in 62 updates.</p>
+</section>
+<section id="coarse-linear-solver">
+<h2><span class="section-number">9.6. </span>Coarse Linear Solver<a class="headerlink" href="#coarse-linear-solver" title="Link to this heading"></a></h2>
+<p>CMFD estimates the memory of an LU factorization of the coarse operator with nested-dissection
+ordering. If it is at most 1 GiB per MPI rank, CMFD factorizes with SuperLU_DIST or MUMPS, or
+with PETSc’s own LU on one rank. Otherwise it uses FGMRES with an additive Schwarz
+preconditioner and ILU(0) subdomain solves. CMFD logs the choice and the estimate at setup.
+Algebraic multigrid is not used: signed transport iterates can make the coarse operator lose the
+M-matrix property, and AMG then reports convergence for a wrong solution.</p>
+<p>A coarse solve counts as converged only if PETSc reports convergence and the true residual
+<span class="math notranslate nohighlight">\(\|b - Ax\|\)</span> is small. The check applies to iterative and direct solves alike. It is a
+safeguard against solves that leave a large residual, such as a direct solve of a nearly singular
+operator. It does not bound the error of the solution, which can be large for an ill-conditioned
+coarse operator even when the residual is small. A correction whose coarse solve fails is skipped.</p>
+<p><code class="docutils literal notranslate"><span class="pre">petsc_options</span></code> passes PETSc options to the coarse solver after the automatic choice. The
+options prefix is the accelerator <code class="docutils literal notranslate"><span class="pre">name</span></code> with nothing in between, for example
+<code class="docutils literal notranslate"><span class="pre">name=&quot;cmfd_&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">petsc_options=&quot;-cmfd_ksp_type</span> <span class="pre">fgmres</span> <span class="pre">-cmfd_pc_type</span> <span class="pre">asm&quot;</span></code>.</p>
 </section>
 <section id="multi-groupset-behavior">
-<h2><span class="section-number">9.4. </span>Multi-Groupset Behavior<a class="headerlink" href="#multi-groupset-behavior" title="Link to this heading"></a></h2>
-<p>CMFD is constructed as one accelerator for the transport problem, not one
-accelerator per groupset. For problems with multiple groupsets, each transport
-update is one across-groupset (AGS) pass over the groupsets, or up to
-<code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code> passes if the problem options set it, each with
-<code class="docutils literal notranslate"><span class="pre">update_wgs_max_its</span></code> within-group iterations; CMFD then restricts the full
-all-groups scalar flux to one shared coarse system. The coarse solve therefore
-couples all transport groups represented in the problem, regardless of how those
-groups are partitioned into groupsets, so one pass per update is enough.</p>
+<h2><span class="section-number">9.7. </span>Multi-Groupset Behavior<a class="headerlink" href="#multi-groupset-behavior" title="Link to this heading"></a></h2>
+<p>CMFD is one accelerator for the problem, not one per groupset. Each transport update is one
+across-groupset pass, or up to <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code> passes if the problem sets it, with
+<code class="docutils literal notranslate"><span class="pre">sweeps_per_update</span></code> within-group iterations per groupset. CMFD restricts the all-groups scalar
+flux to one coarse system, which couples all transport groups whatever the groupsets are, so one
+pass per update is enough.</p>
 </section>
 <section id="diagnostics">
-<h2><span class="section-number">9.5. </span>Diagnostics<a class="headerlink" href="#diagnostics" title="Link to this heading"></a></h2>
-<p>Normal outer-iteration verbosity prints compact PI and CMFD status lines. The
-PI line reports the power-iteration state. When CMFD acceleration is active, a
-separate line reports whether the CMFD-specific convergence gate is satisfied:</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>PI iteration = 24, k_eff = 0.9293662, k_eff_change = 5.74378e-09; WGS = iteration_limit
-CMFD convergence check = not_satisfied, transport-current balance residual = 2.300000e-06 (balance_residual_tolerance = 1.000000e-06)
-</pre></div>
-</div>
-<p>The PI solver declares convergence only when both the eigenvalue tolerance and
-the CMFD convergence check are satisfied. If a correction is rejected, the line
-also reports <code class="docutils literal notranslate"><span class="pre">correction</span> <span class="pre">=</span> <span class="pre">skipped</span></code> with a reason, for example:</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CMFD convergence check = not_satisfied, transport-current balance residual = 7.140531e-04 (balance_residual_tolerance = 1.000000e-05), correction = skipped (sign_change_guard)
-</pre></div>
-</div>
-<p>Set <code class="docutils literal notranslate"><span class="pre">verbose=True</span></code> on <code class="docutils literal notranslate"><span class="pre">CMFDAcceleration</span></code> to print stable <code class="docutils literal notranslate"><span class="pre">CMFD_ACCEL</span></code>
-diagnostic lines for early iterations and periodic later iterations. These are
-intended for regression tests and performance studies. The timing category
-reports restriction, homogenization, the neighbor coarse-flux and
-diffusion-coefficient exchange, operator assembly, coarse solve,
-prolongation/update, and transport time separately.</p>
+<h2><span class="section-number">9.8. </span>Diagnostics<a class="headerlink" href="#diagnostics" title="Link to this heading"></a></h2>
+<p>The outer-iteration log line of the power iteration reports k, its change, the fission-source
+change and the sweep count. When a correction is skipped, it adds <code class="docutils literal notranslate"><span class="pre">CMFD</span> <span class="pre">correction</span> <span class="pre">=</span> <span class="pre">skipped</span></code>
+with the reason. At setup, CMFD logs the coarse mesh, the coarse groups, the number of coarse
+unknowns and the coarse linear solver.</p>
+<p><code class="docutils literal notranslate"><span class="pre">verbose=True</span></code> adds stable <code class="docutils literal notranslate"><span class="pre">CMFD_ACCEL</span></code> lines for the first iterations and every 25th one:</p>
+<ul class="simple">
+<li><p>the coarse-mesh statistics and the coarse-cell optical thickness along each axis,</p></li>
+<li><p>a <code class="docutils literal notranslate"><span class="pre">CMFD</span> <span class="pre">operator</span> <span class="pre">signs</span></code> line with the number of nonpositive diagonals, positive
+off-diagonals and negative coarse fluxes, which make the coarse operator lose the M-matrix
+property,</p></li>
+<li><p>the operator and transport-current balance residuals,</p></li>
+<li><p>per-update correction metrics and the timing of restriction, homogenization, assembly, coarse
+solve, prolongation and transport.</p></li>
+</ul>
 </section>
-<section id="correction-safeties-and-warnings">
-<h2><span class="section-number">9.6. </span>Correction Safeties And Warnings<a class="headerlink" href="#correction-safeties-and-warnings" title="Link to this heading"></a></h2>
-<p>CMFD never applies an untrusted coarse correction. If a safety check rejects a
-correction, the current power iteration uses the unaccelerated transport update
-and its raw transport k-eigenvalue update. This applies to every skipped
-correction, so power iteration can continue even when the low-order correction
-is temporarily unusable.</p>
-<p>The most common skip reasons are:</p>
+<section id="skipped-corrections">
+<h2><span class="section-number">9.9. </span>Skipped Corrections<a class="headerlink" href="#skipped-corrections" title="Link to this heading"></a></h2>
+<p>CMFD scales the transport flux of each coarse cell and coarse group by the ratio of corrected to
+uncorrected coarse flux. A negative or non-finite ratio would flip or destroy the flux it scales,
+and where the restricted transport flux is itself negative a positive ratio of two negative values
+can be large and would amplify it. Negative restricted fluxes occur with a discontinuous
+discretization where the flux falls steeply, for example in reflectors and in long thin cells. Those
+coarse values keep the transport flux, scaled to the amplitude of the coarse solution, and the rest
+of the correction is applied. All ratios tend to one at convergence, so the converged solution does
+not depend on this. CMFD warns the first time it happens, and <code class="docutils literal notranslate"><span class="pre">verbose=True</span></code> reports the count of
+each update and lists where. A zero ratio is applied: the coarse solution is zero in a source-free
+region that no face couples to the rest of the problem, for example a piece of a mesh that does not
+share faces with its neighbors.</p>
+<p>In the coarse solve itself, a coarse value whose restricted transport flux is at most <code class="docutils literal notranslate"><span class="pre">1e-14</span></code>
+times the largest magnitude in its coarse group, which includes every value that is not positive, is
+held at that flux, scaled with the coarse iterate, because the partial-current closure divides by
+it. Its neighbors couple to it through their transport partial currents. The converged solution does
+not depend on this either. <code class="docutils literal notranslate"><span class="pre">verbose=True</span></code> prints a line with the number of negative restricted
+fluxes in each coarse group.</p>
+<p>CMFD never applies an untrusted correction. A skipped correction keeps the transport update and
+its raw k for that power iteration, so the power iteration continues unaccelerated. The reasons
+are:</p>
 <dl class="simple">
-<dt><code class="docutils literal notranslate"><span class="pre">coarse_linear_solve_not_converged</span></code></dt><dd><p>One or more PETSc coarse linear solves did not converge within <code class="docutils literal notranslate"><span class="pre">max_iters</span></code>,
-or a solve left a true residual too large to trust.
-The correction is skipped because an unconverged low-order solve can move the
-high-order problem in the wrong direction. If the coarse system is modest,
-switch to <code class="docutils literal notranslate"><span class="pre">coarse_solver_policy=&quot;direct&quot;</span></code>. If direct is too expensive,
-increase <code class="docutils literal notranslate"><span class="pre">max_iters</span></code> or use <code class="docutils literal notranslate"><span class="pre">coarse_solver_policy=&quot;petsc_options&quot;</span></code> with a
-stronger iterative PETSc configuration.</p>
+<dt><code class="docutils literal notranslate"><span class="pre">coarse_linear_solve_not_converged</span></code></dt><dd><p>A coarse linear solve failed or left a large true residual. Use <code class="docutils literal notranslate"><span class="pre">petsc_options</span></code> for a
+stronger solver, or reduce the coarse system with fewer coarse groups or larger coarse cells.</p>
 </dd>
-<dt><code class="docutils literal notranslate"><span class="pre">coarse_eigensolve_breakdown</span></code></dt><dd><p>The coarse power iteration produced a coarse fission production or
-k-eigenvalue that is not positive and finite. Signed transport iterates, most
-often in the first power iterations or in reflectors, can give coarse
-operator entries of the wrong sign, and the dominant eigenvector of such an
-operator need not be positive. Occasional early skips are harmless. If they
-persist, use finer spatial or energy aggregation, or set
-<code class="docutils literal notranslate"><span class="pre">inactive_iterations</span></code> so that CMFD starts from a smoother transport iterate.</p>
+<dt><code class="docutils literal notranslate"><span class="pre">coarse_eigensolve_failed</span></code></dt><dd><p>The coarse power iteration broke down, with a coarse fission production or k that is not
+positive and finite, or it did not meet its tolerances within 1000 iterations. The first case
+is typical of early updates of adjoint problems, and the second of very slowly converging
+coarse problems. CMFD warns once when the iteration limit is reached.</p>
 </dd>
-<dt><code class="docutils literal notranslate"><span class="pre">sign_change_guard</span></code></dt><dd><p>Every attempted correction, after damping, would have changed the sign of the
-scalar flux in at least one coarse cell and coarse group. CMFD scales the
-transport flux of each coarse cell and coarse group by the ratio of the
-corrected to the uncorrected coarse flux, so a negative ratio would flip the
-sign of that flux. A zero ratio is allowed. It sets the flux to zero, which is
-the coarse solution in a source-free region that no face couples to the rest
-of the problem. Negative values the transport update
-already has, which discontinuous discretizations can produce, are only
-rescaled and do not trigger the guard. First reduce <code class="docutils literal notranslate"><span class="pre">relaxation</span></code> or use
-finer spatial/energy aggregation. Repeated skips are usually a sign that the
-coarse correction is too aggressive for the current transport state.</p>
+<dt><code class="docutils literal notranslate"><span class="pre">invalid_k</span></code></dt><dd><p>The corrected flux gives a k that is not positive and finite.</p>
 </dd>
-<dt><code class="docutils literal notranslate"><span class="pre">invalid_k</span></code> or <code class="docutils literal notranslate"><span class="pre">nonfinite_flux</span></code></dt><dd><p>The candidate correction produced a non-positive/non-finite k-eigenvalue or
-non-finite scalar flux. Treat this as an unstable correction: reduce
-<code class="docutils literal notranslate"><span class="pre">relaxation</span></code>, use less aggressive aggregation, and check the coarse solver
-settings.</p>
+<dt><code class="docutils literal notranslate"><span class="pre">nonfinite_flux</span></code></dt><dd><p>The corrected flux has a non-finite value. A finite negative flux does not skip a correction.</p>
 </dd>
 </dl>
-<p>Warnings about skipped corrections are actionable. Occasional early skips can
-be harmless because the unaccelerated transport update is retained. Persistent
-skips usually mean that CMFD is not accelerating the calculation effectively and
-the input should be adjusted.</p>
+<p>After five consecutive skips CMFD warns that the power iteration proceeds without acceleration.
+<code class="docutils literal notranslate"><span class="pre">CMFDAcceleration.GetNumSkippedCorrections()</span></code> reports the count after a solve.</p>
 </section>
-<section id="supported-scope">
-<h2><span class="section-number">9.7. </span>Supported Scope<a class="headerlink" href="#supported-scope" title="Link to this heading"></a></h2>
-<p>The CMFD accelerator currently supports:</p>
-<ul class="simple">
-<li><p>one or more groupsets,</p></li>
-<li><p>one shared all-groups CMFD coarse system applied after the AGS transport
-update,</p></li>
-<li><p>identity coarse meshes,</p></li>
-<li><p>rank-local and cross-rank (<code class="docutils literal notranslate"><span class="pre">global_aggregation</span></code>) cell aggregation, within
-one mesh block by default or across blocks with
-<code class="docutils literal notranslate"><span class="pre">allow_mixed_material_aggregation=True</span></code>,</p></li>
-<li><p>optional energy-group aggregation in the CMFD low-order system,</p></li>
-<li><p>reflecting and non-reflecting boundary treatment,</p></li>
-<li><p>scalar-flux correction limiting,</p></li>
-<li><p>P0 CMFD acceleration for transport problems with P0 or higher-order
-scattering.</p></li>
-</ul>
-<p>The accelerator is scalar CMFD. Higher-order transport scattering is supported
-by the transport solve, but CMFD itself accelerates only the zeroth moment
-scalar-flux balance.</p>
+<section id="migrating-from-earlier-parameters">
+<h2><span class="section-number">9.10. </span>Migrating From Earlier Parameters<a class="headerlink" href="#migrating-from-earlier-parameters" title="Link to this heading"></a></h2>
+<p>Earlier releases exposed the method’s internals as parameters. These names are still accepted
+for one release with a warning that names the replacement:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Earlier parameter</p></th>
+<th class="head"><p>Replacement</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">aggregation_size=n</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">coarse_mesh={&quot;type&quot;:</span> <span class="pre">t,</span> <span class="pre">&quot;size&quot;:</span> <span class="pre">n}</span></code>, with <code class="docutils literal notranslate"><span class="pre">t</span></code> the aggregation type in use,
+<code class="docutils literal notranslate"><span class="pre">&quot;local_aggregation&quot;</span></code> by default</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">group_aggregation_size=s</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">coarse_groups=ceil(G</span> <span class="pre">/</span> <span class="pre">s)</span></code>. This gives the same number of coarse groups, but their
+boundaries can move: with <code class="docutils literal notranslate"><span class="pre">G</span> <span class="pre">=</span> <span class="pre">7</span></code>, <code class="docutils literal notranslate"><span class="pre">s</span> <span class="pre">=</span> <span class="pre">5</span></code> gives groups of 5 and 2, and
+<code class="docutils literal notranslate"><span class="pre">coarse_groups=2</span></code> gives 4 and 3. Iteration counts can then change.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">allow_mixed_material_aggregation=True</span></code></p></td>
+<td><p>Remove it. <code class="docutils literal notranslate"><span class="pre">False</span></code> is an error. Aggregates may now always contain several materials,
+where earlier releases kept each aggregate within one mesh block by default, so the
+default aggregates and the iteration counts change.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">update_wgs_max_its=n</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sweeps_per_update=n</span></code> on the power iteration solver</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">balance_residual_tolerance</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code> on the power iteration solver</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">current_closure=&quot;partial&quot;</span></code></p></td>
+<td><p>Remove it. <code class="docutils literal notranslate"><span class="pre">&quot;net&quot;</span></code> is an error.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">relaxation=1</span></code></p></td>
+<td><p>Remove it. Other values are errors.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">inactive_iterations=0</span></code></p></td>
+<td><p>Remove it. Other values are errors.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">update_wgs_abs_tol</span></code>, <code class="docutils literal notranslate"><span class="pre">correction_max_attempts</span></code>, <code class="docutils literal notranslate"><span class="pre">correction_min_damping</span></code></p></td>
+<td><p>Remove them.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">coarse_solver_policy</span></code>, <code class="docutils literal notranslate"><span class="pre">coarse_direct_solve_threshold</span></code>, <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code>,
+<code class="docutils literal notranslate"><span class="pre">l_rel_tol</span></code>, <code class="docutils literal notranslate"><span class="pre">max_iters</span></code></p></td>
+<td><p>Remove them, or configure the coarse solver with <code class="docutils literal notranslate"><span class="pre">petsc_options</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">pi_max_its</span></code>, <code class="docutils literal notranslate"><span class="pre">pi_k_tol</span></code>, <code class="docutils literal notranslate"><span class="pre">pi_phi_tol</span></code></p></td>
+<td><p>Remove them.</p></td>
+</tr>
+</tbody>
+</table>
+<p>Results change only through the iterative path: a converged solution is the same. Iteration
+counts change, mostly downward, because corrections are now unrelaxed and the coarse eigensolve
+is converged.</p>
 </section>
-<section id="limitations">
-<h2><span class="section-number">9.8. </span>Limitations<a class="headerlink" href="#limitations" title="Link to this heading"></a></h2>
-<p>Current limitations are:</p>
+<section id="supported-scope-and-limitations">
+<h2><span class="section-number">9.11. </span>Supported Scope And Limitations<a class="headerlink" href="#supported-scope-and-limitations" title="Link to this heading"></a></h2>
+<p>CMFD supports one or more groupsets, AAH and CBC sweeps, all the coarse meshes above,
+reflecting and non-reflecting boundaries, delayed neutrons, adjoint problems, and transport with
+any scattering order. CMFD itself accelerates the scalar-flux balance.</p>
+<p>Current limitations:</p>
 <ul class="simple">
-<li><p>CMFD is integrated with <a class="reference internal" href="../pyapi/generated/pyopensn.solver.PowerIterationKEigenSolver.html#pyopensn.solver.PowerIterationKEigenSolver" title="pyopensn.solver.PowerIterationKEigenSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.PowerIterationKEigenSolver</span></code></a>,
-not <a class="reference internal" href="../pyapi/generated/pyopensn.solver.NonLinearKEigenSolver.html#pyopensn.solver.NonLinearKEigenSolver" title="pyopensn.solver.NonLinearKEigenSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.NonLinearKEigenSolver</span></code></a>.</p></li>
-<li><p>CMFD is not supported in 1D spherical geometry. The coarse balance uses mesh
-cell volumes and face areas; in 1D spherical geometry the face areas are
-spherical (zero at the center) but the volumes are slab lengths. RZ geometry
-is supported.</p></li>
-<li><p>Local aggregation is rank-local. Coarse cells are not formed across MPI rank
-boundaries.</p></li>
-<li><p>The CMFD coarse solve uses PETSc on the host. GPU CMFD solves are not
-selected automatically.</p></li>
-<li><p>The correction is a scalar-flux correction. Angular flux and higher scattering
-moments remain governed by the high-order transport solve.</p></li>
+<li><p>CMFD works with <a class="reference internal" href="../pyapi/generated/pyopensn.solver.PowerIterationKEigenSolver.html#pyopensn.solver.PowerIterationKEigenSolver" title="pyopensn.solver.PowerIterationKEigenSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.PowerIterationKEigenSolver</span></code></a>, not
+<a class="reference internal" href="../pyapi/generated/pyopensn.solver.NonLinearKEigenSolver.html#pyopensn.solver.NonLinearKEigenSolver" title="pyopensn.solver.NonLinearKEigenSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.NonLinearKEigenSolver</span></code></a>.</p></li>
+<li><p>CMFD is not supported in 1D spherical geometry. The coarse balance uses cell volumes and face
+areas, and in 1D spherical geometry the face areas are spherical while the volumes are slab
+lengths. RZ geometry is supported.</p></li>
+<li><p>The coarse solve runs on the host with PETSc.</p></li>
+<li><p>The correction scales the scalar flux. The angular flux and the higher scattering moments
+follow from the next transport sweep.</p></li>
 </ul>
 </section>
 </section>

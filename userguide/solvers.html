@@ -941,16 +941,16 @@ acceleration.</p>
 <span class="math notranslate nohighlight">\((1-\rho)\,\)</span> <code class="docutils literal notranslate"><span class="pre">k_tol</span></code> in two consecutive iterations, the
 fission-source change is below <span class="math notranslate nohighlight">\((1-\rho)\,\)</span> <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code>
 unless <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code> is <code class="docutils literal notranslate"><span class="pre">0</span></code>, and the acceleration method, if any,
-allows convergence (for CMFD, see <code class="docutils literal notranslate"><span class="pre">balance_residual_tolerance</span></code>), or until
-<code class="docutils literal notranslate"><span class="pre">max_iters</span></code> is reached. A change below the round-off level
-<span class="math notranslate nohighlight">\(100\epsilon\)</span>, about <code class="docutils literal notranslate"><span class="pre">2.2e-14</span></code>, also passes its test. The convergence
-rate <span class="math notranslate nohighlight">\(\rho\)</span> is estimated from the change of the production-normalized
-flux between iterations. A single small change also occurs where an
-accelerated eigenvalue sequence overshoots and turns around, so one is not
-taken as convergence. The eigenvalue can settle while the fission source
-still changes, which the fission-source test detects. That test sees only
-the fission production of fissionable cells, so it does not detect a change
-of the flux in cells that do not fission</p></li>
+allows convergence (CMFD withholds it only after an update whose correction
+was skipped), or until <code class="docutils literal notranslate"><span class="pre">max_iters</span></code> is reached. A change below the round-off
+level <span class="math notranslate nohighlight">\(100\epsilon\)</span>, about <code class="docutils literal notranslate"><span class="pre">2.2e-14</span></code>, also passes its test. The
+convergence rate <span class="math notranslate nohighlight">\(\rho\)</span> is estimated from the change of the
+production-normalized flux between iterations. A single small change also
+occurs where an accelerated eigenvalue sequence overshoots and turns around,
+so one is not taken as convergence. The eigenvalue can settle while the
+fission source still changes, which the fission-source test detects. That
+test sees only the fission production of fissionable cells, so it does not
+detect a change of the flux in cells that do not fission</p></li>
 <li><p>in adjoint mode, reorients the solution: each direction’s angular flux is
 swapped with that of its opposite direction and each flux moment of degree
 <span class="math notranslate nohighlight">\(\ell\)</span> is multiplied by <span class="math notranslate nohighlight">\((-1)^\ell\)</span> (see <a class="reference internal" href="../theory/adjoint.html"><span class="doc">Adjoint Flux Formalism</span></a>). This happens after the final restart dump, so

@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>5.4.7. C5G7 Benchmark with CMFD &mdash; OpenSn 1.0.1 documentation</title>
+  <title>5.4.6. C5G7 Benchmark with CMFD &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=e59714d7" />
       <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=95c83b7e" />
@@ -30,7 +30,7 @@
     <link rel="index" title="Index" href="../../../genindex.html" />
     <link rel="search" title="Search" href="../../../search.html" />
     <link rel="next" title="6. Applications" href="../../applications/index.html" />
-    <link rel="prev" title="5.4.6. CMFD Convergence and Diagnostics" href="cmfd_convergence_diagnostics.html" /> 
+    <link rel="prev" title="5.4.5. CMFD Convergence and Diagnostics" href="cmfd_convergence_diagnostics.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -69,10 +69,9 @@
 <li class="toctree-l4"><a class="reference internal" href="cmfd_basics.html">5.4.1. CMFD Basics</a></li>
 <li class="toctree-l4"><a class="reference internal" href="cmfd_coarse_mesh.html">5.4.2. CMFD Coarse Mesh</a></li>
 <li class="toctree-l4"><a class="reference internal" href="cmfd_energy_groupsets.html">5.4.3. CMFD Energy Groups and Groupsets</a></li>
-<li class="toctree-l4"><a class="reference internal" href="cmfd_closure_relaxation.html">5.4.4. CMFD Current Closure and Relaxation</a></li>
-<li class="toctree-l4"><a class="reference internal" href="cmfd_transport_update.html">5.4.5. CMFD Transport Updates</a></li>
-<li class="toctree-l4"><a class="reference internal" href="cmfd_convergence_diagnostics.html">5.4.6. CMFD Convergence and Diagnostics</a></li>
-<li class="toctree-l4 current"><a class="current reference internal" href="#">5.4.7. C5G7 Benchmark with CMFD</a></li>
+<li class="toctree-l4"><a class="reference internal" href="cmfd_transport_update.html">5.4.4. CMFD Transport Updates</a></li>
+<li class="toctree-l4"><a class="reference internal" href="cmfd_convergence_diagnostics.html">5.4.5. CMFD Convergence and Diagnostics</a></li>
+<li class="toctree-l4 current"><a class="current reference internal" href="#">5.4.6. C5G7 Benchmark with CMFD</a></li>
 </ul>
 </li>
 </ul>
@@ -104,7 +103,7 @@
           <li class="breadcrumb-item"><a href="../../index.html">Tutorials</a></li>
           <li class="breadcrumb-item"><a href="../index.html"><span class="section-number">5. </span>Numerical Methods</a></li>
           <li class="breadcrumb-item"><a href="index.html"><span class="section-number">5.4. </span>CMFD Acceleration</a></li>
-      <li class="breadcrumb-item active"><span class="section-number">5.4.7. </span>C5G7 Benchmark with CMFD</li>
+      <li class="breadcrumb-item active"><span class="section-number">5.4.6. </span>C5G7 Benchmark with CMFD</li>
       <li class="wy-breadcrumbs-aside">
       </li>
   </ul>
@@ -114,11 +113,11 @@
            <div itemprop="articleBody">
              
   <section id="C5G7-Benchmark-with-CMFD">
-<h1><span class="section-number">5.4.7. </span>C5G7 Benchmark with CMFD<a class="headerlink" href="#C5G7-Benchmark-with-CMFD" title="Link to this heading"></a></h1>
+<h1><span class="section-number">5.4.6. </span>C5G7 Benchmark with CMFD<a class="headerlink" href="#C5G7-Benchmark-with-CMFD" title="Link to this heading"></a></h1>
 <p><img alt="C5G7 quarter-core layout" src="../../../_images/c5g7_layout.png" /></p>
-<p>This tutorial solves the C5G7 benchmark core with heterogeneous pins and CMFD, and maps the pin fission rates. It applies the settings studied in the other tutorials of this series to a mesh on which mixed-material aggregation matters most.</p>
+<p>This tutorial solves the C5G7 benchmark core with heterogeneous pins and CMFD, and maps the pin fission rates. It applies the settings studied in the other tutorials of this series to a mesh on which every pin cell holds several transport cells of different materials.</p>
 <section id="The-C5G7-model">
-<h2><span class="section-number">5.4.7.1. </span>The C5G7 model<a class="headerlink" href="#The-C5G7-model" title="Link to this heading"></a></h2>
+<h2><span class="section-number">5.4.6.1. </span>The C5G7 model<a class="headerlink" href="#The-C5G7-model" title="Link to this heading"></a></h2>
 <p>The C5G7 benchmark [Lewis et al., NEA/NSC/DOC(2003)16] is a quarter core of four 17 x 17 pin assemblies and a water reflector. The UO<span class="math notranslate nohighlight">\(_2\)</span> assemblies sit on the diagonal. The MOX assemblies have three enrichment zones (4.3%, 7.0% and 8.7%). Every assembly has 24 guide tubes and a central fission chamber. The pin pitch is 1.26 cm and the reflector is one assembly (21.42 cm) thick. The core center is in the lower-left corner, so the left and bottom boundaries are reflecting and the right
 and top boundaries are vacuum. The benchmark provides seven-group cross sections with upscattering in the four thermal groups.</p>
 <p>The tutorials in this series use two models of that core.</p>
@@ -129,14 +128,14 @@ and top boundaries are vacuum. The benchmark provides seven-group cross sections
 <p>Both use a 2 x 2 KBA partition, so run the generated scripts with four MPI processes. A light quadrature keeps the run times short. Production calculations need more directions.</p>
 </section>
 <section id="The-heterogeneous-model">
-<h2><span class="section-number">5.4.7.2. </span>The heterogeneous model<a class="headerlink" href="#The-heterogeneous-model" title="Link to this heading"></a></h2>
+<h2><span class="section-number">5.4.6.2. </span>The heterogeneous model<a class="headerlink" href="#The-heterogeneous-model" title="Link to this heading"></a></h2>
 <p>Each fuel pin is a square of the same area as the 0.54 cm-radius pin (side 0.957 cm), centered in its pin cell and surrounded by moderator, so every pin cell is a 3 x 3 block of mesh cells. The reflector uses 0.63 cm cells. The mesh has 18496 cells, and the quadrature has eight directions. Square pins of equal area keep the material inventory of the benchmark but not its geometry, so the eigenvalue differs from the benchmark’s reference (1.18655, from MCNP with round pins) by about the geometry
 and quadrature error.</p>
 </section>
 <section id="Model-and-measurement-code">
-<h2><span class="section-number">5.4.7.3. </span>Model and measurement code<a class="headerlink" href="#Model-and-measurement-code" title="Link to this heading"></a></h2>
-<p>The next two cells build the C5G7 problem and measure a solve. They are the same in every tutorial of this series. <code class="docutils literal notranslate"><span class="pre">solve()</span></code> builds a fresh problem for each case, so every solve starts from the same state. It returns the eigenvalue, the number of power iterations (outers), the number of transport sweeps, the number of CMFD coarse cells, the number of skipped CMFD corrections, whether the solve converged, the wall time, and the fission rate of every fuel pin normalized to the average fuel pin.
-The wall time covers building the problem, initializing the solver, and the solve. Building the problem is the same in every case.</p>
+<h2><span class="section-number">5.4.6.3. </span>Model and measurement code<a class="headerlink" href="#Model-and-measurement-code" title="Link to this heading"></a></h2>
+<p>The next two cells build the C5G7 problem and measure a solve. They are the same in every tutorial of this series. <code class="docutils literal notranslate"><span class="pre">solve()</span></code> builds a fresh problem for each case, so every solve starts from the same state. Its <code class="docutils literal notranslate"><span class="pre">cmfd</span></code> argument holds the <code class="docutils literal notranslate"><span class="pre">CMFDAcceleration</span></code> options, and without it the power iteration is unaccelerated. Its <code class="docutils literal notranslate"><span class="pre">solver</span></code> argument holds further <code class="docutils literal notranslate"><span class="pre">PowerIterationKEigenSolver</span></code> options, such as <code class="docutils literal notranslate"><span class="pre">sweeps_per_update</span></code>. It returns the eigenvalue, the number of power iterations (outers),
+the number of transport sweeps, the number of CMFD coarse cells, the number of skipped CMFD corrections, whether the solve converged, the wall time, and the fission rate of every fuel pin normalized to the average fuel pin. The wall time covers building the problem, initializing the solver, and the solve. Building the problem is the same in every case.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
@@ -339,29 +338,31 @@ The wall time covers building the problem, initializing the solver, and the solv
     <span class="k">return</span> <span class="p">{</span><span class="n">pin</span><span class="p">:</span> <span class="n">rate</span> <span class="o">/</span> <span class="n">mean</span> <span class="k">for</span> <span class="n">pin</span><span class="p">,</span> <span class="n">rate</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">pins</span><span class="p">,</span> <span class="n">rates</span><span class="p">)}</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">solve</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">k_tol</span><span class="o">=</span><span class="mf">1.0e-7</span><span class="p">,</span> <span class="n">max_iters</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span> <span class="o">**</span><span class="n">problem_options</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">solve</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">solver</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">k_tol</span><span class="o">=</span><span class="mf">1.0e-7</span><span class="p">,</span> <span class="n">max_iters</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span> <span class="o">**</span><span class="n">problem_options</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Build a fresh problem, solve it with power iteration, and return the metrics.</span>
 
 <span class="sd">    cmfd holds the CMFDAcceleration options. Without it the power iteration is unaccelerated.</span>
+<span class="sd">    solver holds further PowerIterationKEigenSolver options, such as sweeps_per_update.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">comm</span><span class="o">.</span><span class="n">Barrier</span><span class="p">()</span>
     <span class="n">start</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">Wtime</span><span class="p">()</span>
     <span class="n">problem</span><span class="p">,</span> <span class="n">cross_sections</span> <span class="o">=</span> <span class="n">make_problem</span><span class="p">(</span><span class="o">**</span><span class="n">problem_options</span><span class="p">)</span>
     <span class="n">acceleration</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">solver_options</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;problem&quot;</span><span class="p">:</span> <span class="n">problem</span><span class="p">,</span> <span class="s2">&quot;k_tol&quot;</span><span class="p">:</span> <span class="n">k_tol</span><span class="p">,</span> <span class="s2">&quot;max_iters&quot;</span><span class="p">:</span> <span class="n">max_iters</span><span class="p">}</span>
+    <span class="n">solver_options</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">solver</span> <span class="ow">or</span> <span class="p">{})</span>
     <span class="k">if</span> <span class="n">cmfd</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">acceleration</span> <span class="o">=</span> <span class="n">CMFDAcceleration</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">,</span> <span class="o">**</span><span class="n">cmfd</span><span class="p">)</span>
         <span class="n">solver_options</span><span class="p">[</span><span class="s2">&quot;acceleration&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">acceleration</span>
-    <span class="n">solver</span> <span class="o">=</span> <span class="n">PowerIterationKEigenSolver</span><span class="p">(</span><span class="o">**</span><span class="n">solver_options</span><span class="p">)</span>
-    <span class="n">solver</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>
-    <span class="n">solver</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+    <span class="n">power_iteration</span> <span class="o">=</span> <span class="n">PowerIterationKEigenSolver</span><span class="p">(</span><span class="o">**</span><span class="n">solver_options</span><span class="p">)</span>
+    <span class="n">power_iteration</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>
+    <span class="n">power_iteration</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
     <span class="n">seconds</span> <span class="o">=</span> <span class="n">comm</span><span class="o">.</span><span class="n">allreduce</span><span class="p">(</span><span class="n">MPI</span><span class="o">.</span><span class="n">Wtime</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span><span class="p">,</span> <span class="n">op</span><span class="o">=</span><span class="n">MPI</span><span class="o">.</span><span class="n">MAX</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">&quot;label&quot;</span><span class="p">:</span> <span class="n">label</span><span class="p">,</span>
-        <span class="s2">&quot;k&quot;</span><span class="p">:</span> <span class="n">solver</span><span class="o">.</span><span class="n">GetEigenvalue</span><span class="p">(),</span>
-        <span class="s2">&quot;outers&quot;</span><span class="p">:</span> <span class="n">solver</span><span class="o">.</span><span class="n">GetNumPowerIterations</span><span class="p">(),</span>
-        <span class="s2">&quot;sweeps&quot;</span><span class="p">:</span> <span class="n">solver</span><span class="o">.</span><span class="n">GetNumSweeps</span><span class="p">(),</span>
-        <span class="s2">&quot;converged&quot;</span><span class="p">:</span> <span class="n">solver</span><span class="o">.</span><span class="n">IsConverged</span><span class="p">(),</span>
+        <span class="s2">&quot;k&quot;</span><span class="p">:</span> <span class="n">power_iteration</span><span class="o">.</span><span class="n">GetEigenvalue</span><span class="p">(),</span>
+        <span class="s2">&quot;outers&quot;</span><span class="p">:</span> <span class="n">power_iteration</span><span class="o">.</span><span class="n">GetNumPowerIterations</span><span class="p">(),</span>
+        <span class="s2">&quot;sweeps&quot;</span><span class="p">:</span> <span class="n">power_iteration</span><span class="o">.</span><span class="n">GetNumSweeps</span><span class="p">(),</span>
+        <span class="s2">&quot;converged&quot;</span><span class="p">:</span> <span class="n">power_iteration</span><span class="o">.</span><span class="n">IsConverged</span><span class="p">(),</span>
         <span class="s2">&quot;coarse_cells&quot;</span><span class="p">:</span> <span class="n">acceleration</span><span class="o">.</span><span class="n">GetNumCoarseCells</span><span class="p">()</span> <span class="k">if</span> <span class="n">acceleration</span> <span class="k">else</span> <span class="mi">0</span><span class="p">,</span>
         <span class="s2">&quot;skipped&quot;</span><span class="p">:</span> <span class="n">acceleration</span><span class="o">.</span><span class="n">GetNumSkippedCorrections</span><span class="p">()</span> <span class="k">if</span> <span class="n">acceleration</span> <span class="k">else</span> <span class="mi">0</span><span class="p">,</span>
         <span class="s2">&quot;seconds&quot;</span><span class="p">:</span> <span class="n">seconds</span><span class="p">,</span>
@@ -398,24 +399,26 @@ The wall time covers building the problem, initializing the solver, and the solv
 </div>
 </section>
 <section id="Solve-with-CMFD">
-<h2><span class="section-number">5.4.7.4. </span>Solve with CMFD<a class="headerlink" href="#Solve-with-CMFD" title="Link to this heading"></a></h2>
-<p>Every fuel square is one mesh cell surrounded by moderator cells. With single-material aggregation, each of the more than 1150 fuel, guide-tube and fission-chamber cells would be a coarse cell on its own. Mixed-material aggregates of up to 16 cells, about two pin cells, follow the pins instead. The other settings are those of the <a class="reference internal" href="cmfd_basics.html"><span class="doc">basics tutorial</span></a>.</p>
-<p>The reference eigenvalue of this model, 1.185125978, comes from a CMFD solve with tolerances far tighter than the ones used here.</p>
+<h2><span class="section-number">5.4.6.4. </span>Solve with CMFD<a class="headerlink" href="#Solve-with-CMFD" title="Link to this heading"></a></h2>
+<p>Every fuel square is one mesh cell surrounded by moderator cells, so every pin cell of the core is a 3 x 3 block of mesh cells of two materials. The reflector uses 0.63 cm cells, and the mesh lines of each axis are set separately, so a reflector pin cell in the rows or columns of the core is a 3 x 2 or 2 x 3 block, and one in the corner of the reflector a 2 x 2 block. The pin-lattice coarse mesh of the <a class="reference internal" href="cmfd_basics.html"><span class="doc">basics tutorial</span></a> follows the pins: each of its 2601 coarse cells is one
+pin cell, and CMFD homogenizes the fuel and moderator of each pin with the transport flux of the current iterate. The other settings are also those of the basics tutorial: two coarse groups and one sweep per update.</p>
+<p>The reference eigenvalue of this model, 1.185125978, comes from unaccelerated power iteration converged to <code class="docutils literal notranslate"><span class="pre">k_tol=1e-11</span></code> and <code class="docutils literal notranslate"><span class="pre">fission_source_tol=1e-9</span></code>, which agrees with earlier tightly converged CMFD solves.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
 <div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">K_REFERENCE</span> <span class="o">=</span> <span class="mf">1.185125978</span>
 <span class="n">K_BENCHMARK</span> <span class="o">=</span> <span class="mf">1.18655</span>
+<span class="n">PIN_LATTICE</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;reactor_lattice&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;origin&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span>
+    <span class="s2">&quot;pitch&quot;</span><span class="p">:</span> <span class="p">[</span><span class="n">PITCH</span><span class="p">,</span> <span class="n">PITCH</span><span class="p">],</span>
+    <span class="s2">&quot;shape&quot;</span><span class="p">:</span> <span class="p">[</span><span class="n">DOMAIN_PINS</span><span class="p">,</span> <span class="n">DOMAIN_PINS</span><span class="p">],</span>
+<span class="p">}</span>
 
 <span class="n">result</span> <span class="o">=</span> <span class="n">solve</span><span class="p">(</span>
     <span class="s2">&quot;C5G7 heterogeneous&quot;</span><span class="p">,</span>
-    <span class="n">cmfd</span><span class="o">=</span><span class="p">{</span>
-        <span class="s2">&quot;aggregation_size&quot;</span><span class="p">:</span> <span class="mi">16</span><span class="p">,</span>
-        <span class="s2">&quot;allow_mixed_material_aggregation&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-        <span class="s2">&quot;group_aggregation_size&quot;</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span>
-        <span class="s2">&quot;update_wgs_max_its&quot;</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span>
-    <span class="p">},</span>
+    <span class="n">cmfd</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;coarse_mesh&quot;</span><span class="p">:</span> <span class="n">PIN_LATTICE</span><span class="p">,</span> <span class="s2">&quot;coarse_groups&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">},</span>
     <span class="n">homogenized</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
     <span class="n">n_azimuthal</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
 <span class="p">)</span>
@@ -428,7 +431,7 @@ The wall time covers building the problem, initializing the solver, and the solv
 </div>
 </section>
 <section id="Compare-with-the-benchmark">
-<h2><span class="section-number">5.4.7.5. </span>Compare with the benchmark<a class="headerlink" href="#Compare-with-the-benchmark" title="Link to this heading"></a></h2>
+<h2><span class="section-number">5.4.6.5. </span>Compare with the benchmark<a class="headerlink" href="#Compare-with-the-benchmark" title="Link to this heading"></a></h2>
 <p>The benchmark reports pin fission rates normalized to an average of one over its 1056 fuel pins, and assembly powers as the sums of those rates over each assembly. Its MCNP reference gives 492.8 for the inner UO<span class="math notranslate nohighlight">\(_2\)</span> assembly, 211.7 for each MOX assembly and 139.1 for the outer UO<span class="math notranslate nohighlight">\(_2\)</span> assembly, with a maximum pin fission rate of 2.498 and a minimum of 0.232. These published assembly values sum to 1055.3 rather than 1056, with the MOX value counted for both MOX assemblies. The
 comparison uses them as published. The difference of 0.07% is small compared with the differences below.</p>
 <div class="nbinput nblast docutils container">
@@ -466,11 +469,11 @@ comparison uses them as published. The difference of 0.07% is small compared wit
 </pre></div>
 </div>
 </div>
-<p>The assembly powers agree with the benchmark to about one percent and the extreme pin fission rates to about two percent, although the model uses square pins and only eight directions. The eigenvalue differs by about 140 pcm. The CMFD eigenvalue agrees with the tightly converged reference of the same model to about 1e-8, so the eigenvalue difference comes from the model. The pin fission rates are not compared with an unaccelerated solve of the same model here, so this comparison alone does not
-separate model error from iteration error in them.</p>
+<p>CMFD converges in 39 power iterations of one sweep each, the same number as on the pin-homogenized model, because the coarse cells are the same pin cells. The assembly powers agree with the benchmark to about one percent and the extreme pin fission rates to about two percent, although the model uses square pins and only eight directions. The eigenvalue differs by about 140 pcm. The CMFD eigenvalue agrees with the tightly converged reference of the same model to about 1e-8, so the eigenvalue
+difference comes from the model. The pin fission rates are not compared with an unaccelerated solve of the same model here, so this comparison alone does not separate model error from iteration error in them.</p>
 </section>
 <section id="Pin-fission-rates">
-<h2><span class="section-number">5.4.7.6. </span>Pin fission rates<a class="headerlink" href="#Pin-fission-rates" title="Link to this heading"></a></h2>
+<h2><span class="section-number">5.4.6.6. </span>Pin fission rates<a class="headerlink" href="#Pin-fission-rates" title="Link to this heading"></a></h2>
 <p>The inner UO<span class="math notranslate nohighlight">\(_2\)</span> assembly produces almost half of the power, and the peak is near the core center. Each MOX assembly produces less than half as much, because its fuel absorbs thermal neutrons strongly and its outer ring has the lowest enrichment. The outer UO<span class="math notranslate nohighlight">\(_2\)</span> assembly, next to the reflector on two sides, produces the least.</p>
 <p>The following code, kept in Markdown so the regression test writes no files, plots the map with matplotlib.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
@@ -504,7 +507,7 @@ separate model error from iteration error in them.</p>
 </div>
 </section>
 <section id="Finalize-(for-Jupyter-Notebook-only)">
-<h2><span class="section-number">5.4.7.7. </span>Finalize (for Jupyter Notebook only)<a class="headerlink" href="#Finalize-(for-Jupyter-Notebook-only)" title="Link to this heading"></a></h2>
+<h2><span class="section-number">5.4.6.7. </span>Finalize (for Jupyter Notebook only)<a class="headerlink" href="#Finalize-(for-Jupyter-Notebook-only)" title="Link to this heading"></a></h2>
 <p>In script mode, PyOpenSn handles finalization automatically. In a Jupyter kernel, finalize OpenSn before MPI.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
@@ -526,7 +529,7 @@ separate model error from iteration error in them.</p>
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
-        <a href="cmfd_convergence_diagnostics.html" class="btn btn-neutral float-left" title="5.4.6. CMFD Convergence and Diagnostics" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="cmfd_convergence_diagnostics.html" class="btn btn-neutral float-left" title="5.4.5. CMFD Convergence and Diagnostics" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
         <a href="../../applications/index.html" class="btn btn-neutral float-right" title="6. Applications" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 

@@ -68,10 +68,9 @@
 <li class="toctree-l4"><a class="reference internal" href="cmfd_basics.html">5.4.1. CMFD Basics</a></li>
 <li class="toctree-l4"><a class="reference internal" href="cmfd_coarse_mesh.html">5.4.2. CMFD Coarse Mesh</a></li>
 <li class="toctree-l4"><a class="reference internal" href="cmfd_energy_groupsets.html">5.4.3. CMFD Energy Groups and Groupsets</a></li>
-<li class="toctree-l4"><a class="reference internal" href="cmfd_closure_relaxation.html">5.4.4. CMFD Current Closure and Relaxation</a></li>
-<li class="toctree-l4"><a class="reference internal" href="cmfd_transport_update.html">5.4.5. CMFD Transport Updates</a></li>
-<li class="toctree-l4"><a class="reference internal" href="cmfd_convergence_diagnostics.html">5.4.6. CMFD Convergence and Diagnostics</a></li>
-<li class="toctree-l4"><a class="reference internal" href="c5g7_benchmark.html">5.4.7. C5G7 Benchmark with CMFD</a></li>
+<li class="toctree-l4"><a class="reference internal" href="cmfd_transport_update.html">5.4.4. CMFD Transport Updates</a></li>
+<li class="toctree-l4"><a class="reference internal" href="cmfd_convergence_diagnostics.html">5.4.5. CMFD Convergence and Diagnostics</a></li>
+<li class="toctree-l4"><a class="reference internal" href="c5g7_benchmark.html">5.4.6. C5G7 Benchmark with CMFD</a></li>
 </ul>
 </li>
 </ul>
@@ -114,14 +113,16 @@
   <section id="cmfd-acceleration">
 <h1><span class="section-number">5.4. </span>CMFD Acceleration<a class="headerlink" href="#cmfd-acceleration" title="Link to this heading"></a></h1>
 <p>These tutorials show how to use coarse-mesh finite-difference (CMFD) acceleration for k-eigenvalue
-problems and how its options affect convergence and cost. Each one solves the C5G7 benchmark core
+problems and how its settings affect convergence and cost. Each one solves the C5G7 benchmark core
 with unaccelerated power iteration or with several CMFD settings and compares the eigenvalue, the
 number of power iterations and transport sweeps, and the wall time. Start with the basics tutorial.
 The others can be read in any order.</p>
 <p>The tutorials use a pin-homogenized model of the C5G7 core, in which every pin cell is one mesh
 cell, so that each solve takes a few seconds. The benchmark tutorial solves the same core with
 heterogeneous pins. Run each tutorial with four MPI processes and the <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> module. The
-<a class="reference internal" href="../../../userguide/cmfd_acceleration.html"><span class="doc">CMFD user guide</span></a> describes every option in detail.</p>
+<a class="reference internal" href="../../../userguide/cmfd_acceleration.html"><span class="doc">CMFD user guide</span></a> describes every option in detail.
+The method itself is fixed, so the tutorials vary only the coarse mesh, the coarse energy groups,
+the transport update and the convergence tolerances.</p>
 <p>The tutorials find the C5G7 cross sections by searching for <code class="docutils literal notranslate"><span class="pre">test/assets/xs/c5g7</span></code> in the
 directory of the script, or the working directory of the notebook kernel, and in its parents. Keep
 an exported script, or start the notebook kernel, inside an OpenSn checkout, for example in this
@@ -146,25 +147,20 @@ mpiexec<span class="w"> </span>-n<span class="w"> </span><span class="m">4</span
 <td><p>Power iteration with and without CMFD, what one CMFD iteration does, status lines</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="cmfd_coarse_mesh.html"><span class="doc">CMFD Coarse Mesh</span></a></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">coarse_mesh</span></code> (<code class="docutils literal notranslate"><span class="pre">identity</span></code>, <code class="docutils literal notranslate"><span class="pre">local_aggregation</span></code>, <code class="docutils literal notranslate"><span class="pre">global_aggregation</span></code>),
-<code class="docutils literal notranslate"><span class="pre">aggregation_size</span></code>, <code class="docutils literal notranslate"><span class="pre">allow_mixed_material_aggregation</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">coarse_mesh</span></code> (<code class="docutils literal notranslate"><span class="pre">identity</span></code>, <code class="docutils literal notranslate"><span class="pre">reactor_lattice</span></code>, <code class="docutils literal notranslate"><span class="pre">cartesian</span></code>, <code class="docutils literal notranslate"><span class="pre">logical_volumes</span></code>,
+<code class="docutils literal notranslate"><span class="pre">local_aggregation</span></code>, <code class="docutils literal notranslate"><span class="pre">global_aggregation</span></code>)</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="cmfd_energy_groupsets.html"><span class="doc">CMFD Energy Groups and Groupsets</span></a></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">group_aggregation_size</span></code>, CMFD with more than one groupset</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">coarse_groups</span></code>, CMFD with more than one groupset</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="cmfd_closure_relaxation.html"><span class="doc">CMFD Current Closure and Relaxation</span></a></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">current_closure</span></code> (<code class="docutils literal notranslate"><span class="pre">partial</span></code> and <code class="docutils literal notranslate"><span class="pre">net</span></code>) on thin and thick coarse cells,
-<code class="docutils literal notranslate"><span class="pre">relaxation</span></code>, correction safeties</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="cmfd_transport_update.html"><span class="doc">CMFD Transport Updates</span></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sweeps_per_update</span></code>, Richardson and GMRES transport updates</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="cmfd_transport_update.html"><span class="doc">CMFD Transport Updates</span></a></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">update_wgs_max_its</span></code>, <code class="docutils literal notranslate"><span class="pre">update_wgs_abs_tol</span></code>, Richardson and GMRES transport updates</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="cmfd_convergence_diagnostics.html"><span class="doc">CMFD Convergence and Diagnostics</span></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">k_tol</span></code> and <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code>, <code class="docutils literal notranslate"><span class="pre">verbose</span></code> diagnostics, kept coarse values,
+skipped corrections, <code class="docutils literal notranslate"><span class="pre">petsc_options</span></code>, adjoint problems</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="cmfd_convergence_diagnostics.html"><span class="doc">CMFD Convergence and Diagnostics</span></a></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">balance_residual_tolerance</span></code>, the coarse eigenvalue solve (<code class="docutils literal notranslate"><span class="pre">pi_max_its</span></code>,
-<code class="docutils literal notranslate"><span class="pre">pi_k_tol</span></code>, <code class="docutils literal notranslate"><span class="pre">pi_phi_tol</span></code>), <code class="docutils literal notranslate"><span class="pre">coarse_solver_policy</span></code>, <code class="docutils literal notranslate"><span class="pre">verbose</span></code> diagnostics, skipped
-corrections, <code class="docutils literal notranslate"><span class="pre">inactive_iterations</span></code>, adjoint problems</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="c5g7_benchmark.html"><span class="doc">C5G7 Benchmark with CMFD</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="c5g7_benchmark.html"><span class="doc">C5G7 Benchmark with CMFD</span></a></p></td>
 <td><p>The C5G7 core with heterogeneous pins and the pin fission-rate map</p></td>
 </tr>
 </tbody>
@@ -174,10 +170,9 @@ corrections, <code class="docutils literal notranslate"><span class="pre">inacti
 <li class="toctree-l1"><a class="reference internal" href="cmfd_basics.html">5.4.1. CMFD Basics</a></li>
 <li class="toctree-l1"><a class="reference internal" href="cmfd_coarse_mesh.html">5.4.2. CMFD Coarse Mesh</a></li>
 <li class="toctree-l1"><a class="reference internal" href="cmfd_energy_groupsets.html">5.4.3. CMFD Energy Groups and Groupsets</a></li>
-<li class="toctree-l1"><a class="reference internal" href="cmfd_closure_relaxation.html">5.4.4. CMFD Current Closure and Relaxation</a></li>
-<li class="toctree-l1"><a class="reference internal" href="cmfd_transport_update.html">5.4.5. CMFD Transport Updates</a></li>
-<li class="toctree-l1"><a class="reference internal" href="cmfd_convergence_diagnostics.html">5.4.6. CMFD Convergence and Diagnostics</a></li>
-<li class="toctree-l1"><a class="reference internal" href="c5g7_benchmark.html">5.4.7. C5G7 Benchmark with CMFD</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cmfd_transport_update.html">5.4.4. CMFD Transport Updates</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cmfd_convergence_diagnostics.html">5.4.5. CMFD Convergence and Diagnostics</a></li>
+<li class="toctree-l1"><a class="reference internal" href="c5g7_benchmark.html">5.4.6. C5G7 Benchmark with CMFD</a></li>
 </ul>
 </div>
 </section>

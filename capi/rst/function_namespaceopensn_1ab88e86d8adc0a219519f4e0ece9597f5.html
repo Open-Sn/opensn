@@ -26,8 +26,8 @@
     <script src="../../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
     <link rel="search" title="Search" href="../../search.html" />
-    <link rel="next" title="Function opensn::CMFDProlongateScalarFluxRatio" href="function_namespaceopensn_1a1908c2e0eac473c1ac1e53f3b62ffef3.html" />
-    <link rel="prev" title="Function opensn::ClosureRTheta" href="function_namespaceopensn_1a424af08ea8d40e3b52aa385036240185.html" /> 
+    <link rel="next" title="Function opensn::CMFDRatioChangesSign" href="function_namespaceopensn_1af0b55849abe962510d49c993e822d420.html" />
+    <link rel="prev" title="Function opensn::CMFDComputeFineCellRatios" href="function_namespaceopensn_1a646dfcfc46186b1aa1cadd10eaed46b5.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -108,8 +108,10 @@
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1aa2e0f8b0d2a01c4da06dad248d229bfc.html">Function opensn::CheckPlaneTetIntersect</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a3245523263defd9529aa855d5d5d0564.html">Function opensn::CheckPointInTriangle</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a424af08ea8d40e3b52aa385036240185.html">Function opensn::ClosureRTheta</a></li>
+<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a73d135702388e49b031d7a42276319c8.html">Function opensn::CMFDApplyFineCellRatios</a></li>
+<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a646dfcfc46186b1aa1cadd10eaed46b5.html">Function opensn::CMFDComputeFineCellRatios</a></li>
 <li class="toctree-l4 current"><a class="current reference internal" href="#">Function opensn::CMFDCountSignChangingRatios</a></li>
-<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a1908c2e0eac473c1ac1e53f3b62ffef3.html">Function opensn::CMFDProlongateScalarFluxRatio</a></li>
+<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1af0b55849abe962510d49c993e822d420.html">Function opensn::CMFDRatioChangesSign</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a7663509cae88ed8876c4c9b9ecd4f7f8.html">Function opensn::CMFDRelativeBalanceResidual</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1adf1a3da59a6e53ac9c5775d31c928702.html">Function opensn::CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem&amp;, unsigned int, unsigned int, unsigned int, const CMFDCoarseMesh&amp;, const std::vector&lt;double&gt;&amp;)</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a1003ac6b77f9886c19dfdfd94c977d46.html">Function opensn::CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem&amp;, unsigned int, unsigned int, const CMFDCoarseMesh&amp;, const std::vector&lt;double&gt;&amp;)</a></li>
@@ -405,7 +407,7 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn27CMFDCountSignChangingRatiosERKNSt6vectorIdEERKNSt6vectorIdEE">
 <span class="target" id="namespaceopensn_1ab88e86d8adc0a219519f4e0ece9597f5"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-prename descclassname"><span class="n"><span class="pre">opensn</span></span><span class="p"><span class="pre">::</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">CMFDCountSignChangingRatios</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">coarse_phi_old</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">coarse_phi_new</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn27CMFDCountSignChangingRatiosERKNSt6vectorIdEERKNSt6vectorIdEE" title="Link to this definition"></a><br /></dt>
 <dd><p>Count the coarse values whose prolongation ratio would not preserve the sign of the fine flux. </p>
-<p>CMFDProlongateScalarFluxRatio scales the fine flux of each coarse cell and coarse group by <code class="docutils literal notranslate"><span class="pre">coarse_phi_new</span> <span class="pre">/</span> <span class="pre">coarse_phi_old</span></code>, or by one where the old value is negligible. A negative or non-finite ratio would change the sign of, or destroy, the fine flux it scales. A zero ratio sets the fine flux to zero, which is the coarse solution of a source-free region that no face couples to the rest of the problem.</p>
+<p>CMFDApplyFineCellRatios scales the fine flux of each coarse cell and coarse group by <code class="docutils literal notranslate"><span class="pre">coarse_phi_new</span> <span class="pre">/</span> <span class="pre">coarse_phi_old</span></code>, or by one where the old value is zero. A negative or non-finite ratio would change the sign of, or destroy, the fine flux it scales, and a negative old value is not rescaled at all (see CMFDRatioChangesSign). A zero ratio sets the fine flux to zero, which is the coarse solution of a source-free region that no face couples to the rest of the problem.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -417,7 +419,7 @@
 <dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If the two vectors differ in size. </p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>The number of local coarse values with a negative or non-finite ratio. </p>
+<dd class="field-odd"><p>The number of local coarse values with an inadmissible ratio. </p>
 </dd>
 </dl>
 </dd></dl>
@@ -429,8 +431,8 @@
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
-        <a href="function_namespaceopensn_1a424af08ea8d40e3b52aa385036240185.html" class="btn btn-neutral float-left" title="Function opensn::ClosureRTheta" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="function_namespaceopensn_1a1908c2e0eac473c1ac1e53f3b62ffef3.html" class="btn btn-neutral float-right" title="Function opensn::CMFDProlongateScalarFluxRatio" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="function_namespaceopensn_1a646dfcfc46186b1aa1cadd10eaed46b5.html" class="btn btn-neutral float-left" title="Function opensn::CMFDComputeFineCellRatios" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="function_namespaceopensn_1af0b55849abe962510d49c993e822d420.html" class="btn btn-neutral float-right" title="Function opensn::CMFDRatioChangesSign" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

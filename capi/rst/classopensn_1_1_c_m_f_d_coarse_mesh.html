@@ -144,6 +144,19 @@
 <span class="target" id="classopensn_1_1_c_m_f_d_coarse_mesh_1a487021cd19aa33fab26364f6523c5aaf"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">NumGlobalCells</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn14CMFDCoarseMesh14NumGlobalCellsEv" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
 
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn14CMFDCoarseMesh33CountFacesWithBothCentroidsOnFaceEv">
+<span class="target" id="classopensn_1_1_c_m_f_d_coarse_mesh_1a27b88d2bb364491ff7e97d9eae751b63"></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CountFacesWithBothCentroidsOnFace</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn14CMFDCoarseMesh33CountFacesWithBothCentroidsOnFaceEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Number of sides of interior coarse faces on which both coarse-cell centroids lie, summed over all ranks. </p>
+<p>Such a face, between two nonconvex coarse cells, has no diffusion distance. A face counts once from each side. Collective. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn14CMFDCoarseMesh18OverlayDiagnosticsEv">
+<span class="target" id="classopensn_1_1_c_m_f_d_coarse_mesh_1a51d741b9656e8b941c3f91bcfda41c5a"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">optional</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="structopensn_1_1_c_m_f_d_overlay_diagnostics.html#_CPPv4N6opensn22CMFDOverlayDiagnosticsE" title="opensn::CMFDOverlayDiagnostics"><span class="n"><span class="pre">CMFDOverlayDiagnostics</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">OverlayDiagnostics</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn14CMFDCoarseMesh18OverlayDiagnosticsEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Geometry diagnostics of a Cartesian or reactor-lattice overlay. Empty for other coarse meshes. </p>
+</dd></dl>
+
 </div>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-static-functions">Public Static Functions</p>
@@ -194,6 +207,45 @@
 <dd class="field-odd"><p>The coarse mesh. </p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CMFDCoarseMesh25BuildLogicalVolumeOverlayERK4MeshRKNSt6vectorINSt10shared_ptrI13LogicalVolumeEEEE">
+<span class="target" id="classopensn_1_1_c_m_f_d_coarse_mesh_1a99696c0c3df2801858221aee8f65550e"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><a class="reference internal" href="#_CPPv4N6opensn14CMFDCoarseMeshE" title="opensn::CMFDCoarseMesh"><span class="n"><span class="pre">CMFDCoarseMesh</span></span></a><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">BuildLogicalVolumeOverlay</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_mesh.html#_CPPv4N6opensn4MeshE" title="opensn::Mesh"><span class="n"><span class="pre">Mesh</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">grid</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">shared_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_logical_volume.html#_CPPv4N6opensn13LogicalVolumeE" title="opensn::LogicalVolume"><span class="n"><span class="pre">LogicalVolume</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">logical_volumes</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14CMFDCoarseMesh25BuildLogicalVolumeOverlayERK4MeshRKNSt6vectorINSt10shared_ptrI13LogicalVolumeEEEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Builds decomposition-independent coarse regions from logical volumes. </p>
+<p>Fine cells are classified by centroid and must match exactly one volume. Each logical-volume region is split only by face-connected component. A region may contain several material block IDs, whose coefficients <a class="reference internal" href="classopensn_1_1_c_m_f_d_acceleration.html#classopensn_1_1_c_m_f_d_acceleration"><span class="std std-ref">CMFDAcceleration</span></a> homogenizes. Collective.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Throws<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If no logical volume is given or one is null. </p></li>
+<li><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – On every rank, if a fine-cell centroid lies in no volume or in more than one. </p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CMFDCoarseMesh21BuildCartesianOverlayERK4MeshRKNSt6vectorIdEERKNSt6vectorIdEERKNSt6vectorIdEE">
+<span class="target" id="classopensn_1_1_c_m_f_d_coarse_mesh_1acfd1ef41c63e738a1e616f5f23eb1551"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><a class="reference internal" href="#_CPPv4N6opensn14CMFDCoarseMeshE" title="opensn::CMFDCoarseMesh"><span class="n"><span class="pre">CMFDCoarseMesh</span></span></a><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">BuildCartesianOverlay</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_mesh.html#_CPPv4N6opensn4MeshE" title="opensn::Mesh"><span class="n"><span class="pre">Mesh</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">grid</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">x_edges</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">y_edges</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">z_edges</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14CMFDCoarseMesh21BuildCartesianOverlayERK4MeshRKNSt6vectorIdEERKNSt6vectorIdEERKNSt6vectorIdEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Build decomposition-independent coarse regions from Cartesian intervals. </p>
+<p>A fine cell belongs to the interval that contains its centroid. Intervals are half open, except that the last interval of an axis includes its upper edge. An empty edge array leaves that axis unbounded. Each region is split only by face-connected component. The result carries <a class="reference internal" href="#classopensn_1_1_c_m_f_d_coarse_mesh_1a51d741b9656e8b941c3f91bcfda41c5a"><span class="std std-ref">OverlayDiagnostics()</span></a>. Collective.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Throws<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If no edge array is given or an edge array is invalid. </p></li>
+<li><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – On every rank, if a fine-cell centroid lies outside the given edges. </p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+</div>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-static-attributes">Public Static Attributes</p>
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CMFDCoarseMesh23overlay_sliver_fractionE">
+<span class="target" id="classopensn_1_1_c_m_f_d_coarse_mesh_1a6bfa92d3ec0baea575739916b543ae16"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">overlay_sliver_fraction</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0.1</span></span><a class="headerlink" href="#_CPPv4N6opensn14CMFDCoarseMesh23overlay_sliver_fractionE" title="Link to this definition"></a><br /></dt>
+<dd><p>Occupied overlay intervals narrower than this fraction of their axis median are reported. </p>
 </dd></dl>
 
 </div>

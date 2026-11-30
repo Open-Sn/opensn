@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1af0b55849abe962510d49c993e822d420:
+
+Function opensn::CMFDRatioChangesSign
+=====================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::CMFDRatioChangesSign(double, double)
+   :project: opensn

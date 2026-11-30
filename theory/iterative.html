@@ -76,7 +76,7 @@
 <li class="toctree-l4"><a class="reference internal" href="#restriction-and-energy-collapse">6.8.1. Restriction and energy collapse</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#coarse-diffusion-balance">6.8.2. Coarse diffusion balance</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#matrix-form-and-coarse-solve">6.8.3. Matrix form and coarse solve</a></li>
-<li class="toctree-l4"><a class="reference internal" href="#prolongation-and-damping">6.8.4. Prolongation and damping</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#prolongation-and-admissibility">6.8.4. Prolongation and admissibility</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#cmfd-iteration-outline">6.8.5. CMFD Iteration Outline</a></li>
 </ul>
 </li>
@@ -706,7 +706,13 @@ coarse face <span class="math notranslate nohighlight">\(f\)</span> is formed by
 between the same pair of coarse cells, or between a coarse cell and the
 same boundary id. The coarse-face area, centroid, normal, neighbor id,
 and neighbor material data are computed from the underlying fine faces.
-The aggregated coarse grid inherits the transport-mesh topology.</p>
+The default aggregated coarse grid inherits the transport-mesh topology.
+Logical-volume, Cartesian and reactor-lattice overlays instead assign each
+fine cell to a user-defined region by its centroid. A region is split into its
+face-connected parts, may contain several materials and may span MPI ranks.
+Its interfaces are still built from the underlying fine faces, so the coarse
+net currents are sums of transport face currents even where the region
+boundary does not follow a mesh plane.</p>
 <p>This section describes the method at the level used by OpenSn rather
 than as pseudocode for the implementation. The important implementation
 choices are the mathematical ones: how the fine transport solution is
@@ -899,42 +905,42 @@ D^f_{I,J,g_c}\left(\Phi_{I,g_c}-\Phi_{J,g_c}\right),\]</div>
 \frac{D_{I,g_c}D_{J,g_c}A_f}
      {D_{I,g_c}d_{J,f} + D_{J,g_c}d_{I,f}},\]</div>
 <p>with <span class="math notranslate nohighlight">\(A_f\)</span> the coarse-face area and <span class="math notranslate nohighlight">\(d_{I,f}\)</span> and
-<span class="math notranslate nohighlight">\(d_{J,f}\)</span> the projected centroid-to-face distances. This is the
+<span class="math notranslate nohighlight">\(d_{J,f}\)</span> the centroid-to-face distances. This is the
 same harmonic interface form obtained by eliminating the face flux in a
 two-cell finite-difference stencil, generalized to OpenSn’s arbitrary
 mesh faces.</p>
-<p>The projected distances are computed with the actual coarse-face normal,
-not by assuming that the face normal is the same as the unit vector
-between the two coarse-cell centroids. Conceptually,</p>
+<p>OpenSn uses the full distance from the coarse-cell centroid to the
+coarse-face centroid,</p>
 <div class="math notranslate nohighlight">
-\[d_{I,f} =
-\left|\left(\mathbf{x}_f-\mathbf{x}_I\right)\cdot\mathbf{n}_{I,f}\right|,\]</div>
-<p>where <span class="math notranslate nohighlight">\(\mathbf{x}_I\)</span> is the owner coarse-cell centroid,
-<span class="math notranslate nohighlight">\(\mathbf{x}_f\)</span> is the coarse-face centroid, and
-<span class="math notranslate nohighlight">\(\mathbf{n}_{I,f}\)</span> is the outward face normal for the owner cell.
-For an aggregated coarse face, OpenSn obtains the coarse-face geometry
-from the contributing fine faces. This distinction matters on
-unstructured meshes: the implementation uses physical face normals and
-projected normal distances rather than imposing an orthogonal-grid normal
-direction.</p>
-<p>The dot product in <span class="math notranslate nohighlight">\(d_{I,f}\)</span> is where the usual skewness factor
-appears. If <span class="math notranslate nohighlight">\(\theta_I\)</span> is the angle between
-<span class="math notranslate nohighlight">\(\mathbf{x}_f-\mathbf{x}_I\)</span> and <span class="math notranslate nohighlight">\(\mathbf{n}_{I,f}\)</span>, then</p>
-<div class="math notranslate nohighlight">
-\[d_{I,f}
-=
-\|\mathbf{x}_f-\mathbf{x}_I\|\,|\cos\theta_I| .\]</div>
-<p>Thus, skewness affects the denominator of the coupling through the
-projected normal distances. The face area <span class="math notranslate nohighlight">\(A_f\)</span>, however, is the
-physical face area. OpenSn does not replace it by a projected area such
-as <span class="math notranslate nohighlight">\(A_f\cos\theta\)</span>. For equal diffusion coefficients this reduces
-to the intuitive form</p>
+\[d_{I,f} = \left\|\mathbf{x}_f-\mathbf{x}_I\right\|,\]</div>
+<p>where <span class="math notranslate nohighlight">\(\mathbf{x}_I\)</span> is the owner coarse-cell centroid and
+<span class="math notranslate nohighlight">\(\mathbf{x}_f\)</span> is the coarse-face centroid. For an aggregated or
+overlay coarse face, OpenSn obtains the coarse-face area and centroid
+from the contributing fine faces. On an orthogonal face, where
+<span class="math notranslate nohighlight">\(\mathbf{x}_f-\mathbf{x}_I\)</span> is parallel to the face normal
+<span class="math notranslate nohighlight">\(\mathbf{n}_{I,f}\)</span>, this equals the usual projected normal
+distance <span class="math notranslate nohighlight">\(|(\mathbf{x}_f-\mathbf{x}_I)\cdot\mathbf{n}_{I,f}|\)</span>.
+On a skewed or ragged face it is larger. The projected distance tends to
+zero where <span class="math notranslate nohighlight">\(\mathbf{x}_f-\mathbf{x}_I\)</span> is nearly parallel to the
+face, as on elongated or irregular aggregates, and would then make the
+coupling grow without bound. The full distance keeps it bounded. This is
+the orthogonal-correction decomposition of the face-normal gradient used
+by finite-volume methods on non-orthogonal meshes, without the explicit
+non-orthogonal correction those methods add. CMFD needs no such
+correction: the current correction below makes the coarse currents
+reproduce the transport currents for any coupling, so the coupling
+affects only the stability of the iteration, not its fixed point.</p>
+<p>The centroid of a nonconvex coarse cell can lie on one of its coarse
+faces, so that <span class="math notranslate nohighlight">\(d_{I,f} = 0\)</span>. That half of the interface then has
+no resistance, and <span class="math notranslate nohighlight">\(D^f_{I,J,g_c} = D_{J,g_c}A_f/d_{J,f}\)</span>, the
+limit of the expression above. OpenSn stops with an error only if both
+centroids lie on the face.</p>
+<p>The face area <span class="math notranslate nohighlight">\(A_f\)</span> is the physical face area. For equal diffusion
+coefficients the coupling reduces to the intuitive form</p>
 <div class="math notranslate nohighlight">
 \[D^f_{I,J,g_c}
 =
-\frac{D_{g_c} A_f}{d_{I,f}+d_{J,f}},\]</div>
-<p>with true area in the numerator and projected normal distance in the
-denominator.</p>
+\frac{D_{g_c} A_f}{d_{I,f}+d_{J,f}}.\]</div>
 <p>The resulting spatial stencil is still a two-point flux approximation
 (TPFA). A TPFA diffusion face flux uses only the two cell-centered
 unknowns adjacent to the face. This is compact and inexpensive, and it is
@@ -948,8 +954,7 @@ nonlinear current correction from transport.</p>
 is not guaranteed to equal the net current produced by the high-order
 transport sweep.
 Traditional CMFD fixes this by adding a nonlinear current correction
-<span id="id23">OpenMOC Documentation [<a class="reference internal" href="#id330" title="OpenMOC Documentation. Coarse mesh finite difference acceleration. 2019. Accessed: 2026-05-18. URL: https://mit-crpg.github.io/OpenMOC/methods/cmfd.html.">OpenMOCDocumentation19</a>]</span>.
-OpenSn writes the corrected current in the form</p>
+<span id="id23">OpenMOC Documentation [<a class="reference internal" href="#id330" title="OpenMOC Documentation. Coarse mesh finite difference acceleration. 2019. Accessed: 2026-05-18. URL: https://mit-crpg.github.io/OpenMOC/methods/cmfd.html.">OpenMOCDocumentation19</a>]</span>. In the net-current form of standard CMFD, the corrected current is</p>
 <div class="math notranslate nohighlight">
 \[J_{I,J,g_c}
 =
@@ -986,8 +991,8 @@ face, OpenSn adds the owner’s outward angular outflow and subtracts the
 neighbor’s opposing outflow. If the neighbor cell is on another MPI rank,
 the needed neighbor outflow is exchanged before the CMFD operator is
 assembled.</p>
-<p>OpenSn also implements the partial-current CMFD (pCMFD) closure of
-<span id="id24">Cho <em>et al.</em> [<a class="reference internal" href="#id329" title="Nam Zin Cho, Gil Soo Lee, and Chang Je Park. Partial current-based CMFD acceleration of the 2D/1D fusion method for 3D whole-core transport calculations. Transactions of the American Nuclear Society, 88:594, 2003.">CLP03</a>]</span>. Let <span class="math notranslate nohighlight">\(P_{I\rightarrow J,g_c}\)</span> be the restricted
+<p>OpenSn uses the partial-current CMFD (pCMFD) closure of <span id="id24">Cho <em>et al.</em> [<a class="reference internal" href="#id329" title="Nam Zin Cho, Gil Soo Lee, and Chang Je Park. Partial current-based CMFD acceleration of the 2D/1D fusion method for 3D whole-core transport calculations. Transactions of the American Nuclear Society, 88:594, 2003.">CLP03</a>]</span>
+instead. Let <span class="math notranslate nohighlight">\(P_{I\rightarrow J,g_c}\)</span> be the restricted
 outgoing partial current from coarse cell <span class="math notranslate nohighlight">\(I\)</span> through the face shared
 with <span class="math notranslate nohighlight">\(J\)</span>, and let <span class="math notranslate nohighlight">\(P_{J\rightarrow I,g_c}\)</span> be the opposing outgoing
 partial current from <span class="math notranslate nohighlight">\(J\)</span>. Each partial current is modeled with half of
@@ -1027,18 +1032,32 @@ multiplying <span class="math notranslate nohighlight">\(\Phi_{J,g_c}\)</span> i
 this form reproduces the latest transport net current, so the CMFD fixed point
 is unchanged. It differs in how the coarse operator responds to a change of the
 coarse flux: the diffusion coupling is retained in both one-sided currents. If
-either one-sided scalar flux is too small, or if the resulting coefficients are
-not finite, the partial-current closure is not used on that face.</p>
-<p>The partial-current closure is the default. The net-current closure, as in
-standard CMFD, can make the coarse correction oscillate or diverge when the
-coarse cells are optically thick. The partial-current closure remains stable
-with a full (unrelaxed) correction over a much wider range of coarse-cell
-optical thickness. Dropping the diffusion coupling from the partial currents,
+the resulting coefficients are not finite, the face uses the diffusion coupling without the
+current correction. OpenSn counts these faces and warns once. Small fluxes are treated by
+holding the coarse value, as described next, not by this fallback.</p>
+<p>The closure divides by the restricted coarse fluxes. Where a discontinuous transport solution
+dips below zero, typically deep in a reflector, a restricted flux <span class="math notranslate nohighlight">\(\Phi_{I,g_c}\)</span> can be
+negative, and the corrections would then give the coarse operator entries of the wrong sign. A
+coarse value whose restricted flux is at most <span class="math notranslate nohighlight">\(10^{-14}\)</span> times the largest magnitude of the
+restricted fluxes of its coarse group, which includes every value that is not positive, is held
+in the coarse solve: its row is replaced by
+<span class="math notranslate nohighlight">\(\Phi_{I,g_c} = s\,\Phi^{\text{HO}}_{I,g_c}\)</span>, where
+<span class="math notranslate nohighlight">\(s = P(\Phi)/P(\Phi^{\text{HO}})\)</span> is the production of the coarse iterate relative to the
+transport iterate, so the coarse problem stays homogeneous in its iterate. A free neighbor
+<span class="math notranslate nohighlight">\(J\)</span> models its outgoing partial current into <span class="math notranslate nohighlight">\(I\)</span> by the ratio
+<span class="math notranslate nohighlight">\((P_{J\rightarrow I,g_c}/\Phi^{\text{HO}}_{J,g_c})\,\Phi_{J,g_c}\)</span> and receives
+<span class="math notranslate nohighlight">\(s\,P_{I\rightarrow J,g_c}\)</span> as a source. At the transport solution, <span class="math notranslate nohighlight">\(s = 1\)</span> and both
+reproduce the transport partial currents, so the fixed point is unchanged. Each coarse solve
+decides which values are held from the current transport iterate, and both sides of a face apply
+the same test, so a value whose flux has become positive again is free on both sides. The
+Wielandt shift skips held rows.</p>
+<p>The net-current closure, as in standard CMFD, can make the coarse correction oscillate or
+diverge when the coarse cells are optically thick. The partial-current closure remains stable
+with a full (unrelaxed) correction over a much wider range of coarse-cell optical thickness,
+and it was never slower in OpenSn’s tests, so it is the only closure OpenSn implements. Dropping the diffusion coupling from the partial currents,
 which reduces the closure to partial-current coarse-mesh rebalance, is not
 equivalent: rebalance can diverge on optically thin coarse cells unless the
-correction is strongly relaxed. If the partial-current coefficients cannot be
-formed on a face (an adjacent coarse flux is essentially zero), that face uses
-the diffusion coupling without the current correction. The closure affects
+correction is strongly relaxed. The closure affects
 only the CMFD operator; it does not alter the high-order transport equation.</p>
 <p>This current matching is what distinguishes CMFD from simply solving an
 ordinary coarse diffusion problem. The diffusion coefficient supplies a
@@ -1060,29 +1079,27 @@ neighboring coarse scalar fluxes and face outflows needed on processor
 boundaries are exchanged, the transport net currents are reconstructed,
 and the nonlinear CMFD operator is reassembled before solving the coarse
 problem.</p>
-<p>Two residuals are used to characterize the coarse balance. The
-assembled-operator residual is</p>
+<p>Two residuals characterize the coarse balance. The assembled-operator residual is</p>
 <div class="math notranslate nohighlight">
-\[r_A = A(\Phi^{\text{HO}})\Phi^{\text{HO}}
-      - \frac{1}{k}F(\Phi^{\text{HO}})\Phi^{\text{old}},\]</div>
-<p>where <span class="math notranslate nohighlight">\(A\)</span> includes the selected current closure. The
-transport-current residual has the same removal, scattering, and fission
-terms, but replaces the matrix face currents by the directly restricted
-transport currents. OpenSn normalizes the Euclidean norm of each residual
-by the Euclidean norm of the corresponding fission right-hand side. The
-transport-current residual is the consistency gate used by the
-accelerated power iteration: the outer iteration is not allowed to
-declare convergence until this restricted transport-current balance is
-sufficiently small and the current CMFD correction has not been skipped.</p>
-<p>What counts as “sufficiently small” is user-selectable via a fixed
-transport-current residual tolerance, against which the outer iteration is
-gated directly. Because the achievable residual floor depends on the
-coarse-mesh construction and current closure, and is not known in advance,
-a value that is too tight can force iterations well past the point where
-the eigenvalue has already reached the requested accuracy; a value that is
-too loose can let the outer iteration declare convergence before the
-low-order correction is actually consistent with transport. Either way,
-the gate also requires the current correction to not have been skipped.</p>
+\[r_A = A(\Phi^{\text{HO}})\Phi^{\text{HO}} - b_A,
+\qquad
+b_A = \frac{1}{k}F(\Phi^{\text{HO}})\Phi^{\text{old}} + h,\]</div>
+<p>where <span class="math notranslate nohighlight">\(A\)</span> is the assembled operator, with the current closure and the identity rows of
+held values, and <span class="math notranslate nohighlight">\(h\)</span> holds the held values and the partial currents that held values send
+to their free neighbors. The transport-current residual is</p>
+<div class="math notranslate nohighlight">
+\[r_T = L_T\Phi^{\text{HO}} - b_T,
+\qquad
+b_T = \frac{1}{k}F(\Phi^{\text{HO}})\Phi^{\text{old}},\]</div>
+<p>where <span class="math notranslate nohighlight">\(L_T\)</span> has the same removal and scattering terms as <span class="math notranslate nohighlight">\(A\)</span> in every row, held or
+not, and replaces the face terms by the directly restricted transport net currents. OpenSn
+reports <span class="math notranslate nohighlight">\(\|r_A\|_2/\|b_A\|_2\)</span> and <span class="math notranslate nohighlight">\(\|r_T\|_2/\|b_T\|_2\)</span> with <code class="docutils literal notranslate"><span class="pre">verbose=True</span></code>.
+Without held values the two right-hand sides are equal and the residuals differ only by the face
+terms. With held values the residuals and their normalizations differ, so the two numbers are
+not directly comparable. They are diagnostics: the power iteration decides convergence with its
+eigenvalue and fission-source tests, which do not depend on the coarse mesh. CMFD only withholds
+convergence after an update whose correction was skipped, because such an update is
+unaccelerated.</p>
 </section>
 <section id="matrix-form-and-coarse-solve">
 <h3><span class="section-number">6.8.3. </span>Matrix form and coarse solve<a class="headerlink" href="#matrix-form-and-coarse-solve" title="Link to this heading"></a></h3>
@@ -1097,24 +1114,65 @@ ordering is cell-major, with all CMFD energy groups for a coarse cell
 stored contiguously. The spatial off-diagonal entries couple neighboring
 coarse cells in the same coarse group; the cell-local block couples
 coarse groups through scattering and fission production.</p>
-<p>OpenSn solves the coarse k-eigenvalue problem with a small number of
-coarse power iterations. The coarse operator is fixed during these
-iterations; it is assembled from the latest high-order transport
-iterate. Each coarse power iteration solves</p>
+<p>OpenSn solves the coarse k-eigenvalue problem with a power iteration that is unshifted at first
+and Wielandt-shifted after. The coarse operator is fixed during these iterations; it is
+assembled from the latest high-order transport iterate. With a shift <span class="math notranslate nohighlight">\(k_s\)</span>, each iteration
+solves</p>
 <div class="math notranslate nohighlight">
-\[A\Phi^{(m+1)}
+\[\left(A - \frac{1}{k_s}F\right)\Phi^{(m+1)}
 =
-\frac{1}{k^{(m)}}F\Phi^{(m)}\]</div>
-<p>with a PETSc linear solver. Small coarse systems use a direct LU solve
-when the automatic coarse-solver policy selects the direct path. Larger
-coarse systems use GMRES preconditioned with algebraic multigrid (hypre
-BoomerAMG) unless another PETSc configuration is supplied; an iterative solve
-converges when either a relative or an absolute residual tolerance is met. Iterative coarse solves are initialized
-with the latest restricted transport scalar flux. If any coarse linear
-solve fails to converge, the low-order correction from that outer
-iteration is not applied. In the automatic coarse-solver policy, an
-unconverged iterative coarse solve on a small enough system switches
-subsequent coarse solves to the direct path.</p>
+\left(\frac{1}{k^{(m)}} - \frac{1}{k_s}\right)F\Phi^{(m)} ,\]</div>
+<p>and updates the eigenvalue estimate with the production <span class="math notranslate nohighlight">\(P^{(m)}\)</span> of each iterate by</p>
+<div class="math notranslate nohighlight">
+\[\frac{1}{k^{(m+1)}}
+=
+\frac{1}{k_s}
++ \left(\frac{1}{k^{(m)}} - \frac{1}{k_s}\right)\frac{P^{(m)}}{P^{(m+1)}} ,\]</div>
+<p>which for <span class="math notranslate nohighlight">\(k_s = \infty\)</span> is the usual update <span class="math notranslate nohighlight">\(k^{(m+1)} = k^{(m)} P^{(m+1)}/P^{(m)}\)</span>.
+The iteration converges by <span class="math notranslate nohighlight">\((1/k_0 - 1/k_s)/(1/k_1 - 1/k_s)\)</span> per iteration instead of by the
+dominance ratio <span class="math notranslate nohighlight">\(k_1/k_0\)</span>, which is close to one in large problems. It converges to the mode
+whose <span class="math notranslate nohighlight">\(1/k\)</span> is nearest <span class="math notranslate nohighlight">\(1/k_s\)</span>, provided the start has a component along that mode. A
+shift above the fundamental eigenvalue <span class="math notranslate nohighlight">\(k_0\)</span> therefore selects the fundamental mode, and a
+shift below it can select another mode. The estimate from a poor transport iterate, as in early
+updates, can be far below <span class="math notranslate nohighlight">\(k_0\)</span>. So the iteration starts unshifted
+(<span class="math notranslate nohighlight">\(k_s = \infty\)</span>), which converges to the fundamental mode from any start with a component
+along it. After at least three iterations, once the extrapolated error of the estimate, its
+relative change divided by <span class="math notranslate nohighlight">\(1-\rho\)</span>, is below half the margin, OpenSn sets
+<span class="math notranslate nohighlight">\(k_s = 1.05\,k\)</span>. This test estimates that <span class="math notranslate nohighlight">\(k_s\)</span> lies above <span class="math notranslate nohighlight">\(k_0\)</span> but does not
+prove it. It can be wrong only for an iterate with almost no fundamental component. The free
+coarse values start from the restricted transport flux, which is positive wherever a value is
+free, and where the coarse operator is an M-matrix the fundamental mode and its adjoint are
+positive, so such a start has a fundamental component that is not small. OpenSn raises
+<span class="math notranslate nohighlight">\(k_s\)</span> whenever the estimate comes within half the margin, so the shifted operator stays
+nonsingular. The iteration stops
+when the change of the production-normalized coarse flux, divided by <span class="math notranslate nohighlight">\(1-\rho\)</span> with <span class="math notranslate nohighlight">\(\rho\)</span> its
+estimated convergence rate, and the relative change of <span class="math notranslate nohighlight">\(k\)</span> are both below
+<span class="math notranslate nohighlight">\(\min(10^{-6},\,10^{-2}\,\delta)\)</span> and <span class="math notranslate nohighlight">\(\min(10^{-8},\,10^{-2}\,\delta)\)</span>, where
+<span class="math notranslate nohighlight">\(\delta\)</span> is the relative change that the transport update made to the normalized coarse
+flux. A fixed tolerance would add an error of its size to every correction and stall the outer
+iteration once its own error reached that level. At most 1000 iterations are done. A coarse solve
+that reaches that limit, or whose production or eigenvalue is not a positive finite number, gives
+no correction: that update is skipped, with a one-time warning.</p>
+<p>In adjoint mode this matters early in the iteration. The forward coarse operator is diagonally
+dominant by columns in space and in energy, because removal covers out-scattering. It is an
+M-matrix when its off-diagonal entries are not positive, which holds when the condensed scattering
+coefficients are not negative and the transport partial currents across coarse faces are
+positive. Signed flux weights in the homogenization or negative partial currents in early
+iterates can break that sign pattern in forward mode too, and the held values and the local sign
+guard handle those cases. In adjoint mode the scattering is transposed, and a group’s
+adjoint out-scattering is its forward in-scattering, which can exceed its removal. The closure
+of a poor early transport iterate can then give a coarse operator without a positive fundamental
+mode, and its power iteration does not converge.</p>
+<p>The shifted iteration changes the amplitude of the coarse solution, so OpenSn rescales it to the
+amplitude the unshifted iteration would reach.</p>
+<p>The coarse linear solves use a PETSc direct LU factorization (SuperLU_DIST, MUMPS, or PETSc’s
+own LU on one rank) when the estimated memory of the factorization, from the nested-dissection
+fill of the coarse graph, is at most 1 GiB per MPI rank, and FGMRES with an additive Schwarz
+preconditioner and ILU(0) subdomain solves otherwise. Algebraic multigrid is not used, because signed transport
+iterates can make the coarse operator lose the M-matrix property and AMG then reports
+convergence for a wrong solution. A coarse solve is accepted only if its true residual is
+small. If any coarse linear solve fails, the correction from that outer iteration is not
+applied.</p>
 <p>The updated coarse eigenvalue is computed from the ratio of coarse
 fission production rates. Define</p>
 <div class="math notranslate nohighlight">
@@ -1131,26 +1189,12 @@ k^{(m)}
      {P(\Phi^{(m)})}.\]</div>
 <p>The production sum is reduced globally over all MPI ranks.</p>
 </section>
-<section id="prolongation-and-damping">
-<h3><span class="section-number">6.8.4. </span>Prolongation and damping<a class="headerlink" href="#prolongation-and-damping" title="Link to this heading"></a></h3>
-<p>After the coarse solve, OpenSn applies a multiplicative scalar-flux
-correction to the high-order transport iterate. First, the coarse
-solution is relaxed toward the restricted post-transport coarse flux.
-If <span class="math notranslate nohighlight">\(\Phi^{\text{HO}}_{I,g_c}\)</span> is the restricted scalar flux after
-the transport update and <span class="math notranslate nohighlight">\(\Phi^{\text{CMFD}}_{I,g_c}\)</span> is the
-coarse solution, the candidate corrected coarse flux is</p>
-<div class="math notranslate nohighlight">
-\[\Phi^{\text{corr}}_{I,g_c}
-=
-\Phi^{\text{HO}}_{I,g_c}
-+
-\omega
-\left(\Phi^{\text{CMFD}}_{I,g_c}-\Phi^{\text{HO}}_{I,g_c}\right),\]</div>
-<p>where <span class="math notranslate nohighlight">\(\omega\)</span> is the current damping factor. The starting damping
-factor is the configured relaxation factor. If a candidate correction is
-not admissible, the damping factor is halved and the correction is
-retried until either an admissible correction is found or the damping
-attempts are exhausted.</p>
+<section id="prolongation-and-admissibility">
+<h3><span class="section-number">6.8.4. </span>Prolongation and admissibility<a class="headerlink" href="#prolongation-and-admissibility" title="Link to this heading"></a></h3>
+<p>After the coarse solve, OpenSn applies a multiplicative scalar-flux correction to the
+high-order transport iterate. If <span class="math notranslate nohighlight">\(\Phi^{\text{HO}}_{I,g_c}\)</span> is the restricted scalar flux
+after the transport update and <span class="math notranslate nohighlight">\(\Phi^{\text{CMFD}}_{I,g_c}\)</span> is the coarse solution, the
+correction is unrelaxed, <span class="math notranslate nohighlight">\(\Phi^{\text{corr}}_{I,g_c} = \Phi^{\text{CMFD}}_{I,g_c}\)</span>.</p>
 <p>For every fine cell and node inside coarse cell <span class="math notranslate nohighlight">\(I\)</span>, and for every
 fine transport group <span class="math notranslate nohighlight">\(g_f\)</span> belonging to coarse group <span class="math notranslate nohighlight">\(g_c\)</span>,
 the accepted candidate is prolonged as a ratio:</p>
@@ -1161,18 +1205,19 @@ the accepted candidate is prolonged as a ratio:</p>
 \frac{\Phi^{\text{corr}}_{I,g_c}}
      {\Phi^{\text{HO}}_{I,g_c}} .\]</div>
 <p>If <span class="math notranslate nohighlight">\(\Phi^{\text{HO}}_{I,g_c}\)</span> is too small, the ratio is taken to
-be one. A candidate correction is rejected if it produces non-finite
-scalar fluxes or a non-finite or non-positive k-eigenvalue, or if any
-other ratio is non-finite or non-positive. Such a ratio would change the
-sign of the scalar flux in coarse cell <span class="math notranslate nohighlight">\(I\)</span> and coarse group
-<span class="math notranslate nohighlight">\(g_c\)</span>; negative values already present in
-<span class="math notranslate nohighlight">\(\phi^{\text{HO}}\)</span> are only rescaled. Damping moves every ratio
-toward one, so a sufficiently damped correction passes this check. If no
-acceptable correction is
-found, OpenSn keeps the unaccelerated transport update for that outer
-iteration. The starting damping factor is fixed from one outer iteration
-to the next; there is no adaptive relaxation history in the current
-implementation.</p>
+be one. A non-finite or negative ratio would change the sign of the scalar flux in coarse cell
+<span class="math notranslate nohighlight">\(I\)</span> and coarse group <span class="math notranslate nohighlight">\(g_c\)</span>, and where <span class="math notranslate nohighlight">\(\Phi^{\text{HO}}_{I,g_c}\)</span> is itself
+negative a positive ratio of two negative values can be large and would amplify the negative
+fine flux. Such a coarse value instead keeps the transport flux,
+<span class="math notranslate nohighlight">\(\Phi^{\text{corr}}_{I,g_c} = (k^{\text{CMFD}}/k^{\text{HO}})\,\Phi^{\text{HO}}_{I,g_c}\)</span>,
+scaled to the amplitude of the coarse solution, so its ratio is
+<span class="math notranslate nohighlight">\(k^{\text{CMFD}}/k^{\text{HO}}\)</span>. All ratios tend to one at convergence, so the fixed point
+is unchanged.
+The whole correction is skipped, keeping the unaccelerated transport update for that outer
+iteration, if it produces non-finite scalar fluxes or a non-finite or non-positive k-eigenvalue.
+The correction is not damped: damping never reduced the number of iterations in OpenSn’s tests,
+and it moves every value toward the transport iterate, where the local fallback moves only the
+values that need it.</p>
 <p>The eigenvalue returned to the outer power iteration is consistent with
 the accepted fine-mesh scalar flux. OpenSn computes the old fine-mesh
 fission production before the transport update. For a candidate corrected
@@ -1192,10 +1237,8 @@ iteration:</p>
 <li><p>The previous fine-mesh scalar flux is restricted to the CMFD mesh.
 This gives the coarse reference state for the new outer iteration.</p></li>
 <li><p>The transport solver advances the high-order problem through the
-normal across-groupset process. The CMFD accelerator sets the
-within-groupset iteration controls used for this transport update, so
-the transport step can be a deliberately loose update rather than a
-fully converged inner solve.</p></li>
+normal across-groupset process with <code class="docutils literal notranslate"><span class="pre">sweeps_per_update</span></code> within-group iterations (one by
+default) rather than a converged inner solve.</p></li>
 <li><p>The new all-groups scalar flux is restricted to the CMFD mesh. The
 fine-group restricted flux is used for cross-section condensation, and
 the coarse-group restricted flux defines the current CMFD iterate.</p></li>
@@ -1204,16 +1247,18 @@ sweep. These currents define the nonlinear correction that makes the
 low-order current agree with the high-order current at the current
 iterate.</p></li>
 <li><p>The nonlinear CMFD operator is assembled from the condensed material
-data, TPFA diffusion coupling, boundary leakage treatment, and
-selected transport-current closure.</p></li>
-<li><p>A small number of coarse power iterations solves the low-order
-k-eigenvalue problem.</p></li>
-<li><p>The coarse solution is damped if needed, prolonged as a multiplicative
-ratio to the fine-mesh scalar flux, and checked for admissibility.</p></li>
-<li><p>The accepted fine-mesh scalar flux and corresponding fission-production
-ratio define the next power-iteration state. The restricted
-transport-current balance residual determines whether CMFD permits the
-outer power iteration to declare convergence.</p></li>
+data, TPFA diffusion coupling, boundary leakage treatment, and the
+partial-current closure.</p></li>
+<li><p>A coarse power iteration, unshifted until its eigenvalue estimate is reliable and
+Wielandt-shifted after, solves the low-order k-eigenvalue problem to a tolerance relative to
+the transport change. A coarse solve that does not converge to a positive, finite production
+and eigenvalue within 1000 iterations gives no correction.</p></li>
+<li><p>The coarse solution is prolonged as a multiplicative ratio to the fine-mesh scalar flux,
+unless the correction is inadmissible, in which case it is skipped.</p></li>
+<li><p>The corrected fine-mesh scalar flux and corresponding fission-production
+ratio define the next power-iteration state. The power iteration’s eigenvalue and
+fission-source tests decide convergence; an update with a skipped correction cannot end the
+iteration.</p></li>
 </ol>
 <p>Thus, the current implementation is not one accelerator per groupset. It
 operates after the AGS transport update for the current outer iteration

@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>5.4.6. CMFD Convergence and Diagnostics &mdash; OpenSn 1.0.1 documentation</title>
+  <title>5.4.5. CMFD Convergence and Diagnostics &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=e59714d7" />
       <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=95c83b7e" />
@@ -29,8 +29,8 @@
     <script src="../../../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../../../genindex.html" />
     <link rel="search" title="Search" href="../../../search.html" />
-    <link rel="next" title="5.4.7. C5G7 Benchmark with CMFD" href="c5g7_benchmark.html" />
-    <link rel="prev" title="5.4.5. CMFD Transport Updates" href="cmfd_transport_update.html" /> 
+    <link rel="next" title="5.4.6. C5G7 Benchmark with CMFD" href="c5g7_benchmark.html" />
+    <link rel="prev" title="5.4.4. CMFD Transport Updates" href="cmfd_transport_update.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -69,10 +69,9 @@
 <li class="toctree-l4"><a class="reference internal" href="cmfd_basics.html">5.4.1. CMFD Basics</a></li>
 <li class="toctree-l4"><a class="reference internal" href="cmfd_coarse_mesh.html">5.4.2. CMFD Coarse Mesh</a></li>
 <li class="toctree-l4"><a class="reference internal" href="cmfd_energy_groupsets.html">5.4.3. CMFD Energy Groups and Groupsets</a></li>
-<li class="toctree-l4"><a class="reference internal" href="cmfd_closure_relaxation.html">5.4.4. CMFD Current Closure and Relaxation</a></li>
-<li class="toctree-l4"><a class="reference internal" href="cmfd_transport_update.html">5.4.5. CMFD Transport Updates</a></li>
-<li class="toctree-l4 current"><a class="current reference internal" href="#">5.4.6. CMFD Convergence and Diagnostics</a></li>
-<li class="toctree-l4"><a class="reference internal" href="c5g7_benchmark.html">5.4.7. C5G7 Benchmark with CMFD</a></li>
+<li class="toctree-l4"><a class="reference internal" href="cmfd_transport_update.html">5.4.4. CMFD Transport Updates</a></li>
+<li class="toctree-l4 current"><a class="current reference internal" href="#">5.4.5. CMFD Convergence and Diagnostics</a></li>
+<li class="toctree-l4"><a class="reference internal" href="c5g7_benchmark.html">5.4.6. C5G7 Benchmark with CMFD</a></li>
 </ul>
 </li>
 </ul>
@@ -104,7 +103,7 @@
           <li class="breadcrumb-item"><a href="../../index.html">Tutorials</a></li>
           <li class="breadcrumb-item"><a href="../index.html"><span class="section-number">5. </span>Numerical Methods</a></li>
           <li class="breadcrumb-item"><a href="index.html"><span class="section-number">5.4. </span>CMFD Acceleration</a></li>
-      <li class="breadcrumb-item active"><span class="section-number">5.4.6. </span>CMFD Convergence and Diagnostics</li>
+      <li class="breadcrumb-item active"><span class="section-number">5.4.5. </span>CMFD Convergence and Diagnostics</li>
       <li class="wy-breadcrumbs-aside">
       </li>
   </ul>
@@ -114,18 +113,16 @@
            <div itemprop="articleBody">
              
   <section id="CMFD-Convergence-and-Diagnostics">
-<h1><span class="section-number">5.4.6. </span>CMFD Convergence and Diagnostics<a class="headerlink" href="#CMFD-Convergence-and-Diagnostics" title="Link to this heading"></a></h1>
-<p>This tutorial covers when a CMFD solve stops, how CMFD solves its coarse problem, and how to read its diagnostics:</p>
+<h1><span class="section-number">5.4.5. </span>CMFD Convergence and Diagnostics<a class="headerlink" href="#CMFD-Convergence-and-Diagnostics" title="Link to this heading"></a></h1>
+<p>This tutorial covers when a CMFD solve stops and how to read the CMFD diagnostics:</p>
 <ul class="simple">
-<li><p>the CMFD balance check and <code class="docutils literal notranslate"><span class="pre">balance_residual_tolerance</span></code>,</p></li>
-<li><p>the coarse eigenvalue iteration (<code class="docutils literal notranslate"><span class="pre">pi_max_its</span></code>, <code class="docutils literal notranslate"><span class="pre">pi_k_tol</span></code> and <code class="docutils literal notranslate"><span class="pre">pi_phi_tol</span></code>),</p></li>
-<li><p>the coarse linear solver (<code class="docutils literal notranslate"><span class="pre">coarse_solver_policy</span></code>),</p></li>
+<li><p>the two convergence tests of <code class="docutils literal notranslate"><span class="pre">PowerIterationKEigenSolver</span></code>, <code class="docutils literal notranslate"><span class="pre">k_tol</span></code> and <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code>,</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">verbose=True</span></code> diagnostics and the solver accessors,</p></li>
-<li><p>skipped corrections and <code class="docutils literal notranslate"><span class="pre">inactive_iterations</span></code>,</p></li>
+<li><p>coarse values that keep the transport flux, and skipped corrections forced with <code class="docutils literal notranslate"><span class="pre">petsc_options</span></code>,</p></li>
 <li><p>CMFD for the adjoint problem.</p></li>
 </ul>
 <section id="The-C5G7-model">
-<h2><span class="section-number">5.4.6.1. </span>The C5G7 model<a class="headerlink" href="#The-C5G7-model" title="Link to this heading"></a></h2>
+<h2><span class="section-number">5.4.5.1. </span>The C5G7 model<a class="headerlink" href="#The-C5G7-model" title="Link to this heading"></a></h2>
 <p>The C5G7 benchmark [Lewis et al., NEA/NSC/DOC(2003)16] is a quarter core of four 17 x 17 pin assemblies and a water reflector. The UO<span class="math notranslate nohighlight">\(_2\)</span> assemblies sit on the diagonal. The MOX assemblies have three enrichment zones (4.3%, 7.0% and 8.7%). Every assembly has 24 guide tubes and a central fission chamber. The pin pitch is 1.26 cm and the reflector is one assembly (21.42 cm) thick. The core center is in the lower-left corner, so the left and bottom boundaries are reflecting and the right
 and top boundaries are vacuum. The benchmark provides seven-group cross sections with upscattering in the four thermal groups.</p>
 <p>The tutorials in this series use two models of that core.</p>
@@ -136,9 +133,9 @@ and top boundaries are vacuum. The benchmark provides seven-group cross sections
 <p>Both use a 2 x 2 KBA partition, so run the generated scripts with four MPI processes. A light quadrature keeps the run times short. Production calculations need more directions.</p>
 </section>
 <section id="Model-and-measurement-code">
-<h2><span class="section-number">5.4.6.2. </span>Model and measurement code<a class="headerlink" href="#Model-and-measurement-code" title="Link to this heading"></a></h2>
-<p>The next two cells build the C5G7 problem and measure a solve. They are the same in every tutorial of this series. <code class="docutils literal notranslate"><span class="pre">solve()</span></code> builds a fresh problem for each case, so every solve starts from the same state. It returns the eigenvalue, the number of power iterations (outers), the number of transport sweeps, the number of CMFD coarse cells, the number of skipped CMFD corrections, whether the solve converged, the wall time, and the fission rate of every fuel pin normalized to the average fuel pin.
-The wall time covers building the problem, initializing the solver, and the solve. Building the problem is the same in every case.</p>
+<h2><span class="section-number">5.4.5.2. </span>Model and measurement code<a class="headerlink" href="#Model-and-measurement-code" title="Link to this heading"></a></h2>
+<p>The next two cells build the C5G7 problem and measure a solve. They are the same in every tutorial of this series. <code class="docutils literal notranslate"><span class="pre">solve()</span></code> builds a fresh problem for each case, so every solve starts from the same state. Its <code class="docutils literal notranslate"><span class="pre">cmfd</span></code> argument holds the <code class="docutils literal notranslate"><span class="pre">CMFDAcceleration</span></code> options, and without it the power iteration is unaccelerated. Its <code class="docutils literal notranslate"><span class="pre">solver</span></code> argument holds further <code class="docutils literal notranslate"><span class="pre">PowerIterationKEigenSolver</span></code> options, such as <code class="docutils literal notranslate"><span class="pre">sweeps_per_update</span></code>. It returns the eigenvalue, the number of power iterations (outers),
+the number of transport sweeps, the number of CMFD coarse cells, the number of skipped CMFD corrections, whether the solve converged, the wall time, and the fission rate of every fuel pin normalized to the average fuel pin. The wall time covers building the problem, initializing the solver, and the solve. Building the problem is the same in every case.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
@@ -341,31 +338,31 @@ The wall time covers building the problem, initializing the solver, and the solv
     <span class="k">return</span> <span class="p">{</span><span class="n">pin</span><span class="p">:</span> <span class="n">rate</span> <span class="o">/</span> <span class="n">mean</span> <span class="k">for</span> <span class="n">pin</span><span class="p">,</span> <span class="n">rate</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">pins</span><span class="p">,</span> <span class="n">rates</span><span class="p">)}</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">solve</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">k_tol</span><span class="o">=</span><span class="mf">1.0e-7</span><span class="p">,</span> <span class="n">max_iters</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span> <span class="n">fission_source_tol</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">problem_options</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">solve</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">solver</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">k_tol</span><span class="o">=</span><span class="mf">1.0e-7</span><span class="p">,</span> <span class="n">max_iters</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span> <span class="o">**</span><span class="n">problem_options</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Build a fresh problem, solve it with power iteration, and return the metrics.</span>
 
 <span class="sd">    cmfd holds the CMFDAcceleration options. Without it the power iteration is unaccelerated.</span>
+<span class="sd">    solver holds further PowerIterationKEigenSolver options, such as sweeps_per_update.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">comm</span><span class="o">.</span><span class="n">Barrier</span><span class="p">()</span>
     <span class="n">start</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">Wtime</span><span class="p">()</span>
     <span class="n">problem</span><span class="p">,</span> <span class="n">cross_sections</span> <span class="o">=</span> <span class="n">make_problem</span><span class="p">(</span><span class="o">**</span><span class="n">problem_options</span><span class="p">)</span>
     <span class="n">acceleration</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">solver_options</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;problem&quot;</span><span class="p">:</span> <span class="n">problem</span><span class="p">,</span> <span class="s2">&quot;k_tol&quot;</span><span class="p">:</span> <span class="n">k_tol</span><span class="p">,</span> <span class="s2">&quot;max_iters&quot;</span><span class="p">:</span> <span class="n">max_iters</span><span class="p">}</span>
-    <span class="k">if</span> <span class="n">fission_source_tol</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">solver_options</span><span class="p">[</span><span class="s2">&quot;fission_source_tol&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">fission_source_tol</span>
+    <span class="n">solver_options</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">solver</span> <span class="ow">or</span> <span class="p">{})</span>
     <span class="k">if</span> <span class="n">cmfd</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">acceleration</span> <span class="o">=</span> <span class="n">CMFDAcceleration</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">,</span> <span class="o">**</span><span class="n">cmfd</span><span class="p">)</span>
         <span class="n">solver_options</span><span class="p">[</span><span class="s2">&quot;acceleration&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">acceleration</span>
-    <span class="n">solver</span> <span class="o">=</span> <span class="n">PowerIterationKEigenSolver</span><span class="p">(</span><span class="o">**</span><span class="n">solver_options</span><span class="p">)</span>
-    <span class="n">solver</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>
-    <span class="n">solver</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+    <span class="n">power_iteration</span> <span class="o">=</span> <span class="n">PowerIterationKEigenSolver</span><span class="p">(</span><span class="o">**</span><span class="n">solver_options</span><span class="p">)</span>
+    <span class="n">power_iteration</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>
+    <span class="n">power_iteration</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
     <span class="n">seconds</span> <span class="o">=</span> <span class="n">comm</span><span class="o">.</span><span class="n">allreduce</span><span class="p">(</span><span class="n">MPI</span><span class="o">.</span><span class="n">Wtime</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span><span class="p">,</span> <span class="n">op</span><span class="o">=</span><span class="n">MPI</span><span class="o">.</span><span class="n">MAX</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">&quot;label&quot;</span><span class="p">:</span> <span class="n">label</span><span class="p">,</span>
-        <span class="s2">&quot;k&quot;</span><span class="p">:</span> <span class="n">solver</span><span class="o">.</span><span class="n">GetEigenvalue</span><span class="p">(),</span>
-        <span class="s2">&quot;outers&quot;</span><span class="p">:</span> <span class="n">solver</span><span class="o">.</span><span class="n">GetNumPowerIterations</span><span class="p">(),</span>
-        <span class="s2">&quot;sweeps&quot;</span><span class="p">:</span> <span class="n">solver</span><span class="o">.</span><span class="n">GetNumSweeps</span><span class="p">(),</span>
-        <span class="s2">&quot;converged&quot;</span><span class="p">:</span> <span class="n">solver</span><span class="o">.</span><span class="n">IsConverged</span><span class="p">(),</span>
+        <span class="s2">&quot;k&quot;</span><span class="p">:</span> <span class="n">power_iteration</span><span class="o">.</span><span class="n">GetEigenvalue</span><span class="p">(),</span>
+        <span class="s2">&quot;outers&quot;</span><span class="p">:</span> <span class="n">power_iteration</span><span class="o">.</span><span class="n">GetNumPowerIterations</span><span class="p">(),</span>
+        <span class="s2">&quot;sweeps&quot;</span><span class="p">:</span> <span class="n">power_iteration</span><span class="o">.</span><span class="n">GetNumSweeps</span><span class="p">(),</span>
+        <span class="s2">&quot;converged&quot;</span><span class="p">:</span> <span class="n">power_iteration</span><span class="o">.</span><span class="n">IsConverged</span><span class="p">(),</span>
         <span class="s2">&quot;coarse_cells&quot;</span><span class="p">:</span> <span class="n">acceleration</span><span class="o">.</span><span class="n">GetNumCoarseCells</span><span class="p">()</span> <span class="k">if</span> <span class="n">acceleration</span> <span class="k">else</span> <span class="mi">0</span><span class="p">,</span>
         <span class="s2">&quot;skipped&quot;</span><span class="p">:</span> <span class="n">acceleration</span><span class="o">.</span><span class="n">GetNumSkippedCorrections</span><span class="p">()</span> <span class="k">if</span> <span class="n">acceleration</span> <span class="k">else</span> <span class="mi">0</span><span class="p">,</span>
         <span class="s2">&quot;seconds&quot;</span><span class="p">:</span> <span class="n">seconds</span><span class="p">,</span>
@@ -402,155 +399,162 @@ The wall time covers building the problem, initializing the solver, and the solv
 </div>
 </section>
 <section id="A-tightly-converged-reference">
-<h2><span class="section-number">5.4.6.3. </span>A tightly converged reference<a class="headerlink" href="#A-tightly-converged-reference" title="Link to this heading"></a></h2>
-<p>The reference is a CMFD solve with the series settings and tolerances far tighter than the ones used in the cases below. Its eigenvalue and pin fission rates measure the error of each case.</p>
+<h2><span class="section-number">5.4.5.3. </span>A tightly converged reference<a class="headerlink" href="#A-tightly-converged-reference" title="Link to this heading"></a></h2>
+<p>The reference is a CMFD solve with the series settings of the <a class="reference internal" href="cmfd_basics.html"><span class="doc">basics tutorial</span></a> and tolerances far tighter than the ones used in the cases below. Its eigenvalue and pin fission rates measure the error of each case. Its eigenvalue agrees with the reference eigenvalue of the series, 1.188819461, which unaccelerated power iteration converged to <code class="docutils literal notranslate"><span class="pre">k_tol=1e-11</span></code> and <code class="docutils literal notranslate"><span class="pre">fission_source_tol=1e-9</span></code> also gives.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
-<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">TUNED</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">&quot;aggregation_size&quot;</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span>
-    <span class="s2">&quot;allow_mixed_material_aggregation&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-    <span class="s2">&quot;group_aggregation_size&quot;</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span>
-    <span class="s2">&quot;update_wgs_max_its&quot;</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span>
+<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">PIN_LATTICE</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;reactor_lattice&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;origin&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span>
+    <span class="s2">&quot;pitch&quot;</span><span class="p">:</span> <span class="p">[</span><span class="n">PITCH</span><span class="p">,</span> <span class="n">PITCH</span><span class="p">],</span>
+    <span class="s2">&quot;shape&quot;</span><span class="p">:</span> <span class="p">[</span><span class="n">DOMAIN_PINS</span><span class="p">,</span> <span class="n">DOMAIN_PINS</span><span class="p">],</span>
 <span class="p">}</span>
+<span class="n">SERIES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;coarse_mesh&quot;</span><span class="p">:</span> <span class="n">PIN_LATTICE</span><span class="p">,</span> <span class="s2">&quot;coarse_groups&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">}</span>
 
 <span class="n">reference</span> <span class="o">=</span> <span class="n">solve</span><span class="p">(</span>
-    <span class="s2">&quot;reference&quot;</span><span class="p">,</span>
-    <span class="n">cmfd</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">TUNED</span><span class="p">,</span> <span class="s2">&quot;balance_residual_tolerance&quot;</span><span class="p">:</span> <span class="mf">1.0e-10</span><span class="p">},</span>
-    <span class="n">k_tol</span><span class="o">=</span><span class="mf">1.0e-11</span><span class="p">,</span>
+    <span class="s2">&quot;reference&quot;</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="n">SERIES</span><span class="p">,</span> <span class="n">solver</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;fission_source_tol&quot;</span><span class="p">:</span> <span class="mf">1.0e-10</span><span class="p">},</span> <span class="n">k_tol</span><span class="o">=</span><span class="mf">1.0e-11</span>
 <span class="p">)</span>
 <span class="n">K_REFERENCE</span> <span class="o">=</span> <span class="n">reference</span><span class="p">[</span><span class="s2">&quot;k&quot;</span><span class="p">]</span>
 <span class="n">PIN_REFERENCE</span> <span class="o">=</span> <span class="n">reference</span><span class="p">[</span><span class="s2">&quot;pins&quot;</span><span class="p">]</span>
+<span class="k">assert</span> <span class="n">reference</span><span class="p">[</span><span class="s2">&quot;converged&quot;</span><span class="p">]</span>
+<span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">K_REFERENCE</span> <span class="o">-</span> <span class="mf">1.188819461</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1.0e-9</span>
 </pre></div>
 </div>
 </div>
 </section>
-<section id="The-balance-check">
-<h2><span class="section-number">5.4.6.4. </span>The balance check<a class="headerlink" href="#The-balance-check" title="Link to this heading"></a></h2>
-<p>Power iteration with CMFD stops only when four conditions hold. The relative eigenvalue change must pass <code class="docutils literal notranslate"><span class="pre">k_tol</span> <span class="pre">(1</span> <span class="pre">-</span> <span class="pre">rho)</span></code>, with <code class="docutils literal notranslate"><span class="pre">rho</span></code> the convergence rate estimated from the change of the flux, in two consecutive power iterations. The root-mean-square relative change of the cell fission sources must pass <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span> <span class="pre">(1</span> <span class="pre">-</span> <span class="pre">rho)</span></code>. The CMFD balance check must be satisfied <strong>and</strong> the CMFD correction of that power iteration must have been applied, not skipped. The balance check
-restricts the transport solution to the coarse mesh and measures how well it satisfies the coarse balance equations with the transport currents. It is evaluated before the correction, from the restricted flux and currents of the latest sweep. Its fission term applies the production cross sections, homogenized with the latest sweep’s flux, to the restricted flux before that sweep. Its measure is the relative L2 norm of the coarse balance residual. The eigenvalue converges much faster than the
-flux shape, so stopping on the eigenvalue alone can leave the flux, and the pin powers, less converged than the eigenvalue suggests.</p>
-<p>The residual is a consistency check of the CMFD problem, not an estimate of the eigenvalue error. The default tolerance, <code class="docutils literal notranslate"><span class="pre">1e-6</span></code>, is a good starting point. An unnecessarily tight value can force iterations past the point where the requested accuracy has been reached, especially on large 3D problems.</p>
-<p>The fission-source test also guards the flux shape, and on this problem it gives the accuracy of the default balance tolerance by itself. The first two solves below therefore turn it off (<code class="docutils literal notranslate"><span class="pre">fission_source_tol=0</span></code>) to show the balance check alone. The third uses the defaults.</p>
+<section id="When-the-solve-stops">
+<h2><span class="section-number">5.4.5.4. </span>When the solve stops<a class="headerlink" href="#When-the-solve-stops" title="Link to this heading"></a></h2>
+<p>Power iteration reports convergence only when the enabled tests pass and the accelerator, if any, allows it. There are two tests:</p>
+<ul class="simple">
+<li><p>the eigenvalue test: the relative change of k between power iterations is below <code class="docutils literal notranslate"><span class="pre">k_tol</span> <span class="pre">*</span> <span class="pre">(1</span> <span class="pre">-</span> <span class="pre">rho)</span></code> in two consecutive iterations,</p></li>
+<li><p>the fission-source test: the root-mean-square relative change of the cell fission sources, each normalized by the total fission production, is below <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span> <span class="pre">*</span> <span class="pre">(1</span> <span class="pre">-</span> <span class="pre">rho)</span></code>. The default is <code class="docutils literal notranslate"><span class="pre">1e-6</span></code>, and <code class="docutils literal notranslate"><span class="pre">0</span></code> disables the test.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">rho</span></code> is the convergence rate estimated from successive changes, so the tolerances bound the estimated errors rather than the changes. With CMFD, an update whose correction was skipped never ends the iteration. The solve also stops after <code class="docutils literal notranslate"><span class="pre">max_iters</span></code> power iterations, and if the tests have not passed by then, <code class="docutils literal notranslate"><span class="pre">IsConverged()</span></code> is false, as with the failing coarse solver below.</p>
+<p>The eigenvalue converges much faster than the flux shape, so stopping on the eigenvalue alone can leave the flux, and the pin powers, less converged than the eigenvalue suggests. The three solves below use <code class="docutils literal notranslate"><span class="pre">k_tol=1e-7</span></code> and turn the fission-source test off, leave it at its default, and tighten it.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
-<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">balance_results</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="n">solve</span><span class="p">(</span>
-        <span class="s2">&quot;balance 1e-2&quot;</span><span class="p">,</span>
-        <span class="n">cmfd</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">TUNED</span><span class="p">,</span> <span class="s2">&quot;balance_residual_tolerance&quot;</span><span class="p">:</span> <span class="mf">1.0e-2</span><span class="p">},</span>
-        <span class="n">fission_source_tol</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
-    <span class="p">),</span>
-    <span class="n">solve</span><span class="p">(</span><span class="s2">&quot;balance 1e-6 (default)&quot;</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="n">TUNED</span><span class="p">,</span> <span class="n">fission_source_tol</span><span class="o">=</span><span class="mf">0.0</span><span class="p">),</span>
-    <span class="n">solve</span><span class="p">(</span><span class="s2">&quot;defaults&quot;</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="n">TUNED</span><span class="p">),</span>
+<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">stop_results</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="n">solve</span><span class="p">(</span><span class="s2">&quot;k only&quot;</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="n">SERIES</span><span class="p">,</span> <span class="n">solver</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;fission_source_tol&quot;</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">}),</span>
+    <span class="n">solve</span><span class="p">(</span><span class="s2">&quot;default fission source test&quot;</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="n">SERIES</span><span class="p">),</span>
+    <span class="n">solve</span><span class="p">(</span><span class="s2">&quot;fission source 1e-8&quot;</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="n">SERIES</span><span class="p">,</span> <span class="n">solver</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;fission_source_tol&quot;</span><span class="p">:</span> <span class="mf">1.0e-8</span><span class="p">}),</span>
 <span class="p">]</span>
-<span class="n">report</span><span class="p">(</span><span class="n">balance_results</span><span class="p">,</span> <span class="n">K_REFERENCE</span><span class="p">,</span> <span class="n">PIN_REFERENCE</span><span class="p">)</span>
+<span class="n">report</span><span class="p">(</span><span class="n">stop_results</span><span class="p">,</span> <span class="n">K_REFERENCE</span><span class="p">,</span> <span class="n">PIN_REFERENCE</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
-<p>With a loose balance tolerance and no fission-source test, the solve stops when the eigenvalue change first falls below <code class="docutils literal notranslate"><span class="pre">k_tol</span></code>. The eigenvalue is already accurate, but the pin fission rates are not. The default balance tolerance needs a few more power iterations and gives pin fission rates that are more than an order of magnitude more accurate. The defaults, with both checks, give the same accuracy.</p>
-</section>
-<section id="The-coarse-eigenvalue-solve">
-<h2><span class="section-number">5.4.6.5. </span>The coarse eigenvalue solve<a class="headerlink" href="#The-coarse-eigenvalue-solve" title="Link to this heading"></a></h2>
-<p>In every power iteration, CMFD solves its coarse k-eigenvalue problem with its own power iteration. It stops when the relative change of the coarse eigenvalue is below <code class="docutils literal notranslate"><span class="pre">pi_k_tol</span></code> and the estimated error of the coarse flux shape is below <code class="docutils literal notranslate"><span class="pre">pi_phi_tol</span></code>, or after <code class="docutils literal notranslate"><span class="pre">pi_max_its</span></code> iterations. Each coarse iteration is one coarse linear solve, a back substitution with the direct solver. The eigenvalue converges much faster than the shape, and an unconverged coarse shape leaves the slow modes
-unaccelerated. Limiting the coarse solve to one iteration shows this:</p>
-<div class="nbinput nblast docutils container">
-<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
-</pre></div>
-</div>
-<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">coarse_results</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="p">{</span><span class="o">**</span><span class="n">balance_results</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span> <span class="s2">&quot;label&quot;</span><span class="p">:</span> <span class="s2">&quot;coarse PI default&quot;</span><span class="p">},</span>
-    <span class="n">solve</span><span class="p">(</span><span class="s2">&quot;coarse PI 1 iteration&quot;</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">TUNED</span><span class="p">,</span> <span class="s2">&quot;pi_max_its&quot;</span><span class="p">:</span> <span class="mi">1</span><span class="p">}),</span>
-<span class="p">]</span>
-<span class="n">report</span><span class="p">(</span><span class="n">coarse_results</span><span class="p">,</span> <span class="n">K_REFERENCE</span><span class="p">,</span> <span class="n">PIN_REFERENCE</span><span class="p">)</span>
-</pre></div>
-</div>
-</div>
-</section>
-<section id="The-coarse-linear-solver">
-<h2><span class="section-number">5.4.6.6. </span>The coarse linear solver<a class="headerlink" href="#The-coarse-linear-solver" title="Link to this heading"></a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">coarse_solver_policy=&quot;auto&quot;</span></code> (the default) uses a direct PETSc LU factorization for coarse problems below <code class="docutils literal notranslate"><span class="pre">coarse_direct_solve_threshold</span></code> global unknowns (150000 by default) and GMRES with hypre BoomerAMG above it. <code class="docutils literal notranslate"><span class="pre">&quot;direct&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;iterative&quot;</span></code> force one path, and <code class="docutils literal notranslate"><span class="pre">&quot;petsc_options&quot;</span></code> takes the solver from <code class="docutils literal notranslate"><span class="pre">petsc_options</span></code>. The coarse problem here has 664 coarse cells and two groups, so <code class="docutils literal notranslate"><span class="pre">auto</span></code> chooses LU.</p>
-<div class="nbinput nblast docutils container">
-<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
-</pre></div>
-</div>
-<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">solver_results</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="p">{</span><span class="o">**</span><span class="n">balance_results</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span> <span class="s2">&quot;label&quot;</span><span class="p">:</span> <span class="s2">&quot;coarse LU (auto)&quot;</span><span class="p">},</span>
-    <span class="n">solve</span><span class="p">(</span><span class="s2">&quot;coarse GMRES + AMG&quot;</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">TUNED</span><span class="p">,</span> <span class="s2">&quot;coarse_solver_policy&quot;</span><span class="p">:</span> <span class="s2">&quot;iterative&quot;</span><span class="p">}),</span>
-<span class="p">]</span>
-<span class="n">report</span><span class="p">(</span><span class="n">solver_results</span><span class="p">,</span> <span class="n">K_REFERENCE</span><span class="p">,</span> <span class="n">PIN_REFERENCE</span><span class="p">)</span>
-</pre></div>
-</div>
-</div>
-<p>Both solvers give the same power iterations. LU is faster for a coarse problem of this size. The iterative solver matters when the coarse problem is too large to factor. A coarse solve, direct or iterative, counts as converged only if its true residual is also small. If a coarse solve does not converge, CMFD skips that correction (<code class="docutils literal notranslate"><span class="pre">coarse_linear_solve_not_converged</span></code>). If the coarse solve reached its iteration limit, raise <code class="docutils literal notranslate"><span class="pre">max_iters</span></code> in the <code class="docutils literal notranslate"><span class="pre">cmfd</span></code> options. That option limits the coarse
-linear iterations. The <code class="docutils literal notranslate"><span class="pre">max_iters</span></code> argument of <code class="docutils literal notranslate"><span class="pre">solve()</span></code> limits the power iterations instead. For other coarse-solve failures, use <code class="docutils literal notranslate"><span class="pre">coarse_solver_policy=&quot;direct&quot;</span></code>, a stronger <code class="docutils literal notranslate"><span class="pre">petsc_options</span></code> setting, or larger aggregates.</p>
+<p>With only the eigenvalue test, the solve stops after 34 power iterations. Its eigenvalue error is about 1.6e-7, but its pin fission rates are off by 4.1e-6, 25 times more. The default fission-source test needs 39 power iterations and gives pin fission rates within 1.1e-6, and <code class="docutils literal notranslate"><span class="pre">fission_source_tol=1e-8</span></code> needs 53 and gives 2.7e-8. The status lines of the basics tutorial show the same: in the last ten power iterations the fission-source change is five to thirty times the change of k. Keep the
+fission-source test on for any result that uses the flux, and set <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code> to the accuracy the pin powers need.</p>
 </section>
 <section id="Diagnostics">
-<h2><span class="section-number">5.4.6.7. </span>Diagnostics<a class="headerlink" href="#Diagnostics" title="Link to this heading"></a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">verbose=True</span></code> on <code class="docutils literal notranslate"><span class="pre">CMFDAcceleration</span></code> prints stable <code class="docutils literal notranslate"><span class="pre">CMFD_ACCEL</span></code> lines for regression tests and performance studies: the coarse-mesh statistics at initialization, and for early and periodic later iterations, the correction (relaxation, damping, attempts, eigenvalues) and the time of each CMFD phase (restriction, homogenization, assembly, coarse solve, prolongation and transport). The next solve stops after three power iterations to keep the output short.</p>
+<h2><span class="section-number">5.4.5.5. </span>Diagnostics<a class="headerlink" href="#Diagnostics" title="Link to this heading"></a></h2>
+<p>At setup, CMFD logs the coarse mesh, the coarse energy groups, the number of coarse unknowns and the coarse linear solver, for example</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CMFD coarse linear solver: LU (SuperLU_DIST) (estimated LU memory 0.0105529 GiB, budget 1 GiB per rank, 4 GiB in total).
+</pre></div>
+</div>
+<p>CMFD factorizes the coarse operator with SuperLU_DIST or MUMPS when the estimated memory of its LU factorization is at most 1 GiB per MPI rank, and otherwise uses FGMRES with an additive Schwarz preconditioner and ILU(0) subdomain solves.</p>
+<p><code class="docutils literal notranslate"><span class="pre">verbose=True</span></code> on <code class="docutils literal notranslate"><span class="pre">CMFDAcceleration</span></code> adds stable <code class="docutils literal notranslate"><span class="pre">CMFD_ACCEL</span></code> lines and a few summary lines for the first five power iterations and every 25th one. The next solve stops after two power iterations to keep the output short, and it also turns on the status lines of the problem.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
-<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">verbose_result</span> <span class="o">=</span> <span class="n">solve</span><span class="p">(</span><span class="s2">&quot;verbose&quot;</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">TUNED</span><span class="p">,</span> <span class="s2">&quot;verbose&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span> <span class="n">max_iters</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">verbose_result</span> <span class="o">=</span> <span class="n">solve</span><span class="p">(</span><span class="s2">&quot;verbose&quot;</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">SERIES</span><span class="p">,</span> <span class="s2">&quot;verbose&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span> <span class="n">max_iters</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
+<p>The output contains</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">CMFD_ACCEL</span> <span class="pre">category=coarse_mesh</span></code> lines with the coarse-mesh statistics,</p></li>
+<li><p>the optical thickness of the coarse cells along each axis, which is at most 1.3 mean free paths here (the <a class="reference internal" href="../../../userguide/cmfd_acceleration.html#optically-thick-coarse-cells"><span class="std std-ref">user guide</span></a> explains why it matters):</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CMFD coarse-cell optical thickness: max x = 1.2797, y = 1.2797, z = 0 mean free paths.
+</pre></div>
+</div>
+</li>
+<li><p>the signs of the coarse operator and the negative coarse fluxes of each coarse group:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CMFD operator signs: nonpositive_diagonals = 0, positive_off_diagonals = 0, negative_coarse_fluxes = 0, rows = 5202
+CMFD negative coarse fluxes by coarse group (count and most negative relative to the group maximum): 0:0(0) 1:0(0)
+</pre></div>
+</div>
+<p>Nonpositive diagonals, positive off-diagonals and negative coarse fluxes make the coarse operator lose the M-matrix property, which makes coarse solves unreliable. Signed transport iterates can cause them. Here there are none.</p>
+</li>
+<li><p>the residuals of the coarse balance with the transport currents, which decrease as the transport iterate converges,</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">CMFD_ACCEL</span> <span class="pre">category=correction</span></code> lines with the transport, coarse and applied eigenvalues, whether the correction was skipped, and the number of coarse values that kept the transport flux (<code class="docutils literal notranslate"><span class="pre">kept_coarse_values</span></code>),</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">CMFD_ACCEL</span> <span class="pre">category=timing</span></code> lines with the time of each CMFD phase (restriction, homogenization, assembly, coarse solve, prolongation and transport), the number of coarse power iterations and whether the coarse linear solves converged.</p></li>
+</ul>
 <p>After a solve, these accessors summarize it:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">PowerIterationKEigenSolver.IsConverged()</span></code>: whether both the eigenvalue and the balance check converged,</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">PowerIterationKEigenSolver.IsConverged()</span></code>: whether both convergence tests passed,</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">GetNumPowerIterations()</span></code> and <code class="docutils literal notranslate"><span class="pre">GetNumSweeps()</span></code>: the work done,</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">GetFissionSourceChange()</span></code>: the fission-source change of the last power iteration,</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">CMFDAcceleration.GetNumCoarseCells()</span></code>: the size of the coarse mesh,</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">GetNumAppliedCorrections()</span></code> and <code class="docutils literal notranslate"><span class="pre">GetNumSkippedCorrections()</span></code>: how many corrections were applied and skipped.</p></li>
 </ul>
 </section>
-<section id="Skipped-corrections">
-<h2><span class="section-number">5.4.6.8. </span>Skipped corrections<a class="headerlink" href="#Skipped-corrections" title="Link to this heading"></a></h2>
-<p>A skipped correction leaves the unaccelerated transport update for that power iteration. The <code class="docutils literal notranslate"><span class="pre">skipped</span></code> column of the table below counts skipped corrections. The reason appears in the log when the problem prints outer iterations, which <code class="docutils literal notranslate"><span class="pre">solve(...,</span> <span class="pre">verbose=True)</span></code> turns on, for example</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CMFD convergence check = not_satisfied, ..., correction = skipped (sign_change_guard)
+<section id="Kept-coarse-values-and-skipped-corrections">
+<h2><span class="section-number">5.4.5.6. </span>Kept coarse values and skipped corrections<a class="headerlink" href="#Kept-coarse-values-and-skipped-corrections" title="Link to this heading"></a></h2>
+<p>CMFD scales the transport flux of each coarse cell and coarse group by the ratio of the corrected to the uncorrected coarse flux. Where that ratio would be negative or non-finite, or where the restricted transport flux is itself negative, the correction would flip or amplify the flux. Those coarse values keep the transport flux, scaled to the amplitude of the coarse solution, and the rest of the correction is applied. All ratios tend to one at convergence, so the converged solution does not
+depend on this.</p>
+<p>With a three-iteration GMRES transport update, the first transport updates are rough. CMFD warns once:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CMFD kept the transport flux in 47 of 5202 coarse values at update 0 because the correction would
+change its sign. This happens where the transport flux is negative, for example in elongated
+cells. verbose=True lists where. This warning is not repeated.
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">sign_change_guard</span></code> means every damped attempt would have changed the sign of the coarse flux in some coarse cell and group. It is most common in the first power iteration, when the flux is still close to the initial guess. Here, with all seven groups in the coarse problem and a five-iteration GMRES update, the first correction is rejected:</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">verbose=True</span></code>, the <code class="docutils literal notranslate"><span class="pre">kept_coarse_values</span></code> metric is 47 in the first correction, 11 in the second and 0 in the third to fifth, the last that verbose reports before the 25th. The metric counts every kept value on all ranks. CMFD also lists a sample of their locations, at most three per rank in each correction, for example</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CMFD keeps the transport flux at coarse cell 2242 (62.37, 54.81, 0), coarse group 0: transport 0.0466354, coarse -4.41892e-05
+</pre></div>
+</div>
+<p>Here the kept values lie in the reflector next to the vacuum boundaries, where the transport flux is positive but the coarse solution of these early iterates is slightly negative.</p>
+<p>CMFD skips a whole correction only when it cannot trust it: when a coarse linear solve fails or leaves a large true residual (<code class="docutils literal notranslate"><span class="pre">coarse_linear_solve_not_converged</span></code>), when the coarse eigensolve breaks down with a coarse production or k that is not positive and finite, or does not meet its tolerances within 1000 iterations (<code class="docutils literal notranslate"><span class="pre">coarse_eigensolve_failed</span></code>), or when the corrected flux gives an invalid k or a non-finite flux (<code class="docutils literal notranslate"><span class="pre">invalid_k</span></code>, <code class="docutils literal notranslate"><span class="pre">nonfinite_flux</span></code>). That power iteration then keeps its
+unaccelerated transport update and its raw k. A failed coarse linear solve can be forced with <code class="docutils literal notranslate"><span class="pre">petsc_options</span></code>, which passes PETSc options to the coarse linear solver after its automatic choice. The options prefix is the accelerator <code class="docutils literal notranslate"><span class="pre">name</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;CMFDAcceleration&quot;</span></code> by default) with nothing in between. A GMRES coarse solve limited to zero iterations never converges, so every correction is skipped. The solve is limited to 10 power iterations.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
-<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">skip_results</span> <span class="o">=</span> <span class="p">[</span>
+<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">FAILING_COARSE_SOLVER</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">&quot;-CMFDAccelerationksp_type gmres -CMFDAccelerationksp_max_it 0 &quot;</span>
+    <span class="s2">&quot;-CMFDAccelerationpc_type jacobi&quot;</span>
+<span class="p">)</span>
+<span class="n">skip_results</span> <span class="o">=</span> <span class="p">[</span>
     <span class="n">solve</span><span class="p">(</span>
-        <span class="s2">&quot;GMRES 5 update&quot;</span><span class="p">,</span>
-        <span class="n">cmfd</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">TUNED</span><span class="p">,</span> <span class="s2">&quot;group_aggregation_size&quot;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">&quot;update_wgs_max_its&quot;</span><span class="p">:</span> <span class="mi">5</span><span class="p">},</span>
+        <span class="s2">&quot;GMRES 3 update&quot;</span><span class="p">,</span>
+        <span class="n">cmfd</span><span class="o">=</span><span class="n">SERIES</span><span class="p">,</span>
+        <span class="n">solver</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;sweeps_per_update&quot;</span><span class="p">:</span> <span class="mi">3</span><span class="p">},</span>
         <span class="n">inner_linear_method</span><span class="o">=</span><span class="s2">&quot;petsc_gmres&quot;</span><span class="p">,</span>
     <span class="p">),</span>
     <span class="n">solve</span><span class="p">(</span>
-        <span class="s2">&quot;GMRES 5 update, 1 inactive&quot;</span><span class="p">,</span>
-        <span class="n">cmfd</span><span class="o">=</span><span class="p">{</span>
-            <span class="o">**</span><span class="n">TUNED</span><span class="p">,</span>
-            <span class="s2">&quot;group_aggregation_size&quot;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
-            <span class="s2">&quot;update_wgs_max_its&quot;</span><span class="p">:</span> <span class="mi">5</span><span class="p">,</span>
-            <span class="s2">&quot;inactive_iterations&quot;</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
-        <span class="p">},</span>
-        <span class="n">inner_linear_method</span><span class="o">=</span><span class="s2">&quot;petsc_gmres&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;failing coarse solver&quot;</span><span class="p">,</span>
+        <span class="n">cmfd</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">SERIES</span><span class="p">,</span> <span class="s2">&quot;petsc_options&quot;</span><span class="p">:</span> <span class="n">FAILING_COARSE_SOLVER</span><span class="p">},</span>
+        <span class="n">max_iters</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
     <span class="p">),</span>
 <span class="p">]</span>
 <span class="n">report</span><span class="p">(</span><span class="n">skip_results</span><span class="p">,</span> <span class="n">K_REFERENCE</span><span class="p">,</span> <span class="n">PIN_REFERENCE</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
-<p>An occasional early skip is harmless. Persistent skips mean that CMFD is not accelerating the solve. Reduce <code class="docutils literal notranslate"><span class="pre">relaxation</span></code>, use smaller aggregates, or check the coarse solver. <code class="docutils literal notranslate"><span class="pre">inactive_iterations</span></code> delays the first correction by a number of power iterations, which here avoids the early skip. Inactive iterations use the groupset’s own <code class="docutils literal notranslate"><span class="pre">l_max_its</span></code> and <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code>. It is a debugging aid. Do not use it to hide repeated skips.</p>
+<p>The GMRES update skips no correction and converges in 18 power iterations. With the failing coarse solver, every correction is skipped. Each skip logs</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CMFD correction skipped because a coarse linear solve did not converge.
+</pre></div>
+</div>
+<p>and after five consecutive skips CMFD warns:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CMFD skipped the last 5 corrections (last reason: coarse_linear_solve_not_converged). Power
+iteration is proceeding without CMFD acceleration. Configure a stronger coarse linear solver with
+petsc_options, or reduce the coarse system with a coarser coarse_mesh or fewer coarse_groups.
+</pre></div>
+</div>
+<p>Kept coarse values in the first few corrections are harmless. An occasional skip is also harmless, but persistent skips mean that CMFD is not accelerating the solve. For <code class="docutils literal notranslate"><span class="pre">coarse_linear_solve_not_converged</span></code>, configure a stronger coarse solver with <code class="docutils literal notranslate"><span class="pre">petsc_options</span></code>, or reduce the coarse system with larger coarse cells or fewer coarse groups.</p>
 </section>
 <section id="Adjoint-problems">
-<h2><span class="section-number">5.4.6.9. </span>Adjoint problems<a class="headerlink" href="#Adjoint-problems" title="Link to this heading"></a></h2>
-<p>CMFD also accelerates the adjoint k-eigenvalue problem. It homogenizes the transposed scattering and production, and the adjoint eigenvalue equals the forward one.</p>
+<h2><span class="section-number">5.4.5.7. </span>Adjoint problems<a class="headerlink" href="#Adjoint-problems" title="Link to this heading"></a></h2>
+<p>CMFD also accelerates the adjoint k-eigenvalue problem. It homogenizes the transposed scattering and production, and the adjoint eigenvalue equals the forward one. With the series settings the adjoint solve converges in 51 power iterations, against 39 for the forward problem.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
-<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">adjoint</span> <span class="o">=</span> <span class="n">solve</span><span class="p">(</span><span class="s2">&quot;adjoint&quot;</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="n">TUNED</span><span class="p">,</span> <span class="n">adjoint</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-<span class="n">results</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="p">[</span><span class="n">reference</span><span class="p">]</span> <span class="o">+</span> <span class="n">balance_results</span> <span class="o">+</span> <span class="n">coarse_results</span> <span class="o">+</span> <span class="n">solver_results</span> <span class="o">+</span> <span class="n">skip_results</span> <span class="o">+</span> <span class="p">[</span><span class="n">adjoint</span><span class="p">]</span>
-<span class="p">)</span>
+<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">adjoint</span> <span class="o">=</span> <span class="n">solve</span><span class="p">(</span><span class="s2">&quot;adjoint&quot;</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="n">SERIES</span><span class="p">,</span> <span class="n">adjoint</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="n">report</span><span class="p">([</span><span class="n">adjoint</span><span class="p">],</span> <span class="n">K_REFERENCE</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -559,25 +563,27 @@ linear iterations. The <code class="docutils literal notranslate"><span class="p
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
-<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">by_label</span> <span class="o">=</span> <span class="p">{</span><span class="n">r</span><span class="p">[</span><span class="s2">&quot;label&quot;</span><span class="p">]:</span> <span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">results</span><span class="p">}</span>
-<span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">result</span> <span class="ow">in</span> <span class="n">by_label</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-    <span class="k">assert</span> <span class="n">result</span><span class="p">[</span><span class="s2">&quot;converged&quot;</span><span class="p">],</span> <span class="n">label</span>
-    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="s2">&quot;k&quot;</span><span class="p">]</span> <span class="o">-</span> <span class="n">K_REFERENCE</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1.0e-6</span><span class="p">,</span> <span class="n">label</span>
-<span class="n">loose</span><span class="p">,</span> <span class="n">default</span><span class="p">,</span> <span class="n">defaults</span> <span class="o">=</span> <span class="n">balance_results</span>
-<span class="k">assert</span> <span class="n">max_pin_error</span><span class="p">(</span><span class="n">loose</span><span class="p">,</span> <span class="n">PIN_REFERENCE</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">10</span> <span class="o">*</span> <span class="n">max_pin_error</span><span class="p">(</span><span class="n">default</span><span class="p">,</span> <span class="n">PIN_REFERENCE</span><span class="p">)</span>
-<span class="k">assert</span> <span class="n">max_pin_error</span><span class="p">(</span><span class="n">loose</span><span class="p">,</span> <span class="n">PIN_REFERENCE</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">10</span> <span class="o">*</span> <span class="n">max_pin_error</span><span class="p">(</span><span class="n">defaults</span><span class="p">,</span> <span class="n">PIN_REFERENCE</span><span class="p">)</span>
-<span class="k">assert</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;coarse PI 1 iteration&quot;</span><span class="p">][</span><span class="s2">&quot;outers&quot;</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;coarse PI default&quot;</span><span class="p">][</span><span class="s2">&quot;outers&quot;</span><span class="p">]</span>
-<span class="k">assert</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;GMRES 5 update&quot;</span><span class="p">][</span><span class="s2">&quot;skipped&quot;</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="mi">1</span>
-<span class="k">assert</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;GMRES 5 update, 1 inactive&quot;</span><span class="p">][</span><span class="s2">&quot;skipped&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span>
+<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">results</span> <span class="o">=</span> <span class="p">[</span><span class="n">reference</span><span class="p">]</span> <span class="o">+</span> <span class="n">stop_results</span> <span class="o">+</span> <span class="p">[</span><span class="n">skip_results</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">adjoint</span><span class="p">]</span>
+<span class="k">for</span> <span class="n">result</span> <span class="ow">in</span> <span class="n">results</span><span class="p">:</span>
+    <span class="k">assert</span> <span class="n">result</span><span class="p">[</span><span class="s2">&quot;converged&quot;</span><span class="p">],</span> <span class="n">result</span><span class="p">[</span><span class="s2">&quot;label&quot;</span><span class="p">]</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="s2">&quot;k&quot;</span><span class="p">]</span> <span class="o">-</span> <span class="n">K_REFERENCE</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1.0e-6</span><span class="p">,</span> <span class="n">result</span><span class="p">[</span><span class="s2">&quot;label&quot;</span><span class="p">]</span>
+<span class="n">k_only</span><span class="p">,</span> <span class="n">default_test</span><span class="p">,</span> <span class="n">tight_test</span> <span class="o">=</span> <span class="n">stop_results</span>
+<span class="k">assert</span> <span class="n">max_pin_error</span><span class="p">(</span><span class="n">k_only</span><span class="p">,</span> <span class="n">PIN_REFERENCE</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">max_pin_error</span><span class="p">(</span><span class="n">default_test</span><span class="p">,</span> <span class="n">PIN_REFERENCE</span><span class="p">)</span>
+<span class="k">assert</span> <span class="n">max_pin_error</span><span class="p">(</span><span class="n">tight_test</span><span class="p">,</span> <span class="n">PIN_REFERENCE</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">max_pin_error</span><span class="p">(</span><span class="n">default_test</span><span class="p">,</span> <span class="n">PIN_REFERENCE</span><span class="p">)</span> <span class="o">/</span> <span class="mi">10</span>
+<span class="k">assert</span> <span class="n">skip_results</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">&quot;skipped&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span>
+<span class="n">failing</span> <span class="o">=</span> <span class="n">skip_results</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+<span class="k">assert</span> <span class="ow">not</span> <span class="n">failing</span><span class="p">[</span><span class="s2">&quot;converged&quot;</span><span class="p">]</span>
+<span class="k">assert</span> <span class="n">failing</span><span class="p">[</span><span class="s2">&quot;skipped&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="n">failing</span><span class="p">[</span><span class="s2">&quot;outers&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="mi">10</span>
 <span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Loose balance max pin error=</span><span class="si">{</span><span class="n">max_pin_error</span><span class="p">(</span><span class="n">loose</span><span class="p">,</span><span class="w"> </span><span class="n">PIN_REFERENCE</span><span class="p">)</span><span class="si">:</span><span class="s2">.3e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Default balance max pin error=</span><span class="si">{</span><span class="n">max_pin_error</span><span class="p">(</span><span class="n">default</span><span class="p">,</span><span class="w"> </span><span class="n">PIN_REFERENCE</span><span class="p">)</span><span class="si">:</span><span class="s2">.3e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">result</span> <span class="ow">in</span> <span class="n">stop_results</span><span class="p">:</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="n">result</span><span class="p">[</span><span class="s2">&quot;label&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">&quot; &quot;</span><span class="p">,</span> <span class="s2">&quot;_&quot;</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2"> max pin error=</span><span class="si">{</span><span class="n">max_pin_error</span><span class="p">(</span><span class="n">result</span><span class="p">,</span><span class="w"> </span><span class="n">PIN_REFERENCE</span><span class="p">)</span><span class="si">:</span><span class="s2">.3e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
 </section>
 <section id="Finalize-(for-Jupyter-Notebook-only)">
-<h2><span class="section-number">5.4.6.10. </span>Finalize (for Jupyter Notebook only)<a class="headerlink" href="#Finalize-(for-Jupyter-Notebook-only)" title="Link to this heading"></a></h2>
+<h2><span class="section-number">5.4.5.8. </span>Finalize (for Jupyter Notebook only)<a class="headerlink" href="#Finalize-(for-Jupyter-Notebook-only)" title="Link to this heading"></a></h2>
 <p>In script mode, PyOpenSn handles finalization automatically. In a Jupyter kernel, finalize OpenSn before MPI.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
@@ -599,8 +605,8 @@ linear iterations. The <code class="docutils literal notranslate"><span class="p
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
-        <a href="cmfd_transport_update.html" class="btn btn-neutral float-left" title="5.4.5. CMFD Transport Updates" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="c5g7_benchmark.html" class="btn btn-neutral float-right" title="5.4.7. C5G7 Benchmark with CMFD" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="cmfd_transport_update.html" class="btn btn-neutral float-left" title="5.4.4. CMFD Transport Updates" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="c5g7_benchmark.html" class="btn btn-neutral float-right" title="5.4.6. C5G7 Benchmark with CMFD" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

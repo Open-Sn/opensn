@@ -152,8 +152,8 @@
 </section>
 <section id="Build-the-transport-problem">
 <h2><span class="section-number">5.3.6.2. </span>Build the transport problem<a class="headerlink" href="#Build-the-transport-problem" title="Link to this heading"></a></h2>
-<p>The mesh uses a 2 by 2 KBA partition, so run the generated script with four MPI processes. The transport problem, including two within-group iterations per power iteration (<code class="docutils literal notranslate"><span class="pre">l_max_its=2</span></code>), is identical to the one in the <a class="reference internal" href="scdsa.html"><span class="doc">SCDSA tutorial</span></a>, so both tutorials share the same unaccelerated baseline. Once its corrections are active, CMFD switches the groupset to one transport update per power iteration (<code class="docutils literal notranslate"><span class="pre">update_wgs_max_its=1</span></code>, the default). Rebuilding the problem ensures that the
-baseline and accelerated calculations start from the same state.</p>
+<p>The mesh uses a 2 by 2 KBA partition, so run the generated script with four MPI processes. The transport problem, including two within-group iterations per power iteration (<code class="docutils literal notranslate"><span class="pre">l_max_its=2</span></code>), is identical to the one in the <a class="reference internal" href="scdsa.html"><span class="doc">SCDSA tutorial</span></a>, so both tutorials share the same unaccelerated baseline. While the solver runs, CMFD sets the groupset to one sweep per power iteration (the automatic <code class="docutils literal notranslate"><span class="pre">sweeps_per_update</span></code> of the solver) and restores <code class="docutils literal notranslate"><span class="pre">l_max_its=2</span></code> when the solve returns.
+Rebuilding the problem ensures that the baseline and accelerated calculations start from the same state.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
@@ -216,8 +216,8 @@ baseline and accelerated calculations start from the same state.</p>
 </section>
 <section id="Compare-power-iteration-and-CMFD">
 <h2><span class="section-number">5.3.6.3. </span>Compare power iteration and CMFD<a class="headerlink" href="#Compare-power-iteration-and-CMFD" title="Link to this heading"></a></h2>
-<p>The baseline passes no acceleration object to the eigenvalue solver. The accelerated case adds <code class="docutils literal notranslate"><span class="pre">CMFDAcceleration</span></code>. <code class="docutils literal notranslate"><span class="pre">local_aggregation</span></code> combines nearby fine cells owned by each MPI rank, while <code class="docutils literal notranslate"><span class="pre">aggregation_size=4</span></code> targets about four fine cells per coarse cell. <code class="docutils literal notranslate"><span class="pre">relaxation=1.0</span></code> applies the full accepted correction, and the face-current closure is left at its default, the partial-current (pCMFD) closure. Wall time is split into three phases, each the maximum across ranks: model setup (mesh,
-cross sections, transport problem, and solver objects), solver initialization, and the power iterations themselves. CMFD builds its coarse-mesh data when the solve starts, so that cost falls in the power-iteration phase.</p>
+<p>The baseline passes no acceleration object to the eigenvalue solver. The accelerated case adds <code class="docutils literal notranslate"><span class="pre">CMFDAcceleration</span></code>. <code class="docutils literal notranslate"><span class="pre">coarse_mesh={&quot;type&quot;:</span> <span class="pre">&quot;local_aggregation&quot;,</span> <span class="pre">&quot;size&quot;:</span> <span class="pre">4}</span></code> combines connected groups of about four fine cells owned by each MPI rank into coarse cells. CMFD always uses the partial-current (pCMFD) closure and applies its corrections unrelaxed. Both solves stop when the eigenvalue test (<code class="docutils literal notranslate"><span class="pre">k_tol=1e-8</span></code>) and the default fission-source test (<code class="docutils literal notranslate"><span class="pre">fission_source_tol=1e-6</span></code>) pass. Wall time
+is split into three phases, each the maximum across ranks: model setup (mesh, cross sections, transport problem, and solver objects), solver initialization, and the power iterations themselves. CMFD builds its coarse-mesh data when the solve starts, so that cost falls in the power-iteration phase.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
@@ -234,10 +234,7 @@ cross sections, transport problem, and solver objects), solver initialization, a
     <span class="k">if</span> <span class="n">use_cmfd</span><span class="p">:</span>
         <span class="n">solver_options</span><span class="p">[</span><span class="s2">&quot;acceleration&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">CMFDAcceleration</span><span class="p">(</span>
             <span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">,</span>
-            <span class="n">coarse_mesh</span><span class="o">=</span><span class="s2">&quot;local_aggregation&quot;</span><span class="p">,</span>
-            <span class="n">aggregation_size</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
-            <span class="n">relaxation</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
-            <span class="n">balance_residual_tolerance</span><span class="o">=</span><span class="mf">1.0e-7</span><span class="p">,</span>
+            <span class="n">coarse_mesh</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;local_aggregation&quot;</span><span class="p">,</span> <span class="s2">&quot;size&quot;</span><span class="p">:</span> <span class="mi">4</span><span class="p">},</span>
         <span class="p">)</span>
 
     <span class="n">solver</span> <span class="o">=</span> <span class="n">PowerIterationKEigenSolver</span><span class="p">(</span><span class="o">**</span><span class="n">solver_options</span><span class="p">)</span>
@@ -319,9 +316,9 @@ cross sections, transport problem, and solver objects), solver initialization, a
 </thead>
 <tbody>
 <tr class="row-even"><td><p>No acceleration</p></td>
-<td><p>0.59638191</p></td>
-<td><p>97</p></td>
-<td><p>485</p></td>
+<td><p>0.59638194</p></td>
+<td><p>111</p></td>
+<td><p>555</p></td>
 </tr>
 <tr class="row-odd"><td><p>CMFD</p></td>
 <td><p>0.59638194</p></td>
@@ -330,8 +327,8 @@ cross sections, transport problem, and solver objects), solver initialization, a
 </tr>
 </tbody>
 </table>
-<p>The unaccelerated row is identical to the SCDSA tutorial’s baseline. The eigenvalues differ by <span class="math notranslate nohighlight">\(3.2\times10^{-8}\)</span>, and the converged flux shapes agree to within <span class="math notranslate nohighlight">\(10^{-6}\)</span> of the peak. CMFD removes the slowly converging spatial mode, reducing power iterations by about 68% and transport sweeps by about 94%.</p>
-<p>The wall-time breakdown below is the median of repeated four-process runs: five for CMFD and ten for the unaccelerated baseline, which is shared with the SCDSA tutorial:</p>
+<p>The eigenvalues differ by <span class="math notranslate nohighlight">\(6.3\times10^{-9}\)</span>, and both are within <span class="math notranslate nohighlight">\(10^{-8}\)</span> of 0.5963819396, the eigenvalue of unaccelerated power iteration converged to <code class="docutils literal notranslate"><span class="pre">k_tol=1e-11</span></code> and <code class="docutils literal notranslate"><span class="pre">fission_source_tol=1e-9</span></code>. The converged flux shapes agree to within <span class="math notranslate nohighlight">\(10^{-7}\)</span> of the peak. CMFD removes the slowly converging spatial mode, reducing power iterations by about 72% and transport sweeps by about 94%.</p>
+<p>The wall-time breakdown below is the median of seven four-process runs:</p>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Solve</p></th>
@@ -344,24 +341,24 @@ cross sections, transport problem, and solver objects), solver initialization, a
 </thead>
 <tbody>
 <tr class="row-even"><td><p>No acceleration</p></td>
-<td><p>0.015</p></td>
+<td><p>0.014</p></td>
 <td><p>&lt;0.001</p></td>
-<td><p>0.714</p></td>
-<td><p>0.730</p></td>
-<td><p>7.4</p></td>
+<td><p>0.557</p></td>
+<td><p>0.571</p></td>
+<td><p>5.0</p></td>
 </tr>
 <tr class="row-odd"><td><p>CMFD</p></td>
-<td><p>0.017</p></td>
+<td><p>0.018</p></td>
 <td><p>&lt;0.001</p></td>
-<td><p>0.105</p></td>
-<td><p>0.122</p></td>
-<td><p>3.4</p></td>
+<td><p>0.098</p></td>
+<td><p>0.118</p></td>
+<td><p>3.2</p></td>
 </tr>
 </tbody>
 </table>
-<p>Each CMFD power iteration costs about half as much as an unaccelerated one. The baseline performs five transport sweeps per power iteration, about 1.5 ms each, while CMFD performs one sweep followed by the coarse-mesh solve. Of the 0.105 s spent iterating, the 31 sweeps take about <span class="math notranslate nohighlight">\(31\times1.5\)</span> ms <span class="math notranslate nohighlight">\(\approx0.05\)</span> s and the coarse-mesh work, including building the coarse-mesh data, about 0.06 s. Together with the 3.1-fold reduction in power iterations, this gives a speedup of 6.8 for
+<p>Each CMFD power iteration costs about two thirds as much as an unaccelerated one. The baseline performs five transport sweeps per power iteration, about 1 ms each, while CMFD performs one sweep followed by the coarse-mesh solve. Of the 0.098 s spent iterating, the 31 sweeps take about <span class="math notranslate nohighlight">\(31\times1\)</span> ms <span class="math notranslate nohighlight">\(\approx0.03\)</span> s and the coarse-mesh work, including building the coarse-mesh data, about 0.07 s. Together with the 3.6-fold reduction in power iterations, this gives a speedup of 5.7 for
 the power iterations.</p>
-<p>Model setup takes about 0.015 s in both cases and solver initialization is negligible, so setup is about 2% of the unaccelerated run and 14% of the CMFD run. Including it lowers the overall speedup to 6.0. The iteration counts are deterministic; the timing values are illustrative rather than regression metrics.</p>
+<p>Model setup takes 0.014 s without and 0.018 s with CMFD, and solver initialization is negligible, so setup is about 2% of the unaccelerated run and 15% of the CMFD run. Including it lowers the overall speedup to 4.8. The iteration counts are deterministic. The timing values are illustrative rather than regression metrics.</p>
 </section>
 <section id="Export-and-visualize-the-scalar-flux">
 <h2><span class="section-number">5.3.6.5. </span>Export and visualize the scalar flux<a class="headerlink" href="#Export-and-visualize-the-scalar-flux" title="Link to this heading"></a></h2>

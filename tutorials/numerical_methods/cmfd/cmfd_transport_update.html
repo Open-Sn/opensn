@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>5.4.5. CMFD Transport Updates &mdash; OpenSn 1.0.1 documentation</title>
+  <title>5.4.4. CMFD Transport Updates &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=e59714d7" />
       <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=95c83b7e" />
@@ -29,8 +29,8 @@
     <script src="../../../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../../../genindex.html" />
     <link rel="search" title="Search" href="../../../search.html" />
-    <link rel="next" title="5.4.6. CMFD Convergence and Diagnostics" href="cmfd_convergence_diagnostics.html" />
-    <link rel="prev" title="5.4.4. CMFD Current Closure and Relaxation" href="cmfd_closure_relaxation.html" /> 
+    <link rel="next" title="5.4.5. CMFD Convergence and Diagnostics" href="cmfd_convergence_diagnostics.html" />
+    <link rel="prev" title="5.4.3. CMFD Energy Groups and Groupsets" href="cmfd_energy_groupsets.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -69,10 +69,9 @@
 <li class="toctree-l4"><a class="reference internal" href="cmfd_basics.html">5.4.1. CMFD Basics</a></li>
 <li class="toctree-l4"><a class="reference internal" href="cmfd_coarse_mesh.html">5.4.2. CMFD Coarse Mesh</a></li>
 <li class="toctree-l4"><a class="reference internal" href="cmfd_energy_groupsets.html">5.4.3. CMFD Energy Groups and Groupsets</a></li>
-<li class="toctree-l4"><a class="reference internal" href="cmfd_closure_relaxation.html">5.4.4. CMFD Current Closure and Relaxation</a></li>
-<li class="toctree-l4 current"><a class="current reference internal" href="#">5.4.5. CMFD Transport Updates</a></li>
-<li class="toctree-l4"><a class="reference internal" href="cmfd_convergence_diagnostics.html">5.4.6. CMFD Convergence and Diagnostics</a></li>
-<li class="toctree-l4"><a class="reference internal" href="c5g7_benchmark.html">5.4.7. C5G7 Benchmark with CMFD</a></li>
+<li class="toctree-l4 current"><a class="current reference internal" href="#">5.4.4. CMFD Transport Updates</a></li>
+<li class="toctree-l4"><a class="reference internal" href="cmfd_convergence_diagnostics.html">5.4.5. CMFD Convergence and Diagnostics</a></li>
+<li class="toctree-l4"><a class="reference internal" href="c5g7_benchmark.html">5.4.6. C5G7 Benchmark with CMFD</a></li>
 </ul>
 </li>
 </ul>
@@ -104,7 +103,7 @@
           <li class="breadcrumb-item"><a href="../../index.html">Tutorials</a></li>
           <li class="breadcrumb-item"><a href="../index.html"><span class="section-number">5. </span>Numerical Methods</a></li>
           <li class="breadcrumb-item"><a href="index.html"><span class="section-number">5.4. </span>CMFD Acceleration</a></li>
-      <li class="breadcrumb-item active"><span class="section-number">5.4.5. </span>CMFD Transport Updates</li>
+      <li class="breadcrumb-item active"><span class="section-number">5.4.4. </span>CMFD Transport Updates</li>
       <li class="wy-breadcrumbs-aside">
       </li>
   </ul>
@@ -114,10 +113,11 @@
            <div itemprop="articleBody">
              
   <section id="CMFD-Transport-Updates">
-<h1><span class="section-number">5.4.5. </span>CMFD Transport Updates<a class="headerlink" href="#CMFD-Transport-Updates" title="Link to this heading"></a></h1>
-<p>Each CMFD power iteration starts with a transport update, a within-group solve with the current fission source, followed by the coarse correction. CMFD controls the update with <code class="docutils literal notranslate"><span class="pre">update_wgs_max_its</span></code> and <code class="docutils literal notranslate"><span class="pre">update_wgs_abs_tol</span></code>, which replace the groupset’s <code class="docutils literal notranslate"><span class="pre">l_max_its</span></code> and <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code> while the corrections are active. This tutorial studies how much work to spend in each update and which within-group method to use.</p>
+<h1><span class="section-number">5.4.4. </span>CMFD Transport Updates<a class="headerlink" href="#CMFD-Transport-Updates" title="Link to this heading"></a></h1>
+<p>Each CMFD power iteration starts with a transport update, a within-group solve with the current fission source, followed by the coarse correction. <code class="docutils literal notranslate"><span class="pre">sweeps_per_update</span></code> on <code class="docutils literal notranslate"><span class="pre">PowerIterationKEigenSolver</span></code> sets the number of within-group iterations of every groupset in each update. While the solver runs, CMFD sets each groupset to that many iterations, and it restores the groupset’s own <code class="docutils literal notranslate"><span class="pre">l_max_its</span></code> and <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code> when the solve returns. This tutorial studies how much work to spend in each
+update and which within-group method to use.</p>
 <section id="The-C5G7-model">
-<h2><span class="section-number">5.4.5.1. </span>The C5G7 model<a class="headerlink" href="#The-C5G7-model" title="Link to this heading"></a></h2>
+<h2><span class="section-number">5.4.4.1. </span>The C5G7 model<a class="headerlink" href="#The-C5G7-model" title="Link to this heading"></a></h2>
 <p>The C5G7 benchmark [Lewis et al., NEA/NSC/DOC(2003)16] is a quarter core of four 17 x 17 pin assemblies and a water reflector. The UO<span class="math notranslate nohighlight">\(_2\)</span> assemblies sit on the diagonal. The MOX assemblies have three enrichment zones (4.3%, 7.0% and 8.7%). Every assembly has 24 guide tubes and a central fission chamber. The pin pitch is 1.26 cm and the reflector is one assembly (21.42 cm) thick. The core center is in the lower-left corner, so the left and bottom boundaries are reflecting and the right
 and top boundaries are vacuum. The benchmark provides seven-group cross sections with upscattering in the four thermal groups.</p>
 <p>The tutorials in this series use two models of that core.</p>
@@ -128,9 +128,9 @@ and top boundaries are vacuum. The benchmark provides seven-group cross sections
 <p>Both use a 2 x 2 KBA partition, so run the generated scripts with four MPI processes. A light quadrature keeps the run times short. Production calculations need more directions.</p>
 </section>
 <section id="Model-and-measurement-code">
-<h2><span class="section-number">5.4.5.2. </span>Model and measurement code<a class="headerlink" href="#Model-and-measurement-code" title="Link to this heading"></a></h2>
-<p>The next two cells build the C5G7 problem and measure a solve. They are the same in every tutorial of this series. <code class="docutils literal notranslate"><span class="pre">solve()</span></code> builds a fresh problem for each case, so every solve starts from the same state. It returns the eigenvalue, the number of power iterations (outers), the number of transport sweeps, the number of CMFD coarse cells, the number of skipped CMFD corrections, whether the solve converged, the wall time, and the fission rate of every fuel pin normalized to the average fuel pin.
-The wall time covers building the problem, initializing the solver, and the solve. Building the problem is the same in every case.</p>
+<h2><span class="section-number">5.4.4.2. </span>Model and measurement code<a class="headerlink" href="#Model-and-measurement-code" title="Link to this heading"></a></h2>
+<p>The next two cells build the C5G7 problem and measure a solve. They are the same in every tutorial of this series. <code class="docutils literal notranslate"><span class="pre">solve()</span></code> builds a fresh problem for each case, so every solve starts from the same state. Its <code class="docutils literal notranslate"><span class="pre">cmfd</span></code> argument holds the <code class="docutils literal notranslate"><span class="pre">CMFDAcceleration</span></code> options, and without it the power iteration is unaccelerated. Its <code class="docutils literal notranslate"><span class="pre">solver</span></code> argument holds further <code class="docutils literal notranslate"><span class="pre">PowerIterationKEigenSolver</span></code> options, such as <code class="docutils literal notranslate"><span class="pre">sweeps_per_update</span></code>. It returns the eigenvalue, the number of power iterations (outers),
+the number of transport sweeps, the number of CMFD coarse cells, the number of skipped CMFD corrections, whether the solve converged, the wall time, and the fission rate of every fuel pin normalized to the average fuel pin. The wall time covers building the problem, initializing the solver, and the solve. Building the problem is the same in every case.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
@@ -333,29 +333,31 @@ The wall time covers building the problem, initializing the solver, and the solv
     <span class="k">return</span> <span class="p">{</span><span class="n">pin</span><span class="p">:</span> <span class="n">rate</span> <span class="o">/</span> <span class="n">mean</span> <span class="k">for</span> <span class="n">pin</span><span class="p">,</span> <span class="n">rate</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">pins</span><span class="p">,</span> <span class="n">rates</span><span class="p">)}</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">solve</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">k_tol</span><span class="o">=</span><span class="mf">1.0e-7</span><span class="p">,</span> <span class="n">max_iters</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span> <span class="o">**</span><span class="n">problem_options</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">solve</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">solver</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">k_tol</span><span class="o">=</span><span class="mf">1.0e-7</span><span class="p">,</span> <span class="n">max_iters</span><span class="o">=</span><span class="mi">400</span><span class="p">,</span> <span class="o">**</span><span class="n">problem_options</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Build a fresh problem, solve it with power iteration, and return the metrics.</span>
 
 <span class="sd">    cmfd holds the CMFDAcceleration options. Without it the power iteration is unaccelerated.</span>
+<span class="sd">    solver holds further PowerIterationKEigenSolver options, such as sweeps_per_update.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">comm</span><span class="o">.</span><span class="n">Barrier</span><span class="p">()</span>
     <span class="n">start</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">Wtime</span><span class="p">()</span>
     <span class="n">problem</span><span class="p">,</span> <span class="n">cross_sections</span> <span class="o">=</span> <span class="n">make_problem</span><span class="p">(</span><span class="o">**</span><span class="n">problem_options</span><span class="p">)</span>
     <span class="n">acceleration</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">solver_options</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;problem&quot;</span><span class="p">:</span> <span class="n">problem</span><span class="p">,</span> <span class="s2">&quot;k_tol&quot;</span><span class="p">:</span> <span class="n">k_tol</span><span class="p">,</span> <span class="s2">&quot;max_iters&quot;</span><span class="p">:</span> <span class="n">max_iters</span><span class="p">}</span>
+    <span class="n">solver_options</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">solver</span> <span class="ow">or</span> <span class="p">{})</span>
     <span class="k">if</span> <span class="n">cmfd</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">acceleration</span> <span class="o">=</span> <span class="n">CMFDAcceleration</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">,</span> <span class="o">**</span><span class="n">cmfd</span><span class="p">)</span>
         <span class="n">solver_options</span><span class="p">[</span><span class="s2">&quot;acceleration&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">acceleration</span>
-    <span class="n">solver</span> <span class="o">=</span> <span class="n">PowerIterationKEigenSolver</span><span class="p">(</span><span class="o">**</span><span class="n">solver_options</span><span class="p">)</span>
-    <span class="n">solver</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>
-    <span class="n">solver</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+    <span class="n">power_iteration</span> <span class="o">=</span> <span class="n">PowerIterationKEigenSolver</span><span class="p">(</span><span class="o">**</span><span class="n">solver_options</span><span class="p">)</span>
+    <span class="n">power_iteration</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>
+    <span class="n">power_iteration</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
     <span class="n">seconds</span> <span class="o">=</span> <span class="n">comm</span><span class="o">.</span><span class="n">allreduce</span><span class="p">(</span><span class="n">MPI</span><span class="o">.</span><span class="n">Wtime</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span><span class="p">,</span> <span class="n">op</span><span class="o">=</span><span class="n">MPI</span><span class="o">.</span><span class="n">MAX</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span>
         <span class="s2">&quot;label&quot;</span><span class="p">:</span> <span class="n">label</span><span class="p">,</span>
-        <span class="s2">&quot;k&quot;</span><span class="p">:</span> <span class="n">solver</span><span class="o">.</span><span class="n">GetEigenvalue</span><span class="p">(),</span>
-        <span class="s2">&quot;outers&quot;</span><span class="p">:</span> <span class="n">solver</span><span class="o">.</span><span class="n">GetNumPowerIterations</span><span class="p">(),</span>
-        <span class="s2">&quot;sweeps&quot;</span><span class="p">:</span> <span class="n">solver</span><span class="o">.</span><span class="n">GetNumSweeps</span><span class="p">(),</span>
-        <span class="s2">&quot;converged&quot;</span><span class="p">:</span> <span class="n">solver</span><span class="o">.</span><span class="n">IsConverged</span><span class="p">(),</span>
+        <span class="s2">&quot;k&quot;</span><span class="p">:</span> <span class="n">power_iteration</span><span class="o">.</span><span class="n">GetEigenvalue</span><span class="p">(),</span>
+        <span class="s2">&quot;outers&quot;</span><span class="p">:</span> <span class="n">power_iteration</span><span class="o">.</span><span class="n">GetNumPowerIterations</span><span class="p">(),</span>
+        <span class="s2">&quot;sweeps&quot;</span><span class="p">:</span> <span class="n">power_iteration</span><span class="o">.</span><span class="n">GetNumSweeps</span><span class="p">(),</span>
+        <span class="s2">&quot;converged&quot;</span><span class="p">:</span> <span class="n">power_iteration</span><span class="o">.</span><span class="n">IsConverged</span><span class="p">(),</span>
         <span class="s2">&quot;coarse_cells&quot;</span><span class="p">:</span> <span class="n">acceleration</span><span class="o">.</span><span class="n">GetNumCoarseCells</span><span class="p">()</span> <span class="k">if</span> <span class="n">acceleration</span> <span class="k">else</span> <span class="mi">0</span><span class="p">,</span>
         <span class="s2">&quot;skipped&quot;</span><span class="p">:</span> <span class="n">acceleration</span><span class="o">.</span><span class="n">GetNumSkippedCorrections</span><span class="p">()</span> <span class="k">if</span> <span class="n">acceleration</span> <span class="k">else</span> <span class="mi">0</span><span class="p">,</span>
         <span class="s2">&quot;seconds&quot;</span><span class="p">:</span> <span class="n">seconds</span><span class="p">,</span>
@@ -392,25 +394,29 @@ The wall time covers building the problem, initializing the solver, and the solv
 </div>
 </section>
 <section id="Richardson-and-GMRES-updates">
-<h2><span class="section-number">5.4.5.3. </span>Richardson and GMRES updates<a class="headerlink" href="#Richardson-and-GMRES-updates" title="Link to this heading"></a></h2>
-<p>With <code class="docutils literal notranslate"><span class="pre">inner_linear_method=&quot;classic_richardson&quot;</span></code>, each within-group iteration is one sweep. With <code class="docutils literal notranslate"><span class="pre">&quot;petsc_gmres&quot;</span></code>, an update of n iterations costs n + 3 sweeps: one for the right-hand side, one for the initial residual and one to rebuild the angular flux. The reference eigenvalue is 1.188819461.</p>
+<h2><span class="section-number">5.4.4.3. </span>Richardson and GMRES updates<a class="headerlink" href="#Richardson-and-GMRES-updates" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">sweeps_per_update=0</span></code>, the default, selects one within-group iteration per update. The groupset’s <code class="docutils literal notranslate"><span class="pre">inner_linear_method</span></code> sets the within-group method. With <code class="docutils literal notranslate"><span class="pre">&quot;classic_richardson&quot;</span></code>, each within-group iteration is one sweep. With <code class="docutils literal notranslate"><span class="pre">&quot;petsc_gmres&quot;</span></code>, an update of n iterations costs n + 3 sweeps: one for the right-hand side, one for the initial residual and one to rebuild the angular flux. Every case uses the pin-lattice coarse mesh and two coarse groups of the <a class="reference internal" href="cmfd_basics.html"><span class="doc">basics
+tutorial</span></a>. The reference eigenvalue is 1.188819461.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
 <div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">K_REFERENCE</span> <span class="o">=</span> <span class="mf">1.188819461</span>
-<span class="n">BASE</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">&quot;aggregation_size&quot;</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span>
-    <span class="s2">&quot;allow_mixed_material_aggregation&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-    <span class="s2">&quot;group_aggregation_size&quot;</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span>
+<span class="n">PIN_LATTICE</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;reactor_lattice&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;origin&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span>
+    <span class="s2">&quot;pitch&quot;</span><span class="p">:</span> <span class="p">[</span><span class="n">PITCH</span><span class="p">,</span> <span class="n">PITCH</span><span class="p">],</span>
+    <span class="s2">&quot;shape&quot;</span><span class="p">:</span> <span class="p">[</span><span class="n">DOMAIN_PINS</span><span class="p">,</span> <span class="n">DOMAIN_PINS</span><span class="p">],</span>
 <span class="p">}</span>
+<span class="n">SERIES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;coarse_mesh&quot;</span><span class="p">:</span> <span class="n">PIN_LATTICE</span><span class="p">,</span> <span class="s2">&quot;coarse_groups&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">}</span>
 
 <span class="n">results</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="n">solve</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Richardson </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">BASE</span><span class="p">,</span> <span class="s2">&quot;update_wgs_max_its&quot;</span><span class="p">:</span> <span class="n">n</span><span class="p">})</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">)</span>
+    <span class="n">solve</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Richardson </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="n">SERIES</span><span class="p">,</span> <span class="n">solver</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;sweeps_per_update&quot;</span><span class="p">:</span> <span class="n">n</span><span class="p">})</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">)</span>
 <span class="p">]</span> <span class="o">+</span> <span class="p">[</span>
     <span class="n">solve</span><span class="p">(</span>
         <span class="sa">f</span><span class="s2">&quot;GMRES </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
-        <span class="n">cmfd</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">BASE</span><span class="p">,</span> <span class="s2">&quot;update_wgs_max_its&quot;</span><span class="p">:</span> <span class="n">n</span><span class="p">},</span>
+        <span class="n">cmfd</span><span class="o">=</span><span class="n">SERIES</span><span class="p">,</span>
+        <span class="n">solver</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;sweeps_per_update&quot;</span><span class="p">:</span> <span class="n">n</span><span class="p">},</span>
         <span class="n">inner_linear_method</span><span class="o">=</span><span class="s2">&quot;petsc_gmres&quot;</span><span class="p">,</span>
     <span class="p">)</span>
     <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
@@ -421,13 +427,11 @@ The wall time covers building the problem, initializing the solver, and the solv
 </div>
 </section>
 <section id="Interpret-the-results">
-<h2><span class="section-number">5.4.5.4. </span>Interpret the results<a class="headerlink" href="#Interpret-the-results" title="Link to this heading"></a></h2>
-<p>More sweeps per update give a cleaner transport update and fewer power iterations, but each power iteration costs more sweeps. One sweep per update gives the fewest sweeps in total, but the most power iterations, and the coarse work of every power iteration then dominates the wall time. Eight sweeps per update spend sweeps on error that the coarse correction would have removed. A few sweeps per update give the best wall time.</p>
-<p>A GMRES update converges further than a Richardson update with the same number of iterations, but it pays three extra sweeps. With one iteration, three quarters of its sweeps are overhead. With three iterations it is about as efficient as four Richardson sweeps. Richardson is the simpler choice, because its cost is exactly one sweep per iteration and it stores no Krylov vectors.</p>
-<section id="Tolerance-of-the-update">
-<h3><span class="section-number">5.4.5.4.1. </span>Tolerance of the update<a class="headerlink" href="#Tolerance-of-the-update" title="Link to this heading"></a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">update_wgs_max_its</span></code> is a cap on the iterations of each transport update, and <code class="docutils literal notranslate"><span class="pre">update_wgs_abs_tol</span></code> (default <code class="docutils literal notranslate"><span class="pre">1e-12</span></code>) is its tolerance. The update stops at whichever is reached first. When the cap is reached first, as with a few iterations per update and the default tolerance, the tolerance has no effect. A loose tolerance can stop an update before the cap, even with a cap of four. Such an update can keep the balance residual from reaching <code class="docutils literal notranslate"><span class="pre">balance_residual_tolerance</span></code>, and CMFD warns when
-<code class="docutils literal notranslate"><span class="pre">update_wgs_abs_tol</span></code> is looser than that tolerance. Keep the tolerance well below <code class="docutils literal notranslate"><span class="pre">balance_residual_tolerance</span></code>.</p>
+<h2><span class="section-number">5.4.4.4. </span>Interpret the results<a class="headerlink" href="#Interpret-the-results" title="Link to this heading"></a></h2>
+<p>More sweeps per update give a cleaner transport update and fewer power iterations: 39, 23, 16 and 13 for 1, 2, 4 and 8 Richardson sweeps. Each power iteration then costs more sweeps, and the total grows: 39, 46, 64 and 104 sweeps. On this model one sweep per update gives the fewest sweeps. That is typical but not universal: more sweeps per update can reduce the total, and two sweeps per update make some iterations converge that oscillate with one (see the user guide).</p>
+<p>The wall time also counts the coarse work of every power iteration. On this small mesh the coarse work of one power iteration takes about as long as seven sweeps, so two or four sweeps per update give the best wall time here. On production meshes, where a sweep costs much more than a coarse solve, one sweep per update is the better choice.</p>
+<p>A GMRES update converges further than a Richardson update with the same number of iterations, but it pays three extra sweeps. With one iteration, three quarters of its 80 sweeps are overhead. With three iterations it needs 108 sweeps. In its first two corrections, a few coarse values would change sign, and CMFD keeps the transport flux there and applies the rest of the correction (see the <a class="reference internal" href="cmfd_convergence_diagnostics.html"><span class="doc">convergence tutorial</span></a>). Richardson is the simpler choice, because
+its cost is exactly one sweep per iteration and it stores no Krylov vectors.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
@@ -436,16 +440,20 @@ The wall time covers building the problem, initializing the solver, and the solv
 <span class="k">for</span> <span class="n">result</span> <span class="ow">in</span> <span class="n">results</span><span class="p">:</span>
     <span class="k">assert</span> <span class="n">result</span><span class="p">[</span><span class="s2">&quot;converged&quot;</span><span class="p">]</span>
     <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="s2">&quot;k&quot;</span><span class="p">]</span> <span class="o">-</span> <span class="n">K_REFERENCE</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1.0e-6</span>
+<span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">8</span><span class="p">):</span>
+    <span class="n">richardson</span> <span class="o">=</span> <span class="n">by_label</span><span class="p">[</span><span class="sa">f</span><span class="s2">&quot;Richardson </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">]</span>
+    <span class="k">assert</span> <span class="n">richardson</span><span class="p">[</span><span class="s2">&quot;sweeps&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="n">n</span> <span class="o">*</span> <span class="n">richardson</span><span class="p">[</span><span class="s2">&quot;outers&quot;</span><span class="p">]</span>
 <span class="k">assert</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;Richardson 1&quot;</span><span class="p">][</span><span class="s2">&quot;outers&quot;</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;Richardson 4&quot;</span><span class="p">][</span><span class="s2">&quot;outers&quot;</span><span class="p">]</span>
 <span class="k">assert</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;Richardson 4&quot;</span><span class="p">][</span><span class="s2">&quot;outers&quot;</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;Richardson 8&quot;</span><span class="p">][</span><span class="s2">&quot;outers&quot;</span><span class="p">]</span>
-<span class="k">assert</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;Richardson 8&quot;</span><span class="p">][</span><span class="s2">&quot;sweeps&quot;</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;Richardson 4&quot;</span><span class="p">][</span><span class="s2">&quot;sweeps&quot;</span><span class="p">]</span>
+<span class="k">assert</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;Richardson 1&quot;</span><span class="p">][</span><span class="s2">&quot;sweeps&quot;</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;Richardson 2&quot;</span><span class="p">][</span><span class="s2">&quot;sweeps&quot;</span><span class="p">]</span>
+<span class="k">assert</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;Richardson 4&quot;</span><span class="p">][</span><span class="s2">&quot;sweeps&quot;</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;Richardson 8&quot;</span><span class="p">][</span><span class="s2">&quot;sweeps&quot;</span><span class="p">]</span>
+<span class="k">assert</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;GMRES 1&quot;</span><span class="p">][</span><span class="s2">&quot;sweeps&quot;</span><span class="p">]</span> <span class="o">==</span> <span class="mi">4</span> <span class="o">*</span> <span class="n">by_label</span><span class="p">[</span><span class="s2">&quot;GMRES 1&quot;</span><span class="p">][</span><span class="s2">&quot;outers&quot;</span><span class="p">]</span>
 </pre></div>
 </div>
 </div>
 </section>
-</section>
 <section id="Finalize-(for-Jupyter-Notebook-only)">
-<h2><span class="section-number">5.4.5.5. </span>Finalize (for Jupyter Notebook only)<a class="headerlink" href="#Finalize-(for-Jupyter-Notebook-only)" title="Link to this heading"></a></h2>
+<h2><span class="section-number">5.4.4.5. </span>Finalize (for Jupyter Notebook only)<a class="headerlink" href="#Finalize-(for-Jupyter-Notebook-only)" title="Link to this heading"></a></h2>
 <p>In script mode, PyOpenSn handles finalization automatically. In a Jupyter kernel, finalize OpenSn before MPI.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
@@ -467,8 +475,8 @@ The wall time covers building the problem, initializing the solver, and the solv
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
-        <a href="cmfd_closure_relaxation.html" class="btn btn-neutral float-left" title="5.4.4. CMFD Current Closure and Relaxation" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="cmfd_convergence_diagnostics.html" class="btn btn-neutral float-right" title="5.4.6. CMFD Convergence and Diagnostics" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="cmfd_energy_groupsets.html" class="btn btn-neutral float-left" title="5.4.3. CMFD Energy Groups and Groupsets" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="cmfd_convergence_diagnostics.html" class="btn btn-neutral float-right" title="5.4.5. CMFD Convergence and Diagnostics" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

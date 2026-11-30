@@ -838,16 +838,16 @@ At a high level, the solver:
    :math:`(1-\rho)\,` ``k_tol`` in two consecutive iterations, the
    fission-source change is below :math:`(1-\rho)\,` ``fission_source_tol``
    unless ``fission_source_tol`` is ``0``, and the acceleration method, if any,
-   allows convergence (for CMFD, see ``balance_residual_tolerance``), or until
-   ``max_iters`` is reached. A change below the round-off level
-   :math:`100\epsilon`, about ``2.2e-14``, also passes its test. The convergence
-   rate :math:`\rho` is estimated from the change of the production-normalized
-   flux between iterations. A single small change also occurs where an
-   accelerated eigenvalue sequence overshoots and turns around, so one is not
-   taken as convergence. The eigenvalue can settle while the fission source
-   still changes, which the fission-source test detects. That test sees only
-   the fission production of fissionable cells, so it does not detect a change
-   of the flux in cells that do not fission
+   allows convergence (CMFD withholds it only after an update whose correction
+   was skipped), or until ``max_iters`` is reached. A change below the round-off
+   level :math:`100\epsilon`, about ``2.2e-14``, also passes its test. The
+   convergence rate :math:`\rho` is estimated from the change of the
+   production-normalized flux between iterations. A single small change also
+   occurs where an accelerated eigenvalue sequence overshoots and turns around,
+   so one is not taken as convergence. The eigenvalue can settle while the
+   fission source still changes, which the fission-source test detects. That
+   test sees only the fission production of fissionable cells, so it does not
+   detect a change of the flux in cells that do not fission
 6. in adjoint mode, reorients the solution: each direction's angular flux is
    swapped with that of its opposite direction and each flux moment of degree
    :math:`\ell` is multiplied by :math:`(-1)^\ell` (see :doc:`../theory/adjoint`). This happens after the final restart dump, so
