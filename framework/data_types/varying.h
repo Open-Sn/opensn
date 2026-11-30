@@ -6,7 +6,11 @@
 #include "framework/data_types/vector3.h"
 #include "framework/utils/error.h"
 #include <cstddef>
+#include <cstdint>
 #include <iostream>
+#include <limits>
+#include <stdexcept>
+#include <string>
 #include <type_traits>
 #include <vector>
 #include <memory>
@@ -442,7 +446,7 @@ public:
     return data_->GetStringValue();
   }
 
-  /// Returns a signed integer if able.
+  /// Returns a signed integer if able. Throws std::out_of_range if T cannot hold the value.
   template <typename T>
   SignedIntegerType<T> GetValue() const
   {
@@ -450,10 +454,16 @@ public:
 
     const int64_t value = data_->GetIntegerValue();
 
+    // The stored value is an int64_t, so only narrower types need the check.
+    if constexpr (std::numeric_limits<T>::digits < std::numeric_limits<int64_t>::digits)
+      if (value < std::numeric_limits<T>::min() or value > std::numeric_limits<T>::max())
+        throw std::out_of_range(std::string(__PRETTY_FUNCTION__) + ": The value " +
+                                std::to_string(value) + " is out of range for the requested type.");
+
     return static_cast<T>(value);
   }
 
-  /// Returns an unsigned integer if able.
+  /// Returns an unsigned integer if able. Throws std::out_of_range if T cannot hold the value.
   template <typename T>
   UnsignedIntegerType<T> GetValue() const
   {
@@ -464,6 +474,11 @@ public:
     if (value < 0)
       throw std::logic_error(std::string(__PRETTY_FUNCTION__) +
                              ": Attempt to cast negative number to unsigned.");
+    // A nonnegative int64_t fits every unsigned type with at least as many value bits.
+    if constexpr (std::numeric_limits<T>::digits < std::numeric_limits<int64_t>::digits)
+      if (static_cast<uint64_t>(value) > std::numeric_limits<T>::max())
+        throw std::out_of_range(std::string(__PRETTY_FUNCTION__) + ": The value " +
+                                std::to_string(value) + " is out of range for the requested type.");
 
     return static_cast<T>(value);
   }
@@ -474,7 +489,13 @@ public:
   {
     CheckTypeMatch(type_, VaryingDataType::USER_DATA);
 
-    const auto value = dynamic_cast<VaryingArbitraryType<T>*>(data_.get())->Value();
+    // User data of another type, such as a mesh where a logical volume is expected, fails the
+    // cast.
+    const auto* typed = dynamic_cast<VaryingArbitraryType<T>*>(data_.get());
+    if (typed == nullptr)
+      throw std::logic_error(std::string(__PRETTY_FUNCTION__) +
+                             ": The user data does not have the requested type.");
+    const auto value = typed->Value();
 
     return static_cast<T>(value);
   }
