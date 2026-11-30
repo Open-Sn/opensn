@@ -95,14 +95,14 @@ Unknown types and keys are errors.
   mesh.
 
 ``{"type": "reactor_lattice", "origin": [x0, y0], "pitch": [px, py], "shape": [nx, ny], "axial_edges": [...]}``
-  One coarse cell per lattice cell and axial layer, covering
-  :math:`[x_0,x_0+n_xp_x]\times[y_0,y_0+n_yp_y]`. ``origin`` is the lower-left lattice corner,
-  not a pin center. Without ``axial_edges``, each connected column is one coarse cell.
-  Transport cells whose centroids lie outside the lattice are rejected.
+  One coarse cell per face-connected part of the transport cells in each lattice cell and axial
+  layer, covering :math:`[x_0,x_0+n_xp_x]\times[y_0,y_0+n_yp_y]`. ``origin`` is the lower-left
+  lattice corner, not a pin center. Without ``axial_edges``, each connected column is one coarse
+  cell. Transport cells whose centroids lie outside the lattice are rejected.
 
 ``{"type": "cartesian", "x_edges": [...], "y_edges": [...], "z_edges": [...]}``
-  One coarse cell per Cartesian box. Each edge list is optional and strictly increasing, and at
-  least one is required. A given list must cover every transport-cell centroid along its axis:
+  One coarse cell per face-connected part of the transport cells in each Cartesian box. Each edge
+  list is optional and strictly increasing, and at least one is required. A given list must cover every transport-cell centroid along its axis:
   with ``x_edges=[0, 1]``, a centroid at ``x = 1.25`` is an error. An omitted list leaves that
   axis undivided and unrestricted. Use it for nonuniform pitches, symmetry cuts through pins and
   assembly gaps.
@@ -227,10 +227,11 @@ Coarse Energy Groups
 ====================
 
 ``coarse_groups`` sets the number of CMFD energy groups. The ``G`` transport groups are split
-into consecutive coarse groups of ``ceil(G / coarse_groups)`` groups, which can give fewer
-coarse groups than requested. The default ``"auto"`` keeps every group when ``G <= 16`` and
-targets 16 coarse groups otherwise. For example, 70 groups give 14 coarse groups of 5 and 361
-groups give 16 coarse groups of 23.
+into consecutive coarse groups of ``ceil(G / coarse_groups)`` groups, with a shorter last group
+when that width does not divide ``G``, which can give fewer coarse groups than requested. The
+default ``"auto"`` keeps every group when ``G <= 16`` and targets 16 coarse groups otherwise. For
+example, 70 groups give 14 coarse groups of 5, and 361 groups give 15 coarse groups of 23 and one
+of 16.
 
 Fewer coarse groups make the coarse solve cheaper but couple the spectrum less tightly. On a 3D
 assembly with 8 transport groups, 8, 2 and 1 coarse groups converged in 62, 82 and more than 150
@@ -380,8 +381,11 @@ are:
   is typical of early updates of adjoint problems, and the second of very slowly converging
   coarse problems. CMFD warns once when the iteration limit is reached.
 
-``invalid_k`` or ``nonfinite_flux``
-  The corrected flux gives a nonpositive or non-finite k or flux.
+``invalid_k``
+  The corrected flux gives a k that is not positive and finite.
+
+``nonfinite_flux``
+  The corrected flux has a non-finite value. A finite negative flux does not skip a correction.
 
 After five consecutive skips CMFD warns that the power iteration proceeds without acceleration.
 ``CMFDAcceleration.GetNumSkippedCorrections()`` reports the count after a solve.

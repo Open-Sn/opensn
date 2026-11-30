@@ -98,9 +98,10 @@ FitsMPICount(const std::size_t count)
 std::vector<double>
 BuildUniformEdges(const double origin, const double pitch, const int count)
 {
-  std::vector<double> edges(static_cast<std::size_t>(count) + 1);
-  for (int i = 0; i <= count; ++i)
-    edges[static_cast<std::size_t>(i)] = origin + static_cast<double>(i) * pitch;
+  const auto num_edges = static_cast<std::size_t>(count) + 1;
+  std::vector<double> edges(num_edges);
+  for (std::size_t i = 0; i < num_edges; ++i)
+    edges[i] = origin + static_cast<double>(i) * pitch;
   return edges;
 }
 
@@ -377,10 +378,30 @@ WasGiven(const InputParameters& params, const std::string& name)
   return params.GetParametersAtAssignment().Has(name);
 }
 
+/**
+ * The numbers of an optional array parameter as doubles. Python stores an integer element such as
+ * 0 in [0, 1.5] as an integer, so each element is converted on its own.
+ */
 std::vector<double>
 OptionalDoubles(const ParameterBlock& block, const std::string& key)
 {
-  return block.Has(key) ? block.GetParamVectorValue<double>(key) : std::vector<double>{};
+  std::vector<double> values;
+  if (not block.Has(key))
+    return values;
+  const auto& array = block.GetParam(key);
+  if (array.GetType() != ParameterBlockType::ARRAY)
+    throw std::invalid_argument("CMFDAcceleration coarse_mesh: \"" + key + "\" must be a list.");
+  for (const auto& element : array.GetParameters())
+  {
+    if (element.GetType() == ParameterBlockType::INTEGER)
+      values.push_back(static_cast<double>(element.GetValue().GetIntegerValue()));
+    else if (element.GetType() == ParameterBlockType::FLOAT)
+      values.push_back(element.GetValue().GetFloatValue());
+    else
+      throw std::invalid_argument("CMFDAcceleration coarse_mesh: \"" + key +
+                                  "\" must hold numbers.");
+  }
+  return values;
 }
 
 } // namespace
@@ -628,6 +649,18 @@ CMFDAcceleration::CheckRequirements(std::vector<std::string>& errors) const
                                                       spec.lattice_shape.end(),
                                                       [](const int value) { return value <= 0; }))
       errors.emplace_back(GetName() + " requires two positive reactor_lattice shape values.");
+    // Every occupied lattice cell holds at least one transport cell, so a shape value above the
+    // number of transport cells only adds empty edges, and a huge one would exhaust memory.
+    const auto num_cells = do_problem_.GetGrid()->GetGlobalNumberOfCells();
+    const int max_shape = static_cast<int>(
+      std::min<std::size_t>(num_cells, static_cast<std::size_t>(std::numeric_limits<int>::max())));
+    if (std::any_of(spec.lattice_shape.begin(),
+                    spec.lattice_shape.end(),
+                    [max_shape](const int value) { return value > max_shape; }))
+      errors.emplace_back(GetName() +
+                          " reactor_lattice shape values must not exceed the number "
+                          "of transport cells (" +
+                          std::to_string(num_cells) + ").");
     if (std::any_of(spec.lattice_origin.begin(),
                     spec.lattice_origin.end(),
                     [](const double value) { return not std::isfinite(value); }))
@@ -793,7 +826,8 @@ CMFDAcceleration::Initialize()
     LogMetric("max_fine_cells_per_coarse_cell", diagnostics.global_max_fine_cells_per_coarse_cell);
     LogMetric("max_faces_per_coarse_cell", diagnostics.global_max_faces_per_coarse_cell);
     LogMetric("local_coarse_cells", diagnostics.local_coarse_cells);
-    LogMetric("undersized_coarse_cells", diagnostics.global_undersized_coarse_cells);
+    if (spec.type == "local_aggregation" or spec.type == "global_aggregation")
+      LogMetric("undersized_coarse_cells", diagnostics.global_undersized_coarse_cells);
     LogMetric("average_faces_per_coarse_cell", average_faces_per_coarse_cell);
   }
 }
@@ -2198,9 +2232,9 @@ CMFDAcceleration::AssembleOperator(const bool from_transport_iterate)
       log.Log0Warning() << no_wrap << "CMFD closed " << global_fallbacks
                         << " coarse faces by the diffusion coupling alone at update "
                         << outer_iteration_
-                        << " because a coarse flux next to them is zero. The coarse currents "
-                           "there do not reproduce the transport currents. This warning is not "
-                           "repeated.";
+                        << " because their partial-current closure coefficients are not finite. "
+                           "The coarse currents there do not reproduce the transport currents. "
+                           "This warning is not repeated.";
     num_closure_fallbacks_ += global_fallbacks;
   }
   return sign_counts;

@@ -138,6 +138,19 @@ if __name__ == "__main__":
         new = cmfd_result(replacement, solver_options)
         assert abs(old[0] - new[0]) < 1.0e-12 and old[1:] == new[1:], (deprecated, old, new)
 
+    # Python stores the 0 and 100 of a mixed list as integers. The edges are read as numbers.
+    mixed = cmfd_result(dict(coarse_mesh={"type": "cartesian", "z_edges": [0, 50.0, 100]}))
+    assert mixed[2] == 2, mixed
+
+    # The equivalence above would also hold if both sweep options were ignored. By default every
+    # one of the six power iterations makes exactly one sweep. Two within-group iterations of
+    # this PETSc Richardson solver cost more sweeps than one, because PETSc also sweeps for the
+    # right-hand side and the residuals, so the count must grow.
+    default_sweeps = cmfd_result(dict())[1]
+    two_sweeps = cmfd_result(dict(), dict(sweeps_per_update=2))[1]
+    assert default_sweeps == 6, default_sweeps
+    assert two_sweeps > default_sweeps, (two_sweeps, default_sweeps)
+
     # A correction whose coarse linear solve fails is skipped, so the iterates are those of the
     # unaccelerated power iteration with the same number of sweeps per update.
     reference = execute(make_problem(1, 1.0e-12), iterations=3)

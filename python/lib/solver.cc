@@ -2829,8 +2829,8 @@ WrapPIteration(py::module& slv)
     R"(
     Return True if the last :meth:`Execute` met the convergence criteria.
 
-    Convergence requires the k-eigenvalue test on ``k_tol`` and the fission-source test on
-    ``fission_source_tol`` to pass and, when an acceleration method is attached, its own
+    Convergence requires the k-eigenvalue test on ``k_tol`` and, unless ``fission_source_tol``
+    is ``0``, the fission-source test on ``fission_source_tol`` to pass and, when an acceleration method is attached, its own
     convergence check (CMFD requires that the last correction was not skipped) to pass. Returns
     False if ``max_iters`` was reached first.
     )"

@@ -474,7 +474,13 @@ public:
   {
     CheckTypeMatch(type_, VaryingDataType::USER_DATA);
 
-    const auto value = dynamic_cast<VaryingArbitraryType<T>*>(data_.get())->Value();
+    // User data of another type, such as a mesh where a logical volume is expected, fails the
+    // cast.
+    const auto* typed = dynamic_cast<VaryingArbitraryType<T>*>(data_.get());
+    if (typed == nullptr)
+      throw std::logic_error(std::string(__PRETTY_FUNCTION__) +
+                             ": The user data does not have the requested type.");
+    const auto value = typed->Value();
 
     return static_cast<T>(value);
   }

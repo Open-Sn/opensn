@@ -4,6 +4,12 @@
 #include "framework/mpi/mpi_utils.h"
 #include "framework/runtime.h"
 #include "test/unit/common/mesh_builders.h"
+#include "framework/materials/multi_group_xs/multi_group_xs.h"
+#include "framework/math/quadratures/angular/product_quadrature.h"
+#include "framework/parameters/parameter_block.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_acceleration.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/pi_keigen_solver.h"
 #include "gtest/gtest.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_vector_tools.h"
 #include <algorithm>
@@ -12,6 +18,7 @@
 #include <functional>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 using namespace opensn;
 
@@ -375,12 +382,19 @@ TEST(CMFDCoarseMesh, LogicalVolumeOverlaySplitsDisconnectedRegion)
   }
 }
 
-TEST(CMFDCoarseMesh, CountsFacesWithBothCentroidsOnFace)
+namespace
 {
-  // Unit cells with x centroids -8.5, ..., 7.5 and y centroids -3, ..., 3. Regions A and B are
-  // nonconvex and face connected, and both have the centroid (0, 0). Their two A-to-B faces with
-  // normal +x, at (0, 1) and (0, -1), form one coarse face with the centroid (0, 0), so the face
-  // has no diffusion distance on either side. All other cells form the third region.
+
+/**
+ * Unit cells with x centroids -8.5, ..., 7.5 and y centroids -3, ..., 3, in three logical-volume
+ * regions. Regions A and B are nonconvex and face connected, and both have the centroid (0, 0).
+ * Their two A-to-B faces with normal +x, at (0, 1) and (0, -1), form one coarse face with the
+ * centroid (0, 0), so the face has no diffusion distance on either side. All other cells form the
+ * third region.
+ */
+std::pair<std::shared_ptr<Mesh>, std::vector<std::shared_ptr<LogicalVolume>>>
+BuildTwoCentroidsOnFaceGeometry()
+{
   std::vector<double> x_nodes;
   for (int i = -9; i <= 8; ++i)
     x_nodes.push_back(static_cast<double>(i));
@@ -416,9 +430,66 @@ TEST(CMFDCoarseMesh, CountsFacesWithBothCentroidsOnFace)
   regions.push_back(std::make_shared<PredicateLogicalVolume>(InB));
   regions.push_back(std::make_shared<PredicateLogicalVolume>(
     [InA, InB](const Vector3& point) { return not InA(point) and not InB(point); }));
+  return {grid, regions};
+}
 
+} // namespace
+
+TEST(CMFDCoarseMesh, CountsFacesWithBothCentroidsOnFace)
+{
+  const auto [grid, regions] = BuildTwoCentroidsOnFaceGeometry();
   const auto coarse_mesh = CMFDCoarseMesh::BuildLogicalVolumeOverlay(*grid, regions);
   EXPECT_EQ(coarse_mesh.CountFacesWithBothCentroidsOnFace(), 2);
+}
+
+TEST(CMFDCoarseMesh, AccelerationRejectsFacesWithBothCentroidsOnEveryRank)
+{
+  // CMFD rejects the geometry before its collective operator assembly. Every rank must throw, so
+  // on several ranks this test also checks that no rank is left waiting in a collective.
+  const auto [grid, regions] = BuildTwoCentroidsOnFaceGeometry();
+  grid->SetUniformBlockID(0);
+  ParameterBlock groupset("0");
+  groupset.AddParameter(ParameterBlock("groups_from_to", std::vector<int>{0, 0}));
+  groupset.AddParameter(
+    "angular_quadrature",
+    std::shared_ptr<AngularQuadrature>(std::make_shared<GLCProductQuadrature2DXY>(2, 4, 0)));
+  ParameterBlock groupsets("groupsets");
+  groupsets.AddParameter(groupset);
+  groupsets.ChangeToArray();
+  ParameterBlock xs_entry("0");
+  xs_entry.AddParameter(ParameterBlock("block_ids", std::vector<int>{0}));
+  xs_entry.AddParameter("xs",
+                        std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(
+                          std::string(OPENSN_TEST_ROOT) + "/assets/xs/simple_fissile.xs")));
+  ParameterBlock xs_map("xs_map");
+  xs_map.AddParameter(xs_entry);
+  xs_map.ChangeToArray();
+  ParameterBlock problem_params;
+  problem_params.AddParameter("mesh", grid);
+  problem_params.AddParameter("num_groups", 1);
+  problem_params.AddParameter(groupsets);
+  problem_params.AddParameter(xs_map);
+  auto problem = DiscreteOrdinatesProblem::Create(problem_params);
+
+  ParameterBlock volumes("volumes");
+  for (std::size_t i = 0; i < regions.size(); ++i)
+    volumes.AddParameter(std::to_string(i), regions[i]);
+  volumes.ChangeToArray();
+  ParameterBlock coarse_mesh("coarse_mesh");
+  coarse_mesh.AddParameter("type", std::string("logical_volumes"));
+  coarse_mesh.AddParameter(volumes);
+  ParameterBlock cmfd_params;
+  cmfd_params.AddParameter("problem", std::shared_ptr<Problem>(problem));
+  cmfd_params.AddParameter(coarse_mesh);
+  auto cmfd = CMFDAcceleration::Create(cmfd_params);
+  ParameterBlock solver_params;
+  solver_params.AddParameter("problem", std::shared_ptr<Problem>(problem));
+  solver_params.AddParameter("acceleration",
+                             std::shared_ptr<DiscreteOrdinatesKEigenAcceleration>(cmfd));
+  auto solver = PowerIterationKEigenSolver::Create(solver_params);
+  solver->Initialize();
+  // The solver initializes its accelerator when Execute starts.
+  EXPECT_THROW(solver->Execute(), std::invalid_argument);
 }
 
 TEST(CMFDCoarseMesh, CartesianOverlayUsesHalfOpenIntervalsAndValidatesCoverage)
@@ -428,6 +499,11 @@ TEST(CMFDCoarseMesh, CartesianOverlayUsesHalfOpenIntervalsAndValidatesCoverage)
   EXPECT_EQ(coarse_mesh.NumGlobalCells(), 2);
   for (const auto& cell : grid->GetLocalCells())
   {
+    // MapFineCell throws for a missing cell, which would leave this rank out of the collective
+    // coverage checks below.
+    EXPECT_TRUE(coarse_mesh.HasCoarseCell(cell->global_id));
+    if (not coarse_mesh.HasCoarseCell(cell->global_id))
+      continue;
     const uint64_t expected_id = cell->centroid.z < 1.5 ? 0 : 1;
     EXPECT_EQ(coarse_mesh.MapFineCell(cell->global_id), expected_id);
   }

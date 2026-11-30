@@ -1,5 +1,7 @@
 #include "framework/data_types/varying.h"
 #include <gmock/gmock.h>
+#include <memory>
+#include <stdexcept>
 
 using namespace opensn;
 
@@ -39,4 +41,19 @@ TEST(VaryingTest, Test4)
   Varying v(std::string("Hello"));
   EXPECT_EQ(v.GetStringValue(), "Hello");
   EXPECT_EQ(v.GetValue<std::string>(), "Hello");
+}
+
+TEST(VaryingTest, UserDataOfAnotherTypeIsRejected)
+{
+  struct First
+  {
+    int value = 1;
+  };
+  struct Second
+  {
+    double value = 2.0;
+  };
+  Varying v(std::make_shared<First>());
+  EXPECT_EQ(v.GetValue<std::shared_ptr<First>>()->value, 1);
+  EXPECT_THROW(v.GetValue<std::shared_ptr<Second>>(), std::logic_error);
 }
