@@ -58,10 +58,12 @@ NLKEigenResidualFunction(SNES snes, Vec phi, Vec r, void* ctx)
   auto& phi_old = lbs_problem->GetPhiOldLocal();
   auto& phi_new = lbs_problem->GetPhiNewLocal();
 
-  const PetscScalar* phi_array = nullptr;
-  PetscScalar* r_array = nullptr;
-  OpenSnPETScCall(VecGetArrayRead(phi, &phi_array));
-  OpenSnPETScCall(VecGetArray(r, &r_array));
+  // Each checkout is guarded as soon as it succeeds, so an exception below restores every borrowed
+  // array. The guards outlive the block overrides, which are destroyed first.
+  ScopedVecArray<true> phi_checkout(phi);
+  ScopedVecArray<false> r_checkout(r);
+  const PetscScalar* phi_array = phi_checkout.Get();
+  PetscScalar* r_array = r_checkout.Get();
   double k_eff = 0.0;
   {
     // The flux part of each groupset's segment of phi is its phi_old, and its delayed angular
@@ -142,8 +144,8 @@ NLKEigenResidualFunction(SNES snes, Vec phi, Vec r, void* ctx)
       }
     }
   }
-  OpenSnPETScCall(VecRestoreArray(r, &r_array));
-  OpenSnPETScCall(VecRestoreArrayRead(phi, &phi_array));
+  r_checkout.Restore();
+  phi_checkout.Restore();
   if (k_eff <= 0.0 or not std::isfinite(k_eff))
     return SNESSetFunctionDomainError(snes);
 
