@@ -4,6 +4,7 @@
 #include "framework/mesh/io/mesh_io.h"
 #include "framework/mesh/unpartitioned_mesh/unpartitioned_mesh.h"
 #include <gtest/gtest.h>
+#include <array>
 #include <filesystem>
 #include <memory>
 #include <stdexcept>
@@ -20,6 +21,53 @@ ReadMesh(const std::string& file_name)
   UnpartitionedMesh::Options options;
   options.file_name = std::filesystem::path(OPENSN_TEST_ROOT) / "assets" / "mesh" / file_name;
   return MeshIO::FromGmsh(options);
+}
+
+/**
+ * Adds to a mesh a prism with its own vertices: the counterclockwise polygon `base` of the x-y
+ * plane, extruded from z0 to z1. Its faces are ordered outward.
+ */
+void
+AddPrism(UnpartitionedMesh& mesh,
+         const std::vector<std::array<double, 2>>& base,
+         const double z0,
+         const double z1)
+{
+  auto& vertices = mesh.GetVertices();
+  const auto first = static_cast<uint64_t>(vertices.size());
+  const auto n = static_cast<uint64_t>(base.size());
+  for (const double z : {z0, z1})
+    for (const auto& p : base)
+      vertices.emplace_back(p[0], p[1], z);
+  auto cell = std::make_shared<UnpartitionedMesh::LightWeightCell>(CellType::POLYHEDRON,
+                                                                   CellType::POLYHEDRON);
+  std::vector<uint64_t> bottom;
+  std::vector<uint64_t> top;
+  for (uint64_t i = 0; i < n; ++i)
+  {
+    cell->vertex_ids.push_back(first + i);
+    bottom.push_back(first + n - 1 - i);
+    top.push_back(first + n + i);
+  }
+  for (uint64_t i = 0; i < n; ++i)
+    cell->vertex_ids.push_back(first + n + i);
+  cell->faces.emplace_back(bottom);
+  cell->faces.emplace_back(top);
+  for (uint64_t i = 0; i < n; ++i)
+  {
+    const uint64_t j = (i + 1) % n;
+    cell->faces.emplace_back(
+      std::vector<uint64_t>{first + i, first + j, first + n + j, first + n + i});
+  }
+  mesh.AddCell(cell);
+}
+
+/// Adds to a mesh a box with its own vertices.
+void
+AddBox(UnpartitionedMesh& mesh, const Vector3& low, const Vector3& high)
+{
+  AddPrism(
+    mesh, {{low.x, low.y}, {high.x, low.y}, {high.x, high.y}, {low.x, high.y}}, low.z, high.z);
 }
 
 } // namespace
@@ -153,4 +201,40 @@ TEST(MeshQualityTest, ConformingRefinementIsAccepted)
     // Four shared faces, each counted once by each of its cells.
     EXPECT_EQ(num_connected_faces, 8);
   }
+}
+
+// Two boxes side by side, offset along y, whose faces on the plane x = 1 overlap in a strip. No
+// vertex of either face lies strictly inside the other and neither center lies in the other face,
+// so the overlap is found from the area of the intersection. Offset further, so that the faces
+// only touch along an edge, the boxes are accepted.
+TEST(MeshQualityTest, StaggeredFacesAreRejected)
+{
+  auto overlapping = std::make_shared<UnpartitionedMesh>();
+  AddBox(*overlapping, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 3.0, 1.0));
+  AddBox(*overlapping, Vector3(1.0, 2.0, 0.0), Vector3(2.0, 5.0, 1.0));
+  EXPECT_THROW(overlapping->BuildMeshConnectivity(), std::logic_error);
+
+  auto touching = std::make_shared<UnpartitionedMesh>();
+  AddBox(*touching, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 3.0, 1.0));
+  AddBox(*touching, Vector3(1.0, 3.0, 0.0), Vector3(2.0, 5.0, 1.0));
+  EXPECT_NO_THROW(touching->BuildMeshConnectivity());
+}
+
+// A prism with a U-shaped, concave bottom face, and a small box below it. The average of the
+// U's vertices lies in its notch. A box below the notch touches the plane of the U only outside
+// the U and is accepted. A box below an arm of the U overlaps the face and is rejected.
+TEST(MeshQualityTest, ConcaveFaceIsComparedByItsArea)
+{
+  const std::vector<std::array<double, 2>> u_shape = {
+    {0.0, 0.0}, {3.0, 0.0}, {3.0, 3.0}, {2.0, 3.0}, {2.0, 1.0}, {1.0, 1.0}, {1.0, 3.0}, {0.0, 3.0}};
+
+  auto in_notch = std::make_shared<UnpartitionedMesh>();
+  AddPrism(*in_notch, u_shape, 0.0, 1.0);
+  AddBox(*in_notch, Vector3(1.25, 1.5, -1.0), Vector3(1.75, 2.0, 0.0));
+  EXPECT_NO_THROW(in_notch->BuildMeshConnectivity());
+
+  auto under_arm = std::make_shared<UnpartitionedMesh>();
+  AddPrism(*under_arm, u_shape, 0.0, 1.0);
+  AddBox(*under_arm, Vector3(0.25, 1.5, -1.0), Vector3(0.75, 2.0, 0.0));
+  EXPECT_THROW(under_arm->BuildMeshConnectivity(), std::logic_error);
 }

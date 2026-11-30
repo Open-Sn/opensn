@@ -13,6 +13,8 @@
 #include <cmath>
 #include <sstream>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace opensn
 {
@@ -133,34 +135,99 @@ struct HangingFaces
   Vector3 first_center;
 };
 
-/// Returns whether point p lies strictly inside the polygon `polygon` of the plane, by winding.
-bool
-StrictlyInsidePolygon(const std::vector<std::array<double, 2>>& polygon,
-                      const std::array<double, 2>& p,
-                      const double tolerance)
+/// A point of a plane, in the coordinates of a basis of the plane.
+using PlanePoint = std::array<double, 2>;
+
+/// Twice the signed area of the triangle (o, a, b), positive when it is counterclockwise.
+double
+TwiceSignedArea(const PlanePoint& o, const PlanePoint& a, const PlanePoint& b)
 {
-  // The point must be inside, and farther than the tolerance from every edge.
-  bool inside = false;
-  const size_t n = polygon.size();
-  for (size_t i = 0, j = n - 1; i < n; j = i++)
+  return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+}
+
+/// Area of the intersection of two counterclockwise triangles, by clipping one to the other.
+double
+TriangleIntersectionArea(const std::array<PlanePoint, 3>& triangle,
+                         const std::array<PlanePoint, 3>& clip)
+{
+  std::vector<PlanePoint> polygon(triangle.begin(), triangle.end());
+  std::vector<PlanePoint> clipped;
+  for (size_t e = 0; e < 3 and not polygon.empty(); ++e)
   {
-    const auto& a = polygon[i];
-    const auto& b = polygon[j];
-    const double ex = b[0] - a[0];
-    const double ey = b[1] - a[1];
-    const double length = std::hypot(ex, ey);
-    if (length > 0.0)
+    // Keep the part of the polygon to the left of this edge of the clip triangle.
+    const auto& p = clip[e];
+    const auto& q = clip[(e + 1) % 3];
+    clipped.clear();
+    for (size_t i = 0; i < polygon.size(); ++i)
     {
-      const double s =
-        std::clamp(((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / (length * length), 0.0, 1.0);
-      if (std::hypot(p[0] - a[0] - s * ex, p[1] - a[1] - s * ey) <= tolerance)
-        return false;
+      const auto& c = polygon[i];
+      const auto& n = polygon[(i + 1) % polygon.size()];
+      const double dc = TwiceSignedArea(p, q, c);
+      const double dn = TwiceSignedArea(p, q, n);
+      if (dc >= 0.0)
+        clipped.push_back(c);
+      if ((dc >= 0.0) != (dn >= 0.0))
+      {
+        const double s = dc / (dc - dn);
+        clipped.push_back({c[0] + s * (n[0] - c[0]), c[1] + s * (n[1] - c[1])});
+      }
     }
-    if (((a[1] > p[1]) != (b[1] > p[1])) and
-        (p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]))
-      inside = not inside;
+    polygon.swap(clipped);
   }
-  return inside;
+  double area = 0.0;
+  for (size_t i = 1; i + 1 < polygon.size(); ++i)
+    area += 0.5 * TwiceSignedArea(polygon[0], polygon[i], polygon[i + 1]);
+  return area;
+}
+
+/**
+ * Area of the intersection of two simple polygons of the plane, convex or not, in either
+ * orientation. The triangles that join the origin to each edge of a simple polygon, each signed by
+ * its orientation, sum to plus or minus the indicator function of the polygon everywhere except on
+ * a set of zero area. The intersection area is therefore the magnitude of the signed sum of the
+ * areas of the intersections of these triangles, which are convex.
+ */
+double
+PolygonIntersectionArea(const std::vector<PlanePoint>& a, const std::vector<PlanePoint>& b)
+{
+  const PlanePoint origin = {0.0, 0.0};
+  // The triangles of a polygon made counterclockwise, with the sign of their orientation.
+  const auto Triangles = [&origin](const std::vector<PlanePoint>& polygon)
+  {
+    std::vector<std::pair<std::array<PlanePoint, 3>, double>> triangles;
+    for (size_t i = 0; i < polygon.size(); ++i)
+    {
+      std::array<PlanePoint, 3> triangle = {origin, polygon[i], polygon[(i + 1) % polygon.size()]};
+      const double twice_area = TwiceSignedArea(triangle[0], triangle[1], triangle[2]);
+      if (twice_area == 0.0)
+        continue;
+      if (twice_area < 0.0)
+        std::swap(triangle[1], triangle[2]);
+      triangles.emplace_back(triangle, twice_area > 0.0 ? 1.0 : -1.0);
+    }
+    return triangles;
+  };
+  const auto triangles_b = Triangles(b);
+  double area = 0.0;
+  for (const auto& [triangle_a, sign_a] : Triangles(a))
+    for (const auto& [triangle_b, sign_b] : triangles_b)
+      area += sign_a * sign_b * TriangleIntersectionArea(triangle_a, triangle_b);
+  return std::fabs(area);
+}
+
+/// Length of the diagonal of the bounding box of a polygon of the plane.
+double
+PolygonDiameter(const std::vector<PlanePoint>& polygon)
+{
+  PlanePoint low = polygon.front();
+  PlanePoint high = polygon.front();
+  for (const auto& p : polygon)
+    for (int i = 0; i < 2; ++i)
+    {
+      low[i] = std::min(low[i], p[i]);
+      high[i] = std::max(high[i], p[i]);
+    }
+  return std::hypot(high[0] - low[0], high[1] - low[1]);
 }
 
 /**
@@ -189,17 +256,21 @@ FindHangingFaces(const std::vector<std::shared_ptr<UnpartitionedMesh::LightWeigh
     return result;
 
   // Unconnected faces, grouped by line or plane: the normal with its first significant component
-  // made positive, and the offset of the plane along it.
+  // made positive, and the offset of the plane along it. Each group holds the faces that face the
+  // way of that normal and those that face the other way apart, because only faces that face
+  // opposite ways are compared.
   struct Face
   {
     uint64_t cell = 0;
     const UnpartitionedMesh::LightWeightFace* face = nullptr;
     bool is_polygon = false;
-    int orientation = 1;
     Vector3 center;
     Vector3 normal;
+    // The bounding box of the vertices, widened by the tolerance.
+    Vector3 low;
+    Vector3 high;
   };
-  std::map<std::array<int64_t, 4>, std::vector<Face>> planes;
+  std::map<std::array<int64_t, 4>, std::array<std::vector<Face>, 2>> planes;
   for (uint64_t c = 0; c < cells.size(); ++c)
   {
     const auto& cell = *cells[c];
@@ -223,6 +294,17 @@ FindHangingFaces(const std::vector<std::shared_ptr<UnpartitionedMesh::LightWeigh
         }
       normal = normal * static_cast<double>(orientation);
       const Vector3 center = FaceCenter(face, vertices);
+      Vector3 face_low = vertices[face.vertex_ids.front()];
+      Vector3 face_high = face_low;
+      for (const auto vid : face.vertex_ids)
+      {
+        const auto& v = vertices[vid];
+        face_low =
+          Vector3(std::min(face_low.x, v.x), std::min(face_low.y, v.y), std::min(face_low.z, v.z));
+        face_high = Vector3(
+          std::max(face_high.x, v.x), std::max(face_high.y, v.y), std::max(face_high.z, v.z));
+      }
+      const Vector3 widening(tolerance, tolerance, tolerance);
       // The normal is rounded to bins of 1e-6, so that an axis normal and its rounded copy share a
       // bin. The offset is binned with floor, and the search also looks in the next bins.
       const auto Round = [](const double value) { return std::llround(value / 1.0e-6); };
@@ -230,7 +312,14 @@ FindHangingFaces(const std::vector<std::shared_ptr<UnpartitionedMesh::LightWeigh
               Round(normal.y),
               Round(normal.z),
               static_cast<int64_t>(std::floor(normal.Dot(center) / (4.0 * tolerance)))}]
-        .push_back({c, &face, cell.type == CellType::POLYGON, orientation, center, normal});
+            [orientation > 0 ? 1 : 0]
+              .push_back({c,
+                          &face,
+                          cell.type == CellType::POLYGON,
+                          center,
+                          normal,
+                          face_low - widening,
+                          face_high + widening});
     }
   }
 
@@ -266,56 +355,49 @@ FindHangingFaces(const std::vector<std::shared_ptr<UnpartitionedMesh::LightWeigh
       const double b1 = std::max(pb[0][0], pb[1][0]);
       return std::min(a1, b1) - std::max(a0, b0) > tolerance;
     }
-    // Polygons: a vertex or the center of one strictly inside the other.
-    const auto Center = [](const std::vector<std::array<double, 2>>& points)
-    {
-      std::array<double, 2> center = {0.0, 0.0};
-      for (const auto& p : points)
-        for (int i = 0; i < 2; ++i)
-          center[i] += p[i] / static_cast<double>(points.size());
-      return center;
-    };
-    if (StrictlyInsidePolygon(pb, Center(pa), tolerance) or
-        StrictlyInsidePolygon(pa, Center(pb), tolerance))
-      return true;
-    for (const auto& p : pa)
-      if (StrictlyInsidePolygon(pb, p, tolerance))
-        return true;
-    for (const auto& p : pb)
-      if (StrictlyInsidePolygon(pa, p, tolerance))
-        return true;
-    return false;
+    // Polygons, convex or not: an intersection wider than the tolerance. Its area is then more
+    // than the tolerance times its extent, which is at most the extent of the smaller face. Faces
+    // that only touch along an edge or at a point intersect in zero area.
+    return PolygonIntersectionArea(pa, pb) >
+           tolerance * std::min(PolygonDiameter(pa), PolygonDiameter(pb));
+  };
+  // Whether the widened bounding boxes of two faces meet, which they must for the faces to overlap.
+  const auto BoxesMeet = [](const Face& a, const Face& b)
+  {
+    return a.low.x <= b.high.x and b.low.x <= a.high.x and a.low.y <= b.high.y and
+           b.low.y <= a.high.y and a.low.z <= b.high.z and b.low.z <= a.high.z;
   };
 
-  // Each face against the opposite faces of its offset bin and of the two next to it, which can
-  // lie within the tolerance.
+  // Each face against the faces facing the other way in its offset bin and in the two next to it,
+  // which can lie within the tolerance.
   for (const auto& [key, faces] : planes)
-    for (const auto& a : faces)
-    {
-      bool hanging = false;
-      for (const int64_t shift : {-1, 0, 1})
+    for (int side = 0; side < 2; ++side)
+      for (const auto& a : faces[side])
       {
-        const auto other = planes.find({key[0], key[1], key[2], key[3] + shift});
-        if (other == planes.end())
-          continue;
-        for (const auto& b : other->second)
-          if (b.cell != a.cell and b.orientation != a.orientation and Overlap(a, b))
-          {
-            hanging = true;
+        bool hanging = false;
+        for (const int64_t shift : {-1, 0, 1})
+        {
+          const auto other = planes.find({key[0], key[1], key[2], key[3] + shift});
+          if (other == planes.end())
+            continue;
+          for (const auto& b : other->second[1 - side])
+            if (b.cell != a.cell and BoxesMeet(a, b) and Overlap(a, b))
+            {
+              hanging = true;
+              break;
+            }
+          if (hanging)
             break;
-          }
-        if (hanging)
-          break;
+        }
+        if (not hanging)
+          continue;
+        if (result.count == 0)
+        {
+          result.first_cell = a.cell;
+          result.first_center = a.center;
+        }
+        ++result.count;
       }
-      if (not hanging)
-        continue;
-      if (result.count == 0)
-      {
-        result.first_cell = a.cell;
-        result.first_center = a.center;
-      }
-      ++result.count;
-    }
   return result;
 }
 
