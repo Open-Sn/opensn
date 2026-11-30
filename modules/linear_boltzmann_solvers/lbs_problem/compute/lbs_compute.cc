@@ -144,15 +144,20 @@ ComputeNormalizedCellFissionSources(const LBSProblem& lbs_problem, const std::ve
   OpenSnLogicalErrorIf(phi.size() != lbs_problem.GetPhiNewLocal().size(),
                        "Fission-source flux vector size does not match the problem.");
   std::vector<double> sources;
-  const double production = ComputeFissionProductionImpl(lbs_problem, phi, &sources);
-  OpenSnLogicalErrorIf(not std::isfinite(production) or production <= 0.0,
+  ComputeFissionProductionImpl(lbs_problem, phi, &sources);
+  // The sources are divided by their own global sum, not by the physical production, which also
+  // holds the curvilinear angular extent. They then sum to one in every geometry and at every flux
+  // scale. Dividing each source avoids the overflow of 1 / sum for a subnormal sum.
+  double local_sum = 0.0;
+  for (const auto value : sources)
+    local_sum += value;
+  double global_sum = 0.0;
+  mpi_comm.all_reduce(local_sum, global_sum, mpi::op::sum<double>());
+  OpenSnLogicalErrorIf(not std::isfinite(global_sum) or global_sum <= 0.0,
                        "Normalized cell fission sources require a positive, finite global fission "
                        "production.");
-  // The global production includes the curvilinear angular extent, and the cell sources do not.
-  // Dividing each source first avoids the overflow of 1 / production for a subnormal production.
-  const double measure = IntegralMeasureScale(lbs_problem.GetGrid()->GetCoordinateSystem());
   for (auto& value : sources)
-    value = value / production * measure;
+    value /= global_sum;
   return sources;
 }
 

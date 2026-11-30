@@ -1081,8 +1081,11 @@ eigenvalue is insensitive to small errors of the flux shape, so it can settle
 while the shape, and the pin powers, still change. This happens with
 accelerated iterations whose eigenvalue comes from a converged low-order
 problem, and in large, loosely coupled cores. The default, ``1.0e-6``, bounds
-the estimated root-mean-square error of the cell fission sources. ``0``
-disables the test, which leaves only the eigenvalue test.
+the estimated root-mean-square error of the cell fission sources. The test sees
+only the fission production of fissionable cells, not the flux elsewhere. It is
+on by default, so a run can take more power iterations than with the eigenvalue
+test alone, or reach ``max_iters`` where that test would have stopped. ``0``
+disables it, which leaves only the eigenvalue test.
 
 With more than one groupset, each power iteration makes one across-groupset
 pass unless the problem options set ``max_ags_iterations``, in which case it

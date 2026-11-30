@@ -2774,7 +2774,9 @@ WrapPIteration(py::module& slv)
         level ``100 * eps`` (about ``2.2e-14``), which also passes. A cell whose previous
         source is not positive adds nothing to the sum but counts as a cell. This test is applied
         in addition to the ``k_tol`` test, because k can settle while the flux shape still
-        changes. ``0`` disables it.
+        changes. It needs a positive, finite fission production: a starting flux without one,
+        such as a zero flux with ``reset_phi0=False``, raises an error when
+        :meth:`Execute` starts. ``0`` disables it.
     reset_phi0: bool, default=True
         If true, reinitializes scalar fluxes to 1.0.
     compute_balance: bool, default=False

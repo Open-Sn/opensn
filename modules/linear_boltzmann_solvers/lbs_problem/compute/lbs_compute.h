@@ -29,9 +29,9 @@ double ComputeDelayedFissionProduction(const MultiGroupXS& xs,
 double ComputeFissionProduction(const LBSProblem& lbs_problem, const std::vector<double>& phi);
 
 /**
- * Fission production of each fissionable local cell divided by the global fission production, in
- * local cell order. The sources of all ranks sum to one. Collective. Throws if the global
- * production is not positive and finite.
+ * Fission production of each fissionable local cell divided by the sum of these productions over
+ * all ranks, in local cell order. The sources of all ranks sum to one in every coordinate system.
+ * Collective. Throws if the sum is not positive and finite.
  */
 std::vector<double> ComputeNormalizedCellFissionSources(const LBSProblem& lbs_problem,
                                                         const std::vector<double>& phi);
