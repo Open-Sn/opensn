@@ -89,7 +89,7 @@ DiffusionMIPSolver::AssembleAand_b_wQpoints(const std::vector<double>& q_vector)
       cell_A.Set(0.);
       cell_rhs.Set(0.);
       for (size_t i = 0; i < num_nodes; ++i)
-        cell_idxs(i) = static_cast<PetscInt>(sdm_.MapDOF(cell.global_id, i, uk_man_, 0, g));
+        cell_idxs(i) = static_cast<PetscInt>(sdm_.MapDOFLocal(cell_local_id, i, uk_man_, 0, g));
 
       // Get coefficient and nodal src
       const double Dg = xs.Dg[g];
@@ -144,8 +144,8 @@ DiffusionMIPSolver::AssembleAand_b_wQpoints(const std::vector<double>& q_vector)
 
         if (face.has_neighbor)
         {
-          const auto& adj_cell = grid_->GetGlobalCell(face.neighbor_id);
           const auto adj_cell_local_id = grid_->MapCellGlobalID2LocalID(face.neighbor_id);
+          const auto& adj_cell = grid_->GetLocalCell(adj_cell_local_id);
           const auto& adj_cell_mapping = sdm_.GetLocalCellMapping(adj_cell_local_id);
           const auto ac_nodes = adj_cell_mapping.GetNodeLocations();
           const size_t acf = grid_->MapCellFace(cell_local_id, adj_cell_local_id, f);
@@ -174,7 +174,7 @@ DiffusionMIPSolver::AssembleAand_b_wQpoints(const std::vector<double>& q_vector)
             const auto jp = MapFaceNodeDisc(
               cell_local_id, adj_cell_local_id, cc_nodes, ac_nodes, f, acf, fj); // j-plus
             adj_idxs(fj) =
-              static_cast<PetscInt>(sdm_.MapDOF(adj_cell.global_id, jp, uk_man_, 0, g));
+              static_cast<PetscInt>(sdm_.MapDOFLocal(adj_cell_local_id, jp, uk_man_, 0, g));
           }
 
           // Assembly penalty terms
@@ -238,11 +238,11 @@ DiffusionMIPSolver::AssembleAand_b_wQpoints(const std::vector<double>& q_vector)
 
           auto nn = static_cast<PetscInt>(num_nodes);
           auto nf = static_cast<PetscInt>(num_face_nodes);
-          OpenSnPETScCall(
-            MatSetValues(A_, nn, cell_idxs.data(), nf, adj_idxs.data(), adj_A.data(), ADD_VALUES));
+          OpenSnPETScCall(MatSetValuesLocal(
+            A_, nn, cell_idxs.data(), nf, adj_idxs.data(), adj_A.data(), ADD_VALUES));
 
-          OpenSnPETScCall(
-            MatSetValues(A_, nf, adj_idxs.data(), nn, cell_idxs.data(), adj_AT.data(), ADD_VALUES));
+          OpenSnPETScCall(MatSetValuesLocal(
+            A_, nf, adj_idxs.data(), nn, cell_idxs.data(), adj_AT.data(), ADD_VALUES));
 
         } // internal face
         else if (not suppress_bcs_)
@@ -409,9 +409,9 @@ DiffusionMIPSolver::AssembleAand_b_wQpoints(const std::vector<double>& q_vector)
       } // for face
 
       auto nn = static_cast<PetscInt>(num_nodes);
-      OpenSnPETScCall(
-        MatSetValues(A_, nn, cell_idxs.data(), nn, cell_idxs.data(), cell_A.data(), ADD_VALUES));
-      OpenSnPETScCall(VecSetValues(rhs_, nn, cell_idxs.data(), cell_rhs.data(), ADD_VALUES));
+      OpenSnPETScCall(MatSetValuesLocal(
+        A_, nn, cell_idxs.data(), nn, cell_idxs.data(), cell_A.data(), ADD_VALUES));
+      OpenSnPETScCall(VecSetValuesLocal(rhs_, nn, cell_idxs.data(), cell_rhs.data(), ADD_VALUES));
     } // for g
   } // for cell
 
@@ -472,7 +472,7 @@ DiffusionMIPSolver::Assemble_b_wQpoints(const std::vector<double>& q_vector)
     {
       cell_rhs.Set(0.);
       for (size_t i = 0; i < num_nodes; ++i)
-        cell_idxs(i) = static_cast<PetscInt>(sdm_.MapDOF(cell.global_id, i, uk_man_, 0, g));
+        cell_idxs(i) = static_cast<PetscInt>(sdm_.MapDOFLocal(cell_local_id, i, uk_man_, 0, g));
 
       // Get coefficient and nodal src
       const double Dg = xs.Dg[g];
@@ -623,7 +623,7 @@ DiffusionMIPSolver::Assemble_b_wQpoints(const std::vector<double>& q_vector)
         } // boundary face
       } // for face
       auto nn = static_cast<PetscInt>(num_nodes);
-      OpenSnPETScCall(VecSetValues(rhs_, nn, cell_idxs.data(), cell_rhs.data(), ADD_VALUES));
+      OpenSnPETScCall(VecSetValuesLocal(rhs_, nn, cell_idxs.data(), cell_rhs.data(), ADD_VALUES));
     } // for g
   } // for cell
 
@@ -690,7 +690,7 @@ DiffusionMIPSolver::AssembleAand_b(const std::vector<double>& q_vector)
       cell_A.Set(0.);
       cell_rhs.Set(0.);
       for (size_t i = 0; i < num_nodes; ++i)
-        cell_idxs(i) = static_cast<PetscInt>(sdm_.MapDOF(cell.global_id, i, uk_man_, 0, g));
+        cell_idxs(i) = static_cast<PetscInt>(sdm_.MapDOFLocal(cell_local_id, i, uk_man_, 0, g));
 
       // Get coefficient and nodal src
       const double Dg = xs.Dg[g];
@@ -732,8 +732,8 @@ DiffusionMIPSolver::AssembleAand_b(const std::vector<double>& q_vector)
 
         if (face.has_neighbor)
         {
-          const auto& adj_cell = grid_->GetGlobalCell(face.neighbor_id);
           const auto adj_cell_local_id = grid_->MapCellGlobalID2LocalID(face.neighbor_id);
+          const auto& adj_cell = grid_->GetLocalCell(adj_cell_local_id);
           const auto& adj_cell_mapping = sdm_.GetLocalCellMapping(adj_cell_local_id);
           const auto ac_nodes = adj_cell_mapping.GetNodeLocations();
           const size_t acf = grid_->MapCellFace(cell_local_id, adj_cell_local_id, f);
@@ -762,7 +762,7 @@ DiffusionMIPSolver::AssembleAand_b(const std::vector<double>& q_vector)
             const auto jp = MapFaceNodeDisc(
               cell_local_id, adj_cell_local_id, cc_nodes, ac_nodes, f, acf, fj); // j-plus
             adj_idxs(fj) =
-              static_cast<PetscInt>(sdm_.MapDOF(adj_cell.global_id, jp, uk_man_, 0, g));
+              static_cast<PetscInt>(sdm_.MapDOFLocal(adj_cell_local_id, jp, uk_man_, 0, g));
           }
 
           // Assembly penalty terms
@@ -815,11 +815,11 @@ DiffusionMIPSolver::AssembleAand_b(const std::vector<double>& q_vector)
 
           auto nn = static_cast<PetscInt>(num_nodes);
           auto nf = static_cast<PetscInt>(num_face_nodes);
-          OpenSnPETScCall(
-            MatSetValues(A_, nn, cell_idxs.data(), nf, adj_idxs.data(), adj_A.data(), ADD_VALUES));
+          OpenSnPETScCall(MatSetValuesLocal(
+            A_, nn, cell_idxs.data(), nf, adj_idxs.data(), adj_A.data(), ADD_VALUES));
 
-          OpenSnPETScCall(
-            MatSetValues(A_, nf, adj_idxs.data(), nn, cell_idxs.data(), adj_AT.data(), ADD_VALUES));
+          OpenSnPETScCall(MatSetValuesLocal(
+            A_, nf, adj_idxs.data(), nn, cell_idxs.data(), adj_AT.data(), ADD_VALUES));
 
         } // internal face
         else if (not suppress_bcs_)
@@ -940,9 +940,9 @@ DiffusionMIPSolver::AssembleAand_b(const std::vector<double>& q_vector)
       } // for face
 
       auto nn = static_cast<PetscInt>(num_nodes);
-      OpenSnPETScCall(
-        MatSetValues(A_, nn, cell_idxs.data(), nn, cell_idxs.data(), cell_A.data(), ADD_VALUES));
-      OpenSnPETScCall(VecSetValues(rhs_, nn, cell_idxs.data(), cell_rhs.data(), ADD_VALUES));
+      OpenSnPETScCall(MatSetValuesLocal(
+        A_, nn, cell_idxs.data(), nn, cell_idxs.data(), cell_A.data(), ADD_VALUES));
+      OpenSnPETScCall(VecSetValuesLocal(rhs_, nn, cell_idxs.data(), cell_rhs.data(), ADD_VALUES));
     } // for g
   } // for cell
 
@@ -1016,7 +1016,7 @@ DiffusionMIPSolver::Assemble_b(const std::vector<double>& q_vector)
     {
       cell_rhs.Set(0.);
       for (size_t i = 0; i < num_nodes; ++i)
-        cell_idxs(i) = static_cast<PetscInt>(sdm_.MapDOF(cell.global_id, i, uk_man_, 0, g));
+        cell_idxs(i) = static_cast<PetscInt>(sdm_.MapDOFLocal(cell_local_id, i, uk_man_, 0, g));
 
       // Get coefficient and nodal src
       const double Dg = xs.Dg[g];
@@ -1124,7 +1124,7 @@ DiffusionMIPSolver::Assemble_b(const std::vector<double>& q_vector)
       } // for face
 
       auto nn = static_cast<PetscInt>(num_nodes);
-      OpenSnPETScCall(VecSetValues(rhs_, nn, cell_idxs.data(), cell_rhs.data(), ADD_VALUES));
+      OpenSnPETScCall(VecSetValuesLocal(rhs_, nn, cell_idxs.data(), cell_rhs.data(), ADD_VALUES));
     } // for g
   } // for cell
 
@@ -1172,7 +1172,7 @@ DiffusionMIPSolver::Assemble_b(Vec petsc_q_vector)
     {
       cell_rhs.Set(0.);
       for (size_t i = 0; i < num_nodes; ++i)
-        cell_idxs(i) = static_cast<PetscInt>(sdm_.MapDOF(cell.global_id, i, uk_man_, 0, g));
+        cell_idxs(i) = static_cast<PetscInt>(sdm_.MapDOFLocal(cell_local_id, i, uk_man_, 0, g));
 
       // Get coefficient and nodal src
       const double Dg = xs.Dg[g];
@@ -1279,7 +1279,7 @@ DiffusionMIPSolver::Assemble_b(Vec petsc_q_vector)
         } // boundary face
       } // for face
       auto nn = static_cast<PetscInt>(num_nodes);
-      OpenSnPETScCall(VecSetValues(rhs_, nn, cell_idxs.data(), cell_rhs.data(), ADD_VALUES));
+      OpenSnPETScCall(VecSetValuesLocal(rhs_, nn, cell_idxs.data(), cell_rhs.data(), ADD_VALUES));
     } // for g
   } // for cell
 

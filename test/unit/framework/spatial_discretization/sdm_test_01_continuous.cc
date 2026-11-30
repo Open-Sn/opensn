@@ -266,4 +266,39 @@ TEST(SDMTestPWLC, 3D_Tets)
   math_SDM_Test01_Continuous(grid, "PWLC", false, 0.226633);
 }
 
+TEST(SDMTestPWLC, GhostCellMapDOFLocal)
+{
+  if (opensn::mpi_comm.size() <= 1)
+    return;
+
+  const unsigned int N = 10;
+  const double L = 2.0;
+  auto grid = BuildSquareMesh(L, N, -L / 2);
+
+  auto sdm_ptr = PieceWiseLinearContinuous::New(grid);
+  const auto& sdm = *sdm_ptr;
+  const auto& one_dof_per_node = sdm.UNITARY_UNKNOWN_MANAGER;
+
+  const auto num_local_cells = grid->GetLocalCellCount();
+  const auto num_ghost_cells = grid->GhostCellCount();
+  const auto num_local_dofs = sdm.GetNumLocalDOFs(one_dof_per_node);
+  const auto num_ghost_dofs = sdm.GetNumGhostDOFs(one_dof_per_node);
+
+  ASSERT_GT(num_ghost_cells, 0);
+
+  for (std::uint32_t cell_local_id = num_local_cells;
+       cell_local_id < num_local_cells + num_ghost_cells;
+       ++cell_local_id)
+  {
+    const auto& cell_mapping = sdm.GetLocalCellMapping(cell_local_id);
+    const size_t num_nodes = cell_mapping.GetNumNodes();
+
+    for (unsigned int node = 0; node < num_nodes; ++node)
+    {
+      const auto local_dof = sdm.MapDOFLocal(cell_local_id, node);
+      EXPECT_LT(local_dof, num_local_dofs + num_ghost_dofs);
+    }
+  }
+}
+
 } // namespace

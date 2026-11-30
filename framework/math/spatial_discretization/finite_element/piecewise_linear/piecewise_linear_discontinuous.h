@@ -52,7 +52,9 @@ protected:
   /// Reorders the nodes for parallel computation in a Continuous Finite Element calculation.
   void OrderNodes();
 
+  uint64_t ghost_base_block_size_ = 0;
   std::vector<std::uint32_t> cell_local_block_address_;
+  std::vector<uint64_t> ghost_cell_block_address_;
   std::vector<std::pair<uint64_t, int64_t>> neighbor_cell_block_address_;
 
 private:

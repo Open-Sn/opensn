@@ -52,15 +52,16 @@ PieceWiseLinearContinuous::OrderNodes()
 
   // Now we add the partitions associated with the
   // ghost cells.
-  const auto ghost_cell_ids = grid_->GetGhostGlobalIDs();
-  for (const uint64_t ghost_id : ghost_cell_ids)
+  const size_t num_loc_cells = grid_->GetLocalCellCount();
+  const size_t num_ghost_cells = grid_->GhostCellCount();
+  for (std::size_t cell_local_id = num_loc_cells; cell_local_id < num_loc_cells + num_ghost_cells;
+       ++cell_local_id)
   {
-    auto cell_local_id = grid_->MapCellGlobalID2LocalID(ghost_id);
     const auto& ghost_cell = grid_->GetLocalCell(cell_local_id);
     auto ghost_cell_vertex_ids = grid_->GetCellConnectivity(cell_local_id);
     for (const uint64_t vid : ghost_cell_vertex_ids)
       ls_node_ids_psubs[vid].insert(ghost_cell.partition_id);
-  } // for ghost_id
+  } // for cell_local_id
 
   // Build lists of local- and non-local nodes
   // The lowest partition-# owns a node.
@@ -155,6 +156,50 @@ PieceWiseLinearContinuous::OrderNodes()
     std::ostringstream oss;
     oss << "PieceWiseLinearContinuous: Processing non-local mapping failed: " << lerr.what();
     throw std::logic_error(oss.str());
+  }
+
+  // Communicate mappings for any remaining vertices on ghost cells
+  std::map<uint64_t, std::vector<uint64_t>> ghost_query_node_ids;
+  for (std::size_t cell_local_id = num_loc_cells; cell_local_id < num_loc_cells + num_ghost_cells;
+       ++cell_local_id)
+  {
+    const auto& ghost_cell = grid_->GetLocalCell(cell_local_id);
+    auto ghost_cell_vertex_ids = grid_->GetCellConnectivity(cell_local_id);
+    for (const uint64_t vid : ghost_cell_vertex_ids)
+    {
+      if (node_mapping_.count(vid) == 0)
+        ghost_query_node_ids[ghost_cell.partition_id].push_back(vid);
+    }
+  }
+
+  if (not ghost_query_node_ids.empty())
+  {
+    std::map<uint64_t, std::vector<uint64_t>> query_from_neighbors =
+      MapAllToAll(ghost_query_node_ids);
+
+    std::map<uint64_t, std::vector<int64_t>> response_to_neighbors;
+    for (const auto& [pid, node_list] : query_from_neighbors)
+    {
+      for (const uint64_t node_id : node_list)
+      {
+        if (node_mapping_.count(node_id) == 0)
+          throw std::logic_error("PieceWiseLinearContinuous: Error mapping ghost query node");
+        response_to_neighbors[pid].push_back(node_mapping_.at(node_id));
+      }
+    }
+
+    std::map<uint64_t, std::vector<int64_t>> received_responses =
+      MapAllToAll(response_to_neighbors);
+
+    for (const auto& [pid, node_list] : ghost_query_node_ids)
+    {
+      const auto& mappings = received_responses.at(pid);
+      for (size_t i = 0; i < node_list.size(); ++i)
+      {
+        node_mapping_[node_list[i]] = mappings[i];
+        ghost_node_mapping_[node_list[i]] = mappings[i];
+      }
+    }
   }
 }
 
