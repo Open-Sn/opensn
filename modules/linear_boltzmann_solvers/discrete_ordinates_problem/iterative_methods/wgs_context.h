@@ -101,7 +101,8 @@ struct WGSContext : public LinearSystemContext
    * as work space while no guard is active. The buffer grows to `size` entries if it is shorter,
    * which moves it, and keeps its address otherwise. A caller that keeps the address must therefore
    * request its full size first, before any redirect, and must not rely on the contents surviving
-   * a redirect. The address stays valid until ReleaseSourceScratch.
+   * a redirect. The address stays valid only until a later request, by this function or by
+   * RedirectSourceMoments, grows the buffer, or ReleaseSourceScratch frees it.
    */
   std::span<double> GetSourceScratch(std::size_t size);
 

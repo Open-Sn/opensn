@@ -165,11 +165,15 @@ public:
 
   /**
    * The current blocks, for kernels that write them. Throws std::logic_error if a block is
-   * redirected read-only. Valid until an override changes or Resize runs.
+   * redirected read-only. The spans are valid only until an override is installed or released,
+   * or Resize or ReserveTail changes the generation.
    */
   GroupsetBlockedSpan<double> Blocks();
 
-  /// The current blocks, for kernels that only read them.
+  /**
+   * The current blocks, for kernels that only read them. The spans are valid only until an
+   * override is installed or released, or Resize or ReserveTail changes the generation.
+   */
   GroupsetBlockedSpan<const double> ConstBlocks() const;
 
   /// Sets every entry. Throws std::logic_error while a block is redirected.
