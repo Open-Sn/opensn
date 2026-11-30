@@ -12,6 +12,7 @@
 #include "caliper/cali.h"
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -39,13 +40,14 @@ ApplyDSAPreconditioner(WGSContext& gs_context, Vec phi_input, Vec pc_output)
   const auto last_flux_index = static_cast<int64_t>(block_size) - 1;
   const bool in_place = phi_input == pc_output;
 
-  PetscScalar* output = nullptr;
-  const PetscScalar* input = nullptr;
-  OpenSnPETScCall(VecGetArray(pc_output, &output));
-  if (in_place)
-    input = output;
-  else
-    OpenSnPETScCall(VecGetArrayRead(phi_input, &input));
+  // Each checkout is guarded as soon as it succeeds, so an exception below restores every borrowed
+  // array. In place, the input is the output array and is not checked out separately.
+  ScopedVecArray<false> output_checkout(pc_output);
+  std::optional<ScopedVecArray<true>> input_checkout;
+  if (not in_place)
+    input_checkout.emplace(phi_input);
+  PetscScalar* output = output_checkout.Get();
+  const PetscScalar* input = in_place ? output : input_checkout->Get();
 
   const std::span<double> phi(output, block_size);
   if (not in_place)
@@ -105,9 +107,9 @@ ApplyDSAPreconditioner(WGSContext& gs_context, Vec phi_input, Vec pc_output)
     groupset.angle_agg->AppendNewDelayedAngularDOFsToArray(index, output);
   }
 
-  if (not in_place)
-    OpenSnPETScCall(VecRestoreArrayRead(phi_input, &input));
-  OpenSnPETScCall(VecRestoreArray(pc_output, &output));
+  if (input_checkout)
+    input_checkout->Restore();
+  output_checkout.Restore();
 }
 
 } // namespace

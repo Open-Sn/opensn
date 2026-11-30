@@ -284,11 +284,10 @@ WGSLinearSolver::SetRHS()
   auto& phi_new = do_problem.GetPhiNewLocal();
   const auto block = do_problem.GetFluxBlock(groupset);
   const auto block_size = phi_new.GetBlockSize(block);
-  PetscScalar* rhs_array = nullptr;
-  OpenSnPETScCall(VecGetArray(rhs, &rhs_array));
   {
     // Sources go to scratch, so q is left unchanged, and the sweep writes the flux part of the
-    // right-hand side directly.
+    // right-hand side directly. The sources do not use the right-hand side, so its array is checked
+    // out only for the sweep.
     const auto q_override = gs_context_ptr->RedirectSourceMoments(false);
     {
       CALI_CXX_MARK_SCOPE("Source");
@@ -303,18 +302,23 @@ WGSLinearSolver::SetRHS()
     if (not single_richardson and sweep_ctx and sweep_ctx->sweep_chunk->IsTimeDependent())
       sweep_ctx->sweep_chunk->IncludeRHSTimeTerm(true);
 
-    // Apply transport operator
-    const GroupsetBlockedVector::ScopedBlockOverride phi_new_override(
-      phi_new, block, std::span<double>(rhs_array, block_size));
-    gs_context_ptr->ApplyInverseTransportOperator(scope);
+    // Apply transport operator. The guard restores the array if the sweep or the append throws;
+    // it outlives the override, which is released first.
+    ScopedVecArray<false> rhs_checkout(rhs);
+    PetscScalar* rhs_array = rhs_checkout.Get();
+    {
+      const GroupsetBlockedVector::ScopedBlockOverride phi_new_override(
+        phi_new, block, std::span<double>(rhs_array, block_size));
+      gs_context_ptr->ApplyInverseTransportOperator(scope);
+    }
 
     if (groupset.angle_agg)
     {
       auto index = static_cast<int64_t>(block_size) - 1;
       groupset.angle_agg->AppendNewDelayedAngularDOFsToArray(index, rhs_array);
     }
+    rhs_checkout.Restore();
   }
-  OpenSnPETScCall(VecRestoreArray(rhs, &rhs_array));
 
   // Compute RHS norm
   OpenSnPETScCall(VecNorm(rhs, NORM_2, &gs_context_ptr->rhs_norm));
