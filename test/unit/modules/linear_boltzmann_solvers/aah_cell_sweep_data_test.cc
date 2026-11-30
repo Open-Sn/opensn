@@ -39,15 +39,18 @@ struct Fixture
   explicit Fixture(std::size_t phi_address_shift = 0)
   {
     std::size_t node = 0;
-    for (const auto& cell : grid->GetLocalCells())
+    for (std::uint32_t cell_local_id = 0; cell_local_id < grid->GetLocalCellCount();
+         ++cell_local_id)
     {
-      const auto& mapping = sdm->GetCellMapping(*cell);
-      matrices.push_back(ComputeUnitCellIntegrals(*sdm, *cell));
-      std::vector<bool> local(cell->faces.size());
-      std::vector<int> locality(cell->faces.size(), -1);
-      std::vector<const Cell*> neighbors(cell->faces.size(), nullptr);
-      for (std::size_t f = 0; f < cell->faces.size(); ++f)
-        local[f] = cell->faces[f].has_neighbor and cell->faces[f].IsNeighborLocal(grid.get());
+      const auto& cell = grid->GetLocalCell(cell_local_id);
+      const auto& mapping = sdm->GetLocalCellMapping(cell_local_id);
+      matrices.push_back(ComputeUnitCellIntegrals(*sdm, cell_local_id));
+      const auto cell_faces = grid->GetCellFaces(cell_local_id);
+      std::vector<bool> local(cell_faces.size());
+      std::vector<int> locality(cell_faces.size(), -1);
+      std::vector<std::uint32_t> neighbors(cell_faces.size(), 0);
+      for (std::size_t f = 0; f < cell_faces.size(); ++f)
+        local[f] = cell_faces[f].has_neighbor and cell_faces[f].IsNeighborLocal(grid.get());
       first_nodes.push_back(node);
       views.emplace_back(node * num_moments * num_groups + phi_address_shift,
                          static_cast<int>(mapping.GetNumNodes()),
@@ -73,16 +76,17 @@ TEST(AAHCellSweepDataTest, CopiesTheCellAndFaceDataExactly)
   const AAHCellSweepData data(
     *fixture.grid, *fixture.sdm, fixture.matrices, fixture.views, num_moments, num_groups);
 
-  for (const auto& cell : fixture.grid->GetLocalCells())
+  for (std::uint32_t c = 0; c < fixture.grid->GetLocalCellCount(); ++c)
   {
-    const auto c = cell->local_id;
-    const auto& mapping = fixture.sdm->GetCellMapping(*cell);
+    const auto& cell = fixture.grid->GetLocalCell(c);
+    const auto& mapping = fixture.sdm->GetLocalCellMapping(c);
     const auto& matrices = fixture.matrices[c];
     const auto& entry = data.GetCell(c);
     const std::size_t n = mapping.GetNumNodes();
+    const auto cell_faces = fixture.grid->GetCellFaces(c);
 
     ASSERT_EQ(entry.num_nodes, n);
-    ASSERT_EQ(entry.num_faces, cell->faces.size());
+    ASSERT_EQ(entry.num_faces, cell_faces.size());
     EXPECT_EQ(entry.first_node, fixture.first_nodes[c]);
 
     const auto* gradient = data.GetGradientMatrix(entry);
@@ -98,10 +102,10 @@ TEST(AAHCellSweepDataTest, CopiesTheCellAndFaceDataExactly)
       }
 
     const auto* faces = data.GetFaces(entry);
-    for (std::size_t f = 0; f < cell->faces.size(); ++f)
+    for (std::size_t f = 0; f < cell_faces.size(); ++f)
     {
       const auto& face = faces[f];
-      const auto& cell_face = cell->faces[f];
+      const auto& cell_face = cell_faces[f];
       const std::size_t nf = mapping.GetNumFaceNodes(f);
       ASSERT_EQ(face.num_nodes, nf);
       EXPECT_EQ(face.normal.x, cell_face.normal.x);

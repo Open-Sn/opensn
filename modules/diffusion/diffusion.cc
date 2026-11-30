@@ -65,7 +65,7 @@ DiffusionSolver::DiffusionSolver(std::string name,
                                  const bool requires_ghosts,
                                  const bool verbose)
   : name_(std::move(name)),
-    grid_(sdm.GetGrid()),
+    grid_(sdm.GetMesh()),
     sdm_(sdm),
     uk_man_(uk_man),
     bcs_(std::move(bcs)),
@@ -193,6 +193,27 @@ DiffusionSolver::Initialize()
                                   static_cast<PetscInt>(sdm_.GetNumGhostDOFs(uk_man_)),
                                   ghids);
   }
+
+  PetscInt rstart = 0;
+  OpenSnPETScCall(MatGetOwnershipRange(A_, &rstart, nullptr));
+  const auto ghost_ids = sdm_.GetGhostDOFIndices(uk_man_);
+  std::vector<PetscInt> mapping_indices;
+  mapping_indices.reserve(num_local_dofs_ + ghost_ids.size());
+  for (PetscInt i = 0; i < num_local_dofs_; ++i)
+    mapping_indices.push_back(rstart + i);
+  for (const auto gid : ghost_ids)
+    mapping_indices.push_back(static_cast<PetscInt>(gid));
+
+  ISLocalToGlobalMapping l2g;
+  OpenSnPETScCall(ISLocalToGlobalMappingCreate(petsc_comm_,
+                                               1,
+                                               static_cast<PetscInt>(mapping_indices.size()),
+                                               mapping_indices.data(),
+                                               PETSC_COPY_VALUES,
+                                               &l2g));
+  OpenSnPETScCall(MatSetLocalToGlobalMapping(A_, l2g, l2g));
+  OpenSnPETScCall(VecSetLocalToGlobalMapping(rhs_, l2g));
+  OpenSnPETScCall(ISLocalToGlobalMappingDestroy(&l2g));
 
   opensn::mpi_comm.barrier();
   log.Log() << "Done vector creation";
