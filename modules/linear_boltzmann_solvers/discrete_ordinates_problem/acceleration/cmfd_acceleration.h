@@ -308,6 +308,10 @@ private:
   double transport_start_time_ = 0.0;
   double old_fission_production_ = 0.0;
   bool using_direct_coarse_solver_ = false;
+  /// Relative tolerance of the coarse linear solver after petsc_options.
+  double linear_rel_tol_ = 0.0;
+  /// Absolute tolerance of the coarse linear solver after petsc_options.
+  double linear_abs_tol_ = 0.0;
   /// Whether petsc_options configure the coarse linear solver instead of the automatic choice.
   bool coarse_solver_from_options_ = false;
   CMFDCoarseMesh coarse_mesh_;

@@ -311,6 +311,10 @@ TEST(CMFDCoarseMesh, LogicalVolumeOverlayMergesMaterialsAndIsDistributed)
 
   for (const auto& cell : grid->GetLocalCells())
   {
+    // MapFineCell throws for a missing cell, which would leave this rank out of the reductions.
+    EXPECT_TRUE(coarse_mesh.HasCoarseCell(cell->global_id));
+    if (not coarse_mesh.HasCoarseCell(cell->global_id))
+      continue;
     const uint64_t expected_coarse_id = cell->centroid.z < 0.5 * length ? 0 : 1;
     EXPECT_EQ(coarse_mesh.MapFineCell(cell->global_id), expected_coarse_id);
   }

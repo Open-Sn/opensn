@@ -163,6 +163,17 @@ if __name__ == "__main__":
     execute(phys, cmfd, iterations=3)
     assert cmfd.GetNumSkippedCorrections() == 0, cmfd.GetNumSkippedCorrections()
 
+    # The true-residual acceptance uses the tolerances in effect after petsc_options. Richardson
+    # iteration stops just below the relative tolerance, so with the default tolerance of 1e-10 in
+    # the acceptance this solve to 1e-6 would be rejected every time.
+    phys = make_problem()
+    cmfd = CMFDAcceleration(problem=phys,
+                            petsc_options="-CMFDAccelerationksp_type richardson "
+                            "-CMFDAccelerationpc_type jacobi -CMFDAccelerationksp_rtol 1e-6 "
+                            "-CMFDAccelerationksp_max_it 10000")
+    execute(phys, cmfd, iterations=3)
+    assert cmfd.GetNumSkippedCorrections() == 0, cmfd.GetNumSkippedCorrections()
+
     # On one rank, PETSc's own LU factors the coarse operator, which CMFD chooses when PETSc has
     # neither SuperLU_DIST nor MUMPS. That LU takes only a sequential matrix.
     phys = make_problem()

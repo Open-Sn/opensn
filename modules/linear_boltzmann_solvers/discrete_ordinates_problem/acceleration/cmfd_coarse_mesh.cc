@@ -441,28 +441,34 @@ DeserializeCoarseCell(const std::vector<uint64_t>& keys,
 }
 
 /**
- * Check that no rank receives more values from an all-to-all exchange of `what` than the int counts
- * and displacements of MPI can hold. Every rank sums the same per-destination counts, so all ranks
- * throw together.
+ * Check that the int counts and displacements of MPI can describe an all-to-all exchange of
+ * `what`: the values each rank sends in all and the values each rank receives in all. Every rank
+ * reduces the same counts, so all ranks throw together.
  */
 template <typename T>
 void
-CheckAllToAllReceiveCounts(const std::map<int, std::vector<T>>& send, const std::string& what)
+CheckAllToAllCounts(const std::map<int, std::vector<T>>& send, const std::string& what)
 {
   const auto num_ranks = static_cast<std::size_t>(opensn::mpi_comm.size());
   std::vector<uint64_t> local_counts(num_ranks, 0);
+  uint64_t local_send_total = 0;
   for (const auto& [pid, values] : send)
+  {
     local_counts.at(static_cast<std::size_t>(pid)) = values.size();
+    local_send_total += values.size();
+  }
   std::vector<uint64_t> received(num_ranks, 0);
   opensn::mpi_comm.all_reduce(
     local_counts.data(), static_cast<int>(num_ranks), received.data(), mpi::op::sum<uint64_t>());
+  uint64_t send_total = 0;
+  opensn::mpi_comm.all_reduce(local_send_total, send_total, mpi::op::max<uint64_t>());
   const auto limit = static_cast<uint64_t>(std::numeric_limits<int>::max());
-  const auto largest = *std::max_element(received.begin(), received.end());
+  const auto largest = std::max(send_total, *std::max_element(received.begin(), received.end()));
   if (largest > limit)
-    throw std::runtime_error("CMFD coarse mesh: exchanging the " + what + " sends " +
-                             std::to_string(largest) + " values to one rank, more than the " +
-                             std::to_string(limit) +
-                             " an MPI exchange can hold. Use smaller coarse cells.");
+    throw std::runtime_error("CMFD coarse mesh: exchanging the " + what + " moves " +
+                             std::to_string(largest) +
+                             " values to or from one rank, more than the " + std::to_string(limit) +
+                             " an MPI exchange can count. Use smaller coarse cells.");
 }
 
 std::map<uint64_t, CMFDCoarseCell>
@@ -481,8 +487,8 @@ FetchProvisionalCoarseCells(const CMFDCoarseMesh& provisional,
       SerializeCoarseCell(provisional.LocalCellFromGlobalID(id), keys, values);
   }
 
-  CheckAllToAllReceiveCounts(response_keys, "provisional coarse-cell topology");
-  CheckAllToAllReceiveCounts(response_values, "provisional coarse-cell geometry");
+  CheckAllToAllCounts(response_keys, "provisional coarse-cell topology");
+  CheckAllToAllCounts(response_values, "provisional coarse-cell geometry");
   const auto received_response_keys = MapAllToAll(response_keys);
   const auto received_response_values = MapAllToAll(response_values);
 

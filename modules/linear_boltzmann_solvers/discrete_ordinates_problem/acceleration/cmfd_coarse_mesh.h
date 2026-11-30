@@ -167,6 +167,10 @@ public:
    * Fine cells are classified by centroid and must match exactly one volume. Each logical-volume
    * region is split only by face-connected component. A region may contain several material block
    * IDs, whose coefficients CMFDAcceleration homogenizes. Collective.
+   *
+   * \throw std::invalid_argument If no logical volume is given or one is null.
+   * \throw std::logic_error On every rank, if a fine-cell centroid lies in no volume or in more
+   *        than one.
    */
   static CMFDCoarseMesh
   BuildLogicalVolumeOverlay(const Mesh& grid,
@@ -179,8 +183,8 @@ public:
    * unbounded. Each region is split only by face-connected component. The result carries
    * OverlayDiagnostics(). Collective.
    *
-   * \throw std::invalid_argument If no edge array is given, an edge array is invalid, or a
-   * fine-cell centroid lies outside the overlay.
+   * \throw std::invalid_argument If no edge array is given or an edge array is invalid.
+   * \throw std::logic_error On every rank, if a fine-cell centroid lies outside the given edges.
    */
   static CMFDCoarseMesh BuildCartesianOverlay(const Mesh& grid,
                                               const std::vector<double>& x_edges,

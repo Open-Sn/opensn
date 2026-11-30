@@ -17,7 +17,9 @@ converged transport solution.
 The method is fixed. Users choose only the coarse mesh and the number of coarse energy groups:
 
 * The coarse operator uses the partial-current (pCMFD) closure, which reproduces both transport
-  partial currents on every coarse face. In OpenSn's tests it stayed stable unrelaxed on
+  partial currents on the coarse faces between free coarse values. Values held because their flux
+  is too small, and faces whose closure coefficients are not finite, are treated differently (see
+  `Skipped Corrections`_). In OpenSn's tests it stayed stable unrelaxed on
   optically thin and thick coarse cells, where the net-current closure oscillated or diverged.
   This is an observed result, not a guarantee: one sweep per update can still oscillate, as the
   2D BEAVRS quarter core below shows.
@@ -117,9 +119,12 @@ The lattice, Cartesian and logical-volume coarse meshes classify transport cells
 so they do not depend on the MPI decomposition. Each region gives one coarse cell per
 face-connected part of the transport cells in it, so a region in two disconnected parts gives two
 coarse cells and an empty region gives none. A coarse cell may span ranks. It is owned by the
-rank owning its fine cell with the smallest global id. At setup, CMFD logs the number of coarse
-cells and the number of fine faces between coarse cells that do not lie on a coarse-mesh plane.
-A nonzero count means the transport mesh does not conform to the coarse mesh. The coarse
+rank owning its fine cell with the smallest global id.
+
+The lattice and Cartesian coarse meshes have planes, so CMFD checks them against the transport
+mesh at setup. Logical volumes have no planes and get neither check. CMFD logs the number of
+coarse cells and the number of fine faces between coarse cells that do not lie on a coarse-mesh
+plane. A nonzero count means the transport mesh does not conform to the coarse mesh. The coarse
 currents are still exact sums of fine-face currents, but the coarse cells have ragged
 boundaries. CMFD also warns about intervals narrower than a tenth of the median width along
 their axis, which give poorly scaled coarse rows. Merge such an interval into a neighbor.

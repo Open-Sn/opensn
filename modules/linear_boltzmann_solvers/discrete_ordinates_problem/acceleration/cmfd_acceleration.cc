@@ -44,7 +44,7 @@ constexpr unsigned int persistent_skip_warning_count = 5;
 constexpr double homogenization_cancellation_tolerance =
   64.0 * std::numeric_limits<double>::epsilon();
 // A coarse linear solve is accepted if its true residual is at most this factor times the
-// requested tolerance, max(coarse_linear_rel_tol * |b|, coarse_linear_abs_tol).
+// requested tolerance, max(rtol * |b|, abstol), with the tolerances in effect after petsc_options.
 constexpr double true_residual_factor = 100.0;
 // Tolerances and iteration limit of the coarse linear solves.
 constexpr double coarse_linear_rel_tol = 1.0e-10;
@@ -246,15 +246,17 @@ CMFDAcceleration::GetInputParameters()
   params.AddOptionalParameter(
     "coarse_mesh",
     std::string("local_aggregation"),
-    "CMFD coarse mesh. A string selects a type with its defaults, and a dict selects a type with "
-    "its parameters. The type \"local_aggregation\" (dict key \"size\", the target number of "
-    "fine cells per coarse cell, default 32) builds aggregates within each MPI rank. The type "
-    "\"global_aggregation\" (key \"size\") builds connected aggregates that may span ranks. The "
-    "type \"reactor_lattice\" (keys \"origin\" [x, y], \"pitch\" [px, py], \"shape\" [nx, ny] "
-    "and optional \"axial_edges\") gives one coarse cell per lattice cell and axial layer. The "
-    "type \"cartesian\" (keys \"x_edges\", \"y_edges\", \"z_edges\", each optional but not all "
-    "empty) gives one coarse cell per Cartesian box. The type \"logical_volumes\" (key "
-    "\"volumes\") gives one coarse cell per connected part of each volume. The type "
+    "CMFD coarse mesh. A string selects a type with its defaults, which only \"identity\" and "
+    "the aggregation types have, and a dict selects a type with its parameters. The type "
+    "\"local_aggregation\" (dict key \"size\", the target number of fine cells per coarse cell, "
+    "default 32) builds aggregates within each MPI rank. The type \"global_aggregation\" (key "
+    "\"size\") builds connected aggregates that may span ranks. The overlay types assign each "
+    "transport cell by its centroid and give one coarse cell per face-connected part of the "
+    "transport cells of each region, so an empty region gives none. Their regions are the lattice "
+    "cells and axial layers of \"reactor_lattice\" (keys \"origin\" [x, y], \"pitch\" [px, py], "
+    "\"shape\" [nx, ny] and optional \"axial_edges\"), the boxes of \"cartesian\" (keys "
+    "\"x_edges\", \"y_edges\", \"z_edges\", each optional but not all empty) and the volumes "
+    "of \"logical_volumes\" (key \"volumes\"). The type "
     "\"identity\" gives one coarse cell per transport cell and is meant for testing. Coarse "
     "cells may contain several materials. The coarse-cell coefficients are homogenized from "
     "the transport flux.");
@@ -737,7 +739,9 @@ CMFDAcceleration::Initialize()
   {
     diagnostics.local_fine_cells += coarse_cell.fine_cell_ids.size();
     diagnostics.local_faces_per_coarse_cell_sum += static_cast<double>(coarse_cell.faces.size());
-    if (coarse_cell.fine_cell_ids.size() < static_cast<std::size_t>(spec.size))
+    // Only the aggregation types have a target size.
+    if ((spec.type == "local_aggregation" or spec.type == "global_aggregation") and
+        coarse_cell.fine_cell_ids.size() < static_cast<std::size_t>(spec.size))
       ++diagnostics.local_undersized_coarse_cells;
     diagnostics.local_max_fine_cells_per_coarse_cell =
       std::max(diagnostics.local_max_fine_cells_per_coarse_cell, coarse_cell.fine_cell_ids.size());
@@ -1710,6 +1714,12 @@ CMFDAcceleration::InitializeLinearSystem()
     petsc_options_db_->Insert(petsc_options_);
   const PETScOptionsDatabase::Scope petsc_options_scope(*petsc_options_db_);
   OpenSnPETScCall(KSPSetFromOptions(ksp_));
+  // petsc_options can change the tolerances, and the true-residual acceptance uses those in effect.
+  PetscReal rel_tol = 0.0;
+  PetscReal abs_tol = 0.0;
+  OpenSnPETScCall(KSPGetTolerances(ksp_, &rel_tol, &abs_tol, nullptr, nullptr));
+  linear_rel_tol_ = static_cast<double>(rel_tol);
+  linear_abs_tol_ = static_cast<double>(abs_tol);
 }
 
 void
@@ -2322,8 +2332,9 @@ CMFDAcceleration::SolveCoarseSystem(const double k_eff,
 
   // PETSc reports success for every direct solve and tests the preconditioned residual of
   // iterative ones, so a near-singular coarse operator can pass with a useless solution. The
-  // solve is accepted only if the true residual is within true_residual_factor of the requested
-  // tolerance. The factor allows for the gap between preconditioned and true residual norms.
+  // solve is accepted only if the true residual is within true_residual_factor of the tolerances in
+  // effect, which petsc_options can change. The factor allows for the gap between preconditioned
+  // and true residual norms.
   Mat ksp_operator = nullptr;
   OpenSnPETScCall(KSPGetOperators(ksp_, &ksp_operator, nullptr));
   Vec residual = nullptr;
@@ -2337,7 +2348,7 @@ CMFDAcceleration::SolveCoarseSystem(const double k_eff,
   OpenSnPETScCall(VecDestroy(&residual));
   const double true_residual_tolerance =
     true_residual_factor *
-    std::max(coarse_linear_rel_tol * static_cast<double>(rhs_norm), coarse_linear_abs_tol);
+    std::max(linear_rel_tol_ * static_cast<double>(rhs_norm), linear_abs_tol_);
   last_ksp_converged_ = ksp_reason > 0 and std::isfinite(static_cast<double>(residual_norm)) and
                         static_cast<double>(residual_norm) <= true_residual_tolerance;
 
