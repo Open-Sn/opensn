@@ -26,6 +26,7 @@
 #include <numeric>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 
 namespace opensn
 {
@@ -212,6 +213,14 @@ CoarseSCDSAAcceleration::Initialize()
   Homogenize();
   if (SubdivideThickCells())
     Homogenize();
+  // The diffusion coupling of a face on which both coarse centroids lie is undefined. The geometry
+  // is rejected on every rank, after the merge and the split that change the coarse cells.
+  if (const auto degenerate_faces = coarse_mesh_.CountFacesWithBothCentroidsOnFace();
+      degenerate_faces > 0)
+    throw std::invalid_argument(
+      GetName() + " coarse_mesh: " + std::to_string(degenerate_faces) +
+      " coarse-face sides lie between two coarse cells whose centroids are both on the face, so "
+      "the face has no diffusion coupling. Split the nonconvex coarse regions.");
   CollapseEnergy();
   NumberUnknowns();
   prolongation_ = std::make_unique<CoarseMeshProlongation>(
@@ -503,10 +512,9 @@ CoarseSCDSAAcceleration::ExtractPhi0(const std::vector<double>& phi) const
     const auto& view = views[cell->local_id];
     for (int i = 0; i < view.GetNumNodes(); ++i)
     {
-      const auto base = view.MapDOF(i, 0, 0);
       const auto offset = (node_offsets_[cell->local_id] + static_cast<std::size_t>(i)) * G;
       for (std::size_t g = 0; g < G; ++g)
-        phi0[offset + g] = phi[base + g];
+        phi0[offset + g] = phi[view.MapDOF(i, 0, static_cast<unsigned int>(g))];
     }
   }
   return phi0;
@@ -522,10 +530,9 @@ CoarseSCDSAAcceleration::SetPhi0(const std::vector<double>& phi0, std::vector<do
     const auto& view = views[cell->local_id];
     for (int i = 0; i < view.GetNumNodes(); ++i)
     {
-      const auto base = view.MapDOF(i, 0, 0);
       const auto offset = (node_offsets_[cell->local_id] + static_cast<std::size_t>(i)) * G;
       for (std::size_t g = 0; g < G; ++g)
-        phi[base + g] = phi0[offset + g];
+        phi[view.MapDOF(i, 0, static_cast<unsigned int>(g))] = phi0[offset + g];
     }
   }
 }
@@ -1124,9 +1131,10 @@ CoarseSCDSAAcceleration::FaceCoupling(const CMFDCoarseCell& coarse_cell,
   // Straight faces: the integral of r over the face is its length times the radius of its
   // centroid.
   const double area = face.area * MeasureWeight(face.centroid);
+  // The centroid of a nonconvex coarse cell can lie on one of its faces. That half has no
+  // resistance, so the interface coupling is the other half. Initialize() rejects a face on which
+  // both centroids lie.
   const double owner_distance = (face.centroid - coarse_cell.centroid).Norm();
-  OpenSnLogicalErrorIf(owner_distance <= 0.0,
-                       GetName() + ": a coarse face centroid coincides with its cell centroid.");
   if (face.has_neighbor)
   {
     const double neighbor_diffusion =
@@ -1134,8 +1142,12 @@ CoarseSCDSAAcceleration::FaceCoupling(const CMFDCoarseCell& coarse_cell,
         ? collapsed_xs_[coarse_mesh_.LocalCellFromGlobalID(face.neighbor_id).local_id].diffusion[g]
         : neighbor_diffusion_.at(face.neighbor_id)[g];
     const double neighbor_distance = (face.centroid - face.neighbor_centroid).Norm();
-    OpenSnLogicalErrorIf(neighbor_distance <= 0.0,
-                         GetName() + ": a coarse face centroid coincides with a cell centroid.");
+    OpenSnLogicalErrorIf(owner_distance <= 0.0 and neighbor_distance <= 0.0,
+                         GetName() + ": both coarse centroids lie on their common face.");
+    if (owner_distance <= 0.0)
+      return neighbor_diffusion * area / neighbor_distance;
+    if (neighbor_distance <= 0.0)
+      return owner_diffusion * area / owner_distance;
     // Harmonic combination of the two half transmissibilities D A / |d|.
     const double owner_t = owner_diffusion * area / owner_distance;
     const double neighbor_t = neighbor_diffusion * area / neighbor_distance;

@@ -1235,6 +1235,78 @@
     ]
   },
   {
+    "file": "keigenvalue_transport_2d_coarse_scdsa_nonconvex.py",
+    "comment": "2D coarse SCDSA on a logical-volume overlay whose nonconvex coarse cell keeps its centroid on one of its coarse faces through the sliver merge and the thick-cell split (7 coarse cells) agrees with unaccelerated PI",
+    "outfileprefix": "keigenvalue_transport_2d_coarse_scdsa_nonconvex_on_face",
+    "num_procs": 2,
+    "args": [
+      "case=\"on_face\""
+    ],
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python CSCDSA-PI k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python CSCDSA converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python CSCDSA skipped corrections:",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python CSCDSA coarse cells:",
+        "goldvalue": 7,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "keigenvalue_transport_2d_coarse_scdsa_nonconvex.py",
+    "comment": "2D coarse SCDSA with Anderson mixing (depth 5) on the nonconvex overlay of the CMFD test, 8 coarse cells next to vacuum on which plain coarse SCDSA overshoots a mode and diverges, agrees with unaccelerated PI",
+    "outfileprefix": "keigenvalue_transport_2d_coarse_scdsa_nonconvex_overshoot",
+    "num_procs": 2,
+    "args": [
+      "case=\"overshoot\""
+    ],
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python CSCDSA-PI k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python CSCDSA converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python CSCDSA skipped corrections:",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python CSCDSA coarse cells:",
+        "goldvalue": 8,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
     "file": "keigenvalue_transport_2d_cmfd_overlay_nonconvex.py",
     "comment": "2D CMFD logical-volume overlay with a nonconvex coarse cell whose centroid lies on one of its coarse faces agrees with unaccelerated PI",
     "num_procs": 2,

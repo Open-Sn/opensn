@@ -8,6 +8,7 @@
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/parameters/parameter_block.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_acceleration.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/coarse_scdsa_acceleration.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/pi_keigen_solver.h"
 #include "gtest/gtest.h"
@@ -17,7 +18,9 @@
 #include <cmath>
 #include <functional>
 #include <limits>
+#include <memory>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 using namespace opensn;
@@ -442,10 +445,18 @@ TEST(CMFDCoarseMesh, CountsFacesWithBothCentroidsOnFace)
   EXPECT_EQ(coarse_mesh.CountFacesWithBothCentroidsOnFace(), 2);
 }
 
-TEST(CMFDCoarseMesh, AccelerationRejectsFacesWithBothCentroidsOnEveryRank)
+namespace
 {
-  // CMFD rejects the geometry before its collective operator assembly. Every rank must throw, so
-  // on several ranks this test also checks that no rank is left waiting in a collective.
+
+/**
+ * Builds a power iteration on the geometry of BuildTwoCentroidsOnFaceGeometry with the
+ * accelerator that make_acceleration creates from the problem and the logical-volume coarse mesh.
+ */
+std::shared_ptr<PowerIterationKEigenSolver>
+BuildTwoCentroidsOnFaceSolver(
+  const std::function<std::shared_ptr<DiscreteOrdinatesKEigenAcceleration>(
+    const std::shared_ptr<Problem>&, const ParameterBlock&)>& make_acceleration)
+{
   const auto [grid, regions] = BuildTwoCentroidsOnFaceGeometry();
   grid->SetUniformBlockID(0);
   ParameterBlock groupset("0");
@@ -453,6 +464,8 @@ TEST(CMFDCoarseMesh, AccelerationRejectsFacesWithBothCentroidsOnEveryRank)
   groupset.AddParameter(
     "angular_quadrature",
     std::shared_ptr<AngularQuadrature>(std::make_shared<GLCProductQuadrature2DXY>(2, 4, 0)));
+  groupset.AddParameter("inner_linear_method", std::string("classic_richardson"));
+  groupset.AddParameter("l_max_its", 1);
   ParameterBlock groupsets("groupsets");
   groupsets.AddParameter(groupset);
   groupsets.ChangeToArray();
@@ -469,7 +482,7 @@ TEST(CMFDCoarseMesh, AccelerationRejectsFacesWithBothCentroidsOnEveryRank)
   problem_params.AddParameter("num_groups", 1);
   problem_params.AddParameter(groupsets);
   problem_params.AddParameter(xs_map);
-  auto problem = DiscreteOrdinatesProblem::Create(problem_params);
+  auto problem = std::shared_ptr<Problem>(DiscreteOrdinatesProblem::Create(problem_params));
 
   ParameterBlock volumes("volumes");
   for (std::size_t i = 0; i < regions.size(); ++i)
@@ -478,17 +491,46 @@ TEST(CMFDCoarseMesh, AccelerationRejectsFacesWithBothCentroidsOnEveryRank)
   ParameterBlock coarse_mesh("coarse_mesh");
   coarse_mesh.AddParameter("type", std::string("logical_volumes"));
   coarse_mesh.AddParameter(volumes);
-  ParameterBlock cmfd_params;
-  cmfd_params.AddParameter("problem", std::shared_ptr<Problem>(problem));
-  cmfd_params.AddParameter(coarse_mesh);
-  auto cmfd = CMFDAcceleration::Create(cmfd_params);
   ParameterBlock solver_params;
-  solver_params.AddParameter("problem", std::shared_ptr<Problem>(problem));
-  solver_params.AddParameter("acceleration",
-                             std::shared_ptr<DiscreteOrdinatesKEigenAcceleration>(cmfd));
-  auto solver = PowerIterationKEigenSolver::Create(solver_params);
+  solver_params.AddParameter("problem", problem);
+  solver_params.AddParameter("acceleration", make_acceleration(problem, coarse_mesh));
+  return PowerIterationKEigenSolver::Create(solver_params);
+}
+
+} // namespace
+
+TEST(CMFDCoarseMesh, AccelerationRejectsFacesWithBothCentroidsOnEveryRank)
+{
+  // CMFD rejects the geometry before its collective operator assembly. Every rank must throw, so
+  // on several ranks this test also checks that no rank is left waiting in a collective.
+  auto solver = BuildTwoCentroidsOnFaceSolver(
+    [](const std::shared_ptr<Problem>& problem, const ParameterBlock& coarse_mesh)
+    {
+      ParameterBlock params;
+      params.AddParameter("problem", problem);
+      params.AddParameter(coarse_mesh);
+      return std::shared_ptr<DiscreteOrdinatesKEigenAcceleration>(CMFDAcceleration::Create(params));
+    });
   solver->Initialize();
   // The solver initializes its accelerator when Execute starts.
+  EXPECT_THROW(solver->Execute(), std::invalid_argument);
+}
+
+TEST(CMFDCoarseMesh, CoarseSCDSARejectsFacesWithBothCentroidsOnEveryRank)
+{
+  // Coarse SCDSA checks the coarse cells after its sliver merge and thick-cell split, which are
+  // disabled or inactive here, and before its collective operator assembly.
+  auto solver = BuildTwoCentroidsOnFaceSolver(
+    [](const std::shared_ptr<Problem>& problem, const ParameterBlock& coarse_mesh)
+    {
+      ParameterBlock params;
+      params.AddParameter("problem", problem);
+      params.AddParameter(coarse_mesh);
+      params.AddParameter("max_coarse_cell_mfp", 0.0);
+      return std::shared_ptr<DiscreteOrdinatesKEigenAcceleration>(
+        CoarseSCDSAAcceleration::Create(params));
+    });
+  solver->Initialize();
   EXPECT_THROW(solver->Execute(), std::invalid_argument);
 }
 
