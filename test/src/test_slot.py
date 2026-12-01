@@ -473,16 +473,18 @@ class TestSlot:
             end_time = self.end_time if self.end_time is not None else time.perf_counter()
             wall_time_sec = end_time - self.start_time
 
+        # Output from other ranks can be written into the middle of the line, so a line whose time
+        # does not parse is skipped, and the wall time is used when none parses.
         opensn_elapsed_time_sec = None
         if os.path.exists(output_filename):
             with open(output_filename, 'r', encoding='utf-8') as file:
                 for line in file:
-                    found = re.search("Elapsed execution time:", line)
+                    found = re.search(
+                        r"Elapsed execution time:\s*(\d+):(\d+):(\d+(?:\.\d*)?)", line)
                     if found:
-                        values_slice = re.split(r'[,:]', line.strip())
-                        opensn_elapsed_time_sec = (float(values_slice[1]) * 3600
-                                                   + float(values_slice[2]) * 60
-                                                   + float(values_slice[3]))
+                        opensn_elapsed_time_sec = (float(found.group(1)) * 3600
+                                                   + float(found.group(2)) * 60
+                                                   + float(found.group(3)))
                         break
 
         elapsed_time_sec = opensn_elapsed_time_sec
