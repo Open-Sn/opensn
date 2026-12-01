@@ -75,3 +75,13 @@ TEST(VaryingTest, IntegerOutOfRangeOfRequestedTypeIsRejected)
   EXPECT_EQ(limit.GetValue<int>(), std::numeric_limits<int>::max());
   EXPECT_EQ(limit.GetValue<unsigned int>(), 2147483647U);
 }
+
+TEST(VaryingTest, IntegerServesAsFloat)
+{
+  Varying v(-3);
+  EXPECT_EQ(v.GetValue<double>(), -3.0);
+  EXPECT_EQ(v.GetValue<float>(), -3.0F);
+  // A floating point value does not serve as an integer, and a string does not serve as a float.
+  EXPECT_THROW(Varying(2.5).GetValue<int>(), std::logic_error);
+  EXPECT_THROW(Varying(std::string("1.0")).GetValue<double>(), std::logic_error);
+}
