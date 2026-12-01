@@ -1420,6 +1420,132 @@
     "outfileprefix": "keigenvalue_transport_3d_coarse_scdsa_anderson"
   },
   {
+    "file": "keigenvalue_transport_beavrs_assembly_coarse_scdsa.py",
+    "comment": "2D 8-group quarter BEAVRS assembly at the midplane on a pin-resolved polygon mesh with a METIS partition on 4 ranks: CMFD and coarse SCDSA with and without Anderson mixing on a pin-cell coarse mesh agree with unaccelerated PI in k and in the pin fission rates",
+    "num_procs": 4,
+    "weight_class": "short",
+    "args": [
+      "dimension=2"
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python PI k-eigenvalue:",
+        "goldvalue": 0.9382476009,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python fuel pin volumes:",
+        "goldvalue": 72,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python CMFD converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python CMFD k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python CMFD pin rate difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA pin rate difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA Anderson converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA Anderson k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA Anderson pin rate difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-06
+      }
+    ],
+    "outfileprefix": "keigenvalue_transport_beavrs_assembly_coarse_scdsa_2d"
+  },
+  {
+    "file": "keigenvalue_transport_beavrs_assembly_coarse_scdsa.py",
+    "comment": "3D 8-group quarter BEAVRS assembly, full height with 2 cm axial layers (1.24M prisms), vacuum top and bottom, METIS on 32 ranks: coarse SCDSA with Anderson mixing on pin-cell coarse cells agrees with CMFD in k and in the fission rates of pins and axial intervals",
+    "num_procs": 32,
+    "weight_class": "long",
+    "args": [
+      "dimension=3"
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python CMFD k-eigenvalue:",
+        "goldvalue": 0.934440278,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python fuel pin volumes:",
+        "goldvalue": 648,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python CMFD converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA Anderson converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA Anderson k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse SCDSA Anderson pin rate difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-06
+      }
+    ],
+    "outfileprefix": "keigenvalue_transport_beavrs_assembly_coarse_scdsa_3d"
+  },
+  {
     "file": "keigenvalue_transport_2d_coarse_scdsa_nonconvex.py",
     "comment": "2D coarse SCDSA on a logical-volume overlay whose nonconvex coarse cell keeps its centroid on one of its coarse faces through the sliver merge and the thick-cell split (7 coarse cells) agrees with unaccelerated PI",
     "outfileprefix": "keigenvalue_transport_2d_coarse_scdsa_nonconvex_on_face",
