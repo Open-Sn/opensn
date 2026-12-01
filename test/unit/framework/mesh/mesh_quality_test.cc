@@ -62,6 +62,25 @@ AddPrism(UnpartitionedMesh& mesh,
   mesh.AddCell(cell);
 }
 
+/// Adds to a mesh a polygon with its own vertices, from the counterclockwise polygon `base`.
+void
+AddPolygon(UnpartitionedMesh& mesh, const std::vector<std::array<double, 2>>& base)
+{
+  auto& vertices = mesh.GetVertices();
+  const auto first = static_cast<uint64_t>(vertices.size());
+  const auto n = static_cast<uint64_t>(base.size());
+  for (const auto& p : base)
+    vertices.emplace_back(p[0], p[1], 0.0);
+  auto cell =
+    std::make_shared<UnpartitionedMesh::LightWeightCell>(CellType::POLYGON, CellType::POLYGON);
+  for (uint64_t i = 0; i < n; ++i)
+  {
+    cell->vertex_ids.push_back(first + i);
+    cell->faces.emplace_back(std::vector<uint64_t>{first + i, first + (i + 1) % n});
+  }
+  mesh.AddCell(cell);
+}
+
 /// Adds to a mesh a box with its own vertices.
 void
 AddBox(UnpartitionedMesh& mesh, const Vector3& low, const Vector3& high)
@@ -242,6 +261,36 @@ TEST(MeshQualityTest, NearlyParallelFacesAreCompared)
   AddPrism(*mesh, {{0.0, 0.0}, {1.0, 0.0}, {1.0 + tilt_a, 1.0}, {0.0, 1.0}}, 0.0, 1.0);
   AddPrism(*mesh, {{1.0, 0.0}, {2.0, 0.0}, {2.0, 1.0}, {1.0 + tilt_b, 1.0}}, 0.0, 1.0);
   EXPECT_THROW(mesh->BuildMeshConnectivity(), std::logic_error);
+}
+
+// A unit square, and a quadrilateral whose sloped edge, from (-2, 4) to (2, 0), crosses the line
+// x = 0 of the square's right edge at y = 2. The cells are at least 1 apart near the square, but
+// the sloped edge faces the right edge, has its center on that line, and covers it when projected
+// onto it. The faces are compared where they overlap, so the cells are accepted, in 2D and as
+// prisms in 3D. So are two cells that touch along an edge and open into a wedge-shaped gap with a
+// width of 1e-3 across the unit length of their faces.
+TEST(MeshQualityTest, FacesApartOverTheirOverlapAreAccepted)
+{
+  const std::vector<std::array<double, 2>> square = {
+    {-1.0, 0.0}, {0.0, 0.0}, {0.0, 1.0}, {-1.0, 1.0}};
+  const std::vector<std::array<double, 2>> sloped = {
+    {2.0, 0.0}, {3.0, 0.0}, {3.0, 4.0}, {-2.0, 4.0}};
+
+  auto polygons = std::make_shared<UnpartitionedMesh>();
+  polygons->SetDimension(2);
+  AddPolygon(*polygons, square);
+  AddPolygon(*polygons, sloped);
+  EXPECT_NO_THROW(polygons->BuildMeshConnectivity());
+
+  auto prisms = std::make_shared<UnpartitionedMesh>();
+  AddPrism(*prisms, square, 0.0, 1.0);
+  AddPrism(*prisms, sloped, 0.0, 1.0);
+  EXPECT_NO_THROW(prisms->BuildMeshConnectivity());
+
+  auto wedge = std::make_shared<UnpartitionedMesh>();
+  AddPrism(*wedge, {{0.0, 0.0}, {1.0, 0.0}, {1.0, 1.0}, {0.0, 1.0}}, 0.0, 1.0);
+  AddPrism(*wedge, {{1.0, 0.0}, {2.0, 0.0}, {2.0, 1.0}, {1.001, 1.0}}, 0.0, 1.0);
+  EXPECT_NO_THROW(wedge->BuildMeshConnectivity());
 }
 
 // A prism with a U-shaped, concave bottom face, and a small box below it. The average of the

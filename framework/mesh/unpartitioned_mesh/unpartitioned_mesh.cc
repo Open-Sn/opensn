@@ -269,7 +269,8 @@ FindHangingFaces(const std::vector<std::shared_ptr<UnpartitionedMesh::LightWeigh
   if (not(tolerance > 0.0))
     return result;
 
-  // Unconnected faces, with their bounding boxes widened by the tolerance.
+  // Unconnected faces, with their bounding boxes widened by the tolerance. The normal is computed
+  // relative to the first vertex of the face, so that it keeps its accuracy far from the origin.
   struct Face
   {
     uint64_t cell = 0;
@@ -290,7 +291,8 @@ FindHangingFaces(const std::vector<std::shared_ptr<UnpartitionedMesh::LightWeigh
     {
       if (face.has_neighbor)
         continue;
-      const Vector3 area = FaceAreaVector(cell.type, face, vertices);
+      const Vector3 area =
+        FaceAreaVector(cell.type, face, vertices, vertices[face.vertex_ids.front()]);
       const double magnitude = area.Norm();
       if (not(magnitude > 0.0))
         continue;
@@ -315,13 +317,17 @@ FindHangingFaces(const std::vector<std::shared_ptr<UnpartitionedMesh::LightWeigh
     }
   }
 
-  // Two faces facing opposite ways, with the center of the second in the line or plane of the
-  // first, that overlap in more than the tolerance.
+  // Two faces facing opposite ways that overlap in more than the tolerance, and are no further
+  // apart than the tolerance anywhere in their overlap. Each face is taken as a plane, the plane
+  // through its center normal to its area vector, which a warped face fits on average. Positions
+  // are taken relative to a vertex of the first face, so that they keep their accuracy far from
+  // the origin.
   const auto Overlap = [&](const Face& a, const Face& b)
   {
-    if (not(a.normal.Dot(b.normal) < 0.0) or
-        std::fabs(a.normal.Dot(b.center - a.center)) > tolerance)
+    const double cosine = a.normal.Dot(b.normal);
+    if (not(cosine < 0.0))
       return false;
+    const Vector3& origin = vertices[a.face->vertex_ids.front()];
     // A basis of the plane. For a polygon's edge, which lies in the x-y plane, the edge direction.
     Vector3 t1 = a.normal.Cross(Vector3(0.0, 0.0, 1.0));
     if (t1.Norm() < 0.5)
@@ -333,10 +339,26 @@ FindHangingFaces(const std::vector<std::shared_ptr<UnpartitionedMesh::LightWeigh
       std::vector<PlanePoint> points;
       for (const auto vid : f.face->vertex_ids)
       {
-        const Vector3 d = vertices[vid] - a.center;
+        const Vector3 d = vertices[vid] - origin;
         points.push_back({d.Dot(t1), d.Dot(t2)});
       }
       return points;
+    };
+    // The distance along the normal of the first face from its plane to the plane of the second,
+    // at a point of the first plane, times the cosine of the angle between the normals. It is
+    // affine, so its largest magnitude over a polygon is at a vertex.
+    const double height_a = a.normal.Dot(FaceCenter(*a.face, vertices, origin));
+    const double offset_b = b.normal.Dot(FaceCenter(*b.face, vertices, origin)) - height_a * cosine;
+    const PlanePoint slope_b = {b.normal.Dot(t1), b.normal.Dot(t2)};
+    const auto WithinTolerance = [&](const std::vector<PlanePoint>& polygon)
+    {
+      return std::ranges::all_of(polygon,
+                                 [&](const PlanePoint& p)
+                                 {
+                                   return std::fabs(offset_b - slope_b[0] * p[0] -
+                                                    slope_b[1] * p[1]) <=
+                                          tolerance * std::fabs(cosine);
+                                 });
     };
     const auto pa = Project(a);
     const auto pb = Project(b);
@@ -347,13 +369,16 @@ FindHangingFaces(const std::vector<std::shared_ptr<UnpartitionedMesh::LightWeigh
       const double a1 = std::max(pa[0][0], pa[1][0]);
       const double b0 = std::min(pb[0][0], pb[1][0]);
       const double b1 = std::max(pb[0][0], pb[1][0]);
-      return std::min(a1, b1) - std::max(a0, b0) > tolerance;
+      const double low = std::max(a0, b0);
+      const double high = std::min(a1, b1);
+      return high - low > tolerance and WithinTolerance({{low, 0.0}, {high, 0.0}});
     }
     // Polygons, convex or not. Their intersection lies in the overlap of their bounding boxes, so
     // an intersection area above the tolerance times the diagonal of that overlap means an
     // intersection wider than the tolerance. Both are clipped to the overlap first, which keeps the
     // rounding error of the area in proportion to the overlap. Faces that only touch along an edge
-    // or at a point intersect in zero area.
+    // or at a point intersect in zero area. The intersection also lies in each clipped polygon, so
+    // the planes are within the tolerance over it when they are within it over either polygon.
     const auto bounds_a = PolygonBounds(pa);
     const auto bounds_b = PolygonBounds(pb);
     const PlanePoint low = {std::max(bounds_a[0][0], bounds_b[0][0]),
@@ -364,7 +389,11 @@ FindHangingFaces(const std::vector<std::shared_ptr<UnpartitionedMesh::LightWeigh
       return false;
     const std::array<PlanePoint, 4> overlap = {
       low, PlanePoint{high[0], low[1]}, high, PlanePoint{low[0], high[1]}};
-    return PolygonIntersectionArea(ClipToConvex(pa, overlap), ClipToConvex(pb, overlap)) >
+    const auto clipped_a = ClipToConvex(pa, overlap);
+    const auto clipped_b = ClipToConvex(pb, overlap);
+    if (not WithinTolerance(clipped_a) and not WithinTolerance(clipped_b))
+      return false;
+    return PolygonIntersectionArea(clipped_a, clipped_b) >
            tolerance * std::hypot(high[0] - low[0], high[1] - low[1]);
   };
   const auto BoxesMeet =
