@@ -111,6 +111,7 @@ PyEnv::~PyEnv()
   if (const auto total_peak_bytes = GetTotalPeakMemoryUsageBytes())
     summary << "Total peak host memory usage: " << static_cast<double>(*total_peak_bytes) / 1.0e9
             << " GB\n";
+  // terminal-output-ok: the end-of-run summary prints the run time without the log prefix.
   summary << "Elapsed execution time: " << program_timer.GetTimeString() << "\n"
           << Timer::GetLocalDateTimeString() << " " << program << " finished execution";
   log.Log() << no_prefix << summary.str();

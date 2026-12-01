@@ -339,6 +339,9 @@ collective participation merely to produce diagnostics.
   sentences, such as an AGS iteration reason, also ends with a period. A line
   that introduces a list may end with a colon. Exception messages are not
   covered by this rule.
+- `tools/developer/check-terminal-output.py` checks these rules. To allow one
+  finding, put `terminal-output-ok: <reason>` in a comment on the reported line
+  or the line before it.
 - `FloatCompare`, `StrCompare`, and `IntCompareCheck` checks count words from
   the start of the line, so the rank and the time are words 0 and 1 of a logged
   line. A line printed by Python `print` has neither.
@@ -550,6 +553,12 @@ Python CI uses:
 
 ```sh
 flake8 . --count --show-source --statistics
+```
+
+CI checks the terminal-output rules (see "Terminal output") with:
+
+```sh
+tools/developer/check-terminal-output.py
 ```
 
 Apply checks to changed files first. Do not rewrite unrelated files to resolve
