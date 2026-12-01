@@ -38,6 +38,8 @@ Includes
 
 - ``type_traits``
 
+- ``utility``
+
 - ``vector`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`)
 
 
@@ -63,6 +65,8 @@ Classes
 
 
 - :ref:`exhale_class_classopensn_1_1_h5_file_handle`
+
+- :ref:`exhale_class_classopensn_1_1_h5_id_handle`
 
 
 Functions
@@ -116,6 +120,8 @@ Functions
 - :ref:`exhale_function_namespaceopensn_1aad7fb496a0c5cb480dcaa0cedd36e484`
 
 - :ref:`exhale_function_namespaceopensn_1ac23ecd54e0cc0c0694dfa47a6b154e8d`
+
+- :ref:`exhale_function_namespaceopensn_1aa98b29db346c5d3ef011535e7e96d2f7`
 
 - :ref:`exhale_function_namespaceopensn_1aa14a6b5e10b11318ae37d6262ed96337`
 

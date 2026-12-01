@@ -1445,6 +1445,11 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   classopensn_1_1_h5_id_handle.rst
+
+.. toctree::
+   :maxdepth: 1
+
    classopensn_1_1_harmonic_selection_rules.rst
 
 .. toctree::

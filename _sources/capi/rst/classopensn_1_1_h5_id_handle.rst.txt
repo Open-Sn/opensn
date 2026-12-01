@@ -1,0 +1,17 @@
+.. _exhale_class_classopensn_1_1_h5_id_handle:
+
+Class H5IdHandle
+================
+
+- Defined in :ref:`file_framework_utils_hdf_utils.h`
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::H5IdHandle
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

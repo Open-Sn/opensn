@@ -329,6 +329,12 @@ here must match the boundary ids on the mesh.</p>
 <a class="reference internal" href="../pyapi/generated/pyopensn.solver.UncollidedSolver.html#pyopensn.solver.UncollidedSolver" title="pyopensn.solver.UncollidedSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.UncollidedSolver</span></code></a>. Supplying it enables the
 first-collision workflow described in <a class="reference internal" href="#uncollided-and-first-collision-transport">Uncollided and First-Collision
 Transport</a> below.</p>
+<p>The file lists every cell of the mesh exactly once. Any number of MPI ranks can
+read it. Every rank scans the cell IDs and node counts of the whole file, in
+chunks of bounded size, to find its cells. It then reads only the coordinates,
+total cross sections, and flux moments of the cells it owns. The memory used by
+the read therefore follows the local mesh, but the time to scan the cell list
+grows with the global number of cells on every rank.</p>
 </section>
 <section id="options">
 <h3><span class="section-number">11.3.8. </span><code class="docutils literal notranslate"><span class="pre">options</span></code><a class="headerlink" href="#options" title="Link to this heading"></a></h3>
