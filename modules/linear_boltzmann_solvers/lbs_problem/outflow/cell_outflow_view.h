@@ -76,6 +76,20 @@ public:
   }
 
   /**
+   * Return writable outflow storage for a face starting at group g.
+   * The outflow values for the face are contiguous in energy group order.
+   *
+   * \param f Face index local to the viewed cell.
+   * \param g First energy group to access. Use an index below the number of groups.
+   * \return Borrowed pointer to group g, or nullptr if the face has no storage.
+   */
+  double* GetFaceOutflow(std::size_t f, unsigned int g)
+  {
+    const auto offset = GetOffset(f, g);
+    return offset >= 0 ? outflow_ + offset : nullptr;
+  }
+
+  /**
    * Add a contribution to one face-group outflow value when storage exists.
    * \param f Face index local to the viewed cell.
    * \param g Energy group index.
