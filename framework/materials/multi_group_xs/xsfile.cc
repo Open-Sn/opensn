@@ -601,7 +601,7 @@ XSFile::ReadGroupStructure(const std::string& keyword,
 
     // Get data from current line
     std::istringstream token_stream(token);
-    if (not(static_cast<bool>(token_stream >> bound)))
+    if (not ReadDecimalNumber(token_stream, bound))
     {
       std::string msg("Unknown entry token \"");
       msg.append(token).append("\" encountered while parsing ").append(keyword).append(".");
@@ -704,7 +704,7 @@ XSFile::Read1DData(const std::string& keyword,
           OpenSnLogicalError(err.str());
         }
         double value = 0.0;
-        if (not(static_cast<bool>(line_stream >> value)))
+        if (not ReadDecimalNumber(line_stream, value))
         {
           std::ostringstream err;
           err << "Failed parsing indexed 1D data line in " << keyword << ": the value after index "
@@ -786,9 +786,9 @@ XSFile::Read2DData(const std::string& keyword,
     if (word == entry_prefix)
     {
       // Get data from current line
-      OpenSnLogicalErrorIf(not(static_cast<bool>(line_stream >> i >> j >> value)),
-                           "Failed parsing 2D data line for entry prefix \"" + entry_prefix +
-                             "\".");
+      OpenSnLogicalErrorIf(
+        not(static_cast<bool>(line_stream >> i >> j)) or not ReadDecimalNumber(line_stream, value),
+        "Failed parsing 2D data line for entry prefix \"" + entry_prefix + "\".");
       OpenSnLogicalErrorIf(not std::isfinite(value), "2D data values must be finite.");
       if (entry_prefix == "G_PRECURSOR_VAL")
       {
@@ -877,7 +877,8 @@ XSFile::ReadTransferMatrices(const std::string& keyword,
     if (word == "M_GFROM_GTO_VAL")
     {
       // Get data from current line
-      OpenSnLogicalErrorIf(not(static_cast<bool>(line_stream >> ell >> gfrom >> gto >> value)),
+      OpenSnLogicalErrorIf(not(static_cast<bool>(line_stream >> ell >> gfrom >> gto)) or
+                             not ReadDecimalNumber(line_stream, value),
                            "Failed parsing transfer-matrix data line.");
       OpenSnLogicalErrorIf(not std::isfinite(value), "Transfer-matrix values must be finite.");
       OpenSnLogicalErrorIf(ell >= n_moms,
