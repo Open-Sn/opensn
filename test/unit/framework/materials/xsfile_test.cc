@@ -146,6 +146,34 @@ LoadAndRemove(const std::string& fname)
   }
 }
 
+/// Returns a one-dimensional section of a three-group file with the given line for group 1.
+std::string
+OneDimensionalSection(const std::string& keyword, const std::string& line)
+{
+  return keyword + "_BEGIN\n0 0.5\n" + line + "\n2 0.125\n" + keyword + "_END\n";
+}
+
+/// Expects the section with the given line to be refused with a message that contains the given
+/// text and names the line of the file.
+void
+ExpectEntryRefused(const std::string& keyword, const std::string& line, const std::string& message)
+{
+  const auto fname = MakeTempThreeGroupXSFile(OneDimensionalSection(keyword, line));
+  try
+  {
+    ReadAndRemove(fname);
+    ADD_FAILURE() << keyword << " line \"" << line << "\" was accepted";
+  }
+  catch (const std::logic_error& err)
+  {
+    const std::string what = err.what();
+    EXPECT_NE(what.find(message), std::string::npos) << what;
+    // Twelve lines precede the section; the line comes after its BEGIN and the group 0 entry.
+    EXPECT_NE(what.find("Line number 15\n"), std::string::npos) << what;
+  }
+  EXPECT_FALSE(std::filesystem::exists(fname));
+}
+
 } // namespace
 
 TEST(XSFileTest, ReadMinimalFile)
@@ -628,25 +656,6 @@ TEST(XSFileTest, EnergyDepositionRefusals)
   ExpectRefused("ENERGY_DEPOSITION_BEGIN\n0 0.1\n1\n2 0.3\nENERGY_DEPOSITION_END\n");
   ExpectRefused("ENERGY_DEPOSITION_BEGIN\n0 0.1\n1 0.2\n2 0.3\n");
 
-  // An index that is not a whole unsigned integer.
-  for (const std::string bad : {"1.5", "-1"})
-  {
-    const auto fname = MakeTempThreeGroupXSFile("ENERGY_DEPOSITION_BEGIN\n0 0.1\n" + bad +
-                                                " 0.2\n2 0.3\nENERGY_DEPOSITION_END\n");
-    try
-    {
-      ReadAndRemove(fname);
-      ADD_FAILURE() << "index " << bad << " was accepted";
-    }
-    catch (const std::logic_error& err)
-    {
-      EXPECT_NE(std::string(err.what()).find("Unknown entry token \"" + bad + "\""),
-                std::string::npos)
-        << err.what();
-    }
-    EXPECT_FALSE(std::filesystem::exists(fname));
-  }
-
   // The section before NUM_GROUPS, with entries and without.
   ExpectRefused("", block);
   ExpectRefused("", "ENERGY_DEPOSITION_BEGIN\nENERGY_DEPOSITION_END\n");
@@ -662,6 +671,36 @@ TEST(XSFileTest, EnergyDepositionRefusals)
       EXPECT_NE(std::string(err.what()).find("NUM_GROUPS must be specified"), std::string::npos)
         << err.what();
     }
+  }
+}
+
+TEST(XSFileTest, OneDimensionalEntryMessages)
+{
+  // Every one-dimensional section reads "<index> <value>" lines the same way, and each refusal
+  // states its own cause.
+  for (const std::string keyword : {"ENERGY_DEPOSITION", "INV_VELOCITY"})
+  {
+    SCOPED_TRACE(keyword);
+    const auto index_message = [&keyword](const std::string& index, const std::string& cause)
+    { return "Index \"" + index + "\" in " + keyword + " " + cause; };
+
+    // The index is written with digits only.
+    for (const std::string bad : {"-1", "+1"})
+      ExpectEntryRefused(
+        keyword, bad + " 0.25", index_message(bad, "does not start with a digit."));
+    for (const std::string bad : {"1.5", "1.0", "1e0", "0x1"})
+      ExpectEntryRefused(keyword, bad + " 0.25", index_message(bad, "is not an integer."));
+    const std::string huge = "99999999999999999999999";
+    ExpectEntryRefused(keyword, huge + " 0.25", index_message(huge, "is out of range."));
+
+    // The value follows the index on the same line and is a number.
+    for (const std::string line : {"1", "1   ", "1 # no value"})
+      ExpectEntryRefused(keyword, line, "Missing value after index 1 in " + keyword + ".");
+    for (const std::string bad : {"abc", "-"})
+      ExpectEntryRefused(keyword,
+                         "1 " + bad,
+                         "Failed parsing indexed 1D data line in " + keyword +
+                           ": the value after index 1 is not a number.");
   }
 }
 

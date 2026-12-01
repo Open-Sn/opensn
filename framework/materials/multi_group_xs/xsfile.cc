@@ -9,6 +9,8 @@
 
 #include <cctype>
 #include <cmath>
+#include <sstream>
+#include <stdexcept>
 #include <unordered_set>
 
 namespace opensn
@@ -655,29 +657,40 @@ XSFile::Read1DData(const std::string& keyword,
 
       if (first_token.front() != '#')
       {
-        // Parse strict "<idx> <value>" format.
+        // Parse strict "<idx> <value>" format. The index must be the whole token, written with
+        // digits only: no sign, no fraction, no exponent.
+        OpenSnLogicalErrorIf(not std::isdigit(static_cast<unsigned char>(first_token.front())),
+                             "Index \"" + first_token + "\" in " + keyword +
+                               " does not start with a digit.");
         std::size_t i = 0;
-        double value = 0.0;
+        std::size_t pos = 0;
+        bool index_in_range = true;
         try
         {
-          // The index must be the whole token: no sign, no fraction.
-          OpenSnLogicalErrorIf(not std::isdigit(static_cast<unsigned char>(first_token.front())),
-                               "Index does not start with a digit.");
-          std::size_t pos = 0;
           i = static_cast<std::size_t>(std::stoul(first_token, &pos));
-          OpenSnLogicalErrorIf(pos != first_token.size(), "Index is not an integer.");
-          OpenSnLogicalErrorIf(not(static_cast<bool>(line_stream >> value)),
-                               "Failed parsing indexed 1D data line.");
         }
-        catch (...)
+        catch (const std::invalid_argument&)
         {
-          std::string msg("Unknown entry token \"");
-          msg.append(first_token)
-            .append("\" encountered while parsing ")
-            .append(keyword)
-            .append(".");
-          OpenSnLogicalError(msg);
+          pos = 0;
         }
+        catch (const std::out_of_range&)
+        {
+          index_in_range = false;
+        }
+        OpenSnLogicalErrorIf(not index_in_range,
+                             "Index \"" + first_token + "\" in " + keyword + " is out of range.");
+        OpenSnLogicalErrorIf(pos != first_token.size(),
+                             "Index \"" + first_token + "\" in " + keyword + " is not an integer.");
+
+        // The value must follow the index on the same line.
+        line_stream >> std::ws;
+        const auto next = line_stream.peek();
+        OpenSnLogicalErrorIf(next == std::istringstream::traits_type::eof() or next == '#',
+                             "Missing value after index " + first_token + " in " + keyword + ".");
+        double value = 0.0;
+        OpenSnLogicalErrorIf(not(static_cast<bool>(line_stream >> value)),
+                             "Failed parsing indexed 1D data line in " + keyword +
+                               ": the value after index " + first_token + " is not a number.");
 
         OpenSnLogicalErrorIf(i >= n_entries,
                              "1D data index out of range. Found index " + std::to_string(i) +
