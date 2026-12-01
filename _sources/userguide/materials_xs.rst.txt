@@ -160,6 +160,7 @@ cross section data:
 * ``nu_prompt_sigma_f``
 * ``nu_delayed_sigma_f``
 * ``inv_velocity``
+* ``energy_deposition``
 * ``has_custom_xs(name)``
 * ``get_custom_xs(name)``
 * ``custom_xs_names()``
@@ -237,6 +238,8 @@ For most transport materials, the most important top-level sections are:
 * ``TRANSFER_MOMENTS_BEGIN`` ... ``TRANSFER_MOMENTS_END`` (optional)
 * ``INV_VELOCITY_BEGIN`` ... ``INV_VELOCITY_END`` or
   ``VELOCITY_BEGIN`` ... ``VELOCITY_END`` (optional)
+* ``ENERGY_DEPOSITION_BEGIN`` ... ``ENERGY_DEPOSITION_END`` (optional; see
+  :ref:`energy-deposition-native`)
 
 Important details:
 
@@ -247,6 +250,16 @@ Important details:
   section and the zeroth transfer matrix when possible.
 * The transfer matrix entries use
   ``M_GFROM_GTO_VAL moment g_from g_to value``.
+* The sections with one value per group or per precursor family (``SIGMA_T``,
+  ``SIGMA_A``, ``SIGMA_F``, ``NU_SIGMA_F``, ``NU``, ``NU_PROMPT``,
+  ``NU_DELAYED``, ``BETA``, ``CHI``, ``CHI_PROMPT``, ``INV_VELOCITY``,
+  ``VELOCITY``, ``PRECURSOR_DECAY_CONSTANTS``, ``PRECURSOR_FRACTIONAL_YIELDS``
+  and ``ENERGY_DEPOSITION``) take one ``index value`` entry per line. The
+  zero-based index must be written with digits only: an index with a sign, a
+  decimal point or an exponent, such as ``+1``, ``1.0`` or ``1e0``, is an
+  error, so files written by other tools must use integer indices.
+* Only whitespace or a ``#`` comment may follow the value of such an entry.
+  Lines such as ``0 0.01abc``, ``0 0.01 0.02`` or ``1 2,5e-3`` are errors.
 
 .. note::
 
@@ -301,6 +314,87 @@ spectrum, the entry for ``(g_to, g_from)`` is :math:`\chi^{g_\text{to}}
    GPRIME_G_VAL 1 0 0.125
    GPRIME_G_VAL 1 1 0.150
    PRODUCTION_MATRIX_END
+
+.. _energy-deposition-native:
+
+Energy Deposition in OpenSn Files
+---------------------------------
+
+A native file may carry an energy deposition coefficient
+:math:`\mathrm{ED}_g` for each group :math:`g`: the energy deposited per unit
+group scalar flux. Without CSDA, the ``energy_deposition`` field function
+(below) is :math:`\sum_g \mathrm{ED}_g\,\phi_g`, where :math:`\phi_g` is the
+group-integrated scalar flux of the solution. The flux takes its units from
+the problem's source; in a k-eigenvalue solve its scale is set by the solver's
+normalization. :math:`\mathrm{ED}_g` is therefore an energy per unit length.
+For example, coefficients in :math:`\mathrm{MeV/cm}` and a scalar flux in
+:math:`\mathrm{cm^{-2}\,s^{-1}}` give an energy deposition rate density in
+:math:`\mathrm{MeV\,cm^{-3}\,s^{-1}}`. OpenSn does not convert units, so any
+consistent system works if every material uses the same one. The optional
+section lists one ``group value`` entry per group, as ``SIGMA_T`` does:
+
+.. code-block:: none
+
+   NUM_GROUPS 2
+   NUM_MOMENTS 1
+
+   SIGMA_T_BEGIN
+   0 1.0
+   1 0.1
+   SIGMA_T_END
+
+   SIGMA_A_BEGIN
+   0 0.5
+   1 0.08
+   SIGMA_A_END
+
+   TRANSFER_MOMENTS_BEGIN
+   M_GFROM_GTO_VAL 0 0 0 0.5
+   M_GFROM_GTO_VAL 0 0 1 0.3
+   M_GFROM_GTO_VAL 0 1 1 0.02
+   TRANSFER_MOMENTS_END
+
+   ENERGY_DEPOSITION_BEGIN
+   0 0.01
+   1 0.002
+   ENERGY_DEPOSITION_END
+
+The rules are:
+
+* ``NUM_GROUPS`` must come before the section, which may appear at most once.
+* Every value must be finite. The sign is not restricted.
+* Groups that are not listed read as zero. More entries than groups is an
+  error.
+* :py:attr:`pyopensn.xs.MultiGroupXS.energy_deposition` holds the values read,
+  one per group. A file without the section is read as before, and the
+  property is empty.
+
+The values are stored in the same data that
+:py:meth:`pyopensn.xs.MultiGroupXS.LoadFromCEPXS` fills, so the rest follows
+from existing behavior:
+
+* ``problem.CreateFieldFunction("edep", "energy_deposition")`` gives
+  :math:`\sum_g \mathrm{ED}_g\,\phi_g` in each cell when CSDA is not
+  enabled. With ``csda_enabled=True``, ``energy_deposition`` is an alias of
+  ``csda_energy_deposition`` (see :doc:`csda`). The imported values are read by
+  the field function ``cepxs_energy_deposition``, which weights them by the
+  scalar flux and adds the CSDA stopping-power and terminal cutoff
+  contributions. The volume
+  postprocessor's cross-section multiplier reads the imported vector by name
+  and gives the per-group integrals over a logical volume, whose sum is the
+  integral (see :doc:`post_processors`).
+* ``Combine`` adds the values with the density weights, as for the other
+  one-dimensional cross sections: for densities 0.3 and 0.7 the combined entry
+  of each group is :math:`0.3\,\mathrm{ED}_a + 0.7\,\mathrm{ED}_b`. A
+  material that lacks the section counts as zero; the result has the section if
+  any input does.
+* ``Scale(f)`` multiplies the values by ``f``, from the original baseline like
+  the other data.
+
+The section changes no transport or eigenvalue result. The data are read by
+the ``energy_deposition`` field function (without CSDA), by the
+``cepxs_energy_deposition`` field function, and by the volume postprocessor's
+cross-section multiplier.
 
 Delayed-Neutron Data and Solver Behavior
 ----------------------------------------

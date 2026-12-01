@@ -66,7 +66,8 @@
 <li class="toctree-l3"><a class="reference internal" href="#loading-opensn-cross-section-files">5.5. Loading OpenSn Cross-Section Files</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="#minimal-opensn-format">5.5.1. Minimal OpenSn Format</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#fission-data-in-opensn-files">5.5.2. Fission Data in OpenSn Files</a></li>
-<li class="toctree-l4"><a class="reference internal" href="#delayed-neutron-data-and-solver-behavior">5.5.3. Delayed-Neutron Data and Solver Behavior</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#energy-deposition-in-opensn-files">5.5.3. Energy Deposition in OpenSn Files</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#delayed-neutron-data-and-solver-behavior">5.5.4. Delayed-Neutron Data and Solver Behavior</a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#loading-openmc-mgxs-files">5.6. Loading OpenMC MGXS Files</a><ul>
@@ -295,6 +296,7 @@ cross section data:</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">nu_prompt_sigma_f</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">nu_delayed_sigma_f</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">inv_velocity</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">energy_deposition</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">has_custom_xs(name)</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">get_custom_xs(name)</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">custom_xs_names()</span></code></p></li>
@@ -363,6 +365,8 @@ TRANSFER_MOMENTS_END
 <li><p><code class="docutils literal notranslate"><span class="pre">TRANSFER_MOMENTS_BEGIN</span></code> … <code class="docutils literal notranslate"><span class="pre">TRANSFER_MOMENTS_END</span></code> (optional)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">INV_VELOCITY_BEGIN</span></code> … <code class="docutils literal notranslate"><span class="pre">INV_VELOCITY_END</span></code> or
 <code class="docutils literal notranslate"><span class="pre">VELOCITY_BEGIN</span></code> … <code class="docutils literal notranslate"><span class="pre">VELOCITY_END</span></code> (optional)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ENERGY_DEPOSITION_BEGIN</span></code> … <code class="docutils literal notranslate"><span class="pre">ENERGY_DEPOSITION_END</span></code> (optional; see
+<a class="reference internal" href="#energy-deposition-native"><span class="std std-ref">Energy Deposition in OpenSn Files</span></a>)</p></li>
 </ul>
 <p>Important details:</p>
 <ul class="simple">
@@ -373,6 +377,16 @@ only.</p></li>
 section and the zeroth transfer matrix when possible.</p></li>
 <li><p>The transfer matrix entries use
 <code class="docutils literal notranslate"><span class="pre">M_GFROM_GTO_VAL</span> <span class="pre">moment</span> <span class="pre">g_from</span> <span class="pre">g_to</span> <span class="pre">value</span></code>.</p></li>
+<li><p>The sections with one value per group or per precursor family (<code class="docutils literal notranslate"><span class="pre">SIGMA_T</span></code>,
+<code class="docutils literal notranslate"><span class="pre">SIGMA_A</span></code>, <code class="docutils literal notranslate"><span class="pre">SIGMA_F</span></code>, <code class="docutils literal notranslate"><span class="pre">NU_SIGMA_F</span></code>, <code class="docutils literal notranslate"><span class="pre">NU</span></code>, <code class="docutils literal notranslate"><span class="pre">NU_PROMPT</span></code>,
+<code class="docutils literal notranslate"><span class="pre">NU_DELAYED</span></code>, <code class="docutils literal notranslate"><span class="pre">BETA</span></code>, <code class="docutils literal notranslate"><span class="pre">CHI</span></code>, <code class="docutils literal notranslate"><span class="pre">CHI_PROMPT</span></code>, <code class="docutils literal notranslate"><span class="pre">INV_VELOCITY</span></code>,
+<code class="docutils literal notranslate"><span class="pre">VELOCITY</span></code>, <code class="docutils literal notranslate"><span class="pre">PRECURSOR_DECAY_CONSTANTS</span></code>, <code class="docutils literal notranslate"><span class="pre">PRECURSOR_FRACTIONAL_YIELDS</span></code>
+and <code class="docutils literal notranslate"><span class="pre">ENERGY_DEPOSITION</span></code>) take one <code class="docutils literal notranslate"><span class="pre">index</span> <span class="pre">value</span></code> entry per line. The
+zero-based index must be written with digits only: an index with a sign, a
+decimal point or an exponent, such as <code class="docutils literal notranslate"><span class="pre">+1</span></code>, <code class="docutils literal notranslate"><span class="pre">1.0</span></code> or <code class="docutils literal notranslate"><span class="pre">1e0</span></code>, is an
+error, so files written by other tools must use integer indices.</p></li>
+<li><p>Only whitespace or a <code class="docutils literal notranslate"><span class="pre">#</span></code> comment may follow the value of such an entry.
+Lines such as <code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">0.01abc</span></code>, <code class="docutils literal notranslate"><span class="pre">0</span> <span class="pre">0.01</span> <span class="pre">0.02</span></code> or <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">2,5e-3</span></code> are errors.</p></li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
@@ -424,8 +438,84 @@ PRODUCTION_MATRIX_END
 </pre></div>
 </div>
 </section>
+<section id="energy-deposition-in-opensn-files">
+<span id="energy-deposition-native"></span><h3><span class="section-number">5.5.3. </span>Energy Deposition in OpenSn Files<a class="headerlink" href="#energy-deposition-in-opensn-files" title="Link to this heading"></a></h3>
+<p>A native file may carry an energy deposition coefficient
+<span class="math notranslate nohighlight">\(\mathrm{ED}_g\)</span> for each group <span class="math notranslate nohighlight">\(g\)</span>: the energy deposited per unit
+group scalar flux. Without CSDA, the <code class="docutils literal notranslate"><span class="pre">energy_deposition</span></code> field function
+(below) is <span class="math notranslate nohighlight">\(\sum_g \mathrm{ED}_g\,\phi_g\)</span>, where <span class="math notranslate nohighlight">\(\phi_g\)</span> is the
+group-integrated scalar flux of the solution. The flux takes its units from
+the problem’s source; in a k-eigenvalue solve its scale is set by the solver’s
+normalization. <span class="math notranslate nohighlight">\(\mathrm{ED}_g\)</span> is therefore an energy per unit length.
+For example, coefficients in <span class="math notranslate nohighlight">\(\mathrm{MeV/cm}\)</span> and a scalar flux in
+<span class="math notranslate nohighlight">\(\mathrm{cm^{-2}\,s^{-1}}\)</span> give an energy deposition rate density in
+<span class="math notranslate nohighlight">\(\mathrm{MeV\,cm^{-3}\,s^{-1}}\)</span>. OpenSn does not convert units, so any
+consistent system works if every material uses the same one. The optional
+section lists one <code class="docutils literal notranslate"><span class="pre">group</span> <span class="pre">value</span></code> entry per group, as <code class="docutils literal notranslate"><span class="pre">SIGMA_T</span></code> does:</p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>NUM_GROUPS 2
+NUM_MOMENTS 1
+
+SIGMA_T_BEGIN
+0 1.0
+1 0.1
+SIGMA_T_END
+
+SIGMA_A_BEGIN
+0 0.5
+1 0.08
+SIGMA_A_END
+
+TRANSFER_MOMENTS_BEGIN
+M_GFROM_GTO_VAL 0 0 0 0.5
+M_GFROM_GTO_VAL 0 0 1 0.3
+M_GFROM_GTO_VAL 0 1 1 0.02
+TRANSFER_MOMENTS_END
+
+ENERGY_DEPOSITION_BEGIN
+0 0.01
+1 0.002
+ENERGY_DEPOSITION_END
+</pre></div>
+</div>
+<p>The rules are:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">NUM_GROUPS</span></code> must come before the section, which may appear at most once.</p></li>
+<li><p>Every value must be finite. The sign is not restricted.</p></li>
+<li><p>Groups that are not listed read as zero. More entries than groups is an
+error.</p></li>
+<li><p><a class="reference internal" href="../pyapi/generated/pyopensn.xs.MultiGroupXS.html#pyopensn.xs.MultiGroupXS.energy_deposition" title="pyopensn.xs.MultiGroupXS.energy_deposition"><code class="xref py py-attr docutils literal notranslate"><span class="pre">pyopensn.xs.MultiGroupXS.energy_deposition</span></code></a> holds the values read,
+one per group. A file without the section is read as before, and the
+property is empty.</p></li>
+</ul>
+<p>The values are stored in the same data that
+<a class="reference internal" href="../pyapi/generated/pyopensn.xs.MultiGroupXS.html#pyopensn.xs.MultiGroupXS.LoadFromCEPXS" title="pyopensn.xs.MultiGroupXS.LoadFromCEPXS"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.xs.MultiGroupXS.LoadFromCEPXS()</span></code></a> fills, so the rest follows
+from existing behavior:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">problem.CreateFieldFunction(&quot;edep&quot;,</span> <span class="pre">&quot;energy_deposition&quot;)</span></code> gives
+<span class="math notranslate nohighlight">\(\sum_g \mathrm{ED}_g\,\phi_g\)</span> in each cell when CSDA is not
+enabled. With <code class="docutils literal notranslate"><span class="pre">csda_enabled=True</span></code>, <code class="docutils literal notranslate"><span class="pre">energy_deposition</span></code> is an alias of
+<code class="docutils literal notranslate"><span class="pre">csda_energy_deposition</span></code> (see <a class="reference internal" href="csda.html"><span class="doc">CSDA Charged-Particle Transport</span></a>). The imported values are read by
+the field function <code class="docutils literal notranslate"><span class="pre">cepxs_energy_deposition</span></code>, which weights them by the
+scalar flux and adds the CSDA stopping-power and terminal cutoff
+contributions. The volume
+postprocessor’s cross-section multiplier reads the imported vector by name
+and gives the per-group integrals over a logical volume, whose sum is the
+integral (see <a class="reference internal" href="post_processors.html"><span class="doc">Post Processors</span></a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Combine</span></code> adds the values with the density weights, as for the other
+one-dimensional cross sections: for densities 0.3 and 0.7 the combined entry
+of each group is <span class="math notranslate nohighlight">\(0.3\,\mathrm{ED}_a + 0.7\,\mathrm{ED}_b\)</span>. A
+material that lacks the section counts as zero; the result has the section if
+any input does.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">Scale(f)</span></code> multiplies the values by <code class="docutils literal notranslate"><span class="pre">f</span></code>, from the original baseline like
+the other data.</p></li>
+</ul>
+<p>The section changes no transport or eigenvalue result. The data are read by
+the <code class="docutils literal notranslate"><span class="pre">energy_deposition</span></code> field function (without CSDA), by the
+<code class="docutils literal notranslate"><span class="pre">cepxs_energy_deposition</span></code> field function, and by the volume postprocessor’s
+cross-section multiplier.</p>
+</section>
 <section id="delayed-neutron-data-and-solver-behavior">
-<h3><span class="section-number">5.5.3. </span>Delayed-Neutron Data and Solver Behavior<a class="headerlink" href="#delayed-neutron-data-and-solver-behavior" title="Link to this heading"></a></h3>
+<h3><span class="section-number">5.5.4. </span>Delayed-Neutron Data and Solver Behavior<a class="headerlink" href="#delayed-neutron-data-and-solver-behavior" title="Link to this heading"></a></h3>
 <p>The problem option <code class="docutils literal notranslate"><span class="pre">use_precursors</span></code> (alias <code class="docutils literal notranslate"><span class="pre">delayed_neutrons</span></code>; give only
 one of the two names) selects the fission model of every solve on the problem:</p>
 <ul class="simple">
