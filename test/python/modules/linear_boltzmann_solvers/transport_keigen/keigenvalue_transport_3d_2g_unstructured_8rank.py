@@ -6,7 +6,6 @@
 
 Environment overrides:
   OPENSN_UNSTRUCT_BASE      2D OBJ base mesh name, default triangle_mesh2x2_cuts.obj
-  OPENSN_UNSTRUCT_SCALE     x-y mesh scale, default 7.0
   OPENSN_UNSTRUCT_LAYERS    extrusion sub-layers, default 12
   OPENSN_UNSTRUCT_POLAR     polar angles, default 6
   OPENSN_UNSTRUCT_AZIMUTH   azimuthal angles, default 12
@@ -56,7 +55,6 @@ if __name__ == "__main__":
         sys.exit(f"Incorrect number of processors. Expected {num_procs} but got {size}.")
 
     base_mesh = os.environ.get("OPENSN_UNSTRUCT_BASE", "triangle_mesh2x2_cuts.obj")
-    xy_scale = float(os.environ.get("OPENSN_UNSTRUCT_SCALE", "7.0"))
     n_layers = int(os.environ.get("OPENSN_UNSTRUCT_LAYERS", "12"))
     n_polar = int(os.environ.get("OPENSN_UNSTRUCT_POLAR", "6"))
     n_azimuthal = int(os.environ.get("OPENSN_UNSTRUCT_AZIMUTH", "12"))
@@ -79,7 +77,6 @@ if __name__ == "__main__":
         inputs=[
             FromFileMeshGenerator(
                 filename=f"../../../../assets/mesh/{base_mesh}",
-                scale=xy_scale,
             )
         ],
         layers=[
@@ -209,7 +206,6 @@ if __name__ == "__main__":
 
     uses_default_benchmark = (
         base_mesh == "triangle_mesh2x2_cuts.obj"
-        and abs(xy_scale - 7.0) < 1.0e-12
         and n_layers == 12
         and n_polar == 6
         and n_azimuthal == 12

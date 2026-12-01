@@ -547,6 +547,25 @@ UnpartitionedMesh::ComputeCentroids()
 }
 
 void
+UnpartitionedMesh::Scale(const double factor)
+{
+  OpenSnInvalidArgumentIf(not std::isfinite(factor) or factor <= 0.0,
+                          "Mesh scale factor must be positive and finite.");
+  for (auto& vertex : vertices_)
+    vertex *= factor;
+  for (auto& cell : raw_cells_)
+    cell->centroid *= factor;
+  for (auto& cell : raw_boundary_cells_)
+    cell->centroid *= factor;
+  bound_box_.xmin *= factor;
+  bound_box_.xmax *= factor;
+  bound_box_.ymin *= factor;
+  bound_box_.ymax *= factor;
+  bound_box_.zmin *= factor;
+  bound_box_.zmax *= factor;
+}
+
+void
 UnpartitionedMesh::CheckQuality()
 {
   log.Log0Verbose1() << "Checking cell-center-to-face orientations";

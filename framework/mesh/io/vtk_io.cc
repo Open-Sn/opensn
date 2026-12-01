@@ -277,7 +277,6 @@ CreateCellFromVTKVertex(vtkCell* vtk_cell)
 void
 CopyUGridCellsAndPoints(std::shared_ptr<UnpartitionedMesh> mesh,
                         vtkUnstructuredGrid& ugrid,
-                        const double scale,
                         int dimension_to_copy,
                         const std::string& block_id_array_name)
 {
@@ -375,11 +374,7 @@ CopyUGridCellsAndPoints(std::shared_ptr<UnpartitionedMesh> mesh,
       auto* point = ugrid.GetPoint(p);
       const vtkIdType point_gid = pnts_gids->GetValue(p) + pid_offset;
 
-      auto vertex = std::make_shared<Vector3>(point[0], point[1], point[2]);
-
-      *vertex *= scale;
-
-      vertices.at(point_gid) = vertex;
+      vertices.at(point_gid) = std::make_shared<Vector3>(point[0], point[1], point[2]);
     } // for point p
 
     // Check all cells assigned
@@ -427,11 +422,6 @@ CopyUGridCellsAndPoints(std::shared_ptr<UnpartitionedMesh> mesh,
     for (vtkIdType p = 0; p < total_point_count; ++p)
     {
       auto* point = ugrid.GetPoint(p);
-
-      Vector3 vertex(point[0], point[1], point[2]);
-
-      vertex *= scale;
-
       mesh->GetVertices().emplace_back(point[0], point[1], point[2]);
     }
   } // if no global-ids
@@ -641,7 +631,7 @@ MeshIO::FromExodusII(const UnpartitionedMesh::Options& options)
 
   // Copy Data
   // Block-IDs will get set from block-id arrays
-  CopyUGridCellsAndPoints(mesh, *ugrid, options.scale, max_dimension, options.block_id_fieldname);
+  CopyUGridCellsAndPoints(mesh, *ugrid, max_dimension, options.block_id_fieldname);
 
   // Always do this
   mesh->SetDimension(max_dimension);
@@ -693,7 +683,7 @@ MeshIO::FromVTU(const UnpartitionedMesh::Options& options)
   auto ugrid = ConsolidateGridBlocks(domain_grid_blocks, options.block_id_fieldname);
 
   // Copy Data
-  CopyUGridCellsAndPoints(mesh, *ugrid, options.scale, max_dimension, options.block_id_fieldname);
+  CopyUGridCellsAndPoints(mesh, *ugrid, max_dimension, options.block_id_fieldname);
 
   // Set block ids
   const auto block_ids =
@@ -747,7 +737,7 @@ MeshIO::FromPVTU(const UnpartitionedMesh::Options& options)
   auto ugrid = ConsolidateGridBlocks(domain_grid_blocks);
 
   // Copy Data
-  CopyUGridCellsAndPoints(mesh, *ugrid, options.scale, max_dimension, options.block_id_fieldname);
+  CopyUGridCellsAndPoints(mesh, *ugrid, max_dimension, options.block_id_fieldname);
 
   // Set block ids
   const auto block_ids =
@@ -824,7 +814,7 @@ MeshIO::FromEnsightGold(const UnpartitionedMesh::Options& options)
 
   // Copy Data
   // Block-IDs will get set form block-id arrays
-  CopyUGridCellsAndPoints(mesh, *ugrid, options.scale, max_dimension, options.block_id_fieldname);
+  CopyUGridCellsAndPoints(mesh, *ugrid, max_dimension, options.block_id_fieldname);
 
   // Always do this
   mesh->SetDimension(max_dimension);

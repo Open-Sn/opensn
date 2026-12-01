@@ -8,6 +8,8 @@
 #include "framework/logging/log.h"
 #include "framework/mesh/io/mesh_io.h"
 #include "framework/utils/utils.h"
+#include "framework/utils/error.h"
+#include <cmath>
 #include <filesystem>
 
 namespace opensn
@@ -16,12 +18,15 @@ namespace opensn
 FromFileMeshGenerator::FromFileMeshGenerator(const InputParameters& params)
   : MeshGenerator(params),
     filename_(params.GetParamValue<std::string>("filename")),
+    scale_(params.GetParamValue<double>("scale")),
     block_id_fieldname_(params.GetParamValue<std::string>("block_id_fieldname")),
     boundary_id_fieldname_(params.GetParamValue<std::string>("boundary_id_fieldname")),
     coord_sys_(params.GetParamValue<std::string>("coord_sys") == "cartesian"     ? CARTESIAN
                : params.GetParamValue<std::string>("coord_sys") == "cylindrical" ? CYLINDRICAL
                                                                                  : SPHERICAL)
 {
+  OpenSnInvalidArgumentIf(not std::isfinite(scale_) or scale_ <= 0.0,
+                          "FromFileMeshGenerator: scale must be positive and finite.");
 }
 
 std::shared_ptr<UnpartitionedMesh>
@@ -33,7 +38,6 @@ FromFileMeshGenerator::GenerateUnpartitionedMesh(std::shared_ptr<UnpartitionedMe
 
   UnpartitionedMesh::Options options;
   options.file_name = filename_;
-  options.scale = scale_;
   options.block_id_fieldname = block_id_fieldname_;
   options.boundary_id_fieldname = boundary_id_fieldname_;
 
@@ -70,6 +74,7 @@ FromFileMeshGenerator::GenerateUnpartitionedMesh(std::shared_ptr<UnpartitionedMe
                                 "\". Supported types limited to "
                                 ".obj, .msh, .e, .vtu, .pvtu, .case.");
 
+  umesh->Scale(scale_);
   umesh->SetCoordinateSystem(coord_sys_);
   return umesh;
 }
@@ -80,6 +85,11 @@ FromFileMeshGenerator::GetInputParameters()
   InputParameters params = MeshGenerator::GetInputParameters();
 
   params.AddRequiredParameter<std::string>("filename", "Path to the file.");
+  params.AddOptionalParameter(
+    "scale",
+    1.0,
+    "Factor by which every coordinate of the mesh is multiplied after it is read, for example 0.1 "
+    "for a mesh in millimeters. Must be positive and finite.");
   params.AddOptionalParameter("block_id_fieldname",
                               "BlockID",
                               "The name of the field storing cell block/material ids. Only really "

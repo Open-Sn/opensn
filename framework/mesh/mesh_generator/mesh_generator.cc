@@ -17,8 +17,7 @@
 namespace opensn
 {
 MeshGenerator::MeshGenerator(const InputParameters& params)
-  : scale_(params.GetParamValue<double>("scale")),
-    replicated_(params.GetParamValue<bool>("replicated_mesh"))
+  : replicated_(params.GetParamValue<bool>("replicated_mesh"))
 {
   // Convert input handles
   const auto inputs = params.GetParamVectorValue<std::shared_ptr<MeshGenerator>>("inputs");
@@ -237,8 +236,6 @@ InputParameters
 MeshGenerator::GetInputParameters()
 {
   InputParameters params;
-
-  params.AddOptionalParameter("scale", 1.0, "Uniform scale to apply to the mesh after reading.");
 
   params.AddOptionalParameterArray("inputs",
                                    std::vector<std::shared_ptr<MeshGenerator>>{},

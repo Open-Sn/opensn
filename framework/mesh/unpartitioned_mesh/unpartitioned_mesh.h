@@ -44,7 +44,6 @@ public:
     std::string file_name;
     std::string block_id_fieldname = "BlockID";
     std::string boundary_id_fieldname;
-    double scale = 1.0;
   };
 
   struct BoundBox
@@ -114,6 +113,15 @@ public:
 
   /// Compute centroids for all cells.
   void ComputeCentroids();
+
+  /**
+   * Multiplies every coordinate of the mesh by a factor.
+   *
+   * Scales the vertices and everything stored from them: the centroids of the cells and of the
+   * boundary cells, and the bounding box. Throws std::invalid_argument unless the factor is
+   * positive and finite.
+   */
+  void Scale(double factor);
 
   /**
    * Checks the quality of the cells.

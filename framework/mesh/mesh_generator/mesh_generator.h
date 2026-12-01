@@ -72,7 +72,6 @@ protected:
                          const std::vector<std::set<uint64_t>>& vertex_subscriptions,
                          const std::vector<int>& cell_partition_ids) const;
 
-  const double scale_;
   const bool replicated_;
   std::vector<std::shared_ptr<MeshGenerator>> inputs_;
   std::shared_ptr<GraphPartitioner> partitioner_ = nullptr;

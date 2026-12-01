@@ -186,6 +186,9 @@ determine the file type.
 Important constructor parameters:
 
 * ``filename``: required input path
+* ``scale``: optional factor by which every coordinate is multiplied after the
+  file is read, for example ``0.1`` for a mesh in millimeters, since OpenSn
+  works in centimeters
 * ``inputs``: optional list of preceding mesh generators
 * ``partitioner``: optional graph partitioner
 * ``replicated_mesh``: optional replicated/distributed choice
