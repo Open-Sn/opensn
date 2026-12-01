@@ -15,13 +15,14 @@ eigenvalue tolerance is 1e-13, so the relative agreement is limited to about 1e-
 import os
 import sys
 
-if "opensn_console" not in globals():
-    from mpi4py import MPI
+from mpi4py import MPI
 
-    rank = MPI.COMM_WORLD.rank
-    size = MPI.COMM_WORLD.size
-    barrier = MPI.COMM_WORLD.Barrier
-    global_sum = MPI.COMM_WORLD.allreduce
+rank = MPI.COMM_WORLD.rank
+size = MPI.COMM_WORLD.size
+barrier = MPI.COMM_WORLD.Barrier
+global_sum = MPI.COMM_WORLD.allreduce
+
+if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLCProductQuadrature2DXY
     from pyopensn.logvol import RPPLogicalVolume
@@ -33,9 +34,6 @@ if "opensn_console" not in globals():
         PowerIterationKEigenSolver,
     )
     from pyopensn.xs import MultiGroupXS
-else:
-    barrier = MPIBarrier
-    global_sum = MPIAllReduce
 
 
 def raises_on_all_ranks(action, error_type):

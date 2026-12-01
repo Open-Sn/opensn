@@ -18,16 +18,18 @@ import os
 import re
 import sys
 
+from mpi4py import MPI
+size = MPI.COMM_WORLD.size
+rank = MPI.COMM_WORLD.rank
+MPIBarrier = MPI.COMM_WORLD.Barrier
+
+
+def MPIAllReduce(value, operation):
+    assert operation == "max"
+    return MPI.COMM_WORLD.allreduce(value, op=MPI.MAX)
+
+
 if "opensn_console" not in globals():
-    from mpi4py import MPI
-    size = MPI.COMM_WORLD.size
-    rank = MPI.COMM_WORLD.rank
-    MPIBarrier = MPI.COMM_WORLD.Barrier
-
-    def MPIAllReduce(value, operation):
-        assert operation == "max"
-        return MPI.COMM_WORLD.allreduce(value, op=MPI.MAX)
-
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.xs import MultiGroupXS

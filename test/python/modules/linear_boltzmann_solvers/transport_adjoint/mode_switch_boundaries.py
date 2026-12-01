@@ -38,10 +38,11 @@ With use_gpus=True the sweeps run on the GPU, so the mode switches also rebuild 
 import os
 import sys
 
-if "opensn_console" not in globals():
-    from mpi4py import MPI
+from mpi4py import MPI
 
-    rank = MPI.COMM_WORLD.rank
+rank = MPI.COMM_WORLD.rank
+
+if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.fieldfunc import FieldFunctionInterpolationVolume

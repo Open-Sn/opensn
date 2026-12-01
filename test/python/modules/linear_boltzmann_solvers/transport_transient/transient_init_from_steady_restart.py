@@ -5,10 +5,11 @@ import os
 import sys
 import numpy as np
 
+from mpi4py import MPI
+size = MPI.COMM_WORLD.size
+rank = MPI.COMM_WORLD.rank
+
 if "opensn_console" not in globals():
-    from mpi4py import MPI
-    size = MPI.COMM_WORLD.size
-    rank = MPI.COMM_WORLD.rank
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.xs import MultiGroupXS
@@ -125,7 +126,7 @@ if __name__ == "__main__":
                     arr_continuous, arr_split, rtol=1.0e-10, atol=1.0e-12
                 )
 
-            global_ok = MPIAllReduce(float(local_ok))
+            global_ok = MPI.COMM_WORLD.allreduce(float(local_ok), op=MPI.SUM)
             if global_ok != size:
                 if rank == 0:
                     print(f"STEADY_RESTART_IC_WRITE_PSI {int(write_angular_flux)}")

@@ -14,16 +14,18 @@ import sys
 
 import numpy as np
 
+from mpi4py import MPI
+
+size = MPI.COMM_WORLD.size
+rank = MPI.COMM_WORLD.rank
+barrier = MPI.COMM_WORLD.Barrier
+
+
+def global_max(value):
+    return MPI.COMM_WORLD.allreduce(value, op=MPI.MAX)
+
+
 if "opensn_console" not in globals():
-    from mpi4py import MPI
-
-    size = MPI.COMM_WORLD.size
-    rank = MPI.COMM_WORLD.rank
-    barrier = MPI.COMM_WORLD.Barrier
-
-    def global_max(value):
-        return MPI.COMM_WORLD.allreduce(value, op=MPI.MAX)
-
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLCProductQuadrature2DXY
     from pyopensn.logvol import RPPLogicalVolume
@@ -31,11 +33,6 @@ if "opensn_console" not in globals():
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
     from pyopensn.xs import MultiGroupXS
-else:
-    barrier = MPIBarrier
-
-    def global_max(value):
-        return MPIAllReduce(value, "max")
 
 
 def make_grid(partitioner):

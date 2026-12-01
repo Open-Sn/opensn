@@ -21,12 +21,13 @@ Expected: PHI_MIN = PHI_MAX = 1.75.
 import os
 import sys
 
-if "opensn_console" not in globals():
-    from mpi4py import MPI
+from mpi4py import MPI
 
-    size = MPI.COMM_WORLD.size
-    rank = MPI.COMM_WORLD.rank
-    barrier = MPI.COMM_WORLD.Barrier
+size = MPI.COMM_WORLD.size
+rank = MPI.COMM_WORLD.rank
+barrier = MPI.COMM_WORLD.Barrier
+
+if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.logvol import RPPLogicalVolume
@@ -34,8 +35,6 @@ if "opensn_console" not in globals():
     from pyopensn.aquad import GLCProductQuadrature2DRZ
     from pyopensn.solver import DiscreteOrdinatesCurvilinearProblem, SteadyStateSourceSolver
     from pyopensn.fieldfunc import FieldFunctionInterpolationVolume
-else:
-    barrier = MPIBarrier
 
 
 def write_pure_scatterer_xs(path, sigma_t):

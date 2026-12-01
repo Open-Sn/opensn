@@ -23,11 +23,12 @@ The sweep_type option selects AAH (default) or CBC sweeps, and use_gpus=True run
 import os
 import sys
 
-if "opensn_console" not in globals():
-    from mpi4py import MPI
+from mpi4py import MPI
 
-    rank = MPI.COMM_WORLD.rank
-    barrier = MPI.COMM_WORLD.Barrier
+rank = MPI.COMM_WORLD.rank
+barrier = MPI.COMM_WORLD.Barrier
+
+if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLCProductQuadrature3DXYZ
     from pyopensn.logvol import RPPLogicalVolume
@@ -36,8 +37,6 @@ if "opensn_console" not in globals():
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
     from pyopensn.xs import MultiGroupXS
-else:
-    barrier = MPIBarrier
 
 SIGMA_T = (1.0, 1.5)
 # (moment, from group, to group, value)

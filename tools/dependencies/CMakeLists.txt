@@ -32,6 +32,7 @@ option(ENABLE_PETSC   "Install PETSc"   ON)
 option(ENABLE_HDF5    "Install HDF5"    ON)
 option(ENABLE_VTK     "Install VTK"     ON)
 option(ENABLE_CALIPER "Install Caliper" ON)
+option(ENABLE_MPI4PY  "Install mpi4py built with the MPI that builds the dependencies" ON)
 if(ENABLE_VTK AND NOT ENABLE_HDF5)
   message(STATUS "ENABLE_VTK=ON requires HDF5; enabling HDF5")
   set(ENABLE_HDF5 ON CACHE BOOL "" FORCE)
@@ -260,6 +261,33 @@ if(ENABLE_CALIPER)
   endif()
 endif()
 
+# mpi4py
+# OpenSn inputs use mpi4py, which must use the MPI library that builds OpenSn. An mpi4py that is
+# already installed may have been built with another, so mpi4py is always built here, from source,
+# with the MPI C compiler that builds the dependencies, for the Python that CMake found.
+if(ENABLE_MPI4PY)
+  if(NOT MPI_C_COMPILER)
+    message(FATAL_ERROR "ENABLE_MPI4PY needs the MPI C compiler wrapper, and CMake did not find one. "
+                        "Set MPI_C_COMPILER, or set ENABLE_MPI4PY=OFF and build mpi4py as the "
+                        "installation guide describes.")
+  endif()
+  set(MPI4PY_DIR
+      "${CMAKE_INSTALL_PREFIX}/lib/python${Python3_VERSION_MAJOR}.${Python3_VERSION_MINOR}/site-packages")
+  message(STATUS "mpi4py will be built with ${MPI_C_COMPILER} for ${Python3_EXECUTABLE} in ${MPI4PY_DIR}")
+  set(MPI4PY_STAMP "${CMAKE_BINARY_DIR}/mpi4py.stamp")
+  add_custom_command(OUTPUT "${MPI4PY_STAMP}"
+    COMMAND ${CMAKE_COMMAND} -E env MPI4PY_BUILD_MPICC=${MPI_C_COMPILER}
+            ${Python3_EXECUTABLE} -m pip install --no-binary=mpi4py --no-cache-dir --no-deps --upgrade
+            --target ${MPI4PY_DIR} mpi4py==4.1.2
+    COMMAND ${CMAKE_COMMAND} -E touch "${MPI4PY_STAMP}"
+    COMMENT "Building mpi4py with ${MPI_C_COMPILER}"
+    VERBATIM
+  )
+  add_custom_target(mpi4py DEPENDS "${MPI4PY_STAMP}")
+  list(APPEND ALL_DEP_TARGETS mpi4py)
+  math(EXPR INSTALLED_DEP_COUNT "${INSTALLED_DEP_COUNT}+1")
+endif()
+
 if(ALL_DEP_TARGETS)
   add_custom_target(all_deps_done ALL DEPENDS ${ALL_DEP_TARGETS})
 else()
@@ -270,7 +298,11 @@ if(INSTALLED_DEP_COUNT EQUAL 0)
   message(STATUS "All dependencies satisfied; no package installations necessary.")
 endif()
 
+set(ENV_SCRIPT_ARGS -DCMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX})
+if(ENABLE_MPI4PY)
+  list(APPEND ENV_SCRIPT_ARGS -DMPI4PY_DIR=${MPI4PY_DIR})
+endif()
 add_custom_target(finalize ALL
   DEPENDS all_deps_done
-  COMMAND ${CMAKE_COMMAND} -DCMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX} -P "${CMAKE_SOURCE_DIR}/env_script.cmake"
+  COMMAND ${CMAKE_COMMAND} ${ENV_SCRIPT_ARGS} -P "${CMAKE_SOURCE_DIR}/env_script.cmake"
 )

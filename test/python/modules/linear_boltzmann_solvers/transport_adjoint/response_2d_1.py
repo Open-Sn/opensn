@@ -16,11 +16,12 @@ import os
 import sys
 import math
 
+from mpi4py import MPI
+size = MPI.COMM_WORLD.Get_size()
+rank = MPI.COMM_WORLD.Get_rank()
+barrier = MPI.COMM_WORLD.Barrier
+
 if "opensn_console" not in globals():
-    from mpi4py import MPI
-    size = MPI.COMM_WORLD.Get_size()
-    rank = MPI.COMM_WORLD.Get_rank()
-    barrier = MPI.COMM_WORLD.Barrier
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.xs import MultiGroupXS
@@ -30,8 +31,6 @@ if "opensn_console" not in globals():
     from pyopensn.response import ResponseEvaluator
     from pyopensn.fieldfunc import FieldFunctionInterpolationVolume
     from pyopensn.logvol import RPPLogicalVolume
-else:
-    barrier = MPIBarrier
 
 if __name__ == "__main__":
 

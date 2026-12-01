@@ -30,6 +30,10 @@ RUN cd /opensn/tools && \
     cd .. && \
     rm -rf build_deps
 
+# The dependency build installs an mpi4py built with the MPI that builds OpenSn. This is what
+# set_opensn_env.sh sets for Ubuntu 24.04's Python 3.12.
+ENV PYTHONPATH=/opensn/tools/tpls/lib/python3.12/site-packages
+
 RUN cd /opensn/doc && \
     pip install -r requirements.txt
 

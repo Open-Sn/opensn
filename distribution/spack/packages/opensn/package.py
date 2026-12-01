@@ -69,7 +69,8 @@ class Opensn(CMakePackage):
     depends_on("python@3.9:", when="+python")
     depends_on("py-pybind11", when="+python")
     depends_on("py-numpy", when="+python_module")
-    depends_on("py-mpi4py", when="+python_module")
+    # Inputs use mpi4py for their own MPI work in the console and the module.
+    depends_on("py-mpi4py", when="+python", type=("build", "run"))
 
     test_source_paths = [
         "test/run_tests",

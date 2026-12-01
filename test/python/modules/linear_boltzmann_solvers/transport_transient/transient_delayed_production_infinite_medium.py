@@ -34,18 +34,20 @@ import os
 import sys
 import numpy as np
 
+from mpi4py import MPI
+
+comm = MPI.COMM_WORLD
+rank = comm.rank
+size = comm.size
+
+_mpi_ops = {"sum": MPI.SUM, "max": MPI.MAX, "min": MPI.MIN}
+
+
+def MPIAllReduce(value, op="sum"):
+    return comm.allreduce(value, op=_mpi_ops[op])
+
+
 if "opensn_console" not in globals():
-    from mpi4py import MPI
-
-    comm = MPI.COMM_WORLD
-    rank = comm.rank
-    size = comm.size
-
-    _mpi_ops = {"sum": MPI.SUM, "max": MPI.MAX, "min": MPI.MIN}
-
-    def MPIAllReduce(value, op="sum"):
-        return comm.allreduce(value, op=_mpi_ops[op])
-
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.xs import MultiGroupXS

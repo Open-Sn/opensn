@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "python/lib/py_env.h"
+#include "python/lib/mpi4py_check.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
 #include "framework/gpu/device_binding.h"
@@ -9,6 +10,8 @@
 #include "framework/utils/timer.h"
 #include "mpi4py/mpi4py.h"
 #include "petscsys.h"
+#include <mpi.h>
+#include <stdexcept>
 
 namespace opensn
 {
@@ -24,6 +27,14 @@ PyEnv::PyEnv()
   ::import_mpi4py();
   py::object mpi_module = py::module::import("mpi4py.MPI");
   py::object comm_world = mpi_module.attr("COMM_WORLD");
+  // mpi4py initialized its MPI library. An mpi4py built with an MPI library of another ABI has
+  // other handles. One built with another library of the same ABI may initialize that library
+  // instead of OpenSn's.
+  int initialized = 0;
+  if (not opensnpy::MPI4PyUsesOpenSnMPI(mpi_module) or
+      ::MPI_Initialized(&initialized) != MPI_SUCCESS or not initialized)
+    throw std::runtime_error(opensnpy::MPI4PyMismatchMessage(
+      py::module::import("mpi4py").attr("__file__").cast<std::string>()));
   mpi_comm = mpi::Communicator(*(::PyMPIComm_Get(comm_world.ptr())));
   if (mpi_comm.rank() == 0)
   {

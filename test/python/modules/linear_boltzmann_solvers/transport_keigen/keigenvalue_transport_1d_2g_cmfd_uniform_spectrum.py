@@ -18,20 +18,23 @@ import sys
 
 import numpy as np
 
-if "opensn_console" not in globals():
-    from mpi4py import MPI
+from mpi4py import MPI
 
-    size = MPI.COMM_WORLD.size
-    rank = MPI.COMM_WORLD.rank
+size = MPI.COMM_WORLD.size
+rank = MPI.COMM_WORLD.rank
+
+
+def MPIAllReduce(value, operation):
+    return MPI.COMM_WORLD.allreduce(value, op={"max": MPI.MAX, "min": MPI.MIN}[operation])
+
+
+if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import CMFDAcceleration, DiscreteOrdinatesProblem
     from pyopensn.solver import PowerIterationKEigenSolver
     from pyopensn.xs import MultiGroupXS
-
-    def MPIAllReduce(value, operation):
-        return MPI.COMM_WORLD.allreduce(value, op={"max": MPI.MAX, "min": MPI.MIN}[operation])
 
 
 if __name__ == "__main__":

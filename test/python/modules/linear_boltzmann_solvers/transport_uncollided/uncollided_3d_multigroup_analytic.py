@@ -11,11 +11,12 @@ import importlib
 import os
 import sys
 
-if "opensn_console" not in globals():
-    from mpi4py import MPI
+from mpi4py import MPI
 
-    rank = MPI.COMM_WORLD.rank
-    size = MPI.COMM_WORLD.size
+rank = MPI.COMM_WORLD.rank
+size = MPI.COMM_WORLD.size
+
+if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.fieldfunc import FieldFunctionInterpolationPoint
     from pyopensn.logvol import RPPLogicalVolume
