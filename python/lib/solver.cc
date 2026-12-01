@@ -2781,14 +2781,29 @@ WrapPIteration(py::module& slv)
         changes. It needs a positive, finite fission production: a starting flux without one,
         such as a zero flux with ``reset_phi0=False``, raises an error when
         :meth:`Execute` starts. ``0`` disables it.
+    anderson_depth: int, default = 0
+        Number of previous power iterations that Anderson mixing combines. ``0`` disables
+        Anderson mixing. Each power iteration is treated as one evaluation of a fixed-point map,
+        and after 10 plain power iterations the next iterate is the Anderson (Walker-Ni type II)
+        combination of the recent iterates and their images instead of the latest image. The
+        mixed state is the scalar flux, the lagged angular fluxes of every groupset (reflecting
+        boundaries and broken sweep cycles), and k. Mixing accelerates slowly decaying error
+        modes that coarse SCDSA leaves on optically thick coarse cells, such as the axial tilt of
+        a tall core, and removes modes that the coarse correction overshoots. It needs
+        ``fission_source_tol > 0`` and applies only with
+        :class:`pyopensn.solver.CoarseSCDSAAcceleration`. An update whose correction was skipped
+        does not enter the mixing history, which starts anew after it. The mixer stores
+        ``2 * anderson_depth + 2`` copies of the state. Depths of 5 to 8 with 4 sweeps per update
+        are the tested settings.
     sweeps_per_update: int, default = 0
         Maximum number of within-group iterations of each groupset in each across-groupset (AGS)
         pass of a power iteration. A power iteration makes one AGS pass unless
         ``max_ags_iterations`` is set. The number of sweeps depends on the within-group method:
         an iteration is one sweep with ``classic_richardson``, and the PETSc methods make
         additional sweeps, for the right-hand side and to rebuild the angular flux. ``0``
-        selects 1, or the deprecated ``update_wgs_max_its`` of
-        :class:`pyopensn.solver.CMFDAcceleration` when that is given. With CMFD, use 2: it changes
+        selects 4 with Anderson mixing and otherwise 1, or the deprecated ``update_wgs_max_its``
+        of :class:`pyopensn.solver.CMFDAcceleration` when that is given. Anderson mixing needs the
+        smoother map of several sweeps. With CMFD, use 2: it changes
         the total sweeps little and can make the power iteration converge where one iteration
         oscillates. Applies only with :class:`pyopensn.solver.CMFDAcceleration` and
         :class:`pyopensn.solver.CoarseSCDSAAcceleration`. Other acceleration methods reject it.
@@ -3017,7 +3032,9 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     the error modes that a sweep barely damps, and next to vacuum the correction is then unstable.
     The splitting cannot make a coarse cell smaller than a transport cell, so transport cells many
     mean free paths thick, such as coarse meshes of black absorbers, still converge slowly or not
-    at all.
+    at all. Anderson mixing (``anderson_depth`` of
+    :class:`pyopensn.solver.PowerIterationKEigenSolver`) removes the slowly decaying modes of such
+    meshes, and modes that the correction overshoots.
 
     Safeguards: a correction that would make the coarse flux negative is shortened, which keeps
     the iteration on the fundamental mode, and one whose corrected flux has no positive fission

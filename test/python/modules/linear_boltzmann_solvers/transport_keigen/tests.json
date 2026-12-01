@@ -1139,6 +1139,102 @@
     "outfileprefix": "keigenvalue_transport_2d_coarse_scdsa_thick_checkerboard"
   },
   {
+    "file": "keigenvalue_transport_1d_2g_coarse_scdsa_anderson.py",
+    "comment": "Coarse SCDSA with and without Anderson mixing (depth 8, 4 sweeps per update) on a thick, highly scattering reflected slab must both reproduce an independent DG-S4 eigenpair (k within 1e-9, normalized cell means within 1e-6), and Anderson mixing must take about 2.25 times fewer updates. A history reset after every update with a nonvanishing correction gives 1.86",
+    "outfileprefix": "keigenvalue_transport_1d_2g_coarse_scdsa_anderson",
+    "num_procs": 1,
+    "args": [
+      "groupsets=1"
+    ],
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CSCDSA_ANDERSON_CONVERGED",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CSCDSA_ANDERSON_PLAIN_K_ERR",
+        "goldvalue": 0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CSCDSA_ANDERSON_K_ERR",
+        "goldvalue": 0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CSCDSA_ANDERSON_PLAIN_PHI_ERR",
+        "goldvalue": 0,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CSCDSA_ANDERSON_PHI_ERR",
+        "goldvalue": 0,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CSCDSA_ANDERSON_SPEEDUP",
+        "goldvalue": 2.25,
+        "abs_tol": 0.2
+      }
+    ]
+  },
+  {
+    "file": "keigenvalue_transport_1d_2g_coarse_scdsa_anderson.py",
+    "comment": "The coarse SCDSA Anderson slab with one groupset per group on two ranks",
+    "outfileprefix": "keigenvalue_transport_1d_2g_coarse_scdsa_anderson_2gs_mpi2",
+    "num_procs": 2,
+    "args": [
+      "groupsets=2"
+    ],
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CSCDSA_ANDERSON_CONVERGED",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CSCDSA_ANDERSON_PLAIN_K_ERR",
+        "goldvalue": 0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CSCDSA_ANDERSON_K_ERR",
+        "goldvalue": 0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CSCDSA_ANDERSON_PLAIN_PHI_ERR",
+        "goldvalue": 0,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CSCDSA_ANDERSON_PHI_ERR",
+        "goldvalue": 0,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CSCDSA_ANDERSON_SPEEDUP",
+        "goldvalue": 2.25,
+        "abs_tol": 0.2
+      }
+    ]
+  },
+  {
     "file": "keigenvalue_transport_2d_cmfd_overlay_nonconvex.py",
     "comment": "2D CMFD logical-volume overlay with a nonconvex coarse cell whose centroid lies on one of its coarse faces agrees with unaccelerated PI",
     "num_procs": 2,
@@ -2681,14 +2777,14 @@
   },
   {
     "file": "keigen_acceleration_requirements.py",
-    "comment": "k-eigenvalue acceleration requirements (coarse SCDSA classic Richardson inner solver and no WGDSA, SMM single groupset, P0, stored psi, and vacuum/reflecting boundaries, acceleration built for another problem, NLKE DSA single groupset, CMFD and coarse SCDSA rejected in 1D spherical, invalid reactor-lattice overlays, sweeps_per_update with SMM) raise ValueError on every rank at Initialize(); neighboring valid configurations, including CMFD and coarse SCDSA in RZ and a 2-by-2 reactor lattice, are accepted",
+    "comment": "k-eigenvalue acceleration requirements (coarse SCDSA classic Richardson inner solver and no WGDSA, SMM single groupset, P0, stored psi, and vacuum/reflecting boundaries, acceleration built for another problem, NLKE DSA single groupset, CMFD and coarse SCDSA rejected in 1D spherical, invalid reactor-lattice overlays, sweeps_per_update with SMM, anderson_depth with CMFD or without fission_source_tol) raise ValueError on every rank at Initialize(); neighboring valid configurations, including CMFD and coarse SCDSA in RZ, a 2-by-2 reactor lattice, and coarse SCDSA with anderson_depth, are accepted",
     "num_procs": 2,
     "checks": [
       {
         "type": "FloatCompare",
         "key": "KEIGEN_ACCELERATION_REQUIREMENTS_PASSED",
         "wordnum": 1,
-        "gold": 18,
+        "gold": 21,
         "abs_tol": 1e-12
       }
     ]

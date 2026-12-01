@@ -30,9 +30,13 @@ configuration that satisfies it:
 16. A Cartesian CMFD mesh with decreasing edges (rejected).
 17. A valid 2-by-2 reactor-lattice CMFD mesh (accepted and creates four coarse cells).
 18. sweeps_per_update with SMM acceleration (rejected: it applies only with CMFD and coarse SCDSA).
+19. anderson_depth with CMFD (rejected: it applies only with coarse SCDSA).
+20. anderson_depth with coarse SCDSA and fission_source_tol=0 (rejected: mixing needs the
+    fission-source test), and
+21. anderson_depth with coarse SCDSA and the default fission_source_tol (accepted).
 
 Checks:
-  KEIGEN_ACCELERATION_REQUIREMENTS_PASSED: number of cases (of 18) that behave as described.
+  KEIGEN_ACCELERATION_REQUIREMENTS_PASSED: number of cases (of 21) that behave as described.
 """
 
 import os
@@ -295,6 +299,35 @@ if __name__ == "__main__":
             "sweeps_per_update applies only with CMFD or coarse SCDSA acceleration",
         )
         == "rejected"
+    )
+
+    # Cases 19, 20 and 21
+    problem = xy_problem(xy_grid, fissile, 1, [groupset((0, 0), xy_quad(), **classic)])
+    passed += on_all_ranks(
+        outcome(
+            PowerIterationKEigenSolver(problem=problem,
+                                       acceleration=CMFDAcceleration(problem=problem),
+                                       anderson_depth=2),
+            "anderson_depth applies only with coarse SCDSA acceleration",
+        )
+        == "rejected"
+    )
+    passed += on_all_ranks(
+        outcome(
+            PowerIterationKEigenSolver(problem=problem,
+                                       acceleration=CoarseSCDSAAcceleration(problem=problem),
+                                       anderson_depth=2, fission_source_tol=0.0),
+            "anderson_depth > 0 requires fission_source_tol > 0",
+        )
+        == "rejected"
+    )
+    passed += on_all_ranks(
+        outcome(
+            PowerIterationKEigenSolver(problem=problem,
+                                       acceleration=CoarseSCDSAAcceleration(problem=problem),
+                                       anderson_depth=2)
+        )
+        == "accepted"
     )
 
     MPIAllReduce(0)

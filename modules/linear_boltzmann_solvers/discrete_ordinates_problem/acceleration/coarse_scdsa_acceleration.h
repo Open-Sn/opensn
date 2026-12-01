@@ -55,9 +55,13 @@ public:
    * fission source no longer change. Called by the power iteration only when its own tests pass.
    */
   bool AllowsPowerIterationConvergence() const final;
-  /// True when the last coarse correction was skipped. A correction that does not yet vanish was
-  /// still applied.
+  /**
+   * True when the last coarse correction was skipped. A correction that does not yet vanish was
+   * still applied.
+   */
+  bool LastCorrectionSkipped() const final { return not last_correction_applied_; }
   bool UsesSweepsPerUpdate() const final { return true; }
+  bool SupportsAndersonMixing() const final { return true; }
 
   /// Global number of coarse cells. Zero before Initialize().
   std::size_t GetNumCoarseCells() const { return coarse_mesh_.NumGlobalCells(); }

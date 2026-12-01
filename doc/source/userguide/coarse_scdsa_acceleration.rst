@@ -81,7 +81,7 @@ assembly or a reflector region given as one coarse cell is split.
 
 A coarse cell cannot be smaller than a transport cell. Transport cells many mean free paths thick,
 such as black absorbers meshed with few cells, therefore still converge slowly or not at all.
-Refine the transport mesh there.
+Refine the transport mesh there, or use `Anderson Mixing`_.
 
 Voids
 =====
@@ -130,6 +130,28 @@ and the accelerator runs the last one itself, one sweep per groupset in order, s
 scattering source of that sweep is known. The total number of sweeps per update is
 ``sweeps_per_update`` in both cases. More sweeps per update make each correction more effective,
 but they do not reduce the total number of sweeps by themselves.
+
+Anderson Mixing
+===============
+
+``anderson_depth`` of :py:class:`pyopensn.solver.PowerIterationKEigenSolver` combines the last
+``anderson_depth`` power iterations (Walker-Ni type II) after 10 plain iterations. The mixed
+state is the scalar flux, the lagged angular fluxes of every groupset and k. The lagged fluxes
+are the incoming fluxes of reflecting boundaries and of broken sweep cycles. Without them in the
+state, mixing gains only for the first few iterations. Mixing needs a smooth fixed-point map, so
+it uses 4 sweeps per update unless ``sweeps_per_update`` is set, and it needs
+``fission_source_tol > 0``. An update whose correction was skipped does not enter the mixing
+history, which starts anew after it. Mixing changes the path of the iteration, not its converged
+solution.
+
+Mixing removes error modes that the correction leaves decaying slowly or overshoots. On a 3D
+quarter assembly with 2 cm axial layers, 5 to 6 mean free paths thick, coarse SCDSA alone had not
+converged after 229 updates, and with a depth of 5 it converged in 17. On a small 2D problem with
+vacuum on every side and 4 directions, where the correction overshoots one error mode by more
+than a factor of two and the iteration diverges, a depth of 5 converged in 20 to 28 updates.
+
+The mixer stores ``2 * anderson_depth + 2`` copies of the state. On large 3D problems the lagged
+angular fluxes dominate this storage. Anderson mixing is available only with coarse SCDSA.
 
 Prolongation
 ============

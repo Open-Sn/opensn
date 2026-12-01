@@ -33,13 +33,14 @@ public:
    */
   double GetFissionSourceChange() const { return fission_source_change_; }
   /**
-   * Return sweeps_per_update when it is set, otherwise 1. CMFD uses this value as the limit on the
-   * within-group iterations of each groupset in each AGS pass, unless sweeps_per_update is not set
-   * and the deprecated CMFD option update_wgs_max_its is given.
+   * Return sweeps_per_update when it is set, otherwise 4 with Anderson mixing and 1 without.
+   * CMFD uses this value as the limit on the within-group iterations of each groupset in each AGS
+   * pass, unless sweeps_per_update is not set and the deprecated CMFD option update_wgs_max_its is
+   * given.
    */
   unsigned int GetSweepsPerUpdate() const
   {
-    return sweeps_per_update_ > 0 ? sweeps_per_update_ : 1;
+    return sweeps_per_update_ > 0 ? sweeps_per_update_ : (anderson_depth_ > 0 ? 4 : 1);
   }
   /// Return true if sweeps_per_update was left to the automatic choice.
   bool IsSweepsPerUpdateAutomatic() const { return sweeps_per_update_ == 0; }
@@ -68,6 +69,19 @@ protected:
   double fission_source_change_ = 0.0;
   /// Transport sweeps between acceleration corrections. Zero selects the automatic choice.
   const unsigned int sweeps_per_update_;
+  const unsigned int anderson_depth_;
+  /// Number of plain power iterations of each Execute() before Anderson mixing starts.
+  const unsigned int anderson_start_after_ = 10;
+  /// The Anderson state is the scalar flux, the lagged angular fluxes of every groupset, and k.
+  /// The lagged angular fluxes must be part of it: without them mixing gains only for the first
+  /// few iterations.
+  const bool anderson_all_moments_ = false;
+  const bool anderson_lagged_psi_ = true;
+  /// Moment-0 entries of the flux vector.
+  std::vector<std::size_t> anderson_phi_indices_;
+  double anderson_phi_scale_ = 1.0;
+  double anderson_k_reference_ = 1.0;
+  double anderson_k_weight_ = 1.0;
   double F_prev_;
   bool reset_phi0_;
   unsigned int num_power_iterations_ = 0;
@@ -86,6 +100,22 @@ private:
   [[nodiscard]] ScopedRestore PrepareProblem();
 
   bool WriteRestartData();
+
+  /// Sets the entries and scaling of the Anderson state from the current iterate. Collective.
+  void InitializeAndersonState();
+
+  /**
+   * Production-normalized Anderson state of the input iterate (phi_old, the lagged angular fluxes
+   * read by the next sweep, and k) or of its image after a power iteration (phi_new). Collective.
+   */
+  std::vector<double> GatherAndersonState(bool image);
+
+  /**
+   * Writes a mixed Anderson state into phi_old, phi_new, the lagged angular fluxes and k, keeping
+   * the fission-production amplitude of the image. Returns false and changes nothing if the state
+   * is not finite or has a nonpositive production or k. Collective.
+   */
+  bool CommitAndersonState(const std::vector<double>& state);
 
   bool ReadRestartData();
 

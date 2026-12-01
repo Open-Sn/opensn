@@ -256,7 +256,7 @@ CoarseSCDSAAcceleration::AllowsPowerIterationConvergence() const
       << " times the coarse flux, so the iterate is not a transport eigenpair. The iteration is "
          "unstable on this coarse mesh, which happens on coarse cells many mean free paths thick, "
          "most often next to vacuum boundaries. The power iteration continues. Use thinner coarse "
-         "cells or a prolongation_radius of 1.5 or more.";
+         "cells, a prolongation_radius of 1.5 or more, or anderson_depth on the power iteration.";
   }
   return false;
 }

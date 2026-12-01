@@ -16,9 +16,13 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/discrete_ordinates_keigen_acceleration.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/ags_linear_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/convergence.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/anderson_mixer.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/angle_aggregation.h"
 #include "caliper/cali.h"
+#include <algorithm>
 #include <cmath>
 #include <iomanip>
+#include <memory>
 
 namespace opensn
 {
@@ -79,13 +83,21 @@ PowerIterationKEigenSolver::GetInputParameters()
     "to the k_tol test. Zero disables it.");
   params.ConstrainParameterRange("fission_source_tol", AllowableRangeLowLimit::New(0.0));
   params.AddOptionalParameter(
+    "anderson_depth",
+    0,
+    "Number of previous power iterations that Anderson mixing combines. Zero disables Anderson "
+    "mixing. Mixing combines the scalar flux, the lagged angular fluxes, and k, and starts after "
+    "10 plain power iterations. It needs fission_source_tol > 0 and coarse SCDSA acceleration. "
+    "The mixer stores 2 anderson_depth + 2 copies of that state.");
+  params.ConstrainParameterRange("anderson_depth", AllowableRangeLowLimit::New(0));
+  params.AddOptionalParameter(
     "sweeps_per_update",
     0,
     "Maximum number of within-group iterations of each groupset in each AGS pass of a power "
     "iteration with CMFD or coarse SCDSA acceleration. An iteration is one sweep with classic "
     "Richardson iteration, and the PETSc methods make additional sweeps. Zero, the default, "
-    "selects 1, or the deprecated update_wgs_max_its of CMFD when that is given. Applies only "
-    "with CMFD and coarse SCDSA acceleration.");
+    "selects 4 with Anderson mixing and otherwise 1, or the deprecated update_wgs_max_its of CMFD "
+    "when that is given. Applies only with CMFD and coarse SCDSA acceleration.");
   params.ConstrainParameterRange("sweeps_per_update", AllowableRangeLowLimit::New(0));
   params.AddOptionalParameter("reset_phi0", true, "If true, reinitializes scalar fluxes to 1.0");
   return params;
@@ -106,6 +118,7 @@ PowerIterationKEigenSolver::PowerIterationKEigenSolver(const InputParameters& pa
     k_tolerance_(params.GetParamValue<double>("k_tol")),
     fission_source_tolerance_(params.GetParamValue<double>("fission_source_tol")),
     sweeps_per_update_(params.GetParamValue<unsigned int>("sweeps_per_update")),
+    anderson_depth_(params.GetParamValue<unsigned int>("anderson_depth")),
     F_prev_(1.0),
     reset_phi0_(params.GetParamValue<bool>("reset_phi0")),
     q_moments_local_(do_problem_->GetQMomentsLocal()),
@@ -119,6 +132,15 @@ void
 PowerIterationKEigenSolver::CheckRequirements(std::vector<std::string>& errors) const
 {
   CheckKEigenRequirements(errors);
+  // Anderson mixing changes the iterate between power iterations, so the change of k alone does
+  // not certify convergence of the mixed iteration.
+  if (anderson_depth_ > 0 and fission_source_tolerance_ <= 0.0)
+    errors.emplace_back(GetName() + ": anderson_depth > 0 requires fission_source_tol > 0.");
+  // Mixing is tested only as an outer iteration around coarse SCDSA, whose default of 4 sweeps per
+  // update gives the smooth map it needs.
+  if (anderson_depth_ > 0 and (not acceleration_ or not acceleration_->SupportsAndersonMixing()))
+    errors.emplace_back(GetName() +
+                        ": anderson_depth applies only with coarse SCDSA acceleration.");
   if (sweeps_per_update_ > 0 and (not acceleration_ or not acceleration_->UsesSweepsPerUpdate()))
     errors.emplace_back(GetName() +
                         ": sweeps_per_update applies only with CMFD or coarse SCDSA acceleration.");
@@ -230,6 +252,12 @@ PowerIterationKEigenSolver::ExecuteSolver()
   if (test_fission_source)
     fission_source_previous = ComputeNormalizedCellFissionSources(*do_problem_, phi_old_local_);
   fission_source_change_ = 0.0;
+  // Anderson mixing treats each power iteration as one evaluation of a fixed-point map G. Its
+  // history starts anew in each Execute().
+  std::unique_ptr<AndersonMixer> anderson;
+  if (anderson_depth_ > 0)
+    anderson = std::make_unique<AndersonMixer>(anderson_depth_);
+  bool anderson_initialized = false;
 
   // Start power iterations
   unsigned int nit = 0;
@@ -243,6 +271,18 @@ PowerIterationKEigenSolver::ExecuteSolver()
 
     OpenSnLogicalErrorIf(k_eff_ <= 0.0 or not std::isfinite(k_eff_),
                          GetName() + ": invalid k_eff encountered: " + std::to_string(k_eff_));
+
+    const bool anderson_active = anderson and nit >= anderson_start_after_;
+    std::vector<double> anderson_input;
+    if (anderson_active)
+    {
+      if (not anderson_initialized)
+      {
+        InitializeAndersonState();
+        anderson_initialized = true;
+      }
+      anderson_input = GatherAndersonState(false);
+    }
 
     // The iterate at the start of this power iteration, for the convergence-rate estimate
     phi_previous = phi_old_local_;
@@ -320,6 +360,41 @@ PowerIterationKEigenSolver::ExecuteSolver()
     converged = k_change_converged and previous_k_change_converged and fission_source_converged and
                 (not acceleration_ or acceleration_->AllowsPowerIterationConvergence());
     previous_k_change_converged = k_change_converged;
+
+    // Replace the image of this power iteration by the Anderson combination of the recent ones.
+    // The changes of the next iteration are then measured from the combined iterate, so that every
+    // convergence test measures the residual of the fixed-point map. An update whose correction
+    // the acceleration skipped is an evaluation of a different map, so it does not enter the
+    // history, and the history starts anew after it.
+    if (anderson_active and not converged and acceleration_->LastCorrectionSkipped())
+    {
+      anderson->Reset();
+      if (options.verbose_outer_iterations)
+        log.Log() << program_timer.GetTimeString()
+                  << " Anderson mixing history reset after a skipped correction";
+    }
+    else if (anderson_active and not converged)
+    {
+      const auto next = anderson->Mix(anderson_input, GatherAndersonState(true));
+      if (anderson->LastDepth() > 0)
+      {
+        if (CommitAndersonState(next))
+        {
+          k_eff_prev = k_eff_;
+          F_prev_ = ComputeFissionProduction(*do_problem_, phi_old_local_);
+          if (test_fission_source)
+            fission_source_previous =
+              ComputeNormalizedCellFissionSources(*do_problem_, phi_old_local_);
+        }
+        else
+          anderson->Reset();
+      }
+      if (options.verbose_outer_iterations)
+        log.Log() << program_timer.GetTimeString()
+                  << " Anderson mixing depth = " << anderson->LastDepth()
+                  << ", residual = " << anderson->LastResidualNorm()
+                  << ", gamma = " << anderson->LastGammaNorm();
+    }
 
     // Print iteration summary
     if (options.verbose_outer_iterations)
@@ -469,6 +544,133 @@ PowerIterationKEigenSolver::WriteRestartData()
       return H5CreateAttribute<double>(file_id, "keff", k_eff_) and
              H5CreateAttribute<double>(file_id, "Fprev", F_prev_);
     });
+}
+
+void
+PowerIterationKEigenSolver::InitializeAndersonState()
+{
+  anderson_phi_indices_.clear();
+  if (not anderson_all_moments_)
+  {
+    const auto& transport_views = do_problem_->GetCellTransportViews();
+    const auto num_groups = do_problem_->GetNumGroups();
+    for (const auto& cell : do_problem_->GetGrid()->GetLocalCells())
+    {
+      const auto& transport_view = transport_views[cell->local_id];
+      for (int i = 0; i < transport_view.GetNumNodes(); ++i)
+        for (unsigned int g = 0; g < num_groups; ++g)
+          anderson_phi_indices_.push_back(transport_view.MapDOF(i, 0, g));
+    }
+  }
+  // Scale the flux entries to unit root-mean-square, and weight k so that a relative change of k
+  // counts as much as the same relative change of every flux entry.
+  anderson_phi_scale_ = 1.0;
+  anderson_k_reference_ = k_eff_;
+  anderson_k_weight_ = 1.0;
+  auto state = GatherAndersonState(false);
+  if (mpi_comm.rank() == 0)
+    state.pop_back();
+  double local[2] = {0.0, static_cast<double>(state.size())};
+  for (const double value : state)
+    local[0] += value * value;
+  double global[2] = {0.0, 0.0};
+  mpi_comm.all_reduce(local, 2, global, mpi::op::sum<double>());
+  OpenSnLogicalErrorIf(not(global[0] > 0.0) or not std::isfinite(global[0]),
+                       GetName() + ": Anderson mixing requires a nonzero, finite flux.");
+  anderson_phi_scale_ = 1.0 / std::sqrt(global[0] / global[1]);
+  anderson_k_weight_ = std::sqrt(global[1]);
+}
+
+std::vector<double>
+PowerIterationKEigenSolver::GatherAndersonState(const bool image)
+{
+  const auto& phi = image ? phi_new_local_ : phi_old_local_;
+  const double production = ComputeFissionProduction(*do_problem_, phi);
+  OpenSnLogicalErrorIf(not std::isfinite(production) or production <= 0.0,
+                       GetName() +
+                         ": Anderson mixing requires a positive, finite fission production.");
+  const double scale = anderson_phi_scale_ / production;
+  std::vector<double> state;
+  if (anderson_all_moments_)
+  {
+    state.reserve(phi.size() + 1);
+    for (const double value : phi)
+      state.push_back(value * scale);
+  }
+  else
+  {
+    state.reserve(anderson_phi_indices_.size() + 1);
+    for (const auto index : anderson_phi_indices_)
+      state.push_back(phi[index] * scale);
+  }
+  if (anderson_lagged_psi_)
+    for (const auto& groupset : groupsets_)
+      if (groupset.angle_agg)
+      {
+        const auto psi = image ? groupset.angle_agg->GetNewDelayedAngularDOFsAsSTLVector()
+                               : groupset.angle_agg->GetOldDelayedAngularDOFsAsSTLVector();
+        for (const double value : psi)
+          state.push_back(value * scale);
+      }
+  if (mpi_comm.rank() == 0)
+    state.push_back(k_eff_ / anderson_k_reference_ * anderson_k_weight_);
+  return state;
+}
+
+bool
+PowerIterationKEigenSolver::CommitAndersonState(const std::vector<double>& state)
+{
+  double local_k = 0.0;
+  if (mpi_comm.rank() == 0)
+    local_k = state.back() / anderson_k_weight_ * anderson_k_reference_;
+  double k = 0.0;
+  mpi_comm.all_reduce(local_k, k, mpi::op::sum<double>());
+
+  const double unscale =
+    ComputeFissionProduction(*do_problem_, phi_new_local_) / anderson_phi_scale_;
+  auto phi = phi_new_local_;
+  std::vector<std::vector<double>> psis;
+  std::size_t position = 0;
+  if (anderson_all_moments_)
+    for (double& value : phi)
+      value = state[position++] * unscale;
+  else
+    for (const auto index : anderson_phi_indices_)
+      phi[index] = state[position++] * unscale;
+  if (anderson_lagged_psi_)
+    for (const auto& groupset : groupsets_)
+      if (groupset.angle_agg)
+      {
+        auto psi = groupset.angle_agg->GetNewDelayedAngularDOFsAsSTLVector();
+        for (double& value : psi)
+          value = state[position++] * unscale;
+        psis.push_back(std::move(psi));
+      }
+
+  int local_bad =
+    std::all_of(phi.begin(), phi.end(), [](double v) { return std::isfinite(v); }) ? 0 : 1;
+  for (const auto& psi : psis)
+    if (not std::all_of(psi.begin(), psi.end(), [](double v) { return std::isfinite(v); }))
+      local_bad = 1;
+  int bad = 0;
+  mpi_comm.all_reduce(local_bad, bad, mpi::op::max<int>());
+  const double production = ComputeFissionProduction(*do_problem_, phi);
+  if (bad or not std::isfinite(production) or production <= 0.0 or not std::isfinite(k) or k <= 0.0)
+    return false;
+
+  phi_old_local_ = phi;
+  phi_new_local_ = std::move(phi);
+  k_eff_ = k;
+  std::size_t p = 0;
+  if (anderson_lagged_psi_)
+    for (const auto& groupset : groupsets_)
+      if (groupset.angle_agg)
+      {
+        groupset.angle_agg->SetOldDelayedAngularDOFsFromSTLVector(psis[p]);
+        groupset.angle_agg->SetNewDelayedAngularDOFsFromSTLVector(psis[p]);
+        ++p;
+      }
+  return true;
 }
 
 } // namespace opensn
