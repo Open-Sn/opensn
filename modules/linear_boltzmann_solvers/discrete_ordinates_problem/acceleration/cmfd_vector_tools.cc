@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_vector_tools.h"
-#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_coarse_mesh.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/coarse_mesh.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
 #include "framework/mesh/mesh/mesh.h"
@@ -115,107 +115,10 @@ CMFDCountSignChangingRatios(const std::vector<double>& coarse_phi_old,
 }
 
 std::vector<double>
-CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem& do_problem,
-                       const unsigned int first_group,
-                       const unsigned int num_groups,
-                       const CMFDCoarseMesh& coarse_mesh,
-                       const std::vector<double>& phi)
-{
-  return CMFDRestrictScalarFlux(do_problem, first_group, num_groups, 1, coarse_mesh, phi);
-}
-
-std::vector<double>
-CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem& do_problem,
-                       const unsigned int first_group,
-                       const unsigned int num_groups,
-                       const unsigned int group_aggregation_size,
-                       const CMFDCoarseMesh& coarse_mesh,
-                       const std::vector<double>& phi)
-{
-  const auto& transport_views = do_problem.GetCellTransportViews();
-  const auto& unit_cell_matrices = do_problem.GetUnitCellMatrices();
-
-  OpenSnInvalidArgumentIf(phi.size() != do_problem.GetPhiNewLocal().size(),
-                          "Input scalar flux vector size does not match the transport problem.");
-
-  OpenSnInvalidArgumentIf(group_aggregation_size == 0,
-                          "Coarse group aggregation size must be greater than zero.");
-
-  const unsigned int num_coarse_groups = NumCoarseGroups(num_groups, group_aggregation_size);
-  std::vector<double> coarse_phi(coarse_mesh.NumLocalCells() * num_coarse_groups, 0.0);
-
-  std::map<int, std::vector<uint64_t>> pid_keys;
-  std::map<int, std::vector<double>> pid_values;
-
-  for (const auto& membership : coarse_mesh.LocalFineCellMemberships())
-  {
-    std::vector<double> group_integrals(num_coarse_groups, 0.0);
-    const auto& fine_cell = do_problem.GetGrid()->GetGlobalCell(membership.fine_cell_id);
-    OpenSnInvalidArgumentIf(fine_cell.partition_id != opensn::mpi_comm.rank(),
-                            "Coarse-mesh restriction fine-cell membership is not locally owned.");
-
-    const auto& transport_view = transport_views[fine_cell.local_id];
-    const auto& cell_matrices = unit_cell_matrices[fine_cell.local_id];
-
-    for (int i = 0; i < transport_view.GetNumNodes(); ++i)
-    {
-      const auto node_volume = cell_matrices.intV_shapeI(i);
-      const auto phi_map = transport_view.MapDOF(i, 0, first_group);
-      for (unsigned int cg = 0; cg < num_coarse_groups; ++cg)
-        for (unsigned int gsg = CoarseGroupBegin(cg, group_aggregation_size);
-             gsg < CoarseGroupEnd(cg, num_groups, group_aggregation_size);
-             ++gsg)
-          group_integrals[cg] += phi[phi_map + gsg] * node_volume;
-    }
-
-    auto& keys = pid_keys[membership.coarse_cell_partition_id];
-    auto& values = pid_values[membership.coarse_cell_partition_id];
-    keys.push_back(membership.coarse_cell_id);
-    values.push_back(fine_cell.volume);
-    values.insert(values.end(), group_integrals.begin(), group_integrals.end());
-  }
-
-  const auto received_keys = MapAllToAll(pid_keys);
-  const auto received_values = MapAllToAll(pid_values);
-
-  std::vector<double> volumes(coarse_mesh.NumLocalCells(), 0.0);
-  for (const auto& [pid, keys] : received_keys)
-  {
-    const auto values_it = received_values.find(pid);
-    OpenSnLogicalErrorIf(values_it == received_values.end(),
-                         "Missing restriction contribution values.");
-    const auto& values = values_it->second;
-    const auto record_size = static_cast<std::size_t>(num_coarse_groups) + 1;
-    OpenSnLogicalErrorIf(values.size() != keys.size() * record_size,
-                         "Invalid restriction contribution size.");
-
-    for (std::size_t i = 0; i < keys.size(); ++i)
-    {
-      const auto& coarse_cell = coarse_mesh.LocalCellFromGlobalID(keys[i]);
-      volumes[coarse_cell.local_id] += values[i * record_size];
-      const auto coarse_offset = coarse_cell.local_id * num_coarse_groups;
-      for (unsigned int cg = 0; cg < num_coarse_groups; ++cg)
-        coarse_phi[coarse_offset + cg] += values[i * record_size + 1 + cg];
-    }
-  }
-
-  for (const auto& coarse_cell : coarse_mesh.LocalCells())
-  {
-    const auto volume = volumes[coarse_cell.local_id];
-    OpenSnLogicalErrorIf(volume <= 0.0, "Coarse cell has non-positive volume.");
-    const auto coarse_offset = coarse_cell.local_id * num_coarse_groups;
-    for (unsigned int cg = 0; cg < num_coarse_groups; ++cg)
-      coarse_phi[coarse_offset + cg] /= volume;
-  }
-
-  return coarse_phi;
-}
-
-std::vector<double>
 CMFDComputeFineCellRatios(const DiscreteOrdinatesProblem& do_problem,
                           const unsigned int num_groups,
                           const unsigned int group_aggregation_size,
-                          const CMFDCoarseMesh& coarse_mesh,
+                          const CoarseMesh& coarse_mesh,
                           const std::vector<double>& coarse_phi_old,
                           const std::vector<double>& coarse_phi_new)
 {

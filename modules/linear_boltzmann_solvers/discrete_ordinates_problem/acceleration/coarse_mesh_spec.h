@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_coarse_mesh.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/coarse_mesh.h"
 #include <memory>
 #include <string>
 #include <vector>
@@ -16,7 +16,7 @@ class Mesh;
 class ParameterBlock;
 
 /// A coarse mesh selected by the `coarse_mesh` parameter of a coarse-mesh accelerator.
-struct CMFDCoarseMeshSpec
+struct CoarseMeshSpec
 {
   /// One of identity, local_aggregation, global_aggregation, reactor_lattice, cartesian, or
   /// logical_volumes.
@@ -38,42 +38,40 @@ struct CMFDCoarseMeshSpec
  * `closing_sentence` ends the parameter description, for what the accelerator does with the
  * coarse cells.
  */
-void AddCMFDCoarseMeshParameter(InputParameters& params, const std::string& closing_sentence);
+void AddCoarseMeshParameter(InputParameters& params, const std::string& closing_sentence);
 
 /**
  * Parses the `coarse_mesh` parameter block. Throws std::invalid_argument, prefixed by `context`, on
  * input that does not match the schema of the selected type. Range checks that need no parsing are
- * in CheckCMFDCoarseMeshSpec.
+ * in CheckCoarseMeshSpec.
  */
-CMFDCoarseMeshSpec ParseCMFDCoarseMeshSpec(const ParameterBlock& coarse_mesh,
-                                           const std::string& context);
+CoarseMeshSpec ParseCoarseMeshSpec(const ParameterBlock& coarse_mesh, const std::string& context);
 
 /// Appends one message, prefixed by `name`, for each invalid edge, lattice or size value.
-void CheckCMFDCoarseMeshSpec(const CMFDCoarseMeshSpec& spec,
-                             const std::string& name,
-                             std::vector<std::string>& errors);
+void CheckCoarseMeshSpec(const CoarseMeshSpec& spec,
+                         const std::string& name,
+                         std::vector<std::string>& errors);
 
 /**
  * Adds the `coarse_groups` parameter, a positive integer or "auto" (the default). The transport
  * groups are split into consecutive coarse groups of ceil(G / coarse_groups) groups each.
  */
-void AddCMFDCoarseGroupsParameter(InputParameters& params);
+void AddCoarseGroupsParameter(InputParameters& params);
 
 /**
  * Returns the number of transport groups per coarse group for the `coarse_groups` parameter
  * block: all groups when "auto" and G <= 16, otherwise ceil(G / target) for a target of 16 or of
  * the given integer. Throws std::invalid_argument, prefixed by `context`, on any other value.
  */
-unsigned int ParseCMFDCoarseGroups(const ParameterBlock& coarse_groups,
-                                   unsigned int num_groups,
-                                   const std::string& context);
+unsigned int ParseCoarseGroups(const ParameterBlock& coarse_groups,
+                               unsigned int num_groups,
+                               const std::string& context);
 
 /**
  * Builds the coarse mesh of a specification and logs the overlay diagnostics of the Cartesian and
  * reactor-lattice types, prefixed by `log_prefix`. Collective.
  */
-CMFDCoarseMesh BuildCMFDCoarseMesh(const CMFDCoarseMeshSpec& spec,
-                                   const Mesh& grid,
-                                   const std::string& log_prefix);
+CoarseMesh
+BuildCoarseMesh(const CoarseMeshSpec& spec, const Mesh& grid, const std::string& log_prefix);
 
 } // namespace opensn

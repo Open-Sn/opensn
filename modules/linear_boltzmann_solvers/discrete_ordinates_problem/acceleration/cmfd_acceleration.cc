@@ -3,7 +3,8 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_acceleration.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_vector_tools.h"
-#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_coarse_mesh_spec.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/coarse_mesh_tools.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/coarse_mesh_spec.h"
 #include "framework/parameters/input_parameters.h"
 #include "framework/logging/log.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
@@ -233,9 +234,9 @@ CMFDAcceleration::GetInputParameters()
 {
   auto params = DiscreteOrdinatesKEigenAcceleration::GetInputParameters();
 
-  AddCMFDCoarseMeshParameter(
-    params, "The coarse-cell coefficients are homogenized from the transport flux.");
-  AddCMFDCoarseGroupsParameter(params);
+  AddCoarseMeshParameter(params,
+                         "The coarse-cell coefficients are homogenized from the transport flux.");
+  AddCoarseGroupsParameter(params);
 
   // Names released before the CMFD interface was simplified. Each is accepted for one release
   // with a warning that names the replacement. Values that contradict the fixed method are errors
@@ -346,11 +347,11 @@ WasGiven(const InputParameters& params, const std::string& name)
 
 } // namespace
 
-CMFDCoarseMeshSpec
+CoarseMeshSpec
 CMFDAcceleration::ParseCoarseMeshSpec(const InputParameters& params)
 {
   const auto& coarse_mesh = params.GetParam("coarse_mesh");
-  auto spec = ParseCMFDCoarseMeshSpec(coarse_mesh, "CMFDAcceleration");
+  auto spec = opensn::ParseCoarseMeshSpec(coarse_mesh, "CMFDAcceleration");
   const auto Fail = [](const std::string& message)
   { throw std::invalid_argument("CMFDAcceleration coarse_mesh: " + message); };
   if (WasGiven(params, "aggregation_size"))
@@ -379,7 +380,7 @@ CMFDAcceleration::ParseGroupAggregationSize(const InputParameters& params,
                                   "group_aggregation_size, not both.");
     return static_cast<unsigned int>(params.GetParamValue<int>("group_aggregation_size"));
   }
-  return ParseCMFDCoarseGroups(coarse_groups, num_groups, "CMFDAcceleration");
+  return ParseCoarseGroups(coarse_groups, num_groups, "CMFDAcceleration");
 }
 
 CMFDAcceleration::CMFDAcceleration(const InputParameters& params)
@@ -472,7 +473,7 @@ CMFDAcceleration::CheckRequirements(std::vector<std::string>& errors) const
   if (do_problem_.GetGeometryType() == GeometryType::ONED_SPHERICAL)
     errors.emplace_back(GetName() + " is not supported in 1D spherical geometry.");
 
-  CheckCMFDCoarseMeshSpec(coarse_mesh_spec_, GetName(), errors);
+  CheckCoarseMeshSpec(coarse_mesh_spec_, GetName(), errors);
 
   const bool adjoint = do_problem_.GetOptions().adjoint;
   for (const auto& [block_id, xs] : do_problem_.GetBlockID2XSMap())
@@ -508,7 +509,7 @@ CMFDAcceleration::Initialize()
   // Every coarse-mesh type may combine materials in one coarse cell. Homogenization weights each
   // material by its transport flux, so that the coarse cell preserves the reaction rates.
   const auto& spec = coarse_mesh_spec_;
-  coarse_mesh_ = BuildCMFDCoarseMesh(spec, *do_problem_.GetGrid(), "CMFD");
+  coarse_mesh_ = BuildCoarseMesh(spec, *do_problem_.GetGrid(), "CMFD");
 
   // The centroid of a nonconvex coarse cell can lie on one of its faces. The diffusion coupling
   // then uses the neighbor's half alone, but a face on which both centroids lie has no coupling.
@@ -637,7 +638,7 @@ CMFDAcceleration::PrePowerIteration()
   old_fission_production_ = ComputeFissionProduction(do_problem_, phi_old_local_);
   OpenSnLogicalErrorIf(old_fission_production_ == 0.0,
                        "CMFDAcceleration cannot update k with zero old production.");
-  coarse_phi_old_ = CMFDRestrictScalarFlux(
+  coarse_phi_old_ = RestrictScalarFluxToCoarseMesh(
     do_problem_, first_group_, num_groups_, group_aggregation_size_, coarse_mesh_, phi_old_local_);
   last_restrict_old_time_ = NowSeconds() - t0;
   transport_start_time_ = NowSeconds();
@@ -651,7 +652,7 @@ CMFDAcceleration::PostPowerIteration()
     transport_start_time_ > 0.0 ? post_start_time - transport_start_time_ : 0.0;
 
   double t0 = NowSeconds();
-  coarse_phi_new_ = CMFDRestrictScalarFlux(
+  coarse_phi_new_ = RestrictScalarFluxToCoarseMesh(
     do_problem_, first_group_, num_groups_, group_aggregation_size_, coarse_mesh_, phi_new_local_);
   const double restrict_new_time = NowSeconds() - t0;
 
@@ -1996,7 +1997,7 @@ CMFDAcceleration::AssembleOperator(const bool from_transport_iterate)
 }
 
 double
-CMFDAcceleration::ComputeOutwardCurrent(const CMFDCoarseCell& coarse_cell,
+CMFDAcceleration::ComputeOutwardCurrent(const CoarseCell& coarse_cell,
                                         const std::size_t face_index,
                                         const unsigned int coarse_group) const
 {
@@ -2006,7 +2007,7 @@ CMFDAcceleration::ComputeOutwardCurrent(const CMFDCoarseCell& coarse_cell,
 }
 
 std::pair<double, double>
-CMFDAcceleration::ComputePartialOutwardCurrents(const CMFDCoarseCell& coarse_cell,
+CMFDAcceleration::ComputePartialOutwardCurrents(const CoarseCell& coarse_cell,
                                                 const std::size_t face_index,
                                                 const unsigned int coarse_group) const
 {

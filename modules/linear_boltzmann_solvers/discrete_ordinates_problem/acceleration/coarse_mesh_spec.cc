@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The OpenSn Authors <https://open-sn.github.io/opensn/>
 // SPDX-License-Identifier: MIT
 
-#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_coarse_mesh_spec.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/coarse_mesh_spec.h"
 #include "framework/logging/log.h"
 #include "framework/mesh/logical_volume/logical_volume.h"
 #include "framework/mesh/mesh/mesh.h"
@@ -28,9 +28,11 @@ OptionalDoubles(const ParameterBlock& block, const std::string& key, const std::
   std::vector<double> values;
   if (not block.Has(key))
     return values;
+  const auto Error = [&](const std::string& what)
+  { return std::invalid_argument(context + " coarse_mesh: \"" + key + "\" " + what); };
   const auto& array = block.GetParam(key);
   if (array.GetType() != ParameterBlockType::ARRAY)
-    throw std::invalid_argument(context + " coarse_mesh: \"" + key + "\" must be a list.");
+    throw Error("must be a list.");
   for (const auto& element : array.GetParameters())
   {
     if (element.GetType() == ParameterBlockType::INTEGER)
@@ -38,7 +40,7 @@ OptionalDoubles(const ParameterBlock& block, const std::string& key, const std::
     else if (element.GetType() == ParameterBlockType::FLOAT)
       values.push_back(element.GetValue().GetFloatValue());
     else
-      throw std::invalid_argument(context + " coarse_mesh: \"" + key + "\" must hold numbers.");
+      throw Error("must hold numbers.");
   }
   return values;
 }
@@ -65,7 +67,7 @@ BuildUniformEdges(const double origin, const double pitch, const int count)
 } // namespace
 
 void
-AddCMFDCoarseMeshParameter(InputParameters& params, const std::string& closing_sentence)
+AddCoarseMeshParameter(InputParameters& params, const std::string& closing_sentence)
 {
   params.AddOptionalParameter(
     "coarse_mesh",
@@ -88,7 +90,7 @@ AddCMFDCoarseMeshParameter(InputParameters& params, const std::string& closing_s
 }
 
 void
-AddCMFDCoarseGroupsParameter(InputParameters& params)
+AddCoarseGroupsParameter(InputParameters& params)
 {
   params.AddOptionalParameter(
     "coarse_groups",
@@ -101,9 +103,9 @@ AddCMFDCoarseGroupsParameter(InputParameters& params)
 }
 
 unsigned int
-ParseCMFDCoarseGroups(const ParameterBlock& coarse_groups,
-                      const unsigned int num_groups,
-                      const std::string& context)
+ParseCoarseGroups(const ParameterBlock& coarse_groups,
+                  const unsigned int num_groups,
+                  const std::string& context)
 {
   const auto Fail = [&context](const std::string& message)
   { throw std::invalid_argument(context + " coarse_groups: " + message); };
@@ -126,10 +128,10 @@ ParseCMFDCoarseGroups(const ParameterBlock& coarse_groups,
   return (num_groups + target - 1) / target;
 }
 
-CMFDCoarseMeshSpec
-ParseCMFDCoarseMeshSpec(const ParameterBlock& coarse_mesh, const std::string& context)
+CoarseMeshSpec
+ParseCoarseMeshSpec(const ParameterBlock& coarse_mesh, const std::string& context)
 {
-  CMFDCoarseMeshSpec spec;
+  CoarseMeshSpec spec;
   const auto Fail = [&context](const std::string& message)
   { throw std::invalid_argument(context + " coarse_mesh: " + message); };
 
@@ -194,9 +196,9 @@ ParseCMFDCoarseMeshSpec(const ParameterBlock& coarse_mesh, const std::string& co
 }
 
 void
-CheckCMFDCoarseMeshSpec(const CMFDCoarseMeshSpec& spec,
-                        const std::string& name,
-                        std::vector<std::string>& errors)
+CheckCoarseMeshSpec(const CoarseMeshSpec& spec,
+                    const std::string& name,
+                    std::vector<std::string>& errors)
 {
   const auto Message =
     [&name](const std::string& before, const std::string& edge_name, const std::string& after)
@@ -270,23 +272,22 @@ CheckCMFDCoarseMeshSpec(const CMFDCoarseMeshSpec& spec,
   }
 }
 
-CMFDCoarseMesh
-BuildCMFDCoarseMesh(const CMFDCoarseMeshSpec& spec, const Mesh& grid, const std::string& log_prefix)
+CoarseMesh
+BuildCoarseMesh(const CoarseMeshSpec& spec, const Mesh& grid, const std::string& log_prefix)
 {
-  CMFDCoarseMesh coarse_mesh;
+  CoarseMesh coarse_mesh;
   if (spec.type == "identity")
-    coarse_mesh = CMFDCoarseMesh::BuildIdentity(grid);
+    coarse_mesh = CoarseMesh::BuildIdentity(grid);
   else if (spec.type == "local_aggregation")
-    coarse_mesh = CMFDCoarseMesh::BuildLocalAggregation(grid, spec.size, true);
+    coarse_mesh = CoarseMesh::BuildLocalAggregation(grid, spec.size, true);
   else if (spec.type == "global_aggregation")
-    coarse_mesh = CMFDCoarseMesh::BuildGlobalAggregation(grid, spec.size, true);
+    coarse_mesh = CoarseMesh::BuildGlobalAggregation(grid, spec.size, true);
   else if (spec.type == "logical_volumes")
-    coarse_mesh = CMFDCoarseMesh::BuildLogicalVolumeOverlay(grid, spec.logical_volumes);
+    coarse_mesh = CoarseMesh::BuildLogicalVolumeOverlay(grid, spec.logical_volumes);
   else if (spec.type == "cartesian")
-    coarse_mesh =
-      CMFDCoarseMesh::BuildCartesianOverlay(grid, spec.x_edges, spec.y_edges, spec.z_edges);
+    coarse_mesh = CoarseMesh::BuildCartesianOverlay(grid, spec.x_edges, spec.y_edges, spec.z_edges);
   else if (spec.type == "reactor_lattice")
-    coarse_mesh = CMFDCoarseMesh::BuildCartesianOverlay(
+    coarse_mesh = CoarseMesh::BuildCartesianOverlay(
       grid,
       BuildUniformEdges(
         spec.lattice_origin.at(0), spec.lattice_pitch.at(0), spec.lattice_shape.at(0)),
@@ -308,7 +309,7 @@ BuildCMFDCoarseMesh(const CMFDCoarseMeshSpec& spec, const Mesh& grid, const std:
     if (diagnostics->num_thin_intervals > 0)
       log.Log0Warning() << log_prefix << " overlay has " << diagnostics->num_thin_intervals
                         << " occupied intervals narrower than "
-                        << CMFDCoarseMesh::overlay_sliver_fraction
+                        << CoarseMesh::overlay_sliver_fraction
                         << " of the median occupied width of their axis (smallest ratio "
                         << diagnostics->min_interval_width_ratio
                         << "). Thin coarse cells give poorly scaled coarse-operator rows.";

@@ -4,9 +4,10 @@
 #pragma once
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/discrete_ordinates_keigen_acceleration.h"
-#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_coarse_mesh.h"
-#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_coarse_mesh_spec.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/coarse_mesh.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/coarse_mesh_spec.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/coarse_mesh_prolongation.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/coarse_mesh_tools.h"
 #include "framework/math/petsc_utils/petsc_utils.h"
 #include <petscksp.h>
 #include <memory>
@@ -76,55 +77,13 @@ public:
   static std::shared_ptr<CoarseSCDSAAcceleration> Create(const ParameterBlock& params);
 
 private:
-  /// Volume-homogenized coefficients of one local coarse cell.
-  struct CoarseCellXS
-  {
-    std::vector<double> diffusion;
-    std::vector<double> removal;
-    /// Row-major [g * G + gp]: transfer from gp to g, without the diagonal.
-    std::vector<double> scattering;
-    /// Row-major [g * G + gp]: production in g per unit flux in gp.
-    std::vector<double> production;
-  };
-
-  void Homogenize();
-  /**
-   * Splits each coarse cell whose optical thickness along an axis exceeds max_coarse_cell_mfp into
-   * equal intervals of its bounding box along that axis, and rebuilds the coarse mesh. Returns
-   * whether a cell was split. Collective.
-   */
-  bool SubdivideThickCells();
-  /**
-   * Merges each coarse cell smaller than a tenth of every face neighbor into the larger neighbor
-   * with which it shares the most face area, and rebuilds the coarse mesh. Returns whether a cell
-   * was merged. Collective.
-   */
-  bool MergeSliverCells();
-  /// The fission source of the whole problem from a flat flux, by group. Collective.
-  std::vector<double> FlatFluxFissionSource() const;
-  /// Solves (T - S) xi = s for one coarse cell. Returns an empty vector if T - S is singular.
-  std::vector<double> InfiniteMediumSpectrum(const CoarseCellXS& xs,
-                                             const std::vector<double>& source) const;
-  /**
-   * Collapses the homogenized cross sections to the coarse groups with a fixed spectrum per coarse
-   * cell: the infinite-medium flux of the cell's homogenized material driven by the fission source
-   * of the whole problem, (T - S) xi = s, normalized within each coarse group. Collective.
-   */
-  void CollapseEnergy();
   /**
    * Numbers the coarse unknowns by rank, and fetches the diffusion coefficients and unknown numbers
    * of the face neighbors owned by other ranks. Collective.
    */
   void NumberUnknowns();
-  /**
-   * Weight of the integration measure at a point: the radius in 2D RZ geometry, where OpenSn's
-   * cell integrals are weighted by r, and one otherwise. Face areas and volumes of the coarse mesh
-   * are Cartesian, so the coarse operator weights them to match the restricted sources.
-   */
-  double MeasureWeight(const Vector3& point) const;
   /// Two-point coupling of a coarse face, or of a boundary face (Marshak, or zero if reflecting).
-  double
-  FaceCoupling(const CMFDCoarseCell& coarse_cell, const CMFDCoarseFace& face, unsigned int g) const;
+  double FaceCoupling(const CoarseCell& coarse_cell, const CoarseFace& face, unsigned int g) const;
   std::vector<std::vector<CoarseProlongationSite>> BuildBoundarySites() const;
   void CreateLinearSystem();
   /// Sets the operator rows L - S_x and F, and the pattern of the bordered matrix. Collective.
@@ -165,18 +124,16 @@ private:
                      double& mu,
                      int& iterations);
 
-  const CMFDCoarseMeshSpec coarse_mesh_spec_;
+  const CoarseMeshSpec coarse_mesh_spec_;
   const double prolongation_radius_;
   const double max_coarse_cell_mfp_;
   const unsigned int num_groups_;
   /// Transport groups per coarse group, and the number of coarse groups.
   const unsigned int group_aggregation_size_;
   const unsigned int num_coarse_groups_;
-  CMFDCoarseMesh coarse_mesh_;
+  CoarseMesh coarse_mesh_;
   /// Homogenized coefficients per local coarse cell, in transport groups and in coarse groups.
-  std::vector<CoarseCellXS> coarse_xs_;
-  /// Volume of each local coarse cell in the measure of the cell integrals (r dA in RZ).
-  std::vector<double> weighted_volumes_;
+  CoarseMeshXS coarse_xs_;
   std::vector<CoarseCellXS> collapsed_xs_;
   /// Spectrum of each local coarse cell, per transport group, summing to one in each coarse group.
   std::vector<std::vector<double>> spectra_;

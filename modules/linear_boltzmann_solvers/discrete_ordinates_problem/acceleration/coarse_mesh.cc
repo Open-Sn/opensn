@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The OpenSn Authors <https://open-sn.github.io/opensn/>
 // SPDX-License-Identifier: MIT
 
-#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_coarse_mesh.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/coarse_mesh.h"
 #include "framework/mesh/logical_volume/logical_volume.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/mesh/mesh/cell.h"
@@ -54,7 +54,7 @@ MakeCoarseFaceKey(const bool has_neighbor, const uint64_t neighbor_id, const Vec
 }
 
 std::map<uint64_t, uint64_t>
-BuildGhostFineToCoarseMap(const Mesh& grid, const CMFDCoarseMesh& coarse_mesh)
+BuildGhostFineToCoarseMap(const Mesh& grid, const CoarseMesh& coarse_mesh)
 {
   std::map<int, std::set<uint64_t>> pid_request_sets;
   for (const auto& cell : grid.GetLocalCells())
@@ -100,7 +100,7 @@ BuildGhostFineToCoarseMap(const Mesh& grid, const CMFDCoarseMesh& coarse_mesh)
 
 std::map<uint64_t, CoarseCellMetadata>
 BuildRemoteCoarseCellMetadataMap(const Mesh& grid,
-                                 const CMFDCoarseMesh& coarse_mesh,
+                                 const CoarseMesh& coarse_mesh,
                                  const std::map<uint64_t, uint64_t>& ghost_fine_to_coarse)
 {
   std::map<uint64_t, CoarseCellMetadata> metadata;
@@ -171,7 +171,7 @@ GatherCounts(const std::size_t local_count, const std::string& what)
     total += count;
   const auto limit = static_cast<uint64_t>(std::numeric_limits<int>::max());
   if (total > limit)
-    throw std::runtime_error("CMFD coarse mesh: gathering the " + what + " needs " +
+    throw std::runtime_error("Coarse mesh: gathering the " + what + " needs " +
                              std::to_string(total) + " values, more than the " +
                              std::to_string(limit) +
                              " an MPI all-gather can hold. Use larger coarse cells.");
@@ -206,7 +206,7 @@ struct CoarseTopologyNode
 };
 
 std::vector<CoarseTopologyNode>
-GatherCoarseTopology(const CMFDCoarseMesh& provisional)
+GatherCoarseTopology(const CoarseMesh& provisional)
 {
   std::vector<uint64_t> local_keys;
   std::vector<double> local_values;
@@ -335,7 +335,7 @@ ComputeMergePairs(const std::vector<CoarseTopologyNode>& topology,
 }
 
 void
-SerializeCoarseCell(const CMFDCoarseCell& cell,
+SerializeCoarseCell(const CoarseCell& cell,
                     std::vector<uint64_t>& keys,
                     std::vector<double>& values)
 {
@@ -383,13 +383,13 @@ SerializeCoarseCell(const CMFDCoarseCell& cell,
   }
 }
 
-CMFDCoarseCell
+CoarseCell
 DeserializeCoarseCell(const std::vector<uint64_t>& keys,
                       std::size_t& key_index,
                       const std::vector<double>& values,
                       std::size_t& value_index)
 {
-  CMFDCoarseCell cell;
+  CoarseCell cell;
   cell.global_id = keys[key_index++];
   cell.partition_id = static_cast<int>(keys[key_index++]);
   cell.block_id = static_cast<unsigned int>(keys[key_index++]);
@@ -406,7 +406,7 @@ DeserializeCoarseCell(const std::vector<uint64_t>& keys,
   cell.faces.reserve(num_faces);
   for (std::size_t f = 0; f < num_faces; ++f)
   {
-    CMFDCoarseFace face;
+    CoarseFace face;
     face.has_neighbor = keys[key_index++] != 0;
     face.neighbor_id = keys[key_index++];
     face.neighbor_partition_id = static_cast<int>(keys[key_index++]);
@@ -425,7 +425,7 @@ DeserializeCoarseCell(const std::vector<uint64_t>& keys,
     face.fine_faces.reserve(num_fine_faces);
     for (std::size_t ff = 0; ff < num_fine_faces; ++ff)
     {
-      CMFDFineFace fine_face;
+      CoarseMeshFineFace fine_face;
       fine_face.cell_id = keys[key_index++];
       fine_face.cell_partition_id = static_cast<int>(keys[key_index++]);
       fine_face.face_index = static_cast<std::size_t>(keys[key_index++]);
@@ -466,14 +466,14 @@ CheckAllToAllCounts(const std::map<int, std::vector<T>>& send, const std::string
   const auto limit = static_cast<uint64_t>(std::numeric_limits<int>::max());
   const auto largest = std::max(send_total, *std::max_element(received.begin(), received.end()));
   if (largest > limit)
-    throw std::runtime_error("CMFD coarse mesh: exchanging the " + what + " moves " +
+    throw std::runtime_error("Coarse mesh: exchanging the " + what + " moves " +
                              std::to_string(largest) +
                              " values to or from one rank, more than the " + std::to_string(limit) +
                              " an MPI exchange can count. Use smaller coarse cells.");
 }
 
-std::map<uint64_t, CMFDCoarseCell>
-FetchProvisionalCoarseCells(const CMFDCoarseMesh& provisional,
+std::map<uint64_t, CoarseCell>
+FetchProvisionalCoarseCells(const CoarseMesh& provisional,
                             const std::map<int, std::vector<uint64_t>>& requests_per_rank)
 {
   const auto received_requests = MapAllToAll(requests_per_rank);
@@ -493,7 +493,7 @@ FetchProvisionalCoarseCells(const CMFDCoarseMesh& provisional,
   const auto received_response_keys = MapAllToAll(response_keys);
   const auto received_response_values = MapAllToAll(response_values);
 
-  std::map<uint64_t, CMFDCoarseCell> fetched;
+  std::map<uint64_t, CoarseCell> fetched;
   for (const auto& [pid, keys] : received_response_keys)
   {
     const auto values_it = received_response_values.find(pid);
@@ -590,7 +590,7 @@ struct OverlayFragmentNode
 };
 
 std::vector<OverlayFragmentNode>
-GatherOverlayFragmentTopology(const CMFDCoarseMesh& provisional,
+GatherOverlayFragmentTopology(const CoarseMesh& provisional,
                               const std::vector<uint64_t>& local_region_ids)
 {
   OpenSnLogicalErrorIf(local_region_ids.size() != provisional.NumLocalCells(),
@@ -708,7 +708,7 @@ CartesianIntervals(const Vector3& point, const std::array<const std::vector<doub
  * accurately than that, while a cell that straddles the plane misses it by a fraction of its own
  * size. Collective.
  */
-CMFDOverlayDiagnostics
+CoarseMeshOverlayDiagnostics
 ComputeCartesianOverlayDiagnostics(const Mesh& grid,
                                    const std::array<const std::vector<double>*, 3>& edges)
 {
@@ -792,7 +792,7 @@ ComputeCartesianOverlayDiagnostics(const Mesh& grid,
   if (total_intervals > 0)
     opensn::mpi_comm.all_reduce(local_occupied, occupied, mpi::op::max<int>());
 
-  CMFDOverlayDiagnostics diagnostics;
+  CoarseMeshOverlayDiagnostics diagnostics;
   diagnostics.num_interface_faces = global_counts[0];
   diagnostics.num_nonconforming_faces = global_counts[1];
   diagnostics.interface_area = global_areas[0];
@@ -814,7 +814,7 @@ ComputeCartesianOverlayDiagnostics(const Mesh& grid,
     {
       const double ratio = width / median;
       diagnostics.min_interval_width_ratio = std::min(diagnostics.min_interval_width_ratio, ratio);
-      if (ratio < CMFDCoarseMesh::overlay_sliver_fraction)
+      if (ratio < CoarseMesh::overlay_sliver_fraction)
         ++diagnostics.num_thin_intervals;
     }
   }
@@ -824,7 +824,7 @@ ComputeCartesianOverlayDiagnostics(const Mesh& grid,
 } // namespace
 
 void
-CMFDCoarseMesh::AddLocalCell(CMFDCoarseCell&& coarse_cell)
+CoarseMesh::AddLocalCell(CoarseCell&& coarse_cell)
 {
   coarse_cell.local_id = static_cast<uint32_t>(local_cells_.size());
   coarse_to_local_cell_[coarse_cell.global_id] = coarse_cell.local_id;
@@ -834,16 +834,16 @@ CMFDCoarseMesh::AddLocalCell(CMFDCoarseCell&& coarse_cell)
 }
 
 void
-CMFDCoarseMesh::AddLocalFineCellMembership(const uint64_t fine_cell_id,
-                                           const uint64_t coarse_cell_id,
-                                           const int coarse_cell_partition_id)
+CoarseMesh::AddLocalFineCellMembership(const uint64_t fine_cell_id,
+                                       const uint64_t coarse_cell_id,
+                                       const int coarse_cell_partition_id)
 {
   fine_to_coarse_cell_[fine_cell_id] = coarse_cell_id;
   local_fine_cell_memberships_.push_back({fine_cell_id, coarse_cell_id, coarse_cell_partition_id});
 }
 
 void
-CMFDCoarseMesh::BuildExteriorFaces(const Mesh& grid)
+CoarseMesh::BuildExteriorFaces(const Mesh& grid)
 {
   const auto ghost_fine_to_coarse = BuildGhostFineToCoarseMap(grid, *this);
   const auto coarse_cell_metadata =
@@ -854,7 +854,7 @@ CMFDCoarseMesh::BuildExteriorFaces(const Mesh& grid)
   {
     std::set<uint64_t> fine_cell_set(coarse_cell.fine_cell_ids.begin(),
                                      coarse_cell.fine_cell_ids.end());
-    std::map<CoarseFaceKey, CMFDCoarseFace> face_map;
+    std::map<CoarseFaceKey, CoarseFace> face_map;
 
     for (const auto fine_cell_id : coarse_cell.fine_cell_ids)
     {
@@ -927,15 +927,15 @@ CMFDCoarseMesh::BuildExteriorFaces(const Mesh& grid)
   ThrowIfAnyRankCounted(local_degenerate_faces, "coarse faces have non-positive area");
 }
 
-CMFDCoarseMesh
-CMFDCoarseMesh::BuildIdentity(const Mesh& grid)
+CoarseMesh
+CoarseMesh::BuildIdentity(const Mesh& grid)
 {
-  CMFDCoarseMesh coarse_mesh;
+  CoarseMesh coarse_mesh;
   coarse_mesh.local_cells_.reserve(grid.GetLocalCellCount());
 
   for (const auto& fine_cell : grid.GetLocalCells())
   {
-    CMFDCoarseCell coarse_cell;
+    CoarseCell coarse_cell;
     coarse_cell.global_id = fine_cell->global_id;
     coarse_cell.partition_id = fine_cell->partition_id;
     coarse_cell.block_id = fine_cell->block_id;
@@ -946,7 +946,7 @@ CMFDCoarseMesh::BuildIdentity(const Mesh& grid)
 
     for (const auto& fine_face : fine_cell->faces)
     {
-      CMFDCoarseFace coarse_face;
+      CoarseFace coarse_face;
       coarse_face.has_neighbor = fine_face.has_neighbor;
       coarse_face.neighbor_id = fine_face.neighbor_id;
       coarse_face.neighbor_partition_id = fine_face.has_neighbor
@@ -978,15 +978,15 @@ CMFDCoarseMesh::BuildIdentity(const Mesh& grid)
   return coarse_mesh;
 }
 
-CMFDCoarseMesh
-CMFDCoarseMesh::BuildLocalAggregation(const Mesh& grid,
-                                      const std::size_t target_fine_cells_per_coarse_cell,
-                                      const bool allow_mixed_materials)
+CoarseMesh
+CoarseMesh::BuildLocalAggregation(const Mesh& grid,
+                                  const std::size_t target_fine_cells_per_coarse_cell,
+                                  const bool allow_mixed_materials)
 {
   OpenSnInvalidArgumentIf(target_fine_cells_per_coarse_cell == 0,
                           "Coarse-mesh aggregation size must be greater than zero.");
 
-  CMFDCoarseMesh coarse_mesh;
+  CoarseMesh coarse_mesh;
   coarse_mesh.local_cells_.reserve(
     (grid.GetLocalCellCount() + target_fine_cells_per_coarse_cell - 1) /
     target_fine_cells_per_coarse_cell);
@@ -999,11 +999,11 @@ CMFDCoarseMesh::BuildLocalAggregation(const Mesh& grid,
     if (assigned.count(seed_cell->global_id) > 0)
       continue;
 
-    CMFDCoarseCell coarse_cell;
+    CoarseCell coarse_cell;
     coarse_cell.global_id = local_coarse_count++;
     coarse_cell.partition_id = opensn::mpi_comm.rank();
     // A mixed-material aggregate has no single representative block ID. Zero is only topology
-    // metadata in that case; CMFD obtains every coefficient from the constituent fine cells.
+    // metadata in that case. The accelerators obtain every coefficient from the fine cells.
     coarse_cell.block_id = allow_mixed_materials ? 0 : seed_cell->block_id;
 
     std::deque<uint64_t> queue;
@@ -1073,17 +1073,17 @@ CMFDCoarseMesh::BuildLocalAggregation(const Mesh& grid,
 // sees the same data and runs the same deterministic logic, the decision needs no communication
 // and every rank reaches the same conclusion independently. Phases 4-5 below fetch only the
 // bounded set of merge-loser cells actually needed and assemble the final coarse mesh.
-CMFDCoarseMesh
-CMFDCoarseMesh::BuildGlobalAggregation(const Mesh& grid,
-                                       const std::size_t target_fine_cells_per_coarse_cell,
-                                       const bool allow_mixed_materials)
+CoarseMesh
+CoarseMesh::BuildGlobalAggregation(const Mesh& grid,
+                                   const std::size_t target_fine_cells_per_coarse_cell,
+                                   const bool allow_mixed_materials)
 {
   OpenSnInvalidArgumentIf(target_fine_cells_per_coarse_cell == 0,
                           "Coarse-mesh aggregation size must be greater than zero.");
 
   // Phase 1: local-only aggregation (BuildLocalAggregation already builds exterior faces too,
   // which gives cross-rank adjacency for free).
-  CMFDCoarseMesh provisional =
+  CoarseMesh provisional =
     BuildLocalAggregation(grid, target_fine_cells_per_coarse_cell, allow_mixed_materials);
 
   // Phase 2: gather a coarse-cell topology summary onto every rank.
@@ -1112,7 +1112,7 @@ CMFDCoarseMesh::BuildGlobalAggregation(const Mesh& grid,
     keeper_to_loser[keeper] = loser;
   }
 
-  // Final dense numbering: CMFDAcceleration::MapDOF indexes the coarse linear system directly by
+  // Final dense numbering: the accelerators index the coarse linear system directly by
   // coarse cell global id, so ids must be dense 0..N-1. Surviving (non-loser) ids get a dense id
   // in sorted order; losers alias to their keeper's dense id.
   std::vector<uint64_t> surviving_ids;
@@ -1150,7 +1150,7 @@ CMFDCoarseMesh::BuildGlobalAggregation(const Mesh& grid,
     final_summaries[i].centroid = weighted_centroid / volume;
   }
 
-  const auto RemapFace = [&](CMFDCoarseFace face) -> CMFDCoarseFace
+  const auto RemapFace = [&](CoarseFace face) -> CoarseFace
   {
     if (face.has_neighbor)
     {
@@ -1164,7 +1164,7 @@ CMFDCoarseMesh::BuildGlobalAggregation(const Mesh& grid,
     return face;
   };
 
-  // Phase 4: fetch the provisional CMFDCoarseCell for each merge-loser I own the merged result of
+  // Phase 4: fetch the provisional CoarseCell for each merge-loser I own the merged result of
   // but don't already have locally (same-rank merges need no fetch). Bounded to merge-loser
   // cells, never the full mesh.
   std::map<int, std::vector<uint64_t>> loser_requests;
@@ -1180,11 +1180,10 @@ CMFDCoarseMesh::BuildGlobalAggregation(const Mesh& grid,
   }
   const auto fetched_losers = FetchProvisionalCoarseCells(provisional, loser_requests);
 
-  const auto CombineCoarseCells = [&](const CMFDCoarseCell& keeper,
-                                      const CMFDCoarseCell& loser,
-                                      const uint64_t final_id) -> CMFDCoarseCell
+  const auto CombineCoarseCells =
+    [&](const CoarseCell& keeper, const CoarseCell& loser, const uint64_t final_id) -> CoarseCell
   {
-    CMFDCoarseCell merged;
+    CoarseCell merged;
     merged.global_id = final_id;
     merged.partition_id = keeper.partition_id;
     merged.block_id = keeper.block_id;
@@ -1198,8 +1197,8 @@ CMFDCoarseMesh::BuildGlobalAggregation(const Mesh& grid,
     // Combine face lists: drop faces now internal to the merged cell (the keeper<->loser shared
     // boundary), remap surviving faces to the final numbering, and merge any that now coincide on
     // the same final neighbor.
-    std::map<CoarseFaceKey, CMFDCoarseFace> face_map;
-    const auto AccumulateFace = [&](const CMFDCoarseFace& raw_face, const uint64_t exclude_original)
+    std::map<CoarseFaceKey, CoarseFace> face_map;
+    const auto AccumulateFace = [&](const CoarseFace& raw_face, const uint64_t exclude_original)
     {
       if (raw_face.has_neighbor and raw_face.neighbor_id == exclude_original)
         return;
@@ -1242,7 +1241,7 @@ CMFDCoarseMesh::BuildGlobalAggregation(const Mesh& grid,
   // identities remapped; merge-keeper cells combine my provisional cell with the (local or
   // fetched) loser. Merge-loser cells I own are dropped -- their fine cells were absorbed into a
   // keeper owned by some rank.
-  CMFDCoarseMesh coarse_mesh;
+  CoarseMesh coarse_mesh;
   coarse_mesh.num_global_cells_ = surviving_ids.size();
 
   for (const auto& provisional_cell : provisional.LocalCells())
@@ -1252,7 +1251,7 @@ CMFDCoarseMesh::BuildGlobalAggregation(const Mesh& grid,
       continue;
 
     const auto final_id = final_id_of.at(original_id);
-    CMFDCoarseCell final_cell;
+    CoarseCell final_cell;
     const auto loser_it = keeper_to_loser.find(original_id);
     if (loser_it == keeper_to_loser.end())
     {
@@ -1265,9 +1264,9 @@ CMFDCoarseMesh::BuildGlobalAggregation(const Mesh& grid,
     {
       const auto loser_id = loser_it->second;
       const auto& loser_node = *node_of.at(loser_id);
-      const CMFDCoarseCell& loser_cell = loser_node.partition_id == opensn::mpi_comm.rank()
-                                           ? provisional.LocalCellFromGlobalID(loser_id)
-                                           : fetched_losers.at(loser_id);
+      const CoarseCell& loser_cell = loser_node.partition_id == opensn::mpi_comm.rank()
+                                       ? provisional.LocalCellFromGlobalID(loser_id)
+                                       : fetched_losers.at(loser_id);
       final_cell = CombineCoarseCells(provisional_cell, loser_cell, final_id);
     }
 
@@ -1287,8 +1286,8 @@ CMFDCoarseMesh::BuildGlobalAggregation(const Mesh& grid,
   return coarse_mesh;
 }
 
-CMFDCoarseMesh
-CMFDCoarseMesh::BuildLogicalVolumeOverlay(
+CoarseMesh
+CoarseMesh::BuildLogicalVolumeOverlay(
   const Mesh& grid, const std::vector<std::shared_ptr<LogicalVolume>>& logical_volumes)
 {
   OpenSnInvalidArgumentIf(logical_volumes.empty(),
@@ -1330,11 +1329,11 @@ CMFDCoarseMesh::BuildLogicalVolumeOverlay(
   return BuildOverlay(grid, local_cell_keys);
 }
 
-CMFDCoarseMesh
-CMFDCoarseMesh::BuildCartesianOverlay(const Mesh& grid,
-                                      const std::vector<double>& x_edges,
-                                      const std::vector<double>& y_edges,
-                                      const std::vector<double>& z_edges)
+CoarseMesh
+CoarseMesh::BuildCartesianOverlay(const Mesh& grid,
+                                  const std::vector<double>& x_edges,
+                                  const std::vector<double>& y_edges,
+                                  const std::vector<double>& z_edges)
 {
   OpenSnInvalidArgumentIf(x_edges.empty() and y_edges.empty() and z_edges.empty(),
                           "Cartesian overlay requires at least one nonempty edge array.");
@@ -1382,15 +1381,15 @@ CMFDCoarseMesh::BuildCartesianOverlay(const Mesh& grid,
   return coarse_mesh;
 }
 
-CMFDCoarseMesh
-CMFDCoarseMesh::BuildOverlay(const Mesh& grid, const std::map<uint64_t, uint64_t>& local_cell_keys)
+CoarseMesh
+CoarseMesh::BuildOverlay(const Mesh& grid, const std::map<uint64_t, uint64_t>& local_cell_keys)
 {
   OpenSnLogicalErrorIf(local_cell_keys.size() != grid.GetLocalCells().size(),
                        "Overlay key count does not match the local fine-cell count.");
 
   // Build rank-local connected fragments. A final overlay cell can span ranks, but constructing
   // connected fragments first lets BuildExteriorFaces use only locally available fine cells.
-  CMFDCoarseMesh provisional;
+  CoarseMesh provisional;
   std::vector<uint64_t> local_region_ids;
   std::set<uint64_t> assigned;
   std::size_t local_degenerate_cells = 0;
@@ -1400,10 +1399,10 @@ CMFDCoarseMesh::BuildOverlay(const Mesh& grid, const std::map<uint64_t, uint64_t
       continue;
 
     const auto seed_key = local_cell_keys.at(seed_cell->global_id);
-    CMFDCoarseCell fragment;
+    CoarseCell fragment;
     fragment.partition_id = opensn::mpi_comm.rank();
     // Overlay cells may contain several materials. Their transport coefficients are
-    // homogenized by CMFDAcceleration instead of being selected through this diagnostic ID.
+    // homogenized by the accelerators instead of being selected through this diagnostic ID.
     fragment.block_id = 0;
 
     std::deque<uint64_t> queue{seed_cell->global_id};
@@ -1534,7 +1533,7 @@ CMFDCoarseMesh::BuildOverlay(const Mesh& grid, const std::map<uint64_t, uint64_t
   }
   const auto fetched_fragments = FetchProvisionalCoarseCells(provisional, fragment_requests);
 
-  CMFDCoarseMesh coarse_mesh;
+  CoarseMesh coarse_mesh;
   coarse_mesh.num_global_cells_ = final_keys.size();
   for (std::size_t final_id = 0; final_id < final_keys.size(); ++final_id)
   {
@@ -1542,13 +1541,13 @@ CMFDCoarseMesh::BuildOverlay(const Mesh& grid, const std::map<uint64_t, uint64_t
     if (summary.partition_id != opensn::mpi_comm.rank())
       continue;
 
-    CMFDCoarseCell final_cell;
+    CoarseCell final_cell;
     final_cell.global_id = final_id;
     final_cell.partition_id = summary.partition_id;
     final_cell.block_id = summary.block_id;
     final_cell.volume = summary.volume;
     final_cell.centroid = summary.centroid;
-    std::map<CoarseFaceKey, CMFDCoarseFace> face_map;
+    std::map<CoarseFaceKey, CoarseFace> face_map;
 
     for (const auto fragment_id : fragments_by_component.at(final_keys[final_id]))
     {
@@ -1624,19 +1623,19 @@ CMFDCoarseMesh::BuildOverlay(const Mesh& grid, const std::map<uint64_t, uint64_t
 }
 
 bool
-CMFDCoarseMesh::HasCoarseCell(const uint64_t fine_cell_global_id) const
+CoarseMesh::HasCoarseCell(const uint64_t fine_cell_global_id) const
 {
   return fine_to_coarse_cell_.count(fine_cell_global_id) > 0;
 }
 
 bool
-CMFDCoarseMesh::HasLocalCoarseCell(const uint64_t coarse_cell_global_id) const
+CoarseMesh::HasLocalCoarseCell(const uint64_t coarse_cell_global_id) const
 {
   return coarse_to_local_cell_.count(coarse_cell_global_id) > 0;
 }
 
-const CMFDCoarseCell&
-CMFDCoarseMesh::LocalCellFromGlobalID(const uint64_t coarse_cell_global_id) const
+const CoarseCell&
+CoarseMesh::LocalCellFromGlobalID(const uint64_t coarse_cell_global_id) const
 {
   OpenSnInvalidArgumentIf(not HasLocalCoarseCell(coarse_cell_global_id),
                           "Coarse cell is not present in the local coarse mesh.");
@@ -1644,7 +1643,7 @@ CMFDCoarseMesh::LocalCellFromGlobalID(const uint64_t coarse_cell_global_id) cons
 }
 
 size_t
-CMFDCoarseMesh::CountFacesWithBothCentroidsOnFace() const
+CoarseMesh::CountFacesWithBothCentroidsOnFace() const
 {
   std::size_t local_count = 0;
   for (const auto& coarse_cell : local_cells_)
@@ -1658,7 +1657,7 @@ CMFDCoarseMesh::CountFacesWithBothCentroidsOnFace() const
 }
 
 uint64_t
-CMFDCoarseMesh::MapFineCell(const uint64_t fine_cell_global_id) const
+CoarseMesh::MapFineCell(const uint64_t fine_cell_global_id) const
 {
   OpenSnInvalidArgumentIf(not HasCoarseCell(fine_cell_global_id),
                           "Fine cell is not present in the coarse mesh.");

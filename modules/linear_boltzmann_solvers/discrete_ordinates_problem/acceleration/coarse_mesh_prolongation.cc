@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/coarse_mesh_prolongation.h"
-#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_coarse_mesh.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/coarse_mesh.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/mpi/mpi_utils.h"
 #include "framework/runtime.h"
@@ -52,7 +52,7 @@ AllGatherVector(const std::vector<T>& local)
 } // namespace
 
 std::vector<std::array<double, 6>>
-ComputeCoarseCellBoxes(const Mesh& grid, const CMFDCoarseMesh& coarse_mesh)
+ComputeCoarseCellBoxes(const Mesh& grid, const CoarseMesh& coarse_mesh)
 {
   // The fine cells of a coarse cell can be on several ranks, so each rank sends the box of its fine
   // cells to the coarse cell's owner.
@@ -111,7 +111,7 @@ ComputeCoarseCellBoxes(const Mesh& grid, const CMFDCoarseMesh& coarse_mesh)
 
 CoarseMeshProlongation::CoarseMeshProlongation(
   const Mesh& grid,
-  const CMFDCoarseMesh& coarse_mesh,
+  const CoarseMesh& coarse_mesh,
   const unsigned int num_groups,
   const std::vector<std::vector<CoarseProlongationSite>>& local_sites,
   const double radius_factor)

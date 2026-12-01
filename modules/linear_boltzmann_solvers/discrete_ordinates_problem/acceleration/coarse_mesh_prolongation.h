@@ -14,7 +14,7 @@
 namespace opensn
 {
 class Cell;
-class CMFDCoarseMesh;
+class CoarseMesh;
 class Mesh;
 
 /**
@@ -22,7 +22,7 @@ class Mesh;
  * each local coarse cell, by local ID. Collective.
  */
 std::vector<std::array<double, 6>> ComputeCoarseCellBoxes(const Mesh& grid,
-                                                          const CMFDCoarseMesh& coarse_mesh);
+                                                          const CoarseMesh& coarse_mesh);
 
 /// A point that carries the value of a coarse cell into the prolongation.
 struct CoarseProlongationSite
@@ -48,7 +48,7 @@ struct CoarseProlongationSite
  * needs on optically thick coarse cells.
  *
  * Construction gathers the centroid, bounding box and sites of every coarse cell to every rank,
- * like the coarse-cell data CMFDCoarseMesh replicates for global aggregation. Each evaluation
+ * like the coarse-cell data CoarseMesh replicates for global aggregation. Each evaluation
  * exchanges only the values of the coarse cells whose kernels reach local cells.
  */
 class CoarseMeshProlongation
@@ -66,7 +66,7 @@ public:
    * \throw std::invalid_argument On every rank, if any rank's input is invalid.
    */
   CoarseMeshProlongation(const Mesh& grid,
-                         const CMFDCoarseMesh& coarse_mesh,
+                         const CoarseMesh& coarse_mesh,
                          unsigned int num_groups,
                          const std::vector<std::vector<CoarseProlongationSite>>& local_sites,
                          double radius_factor);
@@ -103,7 +103,7 @@ private:
   static double Kernel(const Site& site, const Vector3& x);
 
   const Mesh& grid_;
-  const CMFDCoarseMesh& coarse_mesh_;
+  const CoarseMesh& coarse_mesh_;
   const unsigned int num_groups_;
   std::vector<Site> sites_;
   std::vector<double> factors_;

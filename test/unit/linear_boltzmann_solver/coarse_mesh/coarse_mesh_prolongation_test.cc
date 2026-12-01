@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/coarse_mesh_prolongation.h"
-#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_coarse_mesh.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/coarse_mesh.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/runtime.h"
 #include "test/unit/common/mesh_builders.h"
@@ -59,7 +59,7 @@ TEST(CoarseMeshProlongation, ReproducesConstantsAndIsContinuousAcrossCoarseFaces
   // 8x8 fine cells of width 0.5 in 4x4 coarse cells of width 1.
   auto grid = BuildSquareMesh(4.0, 8, 0.0);
   const std::vector<double> edges = {0.0, 1.0, 2.0, 3.0, 4.0};
-  const auto coarse_mesh = CMFDCoarseMesh::BuildCartesianOverlay(*grid, edges, edges, {});
+  const auto coarse_mesh = CoarseMesh::BuildCartesianOverlay(*grid, edges, edges, {});
   const unsigned int num_groups = 2;
   const std::vector<std::vector<CoarseProlongationSite>> no_sites(coarse_mesh.NumLocalCells());
   const CoarseMeshProlongation prolongation(*grid, coarse_mesh, num_groups, no_sites, 1.5);
@@ -112,7 +112,7 @@ TEST(CoarseMeshProlongation, BoundarySiteBlendsTheFactorNearItsFace)
   // Five coarse cells of width 2 on [0, 10] (z axis) and a site with factor 1/4 on the face z = 10.
   auto grid = BuildLineMesh(10.0, 20, 0.0);
   const auto coarse_mesh =
-    CMFDCoarseMesh::BuildCartesianOverlay(*grid, {}, {}, {0.0, 2.0, 4.0, 6.0, 8.0, 10.0});
+    CoarseMesh::BuildCartesianOverlay(*grid, {}, {}, {0.0, 2.0, 4.0, 6.0, 8.0, 10.0});
   std::vector<std::vector<CoarseProlongationSite>> sites(coarse_mesh.NumLocalCells());
   for (const auto& coarse_cell : coarse_mesh.LocalCells())
     if (coarse_cell.centroid.z > 8.0)
@@ -157,7 +157,7 @@ TEST(CoarseMeshProlongation, BoundarySiteBlendsTheFactorNearItsFace)
 TEST(CoarseMeshProlongation, RejectsInvalidInput)
 {
   auto grid = BuildLineMesh(4.0, 4, 0.0);
-  const auto coarse_mesh = CMFDCoarseMesh::BuildCartesianOverlay(*grid, {}, {}, {0.0, 2.0, 4.0});
+  const auto coarse_mesh = CoarseMesh::BuildCartesianOverlay(*grid, {}, {}, {0.0, 2.0, 4.0});
   const std::vector<std::vector<CoarseProlongationSite>> no_sites(coarse_mesh.NumLocalCells());
   EXPECT_THROW(CoarseMeshProlongation(*grid, coarse_mesh, 1, no_sites, 0.0), std::invalid_argument);
   EXPECT_THROW(CoarseMeshProlongation(*grid, coarse_mesh, 1, {}, 1.5), std::invalid_argument);

@@ -3,7 +3,7 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/coarse_scdsa_acceleration.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/acceleration.h"
-#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_vector_tools.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/coarse_mesh_tools.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/ags_linear_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/angle_aggregation.h"
@@ -45,13 +45,6 @@ constexpr double newton_mu_tolerance = 1.0e-13;
 /// chord_contraction of the previous one.
 constexpr double chord_mu_tolerance = 1.0e-2;
 constexpr double chord_contraction = 0.5;
-/// Cap of the coarse diffusion coefficient in units of V / S of the coarse cell, for voids. The
-/// iteration is insensitive to it from about 30 to 1e5 on a 2D core with void channels.
-constexpr double void_diffusion_factor = 1.0e3;
-/// Most merge passes of coarse cells that are slivers of their neighbors.
-constexpr int max_sliver_merge_passes = 4;
-/// Most intervals a thick coarse cell is split into along one axis.
-constexpr uint64_t max_intervals_per_axis = 128;
 /// Convergence requires the last correction to be below this factor times the power-iteration
 /// tolerance, relative to the coarse flux. At a transport eigenpair the correction vanishes with
 /// the residual (1e-11 at fission_source_tol 1e-8). A spurious fixed point of an unstable
@@ -69,9 +62,9 @@ InputParameters
 CoarseSCDSAAcceleration::GetInputParameters()
 {
   auto params = DiscreteOrdinatesKEigenAcceleration::GetInputParameters();
-  AddCMFDCoarseMeshParameter(
+  AddCoarseMeshParameter(
     params, "The coarse-cell coefficients are volume averages of the material cross sections.");
-  AddCMFDCoarseGroupsParameter(params);
+  AddCoarseGroupsParameter(params);
   params.AddOptionalParameter(
     "prolongation_radius",
     1.5,
@@ -114,12 +107,12 @@ CoarseSCDSAAcceleration::Create(const ParameterBlock& params)
 CoarseSCDSAAcceleration::CoarseSCDSAAcceleration(const InputParameters& params)
   : DiscreteOrdinatesKEigenAcceleration(params),
     coarse_mesh_spec_(
-      ParseCMFDCoarseMeshSpec(params.GetParam("coarse_mesh"), "CoarseSCDSAAcceleration")),
+      ParseCoarseMeshSpec(params.GetParam("coarse_mesh"), "CoarseSCDSAAcceleration")),
     prolongation_radius_(params.GetParamValue<double>("prolongation_radius")),
     max_coarse_cell_mfp_(params.GetParamValue<double>("max_coarse_cell_mfp")),
     num_groups_(do_problem_.GetNumGroups()),
-    group_aggregation_size_(ParseCMFDCoarseGroups(
-      params.GetParam("coarse_groups"), num_groups_, "CoarseSCDSAAcceleration")),
+    group_aggregation_size_(
+      ParseCoarseGroups(params.GetParam("coarse_groups"), num_groups_, "CoarseSCDSAAcceleration")),
     num_coarse_groups_((num_groups_ + group_aggregation_size_ - 1) / group_aggregation_size_)
 {
 }
@@ -146,7 +139,7 @@ CoarseSCDSAAcceleration::CheckRequirements(std::vector<std::string>& errors) con
   // The radial weight of 1D cylindrical cells is not that of the 2D RZ measure used below.
   if (do_problem_.GetGeometryType() == GeometryType::ONED_CYLINDRICAL)
     errors.emplace_back(GetName() + " is not supported in 1D cylindrical geometry.");
-  CheckCMFDCoarseMeshSpec(coarse_mesh_spec_, GetName(), errors);
+  CheckCoarseMeshSpec(coarse_mesh_spec_, GetName(), errors);
 
   // The residual is the scattering source of the last sweep, which is known only for a classic
   // Richardson sweep with nothing applied after it.
@@ -198,8 +191,8 @@ void
 CoarseSCDSAAcceleration::Initialize()
 {
   const auto& grid = *do_problem_.GetGrid();
-  coarse_mesh_ = BuildCMFDCoarseMesh(coarse_mesh_spec_, grid, "Coarse SCDSA");
-  MergeSliverCells();
+  coarse_mesh_ = BuildCoarseMesh(coarse_mesh_spec_, grid, "Coarse SCDSA");
+  MergeSliverCoarseCells(grid, coarse_mesh_, GetName());
 
   node_offsets_.assign(grid.GetLocalCellCount(), 0);
   num_local_nodes_ = 0;
@@ -210,9 +203,9 @@ CoarseSCDSAAcceleration::Initialize()
     num_local_nodes_ += static_cast<std::size_t>(views[cell->local_id].GetNumNodes());
   }
 
-  Homogenize();
-  if (SubdivideThickCells())
-    Homogenize();
+  coarse_xs_ = HomogenizeCoarseMeshXS(do_problem_, coarse_mesh_);
+  if (SplitThickCoarseCells(grid, coarse_mesh_, coarse_xs_, max_coarse_cell_mfp_, GetName()))
+    coarse_xs_ = HomogenizeCoarseMeshXS(do_problem_, coarse_mesh_);
   // The diffusion coupling of a face on which both coarse centroids lie is undefined. The geometry
   // is rejected on every rank, after the merge and the split that change the coarse cells.
   if (const auto degenerate_faces = coarse_mesh_.CountFacesWithBothCentroidsOnFace();
@@ -221,7 +214,9 @@ CoarseSCDSAAcceleration::Initialize()
       GetName() + " coarse_mesh: " + std::to_string(degenerate_faces) +
       " coarse-face sides lie between two coarse cells whose centroids are both on the face, so "
       "the face has no diffusion coupling. Split the nonconvex coarse regions.");
-  CollapseEnergy();
+  auto collapsed = CollapseCoarseMeshXS(coarse_xs_, group_aggregation_size_, GetName());
+  collapsed_xs_ = std::move(collapsed.cells);
+  spectra_ = std::move(collapsed.spectra);
   NumberUnknowns();
   prolongation_ = std::make_unique<CoarseMeshProlongation>(
     grid, coarse_mesh_, num_groups_, BuildBoundarySites(), prolongation_radius_);
@@ -368,7 +363,7 @@ CoarseSCDSAAcceleration::PostPowerIteration()
 
   // Scale of the coarse flux, for the Newton stopping test.
   const auto coarse_phi =
-    CMFDRestrictScalarFlux(do_problem_, 0, num_groups_, coarse_mesh_, phi_new_local_);
+    RestrictScalarFluxToCoarseMesh(do_problem_, 0, num_groups_, coarse_mesh_, phi_new_local_);
   double local_scale = 0.0;
   for (const double value : coarse_phi)
     local_scale = std::max(local_scale, std::fabs(value));
@@ -576,8 +571,8 @@ void
 CoarseSCDSAAcceleration::RestrictToVec(const std::vector<double>& phi, Vec out) const
 {
   // The restriction sums the transport groups of each coarse group.
-  const auto averages =
-    CMFDRestrictScalarFlux(do_problem_, 0, num_groups_, group_aggregation_size_, coarse_mesh_, phi);
+  const auto averages = RestrictScalarFluxToCoarseMesh(
+    do_problem_, 0, num_groups_, group_aggregation_size_, coarse_mesh_, phi);
   OpenSnPETScCall(VecSet(out, 0.0));
   for (const auto& coarse_cell : coarse_mesh_.LocalCells())
     for (unsigned int g = 0; g < num_coarse_groups_; ++g)
@@ -588,479 +583,6 @@ CoarseSCDSAAcceleration::RestrictToVec(const std::vector<double>& phi, Vec out) 
                     INSERT_VALUES));
   OpenSnPETScCall(VecAssemblyBegin(out));
   OpenSnPETScCall(VecAssemblyEnd(out));
-}
-
-void
-CoarseSCDSAAcceleration::Homogenize()
-{
-  const auto& grid = *do_problem_.GetGrid();
-  const auto& unit_cell_matrices = do_problem_.GetUnitCellMatrices();
-  const auto& xs_map = do_problem_.GetBlockID2XSMap();
-  const bool adjoint = do_problem_.GetOptions().adjoint;
-  const auto G = static_cast<std::size_t>(num_groups_);
-
-  // The volume of each material block in each coarse cell, summed on the coarse cell's owner.
-  std::map<std::tuple<int, uint64_t, unsigned int>, double> record_volumes;
-  for (const auto& membership : coarse_mesh_.LocalFineCellMemberships())
-  {
-    const auto& cell = grid.GetGlobalCell(membership.fine_cell_id);
-    const auto& intV_shapeI = unit_cell_matrices[cell.local_id].intV_shapeI;
-    const double volume = std::accumulate(intV_shapeI.begin(), intV_shapeI.end(), 0.0);
-    record_volumes[{
-      membership.coarse_cell_partition_id, membership.coarse_cell_id, cell.block_id}] += volume;
-  }
-  std::map<int, std::vector<uint64_t>> pid_keys;
-  std::map<int, std::vector<double>> pid_volumes;
-  for (const auto& [key, volume] : record_volumes)
-  {
-    const auto pid = std::get<0>(key);
-    pid_keys[pid].push_back(std::get<1>(key));
-    pid_keys[pid].push_back(std::get<2>(key));
-    pid_volumes[pid].push_back(volume);
-  }
-  const auto received_keys = MapAllToAll(pid_keys);
-  const auto received_volumes = MapAllToAll(pid_volumes);
-  std::vector<std::map<unsigned int, double>> block_volumes(coarse_mesh_.NumLocalCells());
-  for (const auto& [pid, keys] : received_keys)
-  {
-    const auto& volumes = received_volumes.at(pid);
-    OpenSnLogicalErrorIf(keys.size() != 2 * volumes.size(),
-                         GetName() + ": invalid homogenization buffer.");
-    for (std::size_t r = 0; r < volumes.size(); ++r)
-      block_volumes[coarse_mesh_.LocalCellFromGlobalID(keys[2 * r]).local_id]
-                   [static_cast<unsigned int>(keys[2 * r + 1])] += volumes[r];
-  }
-
-  const bool delayed = UseDelayedNeutronProduction(do_problem_);
-  coarse_xs_.assign(coarse_mesh_.NumLocalCells(), {});
-  weighted_volumes_.assign(coarse_mesh_.NumLocalCells(), 0.0);
-  for (const auto& coarse_cell : coarse_mesh_.LocalCells())
-  {
-    auto& xs = coarse_xs_[coarse_cell.local_id];
-    xs.diffusion.assign(G, 0.0);
-    xs.removal.assign(G, 0.0);
-    xs.scattering.assign(G * G, 0.0);
-    xs.production.assign(G * G, 0.0);
-    const auto& blocks = block_volumes[coarse_cell.local_id];
-    double volume = 0.0;
-    for (const auto& [block_id, block_volume] : blocks)
-      volume += block_volume;
-    OpenSnLogicalErrorIf(not(volume > 0.0), GetName() + ": a coarse cell has no volume.");
-    weighted_volumes_[coarse_cell.local_id] = volume;
-    std::vector<double> sigma_tr(G, 0.0);
-    for (const auto& [block_id, block_volume] : blocks)
-    {
-      const double w = block_volume / volume;
-      const auto& block_xs = *xs_map.at(block_id);
-      const auto& sigma_t = block_xs.GetSigmaTotal();
-      const auto& transport = block_xs.GetSigmaTransport(adjoint);
-      const auto& transfer = block_xs.GetTransferMatrix(0, adjoint);
-      for (std::size_t g = 0; g < G; ++g)
-      {
-        sigma_tr[g] += w * transport[g];
-        xs.removal[g] += w * sigma_t[g];
-        for (const auto& [_, gp, sigma_s] : transfer.Row(g))
-        {
-          if (gp == g)
-            xs.removal[g] -= w * sigma_s;
-          else
-            xs.scattering[g * G + gp] += w * sigma_s;
-        }
-      }
-      if (block_xs.IsFissionable())
-      {
-        // In adjoint mode the production matrix is transposed, and so is the delayed production.
-        const auto& production = block_xs.GetProductionMatrix(adjoint);
-        for (std::size_t g = 0; g < G; ++g)
-          for (std::size_t gp = 0; gp < G; ++gp)
-          {
-            double value = production[g][gp];
-            if (delayed)
-              value += adjoint ? ComputeDelayedFissionProduction(block_xs, gp, g)
-                               : ComputeDelayedFissionProduction(block_xs, g, gp);
-            xs.production[g * G + gp] += w * value;
-          }
-      }
-    }
-    // Transport carries the error across a void unchanged, as an infinite diffusion coefficient
-    // would. The coefficient is capped at void_diffusion_factor V / S, with S the area of the
-    // cell's faces other than reflecting boundaries (V / S is about a quarter of the mean chord
-    // length). The cap applies only to cells thinner than about 1 / (3 void_diffusion_factor) mean
-    // free paths. Without it, the coupling of two void cells is up to 1e11 times that of other
-    // cells and the bordered coarse matrix cannot be solved to the Newton tolerance. A cap near V /
-    // S is too weak a coupling, and the iteration then diverges on voids.
-    double exposed_area = 0.0;
-    for (const auto& face : coarse_cell.faces)
-    {
-      if (not face.has_neighbor)
-      {
-        const auto bc = do_problem_.GetBoundaryDefinitions().find(face.neighbor_id);
-        if (bc != do_problem_.GetBoundaryDefinitions().end() and
-            bc->second.type == LBSBoundaryType::REFLECTING)
-          continue;
-      }
-      exposed_area += face.area * MeasureWeight(face.centroid);
-    }
-    const double cap = exposed_area > 0.0 ? void_diffusion_factor * volume / exposed_area
-                                          : MultiGroupXS::MAX_DIFFUSION_COEFFICIENT;
-    for (std::size_t g = 0; g < G; ++g)
-      xs.diffusion[g] = sigma_tr[g] >= MultiGroupXS::TRANSPORT_XS_TOLERANCE
-                          ? std::min(1.0 / (3.0 * sigma_tr[g]), cap)
-                          : cap;
-  }
-}
-
-std::vector<double>
-CoarseSCDSAAcceleration::FlatFluxFissionSource() const
-{
-  // The fission source of the whole problem from a flat flux: s_g = sum_C V_C sum_gp F[g, gp].
-  const auto G = static_cast<std::size_t>(num_groups_);
-  std::vector<double> local_source(G, 0.0);
-  for (const auto& coarse_cell : coarse_mesh_.LocalCells())
-    for (std::size_t g = 0; g < G; ++g)
-      for (std::size_t gp = 0; gp < G; ++gp)
-        local_source[g] += weighted_volumes_[coarse_cell.local_id] *
-                           coarse_xs_[coarse_cell.local_id].production[g * G + gp];
-  std::vector<double> source(G, 0.0);
-  opensn::mpi_comm.all_reduce(local_source, source, mpi::op::sum<double>());
-  return source;
-}
-
-std::vector<double>
-CoarseSCDSAAcceleration::InfiniteMediumSpectrum(const CoarseCellXS& xs,
-                                                const std::vector<double>& source) const
-{
-  // Solve (T - S) xi = s by Gaussian elimination with partial pivoting. T - S is the cell's
-  // removal minus its transfers between groups, an M-matrix when every group absorbs, so that xi
-  // is positive.
-  const auto G = static_cast<std::size_t>(num_groups_);
-  std::vector<double> a(G * G, 0.0);
-  for (std::size_t g = 0; g < G; ++g)
-    for (std::size_t gp = 0; gp < G; ++gp)
-      a[g * G + gp] = g == gp ? xs.removal[g] : -xs.scattering[g * G + gp];
-  std::vector<double> b = source;
-  for (std::size_t c = 0; c < G; ++c)
-  {
-    std::size_t pivot = c;
-    for (std::size_t r = c + 1; r < G; ++r)
-      if (std::fabs(a[r * G + c]) > std::fabs(a[pivot * G + c]))
-        pivot = r;
-    if (a[pivot * G + c] == 0.0)
-      return {};
-    if (pivot != c)
-    {
-      for (std::size_t k = 0; k < G; ++k)
-        std::swap(a[c * G + k], a[pivot * G + k]);
-      std::swap(b[c], b[pivot]);
-    }
-    for (std::size_t r = c + 1; r < G; ++r)
-    {
-      const double factor = a[r * G + c] / a[c * G + c];
-      for (std::size_t k = c; k < G; ++k)
-        a[r * G + k] -= factor * a[c * G + k];
-      b[r] -= factor * b[c];
-    }
-  }
-  std::vector<double> xi(G, 0.0);
-  for (std::size_t c = G; c-- > 0;)
-  {
-    double sum = b[c];
-    for (std::size_t k = c + 1; k < G; ++k)
-      sum -= a[c * G + k] * xi[k];
-    xi[c] = sum / a[c * G + c];
-  }
-  return xi;
-}
-
-bool
-CoarseSCDSAAcceleration::MergeSliverCells()
-{
-  // A coarse cell much smaller than each of its neighbors comes from an overlay plane that cuts
-  // a thin layer of fine cells off a region, or from a fragment that the fine cells' centroids
-  // cut off. Its centroid lies next to its faces, so its two-point couplings are far larger than
-  // its neighbors', and its prolongation kernels are tiny. On the CASL 2Q lattice, whose spacer
-  // grid straps lie on the lattice planes, 40 such cells tripled the sweeps. A sliver is merged
-  // into the larger neighbor with which it shares the most face area. A chain of slivers needs
-  // several passes.
-  const auto& grid = *do_problem_.GetGrid();
-  const int rank = opensn::mpi_comm.rank();
-  bool merged_any = false;
-  std::size_t total_merged = 0;
-  const auto num_before = coarse_mesh_.NumGlobalCells();
-  for (int pass = 0; pass < max_sliver_merge_passes; ++pass)
-  {
-    // The volumes of the neighbors owned by other ranks.
-    std::map<int, std::set<uint64_t>> request_sets;
-    for (const auto& coarse_cell : coarse_mesh_.LocalCells())
-      for (const auto& face : coarse_cell.faces)
-        if (face.has_neighbor and face.neighbor_partition_id != rank)
-          request_sets[face.neighbor_partition_id].insert(face.neighbor_id);
-    std::map<int, std::vector<uint64_t>> requests;
-    for (const auto& [pid, ids] : request_sets)
-      requests[pid] = {ids.begin(), ids.end()};
-    const auto received_requests = MapAllToAll(requests);
-    std::map<int, std::vector<double>> responses;
-    for (const auto& [pid, ids] : received_requests)
-      for (const auto id : ids)
-        responses[pid].push_back(coarse_mesh_.LocalCellFromGlobalID(id).volume);
-    const auto received = MapAllToAll(responses);
-    std::map<uint64_t, double> neighbor_volumes;
-    for (const auto& [pid, ids] : requests)
-    {
-      const auto& values = received.at(pid);
-      OpenSnLogicalErrorIf(values.size() != ids.size(),
-                           GetName() + ": invalid sliver exchange buffer.");
-      for (std::size_t i = 0; i < ids.size(); ++i)
-        neighbor_volumes[ids[i]] = values[i];
-    }
-    const auto Volume = [&](const uint64_t id)
-    {
-      return coarse_mesh_.HasLocalCoarseCell(id) ? coarse_mesh_.LocalCellFromGlobalID(id).volume
-                                                 : neighbor_volumes.at(id);
-    };
-
-    // Each sliver and the neighbor it merges into.
-    std::vector<uint64_t> local_pairs;
-    for (const auto& coarse_cell : coarse_mesh_.LocalCells())
-    {
-      std::map<uint64_t, double> shared_area;
-      double smallest_neighbor = std::numeric_limits<double>::infinity();
-      for (const auto& face : coarse_cell.faces)
-        if (face.has_neighbor)
-        {
-          shared_area[face.neighbor_id] += face.area;
-          smallest_neighbor = std::min(smallest_neighbor, Volume(face.neighbor_id));
-        }
-      if (shared_area.empty() or
-          not(coarse_cell.volume < CMFDCoarseMesh::overlay_sliver_fraction * smallest_neighbor))
-        continue;
-      uint64_t target = 0;
-      double best_area = -1.0;
-      for (const auto& [id, area] : shared_area)
-        if (Volume(id) > coarse_cell.volume and area > best_area)
-        {
-          best_area = area;
-          target = id;
-        }
-      if (best_area > 0.0)
-        local_pairs.insert(local_pairs.end(), {coarse_cell.global_id, target});
-    }
-    std::uint64_t local_count = local_pairs.size();
-    std::vector<std::uint64_t> counts(opensn::mpi_comm.size(), 0);
-    opensn::mpi_comm.all_gather(local_count, counts);
-    std::vector<int> int_counts(counts.size());
-    std::vector<int> displacements(counts.size(), 0);
-    for (std::size_t r = 0; r < counts.size(); ++r)
-    {
-      int_counts[r] = static_cast<int>(counts[r]);
-      if (r > 0)
-        displacements[r] = displacements[r - 1] + int_counts[r - 1];
-    }
-    std::vector<uint64_t> all_pairs;
-    opensn::mpi_comm.all_gather(local_pairs, all_pairs, int_counts, displacements);
-    if (all_pairs.empty())
-      break;
-    std::map<uint64_t, uint64_t> merge_into;
-    for (std::size_t i = 0; i + 1 < all_pairs.size(); i += 2)
-      merge_into[all_pairs[i]] = all_pairs[i + 1];
-    total_merged += merge_into.size();
-
-    std::map<uint64_t, uint64_t> fine_keys;
-    for (const auto& membership : coarse_mesh_.LocalFineCellMemberships())
-    {
-      const auto it = merge_into.find(membership.coarse_cell_id);
-      fine_keys[membership.fine_cell_id] =
-        it == merge_into.end() ? membership.coarse_cell_id : it->second;
-    }
-    coarse_mesh_ = CMFDCoarseMesh::BuildFromRegionKeys(grid, fine_keys);
-    merged_any = true;
-  }
-  if (merged_any)
-    log.Log0() << GetName() << ": merged " << total_merged << " coarse cells smaller than "
-               << CMFDCoarseMesh::overlay_sliver_fraction << " of each neighbor into a neighbor, "
-               << num_before << " -> " << coarse_mesh_.NumGlobalCells() << " coarse cells.";
-  return merged_any;
-}
-
-bool
-CoarseSCDSAAcceleration::SubdivideThickCells()
-{
-  if (max_coarse_cell_mfp_ <= 0.0)
-    return false;
-  const auto& grid = *do_problem_.GetGrid();
-  const auto G = static_cast<std::size_t>(num_groups_);
-  const auto source = FlatFluxFissionSource();
-  const auto boxes = ComputeCoarseCellBoxes(grid, coarse_mesh_);
-
-  // The number of equal intervals of each local coarse cell along each axis, from its transport
-  // cross section weighted by its infinite-medium spectrum.
-  std::vector<std::array<int, 3>> intervals(coarse_mesh_.NumLocalCells(), {1, 1, 1});
-  std::size_t local_split = 0;
-  for (const auto& coarse_cell : coarse_mesh_.LocalCells())
-  {
-    const auto& xs = coarse_xs_[coarse_cell.local_id];
-    const auto xi = InfiniteMediumSpectrum(xs, source);
-    double weight = 0.0;
-    double weighted_sigma_tr = 0.0;
-    for (std::size_t g = 0; g < G; ++g)
-    {
-      const double w = (not xi.empty() and xi[g] > 0.0 and std::isfinite(xi[g])) ? xi[g] : 0.0;
-      weight += w;
-      weighted_sigma_tr += w / (3.0 * xs.diffusion[g]);
-    }
-    if (not(weight > 0.0))
-      continue;
-    const double sigma_tr = weighted_sigma_tr / weight;
-    const auto& box = boxes[coarse_cell.local_id];
-    auto& n = intervals[coarse_cell.local_id];
-    for (int a = 0; a < 3; ++a)
-    {
-      const double tau = sigma_tr * (box[3 + a] - box[a]);
-      if (std::isfinite(tau) and tau > max_coarse_cell_mfp_)
-        n[a] = static_cast<int>(
-          std::min<double>(max_intervals_per_axis, std::ceil(tau / max_coarse_cell_mfp_)));
-    }
-    if (n[0] * n[1] * n[2] > 1)
-      ++local_split;
-  }
-  std::size_t split = 0;
-  opensn::mpi_comm.all_reduce(local_split, split, mpi::op::sum<std::size_t>());
-  if (split == 0)
-    return false;
-
-  // Each rank sends the centroids of its fine cells to the owners of their coarse cells, which
-  // return the key of the interval box that holds each centroid.
-  std::map<int, std::vector<uint64_t>> query_ids;
-  std::map<int, std::vector<double>> query_points;
-  for (const auto& membership : coarse_mesh_.LocalFineCellMemberships())
-  {
-    const auto& cell = grid.GetGlobalCell(membership.fine_cell_id);
-    query_ids[membership.coarse_cell_partition_id].push_back(membership.coarse_cell_id);
-    auto& points = query_points[membership.coarse_cell_partition_id];
-    points.insert(points.end(), {cell.centroid.x, cell.centroid.y, cell.centroid.z});
-  }
-  const auto received_ids = MapAllToAll(query_ids);
-  const auto received_points = MapAllToAll(query_points);
-  std::map<int, std::vector<uint64_t>> replies;
-  for (const auto& [pid, ids] : received_ids)
-  {
-    const auto& points = received_points.at(pid);
-    OpenSnLogicalErrorIf(points.size() != 3 * ids.size(),
-                         GetName() + ": invalid coarse-cell subdivision buffer.");
-    auto& keys = replies[pid];
-    for (std::size_t q = 0; q < ids.size(); ++q)
-    {
-      const auto local_id = coarse_mesh_.LocalCellFromGlobalID(ids[q]).local_id;
-      const auto& box = boxes[local_id];
-      const auto& n = intervals[local_id];
-      uint64_t sub = 0;
-      for (int a = 2; a >= 0; --a)
-      {
-        const double extent = box[3 + a] - box[a];
-        int index = 0;
-        if (n[a] > 1 and extent > 0.0)
-          index =
-            std::clamp(static_cast<int>(std::floor((points[3 * q + a] - box[a]) / extent * n[a])),
-                       0,
-                       n[a] - 1);
-        sub = sub * max_intervals_per_axis + static_cast<uint64_t>(index);
-      }
-      keys.push_back(
-        ids[q] * max_intervals_per_axis * max_intervals_per_axis * max_intervals_per_axis + sub);
-    }
-  }
-  const auto received_keys = MapAllToAll(replies);
-  std::map<int, std::size_t> next;
-  std::map<uint64_t, uint64_t> fine_keys;
-  for (const auto& membership : coarse_mesh_.LocalFineCellMemberships())
-  {
-    const auto pid = membership.coarse_cell_partition_id;
-    fine_keys[membership.fine_cell_id] = received_keys.at(pid).at(next[pid]++);
-  }
-
-  const auto num_before = coarse_mesh_.NumGlobalCells();
-  coarse_mesh_ = CMFDCoarseMesh::BuildFromRegionKeys(grid, fine_keys);
-  log.Log0() << GetName() << ": split " << split << " of " << num_before
-             << " coarse cells thicker than " << max_coarse_cell_mfp_
-             << " transport mean free paths, giving " << coarse_mesh_.NumGlobalCells()
-             << " coarse cells.";
-  return true;
-}
-
-void
-CoarseSCDSAAcceleration::CollapseEnergy()
-{
-  const auto G = static_cast<std::size_t>(num_groups_);
-  const auto Gc = static_cast<std::size_t>(num_coarse_groups_);
-  const auto Coarse = [this](const std::size_t g) { return g / group_aggregation_size_; };
-  spectra_.assign(coarse_mesh_.NumLocalCells(), std::vector<double>(G, 1.0));
-  if (group_aggregation_size_ == 1)
-  {
-    collapsed_xs_ = coarse_xs_;
-    return;
-  }
-
-  const auto source = FlatFluxFissionSource();
-
-  std::size_t local_fallbacks = 0;
-  collapsed_xs_.assign(coarse_mesh_.NumLocalCells(), {});
-  for (const auto& coarse_cell : coarse_mesh_.LocalCells())
-  {
-    const auto& xs = coarse_xs_[coarse_cell.local_id];
-    auto& xi = spectra_[coarse_cell.local_id];
-
-    const auto raw = InfiniteMediumSpectrum(xs, source);
-    const bool singular = raw.empty();
-    if (not singular)
-      xi = raw;
-
-    // Normalize within each coarse group. A coarse group whose spectrum is not positive, which a
-    // material without absorption can give, gets a flat spectrum.
-    for (std::size_t cg = 0; cg < Gc; ++cg)
-    {
-      const auto begin = cg * group_aggregation_size_;
-      const auto end = std::min(G, begin + group_aggregation_size_);
-      double sum = 0.0;
-      bool positive = not singular;
-      for (auto g = begin; g < end; ++g)
-      {
-        positive = positive and std::isfinite(xi[g]) and xi[g] > 0.0;
-        sum += xi[g];
-      }
-      if (not positive)
-        ++local_fallbacks;
-      for (auto g = begin; g < end; ++g)
-        xi[g] = positive ? xi[g] / sum : 1.0 / static_cast<double>(end - begin);
-    }
-
-    // Galerkin collapse: the restriction sums the groups of a coarse group and the prolongation
-    // multiplies by xi.
-    auto& cx = collapsed_xs_[coarse_cell.local_id];
-    cx.diffusion.assign(Gc, 0.0);
-    cx.removal.assign(Gc, 0.0);
-    cx.scattering.assign(Gc * Gc, 0.0);
-    cx.production.assign(Gc * Gc, 0.0);
-    for (std::size_t g = 0; g < G; ++g)
-    {
-      cx.diffusion[Coarse(g)] += xi[g] * xs.diffusion[g];
-      cx.removal[Coarse(g)] += xi[g] * xs.removal[g];
-      for (std::size_t gp = 0; gp < G; ++gp)
-      {
-        const double transfer = xs.scattering[g * G + gp] * xi[gp];
-        if (Coarse(g) == Coarse(gp))
-          cx.removal[Coarse(g)] -= transfer;
-        else
-          cx.scattering[Coarse(g) * Gc + Coarse(gp)] += transfer;
-        cx.production[Coarse(g) * Gc + Coarse(gp)] += xs.production[g * G + gp] * xi[gp];
-      }
-    }
-  }
-  std::size_t fallbacks = 0;
-  opensn::mpi_comm.all_reduce(local_fallbacks, fallbacks, mpi::op::sum<std::size_t>());
-  if (fallbacks > 0)
-    log.Log0Warning() << GetName() << ": " << fallbacks
-                      << " coarse-cell energy groups have no positive infinite-medium spectrum "
-                         "and use a flat one.";
 }
 
 void
@@ -1117,20 +639,14 @@ CoarseSCDSAAcceleration::NumberUnknowns()
 }
 
 double
-CoarseSCDSAAcceleration::MeasureWeight(const Vector3& point) const
-{
-  return do_problem_.GetGeometryType() == GeometryType::TWOD_CYLINDRICAL ? point.x : 1.0;
-}
-
-double
-CoarseSCDSAAcceleration::FaceCoupling(const CMFDCoarseCell& coarse_cell,
-                                      const CMFDCoarseFace& face,
+CoarseSCDSAAcceleration::FaceCoupling(const CoarseCell& coarse_cell,
+                                      const CoarseFace& face,
                                       const unsigned int g) const
 {
   const double owner_diffusion = collapsed_xs_[coarse_cell.local_id].diffusion[g];
   // Straight faces: the integral of r over the face is its length times the radius of its
   // centroid.
-  const double area = face.area * MeasureWeight(face.centroid);
+  const double area = face.area * CoarseMeshMeasureWeight(do_problem_, face.centroid);
   // The centroid of a nonconvex coarse cell can lie on one of its faces. That half has no
   // resistance, so the interface coupling is the other half. Initialize() rejects a face on which
   // both centroids lie.
@@ -1192,7 +708,7 @@ CoarseSCDSAAcceleration::BuildBoundarySites() const
         std::vector<double> factors(num_groups_);
         for (unsigned int g = 0; g < num_groups_; ++g)
         {
-          const double t = coarse_xs_[coarse_cell.local_id].diffusion[g] / distance;
+          const double t = coarse_xs_.cells[coarse_cell.local_id].diffusion[g] / distance;
           factors[g] = t / (t + 0.5);
         }
         sites[coarse_cell.local_id].push_back({face.centroid, std::move(factors)});
@@ -1299,7 +815,7 @@ CoarseSCDSAAcceleration::AssembleOperators()
   for (const auto& coarse_cell : coarse_mesh_.LocalCells())
   {
     const auto& xs = collapsed_xs_[coarse_cell.local_id];
-    const double volume = weighted_volumes_[coarse_cell.local_id];
+    const double volume = coarse_xs_.volumes[coarse_cell.local_id];
     for (unsigned int g = 0; g < G; ++g)
     {
       const auto row = MapDOF(coarse_cell.global_id, g);
