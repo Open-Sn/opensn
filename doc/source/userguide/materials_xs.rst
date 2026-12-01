@@ -320,8 +320,17 @@ spectrum, the entry for ``(g_to, g_from)`` is :math:`\chi^{g_\text{to}}
 Energy Deposition in OpenSn Files
 ---------------------------------
 
-A native file may carry the energy deposited per unit scalar flux in each group,
-in whatever unit the user keeps consistent across materials. The optional
+A native file may carry an energy deposition coefficient
+:math:`\mathrm{ED}_g` for each group :math:`g`: the energy deposited per unit
+group scalar flux. Without CSDA, the ``energy_deposition`` field function
+(below) is :math:`\sum_g \mathrm{ED}_g\,\phi_g`, where :math:`\phi_g` is the
+group-integrated scalar flux of the solution. The flux takes its units from
+the problem's source; in a k-eigenvalue solve its scale is set by the solver's
+normalization. :math:`\mathrm{ED}_g` is therefore an energy per unit length.
+For example, coefficients in :math:`\mathrm{MeV/cm}` and a scalar flux in
+:math:`\mathrm{cm^{-2}\,s^{-1}}` give an energy deposition rate density in
+:math:`\mathrm{MeV\,cm^{-3}\,s^{-1}}`. OpenSn does not convert units, so any
+consistent system works if every material uses the same one. The optional
 section lists one ``group value`` entry per group, as ``SIGMA_T`` does:
 
 .. code-block:: none
