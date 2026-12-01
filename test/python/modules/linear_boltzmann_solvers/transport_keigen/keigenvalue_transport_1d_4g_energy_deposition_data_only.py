@@ -185,7 +185,8 @@ if __name__ == "__main__":
             d = abs(a - b)
             local_diff = max(local_diff, d) if math.isfinite(d) else math.inf
     phi_diff = MPIAllReduce(local_diff, "max")
-    phi_max = MPIAllReduce(max(abs(a) for a in phi_0), "max")
+    # A rank without cells must still join the reduction.
+    phi_max = MPIAllReduce(max((abs(a) for a in phi_0), default=0.0), "max")
 
     fuel_err = energy_deposition_rel_err(problem_1, "fuel", -1.0, 50.0)
     refl_err = energy_deposition_rel_err(problem_1, "reflector", 50.0, 101.0)
