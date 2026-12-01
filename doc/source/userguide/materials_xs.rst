@@ -160,6 +160,7 @@ cross section data:
 * ``nu_prompt_sigma_f``
 * ``nu_delayed_sigma_f``
 * ``inv_velocity``
+* ``energy_deposition``
 * ``has_custom_xs(name)``
 * ``get_custom_xs(name)``
 * ``custom_xs_names()``
@@ -355,8 +356,9 @@ The rules are:
 * Every value must be finite. The sign is not restricted.
 * Groups that are not listed read as zero. More entries than groups is an
   error.
-* A file without the section is read as before: ``GetEnergyDeposition`` returns
-  an empty vector.
+* :py:attr:`pyopensn.xs.MultiGroupXS.energy_deposition` holds the values read,
+  one per group. A file without the section is read as before, and the
+  property is empty.
 
 The values are stored in the same data that
 :py:meth:`pyopensn.xs.MultiGroupXS.LoadFromCEPXS` fills, so the rest follows
