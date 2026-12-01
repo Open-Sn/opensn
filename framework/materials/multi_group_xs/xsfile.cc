@@ -7,7 +7,10 @@
 #include "framework/logging/log.h"
 #include "framework/utils/caliper_scopes.h"
 
+#include <cctype>
 #include <cmath>
+#include <sstream>
+#include <stdexcept>
 #include <unordered_set>
 
 namespace opensn
@@ -223,6 +226,19 @@ XSFile::Read()
           nu_sigma_f_.clear();
         }
       } // if nu_sigma_f
+
+      //
+      // Read energy deposition data
+      //
+
+      if (fw == "ENERGY_DEPOSITION_BEGIN")
+      {
+        require_num_groups();
+        mark_unique_section("ENERGY_DEPOSITION");
+        Read1DData("ENERGY_DEPOSITION", energy_deposition_, num_groups_, f, ls, ln);
+        OpenSnLogicalErrorIf(not IsFiniteVector(energy_deposition_),
+                             "Energy deposition values must be finite.");
+      } // if energy_deposition
 
       //
       // Read neutrons per fission data
@@ -486,7 +502,8 @@ XSFile::Read()
         fw == "NU_DELAYED_BEGIN" or fw == "BETA_BEGIN" or fw == "CHI_BEGIN" or
         fw == "CHI_PROMPT_BEGIN" or fw == "CHI_DELAYED_BEGIN" or
         fw == "PRECURSOR_DECAY_CONSTANTS_BEGIN" or fw == "PRECURSOR_FRACTIONAL_YIELDS_BEGIN" or
-        fw == "TRANSFER_MOMENTS_BEGIN" or fw == "PRODUCTION_MATRIX_BEGIN";
+        fw == "TRANSFER_MOMENTS_BEGIN" or fw == "PRODUCTION_MATRIX_BEGIN" or
+        fw == "ENERGY_DEPOSITION_BEGIN";
       OpenSnLogicalErrorIf(not recognized and not fw.empty() and fw.front() != '#',
                            "Unknown top-level token \"" + fw + "\" encountered.");
     } // try
@@ -640,23 +657,69 @@ XSFile::Read1DData(const std::string& keyword,
 
       if (first_token.front() != '#')
       {
-        // Parse strict "<idx> <value>" format.
+        // Parse strict "<idx> <value>" format. The index must be the whole token, written with
+        // digits only: no sign, no fraction, no exponent.
+        if (not std::isdigit(static_cast<unsigned char>(first_token.front())))
+        {
+          std::ostringstream err;
+          err << "Index \"" << first_token << "\" in " << keyword
+              << " does not start with a digit.";
+          OpenSnLogicalError(err.str());
+        }
         std::size_t i = 0;
-        double value = 0.0;
+        std::size_t pos = 0;
+        bool index_in_range = true;
         try
         {
-          i = static_cast<std::size_t>(std::stoul(first_token));
-          OpenSnLogicalErrorIf(not(static_cast<bool>(line_stream >> value)),
-                               "Failed parsing indexed 1D data line.");
+          i = static_cast<std::size_t>(std::stoul(first_token, &pos));
         }
-        catch (...)
+        catch (const std::invalid_argument&)
         {
-          std::string msg("Unknown entry token \"");
-          msg.append(first_token)
-            .append("\" encountered while parsing ")
-            .append(keyword)
-            .append(".");
-          OpenSnLogicalError(msg);
+          pos = 0;
+        }
+        catch (const std::out_of_range&)
+        {
+          index_in_range = false;
+        }
+        if (not index_in_range)
+        {
+          std::ostringstream err;
+          err << "Index \"" << first_token << "\" in " << keyword << " is out of range.";
+          OpenSnLogicalError(err.str());
+        }
+        if (pos != first_token.size())
+        {
+          std::ostringstream err;
+          err << "Index \"" << first_token << "\" in " << keyword << " is not an integer.";
+          OpenSnLogicalError(err.str());
+        }
+
+        // The value must follow the index on the same line.
+        line_stream >> std::ws;
+        const auto next = line_stream.peek();
+        if (next == std::istringstream::traits_type::eof() or next == '#')
+        {
+          std::ostringstream err;
+          err << "Missing value after index " << first_token << " in " << keyword << ".";
+          OpenSnLogicalError(err.str());
+        }
+        double value = 0.0;
+        if (not(static_cast<bool>(line_stream >> value)))
+        {
+          std::ostringstream err;
+          err << "Failed parsing indexed 1D data line in " << keyword << ": the value after index "
+              << first_token << " is not a number.";
+          OpenSnLogicalError(err.str());
+        }
+
+        // Only whitespace or a comment may follow the value.
+        std::string trailing;
+        if (static_cast<bool>(line_stream >> trailing) and trailing.front() != '#')
+        {
+          std::ostringstream err;
+          err << "Unexpected text \"" << trailing << "\" after the value of index " << first_token
+              << " in " << keyword << ". Only whitespace or a comment may follow the value.";
+          OpenSnLogicalError(err.str());
         }
 
         OpenSnLogicalErrorIf(i >= n_entries,
