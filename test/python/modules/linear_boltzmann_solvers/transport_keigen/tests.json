@@ -1789,7 +1789,7 @@
   },
   {
     "file": "keigenvalue_transport_3d_2g_unstructured_8rank_cmfd_agg_metrics.py",
-    "comment": "8-rank 3D 2G heterogeneous extruded-unstructured benchmark using rank-local aggregated CMFD acceleration",
+    "comment": "8-rank 3D 2G heterogeneous extruded-unstructured benchmark using CMFD acceleration on a Cartesian overlay",
     "num_procs": 8,
     "weight_class": "long",
     "checks": [
@@ -1802,8 +1802,8 @@
       {
         "type": "KeyValuePair",
         "key": "CMFD_ACCEL category=coarse_mesh metric=aggregation_ratio value=",
-        "goldvalue": 11.3388,
-        "abs_tol": 0.1
+        "goldvalue": 10.393939,
+        "abs_tol": 1e-05
       },
       {
         "type": "KeyValuePair",
@@ -1821,7 +1821,7 @@
   },
   {
     "file": "keigenvalue_transport_3d_2g_unstructured_8rank_cmfd_agg_metrics.py",
-    "comment": "8-rank 3D 2G heterogeneous extruded-unstructured benchmark using rank-local aggregated CMFD acceleration and CBC sweeps",
+    "comment": "8-rank 3D 2G heterogeneous extruded-unstructured benchmark using CMFD acceleration on a Cartesian overlay and CBC sweeps",
     "num_procs": 8,
     "args": [
       "sweep_type=\"CBC\""
@@ -1837,8 +1837,8 @@
       {
         "type": "KeyValuePair",
         "key": "CMFD_ACCEL category=coarse_mesh metric=aggregation_ratio value=",
-        "goldvalue": 11.3388,
-        "abs_tol": 0.1
+        "goldvalue": 10.393939,
+        "abs_tol": 1e-05
       },
       {
         "type": "KeyValuePair",
