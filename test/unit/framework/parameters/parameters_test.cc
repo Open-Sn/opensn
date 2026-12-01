@@ -2,6 +2,8 @@
 #include "framework/parameters/input_parameters.h"
 #include "framework/data_types/allowable_range.h"
 #include <gmock/gmock.h>
+#include <cstdint>
+#include <stdexcept>
 
 using namespace opensn;
 
@@ -196,4 +198,30 @@ TEST(ParametersTest, ArrayOfIntegersAndFloats)
   negative.AddParameter("0", 1);
   negative.AddParameter("1", -1);
   EXPECT_THROW(negative.GetVectorValue<unsigned int>(), std::logic_error);
+}
+
+TEST(ParametersTest, ArrayEntryOutOfRangeOfType)
+{
+  ParameterBlock counts("counts");
+  counts.ChangeToArray();
+  counts.AddParameter("0", 1);
+  counts.AddParameter("1", int64_t{4294967297});
+  EXPECT_EQ(counts.GetVectorValue<int64_t>(), std::vector<int64_t>({1, 4294967297}));
+  EXPECT_THROW(counts.GetVectorValue<int>(), std::out_of_range);
+  EXPECT_THROW(counts.GetVectorValue<unsigned int>(), std::out_of_range);
+
+  // A negative entry for an unsigned type is a sign error, not a range error.
+  ParameterBlock negative("negative");
+  negative.ChangeToArray();
+  negative.AddParameter("0", -1);
+  try
+  {
+    negative.GetVectorValue<unsigned int>();
+    ADD_FAILURE() << "A negative entry was accepted for an unsigned type.";
+  }
+  catch (const std::logic_error& exc)
+  {
+    EXPECT_EQ(dynamic_cast<const std::out_of_range*>(&exc), nullptr)
+      << "A negative entry was reported as out of range.";
+  }
 }

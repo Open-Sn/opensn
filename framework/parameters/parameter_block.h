@@ -4,6 +4,8 @@
 #pragma once
 
 #include "framework/data_types/varying.h"
+#include <cstdint>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <type_traits>
@@ -306,6 +308,19 @@ public:
       }
       catch (const std::exception&)
       {
+        // For an integer entry and an integer type, the value is negative for an unsigned type or
+        // does not fit in the type. The second is reported as a range error.
+        if constexpr (std::is_integral_v<T> and not std::is_same_v<T, bool>)
+          if (param.GetType() == ParameterBlockType::INTEGER)
+          {
+            const auto value = param.GetValue<int64_t>();
+            if (std::is_signed_v<T> or value >= 0)
+              throw std::out_of_range(
+                "Parameter \"" + name_ + "\": entry " + std::to_string(k) + " is " +
+                std::to_string(value) + ", which is outside the range [" +
+                std::to_string(std::numeric_limits<T>::min()) + ", " +
+                std::to_string(std::numeric_limits<T>::max()) + "] of this parameter.");
+          }
         std::string required = "a value of another type";
         if constexpr (std::is_same_v<T, bool>)
           required = "BOOLEAN values";
