@@ -513,10 +513,13 @@
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">data_</span><span class="o">-&gt;</span><span class="n">GetBoolValue</span><span class="p">();</span>
 <span class="w">  </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">/// Returns floating point values if able.</span>
+<span class="w">  </span><span class="c1">/// Returns floating point values if able. An integer is converted to the nearest floating point</span>
+<span class="w">  </span><span class="c1">/// value, so that an input such as `[0, 1, 2]` serves where floating point values are required.</span>
 <span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span>
 <span class="w">  </span><span class="n">FloatType</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetValue</span><span class="p">()</span><span class="w"> </span><span class="k">const</span>
 <span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">type_</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">VaryingDataType</span><span class="o">::</span><span class="n">INTEGER</span><span class="p">)</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="p">(</span><span class="n">data_</span><span class="o">-&gt;</span><span class="n">GetIntegerValue</span><span class="p">());</span>
 <span class="w">    </span><span class="n">CheckTypeMatch</span><span class="p">(</span><span class="n">type_</span><span class="p">,</span><span class="w"> </span><span class="n">VaryingDataType</span><span class="o">::</span><span class="n">FLOAT</span><span class="p">);</span>
 
 <span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">data_</span><span class="o">-&gt;</span><span class="n">GetFloatValue</span><span class="p">();</span>

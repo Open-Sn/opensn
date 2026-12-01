@@ -30,7 +30,11 @@ Includes
 --------
 
 
+- ``cstdint``
+
 - ``framework/data_types/varying.h`` (:ref:`file_framework_data_types_varying.h`)
+
+- ``limits``
 
 - ``map`` (:ref:`file_framework_math_spatial_discretization_cell_mappings_cell_mapping.h`)
 
@@ -39,6 +43,8 @@ Includes
 - ``stdexcept``
 
 - ``string`` (:ref:`file_framework_logging_stringstream_color.h`)
+
+- ``type_traits``
 
 - ``utility``
 
