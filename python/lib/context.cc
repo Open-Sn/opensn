@@ -149,7 +149,7 @@ WrapSysArgv(py::module& context)
     [](py::list sys_argv)
     {
       // looping over each argument of the list
-      for (int i_arg = 0; i_arg < sys_argv.size(); ++i_arg)
+      for (std::size_t i_arg = 0; i_arg < sys_argv.size(); ++i_arg)
       {
         // skip for the first argument (Python script name)
         if (i_arg == 0)
@@ -164,10 +164,17 @@ WrapSysArgv(py::module& context)
           log.SetColorEnabled(false);
           continue;
         }
+        // the value of an option, which must follow it
+        const auto value = [&]()
+        {
+          if (i_arg + 1 >= sys_argv.size())
+            throw std::runtime_error("Missing value for argument: " + arg + "\n");
+          return sys_argv[++i_arg].cast<std::string>();
+        };
         // verbosity
         if (arg == "-v" || arg == "--verbose")
         {
-          auto next_arg = sys_argv[++i_arg].cast<std::string>();
+          auto next_arg = value();
           char* endptr = nullptr;
           const char* str_ptr = next_arg.c_str();
           auto parsed_val = std::strtol(str_ptr, &endptr, 10);
@@ -179,9 +186,11 @@ WrapSysArgv(py::module& context)
         // caliper
         if (arg == "--caliper")
         {
-          auto next_arg = sys_argv[++i_arg].cast<std::string>();
+          // As in the console, the configuration is optional.
+          if (i_arg + 1 < sys_argv.size() and
+              not sys_argv[i_arg + 1].cast<std::string>().starts_with("-"))
+            cali_config = sys_argv[++i_arg].cast<std::string>();
           use_caliper = true;
-          cali_config = next_arg;
           cali_mgr.add(cali_config.c_str());
           cali_set_global_string_byname("opensn.version", GetVersionStr().c_str());
           cali_set_global_string_byname("opensn.input", input_path.c_str());
@@ -197,7 +206,7 @@ WrapSysArgv(py::module& context)
         // execute Python statement
         if (arg == "--py")
         {
-          auto next_arg = sys_argv[++i_arg].cast<std::string>();
+          auto next_arg = value();
           try
           {
             py::exec(next_arg);

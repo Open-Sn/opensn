@@ -152,6 +152,7 @@ endif()
 # Python interface
 option(OPENSN_WITH_PYTHON "Build with python support" ON)
 option(OPENSN_WITH_PYTHON_MODULE "Build with python module" OFF)
+option(OPENSN_CHECK_MPI4PY "Check that mpi4py uses the MPI library that builds OpenSn" ON)
 option(OPENSN_WITH_PRECICE "Build the optional preCICE coupling adapter" OFF)
 # Follow the standard BUILD_TESTING setting when one is provided.
 if(DEFINED BUILD_TESTING)
@@ -165,8 +166,8 @@ if(OPENSN_WITH_PYTHON_MODULE)
 endif()
 
 # dependencies
-if(OPENSN_USE_GPU_AWARE_MPI AND OPENSN_WITH_GPU)
-  # FindMPI then reports MPI_Get_library_version, which the GPU-aware MPI check reads.
+if((OPENSN_USE_GPU_AWARE_MPI AND OPENSN_WITH_GPU) OR (OPENSN_WITH_PYTHON AND OPENSN_CHECK_MPI4PY))
+  # FindMPI then reports MPI_Get_library_version, which the GPU-aware MPI and mpi4py checks read.
   set(MPI_DETERMINE_LIBRARY_VERSION TRUE)
 endif()
 find_package(MPI REQUIRED)

@@ -34,7 +34,8 @@ PyEnv::PyEnv()
   if (not opensnpy::MPI4PyUsesOpenSnMPI(mpi_module) or
       ::MPI_Initialized(&initialized) != MPI_SUCCESS or not initialized)
     throw std::runtime_error(opensnpy::MPI4PyMismatchMessage(
-      py::module::import("mpi4py").attr("__file__").cast<std::string>()));
+      "mpi4py (" + py::module::import("mpi4py").attr("__file__").cast<std::string>() +
+      ") was built with a different MPI library than OpenSn"));
   mpi_comm = mpi::Communicator(*(::PyMPIComm_Get(comm_world.ptr())));
   if (mpi_comm.rank() == 0)
   {

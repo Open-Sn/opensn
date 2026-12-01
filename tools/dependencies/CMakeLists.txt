@@ -274,12 +274,17 @@ if(ENABLE_MPI4PY)
   set(MPI4PY_DIR
       "${CMAKE_INSTALL_PREFIX}/lib/python${Python3_VERSION_MAJOR}.${Python3_VERSION_MINOR}/site-packages")
   message(STATUS "mpi4py will be built with ${MPI_C_COMPILER} for ${Python3_EXECUTABLE} in ${MPI4PY_DIR}")
+  # The build depends on this file, which changes only when the configuration does.
+  set(MPI4PY_CONFIG "${CMAKE_BINARY_DIR}/mpi4py.config")
+  file(CONFIGURE OUTPUT "${MPI4PY_CONFIG}" CONTENT
+       "${Python3_EXECUTABLE}\n${Python3_VERSION}\n${MPI_C_COMPILER}\n${MPI4PY_DIR}\n")
   set(MPI4PY_STAMP "${CMAKE_BINARY_DIR}/mpi4py.stamp")
   add_custom_command(OUTPUT "${MPI4PY_STAMP}"
     COMMAND ${CMAKE_COMMAND} -E env MPI4PY_BUILD_MPICC=${MPI_C_COMPILER}
             ${Python3_EXECUTABLE} -m pip install --no-binary=mpi4py --no-cache-dir --no-deps --upgrade
             --target ${MPI4PY_DIR} mpi4py==4.1.2
     COMMAND ${CMAKE_COMMAND} -E touch "${MPI4PY_STAMP}"
+    DEPENDS "${MPI4PY_CONFIG}"
     COMMENT "Building mpi4py with ${MPI_C_COMPILER}"
     VERBATIM
   )

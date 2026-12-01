@@ -113,12 +113,14 @@ before you configure the dependency build.
 
 Without the dependency build, or with ``-DENABLE_MPI4PY=OFF``, build ``mpi4py``
 from source with the ``mpicc`` of the MPI that builds OpenSn, before you install
-the module, which would otherwise install ``mpi4py`` from a binary package:
+the module, which would otherwise install ``mpi4py`` from a binary package.
+``--force-reinstall`` replaces an ``mpi4py`` that is already installed, which pip
+would otherwise keep:
 
 .. code-block:: shell
 
    MPI4PY_BUILD_MPICC=$(command -v mpicc) python -m pip install \
-       --no-binary=mpi4py --no-cache-dir mpi4py
+       --no-binary=mpi4py --no-cache-dir --force-reinstall mpi4py
 
 Check that ``mpi4py`` reports the MPI library and version that ``mpicc``
 belongs to, as ``mpichversion`` (MPICH) or ``ompi_info --version`` (Open MPI)
@@ -129,9 +131,16 @@ reports them:
    python -c "from mpi4py import MPI; print(MPI.Get_library_version())"
 
 Rebuild ``mpi4py`` whenever OpenSn moves to another MPI, by rerunning the
-dependency build or with the command above and ``--force-reinstall``. If
-``mpi4py`` loads a different MPI library, the console and the module stop at
-startup with an error that names both libraries.
+dependency build or with the command above.
+
+When you configure OpenSn, CMake compares the MPI library that ``mpi4py`` loads
+with the one that builds OpenSn, each in its own process, and stops if they
+differ. ``-DOPENSN_CHECK_MPI4PY=OFF`` skips the check. At startup, the console
+prints the MPI library that OpenSn uses and the ``mpi4py`` it imports, and the
+console and the module stop with an error if ``mpi4py`` was built with a
+different MPI library. With some pairs of libraries, importing such an
+``mpi4py`` into the console can crash before that check, so compare those two
+lines of output if the console fails at startup.
 
 Clone OpenSn
 ------------
