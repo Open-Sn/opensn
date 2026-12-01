@@ -64,9 +64,9 @@ not depend on the iterate, so the coarse operator stays fixed. The correction of
 returns to its transport groups with the same spectrum, before the spatial prolongation.
 
 Collapse reduces the coarse problem, whose direct factorization grows with the square of the
-number of coarse groups per cell. It costs convergence rate: on a 7-group C5G7 core, two transport
-groups per coarse group cost nothing, and one or two coarse groups take 20 to 70 percent more
-sweeps. CMFD loses more under the same collapse.
+number of coarse groups per cell. It can cost convergence rate. Two transport groups per coarse
+group usually cost little, and collapsing many groups to one or two coarse groups can take 20 to
+70 percent more sweeps. CMFD loses more under the same collapse.
 
 Optically Thick Coarse Cells
 ============================
@@ -81,17 +81,16 @@ assembly or a reflector region given as one coarse cell is split.
 
 A coarse cell cannot be smaller than a transport cell. Transport cells many mean free paths thick,
 such as black absorbers meshed with few cells, therefore still converge slowly or not at all.
-Refine the transport mesh there, or use `Anderson Mixing`_. In a 3D assembly with 10 cm axial
-layers, 20 to 30 mean free paths thick, nearly every correction was skipped because the coarse
-solution changed sign. With 2 cm layers, 5 to 6 mean free paths thick, it converged with Anderson
-mixing.
+Refine the transport mesh there, or use `Anderson Mixing`_. On transport cells 20 to 30 mean free
+paths thick, nearly every correction can be skipped because the coarse solution changes sign. On
+cells 5 to 6 mean free paths thick, Anderson mixing converges.
 
 The limit of 3 mean free paths is not a guarantee. In small problems with vacuum on every side and
 a 2D quadrature of 4 or 8 directions, coarse cells 2.5 to 3 mean free paths thick can overcorrect
-one error mode by more than a factor of two, and the iteration then diverges. On a 4 by 9 mean free
-path problem with 4 directions, ``k`` converged while that mode grew, and the power iteration
-reached its iteration limit without reporting convergence. The same problems converged with
-Anderson mixing, with ``max_coarse_cell_mfp`` of 2, or with 32 directions.
+one error mode by more than a factor of two, and the iteration then diverges. ``k`` can converge
+while that mode grows, and the power iteration then reaches its iteration limit without reporting
+convergence. Anderson mixing, ``max_coarse_cell_mfp`` of 2, or more directions converge these
+problems.
 
 Voids
 =====
@@ -145,7 +144,8 @@ Anderson Mixing
 ===============
 
 ``anderson_depth`` of :py:class:`pyopensn.solver.PowerIterationKEigenSolver` combines the last
-``anderson_depth`` power iterations (Walker-Ni type II) after 10 plain iterations. The mixed
+``anderson_depth`` power iterations (Walker-Ni type II) after ``anderson_start`` plain iterations
+(default 3). The mixed
 state is the scalar flux, the lagged angular fluxes of every groupset and k. The lagged fluxes
 are the incoming fluxes of reflecting boundaries and of broken sweep cycles. Without them in the
 state, mixing gains only for the first few iterations. Mixing needs a smooth fixed-point map, so
@@ -154,11 +154,22 @@ it uses 4 sweeps per update unless ``sweeps_per_update`` is set, and it needs
 history, which starts anew after it. Mixing changes the path of the iteration, not its converged
 solution.
 
-Mixing removes error modes that the correction leaves decaying slowly or overshoots. On a 3D
-quarter assembly with 2 cm axial layers, 5 to 6 mean free paths thick, coarse SCDSA alone had not
-converged after 229 updates, and with a depth of 5 it converged in 17. On a small 2D problem with
-vacuum on every side and 4 directions, where the correction overshoots one error mode by more
-than a factor of two and the iteration diverges, a depth of 5 converged in 20 to 28 updates.
+Mixing removes error modes that the correction leaves decaying slowly or overshoots. The coarse
+correction is a diffusion correction with a fixed operator, and it damps some transport error
+modes poorly. In tall problems with vacuum ends, such as a full-height core with axial layers
+several mean free paths thick, the axial mode can then decay so slowly that coarse SCDSA alone
+needs hundreds of updates, and mixing reduces this to a few tens. Mixing also converges problems
+whose correction overshoots an error mode and diverges. Depths of 5 to 8 work well.
+
+The plain iterations before mixing starts let the large changes of k and of the flux shape from
+the initial guess die out. These changes are far from the linear behavior that mixing assumes,
+and mixing them can overshoot, which costs iterations. Plain iterations after that point spend
+sweeps on the slowly decaying modes that mixing removes. The default of 3 suits a flat initial
+guess. To choose ``anderson_start`` for a problem, run with ``verbose_outer_iterations`` and look
+at the changes of k and of the fission source. If they grow or oscillate for several iterations
+after mixing starts, start later. If the plain iterations already show a steady, slow decrease,
+start earlier. Starts between 1 and 10 typically change the number of iterations by up to about
+20 percent.
 
 The mixer stores ``2 * anderson_depth + 2`` copies of the state. On large 3D problems the lagged
 angular fluxes dominate this storage. Anderson mixing is available only with coarse SCDSA.
@@ -194,8 +205,8 @@ Cost
 
 Per update the accelerator restricts three fine-mesh vectors, solves the bordered coarse system
 two to six times with a factorization it keeps while ``1 / k`` changes by less than one percent
-and the steps contract, and adds the prolonged correction. On a 2D C5G7 quarter core with
-pin-cell coarse cells this is six factorizations in 46 updates. It stores two zeroth-moment
+and the steps contract, and adds the prolonged correction. Over a solve this is typically a few
+factorizations in tens of updates. It stores two zeroth-moment
 vectors of the transport mesh and no face currents. Every rank holds the centroid, bounding box
 and boundary points of every coarse cell, as CMFD's global aggregation holds its coarse-cell data.
 Each correction exchanges only the coarse values near a rank's cells.

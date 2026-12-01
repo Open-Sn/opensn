@@ -87,9 +87,14 @@ PowerIterationKEigenSolver::GetInputParameters()
     0,
     "Number of previous power iterations that Anderson mixing combines. Zero disables Anderson "
     "mixing. Mixing combines the scalar flux, the lagged angular fluxes, and k, and starts after "
-    "10 plain power iterations. It needs fission_source_tol > 0 and coarse SCDSA acceleration. "
-    "The mixer stores 2 anderson_depth + 2 copies of that state.");
+    "anderson_start plain power iterations. It needs fission_source_tol > 0 and coarse SCDSA "
+    "acceleration. The mixer stores 2 anderson_depth + 2 copies of that state.");
   params.ConstrainParameterRange("anderson_depth", AllowableRangeLowLimit::New(0));
+  params.AddOptionalParameter(
+    "anderson_start",
+    3,
+    "Number of plain power iterations of each Execute() before Anderson mixing starts. Applies "
+    "only with anderson_depth > 0.");
   params.AddOptionalParameter(
     "sweeps_per_update",
     0,
@@ -119,6 +124,7 @@ PowerIterationKEigenSolver::PowerIterationKEigenSolver(const InputParameters& pa
     fission_source_tolerance_(params.GetParamValue<double>("fission_source_tol")),
     sweeps_per_update_(params.GetParamValue<unsigned int>("sweeps_per_update")),
     anderson_depth_(params.GetParamValue<unsigned int>("anderson_depth")),
+    anderson_start_(params.GetParamValue<unsigned int>("anderson_start")),
     F_prev_(1.0),
     reset_phi0_(params.GetParamValue<bool>("reset_phi0")),
     q_moments_local_(do_problem_->GetQMomentsLocal()),
@@ -272,7 +278,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
     OpenSnLogicalErrorIf(k_eff_ <= 0.0 or not std::isfinite(k_eff_),
                          GetName() + ": invalid k_eff encountered: " + std::to_string(k_eff_));
 
-    const bool anderson_active = anderson and nit >= anderson_start_after_;
+    const bool anderson_active = anderson and nit >= anderson_start_;
     std::vector<double> anderson_input;
     if (anderson_active)
     {

@@ -71,7 +71,7 @@ protected:
   const unsigned int sweeps_per_update_;
   const unsigned int anderson_depth_;
   /// Number of plain power iterations of each Execute() before Anderson mixing starts.
-  const unsigned int anderson_start_after_ = 10;
+  const unsigned int anderson_start_;
   /// The Anderson state is the scalar flux, the lagged angular fluxes of every groupset, and k.
   /// The lagged angular fluxes must be part of it: without them mixing gains only for the first
   /// few iterations.

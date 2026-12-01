@@ -18,9 +18,10 @@ reference to within the eigenvalue tolerances of the solves (1e-10 each). The ac
 tolerance is 1e-8.
 
 On 4 ranks coarse SCDSA alone takes 214 updates (428 sweeps), and with Anderson mixing of depth 5
-and its default of 4 sweeps per update it takes 21 (168 sweeps). On 1 to 3 ranks, without the
-cycles between ranks, the counts are 141 and 20. Without the lagged angular fluxes in the
-Anderson state, mixing takes 37 updates on 4 ranks. The bound of 28 updates fails that defect.
+and its defaults (4 sweeps per update, mixing after 3 plain updates) it takes 19 (152 sweeps). On
+1 to 3 ranks, without the cycles between ranks, the counts are 141 and 18. Without the lagged
+angular fluxes in the Anderson state, mixing takes 27 updates on 4 ranks. The bound of 23 updates
+fails that defect.
 """
 
 import os
@@ -130,5 +131,5 @@ if __name__ == "__main__":
             print(f"Python {name} coarse SCDSA updates: {solver.GetNumPowerIterations()}")
             print(f"Python {name} coarse SCDSA sweeps: {solver.GetNumSweeps()}")
         print(f"Python coarse cells: {mixed_acceleration.GetNumCoarseCells()}")
-        fast = mixed.GetNumPowerIterations() <= 28 and mixed.GetNumSweeps() < plain.GetNumSweeps()
+        fast = mixed.GetNumPowerIterations() <= 23 and mixed.GetNumSweeps() < plain.GetNumSweeps()
         print(f"Python Anderson accelerates: {int(fast)}")

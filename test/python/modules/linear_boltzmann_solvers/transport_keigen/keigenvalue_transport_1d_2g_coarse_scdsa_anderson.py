@@ -13,7 +13,8 @@ groups or one groupset per group.
 The reference eigenpair comes from test/assets/xs/cmfd_dg_slab_reference.py, which assembles
 the same linear DG-S4 system without OpenSn and checks its residual and neutron balance.
 Anderson mixing changes the path of the iteration, not its fixed point, so coarse SCDSA with
-and without Anderson mixing must both reproduce that eigenpair. Both use 4 sweeps per update.
+and without Anderson mixing must both reproduce that eigenpair. Both use 4 sweeps per update, and
+mixing starts after 10 plain updates (anderson_start=10).
 
 The tolerances follow from the iteration tolerances. The power iteration stops when the
 estimated relative k error is below 1e-10 and the estimated RMS fission-source error is below
@@ -23,7 +24,9 @@ cell-mean flux below 1e-6, each with a wide margin.
 Coarse SCDSA takes about 69 updates without mixing and about 31 with it, a ratio of about 2.25.
 A mixer whose history is reset after every update whose correction has not yet vanished mixes
 only the last few updates. It takes 37 updates, a ratio of 1.86. The ratio must be between 2.05
-and 2.45, so that defect fails, as does a mixer that does nothing.
+and 2.45, so that defect fails, as does a mixer that does nothing. A solver that ignores
+anderson_start mixes after the default 3 updates instead. The ratio is then 2.72 with two
+groupsets, which fails, and 2.46 with one, at the edge of the range.
 """
 import os
 import sys
@@ -88,7 +91,7 @@ def solve(anderson_depth, num_groupsets):
                                     coarse_groups=2)
     solver = PowerIterationKEigenSolver(
         problem=problem, acceleration=accel, k_tol=1.0e-10, fission_source_tol=1.0e-8,
-        max_iters=400, sweeps_per_update=4, anderson_depth=anderson_depth)
+        max_iters=400, sweeps_per_update=4, anderson_depth=anderson_depth, anderson_start=10)
     solver.Initialize()
     solver.Execute()
     means = cell_means(problem)

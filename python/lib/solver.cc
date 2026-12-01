@@ -2784,17 +2784,25 @@ WrapPIteration(py::module& slv)
     anderson_depth: int, default = 0
         Number of previous power iterations that Anderson mixing combines. ``0`` disables
         Anderson mixing. Each power iteration is treated as one evaluation of a fixed-point map,
-        and after 10 plain power iterations the next iterate is the Anderson (Walker-Ni type II)
-        combination of the recent iterates and their images instead of the latest image. The
-        mixed state is the scalar flux, the lagged angular fluxes of every groupset (reflecting
-        boundaries and broken sweep cycles), and k. Mixing accelerates slowly decaying error
-        modes that coarse SCDSA leaves on optically thick coarse cells, such as the axial tilt of
-        a tall core, and removes modes that the coarse correction overshoots. It needs
-        ``fission_source_tol > 0`` and applies only with
+        and after ``anderson_start`` plain power iterations the next iterate is the Anderson
+        (Walker-Ni type II) combination of the recent iterates and their images instead of the
+        latest image. The mixed state is the scalar flux, the lagged angular fluxes of every
+        groupset (reflecting boundaries and broken sweep cycles), and k. Mixing accelerates
+        slowly decaying error modes that coarse SCDSA leaves on optically thick coarse cells,
+        such as the axial tilt of a tall core, and removes modes that the coarse correction
+        overshoots. It needs ``fission_source_tol > 0`` and applies only with
         :class:`pyopensn.solver.CoarseSCDSAAcceleration`. An update whose correction was skipped
         does not enter the mixing history, which starts anew after it. The mixer stores
         ``2 * anderson_depth + 2`` copies of the state. Depths of 5 to 8 with 4 sweeps per update
         are the tested settings.
+    anderson_start: int, default = 3
+        Number of plain power iterations of each :meth:`Execute` before Anderson mixing starts.
+        Applies only with ``anderson_depth > 0``. The plain iterations let the large changes of k
+        and of the flux shape from the initial guess die out, which mixing would extrapolate
+        poorly. Later starts spend sweeps on the slowly decaying modes that mixing removes. If the
+        changes of k and of the fission source grow or oscillate for several iterations after
+        mixing starts, start later. If the plain iterations already decrease them steadily and
+        slowly, start earlier.
     sweeps_per_update: int, default = 0
         Maximum number of within-group iterations of each groupset in each across-groupset (AGS)
         pass of a power iteration. A power iteration makes one AGS pass unless
