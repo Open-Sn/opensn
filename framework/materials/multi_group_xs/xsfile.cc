@@ -659,9 +659,13 @@ XSFile::Read1DData(const std::string& keyword,
       {
         // Parse strict "<idx> <value>" format. The index must be the whole token, written with
         // digits only: no sign, no fraction, no exponent.
-        OpenSnLogicalErrorIf(not std::isdigit(static_cast<unsigned char>(first_token.front())),
-                             "Index \"" + first_token + "\" in " + keyword +
-                               " does not start with a digit.");
+        if (not std::isdigit(static_cast<unsigned char>(first_token.front())))
+        {
+          std::ostringstream err;
+          err << "Index \"" << first_token << "\" in " << keyword
+              << " does not start with a digit.";
+          OpenSnLogicalError(err.str());
+        }
         std::size_t i = 0;
         std::size_t pos = 0;
         bool index_in_range = true;
@@ -677,27 +681,46 @@ XSFile::Read1DData(const std::string& keyword,
         {
           index_in_range = false;
         }
-        OpenSnLogicalErrorIf(not index_in_range,
-                             "Index \"" + first_token + "\" in " + keyword + " is out of range.");
-        OpenSnLogicalErrorIf(pos != first_token.size(),
-                             "Index \"" + first_token + "\" in " + keyword + " is not an integer.");
+        if (not index_in_range)
+        {
+          std::ostringstream err;
+          err << "Index \"" << first_token << "\" in " << keyword << " is out of range.";
+          OpenSnLogicalError(err.str());
+        }
+        if (pos != first_token.size())
+        {
+          std::ostringstream err;
+          err << "Index \"" << first_token << "\" in " << keyword << " is not an integer.";
+          OpenSnLogicalError(err.str());
+        }
 
         // The value must follow the index on the same line.
         line_stream >> std::ws;
         const auto next = line_stream.peek();
-        OpenSnLogicalErrorIf(next == std::istringstream::traits_type::eof() or next == '#',
-                             "Missing value after index " + first_token + " in " + keyword + ".");
+        if (next == std::istringstream::traits_type::eof() or next == '#')
+        {
+          std::ostringstream err;
+          err << "Missing value after index " << first_token << " in " << keyword << ".";
+          OpenSnLogicalError(err.str());
+        }
         double value = 0.0;
-        OpenSnLogicalErrorIf(not(static_cast<bool>(line_stream >> value)),
-                             "Failed parsing indexed 1D data line in " + keyword +
-                               ": the value after index " + first_token + " is not a number.");
+        if (not(static_cast<bool>(line_stream >> value)))
+        {
+          std::ostringstream err;
+          err << "Failed parsing indexed 1D data line in " << keyword << ": the value after index "
+              << first_token << " is not a number.";
+          OpenSnLogicalError(err.str());
+        }
 
         // Only whitespace or a comment may follow the value.
         std::string trailing;
-        OpenSnLogicalErrorIf(static_cast<bool>(line_stream >> trailing) and trailing.front() != '#',
-                             "Unexpected text \"" + trailing + "\" after the value of index " +
-                               first_token + " in " + keyword +
-                               ". Only whitespace or a comment may follow the value.");
+        if (static_cast<bool>(line_stream >> trailing) and trailing.front() != '#')
+        {
+          std::ostringstream err;
+          err << "Unexpected text \"" << trailing << "\" after the value of index " << first_token
+              << " in " << keyword << ". Only whitespace or a comment may follow the value.";
+          OpenSnLogicalError(err.str());
+        }
 
         OpenSnLogicalErrorIf(i >= n_entries,
                              "1D data index out of range. Found index " + std::to_string(i) +

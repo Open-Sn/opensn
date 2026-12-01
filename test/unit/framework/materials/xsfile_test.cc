@@ -15,6 +15,7 @@
 #include <fstream>
 #include <iomanip>
 #include <limits>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <memory>
@@ -682,7 +683,11 @@ TEST(XSFileTest, OneDimensionalEntryMessages)
   {
     SCOPED_TRACE(keyword);
     const auto index_message = [&keyword](const std::string& index, const std::string& cause)
-    { return "Index \"" + index + "\" in " + keyword + " " + cause; };
+    {
+      std::ostringstream message;
+      message << "Index \"" << index << "\" in " << keyword << " " << cause;
+      return message.str();
+    };
 
     // The index is written with digits only.
     for (const std::string bad : {"-1", "+1"})
@@ -713,10 +718,12 @@ TEST(XSFileTest, OneDimensionalEntryTrailingText)
   {
     SCOPED_TRACE(keyword);
     for (const auto& [line, text] : refused)
-      ExpectEntryRefused(keyword,
-                         line,
-                         "Unexpected text \"" + text + "\" after the value of index 1 in " +
-                           keyword + ". Only whitespace or a comment may follow the value.");
+    {
+      std::ostringstream message;
+      message << "Unexpected text \"" << text << "\" after the value of index 1 in " << keyword
+              << ". Only whitespace or a comment may follow the value.";
+      ExpectEntryRefused(keyword, line, message.str());
+    }
 
     for (const std::string line :
          {"1 0.25", "1 0.25   ", "1\t0.25\t", "1 0.25 # comment", "1 0.25#comment", "1 0.25 #"})
