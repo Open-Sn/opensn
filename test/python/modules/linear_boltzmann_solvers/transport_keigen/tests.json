@@ -472,6 +472,12 @@
         "key": "Python accelerates:",
         "goldvalue": 1,
         "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python first-update k_inf error:",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
       }
     ],
     "weight_class": "short",
@@ -521,18 +527,134 @@
         "key": "Python accelerates:",
         "goldvalue": 1,
         "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python first-update k_inf error:",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
       }
     ],
     "weight_class": "short",
     "outfileprefix": "keigenvalue_transport_2d_2g_coarse_scdsa_infinite_medium_adjoint"
   },
   {
+    "file": "keigenvalue_transport_2d_2g_coarse_scdsa_infinite_medium.py",
+    "comment": "2D 2-group infinite medium with delayed neutrons born in the thermal group, coarse SCDSA k equals the analytic k_inf of the prompt and delayed production, and the first correction already gives k_inf",
+    "num_procs": 1,
+    "args": [
+      "delayed=True"
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python k_inf:",
+        "goldvalue": 0.619487179487,
+        "abs_tol": 1e-11
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python k_inf error:",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python skipped corrections:",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse cells:",
+        "goldvalue": 6,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python accelerates:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python first-update k_inf error:",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ],
+    "weight_class": "short",
+    "outfileprefix": "keigenvalue_transport_2d_2g_coarse_scdsa_infinite_medium_delayed"
+  },
+  {
+    "file": "keigenvalue_transport_2d_2g_coarse_scdsa_infinite_medium.py",
+    "comment": "2D 2-group infinite medium with delayed neutrons in adjoint mode on 2 ranks, coarse SCDSA equals k_inf, and the first correction gives k_inf to round-off (1.2e-2 off if the coarse operator omits the delayed production)",
+    "num_procs": 2,
+    "args": [
+      "delayed=True",
+      "adjoint=True"
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python k_inf:",
+        "goldvalue": 0.619487179487,
+        "abs_tol": 1e-11
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python k_inf error:",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python skipped corrections:",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse cells:",
+        "goldvalue": 6,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python accelerates:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python first-update k_inf error:",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ],
+    "weight_class": "short",
+    "outfileprefix": "keigenvalue_transport_2d_2g_coarse_scdsa_infinite_medium_delayed_adjoint"
+  },
+  {
     "file": "keigenvalue_transport_2d_coarse_scdsa_minicore.py",
-    "comment": "2D 7-group quarter mini-core, coarse SCDSA on 2x2-pin coarse cells with vacuum faces and 2 sweeps per update on 4 ranks agrees with unaccelerated PI",
+    "comment": "2D 7-group quarter mini-core, coarse SCDSA on a reactor lattice of 2x2-pin coarse cells with vacuum faces, 2 sweeps per update, and a METIS partition on 4 ranks whose sweep lags the angular fluxes of cycles between ranks, agrees with unaccelerated PI",
     "num_procs": 4,
     "args": [
-      "coarse_mesh=\"pin2\"",
-      "sweeps=2"
+      "coarse_mesh=\"lattice2\"",
+      "sweeps=2",
+      "metis=True"
     ],
     "checks": [
       {
@@ -1233,6 +1355,69 @@
         "abs_tol": 0.2
       }
     ]
+  },
+  {
+    "file": "keigenvalue_transport_3d_coarse_scdsa_anderson.py",
+    "comment": "3D 7-group 60 cm UO2 column with vacuum ends, two groupsets, and a METIS partition on 4 ranks whose sweep lags the angular fluxes of cycles between ranks: coarse SCDSA with and without Anderson mixing (depth 5) agrees with unaccelerated PI, and mixing takes at most 28 updates against 214 without it (37 without the lagged angular fluxes in the Anderson state)",
+    "num_procs": 4,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python PI k-eigenvalue:",
+        "goldvalue": 0.5400344619,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python plain coarse SCDSA-PI k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python Anderson coarse SCDSA-PI k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python plain coarse SCDSA converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python Anderson coarse SCDSA converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python plain coarse SCDSA skipped corrections:",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python Anderson coarse SCDSA skipped corrections:",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python coarse cells:",
+        "goldvalue": 30,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python Anderson accelerates:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ],
+    "outfileprefix": "keigenvalue_transport_3d_coarse_scdsa_anderson"
   },
   {
     "file": "keigenvalue_transport_2d_coarse_scdsa_nonconvex.py",

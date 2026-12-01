@@ -6,18 +6,22 @@
 
 A 4 x 4 lattice of C5G7 UO2 and MOX pins (pitch 1.26 cm, 4 x 4 fine cells per pin) is surrounded
 by three pin pitches of water. The xmin and ymin faces are reflecting and the xmax and ymax faces
-are vacuum, as in a quarter core. The coarse cells are a pin, 2 x 2 pins, or rank-local or
-global aggregates. A coarse cell of 2 x 2 pins is about 5 thermal mean free paths thick in the
-water, where a piecewise-constant correction is unstable, so this case tests the continuous
-prolongation and its vacuum and reflecting boundary points.
+are vacuum, as in a quarter core. The coarse cells are a pin, 2 x 2 pins as Cartesian boxes or a
+reactor lattice, or rank-local or global aggregates. A coarse cell of 2 x 2 pins is about 5
+thermal mean free paths thick in the water, where a piecewise-constant correction is unstable, so
+this case tests the continuous prolongation and its vacuum and reflecting boundary points.
 
 The reference is the converged unaccelerated power iteration on the same discretization. Coarse
 SCDSA changes only the iterative path, so the two eigenvalues must agree to within the tolerances
 of the two solves.
 
-Options: coarse_mesh ("pin", "pin2", "local_aggregation" or "global_aggregation"), sweeps (sweeps
-per update), adjoint (True or False), groupsets (1, or 2 to split the groups 0-2 and 3-6) and
-coarse_groups (7 or fewer, for energy collapse).
+Options: coarse_mesh ("pin", "pin2", "lattice2", "local_aggregation" or "global_aggregation"),
+sweeps (sweeps per update), adjoint (True or False), groupsets (1, or 2 to split the groups 0-2 and
+3-6), coarse_groups (7 or fewer, for energy collapse) and metis (True to partition the mesh with
+METIS). "pin2" gives Cartesian boxes of 2 x 2 pins and of the last row and column. "lattice2" is a
+reactor lattice of pitch 2.52 cm and shape 4 x 4, whose last row and column extend past the
+domain. METIS partitions do not follow the sweep directions, so the sweep lags the angular fluxes
+of the cycles between ranks, and the residual includes their change.
 """
 
 import os
@@ -30,7 +34,8 @@ if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLCProductQuadrature2DXY
     from pyopensn.logvol import RPPLogicalVolume
-    from pyopensn.mesh import OrthogonalMeshGenerator
+    from pyopensn.mesh import DistributedMeshGenerator, OrthogonalMeshGenerator
+    from pyopensn.mesh import PETScGraphPartitioner
     from pyopensn.solver import CoarseSCDSAAcceleration, DiscreteOrdinatesProblem
     from pyopensn.solver import PowerIterationKEigenSolver
     from pyopensn.xs import MultiGroupXS
@@ -46,6 +51,7 @@ if __name__ == "__main__":
     adjoint = bool(get_option("adjoint", False))
     num_groupsets = int(get_option("groupsets", 1))
     coarse_groups = int(get_option("coarse_groups", 7))
+    metis = bool(get_option("metis", False))
 
     pitch = 1.26
     num_pins = 7
@@ -63,7 +69,14 @@ if __name__ == "__main__":
     def make_problem():
         dx = pitch / cells_per_pin
         nodes = [i * dx for i in range(num_pins * cells_per_pin + 1)]
-        grid = OrthogonalMeshGenerator(node_sets=[nodes, nodes]).Execute()
+        if metis:
+            grid = DistributedMeshGenerator(
+                inputs=[OrthogonalMeshGenerator(node_sets=[nodes, nodes])],
+                partitioner=PETScGraphPartitioner(type="parmetis"),
+            ).Execute()
+            grid.SetOrthogonalBoundaries()
+        else:
+            grid = OrthogonalMeshGenerator(node_sets=[nodes, nodes]).Execute()
         grid.SetUniformBlockID(0)
         margin = 0.5 * dx
         for i in range(num_fuel_pins):
@@ -116,6 +129,9 @@ if __name__ == "__main__":
             step = 1 if coarse_mesh == "pin" else 2
             edges = [pitch * i for i in range(0, num_pins, step)] + [pitch * num_pins]
             return {"type": "cartesian", "x_edges": edges, "y_edges": edges}
+        if coarse_mesh == "lattice2":
+            return {"type": "reactor_lattice", "origin": [0.0, 0.0],
+                    "pitch": [2.0 * pitch, 2.0 * pitch], "shape": [4, 4]}
         return {"type": coarse_mesh, "size": 16}
 
     reference = PowerIterationKEigenSolver(

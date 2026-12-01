@@ -14,8 +14,17 @@ coarse cells are 2 to 6 mean free paths thick, and the accelerator would split t
 The test keeps them (max_coarse_cell_mfp 0), so that the sweep-ratio bound below still tells a
 correction with the surface residual from one without it.
 
-Options: sweeps (sweeps per update, 1 or 2) and adjoint (True or False). The adjoint problem has
-the same k_inf.
+Options: sweeps (sweeps per update, 1 or 2), adjoint (True or False) and delayed (True or False).
+The adjoint problem has the same k_inf. With delayed=True the material has the same total and
+transfer cross sections, with 1.8 prompt and 0.2 delayed neutrons per fission, and one precursor
+group whose neutrons are all born in the thermal group. Its k_inf is that of the production
+chi_p nu_p sigma_f^T + chi_d nu_d sigma_f^T, so the coarse operator must include the delayed
+production.
+
+The coarse diffusion problem of an infinite medium is exact for its flat fundamental mode, so the
+k of the first correction already equals k_inf to round-off. A second solve of one update checks
+it. A coarse operator without the delayed production misses it by 1.2e-2 in adjoint mode, while
+the converged k still equals k_inf.
 """
 
 import os
@@ -27,6 +36,10 @@ if "opensn_console" not in globals():
     from mpi4py import MPI
     size = MPI.COMM_WORLD.size
     rank = MPI.COMM_WORLD.rank
+
+    def MPIAllReduce(value, op="sum"):
+        return MPI.COMM_WORLD.allreduce(value, op={"sum": MPI.SUM, "min": MPI.MIN}[op])
+
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLCProductQuadrature2DXY
     from pyopensn.mesh import OrthogonalMeshGenerator
@@ -42,19 +55,53 @@ def get_option(name, default):
 if __name__ == "__main__":
     sweeps = int(get_option("sweeps", 1))
     adjoint = bool(get_option("adjoint", False))
-
-    xs = MultiGroupXS()
-    xs.LoadFromOpenSn("../../../../assets/xs/cmfd_material_a_2g.xs")
+    delayed = bool(get_option("delayed", False))
 
     # The cross sections of the asset. S[g, gp] is the transfer from gp to g.
     sigma_t = np.array([1.0, 2.0])
     transfer = np.array([[0.6, 0.02], [0.1, 1.8]])
     chi = np.array([0.8, 0.2])
     nu_sigma_f = np.array([0.2, 0.1])
-    # Guard against a change of the asset: its absorption is sigma_t minus the out-scatter.
+    production = np.outer(chi, nu_sigma_f)
+
+    xs = MultiGroupXS()
+    if delayed:
+        # The same material with nu = 2 split into 1.8 prompt and 0.2 delayed neutrons. The
+        # delayed neutrons are born in the thermal group.
+        sigma_f = [float(value) for value in nu_sigma_f / 2.0]
+        totals = [float(value) for value in sigma_t]
+        chi_prompt = [float(value) for value in chi]
+        nu_prompt, nu_delayed = 1.8, 0.2
+        chi_delayed = np.array([0.0, 1.0])
+        production = (np.outer(chi, nu_prompt * np.array(sigma_f))
+                      + np.outer(chi_delayed, nu_delayed * np.array(sigma_f)))
+        xs_file = "coarse_scdsa_delayed_2g.xs"
+        if rank == 0:
+            with open(xs_file, "w") as f:
+                f.write("NUM_GROUPS 2\nNUM_MOMENTS 1\nNUM_PRECURSORS 1\n"
+                        f"SIGMA_T_BEGIN\n0 {totals[0]!r}\n1 {totals[1]!r}\nSIGMA_T_END\n"
+                        f"SIGMA_F_BEGIN\n0 {sigma_f[0]!r}\n1 {sigma_f[1]!r}\nSIGMA_F_END\n"
+                        f"NU_PROMPT_BEGIN\n0 {nu_prompt!r}\n1 {nu_prompt!r}\nNU_PROMPT_END\n"
+                        f"NU_DELAYED_BEGIN\n0 {nu_delayed!r}\n1 {nu_delayed!r}\nNU_DELAYED_END\n"
+                        "CHI_PROMPT_BEGIN\n"
+                        f"0 {chi_prompt[0]!r}\n1 {chi_prompt[1]!r}\nCHI_PROMPT_END\n"
+                        "PRECURSOR_DECAY_CONSTANTS_BEGIN\n0 0.1\nPRECURSOR_DECAY_CONSTANTS_END\n"
+                        "PRECURSOR_FRACTIONAL_YIELDS_BEGIN\n0 1.0\n"
+                        "PRECURSOR_FRACTIONAL_YIELDS_END\n"
+                        "CHI_DELAYED_BEGIN\nG_PRECURSOR_VAL 0 0 0.0\nG_PRECURSOR_VAL 1 0 1.0\n"
+                        "CHI_DELAYED_END\n"
+                        "TRANSFER_MOMENTS_BEGIN\n"
+                        "M_GFROM_GTO_VAL 0 0 0 0.6\nM_GFROM_GTO_VAL 0 0 1 0.1\n"
+                        "M_GFROM_GTO_VAL 0 1 0 0.02\nM_GFROM_GTO_VAL 0 1 1 1.8\n"
+                        "TRANSFER_MOMENTS_END\n")
+        MPIAllReduce(0)
+        xs.LoadFromOpenSn(xs_file)
+    else:
+        xs.LoadFromOpenSn("../../../../assets/xs/cmfd_material_a_2g.xs")
+    # Guard against a change of the data: the absorption is sigma_t minus the out-scatter.
     assert np.allclose(np.array(xs.sigma_a), sigma_t - transfer.sum(axis=0), rtol=0, atol=1e-12)
     k_inf = max(np.linalg.eigvals(
-        np.linalg.solve(np.diag(sigma_t) - transfer, np.outer(chi, nu_sigma_f))).real)
+        np.linalg.solve(np.diag(sigma_t) - transfer, production)).real)
 
     nodes = [0.5 * i for i in range(13)]
     grid = OrthogonalMeshGenerator(node_sets=[nodes, nodes]).Execute()
@@ -108,10 +155,31 @@ if __name__ == "__main__":
     solver.Execute()
 
     k = solver.GetEigenvalue()
+
+    first_problem = make_problem()
+    first_acceleration = CoarseSCDSAAcceleration(
+        problem=first_problem,
+        coarse_mesh={"type": "cartesian", "x_edges": [0.0, 2.0, 4.0, 6.0],
+                     "y_edges": [0.0, 3.0, 6.0]},
+        max_coarse_cell_mfp=0.0,
+    )
+    first = PowerIterationKEigenSolver(
+        problem=first_problem,
+        acceleration=first_acceleration,
+        sweeps_per_update=sweeps,
+        max_iters=1,
+        k_tol=1.0e-11,
+    )
+    first.Initialize()
+    first.Execute()
+    MPIAllReduce(0)
     if rank == 0:
+        if delayed:
+            os.remove(xs_file)
         print(f"Python k_inf: {k_inf:.12f}")
         print(f"Python k-eigenvalue: {k:.12f}")
         print(f"Python k_inf error: {abs(k - k_inf):.3e}")
+        print(f"Python first-update k_inf error: {abs(first.GetEigenvalue() - k_inf):.3e}")
         print(f"Python converged: {int(solver.IsConverged())}")
         print(f"Python skipped corrections: {acceleration.GetNumSkippedCorrections()}")
         print(f"Python coarse cells: {acceleration.GetNumCoarseCells()}")
