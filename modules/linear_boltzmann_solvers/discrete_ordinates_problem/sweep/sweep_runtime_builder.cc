@@ -15,7 +15,6 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep_parallel_for.h"
 #include "framework/utils/error.h"
-#include "framework/utils/timer.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -179,9 +178,6 @@ RunAAHCollectiveSequence(const Function& function)
                     throw;
                   });
 }
-
-// Developer-only diagnostic for tiny sweep graphs. Populate with AAH_SPDS ids when debugging.
-const std::vector<int> SWEEP_ORDER_DIRECTIONS_TO_PRINT = {};
 
 void
 AppendNonEmptyGrouping(UniqueSOGroupings& unique_so_groupings, DirIDs dir_ids)
@@ -437,8 +433,7 @@ BuildSPDSForSweepOrderings(
     return;
   std::vector<std::shared_ptr<SPDS>> result(work.size());
   const size_t nthreads = std::min<size_t>(std::max(1U, opensn_num_threads), work.size());
-  log.Log() << program_timer.GetTimeString() << " SPDS construction: " << work.size() << " angles ("
-            << nthreads << " threads(s)).";
+  log.Log() << "SPDS construction: " << work.size() << " angles (" << nthreads << " threads(s))";
   ParallelFor(
     work.size(),
     nthreads,
@@ -446,7 +441,7 @@ BuildSPDSForSweepOrderings(
     { result[i] = create_spds(work[i].quadrature, work[i].sweep_ordering_id, work[i].omega); });
   for (size_t i = 0; i < work.size(); ++i)
     runtime.quadrature_spds_map[work[i].quadrature].push_back(std::move(result[i]));
-  log.Log() << program_timer.GetTimeString() << " SPDS construction done.";
+  log.Log() << "SPDS construction done";
 }
 
 std::vector<std::shared_ptr<AAH_SPDS>> GetAAHSPDSList(const SweepRuntime& runtime);
@@ -773,15 +768,6 @@ DistributeAAHGlobalSweepMetadata(
 }
 
 void
-PrintRequestedSweepGraphs(const std::vector<std::shared_ptr<AAH_SPDS>>& spds_list)
-{
-  for (const auto& spds : spds_list)
-    for (const int dir_id : SWEEP_ORDER_DIRECTIONS_TO_PRINT)
-      if (spds->GetId() == dir_id)
-        spds->PrintGhostedGraph();
-}
-
-void
 BuildAAHGlobalSweepGraph(SweepRuntime& runtime)
 {
   const auto spds_list = GetAAHSPDSList(runtime);
@@ -816,7 +802,6 @@ BuildAAHGlobalSweepGraph(SweepRuntime& runtime)
     RunAAHCollectiveSequence(
       [&] { DistributeAAHGlobalSweepMetadata(spds_list, batch_begin, batch_end, metadata); });
   }
-  PrintRequestedSweepGraphs(spds_list);
 }
 
 void
@@ -841,8 +826,7 @@ BuildAAHCPUFludsCommonData(SweepRuntime& runtime,
 
   const auto grid_face_histogram = grid->MakeGridFaceHistogram();
   const size_t nthreads = std::min<size_t>(std::max(1U, opensn_num_threads), work.size());
-  log.Log() << program_timer.GetTimeString() << " FLUDS construction: " << work.size()
-            << " angles (" << nthreads << " threads(s)).";
+  log.Log() << "FLUDS construction: " << work.size() << " angles (" << nthreads << " threads(s))";
   std::vector<std::unique_ptr<AAH_FLUDSCommonData>> result(work.size());
   ParallelFor(work.size(),
               nthreads,
@@ -857,7 +841,7 @@ BuildAAHCPUFludsCommonData(SweepRuntime& runtime,
     result[i]->FinalizeBeta(*work[i].spds);
   for (size_t i = 0; i < work.size(); ++i)
     runtime.quadrature_fluds_commondata_map[work[i].quadrature].push_back(std::move(result[i]));
-  log.Log() << program_timer.GetTimeString() << " FLUDS construction done.";
+  log.Log() << "FLUDS construction done";
 }
 
 void
@@ -880,8 +864,7 @@ BuildCBCCPUFludsCommonData(SweepRuntime& runtime,
     return;
 
   const size_t nthreads = std::min<size_t>(std::max(1U, opensn_num_threads), work.size());
-  log.Log() << program_timer.GetTimeString() << " FLUDS construction: " << work.size()
-            << " angles (" << nthreads << " threads(s)).";
+  log.Log() << "FLUDS construction: " << work.size() << " angles (" << nthreads << " threads(s))";
   std::vector<std::unique_ptr<CBC_FLUDSCommonData>> result(work.size());
   ParallelFor(work.size(),
               nthreads,
@@ -891,7 +874,7 @@ BuildCBCCPUFludsCommonData(SweepRuntime& runtime,
     fluds->FinalizeBeta();
   for (size_t i = 0; i < work.size(); ++i)
     runtime.quadrature_fluds_commondata_map[work[i].quadrature].push_back(std::move(result[i]));
-  log.Log() << program_timer.GetTimeString() << " FLUDS construction done.";
+  log.Log() << "FLUDS construction done";
 }
 
 } // namespace

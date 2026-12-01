@@ -320,6 +320,24 @@ parameter without dumping datasets. Keep global summaries on one rank and
 rank-local details rank-labeled. Avoid logging in hot loops and never change
 collective participation merely to produce diagnostics.
 
+### Terminal output
+
+- Send all terminal output through `opensn::log` (`framework/logging/log.h`).
+  Do not write to `std::cout`, `std::cerr`, or `printf` directly.
+  Python inputs can use `Log`, `LogWarning`, and `LogError` (in
+  `pyopensn.context`, or without an import in the console).
+- The logger starts every line with the rank and the elapsed program time
+  (`[0]  00:01:23.4  `). Do not add a timestamp to a message. Only the run
+  banner, the end-of-run summary, the command-line help, and errors before or
+  after the run omit this prefix, with `no_prefix`.
+- A single-sentence message, a progress message, or a line of data does not
+  end with a period. A message with more than one sentence ends every
+  sentence, including the last, with a period. A line that introduces a list
+  may end with a colon. Exception messages are not covered by this rule.
+- `FloatCompare` and `StrCompare` checks count words from the start of the
+  line, so the rank and the time are words 0 and 1 of a logged line. A line
+  printed by Python `print` has neither.
+
 ## Tests
 
 Run the narrowest relevant test while developing, then broaden validation in

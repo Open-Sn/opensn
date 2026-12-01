@@ -209,7 +209,7 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
     if (not converged)
       log.Log0Warning() << fname
                         << ": two-grid spectrum did not converge; the TGDSA correction may be "
-                           "less effective.";
+                           "less effective";
     for (unsigned int g = 0; g < n; ++g)
       sum += std::fabs(E(g));
   }
@@ -223,7 +223,7 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
     log.Log0Warning() << fname
                       << ": material has no lagged group-to-group scattering mode in groups ["
                       << first_group << ", " << last_group
-                      << "]; using a flat two-grid spectrum for it.";
+                      << "]; using a flat two-grid spectrum for it";
     std::fill(block_spectrum.begin(), block_spectrum.end(), 1.0 / n);
   }
 

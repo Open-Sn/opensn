@@ -16,7 +16,6 @@ LogStream
 Logger::Log(LOG_LVL level)
 {
   int rank = opensn::mpi_comm.rank();
-  const auto prefix = "[" + std::to_string(rank) + "]  ";
   LogStream::Header header;
   std::ostream* stream = nullptr;
   bool use_dummy = false;
@@ -25,7 +24,7 @@ Logger::Log(LOG_LVL level)
   { return color_enabled_ ? StringStreamColor(code) : std::string{}; };
   auto set_header = [&](std::string label = "", std::string color_code = std::string{})
   {
-    header = {prefix, std::move(label), std::move(color_code)};
+    header = {"", std::move(label), std::move(color_code)};
     use_color = color_enabled_ and not header.color.empty();
   };
 
@@ -136,6 +135,9 @@ Logger::Log(LOG_LVL level)
   if (use_dummy)
     return {&dummy_stream_, " ", true};
 
+  // Every line starts with the rank and the elapsed program time. The time is formatted only for
+  // a message that is printed.
+  header.prefix = "[" + std::to_string(rank) + "]  " + program_timer.GetTimeString() + "  ";
   return {stream, header, false, use_color};
 }
 

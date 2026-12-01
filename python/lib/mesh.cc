@@ -18,7 +18,6 @@
 #include "framework/mesh/mesh_generator/split_file_mesh_generator.h"
 #include "framework/mesh/mesh_generator/distributed_mesh_generator.h"
 #include "framework/mesh/surface_mesh/surface_mesh.h"
-#include "framework/utils/timer.h"
 #include <pybind11/functional.h>
 #include <pybind11/stl.h>
 #include <cstdint>
@@ -180,8 +179,7 @@ WrapMesh(py::module& mesh)
       // print number of modified cells
       int global_num_cells_modified = 0;
       mpi_comm.all_reduce(local_num_cells_modified, global_num_cells_modified, mpi::op::sum<int>());
-      log.Log0Verbose1() << program_timer.GetTimeString()
-                         << " Done setting block id from Python function. "
+      log.Log0Verbose1() << "Done setting block id from Python function. "
                          << "Number of cells modified = " << global_num_cells_modified << ".";
     },
     R"(

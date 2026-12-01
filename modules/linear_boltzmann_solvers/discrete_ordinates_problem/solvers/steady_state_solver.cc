@@ -50,7 +50,7 @@ SteadyStateSourceSolver::InitializeSolver()
   CaliperPhaseScope cali_solve_phase("Solve", CaliperSolvePhaseDepth());
   CaliperRegionScope cali_steady_state("SteadyState", CaliperSteadyStateScopeDepth());
   CALI_CXX_MARK_SCOPE("Initialize");
-  log.Log() << program_timer.GetTimeString() << " Initializing solver " << GetName() << ".";
+  log.Log() << "Initializing solver " << GetName();
 
   if (not do_problem_->GetOptions().restart.read_path.empty())
     do_problem_->ReadRestartData();
@@ -61,7 +61,7 @@ SteadyStateSourceSolver::ExecuteSolver()
 {
   CaliperPhaseScope cali_solve_phase("Solve", CaliperSolvePhaseDepth());
   CaliperRegionScope cali_steady_state("SteadyState", CaliperSteadyStateScopeDepth());
-  log.Log() << program_timer.GetTimeString() << " Starting solver execution " << GetName() << ".";
+  log.Log() << "Starting solver execution " << GetName();
   converged_ = false;
 
   const auto& options = do_problem_->GetOptions();
@@ -104,7 +104,7 @@ SteadyStateSourceSolver::ExecuteSolver()
   if (IsBalanceEnabled())
     ComputeBalance(*do_problem_);
 
-  log.Log() << program_timer.GetTimeString() << " Finished solver execution " << GetName() << ".";
+  log.Log() << "Finished solver execution " << GetName();
 }
 
 BalanceTable

@@ -595,7 +595,7 @@ FieldFunctionGridBased::ExportMultipleToPVTU(
 
   WritePVTUFiles(ugrid, file_base_name);
 
-  log.Log() << "Done exporting field functions to PVTU.";
+  log.Log() << "Done exporting field functions to PVTU";
   opensn::mpi_comm.barrier();
 }
 

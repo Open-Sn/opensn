@@ -10,7 +10,6 @@
 #include "framework/logging/log.h"
 #include "framework/utils/error.h"
 #include "framework/utils/caliper_scopes.h"
-#include "framework/utils/timer.h"
 #include "framework/runtime.h"
 #include "caliper/cali.h"
 #include <cmath>
@@ -96,7 +95,7 @@ NonLinearKEigenSolver::InitializeSolver()
   CaliperRegionScope cali_nlke("NLKE", CaliperNLKEScopeDepth());
   CALI_CXX_MARK_SCOPE("Initialize");
 
-  log.Log() << program_timer.GetTimeString() << " Initializing solver " << GetName() << ".";
+  log.Log() << "Initializing solver " << GetName();
 }
 
 void
@@ -107,7 +106,7 @@ NonLinearKEigenSolver::ExecuteSolver()
   CaliperPhaseScope cali_solve_phase("Solve", CaliperSolvePhaseDepth());
   CaliperRegionScope cali_nlke("NLKE", CaliperNLKEScopeDepth());
 
-  log.Log() << program_timer.GetTimeString() << " Starting solver execution " << GetName() << ".";
+  log.Log() << "Starting solver execution " << GetName();
   converged_ = false;
 
   if (reset_phi0_)
@@ -139,7 +138,7 @@ NonLinearKEigenSolver::ExecuteSolver()
   nl_solver_.Solve();
   converged_ = nl_solver_.IsConverged();
   if (not converged_)
-    log.Log0Warning() << GetName() << ": Nonlinear solve failed to converge.";
+    log.Log0Warning() << GetName() << ": Nonlinear solve failed to converge";
 
   do_problem_->RecordBoundaryInflow();
 
@@ -159,7 +158,7 @@ NonLinearKEigenSolver::ExecuteSolver()
     log.Log() << "Balance table uses k-eigenvalue normalization (production scaled by 1/k_eff)";
   }
 
-  log.Log() << program_timer.GetTimeString() << " Finished solver execution " << GetName() << ".";
+  log.Log() << "Finished solver execution " << GetName();
 }
 
 double

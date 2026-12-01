@@ -202,13 +202,13 @@ TransientSolver::CheckPrecursorStatus()
   // just print the same information twice.
   if (use_precursors and not has_fissionable_material)
     log.Log0Warning() << GetName()
-                      << ": use_precursors is enabled but no fissionable material is present.";
+                      << ": use_precursors is enabled but no fissionable material is present";
   else if ((not use_precursors) and has_fissionable_material)
     log.Log0Warning() << GetName()
                       << ": fissionable material is present but use_precursors is disabled. "
                          "Running prompt-only transient.";
   else if (is_active and precursor_status_reported_ and not was_active)
-    log.Log() << GetName() << ": Delayed-neutron precursor coupling is now active.";
+    log.Log() << GetName() << ": Delayed-neutron precursor coupling is now active";
 
   last_use_precursors_ = use_precursors;
   last_has_fissionable_material_ = has_fissionable_material;
@@ -242,7 +242,7 @@ TransientSolver::InitializeSolver()
   CaliperRegionScope cali_transient("Transient", CaliperTransientScopeDepth());
   CALI_CXX_MARK_SCOPE("Initialize");
 
-  log.Log() << program_timer.GetTimeString() << " Initializing solver " << GetName() << ".";
+  log.Log() << "Initializing solver " << GetName();
   enforce_stop_time_ = false;
   converged_.reset();
   ApplyTimeParameters();
@@ -303,7 +303,7 @@ TransientSolver::ExecuteSolver()
   CaliperPhaseScope cali_solve_phase("Solve", CaliperSolvePhaseDepth());
   CaliperRegionScope cali_transient("Transient", CaliperTransientScopeDepth());
 
-  log.Log() << program_timer.GetTimeString() << " Starting solver execution " << GetName() << ".";
+  log.Log() << "Starting solver execution " << GetName();
 
   const auto& options = do_problem_->GetOptions();
   const double t0 = current_time_;
@@ -376,7 +376,7 @@ TransientSolver::ExecuteSolver()
   if (options.restart.writes_enabled)
     WriteRestartData();
 
-  log.Log() << program_timer.GetTimeString() << " Finished solver execution " << GetName() << ".";
+  log.Log() << "Finished solver execution " << GetName();
 }
 
 void
@@ -393,7 +393,7 @@ TransientSolver::AdvanceSolver()
   if (enforce_stop_time_ and stop_time_ <= current_time_)
   {
     if (verbose_)
-      log.Log() << GetName() << " Advance skipped (stop_time <= current_time).";
+      log.Log() << GetName() << " Advance skipped (stop_time <= current_time)";
     return;
   }
   CheckPrecursorStatus();
@@ -461,9 +461,8 @@ TransientSolver::AdvanceSolver()
     }
 
     const auto ags_summary = ags_solver->GetLastSolveSummary();
-    log.Log() << program_timer.GetTimeString() << " "
-              << FormatTransientStepSummary(
-                   "TS", step_ + 1, dt, current_time_ + dt, ags_summary, wgs_summaries);
+    log.Log() << FormatTransientStepSummary(
+      "TS", step_ + 1, dt, current_time_ + dt, ags_summary, wgs_summaries);
   }
 
   // The solve produced phi^{n+theta}. Advance the precursors with it, consistent with the delayed

@@ -11,7 +11,6 @@
 #include "framework/math/petsc_utils/petsc_utils.h"
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
-#include "framework/utils/timer.h"
 
 namespace opensn
 {
@@ -129,7 +128,7 @@ NLKEigenDiffSolver::PostSolveCallback()
       summary, "function_evaluations", static_cast<std::size_t>(number_of_func_evals));
     if (log.GetVerbosity() >= 2)
       summary << ", detail = " << GetPETScConvergedReasonstring(reason);
-    log.Log() << no_wrap << program_timer.GetTimeString() << " " << summary.str();
+    log.Log() << no_wrap << summary.str();
   }
 }
 

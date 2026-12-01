@@ -11,7 +11,6 @@
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
 #include "framework/utils/caliper_scopes.h"
-#include "framework/utils/timer.h"
 #include "caliper/cali.h"
 
 namespace opensn
@@ -106,7 +105,7 @@ PowerIterationKEigen(LBSProblem& lbs_problem,
 
       const auto ags_summary = ags_solver->GetLastSolveSummary();
       const auto outer_status = IterationStatusFromSolve(converged, nit >= max_iterations);
-      log.Log() << no_wrap << program_timer.GetTimeString() << " "
+      log.Log() << no_wrap
                 << FormatKEigenOuterIteration("PI",
                                               nit,
                                               k_eff,
@@ -132,7 +131,7 @@ PowerIterationKEigen(LBSProblem& lbs_problem,
       total_sweeps += wgs_context->counter_applications_of_inv_op;
   }
 
-  log.Log() << no_wrap << program_timer.GetTimeString() << " "
+  log.Log() << no_wrap
             << FormatKEigenFinalSummary("PI",
                                         k_eff,
                                         k_eff_change,

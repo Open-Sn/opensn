@@ -242,9 +242,6 @@ struct Vector3
     return Vector3{1.0 / x, 1.0 / y, 1.0 / z};
   }
 
-  /// Prints the vector to std::cout.
-  void Print() const { std::cout << "[" << x << " " << y << " " << z << "]"; }
-
   /// Returns the vector as a string.
   std::string PrintStr() const
   {

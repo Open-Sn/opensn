@@ -640,8 +640,8 @@ The messages are:
 
    AGS will iterate because group 100 scatters into group 93 in an earlier groupset. Put groups 69-166 in one groupset for a single pass.
    AGS will iterate because group 63 scatters into group 0 in an earlier groupset (adjoint). Set ags_groupset_order = "auto" for a single pass.
-   AGS will iterate because fission couples the groupsets.
-   AGS will iterate because CSDA is enabled.
+   AGS will iterate because fission couples the groupsets
+   AGS will iterate because CSDA is enabled
 
 The first part names one transfer that prevents a single pass. Group numbers
 are problem group indices, with group 0 at the highest energy. "Group 100

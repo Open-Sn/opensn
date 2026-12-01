@@ -61,10 +61,16 @@ namespace opensn
  * \endcode
  *
  * \verbatim
- * [0]  This is printed on location 0 only
- * [0]  **** WARNING **** This is a warning
- * [0]  ****  ERROR  **** This is an error
+ * [0]  00:00:01.3  This is printed on location 0 only
+ * [0]  00:00:01.3  *** WARNING ***  This is a warning
+ * [0]  00:00:01.3  **** ERROR ****  This is an error
  * \endverbatim
+ *
+ * Every line starts with the rank and the elapsed program time (hh:mm:ss.s), so a message does
+ * not add a time itself. The run banner, the end-of-run summary, the command-line help, and errors
+ * before or after the run stream `no_prefix` to omit it. A single-sentence message does not end
+ * with a period. A message with more than one sentence ends every sentence, including the last,
+ * with a period.
  */
 class Logger
 {

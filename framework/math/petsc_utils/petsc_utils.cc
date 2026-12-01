@@ -6,7 +6,6 @@
 #include "framework/logging/log_format.h"
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
-#include "framework/utils/timer.h"
 #include <sstream>
 #include <limits>
 
@@ -331,7 +330,7 @@ KSPMonitorRelativeToRHS(KSP ksp, PetscInt n, PetscReal rnorm, void* /* context *
 
   // Print message
   std::stringstream buff;
-  buff << program_timer.GetTimeString() << " " << ksp_name << " iteration = " << n;
+  buff << ksp_name << " iteration = " << n;
   AppendNumericField(buff, "residual", rnorm / rhs_norm, Scientific(6));
 
   log.Log() << no_wrap << buff.str();
@@ -548,7 +547,7 @@ GetPETScConvergedReasonstring(KSPConvergedReason reason)
       ostr << "KSP_DIVERGED_INDEFINITE_MAT";
       break;
     default:
-      ostr << "Unknown convergence reason.";
+      ostr << "Unknown convergence reason";
   }
 
   return ostr.str();
@@ -615,7 +614,7 @@ GetPETScConvergedReasonstring(SNESConvergedReason reason)
       ostr << "SNES_CONVERGED_ITERATING";
       break;
     default:
-      ostr << "Unknown convergence reason.";
+      ostr << "Unknown convergence reason";
   }
 
   return ostr.str();

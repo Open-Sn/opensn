@@ -863,7 +863,7 @@ SLDFEsqQuadrature::LocallyRefine(const Vector3& ref_dir,
   BuildMomentToDiscreteOperator();
   BuildDiscreteToMomentOperator();
 
-  log.Log() << "SLDFEsq refined " << num_refined << " SQs.";
+  log.Log() << "SLDFEsq refined " << num_refined << " SQs";
 }
 
 } // namespace opensn

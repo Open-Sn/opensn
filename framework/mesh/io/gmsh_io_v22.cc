@@ -199,7 +199,7 @@ MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
     if (IsElementType3D(element_type))
     {
       mesh_is_2D = false;
-      log.Log() << "Mesh identified as 3D.";
+      log.Log() << "Mesh identified as 3D";
       break;
     }
 
@@ -266,14 +266,14 @@ MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
         raw_cell =
           std::make_shared<UnpartitionedMesh::LightWeightCell>(CellType::SLAB, CellType::SLAB);
         raw_boundary_cells.push_back(raw_cell);
-        log.Log0Verbose2() << "Added to raw_boundary_cells.";
+        log.Log0Verbose2() << "Added to raw_boundary_cells";
       }
       else if (IsElementType2D(element_type))
       {
         raw_cell = std::make_shared<UnpartitionedMesh::LightWeightCell>(
           CellType::POLYGON, CellTypeFromMSHTypeID(element_type));
         raw_cells.push_back(raw_cell);
-        log.Log0Verbose2() << "Added to raw_cells.";
+        log.Log0Verbose2() << "Added to raw_cells";
       }
     }
     else
@@ -283,14 +283,14 @@ MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
         raw_cell = std::make_shared<UnpartitionedMesh::LightWeightCell>(
           CellType::POLYGON, CellTypeFromMSHTypeID(element_type));
         raw_boundary_cells.push_back(raw_cell);
-        log.Log0Verbose2() << "Added to raw_boundary_cells.";
+        log.Log0Verbose2() << "Added to raw_boundary_cells";
       }
       else if (IsElementType3D(element_type))
       {
         raw_cell = std::make_shared<UnpartitionedMesh::LightWeightCell>(
           CellType::POLYHEDRON, CellTypeFromMSHTypeID(element_type));
         raw_cells.push_back(raw_cell);
-        log.Log0Verbose2() << "Added to raw_cells.";
+        log.Log0Verbose2() << "Added to raw_cells";
       }
     }
 
@@ -402,7 +402,7 @@ MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
           face.neighbor = it->second;
       }
 
-  log.Log() << "Done processing " << options.file_name << ".\n"
+  log.Log() << "Done processing " << options.file_name << "\n"
             << "Number of nodes read: " << mesh->GetVertices().size() << "\n"
             << "Number of cells read: " << mesh->GetRawCells().size();
 

@@ -9,7 +9,6 @@
 #include "framework/math/petsc_utils/petsc_utils.h"
 #include "framework/logging/log.h"
 #include "framework/utils/caliper_scopes.h"
-#include "framework/utils/timer.h"
 #include "framework/runtime.h"
 #include <petscksp.h>
 #include "caliper/cali.h"
@@ -273,7 +272,7 @@ WGSLinearSolver::PostSolveCallback()
     if (report_nonfatal and (gs_context_ptr->last_solve.status == IterationStatus::FAILED or
                              gs_context_ptr->last_solve.status == IterationStatus::LIMIT))
     {
-      log.Log() << no_wrap << program_timer.GetTimeString() << " "
+      log.Log() << no_wrap
                 << FormatIterationSummary("WGS groups [" + std::to_string(groupset.first_group) +
                                             "-" + std::to_string(groupset.last_group) + "]",
                                           gs_context_ptr->last_solve);

@@ -212,7 +212,7 @@ PieceWiseLinearContinuous::BuildSparsityPattern(std::vector<int64_t>& nodal_nnz_
   };
 
   // Build local sparsity pattern
-  log.Log0Verbose1() << "Building local sparsity pattern.";
+  log.Log0Verbose1() << "Building local sparsity pattern";
   std::vector<std::vector<uint64_t>> nodal_connections(local_base_block_size_);
 
   nodal_nnz_in_diag.clear();
@@ -251,7 +251,7 @@ PieceWiseLinearContinuous::BuildSparsityPattern(std::vector<int64_t>& nodal_nnz_
   } // for cell
 
   // Build non-local sparsity pattern
-  log.Log0Verbose1() << "Building non-local sparsity pattern.";
+  log.Log0Verbose1() << "Building non-local sparsity pattern";
 
   // In this process we build a list
   // of ir-nodes that are not local. Each ir-node needs to
@@ -307,7 +307,7 @@ PieceWiseLinearContinuous::BuildSparsityPattern(std::vector<int64_t>& nodal_nnz_
   } // for cell
 
   // Build communication structure
-  log.Log0Verbose1() << "Building communication structure.";
+  log.Log0Verbose1() << "Building communication structure";
 
   // Step 1
   // We now serialize the non-local data
@@ -329,7 +329,7 @@ PieceWiseLinearContinuous::BuildSparsityPattern(std::vector<int64_t>& nodal_nnz_
   mpi_comm.all_to_all(locI_serialized, recvbuf);
 
   // Deserialze data
-  log.Log0Verbose1() << "Deserialize data.";
+  log.Log0Verbose1() << "Deserialize data";
 
   std::vector<ROWJLINKS> foreign_ir_links;
 

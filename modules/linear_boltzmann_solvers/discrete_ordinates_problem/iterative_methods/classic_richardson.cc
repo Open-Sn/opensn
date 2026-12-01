@@ -14,7 +14,6 @@
 #include "framework/math/math.h"
 #include "framework/logging/log.h"
 #include "framework/utils/caliper_scopes.h"
-#include "framework/utils/timer.h"
 #include "framework/runtime.h"
 #include "caliper/cali.h"
 #include <memory>
@@ -149,8 +148,7 @@ ClassicRichardson::Solve()
     if (verbose_)
     {
       std::stringstream iter_stats;
-      iter_stats << program_timer.GetTimeString() << " WGS groups [" << groupset.first_group << "-"
-                 << groupset.last_group << "]"
+      iter_stats << "WGS groups [" << groupset.first_group << "-" << groupset.last_group << "]"
                  << " iteration = " << k;
       AppendNumericField(iter_stats, "phi_change", pw_phi_change, Scientific(6));
       if (not psi_new_.empty())
@@ -178,7 +176,7 @@ ClassicRichardson::Solve()
 
   if (verbose_ and (gs_context_ptr->last_solve.status == IterationStatus::FAILED or
                     gs_context_ptr->last_solve.status == IterationStatus::LIMIT))
-    log.Log() << no_wrap << program_timer.GetTimeString() << " "
+    log.Log() << no_wrap
               << FormatIterationSummary("WGS groups [" + std::to_string(groupset.first_group) +
                                           "-" + std::to_string(groupset.last_group) + "]",
                                         gs_context_ptr->last_solve);

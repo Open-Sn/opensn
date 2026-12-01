@@ -234,7 +234,7 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
         // Catch conversion error
         catch (const std::invalid_argument& ia)
         {
-          std::cout << "Exception caught!" << std::endl;
+          log.LogAllWarning() << "Could not convert a value in OBJ file " << fileName;
         }
 
         // Stop word extraction on line end
@@ -279,7 +279,7 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
         catch (const std::invalid_argument& ia)
         {
           //*newVertex->value[k-1] = 0.0;
-          std::cout << "Exception caught!" << std::endl;
+          log.LogAllWarning() << "Could not convert a value in OBJ file " << fileName;
         }
 
         // Stop word extraction on line end
@@ -324,7 +324,7 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
         catch (const std::invalid_argument& ia)
         {
           //*newNormal->value[k-1] = 0.0;
-          std::cout << "Exception caught!" << std::endl;
+          log.LogAllWarning() << "Could not convert a value in OBJ file " << fileName;
         }
 
         // Stop word extraction on line end
@@ -367,7 +367,7 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
           }
           catch (const std::invalid_argument& ia)
           {
-            std::cout << "Exception caught!" << std::endl;
+            log.LogAllWarning() << "Could not convert a value in OBJ file " << fileName;
           }
 
           // Convert word to number (Normal)
@@ -378,7 +378,7 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
           }
           catch (const std::invalid_argument& ia)
           {
-            std::cout << "Exception caught!" << std::endl;
+            log.LogAllWarning() << "Could not convert a value in OBJ file " << fileName;
           }
 
           // Convert word to number (Texture Vertex)
@@ -392,7 +392,7 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
             }
             catch (const std::invalid_argument& ia)
             {
-              std::cout << "Exception caught!" << std::endl;
+              log.LogAllWarning() << "Could not convert a value in OBJ file " << fileName;
             }
           }
 
@@ -440,7 +440,7 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
           }
           catch (const std::invalid_argument& ia)
           {
-            std::cout << "Exception caught!" << std::endl;
+            log.LogAllWarning() << "Could not convert a value in OBJ file " << fileName;
           }
 
           // Stop word extraction on line end
@@ -487,7 +487,7 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
       }
       catch (const std::invalid_argument& ia)
       {
-        std::cout << "Exception caught!" << std::endl;
+        log.LogAllWarning() << "Could not convert a value in OBJ file " << fileName;
       }
 
       // Extract sub word
@@ -503,7 +503,7 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
       }
       catch (const std::invalid_argument& ia)
       {
-        std::cout << "Exception caught!" << std::endl;
+        log.LogAllWarning() << "Could not convert a value in OBJ file " << fileName;
       }
 
       newEdge.vertices[0] = this->vertices_.at(newEdge.v_index[0]);
@@ -564,7 +564,7 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
 
   // Check each vertex is accounted
   log.Log() << "Surface mesh loaded with " << this->faces_.size() << " triangle faces and "
-            << this->poly_faces_.size() << " polygon faces.";
+            << this->poly_faces_.size() << " polygon faces";
 
   return 0;
 }
@@ -704,7 +704,7 @@ SurfaceMesh::ImportFromTriangleFiles(const char* fileName, bool as_poly = false)
 
   // Check each vertex is accounted
   log.Log() << "Surface mesh loaded with " << this->faces_.size() << " triangle faces and "
-            << this->poly_faces_.size() << " polygon faces.";
+            << this->poly_faces_.size() << " polygon faces";
 
   return 0;
 }

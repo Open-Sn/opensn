@@ -194,6 +194,9 @@ construct_from_kwargs(py::kwargs& kwargs,
 /// Wrap the context components of OpenSn.
 void py_context(py::module& pyopensn);
 
+/// Wrap the logging functions of OpenSn.
+void WrapLog(py::module& module);
+
 /// Wrap the angular quadrature components of OpenSn.
 void py_aquad(py::module& pyopensn);
 void WrapQuadraturePointPhiTheta(py::module& aquad);

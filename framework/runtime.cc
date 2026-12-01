@@ -73,7 +73,7 @@ SanitizeMemHighwatermarkOption(const cali::ConfigManager& mgr, std::string confi
   config.erase(begin, end - begin);
 
   log.Log() << "Note: \"mem.highwatermark\" was requested in the Caliper config, but is "
-               "not available in this build.";
+               "not available in this build";
 
   return config;
 }

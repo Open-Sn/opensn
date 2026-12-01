@@ -760,7 +760,7 @@ DistributeSurfaceAngularFluxes(const std::string& file_base,
     total_faces += global_face_counts[2 * s];
   log.Log0Verbose1() << "Read " << total_faces << " surface faces of " << num_surfaces
                      << " surface(s) from " << num_partitions << " file(s) " << file_base
-                     << "<rank>.h5 onto " << num_ranks << " rank(s).";
+                     << "<rank>.h5 onto " << num_ranks << " rank(s)";
   return data;
 }
 

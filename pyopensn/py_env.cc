@@ -12,7 +12,7 @@
 #include "petscsys.h"
 #include <mpi.h>
 #include <cstdlib>
-#include <iostream>
+#include <sstream>
 #include <stdexcept>
 
 namespace opensn
@@ -69,7 +69,7 @@ PyEnv::PyEnv()
         }
         catch (const std::exception& error)
         {
-          std::cerr << what << " failed: " << error.what() << std::endl;
+          log.LogAllError() << what << " failed: " << error.what();
           return false;
         }
       };
@@ -78,13 +78,10 @@ PyEnv::PyEnv()
       attempt("Flushing sys.stderr", [&] { sys.attr("stderr").attr("flush")(); });
       mpi_comm.abort(EXIT_FAILURE);
     });
-  if (mpi_comm.rank() == 0)
-  {
-    std::cout << program << " version " << GetVersionStr() << "\n";
-    std::cout << Timer::GetLocalDateTimeString() << " Running " << program << " with "
-              << mpi_comm.size() << " processes.\n";
-    std::cout << "MPI library: " << opensnpy::OpenSnMPILibrary() << "\n\n";
-  }
+  log.Log() << no_prefix << program << " version " << GetVersionStr() << "\n"
+            << Timer::GetLocalDateTimeString() << " Running " << program << " with "
+            << mpi_comm.size() << " processes\n"
+            << "MPI library: " << opensnpy::OpenSnMPILibrary() << "\n\n";
   // check MPI threading level
   auto provided = mpi::Environment::query_thread();
   if (provided != mpi::ThreadSupport::MULTIPLE)
@@ -108,21 +105,15 @@ PyEnv::~PyEnv()
   ::PetscFinalize();
   // Flush Caliper report
   cali_mgr.flush();
-  // Print memory usage
-  const auto total_peak_bytes = GetTotalPeakMemoryUsageBytes();
-  if (mpi_comm.rank() == 0)
-  {
-    std::cout << "\n";
-    if (total_peak_bytes)
-      std::cout << "Total peak host memory usage: "
-                << static_cast<double>(*total_peak_bytes) / 1.0e9 << " GB\n";
-  }
-  // Print execution time
-  if (mpi_comm.rank() == 0)
-  {
-    std::cout << "Elapsed execution time: " << program_timer.GetTimeString() << "\n";
-    std::cout << Timer::GetLocalDateTimeString() << " " << program << " finished execution.\n";
-  }
+  // Print memory usage and execution time
+  std::ostringstream summary;
+  summary << "\n";
+  if (const auto total_peak_bytes = GetTotalPeakMemoryUsageBytes())
+    summary << "Total peak host memory usage: " << static_cast<double>(*total_peak_bytes) / 1.0e9
+            << " GB\n";
+  summary << "Elapsed execution time: " << program_timer.GetTimeString() << "\n"
+          << Timer::GetLocalDateTimeString() << " " << program << " finished execution";
+  log.Log() << no_prefix << summary.str();
 }
 
 std::unique_ptr<PyEnv> PyEnv::p_default_env{};

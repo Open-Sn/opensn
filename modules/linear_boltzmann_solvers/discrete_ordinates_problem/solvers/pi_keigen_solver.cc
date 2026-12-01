@@ -9,7 +9,6 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
 #include "framework/logging/log.h"
 #include "framework/utils/caliper_scopes.h"
-#include "framework/utils/timer.h"
 #include "framework/utils/hdf_utils.h"
 #include "framework/utils/error.h"
 #include "framework/parameters/input_parameters.h"
@@ -158,7 +157,7 @@ PowerIterationKEigenSolver::InitializeSolver()
   CaliperRegionScope cali_pi("PI", CaliperPIScopeDepth());
   CALI_CXX_MARK_SCOPE("Initialize");
 
-  log.Log() << program_timer.GetTimeString() << " Initializing solver " << GetName() << ".";
+  log.Log() << "Initializing solver " << GetName();
 
   const auto scopes = PrepareProblem();
   const auto& options = do_problem_->GetOptions();
@@ -180,7 +179,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
   CaliperPhaseScope cali_solve_phase("Solve", CaliperSolvePhaseDepth());
   CaliperRegionScope cali_pi("PI", CaliperPIScopeDepth());
 
-  log.Log() << program_timer.GetTimeString() << " Starting solver execution " << GetName() << ".";
+  log.Log() << "Starting solver execution " << GetName();
 
   const auto scopes = PrepareProblem();
 
@@ -338,24 +337,22 @@ PowerIterationKEigenSolver::ExecuteSolver()
       const auto ags_summary = ags_solver->GetLastSolveSummary();
       const auto outer_status = IterationStatusFromSolve(converged, nit >= max_iters_);
       std::ostringstream iter_info;
-      iter_info << program_timer.GetTimeString() << " "
-                << FormatKEigenOuterIteration("PI",
-                                              nit,
-                                              k_eff_,
-                                              k_eff_change,
-                                              reactivity * 1.0e5,
-                                              ags_summary,
-                                              wgs_summaries,
-                                              outer_status,
-                                              test_fission_source
-                                                ? std::optional<double>(fission_source_change_)
-                                                : std::nullopt);
+      iter_info << FormatKEigenOuterIteration(
+        "PI",
+        nit,
+        k_eff_,
+        k_eff_change,
+        reactivity * 1.0e5,
+        ags_summary,
+        wgs_summaries,
+        outer_status,
+        test_fission_source ? std::optional<double>(fission_source_change_) : std::nullopt);
       log.Log() << no_wrap << iter_info.str();
       if (acceleration_)
       {
         const auto acceleration_info = acceleration_->GetPowerIterationConvergenceInfo();
         if (not acceleration_info.empty())
-          log.Log() << no_wrap << program_timer.GetTimeString() << " " << acceleration_info;
+          log.Log() << no_wrap << acceleration_info;
       }
     }
 
@@ -386,7 +383,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
   // Print summary
   const auto total_num_sweeps = GetNumSweeps();
 
-  log.Log() << no_wrap << program_timer.GetTimeString() << " "
+  log.Log() << no_wrap
             << FormatKEigenFinalSummary("PI",
                                         k_eff_,
                                         k_eff_change,
@@ -406,7 +403,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
     log.Log() << "Balance table uses k-eigenvalue normalization (production scaled by 1/k_eff)";
   }
 
-  log.Log() << program_timer.GetTimeString() << " Finished solver execution " << GetName() << ".";
+  log.Log() << "Finished solver execution " << GetName();
 }
 
 BalanceTable

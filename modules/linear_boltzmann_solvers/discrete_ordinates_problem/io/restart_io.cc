@@ -235,7 +235,7 @@ DiscreteOrdinatesProblemIO::WriteRestartData(const DiscreteOrdinatesProblem& do_
     log.Log0Warning() << do_problem.GetName()
                       << ": write_delayed_psi_to_restart and write_angular_flux_to_restart are "
                          "ignored for time-dependent restarts, which always include the angular "
-                         "flux state.";
+                         "flux state";
   const bool write_delayed_psi = restart_options.write_delayed_psi or time_dependent;
   const bool write_angular_flux = time_dependent or (do_problem.GetOptions().save_angular_flux and
                                                      restart_options.write_angular_flux);

@@ -4,11 +4,11 @@
 #include "python/lib/py_app.h"
 #include "python/lib/startup.h"
 #include "framework/gpu/device_binding.h"
+#include "framework/logging/log.h"
 #include "mpicpp-lite/mpicpp-lite.h"
 #include "petsc.h"
 #include <cstdlib>
 #include <exception>
-#include <iostream>
 #include <optional>
 #include <string>
 
@@ -38,10 +38,8 @@ main(int argc, char** argv) // NOLINT(bugprone-exception-escape)
   catch (const std::exception&)
   {
     // MPI is initialized, without MPI_THREAD_MULTIPLE.
-    if (mpi::Communicator().rank() == 0)
-      std::cerr << "The MPI library does not provide thread level MPI_THREAD_MULTIPLE, which "
-                   "OpenSn requires"
-                << std::endl;
+    opensn::log.Log0Error() << "The MPI library does not provide thread level MPI_THREAD_MULTIPLE, "
+                               "which OpenSn requires";
     mpi::Communicator().abort(EXIT_FAILURE);
   }
 
@@ -60,8 +58,7 @@ main(int argc, char** argv) // NOLINT(bugprone-exception-escape)
     if (first_failed < world.size())
     {
       if (world.rank() == first_failed)
-        std::cerr << (first_failed == 0 ? "" : "Rank " + std::to_string(first_failed) + ": ")
-                  << startup_error << std::endl;
+        opensn::log.LogAllError() << startup_error;
     }
     else
     {
@@ -77,11 +74,11 @@ main(int argc, char** argv) // NOLINT(bugprone-exception-escape)
   }
   catch (const std::exception& error)
   {
-    std::cerr << error.what() << '\n';
+    opensn::log.LogAllError() << opensn::no_prefix << error.what();
   }
   catch (...)
   {
-    std::cerr << "Unknown fatal error\n";
+    opensn::log.LogAllError() << opensn::no_prefix << "Unknown fatal error";
   }
 
   py::finalize_interpreter();

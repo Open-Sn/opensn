@@ -8,7 +8,6 @@
 #include "framework/mesh/logical_volume/logical_volume.h"
 #include "framework/mesh/mesh/cell.h"
 #include "framework/data_types/ndarray.h"
-#include "framework/utils/timer.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
 #include <algorithm>
@@ -105,7 +104,7 @@ std::vector<uint64_t>
 Mesh::GetUniqueBoundaryIDs() const
 {
   mpi_comm.barrier();
-  log.LogAllVerbose1() << "Identifying unique boundary-ids.";
+  log.LogAllVerbose1() << "Identifying unique boundary-ids";
 
   // Develop local bndry-id set
   std::set<uint64_t> local_bndry_ids_set;
@@ -173,7 +172,7 @@ Mesh::SetBoundaryName(std::uint64_t id, const std::string& name)
 void
 Mesh::SetOrthogonalBoundaries()
 {
-  log.Log() << program_timer.GetTimeString() << " Setting orthogonal boundaries.";
+  log.Log() << "Setting orthogonal boundaries";
 
   // Add boundaries
   std::vector<std::string> boundary_names;
@@ -287,7 +286,7 @@ Mesh::SetOrthogonalBoundaries()
   }
 
   mpi_comm.barrier();
-  log.Log() << program_timer.GetTimeString() << " Done setting orthogonal boundaries.";
+  log.Log() << "Done setting orthogonal boundaries";
 }
 
 void
@@ -434,7 +433,7 @@ Mesh::MakeGridFaceHistogram(double master_tolerance, double slave_tolerance) con
     log.LogAllVerbose2() << "The ratio of max face dofs to average face dofs "
                          << "is larger than " << master_tolerance
                          << ", therefore a binned histogram "
-                         << "will be constructed.";
+                         << "will be constructed";
 
     // Build categories
     size_t running_total_face_dofs = 0;
@@ -837,8 +836,7 @@ Mesh::SetUniformBlockID(const unsigned int blk_id)
     GetGlobalCell(ghost_id).block_id = blk_id;
 
   mpi_comm.barrier();
-  log.Log() << program_timer.GetTimeString() << " Done setting block id " << blk_id
-            << " to all cells";
+  log.Log() << "Done setting block id " << blk_id << " to all cells";
 }
 
 void
@@ -865,8 +863,7 @@ Mesh::SetBlockIDFromLogicalVolume(const LogicalVolume& log_vol, unsigned int blk
   int global_num_cells_modified = 0;
   mpi_comm.all_reduce(num_cells_modified, global_num_cells_modified, mpi::op::sum<int>());
 
-  log.Log0Verbose1() << program_timer.GetTimeString()
-                     << " Done setting block ID from logical volume. "
+  log.Log0Verbose1() << "Done setting block ID from logical volume. "
                      << "Number of cells modified = " << global_num_cells_modified << ".";
 }
 

@@ -12,7 +12,6 @@
 #include "framework/logging/log.h"
 #include "framework/utils/caliper_scopes.h"
 #include "framework/utils/error.h"
-#include "framework/utils/timer.h"
 #include "caliper/cali.h"
 #include <petscsnes.h>
 #include <cmath>
@@ -159,7 +158,7 @@ NLKEigenvalueAGSSolver::PostSolveCallback()
                                       PETScSolverStatusToIterationStatus(status));
   if (log.GetVerbosity() >= 2)
     summary << ", detail = " << GetPETScConvergedReasonstring(reason);
-  log.Log() << no_wrap << program_timer.GetTimeString() << " " << summary.str();
+  log.Log() << no_wrap << summary.str();
 }
 
 } // namespace opensn

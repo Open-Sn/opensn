@@ -268,7 +268,7 @@ KBAGraphPartitioner::Partition(const std::vector<std::vector<uint64_t>>& graph,
                         << " cellsets cannot be grouped into " << number_of_parts
                         << " equal brick-shaped subdomains, so partitions take consecutive "
                            "cellsets, which may not form a brick and can create cyclic sweep "
-                           "dependencies.";
+                           "dependencies";
 
     const auto pid_subsets = MakeSubSets(num_cellsets, num_parts);
     for (size_t c = 0; c < num_cells; ++c)

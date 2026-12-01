@@ -26,7 +26,6 @@
 #include "framework/logging/log.h"
 #include "framework/utils/error.h"
 #include "framework/utils/caliper_scopes.h"
-#include "framework/utils/timer.h"
 #include "framework/runtime.h"
 #include "caliper/cali.h"
 #include <algorithm>
@@ -165,7 +164,7 @@ DiscreteOrdinatesProblem::DiscreteOrdinatesProblem(const InputParameters& params
     {
       log.Log0Warning()
         << "Computing the flux with fewer scattering moments than are present in the "
-        << "cross-section data for block " << blk_id << ".\nA truncated cross-section "
+        << "cross-section data for block " << blk_id << ". A truncated cross-section "
         << "expansion will be used." << std::endl;
     }
   }
@@ -723,7 +722,7 @@ DiscreteOrdinatesProblem::BuildRuntimeData()
   }
 
   if (options_.verbose_inner_iterations)
-    log.Log() << program_timer.GetTimeString() << " Initialized angle aggregation.";
+    log.Log() << "Initialized angle aggregation";
 
   // Initialize runtime boundary data
   RebuildBoundaryRuntimeData();
@@ -811,8 +810,7 @@ DiscreteOrdinatesProblem::InitializeFCS()
     return;
 
   const auto& file_name = uncollided_flux_file_;
-  log.Log0() << program_timer.GetTimeString() << " Reading uncollided flux from \"" << file_name
-             << "\".";
+  log.Log0() << "Reading uncollided flux from \"" << file_name << "\"";
 
   auto data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*this, file_name);
   uncollided_source_rate_ = data.source_rate;
@@ -871,10 +869,10 @@ DiscreteOrdinatesProblem::InitializeFCS()
     }
   }
 
-  log.Log0() << program_timer.GetTimeString() << " Successfully loaded uncollided flux from \""
-             << file_name << "\" and constructed the first-collision source"
+  log.Log0() << "Successfully loaded uncollided flux from \"" << file_name
+             << "\" and constructed the first-collision source"
              << " (groups=" << data.num_groups << ", max moment order=" << data.max_moment_order
-             << ", global cells=" << data.global_cell_count << ").";
+             << ", global cells=" << data.global_cell_count << ")";
 }
 
 bool
@@ -1141,8 +1139,7 @@ DiscreteOrdinatesProblem::ReconstructAngularFluxFromSteadyState(double reconstru
   if (not lagged_psi_converged)
     log.Log0Warning() << GetName()
                       << ": Lagged angular-flux reconstruction reached iteration limit ("
-                      << max_reconstruction_passes << ") without converging " << lagged_psi_rel_tol
-                      << ".";
+                      << max_reconstruction_passes << ") without converging " << lagged_psi_rel_tol;
   GetQMomentsLocal() = q_moments_ref;
 
   // If the operator changed, the rebuilt psi need not reproduce the saved phi. Rescale per node

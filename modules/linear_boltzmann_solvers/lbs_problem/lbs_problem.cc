@@ -13,7 +13,6 @@
 #include "framework/runtime.h"
 #include "framework/data_types/allowable_range.h"
 #include "framework/utils/error.h"
-#include "framework/utils/timer.h"
 #include "framework/utils/caliper_scopes.h"
 #include "caliper/cali.h"
 #include <algorithm>
@@ -367,7 +366,7 @@ LBSProblem::SetBlockID2XSMap(const BlockID2XSMap& xs_map)
                         << ": The new cross sections have fewer precursor families than the old "
                            "ones in some cells; precursor concentrations of the missing families "
                            "(sum of absolute nodal values over the new and old time levels "
-                        << global_discarded << ") were discarded.";
+                        << global_discarded << ") were discarded";
 
     precursor_new_local_ = std::move(remapped_precursors_new);
     precursor_old_local_ = std::move(remapped_precursors_old);
@@ -969,7 +968,7 @@ LBSProblem::CheckConfigurationErrors(std::vector<std::string>& errors) const
   const int local_missing_gpu = (use_gpus_ and not HasCapableDevices()) ? 1 : 0;
   if (local_missing_gpu != 0)
     log.LogAllWarning() << GetName() << ": GPU support was requested, but no GPU is visible on "
-                        << "rank " << mpi_comm.rank() << ".";
+                        << "rank " << mpi_comm.rank();
   int missing_gpu = 0;
   mpi_comm.all_reduce(local_missing_gpu, missing_gpu, mpi::op::max<int>());
   if (missing_gpu != 0)
@@ -1273,7 +1272,7 @@ LBSProblem::InitializeSpatialDiscretization()
   OpenSnLogicalErrorIf(not discretization_,
                        GetName() + ": Missing spatial discretization. Construct the problem "
                                    "through its factory Create(...) entry point.");
-  log.Log() << program_timer.GetTimeString() << " Initializing spatial discretization metadata.\n";
+  log.Log() << "Initializing spatial discretization metadata\n";
 
   ComputeUnitIntegrals();
 }
@@ -1283,7 +1282,7 @@ LBSProblem::ComputeUnitIntegrals()
 {
   CALI_CXX_MARK_SCOPE("UnitIntegrals");
 
-  log.Log() << program_timer.GetTimeString() << " Computing unit integrals.\n";
+  log.Log() << "Computing unit integrals\n";
   const auto& sdm = *discretization_;
 
   const size_t num_local_cells = grid_->GetLocalCellCount();
@@ -1308,11 +1307,11 @@ LBSProblem::ComputeUnitIntegrals()
   mpi_comm.all_reduce(num_local_ucms.data(), 2, num_global_ucms.data(), mpi::op::sum<size_t>());
 
   opensn::mpi_comm.barrier();
-  log.Log() << program_timer.GetTimeString() << " Ghost cell unit cell-matrix ratio: "
+  log.Log() << "Ghost cell unit cell-matrix ratio: "
             << static_cast<double>(num_global_ucms[1]) * 100 /
                  static_cast<double>(num_global_ucms[0])
             << "%";
-  log.Log() << program_timer.GetTimeString() << " Cell matrices computed.";
+  log.Log() << "Cell matrices computed";
 }
 
 void
@@ -1320,8 +1319,7 @@ LBSProblem::InitializeParrays()
 {
   CALI_CXX_MARK_SCOPE("ParallelArrays");
 
-  log.Log() << program_timer.GetTimeString() << " Initializing parallel arrays."
-            << " G=" << num_groups_ << " M=" << num_moments_ << std::endl;
+  log.Log() << "Initializing parallel arrays (G=" << num_groups_ << ", M=" << num_moments_ << ")";
 
   // Initialize unknown
   // structure
@@ -1443,7 +1441,7 @@ LBSProblem::InitializeParrays()
   sweep_communicator_ = std::make_shared<SweepCommunicator>(mpi_comm, groupsets_.size());
 
   opensn::mpi_comm.barrier();
-  log.Log() << program_timer.GetTimeString() << " Done with parallel arrays." << std::endl;
+  log.Log() << "Done with parallel arrays" << std::endl;
 }
 
 #ifndef __OPENSN_WITH_GPU__

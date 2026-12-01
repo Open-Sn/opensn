@@ -24,7 +24,7 @@ FieldFunctionInterpolationVolume::Create()
 void
 FieldFunctionInterpolationVolume::RebuildVolumeCellList()
 {
-  log.Log0Verbose1() << "Initializing volume interpolator.";
+  log.Log0Verbose1() << "Initializing volume interpolator";
 
   if (not field_function_)
     throw std::logic_error("Unassigned field function in volume field function interpolator.");

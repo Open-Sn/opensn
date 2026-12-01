@@ -11,7 +11,7 @@
 #include "framework/utils/timer.h"
 #include "framework/runtime.h"
 #include "cxxopts/cxxopts.h"
-#include <iostream>
+#include <sstream>
 #include <string>
 
 using namespace opensn;
@@ -26,6 +26,7 @@ PyApp::PyApp(const mpi::Communicator& comm)
 
   py::exec("opensn_console = True");
 
+  Console::BindModule(WrapLog);
   Console::BindModule(WrapYlm);
   Console::BindModule(WrapVector3);
   Console::BindModule(WrapFunctors);
@@ -75,15 +76,11 @@ PyApp::PyApp(const mpi::Communicator& comm)
 int
 PyApp::Run(int argc, char** argv)
 {
-  if (opensn::mpi_comm.rank() == 0)
-  {
-    std::cout << opensn::program << " version " << GetVersionStr() << "\n"
-              << Timer::GetLocalDateTimeString() << " Running " << opensn::program << " with "
-              << opensn::mpi_comm.size() << " processes.\n"
-              << "MPI library: " << OpenSnMPILibrary() << "\n"
-              << opensn::program << " number of arguments supplied: " << argc - 1 << "\n"
-              << std::endl;
-  }
+  opensn::log.Log() << no_prefix << opensn::program << " version " << GetVersionStr() << "\n"
+                    << Timer::GetLocalDateTimeString() << " Running " << opensn::program << " with "
+                    << opensn::mpi_comm.size() << " processes\n"
+                    << "MPI library: " << OpenSnMPILibrary() << "\n"
+                    << opensn::program << " number of arguments supplied: " << argc - 1 << "\n\n";
 
   if (ProcessArguments(argc, argv))
   {
@@ -93,24 +90,17 @@ PyApp::Run(int argc, char** argv)
     opensn::Finalize();
 
     cali_mgr.flush();
-    if (opensn::use_caliper and opensn::mpi_comm.rank() == 0)
-      std::cout << std::endl;
+    if (opensn::use_caliper)
+      opensn::log.Log() << no_prefix << "\n";
 
-    const auto total_peak_bytes = GetTotalPeakMemoryUsageBytes();
-    if (opensn::mpi_comm.rank() == 0)
-    {
-      std::cout << "\n";
-      if (total_peak_bytes)
-        std::cout << "Total peak host memory usage: "
-                  << static_cast<double>(*total_peak_bytes) / 1.0e9 << " GB" << std::endl;
-    }
-
-    if (opensn::mpi_comm.rank() == 0)
-    {
-      std::cout << "Elapsed execution time: " << program_timer.GetTimeString() << "\n"
-                << Timer::GetLocalDateTimeString() << " " << opensn::program
-                << " finished execution." << std::endl;
-    }
+    std::ostringstream summary;
+    summary << "\n";
+    if (const auto total_peak_bytes = GetTotalPeakMemoryUsageBytes())
+      summary << "Total peak host memory usage: " << static_cast<double>(*total_peak_bytes) / 1.0e9
+              << " GB\n";
+    summary << "Elapsed execution time: " << program_timer.GetTimeString() << "\n"
+            << Timer::GetLocalDateTimeString() << " " << opensn::program << " finished execution";
+    opensn::log.Log() << no_prefix << summary.str();
   }
   else
     return EXIT_FAILURE;
@@ -140,8 +130,7 @@ PyApp::ProcessArguments(int argc, char** argv)
 
     if (result.count("help"))
     {
-      if (opensn::mpi_comm.rank() == 0)
-        std::cout << options.help({"User"}) << std::endl;
+      opensn::log.Log() << no_prefix << no_wrap << options.help({"User"});
       return false;
     }
 
@@ -169,15 +158,14 @@ PyApp::ProcessArguments(int argc, char** argv)
     opensn::input_path = result["input"].as<std::string>();
     if (not std::filesystem::exists(input_path) or not std::filesystem::is_regular_file(input_path))
     {
-      if (opensn::mpi_comm.rank() == 0)
-        std::cerr << "Invalid input file: " << input_path.string() << "\n" << std::endl;
+      opensn::log.Log0Error() << no_prefix << "Invalid input file: " << input_path.string();
       return false;
     }
   }
   catch (const std::exception& e)
   {
-    if (opensn::mpi_comm.rank() == 0)
-      std::cerr << e.what() << "\n" << options.help({"User"}) << std::endl;
+    opensn::log.Log0Error() << no_prefix << e.what();
+    opensn::log.Log() << no_prefix << no_wrap << options.help({"User"});
     return false;
   }
 

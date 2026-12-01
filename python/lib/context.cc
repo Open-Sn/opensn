@@ -216,7 +216,7 @@ WrapSysArgv(py::module& context)
             py::object exc_type = e.type();
             std::string type_name = py::str(exc_type.attr("__name__"));
             log.LogAllError() << "Caught an exception of type: [" << type_name
-              << "] when executing code of the sys.argv.\nException message: " << e.what() << "\n";
+              << "] when executing code of the sys.argv\nException message: " << e.what() << "\n";
             e.restore();
           }
           continue;
@@ -250,6 +250,7 @@ py_context(py::module& pyopensn)
   py::module context = pyopensn.def_submodule("context", "Context manager module.");
   WrapFinalize(context);
   WrapSettings(context);
+  WrapLog(context);
   WrapSysArgv(context);
 }
 

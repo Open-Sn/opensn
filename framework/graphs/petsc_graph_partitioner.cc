@@ -72,7 +72,7 @@ PETScGraphPartitioner::Partition(const std::vector<std::vector<uint64_t>>& graph
       i_indices[i] = icount;
     }
 
-    log.Log0Verbose1() << "Done building indices.";
+    log.Log0Verbose1() << "Done building indices";
 
     // Copy to raw arrays
     int64_t* i_indices_raw = nullptr;
@@ -86,7 +86,7 @@ PETScGraphPartitioner::Partition(const std::vector<std::vector<uint64_t>>& graph
     for (size_t j = 0; j < j_indices.size(); ++j)
       j_indices_raw[j] = j_indices[j];
 
-    log.Log0Verbose1() << "Done copying to raw indices.";
+    log.Log0Verbose1() << "Done copying to raw indices";
 
     // Create adjacency matrix
     Mat Adj = nullptr;
@@ -98,7 +98,7 @@ PETScGraphPartitioner::Partition(const std::vector<std::vector<uint64_t>>& graph
                                     nullptr,
                                     &Adj));
 
-    log.Log0Verbose1() << "Done creating adjacency matrix.";
+    log.Log0Verbose1() << "Done creating adjacency matrix";
 
     // Create partitioning
     MatPartitioning part = nullptr;
@@ -112,7 +112,7 @@ PETScGraphPartitioner::Partition(const std::vector<std::vector<uint64_t>>& graph
     OpenSnPETScCall(MatPartitioningDestroy(&part));
     OpenSnPETScCall(MatDestroy(&Adj));
     OpenSnPETScCall(ISPartitioningToNumbering(is, &isg));
-    log.Log0Verbose1() << "Done building paritioned index set.";
+    log.Log0Verbose1() << "Done building paritioned index set";
 
     // Get cell global indices
     const int64_t* cell_pids_raw = nullptr;
@@ -123,7 +123,7 @@ PETScGraphPartitioner::Partition(const std::vector<std::vector<uint64_t>>& graph
     OpenSnPETScCall(ISDestroy(&isg));
     OpenSnPETScCall(ISDestroy(&is));
 
-    log.Log0Verbose1() << "Done retrieving cell global indices.";
+    log.Log0Verbose1() << "Done retrieving cell global indices";
   } // if more than 1 cell
 
   log.Log0Verbose1() << "Done partitioning with PETScGraphPartitioner";

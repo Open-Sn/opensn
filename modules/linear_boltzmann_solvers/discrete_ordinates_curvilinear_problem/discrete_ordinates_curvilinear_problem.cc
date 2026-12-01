@@ -152,7 +152,7 @@ DiscreteOrdinatesCurvilinearProblem::CheckConfigurationErrors(
 void
 DiscreteOrdinatesCurvilinearProblem::InitializeSpatialDiscretization()
 {
-  log.Log() << "Initializing spatial discretization.\n";
+  log.Log() << "Initializing spatial discretization\n";
 
   // The radial weight raises the polynomial order of the integrands. The secondary integrals (one
   // power of r less) use the same quadrature, which also integrates them exactly.
@@ -182,7 +182,7 @@ DiscreteOrdinatesCurvilinearProblem::InitializeSpatialDiscretization()
 void
 DiscreteOrdinatesCurvilinearProblem::ComputeSecondaryUnitIntegrals()
 {
-  log.Log() << "Computing curvilinear secondary unit integrals.\n";
+  log.Log() << "Computing curvilinear secondary unit integrals\n";
   const auto& sdm = *discretization_;
 
   // Secondary matrices are used for the angular-derivative terms, which carry a 1/r factor. The
@@ -232,7 +232,7 @@ DiscreteOrdinatesCurvilinearProblem::ComputeSecondaryUnitIntegrals()
     secondary_unit_cell_matrices_[cell->local_id] = ComputeCellUnitIntegrals(*cell);
 
   opensn::mpi_comm.barrier();
-  log.Log() << "Secondary Cell matrices computed.";
+  log.Log() << "Secondary Cell matrices computed";
 }
 
 const std::vector<UnitCellMatrices>&

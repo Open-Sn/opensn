@@ -494,7 +494,7 @@ WrapLBS(py::module& slv)
         self.IsAdjoint() ? FluxSolutionRole::ADJOINT : FluxSolutionRole::FORWARD);
       if (orientation == AdjointFluxOrientation::PHYSICAL)
         self.ReverseMomentDirections(file_phi);
-      log.Log() << "Making source moments from flux file.";
+      log.Log() << "Making source moments from flux file";
       self.SetExtSrcMomentsFrom(self.MakeSourceMomentsFromPhi(file_phi));
     },
     R"(

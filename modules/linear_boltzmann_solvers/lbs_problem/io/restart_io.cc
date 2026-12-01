@@ -366,7 +366,7 @@ ReadPrecursorVector(hid_t file_id,
   if (not node_layout)
     log.Log0Warning() << problem.GetName()
                       << ": restart precursors use the former cell-averaged layout; expanding "
-                         "each cell value to the nodes of that cell.";
+                         "each cell value to the nodes of that cell";
   const size_t copy_stride = std::min(old_stride, new_stride);
 
   std::vector<double> remapped(expected_size, 0.0);
@@ -570,7 +570,7 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
   }
 
   if (success)
-    log.Log() << "Successfully read restart data." << std::endl;
+    log.Log() << "Successfully read restart data" << std::endl;
   else
     log.Log0Warning() << "Failed to read restart data from \"" << fname
                       << "\". Proceeding with the solver's default initial state instead of "
@@ -622,10 +622,10 @@ LBSProblem::WriteRestartData(const RestartDataHook& extra_writer)
   if (success)
   {
     UpdateRestartWriteTime();
-    log.Log() << "Successfully wrote restart data." << std::endl;
+    log.Log() << "Successfully wrote restart data" << std::endl;
   }
   else
-    log.Log() << "Failed to write restart data." << std::endl;
+    log.Log() << "Failed to write restart data" << std::endl;
 
   return success;
 }

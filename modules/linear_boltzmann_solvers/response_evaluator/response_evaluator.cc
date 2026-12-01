@@ -169,7 +169,7 @@ ResponseEvaluator::SetDataOptions(const InputParameters& input)
   }
 
   flux_data_[name] = {std::move(phi), std::move(psi), std::move(surf_psi)};
-  log.Log0Verbose1() << "Flux data " << name << " added to the stack.";
+  log.Log0Verbose1() << "Flux data " << name << " added to the stack";
 }
 
 InputParameters
@@ -312,7 +312,7 @@ ResponseEvaluator::SetMaterialSourceOptions(const InputParameters& params)
                             " does not select any mesh cells.");
 
   material_sources_[blkid] = values;
-  log.Log0Verbose1() << "Material source for block id " << blkid << " added to the stack.";
+  log.Log0Verbose1() << "Material source for block id " << blkid << " added to the stack";
 }
 
 void
