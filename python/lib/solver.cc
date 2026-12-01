@@ -3077,8 +3077,10 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
         Largest optical thickness of a coarse cell along each axis, in transport mean free paths
         of its homogenized material weighted by its infinite-medium spectrum. Thicker cells are
         split. Pin cells of light-water lattices are about 2 to 3 mean free paths thick and are
-        kept. Smaller values give fewer power iterations and more coarse unknowns. Zero keeps the
-        coarse cells of ``coarse_mesh``.
+        kept. Smaller values give fewer power iterations and more coarse unknowns. In small
+        problems with vacuum on every side and few directions, cells near the default limit can
+        make the iteration diverge, and 2 or Anderson mixing converges. Zero keeps the coarse
+        cells of ``coarse_mesh``.
     verbose: bool, default=False
         If true, prints the coarse Newton solve and k of each correction.
     petsc_options: str, default=""

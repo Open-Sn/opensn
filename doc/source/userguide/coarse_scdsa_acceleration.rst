@@ -81,7 +81,17 @@ assembly or a reflector region given as one coarse cell is split.
 
 A coarse cell cannot be smaller than a transport cell. Transport cells many mean free paths thick,
 such as black absorbers meshed with few cells, therefore still converge slowly or not at all.
-Refine the transport mesh there, or use `Anderson Mixing`_.
+Refine the transport mesh there, or use `Anderson Mixing`_. In a 3D assembly with 10 cm axial
+layers, 20 to 30 mean free paths thick, nearly every correction was skipped because the coarse
+solution changed sign. With 2 cm layers, 5 to 6 mean free paths thick, it converged with Anderson
+mixing.
+
+The limit of 3 mean free paths is not a guarantee. In small problems with vacuum on every side and
+a 2D quadrature of 4 or 8 directions, coarse cells 2.5 to 3 mean free paths thick can overcorrect
+one error mode by more than a factor of two, and the iteration then diverges. On a 4 by 9 mean free
+path problem with 4 directions, ``k`` converged while that mode grew, and the power iteration
+reached its iteration limit without reporting convergence. The same problems converged with
+Anderson mixing, with ``max_coarse_cell_mfp`` of 2, or with 32 directions.
 
 Voids
 =====
