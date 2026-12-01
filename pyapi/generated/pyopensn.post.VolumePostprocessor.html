@@ -122,8 +122,8 @@
 <dl class="field-list simple">
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>ValueError</strong> – If <code class="docutils literal notranslate"><span class="pre">xs_multiplier</span></code> is not a known cross-section name, no material in the problem has
-    that cross section, a custom cross section is missing from some material, or the cross
-    section of some material does not have one value per group.</p>
+    that cross section, a custom cross section is missing from some selected material, or the
+    cross section of some selected material does not have one value per group.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -155,7 +155,8 @@ Columns correspond to the energy restrictions (i.e. groups, or groups within a g
 Materials without an optional standard cross section (<code class="docutils literal notranslate"><span class="pre">sigma_f</span></code>, <code class="docutils literal notranslate"><span class="pre">nu_sigma_f</span></code>,
 <code class="docutils literal notranslate"><span class="pre">chi</span></code>, <code class="docutils literal notranslate"><span class="pre">inv_velocity</span></code>, <code class="docutils literal notranslate"><span class="pre">energy_deposition</span></code>, or <code class="docutils literal notranslate"><span class="pre">stopping_power</span></code>; e.g. <code class="docutils literal notranslate"><span class="pre">sigma_f</span></code>
 of a non-fissile material) contribute zero, but at least one material in the problem
-must have it. A custom cross section must be defined on every material. At most one of
+must have it. A custom cross section must be defined on every material the
+postprocessor selects, which is every material when <code class="docutils literal notranslate"><span class="pre">block_ids</span></code> is empty. At most one of
 <code class="docutils literal notranslate"><span class="pre">multiplier</span></code>, <code class="docutils literal notranslate"><span class="pre">group_multipliers</span></code>, and <code class="docutils literal notranslate"><span class="pre">xs_multiplier</span></code> may be given.</p></li>
 </ul>
 </dd>
