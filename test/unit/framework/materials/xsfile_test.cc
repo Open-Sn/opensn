@@ -704,6 +704,30 @@ TEST(XSFileTest, OneDimensionalEntryMessages)
   }
 }
 
+TEST(XSFileTest, OneDimensionalEntryTrailingText)
+{
+  // Only whitespace or a comment may follow the value of a one-dimensional entry.
+  const std::vector<std::pair<std::string, std::string>> refused = {
+    {"1 0.01abc", "abc"}, {"1 0.01 0.02", "0.02"}, {"1 2,5e-3", ",5e-3"}, {"1 0x1p3", "x1p3"}};
+  for (const std::string keyword : {"ENERGY_DEPOSITION", "INV_VELOCITY"})
+  {
+    SCOPED_TRACE(keyword);
+    for (const auto& [line, text] : refused)
+      ExpectEntryRefused(keyword,
+                         line,
+                         "Unexpected text \"" + text + "\" after the value of index 1 in " +
+                           keyword + ". Only whitespace or a comment may follow the value.");
+
+    for (const std::string line :
+         {"1 0.25", "1 0.25   ", "1\t0.25\t", "1 0.25 # comment", "1 0.25#comment", "1 0.25 #"})
+    {
+      const auto xs = ReadAndRemove(MakeTempThreeGroupXSFile(OneDimensionalSection(keyword, line)));
+      const auto& data = keyword == "INV_VELOCITY" ? xs->inv_velocity_ : xs->energy_deposition_;
+      EXPECT_EQ(data, (std::vector<double>{0.5, 0.25, 0.125})) << line;
+    }
+  }
+}
+
 TEST(MultiGroupXSTest, LoadEnergyDepositionFromOpenSn)
 {
   // A file without the section has no energy deposition; one with it gives the values read, for a

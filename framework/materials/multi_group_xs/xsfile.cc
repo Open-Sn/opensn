@@ -692,6 +692,13 @@ XSFile::Read1DData(const std::string& keyword,
                              "Failed parsing indexed 1D data line in " + keyword +
                                ": the value after index " + first_token + " is not a number.");
 
+        // Only whitespace or a comment may follow the value.
+        std::string trailing;
+        OpenSnLogicalErrorIf(static_cast<bool>(line_stream >> trailing) and trailing.front() != '#',
+                             "Unexpected text \"" + trailing + "\" after the value of index " +
+                               first_token + " in " + keyword +
+                               ". Only whitespace or a comment may follow the value.");
+
         OpenSnLogicalErrorIf(i >= n_entries,
                              "1D data index out of range. Found index " + std::to_string(i) +
                                " for expected size " + std::to_string(n_entries) + ".");
