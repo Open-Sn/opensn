@@ -249,6 +249,16 @@ Important details:
   section and the zeroth transfer matrix when possible.
 * The transfer matrix entries use
   ``M_GFROM_GTO_VAL moment g_from g_to value``.
+* The sections with one value per group or per precursor family (``SIGMA_T``,
+  ``SIGMA_A``, ``SIGMA_F``, ``NU_SIGMA_F``, ``NU``, ``NU_PROMPT``,
+  ``NU_DELAYED``, ``BETA``, ``CHI``, ``CHI_PROMPT``, ``INV_VELOCITY``,
+  ``VELOCITY``, ``PRECURSOR_DECAY_CONSTANTS``, ``PRECURSOR_FRACTIONAL_YIELDS``
+  and ``ENERGY_DEPOSITION``) take one ``index value`` entry per line. The
+  zero-based index must be written with digits only: an index with a sign, a
+  decimal point or an exponent, such as ``+1``, ``1.0`` or ``1e0``, is an
+  error, so files written by other tools must use integer indices.
+* Only whitespace or a ``#`` comment may follow the value of such an entry.
+  Lines such as ``0 0.01abc``, ``0 0.01 0.02`` or ``1 2,5e-3`` are errors.
 
 .. note::
 
