@@ -7,13 +7,38 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <string>
+#include <system_error>
+#include <utility>
+#include <vector>
 #include <unistd.h>
 
 using namespace opensn;
 
 namespace
 {
+
+/// Removes a file when it goes out of scope, also when a test assertion returns early.
+class TemporaryFile
+{
+public:
+  explicit TemporaryFile(std::filesystem::path path) : path_(std::move(path)) {}
+  TemporaryFile(const TemporaryFile&) = delete;
+  TemporaryFile& operator=(const TemporaryFile&) = delete;
+  TemporaryFile(TemporaryFile&&) = delete;
+  TemporaryFile& operator=(TemporaryFile&&) = delete;
+  ~TemporaryFile()
+  {
+    std::error_code error;
+    std::filesystem::remove(path_, error);
+  }
+
+  std::string Name() const { return path_.string(); }
+
+private:
+  std::filesystem::path path_;
+};
 
 /// Write an attribute of the given number of unsigned int elements.
 void
@@ -89,4 +114,90 @@ TEST(HDFUtils, ReadAttributeRejectsArrays)
     EXPECT_EQ(value, 11U);
   }
   std::filesystem::remove(file_name);
+}
+
+/// A ranged read returns the elements of the ranges, in order, and rejects ranges that are out of
+/// order, overlap, or extend past the end of the dataset. Ranges with no elements are ignored.
+TEST(HDFUtils, ReadDataset1DRanges)
+{
+  const TemporaryFile temporary_file(std::filesystem::temp_directory_path() /
+                                     ("opensn_hdf_ranges_" + std::to_string(getpid()) + "_r" +
+                                      std::to_string(mpi_comm.rank()) + ".h5"));
+  const auto file_name = temporary_file.Name();
+  std::vector<double> values(10);
+  for (size_t i = 0; i < values.size(); ++i)
+    values[i] = 0.5 + static_cast<double>(i);
+  {
+    const H5FileHandle file(H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
+    ASSERT_GE(file.Id(), 0);
+    ASSERT_TRUE(H5WriteDataset1D<double>(file.Id(), "values", values));
+    ASSERT_TRUE(H5WriteDataset1D<double>(file.Id(), "empty", {}));
+  }
+  {
+    const H5FileHandle file(H5Fopen(file_name.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
+    ASSERT_GE(file.Id(), 0);
+    using Ranges = std::vector<std::pair<std::uint64_t, std::uint64_t>>;
+    std::vector<double> data;
+
+    EXPECT_TRUE(
+      H5ReadDataset1DRanges<double>(file.Id(), "values", Ranges{{1, 2}, {3, 1}, {7, 3}}, data));
+    EXPECT_EQ(data, (std::vector<double>{1.5, 2.5, 3.5, 7.5, 8.5, 9.5}));
+
+    // Empty ranges are skipped, and no ranges give no elements.
+    EXPECT_TRUE(
+      H5ReadDataset1DRanges<double>(file.Id(), "values", Ranges{{4, 0}, {0, 1}, {10, 0}}, data));
+    EXPECT_EQ(data, (std::vector<double>{0.5}));
+    EXPECT_TRUE(H5ReadDataset1DRanges<double>(file.Id(), "values", Ranges{{11, 0}, {0, 1}}, data));
+    EXPECT_EQ(data, (std::vector<double>{0.5}));
+    EXPECT_TRUE(H5ReadDataset1DRanges<double>(file.Id(), "values", Ranges{}, data));
+    EXPECT_TRUE(data.empty());
+    EXPECT_TRUE(H5ReadDataset1DRanges<double>(file.Id(), "empty", Ranges{}, data));
+    EXPECT_TRUE(data.empty());
+
+    EXPECT_TRUE(H5ReadDataset1DRanges<double>(file.Id(), "values", Ranges{{0, 10}}, data));
+    EXPECT_EQ(data, values);
+
+    // Out of order, overlapping, past the end, and missing datasets leave data empty.
+    EXPECT_FALSE(H5ReadDataset1DRanges<double>(file.Id(), "values", Ranges{{5, 1}, {2, 1}}, data));
+    EXPECT_TRUE(data.empty());
+    EXPECT_FALSE(H5ReadDataset1DRanges<double>(file.Id(), "values", Ranges{{2, 3}, {4, 1}}, data));
+    EXPECT_FALSE(H5ReadDataset1DRanges<double>(file.Id(), "values", Ranges{{8, 3}}, data));
+    EXPECT_FALSE(
+      H5ReadDataset1DRanges<double>(file.Id(), "values", Ranges{{11, 0}, {12, 1}}, data));
+    EXPECT_FALSE(H5ReadDataset1DRanges<double>(
+      file.Id(), "values", Ranges{{1, std::numeric_limits<std::uint64_t>::max()}}, data));
+    EXPECT_FALSE(H5ReadDataset1DRanges<double>(file.Id(), "missing", Ranges{{0, 1}}, data));
+    EXPECT_TRUE(data.empty());
+  }
+}
+
+/// A read of more disjoint ranges than one selection holds, every other element of a long
+/// dataset, returns all of them in order.
+TEST(HDFUtils, ReadDataset1DRangesInBatches)
+{
+  const TemporaryFile temporary_file(std::filesystem::temp_directory_path() /
+                                     ("opensn_hdf_batches_" + std::to_string(getpid()) + "_r" +
+                                      std::to_string(mpi_comm.rank()) + ".h5"));
+  constexpr std::uint64_t num_ranges = 5000;
+  std::vector<std::uint64_t> values(2 * num_ranges);
+  for (std::uint64_t i = 0; i < values.size(); ++i)
+    values[i] = 3 * i + 1;
+  {
+    const H5FileHandle file(
+      H5Fcreate(temporary_file.Name().c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
+    ASSERT_GE(file.Id(), 0);
+    ASSERT_TRUE(H5WriteDataset1D<std::uint64_t>(file.Id(), "values", values));
+  }
+  const H5FileHandle file(H5Fopen(temporary_file.Name().c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
+  ASSERT_GE(file.Id(), 0);
+  std::vector<std::pair<std::uint64_t, std::uint64_t>> ranges;
+  std::vector<std::uint64_t> expected;
+  for (std::uint64_t r = 0; r < num_ranges; ++r)
+  {
+    ranges.emplace_back(2 * r + 1, 1);
+    expected.push_back(values[2 * r + 1]);
+  }
+  std::vector<std::uint64_t> data;
+  EXPECT_TRUE(H5ReadDataset1DRanges<std::uint64_t>(file.Id(), "values", ranges, data));
+  EXPECT_EQ(data, expected);
 }
