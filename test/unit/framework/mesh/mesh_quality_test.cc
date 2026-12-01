@@ -220,6 +220,30 @@ TEST(MeshQualityTest, StaggeredFacesAreRejected)
   EXPECT_NO_THROW(touching->BuildMeshConnectivity());
 }
 
+// Two boxes whose faces on the plane x = 1 overlap only in a square 1e-4 wide at a corner. The
+// overlap is small next to the faces but thousands of times wider than the tolerance, so the boxes
+// are rejected.
+TEST(MeshQualityTest, SmallCornerOverlapIsRejected)
+{
+  auto mesh = std::make_shared<UnpartitionedMesh>();
+  AddBox(*mesh, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
+  AddBox(*mesh, Vector3(1.0, 0.9999, 0.9999), Vector3(2.0, 1.9999, 1.9999));
+  EXPECT_THROW(mesh->BuildMeshConnectivity(), std::logic_error);
+}
+
+// Two prisms whose faces near the plane x = 1 are tilted by 4.999e-7 and 5.001e-7. The faces
+// coincide to within 2e-10, far below the tolerance, although their normals differ. They are
+// compared and rejected, however the normals round.
+TEST(MeshQualityTest, NearlyParallelFacesAreCompared)
+{
+  const double tilt_a = 4.999e-7;
+  const double tilt_b = 5.001e-7;
+  auto mesh = std::make_shared<UnpartitionedMesh>();
+  AddPrism(*mesh, {{0.0, 0.0}, {1.0, 0.0}, {1.0 + tilt_a, 1.0}, {0.0, 1.0}}, 0.0, 1.0);
+  AddPrism(*mesh, {{1.0, 0.0}, {2.0, 0.0}, {2.0, 1.0}, {1.0 + tilt_b, 1.0}}, 0.0, 1.0);
+  EXPECT_THROW(mesh->BuildMeshConnectivity(), std::logic_error);
+}
+
 // A prism with a U-shaped, concave bottom face, and a small box below it. The average of the
 // U's vertices lies in its notch. A box below the notch touches the plane of the U only outside
 // the U and is accepted. A box below an arm of the U overlaps the face and is rejected.

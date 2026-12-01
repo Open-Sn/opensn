@@ -9,8 +9,10 @@
 #include "framework/utils/error.h"
 #include <algorithm>
 #include <array>
-#include <map>
 #include <cmath>
+#include <cstddef>
+#include <numeric>
+#include <span>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -145,18 +147,19 @@ TwiceSignedArea(const PlanePoint& o, const PlanePoint& a, const PlanePoint& b)
   return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
 }
 
-/// Area of the intersection of two counterclockwise triangles, by clipping one to the other.
-double
-TriangleIntersectionArea(const std::array<PlanePoint, 3>& triangle,
-                         const std::array<PlanePoint, 3>& clip)
+/**
+ * The part of a polygon inside a counterclockwise convex polygon. A polygon that is not convex can
+ * come out with edges of zero width along the boundary of the convex one, which enclose no area.
+ */
+std::vector<PlanePoint>
+ClipToConvex(std::vector<PlanePoint> polygon, std::span<const PlanePoint> convex)
 {
-  std::vector<PlanePoint> polygon(triangle.begin(), triangle.end());
   std::vector<PlanePoint> clipped;
-  for (size_t e = 0; e < 3 and not polygon.empty(); ++e)
+  for (size_t e = 0; e < convex.size() and not polygon.empty(); ++e)
   {
-    // Keep the part of the polygon to the left of this edge of the clip triangle.
-    const auto& p = clip[e];
-    const auto& q = clip[(e + 1) % 3];
+    // Keep the part of the polygon to the left of this edge of the convex polygon.
+    const auto& p = convex[e];
+    const auto& q = convex[(e + 1) % convex.size()];
     clipped.clear();
     for (size_t i = 0; i < polygon.size(); ++i)
     {
@@ -174,6 +177,13 @@ TriangleIntersectionArea(const std::array<PlanePoint, 3>& triangle,
     }
     polygon.swap(clipped);
   }
+  return polygon;
+}
+
+/// Signed area of a polygon, positive when it is counterclockwise.
+double
+SignedArea(const std::vector<PlanePoint>& polygon)
+{
   double area = 0.0;
   for (size_t i = 1; i + 1 < polygon.size(); ++i)
     area += 0.5 * TwiceSignedArea(polygon[0], polygon[i], polygon[i + 1]);
@@ -190,7 +200,11 @@ TriangleIntersectionArea(const std::array<PlanePoint, 3>& triangle,
 double
 PolygonIntersectionArea(const std::vector<PlanePoint>& a, const std::vector<PlanePoint>& b)
 {
-  const PlanePoint origin = {0.0, 0.0};
+  if (a.empty() or b.empty())
+    return 0.0;
+  // A vertex of the polygons, so that the triangles and their rounding errors are no larger than
+  // the polygons.
+  const PlanePoint origin = a.front();
   // The triangles of a polygon made counterclockwise, with the sign of their orientation.
   const auto Triangles = [&origin](const std::vector<PlanePoint>& polygon)
   {
@@ -211,23 +225,23 @@ PolygonIntersectionArea(const std::vector<PlanePoint>& a, const std::vector<Plan
   double area = 0.0;
   for (const auto& [triangle_a, sign_a] : Triangles(a))
     for (const auto& [triangle_b, sign_b] : triangles_b)
-      area += sign_a * sign_b * TriangleIntersectionArea(triangle_a, triangle_b);
+      area += sign_a * sign_b *
+              SignedArea(ClipToConvex({triangle_a.begin(), triangle_a.end()}, triangle_b));
   return std::fabs(area);
 }
 
-/// Length of the diagonal of the bounding box of a polygon of the plane.
-double
-PolygonDiameter(const std::vector<PlanePoint>& polygon)
+/// The lowest and highest coordinates of the points of a polygon of the plane.
+std::array<PlanePoint, 2>
+PolygonBounds(const std::vector<PlanePoint>& polygon)
 {
-  PlanePoint low = polygon.front();
-  PlanePoint high = polygon.front();
+  std::array<PlanePoint, 2> bounds = {polygon.front(), polygon.front()};
   for (const auto& p : polygon)
     for (int i = 0; i < 2; ++i)
     {
-      low[i] = std::min(low[i], p[i]);
-      high[i] = std::max(high[i], p[i]);
+      bounds[0][i] = std::min(bounds[0][i], p[i]);
+      bounds[1][i] = std::max(bounds[1][i], p[i]);
     }
-  return std::hypot(high[0] - low[0], high[1] - low[1]);
+  return bounds;
 }
 
 /**
@@ -255,10 +269,7 @@ FindHangingFaces(const std::vector<std::shared_ptr<UnpartitionedMesh::LightWeigh
   if (not(tolerance > 0.0))
     return result;
 
-  // Unconnected faces, grouped by line or plane: the normal with its first significant component
-  // made positive, and the offset of the plane along it. Each group holds the faces that face the
-  // way of that normal and those that face the other way apart, because only faces that face
-  // opposite ways are compared.
+  // Unconnected faces, with their bounding boxes widened by the tolerance.
   struct Face
   {
     uint64_t cell = 0;
@@ -266,11 +277,10 @@ FindHangingFaces(const std::vector<std::shared_ptr<UnpartitionedMesh::LightWeigh
     bool is_polygon = false;
     Vector3 center;
     Vector3 normal;
-    // The bounding box of the vertices, widened by the tolerance.
     Vector3 low;
     Vector3 high;
   };
-  std::map<std::array<int64_t, 4>, std::array<std::vector<Face>, 2>> planes;
+  std::vector<Face> faces;
   for (uint64_t c = 0; c < cells.size(); ++c)
   {
     const auto& cell = *cells[c];
@@ -284,16 +294,6 @@ FindHangingFaces(const std::vector<std::shared_ptr<UnpartitionedMesh::LightWeigh
       const double magnitude = area.Norm();
       if (not(magnitude > 0.0))
         continue;
-      Vector3 normal = area / magnitude;
-      int orientation = 1;
-      for (const double component : {normal.x, normal.y, normal.z})
-        if (std::fabs(component) > 1.0e-6)
-        {
-          orientation = component > 0.0 ? 1 : -1;
-          break;
-        }
-      normal = normal * static_cast<double>(orientation);
-      const Vector3 center = FaceCenter(face, vertices);
       Vector3 face_low = vertices[face.vertex_ids.front()];
       Vector3 face_high = face_low;
       for (const auto vid : face.vertex_ids)
@@ -305,28 +305,22 @@ FindHangingFaces(const std::vector<std::shared_ptr<UnpartitionedMesh::LightWeigh
           std::max(face_high.x, v.x), std::max(face_high.y, v.y), std::max(face_high.z, v.z));
       }
       const Vector3 widening(tolerance, tolerance, tolerance);
-      // The normal is rounded to bins of 1e-6, so that an axis normal and its rounded copy share a
-      // bin. The offset is binned with floor, and the search also looks in the next bins.
-      const auto Round = [](const double value) { return std::llround(value / 1.0e-6); };
-      planes[{Round(normal.x),
-              Round(normal.y),
-              Round(normal.z),
-              static_cast<int64_t>(std::floor(normal.Dot(center) / (4.0 * tolerance)))}]
-            [orientation > 0 ? 1 : 0]
-              .push_back({c,
-                          &face,
-                          cell.type == CellType::POLYGON,
-                          center,
-                          normal,
-                          face_low - widening,
-                          face_high + widening});
+      faces.push_back({c,
+                       &face,
+                       cell.type == CellType::POLYGON,
+                       FaceCenter(face, vertices),
+                       area / magnitude,
+                       face_low - widening,
+                       face_high + widening});
     }
   }
 
-  // Two faces of one plane, facing opposite ways, that overlap in more than the tolerance.
+  // Two faces facing opposite ways, with the center of the second in the line or plane of the
+  // first, that overlap in more than the tolerance.
   const auto Overlap = [&](const Face& a, const Face& b)
   {
-    if (std::fabs(a.normal.Dot(a.center) - a.normal.Dot(b.center)) > tolerance)
+    if (not(a.normal.Dot(b.normal) < 0.0) or
+        std::fabs(a.normal.Dot(b.center - a.center)) > tolerance)
       return false;
     // A basis of the plane. For a polygon's edge, which lies in the x-y plane, the edge direction.
     Vector3 t1 = a.normal.Cross(Vector3(0.0, 0.0, 1.0));
@@ -336,7 +330,7 @@ FindHangingFaces(const std::vector<std::shared_ptr<UnpartitionedMesh::LightWeigh
     const Vector3 t2 = a.normal.Cross(t1);
     const auto Project = [&](const Face& f)
     {
-      std::vector<std::array<double, 2>> points;
+      std::vector<PlanePoint> points;
       for (const auto vid : f.face->vertex_ids)
       {
         const Vector3 d = vertices[vid] - a.center;
@@ -355,49 +349,124 @@ FindHangingFaces(const std::vector<std::shared_ptr<UnpartitionedMesh::LightWeigh
       const double b1 = std::max(pb[0][0], pb[1][0]);
       return std::min(a1, b1) - std::max(a0, b0) > tolerance;
     }
-    // Polygons, convex or not: an intersection wider than the tolerance. Its area is then more
-    // than the tolerance times its extent, which is at most the extent of the smaller face. Faces
-    // that only touch along an edge or at a point intersect in zero area.
-    return PolygonIntersectionArea(pa, pb) >
-           tolerance * std::min(PolygonDiameter(pa), PolygonDiameter(pb));
+    // Polygons, convex or not. Their intersection lies in the overlap of their bounding boxes, so
+    // an intersection area above the tolerance times the diagonal of that overlap means an
+    // intersection wider than the tolerance. Both are clipped to the overlap first, which keeps the
+    // rounding error of the area in proportion to the overlap. Faces that only touch along an edge
+    // or at a point intersect in zero area.
+    const auto bounds_a = PolygonBounds(pa);
+    const auto bounds_b = PolygonBounds(pb);
+    const PlanePoint low = {std::max(bounds_a[0][0], bounds_b[0][0]),
+                            std::max(bounds_a[0][1], bounds_b[0][1])};
+    const PlanePoint high = {std::min(bounds_a[1][0], bounds_b[1][0]),
+                             std::min(bounds_a[1][1], bounds_b[1][1])};
+    if (high[0] <= low[0] or high[1] <= low[1])
+      return false;
+    const std::array<PlanePoint, 4> overlap = {
+      low, PlanePoint{high[0], low[1]}, high, PlanePoint{low[0], high[1]}};
+    return PolygonIntersectionArea(ClipToConvex(pa, overlap), ClipToConvex(pb, overlap)) >
+           tolerance * std::hypot(high[0] - low[0], high[1] - low[1]);
   };
-  // Whether the widened bounding boxes of two faces meet, which they must for the faces to overlap.
-  const auto BoxesMeet = [](const Face& a, const Face& b)
+  const auto BoxesMeet =
+    [](const Vector3& low_a, const Vector3& high_a, const Vector3& low_b, const Vector3& high_b)
   {
-    return a.low.x <= b.high.x and b.low.x <= a.high.x and a.low.y <= b.high.y and
-           b.low.y <= a.high.y and a.low.z <= b.high.z and b.low.z <= a.high.z;
+    return low_a.x <= high_b.x and low_b.x <= high_a.x and low_a.y <= high_b.y and
+           low_b.y <= high_a.y and low_a.z <= high_b.z and low_b.z <= high_a.z;
   };
 
-  // Each face against the faces facing the other way in its offset bin and in the two next to it,
-  // which can lie within the tolerance.
-  for (const auto& [key, faces] : planes)
-    for (int side = 0; side < 2; ++side)
-      for (const auto& a : faces[side])
+  // A bounding-volume hierarchy of the faces. Each node holds a range of `order` and the bounding
+  // box of those faces. A node with more than a few faces has two children, which split its range
+  // at the median of the face centers along the longest side of their bounding box.
+  struct Node
+  {
+    Vector3 low;
+    Vector3 high;
+    size_t begin = 0;
+    size_t end = 0;
+    // The index of the first of the two children, or 0 for a leaf.
+    size_t children = 0;
+  };
+  constexpr size_t leaf_size = 8;
+  std::vector<size_t> order(faces.size());
+  std::iota(order.begin(), order.end(), size_t{0});
+  std::vector<Node> nodes;
+  if (not faces.empty())
+    nodes.push_back({Vector3(), Vector3(), 0, faces.size(), 0});
+  for (size_t n = 0; n < nodes.size(); ++n)
+  {
+    const size_t begin = nodes[n].begin;
+    const size_t end = nodes[n].end;
+    Vector3 low = faces[order[begin]].low;
+    Vector3 high = faces[order[begin]].high;
+    Vector3 center_low = faces[order[begin]].center;
+    Vector3 center_high = center_low;
+    for (size_t k = begin; k < end; ++k)
+    {
+      const auto& f = faces[order[k]];
+      low = Vector3(std::min(low.x, f.low.x), std::min(low.y, f.low.y), std::min(low.z, f.low.z));
+      high =
+        Vector3(std::max(high.x, f.high.x), std::max(high.y, f.high.y), std::max(high.z, f.high.z));
+      center_low = Vector3(std::min(center_low.x, f.center.x),
+                           std::min(center_low.y, f.center.y),
+                           std::min(center_low.z, f.center.z));
+      center_high = Vector3(std::max(center_high.x, f.center.x),
+                            std::max(center_high.y, f.center.y),
+                            std::max(center_high.z, f.center.z));
+    }
+    nodes[n].low = low;
+    nodes[n].high = high;
+    if (end - begin <= leaf_size)
+      continue;
+    const Vector3 extent = center_high - center_low;
+    const size_t axis = extent.x >= extent.y and extent.x >= extent.z ? 0
+                        : extent.y >= extent.z                        ? 1
+                                                                      : 2;
+    const size_t middle = begin + (end - begin) / 2;
+    std::nth_element(order.begin() + static_cast<std::ptrdiff_t>(begin),
+                     order.begin() + static_cast<std::ptrdiff_t>(middle),
+                     order.begin() + static_cast<std::ptrdiff_t>(end),
+                     [&faces, axis](const size_t i, const size_t j)
+                     { return faces[i].center[axis] < faces[j].center[axis]; });
+    nodes[n].children = nodes.size();
+    nodes.push_back({Vector3(), Vector3(), begin, middle, 0});
+    nodes.push_back({Vector3(), Vector3(), middle, end, 0});
+  }
+
+  // Each face against the faces of other cells whose widened bounding boxes meet its own.
+  std::vector<size_t> stack;
+  for (const auto& a : faces)
+  {
+    bool hanging = false;
+    if (not nodes.empty())
+      stack.assign(1, 0);
+    while (not stack.empty() and not hanging)
+    {
+      const Node& node = nodes[stack.back()];
+      stack.pop_back();
+      if (not BoxesMeet(a.low, a.high, node.low, node.high))
+        continue;
+      if (node.children != 0)
       {
-        bool hanging = false;
-        for (const int64_t shift : {-1, 0, 1})
-        {
-          const auto other = planes.find({key[0], key[1], key[2], key[3] + shift});
-          if (other == planes.end())
-            continue;
-          for (const auto& b : other->second[1 - side])
-            if (b.cell != a.cell and BoxesMeet(a, b) and Overlap(a, b))
-            {
-              hanging = true;
-              break;
-            }
-          if (hanging)
-            break;
-        }
-        if (not hanging)
-          continue;
-        if (result.count == 0)
-        {
-          result.first_cell = a.cell;
-          result.first_center = a.center;
-        }
-        ++result.count;
+        stack.push_back(node.children);
+        stack.push_back(node.children + 1);
+        continue;
       }
+      for (size_t k = node.begin; k < node.end and not hanging; ++k)
+      {
+        const auto& b = faces[order[k]];
+        hanging = b.cell != a.cell and BoxesMeet(a.low, a.high, b.low, b.high) and Overlap(a, b);
+      }
+    }
+    stack.clear();
+    if (not hanging)
+      continue;
+    if (result.count == 0)
+    {
+      result.first_cell = a.cell;
+      result.first_center = a.center;
+    }
+    ++result.count;
+  }
   return result;
 }
 
