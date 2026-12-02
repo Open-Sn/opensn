@@ -309,7 +309,9 @@ Module
 
 To compile the module and install it in the Python ``site-packages`` path,
 install ``mpi4py`` as described in :ref:`install-mpi4py`, then the other
-packages that the build needs, and build without pip's build isolation:
+packages that the build needs, and build without pip's build isolation. Run
+these commands from the top of the OpenSn source tree, which contains
+``setup.py``. After the console build above, return there with ``cd ..``:
 
 .. code-block:: bash
 
