@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/gpu/device_binding.h"
+#include "mpicpp-lite/mpicpp-lite.h"
 #include "petscsys.h"
 #include <algorithm>
 #include <cstddef>
@@ -91,31 +92,22 @@ BindDevice([[maybe_unused]] MPI_Comm comm)
   }
 
   // Gather the GPUs seen by every rank on this node
-  int rank = 0;
-  MPI_Comm_rank(comm, &rank);
-  MPI_Comm node_comm = MPI_COMM_NULL;
-  MPI_Comm_split_type(comm, MPI_COMM_TYPE_SHARED, rank, MPI_INFO_NULL, &node_comm);
-  int node_rank = 0;
-  int node_size = 0;
-  MPI_Comm_rank(node_comm, &node_rank);
-  MPI_Comm_size(node_comm, &node_size);
+  const mpicpp_lite::Communicator world(comm);
+  const int rank = world.rank();
+  auto node_comm = world.split_type(mpicpp_lite::CommType::SHARED, rank);
+  const int node_rank = node_comm.rank();
+  const int node_size = node_comm.size();
 
-  const int length = static_cast<int>(device_set.size());
-  std::vector<int> lengths(node_size, 0);
-  MPI_Allgather(&length, 1, MPI_INT, lengths.data(), 1, MPI_INT, node_comm);
+  const std::vector<char> local_set(device_set.begin(), device_set.end());
+  std::vector<int> lengths;
+  node_comm.all_gather(static_cast<int>(local_set.size()), lengths);
   std::vector<int> offsets(node_size, 0);
   for (int i = 1; i < node_size; ++i)
     offsets[i] = offsets[i - 1] + lengths[i - 1];
-  std::string all_sets(static_cast<std::size_t>(offsets.back() + lengths.back()), '\0');
-  MPI_Allgatherv(device_set.data(),
-                 length,
-                 MPI_CHAR,
-                 all_sets.data(),
-                 lengths.data(),
-                 offsets.data(),
-                 MPI_CHAR,
-                 node_comm);
-  MPI_Comm_free(&node_comm);
+  std::vector<char> gathered;
+  node_comm.all_gather(local_set, gathered, lengths, offsets);
+  node_comm.free();
+  const std::string all_sets(gathered.begin(), gathered.end());
 
   // Each identifier is terminated by ';'
   std::vector<std::vector<std::string>> visible_gpus(node_size);
@@ -167,7 +159,7 @@ BindDevice([[maybe_unused]] MPI_Comm comm)
   // Every rank fails if any rank failed
   const int failed = error.empty() ? 0 : 1;
   int any_failed = 0;
-  MPI_Allreduce(&failed, &any_failed, 1, MPI_INT, MPI_MAX, comm);
+  world.all_reduce(failed, any_failed, mpicpp_lite::op::max<int>());
   if (failed != 0)
     throw std::runtime_error("BindDevice: GPU selection failed on rank " + std::to_string(rank) +
                              ": " + error);

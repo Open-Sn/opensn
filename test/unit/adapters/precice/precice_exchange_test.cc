@@ -175,8 +175,7 @@ RunCoupled(const std::string& configuration_name,
   const auto configuration = run_directory.GetConfiguration();
 
   const bool is_sender = rank < num_senders;
-  MPI_Comm participant_communicator = MPI_COMM_NULL;
-  MPI_Comm_split(world, is_sender ? 0 : 1, rank, &participant_communicator);
+  auto participant_communicator = world.split(is_sender ? 0 : 1, rank);
   PointPowers local(receiver_points.size(), 0.0);
   mpi_comm = participant_communicator;
   try
@@ -193,7 +192,7 @@ RunCoupled(const std::string& configuration_name,
     world.abort(EXIT_FAILURE);
   }
   mpi_comm = world;
-  MPI_Comm_free(&participant_communicator);
+  participant_communicator.free();
 
   PointPowers received(receiver_points.size(), 0.0);
   world.all_reduce(local.data(),
@@ -424,8 +423,7 @@ TEST(PreciceExchange, Rejects3DCellsOn2DCouplingMesh)
     GTEST_SKIP() << "two participants need at least two ranks";
   const mpi::Communicator world = mpi_comm;
   const RunDirectory run_directory("precice-config-2d.xml");
-  MPI_Comm single = MPI_COMM_NULL;
-  MPI_Comm_split(world, world.rank() == 0 ? 0 : MPI_UNDEFINED, 0, &single);
+  auto single = world.split(world.rank() == 0 ? 0 : MPI_UNDEFINED, 0);
   if (world.rank() == 0)
   {
     mpi_comm = single;
@@ -434,7 +432,7 @@ TEST(PreciceExchange, Rejects3DCellsOn2DCouplingMesh)
       EXPECT_THROW(adapter.WriteSteadyCellPower(MakeSyntheticPower(3)), std::invalid_argument);
     }
     mpi_comm = world;
-    MPI_Comm_free(&single);
+    single.free();
   }
 }
 

@@ -135,12 +135,11 @@ dependency build or with the command above.
 
 When you configure OpenSn, CMake compares the MPI library that ``mpi4py`` loads
 with the one that builds OpenSn, each in its own process, and stops if they
-differ. ``-DOPENSN_CHECK_MPI4PY=OFF`` skips the check. At startup, the console
-prints the MPI library that OpenSn uses and the ``mpi4py`` it imports, and the
-console and the module stop with an error if ``mpi4py`` was built with a
-different MPI library. With some pairs of libraries, importing such an
-``mpi4py`` into the console can crash before that check, so compare those two
-lines of output if the console fails at startup.
+differ. ``-DOPENSN_CHECK_MPI4PY=OFF`` skips the check. The console checks
+``mpi4py`` again at startup, before it initializes MPI, and the module checks
+it when it is imported. Both stop with an error that names the ``mpi4py`` and
+the MPI library that OpenSn uses if ``mpi4py`` was built with a different MPI
+library. The console also prints the MPI library that OpenSn uses at startup.
 
 Clone OpenSn
 ------------

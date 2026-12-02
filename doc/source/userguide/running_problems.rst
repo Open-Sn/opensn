@@ -39,6 +39,11 @@ size in mind. Very small problems generally do not benefit from large MPI
 counts, while large three-dimensional transport problems are usually intended
 to run in parallel.
 
+If an input raises an exception that it does not catch on any rank, OpenSn
+prints the error and aborts every rank. This holds for the console and for the
+Python module (``mpirun -np 4 python my_input.py``). Without the abort, the
+other ranks would wait for the failed rank indefinitely.
+
 .. note::
 
    If a mesh generator or imported mesh already contains partitioning

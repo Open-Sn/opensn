@@ -3,7 +3,7 @@
 
 #include "python/lib/py_app.h"
 #include "python/lib/console.h"
-#include "python/lib/mpi4py_check.h"
+#include "python/lib/startup.h"
 #include "python/lib/py_wrappers.h"
 #include "framework/logging/log.h"
 #include "framework/utils/utils.h"
@@ -19,62 +19,6 @@ namespace py = pybind11;
 
 namespace opensnpy
 {
-
-namespace
-{
-
-/**
- * Tells mpi4py, if it is installed, that the console initializes and finalizes MPI, and checks that
- * mpi4py uses the MPI library that OpenSn uses. Returns an error message, or an empty string if
- * mpi4py is usable or not installed. Every rank returns the same result.
- */
-std::string
-ConfigureMPI4Py()
-{
-  py::module_ mpi4py;
-  try
-  {
-    mpi4py = py::module_::import("mpi4py");
-    py::object rc = mpi4py.attr("rc");
-    rc.attr("initialize") = false;
-    rc.attr("finalize") = false;
-  }
-  catch (const py::error_already_set& error)
-  {
-    // An input that imports mpi4py reports why it cannot.
-    if (error.matches(PyExc_ImportError))
-      return {};
-    return std::string("Importing mpi4py failed: ") + error.what();
-  }
-  const auto path = mpi4py.attr("__file__").cast<std::string>();
-  // Shown before the import, in case an mpi4py built with another MPI library crashes it.
-  if (opensn::mpi_comm.rank() == 0)
-    std::cout << "mpi4py: " << path << std::endl;
-  py::module_ mpi;
-  try
-  {
-    mpi = py::module_::import("mpi4py.MPI");
-  }
-  catch (const py::error_already_set& error)
-  {
-    if (error.matches(PyExc_ImportError))
-      return {};
-    // The executable links OpenSn's MPI library, so mpi4py's MPI calls reach that library. With
-    // the handles of another MPI library, the calls that importing mpi4py.MPI makes fail.
-    return MPI4PyMismatchMessage("Importing mpi4py.MPI (" + path +
-                                 ") failed: " + py::str(error.value()).cast<std::string>() +
-                                 "\nmpi4py was probably built with a different MPI library than "
-                                 "OpenSn");
-  }
-  // An mpi4py built with an MPI library of another ABI has other handles. One built with another
-  // library of the same ABI may load that library, which nobody initialized.
-  if (MPI4PyUsesOpenSnMPI(mpi) and mpi.attr("Is_initialized")().cast<bool>())
-    return {};
-  return MPI4PyMismatchMessage("mpi4py (" + path +
-                               ") was built with a different MPI library than OpenSn");
-}
-
-} // namespace
 
 PyApp::PyApp(const mpi::Communicator& comm)
 {
@@ -143,12 +87,6 @@ PyApp::Run(int argc, char** argv)
 
   if (ProcessArguments(argc, argv))
   {
-    if (const auto error = ConfigureMPI4Py(); not error.empty())
-    {
-      if (opensn::mpi_comm.rank() == 0)
-        std::cerr << error << std::endl;
-      return EXIT_FAILURE;
-    }
     opensn::Initialize();
     console.InitConsole();
     console.ExecuteFile(opensn::input_path.string());

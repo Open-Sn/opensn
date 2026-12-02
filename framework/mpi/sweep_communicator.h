@@ -4,7 +4,6 @@
 #pragma once
 
 #include "framework/runtime.h"
-#include "framework/utils/error.h"
 #include "mpicpp-lite/mpicpp-lite.h"
 #include <cstddef>
 #include <limits>
@@ -30,21 +29,8 @@ public:
 
     // MPI guarantees MPI_TAG_UB only on MPI_COMM_WORLD; communicators made by splitting it need not
     // carry the attribute, and the bound is the same for all communicators.
-    int* tag_upper_bound = nullptr;
-    int found = 0;
-    try
-    {
-      OpenSnMPICall(MPI_Comm_get_attr(MPI_COMM_WORLD, // NOLINT(bugprone-casting-through-void)
-                                      MPI_TAG_UB,
-                                      static_cast<void*>(&tag_upper_bound),
-                                      &found));
-    }
-    catch (...)
-    {
-      communicator_.free();
-      throw;
-    }
-    if (found == 0 or tag_upper_bound == nullptr or *tag_upper_bound < 0)
+    const auto tag_upper_bound = mpi::Communicator().attr<int>(mpi::tag_ub);
+    if (not tag_upper_bound or *tag_upper_bound < 0)
     {
       communicator_.free();
       throw std::runtime_error("SweepCommunicator: Failed to query MPI_TAG_UB.");
