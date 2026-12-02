@@ -152,6 +152,24 @@
 
 <span class="kt">void</span><span class="w"> </span><span class="nf">AssertReadableFile</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">file_name</span><span class="p">);</span>
 
+<span class="cm">/**</span>
+<span class="cm"> * Reads a decimal floating-point number from a stream, with the same result on every platform.</span>
+<span class="cm"> *</span>
+<span class="cm"> * Reading a double with operator&gt;&gt; gives different results with different C++ standard</span>
+<span class="cm"> * libraries. libc++ (macOS) also takes hexadecimal digits, so &quot;0.01abc&quot; fails and &quot;0x1p3&quot; reads</span>
+<span class="cm"> * as 8, and it refuses subnormal values such as 1e-310. libstdc++ (Linux) reads &quot;0.01abc&quot; as 0.01</span>
+<span class="cm"> * and &quot;0x1p3&quot; as 0, leaving the rest in the stream, and reads subnormal values. This function</span>
+<span class="cm"> * reads as libstdc++ does, on every platform.</span>
+<span class="cm"> *</span>
+<span class="cm"> * It skips leading whitespace and takes the longest prefix of the form</span>
+<span class="cm"> * [+-] digits [. digits] [(e|E) [+-] digits], with an exponent only after a mantissa digit. The</span>
+<span class="cm"> * value is the correctly rounded conversion of that prefix in the C locale. A value that</span>
+<span class="cm"> * underflows reads as a subnormal value or zero. The function returns false and sets failbit</span>
+<span class="cm"> * when the prefix is not a number or the value overflows, and then leaves value unchanged. The</span>
+<span class="cm"> * prefix is consumed either way.</span>
+<span class="cm"> */</span>
+<span class="kt">bool</span><span class="w"> </span><span class="nf">ReadDecimalNumber</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">istream</span><span class="o">&amp;</span><span class="w"> </span><span class="n">stream</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="o">&amp;</span><span class="w"> </span><span class="n">value</span><span class="p">);</span>
+
 <span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="p">,</span><span class="w"> </span><span class="k">typename</span><span class="w"> </span><span class="nc">B</span><span class="o">&gt;</span>
 <span class="kt">bool</span>
 <span class="n">VectorListHas</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">list</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">B</span><span class="o">&amp;</span><span class="w"> </span><span class="n">val</span><span class="p">)</span>

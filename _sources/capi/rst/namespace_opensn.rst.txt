@@ -1409,6 +1409,8 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a314e3bf1b467cff4ed3195442a549642`
 
+- :ref:`exhale_function_namespaceopensn_1ab528b3b12aa0dd29d8b502dbbacb69e2`
+
 - :ref:`exhale_function_namespaceopensn_1a2756e9bbc9dfdfbeb86ec4ae8b726e3f`
 
 - :ref:`exhale_function_namespaceopensn_1a10e325f57903a54cb707924c913e7f17`

@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1ab528b3b12aa0dd29d8b502dbbacb69e2:
+
+Function opensn::ReadDecimalNumber
+==================================
+
+- Defined in :ref:`file_framework_utils_utils.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ReadDecimalNumber(std::istream&, double&)
+   :project: opensn
