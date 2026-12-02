@@ -308,7 +308,7 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
       "Incompatible fission data encountered. The computed nu is not either zero or "
       "greater than one.");
     if (std::any_of(nu.begin(), nu.end(), [](double x) { return x > 8.0; }))
-      log.Log0Warning() << "A computed nu of greater than 8.0 was encountered";
+      log.Log0Warning() << "A computed nu greater than 8.0 was encountered";
 
     if (has_delayed_data)
     {
