@@ -319,6 +319,9 @@ std::string GetPETScConvergedReasonstring(SNESConvergedReason reason);
  * otherwise) and restores it on destruction, including during stack unwinding, unless Restore()
  * already returned it. A failed restore in the destructor is ignored, since it cannot be reported
  * there; call Restore() on the normal path so that a failure throws.
+ *
+ * Whether the array is checked out is tracked by a flag, not by the pointer: on a rank without
+ * local entries PETSc may return a null array, which must still be restored.
  */
 template <bool read_only>
 class ScopedVecArray
@@ -332,6 +335,7 @@ public:
       OpenSnPETScCall(VecGetArrayRead(vec_, &array_));
     else
       OpenSnPETScCall(VecGetArray(vec_, &array_));
+    checked_out_ = true;
   }
 
   ScopedVecArray(const ScopedVecArray&) = delete;
@@ -342,31 +346,34 @@ public:
   ~ScopedVecArray()
   {
     // Unwinding path: an error here cannot be reported, so it is ignored.
-    if (array_ != nullptr)
-      (void)RestoreImpl(array_);
+    if (checked_out_)
+      (void)RestoreImpl();
   }
 
+  /// The checked-out array; null after Restore(), and possibly null without local entries.
   Pointer Get() const { return array_; }
 
-  /// Restores the array, reporting a PETSc error by throwing.
+  /// Restores the array, reporting a PETSc error by throwing. Does nothing if already restored.
   void Restore()
   {
-    Pointer array = array_;
-    array_ = nullptr;
-    OpenSnPETScCall(RestoreImpl(array));
+    if (checked_out_)
+      OpenSnPETScCall(RestoreImpl());
   }
 
 private:
-  PetscErrorCode RestoreImpl(Pointer& array)
+  PetscErrorCode RestoreImpl()
   {
+    // Cleared first, so that the destructor does not restore again after a failed restore.
+    checked_out_ = false;
     if constexpr (read_only)
-      return VecRestoreArrayRead(vec_, &array);
+      return VecRestoreArrayRead(vec_, &array_);
     else
-      return VecRestoreArray(vec_, &array);
+      return VecRestoreArray(vec_, &array_);
   }
 
   Vec vec_;
   Pointer array_ = nullptr;
+  bool checked_out_ = false;
 };
 
 } // namespace opensn

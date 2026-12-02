@@ -48,8 +48,10 @@ public:
 
   using PrecursorList = std::vector<MultiGroupXS::Precursor>;
   /**
-   * Compute delayed particle precursor sources. `phi` holds the moment-0 flux of every group at
-   * the current node, indexed by group.
+   * Compute delayed particle precursor sources. `phi` holds the moment-0 flux at the current node,
+   * indexed by group, of each group that an applied fission term reads: every group when the
+   * across-groupset fission term is applied, otherwise the groups of the groupset. Other entries
+   * are unspecified, and no entry is set when no fission term is applied.
    */
   virtual double DelayedFission(const PrecursorList& precursors,
                                 const std::vector<double>& nu_delayed_sigma_f,
@@ -100,7 +102,10 @@ protected:
   /// Fixed source of the current node and moment, indexed by group relative to gs_i_.
   const double* fixed_src_moments_ = nullptr;
   std::vector<double> default_zero_src_;
-  /// Flux of every group at the current node and moment, indexed by group.
+  /**
+   * Moment-0 flux at the current node of the groups that the fission terms read, indexed by group.
+   * Filled only at moment 0 of a fissionable cell; scattering reads phi in its blocks instead.
+   */
   std::vector<double> phi_node_moment_;
   /// Block of phi that holds each group read by the current call, indexed by group.
   std::vector<std::span<const double>> phi_group_blocks_;
