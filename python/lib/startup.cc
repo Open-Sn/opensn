@@ -60,6 +60,17 @@ MPI4PyUsesOpenSnMPI(const py::module_& mpi)
 std::string
 CheckMPI4Py()
 {
+  // mpi4py reads MPI4PY_RC_<NAME> when mpi4py.MPI is imported, and a variable that is set overrides
+  // the rc attribute of that name. The console initializes and finalizes MPI, so these variables
+  // are removed while mpi4py.MPI is imported and restored afterwards for the processes the input
+  // starts.
+  const py::object environ = py::module_::import("os").attr("environ");
+  py::dict saved;
+  for (const char* name : {"MPI4PY_RC_INITIALIZE", "MPI4PY_RC_FINALIZE", "MPI4PY_RC_ERRORS"})
+    if (environ.contains(name))
+      saved[name] = environ.attr("pop")(name);
+  const auto restore = [&environ, &saved] { environ.attr("update")(saved); };
+
   std::string path;
   try
   {
@@ -71,13 +82,16 @@ CheckMPI4Py()
     // MPI_COMM_SELF keeps MPI_ERRORS_ARE_FATAL.
     rc.attr("errors") = "default";
     path = mpi4py.attr("__file__").cast<std::string>();
-    if (MPI4PyUsesOpenSnMPI(py::module_::import("mpi4py.MPI")))
+    const auto mpi = py::module_::import("mpi4py.MPI");
+    restore();
+    if (MPI4PyUsesOpenSnMPI(mpi))
       return {};
     return MPI4PyMismatchMessage("mpi4py (" + path +
                                  ") was built with a different MPI library than OpenSn");
   }
   catch (const py::error_already_set& error)
   {
+    restore();
     // Without mpi4py, or with an mpi4py.MPI that cannot be loaded, an input that imports it reports
     // why.
     if (error.matches(PyExc_ImportError))

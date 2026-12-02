@@ -12,6 +12,7 @@
 #include "petscsys.h"
 #include <mpi.h>
 #include <cstdlib>
+#include <iostream>
 #include <stdexcept>
 
 namespace opensn
@@ -49,15 +50,33 @@ PyEnv::PyEnv()
   // this rank waiting for them in Finalize. Report it and abort every rank, as the console does.
   const auto sys = py::module_::import("sys");
   sys.attr("excepthook") = py::cpp_function(
-    [previous = py::object(sys.attr("excepthook"))](
-      const py::object& type, const py::object& value, const py::object& traceback)
+    [previous = py::object(sys.attr("excepthook")),
+     sys](const py::object& type, const py::object& value, const py::object& traceback)
     {
-      previous(type, value, traceback);
-      if (mpi_comm.size() > 1)
+      if (mpi_comm.size() == 1)
       {
-        py::module_::import("sys").attr("stderr").attr("flush")();
-        mpi_comm.abort(EXIT_FAILURE);
+        previous(type, value, traceback);
+        return;
       }
+      // Every rank aborts even if reporting the exception fails. If the previous hook fails,
+      // Python's default hook reports the exception, as Python does when sys.excepthook raises.
+      const auto attempt = [](const char* what, const auto& call)
+      {
+        try
+        {
+          call();
+          return true;
+        }
+        catch (const std::exception& error)
+        {
+          std::cerr << what << " failed: " << error.what() << std::endl;
+          return false;
+        }
+      };
+      if (not attempt("sys.excepthook", [&] { previous(type, value, traceback); }))
+        attempt("sys.__excepthook__", [&] { sys.attr("__excepthook__")(type, value, traceback); });
+      attempt("Flushing sys.stderr", [&] { sys.attr("stderr").attr("flush")(); });
+      mpi_comm.abort(EXIT_FAILURE);
     });
   if (mpi_comm.rank() == 0)
   {

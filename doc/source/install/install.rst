@@ -9,7 +9,9 @@ your system:
 
 1. A recent version of ``clang++``/``g++`` that supports C++20
 2. Python 3.9+ with pybind11, ``pip``, and ``mpi4py`` built with the MPI that
-   builds OpenSn (see :ref:`install-mpi4py`)
+   builds OpenSn (see :ref:`install-mpi4py`). The module, the regression inputs,
+   and inputs that import ``mpi4py`` require it. The console runs an input that
+   does not import ``mpi4py`` without it.
 3. Git version control system
 4. CMake v3.29+
 5. MPI (OpenMPI, MPICH, and MVAPICH have been tested)
@@ -137,9 +139,12 @@ When you configure OpenSn, CMake compares the MPI library that ``mpi4py`` loads
 with the one that builds OpenSn, each in its own process, and stops if they
 differ. ``-DOPENSN_CHECK_MPI4PY=OFF`` skips the check. The console checks
 ``mpi4py`` again at startup, before it initializes MPI, and the module checks
-it when it is imported. Both stop with an error that names the ``mpi4py`` and
-the MPI library that OpenSn uses if ``mpi4py`` was built with a different MPI
-library. The console also prints the MPI library that OpenSn uses at startup.
+it when it is imported. If ``mpi4py`` loads, and was built with a different MPI
+library, both stop with an error that names the ``mpi4py`` and the MPI library
+that OpenSn uses. If ``mpi4py`` cannot be imported, for example because the MPI
+library it was built with cannot be found, the console runs the input, and the
+input's own import of ``mpi4py`` reports the error. The console also prints the
+MPI library that OpenSn uses at startup.
 
 Clone OpenSn
 ------------

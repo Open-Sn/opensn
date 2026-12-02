@@ -205,10 +205,12 @@ third-party false positive, and scope the suppression narrowly.
 - The console (`python/main.cc`) starts up in this order:
   1. It starts the Python interpreter.
   2. `CheckMPI4Py` imports mpi4py, with `rc.initialize`, `rc.finalize`, and
-     `rc.errors` set so that mpi4py leaves MPI to the console, and checks that
-     mpi4py uses OpenSn's MPI library. While MPI is not initialized, importing
-     an mpi4py built with another MPI library calls no MPI function with a
-     handle, so it cannot crash. Do not initialize MPI before this check.
+     `rc.errors` set, and the `MPI4PY_RC_*` variables that would override them
+     removed for the import, so that mpi4py leaves MPI to the console. It
+     checks that mpi4py uses OpenSn's MPI library. While MPI is not
+     initialized, importing an mpi4py built with another MPI library calls no
+     MPI function with a handle, so it cannot crash. Do not initialize MPI
+     before this check.
   3. `mpi::Environment` initializes MPI with `MPI_THREAD_MULTIPLE`. If the
      check failed, rank 0 reports it and the run stops. If MPI does not provide
      `MPI_THREAD_MULTIPLE`, rank 0 reports it and the job aborts.

@@ -379,6 +379,9 @@ Check conservation in every new setup:
 Complete examples
 -----------------
 
+Both examples use ``mpi4py``, in the console and in the module. Install it with
+the MPI that builds OpenSn, as described in :ref:`install-mpi4py`.
+
 Charged-particle deposition
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
