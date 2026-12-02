@@ -239,16 +239,15 @@ WGSLinearSolver::SetInitialGuess()
     // The flux part of x_ is phi_old; append the delayed unknowns. Getting and restoring the array
     // also tells PETSc that x_ may have changed, since phi_old is written outside PETSc, so that
     // VecNorm does not return a norm it cached before.
-    PetscScalar* x = nullptr;
-    OpenSnPETScCall(VecGetArray(x_, &x));
+    ScopedVecArray<false> x_checkout(x_);
     if (groupset.angle_agg)
     {
       const auto block_size =
         do_problem.GetPhiOldLocal().GetBlockSize(do_problem.GetFluxBlock(groupset));
       auto index = static_cast<int64_t>(block_size) - 1;
-      groupset.angle_agg->AppendOldDelayedAngularDOFsToArray(index, x);
+      groupset.angle_agg->AppendOldDelayedAngularDOFsToArray(index, x_checkout.Get());
     }
-    OpenSnPETScCall(VecRestoreArray(x_, &x));
+    x_checkout.Restore();
   }
   else
     LBSVecOps::SetGSPETScVecFromPrimarySTLvector(do_problem, groupset, x_, PhiSTLOption::PHI_OLD);
@@ -368,8 +367,8 @@ WGSLinearSolver::PostSolveCallback()
   // When b_ views phi_new, this copy overwrites the right-hand side, which is no longer needed.
   const auto block = do_problem.GetFluxBlock(groupset);
   const auto block_size = do_problem.GetPhiOldLocal().GetBlockSize(block);
-  const PetscScalar* x = nullptr;
-  OpenSnPETScCall(VecGetArrayRead(x_, &x));
+  ScopedVecArray<true> x_checkout(x_);
+  const PetscScalar* x = x_checkout.Get();
   if (not aliases_flux_)
     std::copy_n(x, block_size, do_problem.GetPhiOldLocal().Block(block).begin());
   if (not gs_context_ptr->RebuildsFluxAfterSolve())
@@ -381,7 +380,7 @@ WGSLinearSolver::PostSolveCallback()
     index = static_cast<int64_t>(block_size) - 1;
     groupset.angle_agg->SetOldDelayedAngularDOFsFromArray(index, x);
   }
-  OpenSnPETScCall(VecRestoreArrayRead(x_, &x));
+  x_checkout.Restore();
 
   // Context specific callback
   gs_context_ptr->PostSolveCallback();

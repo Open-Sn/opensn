@@ -40,13 +40,18 @@ SourceFunction::operator()(const LBSGroupset& groupset,
   last_grp_ = lbs_problem_.GetNumGroups() - 1;
 
   default_zero_src_.assign(lbs_problem_.GetNumGroups(), 0.0);
-  // Groups of phi read at each node and moment: the groupset's own groups for within-groupset
-  // terms, and every group when an across-groupset term is applied.
-  phi_node_moment_.assign(lbs_problem_.GetNumGroups(), 0.0);
+  // Groups of phi read: the groupset's own groups for within-groupset terms, and every group when
+  // an across-groupset term is applied.
   const bool reads_ags_phi = apply_ags_scatter_src_ or apply_ags_fission_src_;
   const bool reads_phi = reads_ags_phi or apply_wgs_scatter_src_ or apply_wgs_fission_src_;
   const auto read_first = reads_ags_phi ? first_grp_ : gs_i_;
   const auto read_last = reads_ags_phi ? last_grp_ : gs_f_;
+  // Groups that the fission terms read. Their row of the production matrix is dense, so these
+  // groups are gathered once per fissionable node, at moment 0 only.
+  const bool reads_fission_phi = apply_ags_fission_src_ or apply_wgs_fission_src_;
+  const auto fission_first = apply_ags_fission_src_ ? first_grp_ : gs_i_;
+  const auto fission_last = apply_ags_fission_src_ ? last_grp_ : gs_f_;
+  phi_node_moment_.assign(lbs_problem_.GetNumGroups(), 0.0);
 
   // The blocks are fetched now, not held, because a solver may redirect them between calls.
   const auto& layout = lbs_problem_.GetFluxMomentLayout();
@@ -102,11 +107,20 @@ SourceFunction::operator()(const LBSGroupset& groupset,
       for (unsigned int m = 0; m < num_moments; ++m)
       {
         const auto ell = m_to_ell_em_map[m].ell;
-        // Groups of the groupset are contiguous at this node and moment.
+        // Groups of the groupset are contiguous at this node and moment, in q and in the
+        // groupset's block of phi.
         const auto uk_map = transport_view.MapDOF(i, m, gs_i_);
         const auto q_map = transport_view.MapBlockDOF(i, m, gs_i_);
-        if (reads_phi)
-          for (auto gp = read_first; gp <= read_last; ++gp)
+        // Within-groupset scattering reads the groupset's groups through this view, indexed
+        // relative to gs_i_. Across-groupset scattering reads each coupled group in its own block,
+        // so its cost follows the nonzeros of the transfer rows rather than the number of groups.
+        const auto phi_gs = apply_wgs_scatter_src_
+                              ? phi_group_blocks_[gs_i_].subspan(q_map, gs_f_ - gs_i_ + 1)
+                              : std::span<const double>{};
+        // The fission terms read every group in fission_first..fission_last, so those are
+        // gathered, indexed by group. They are read only at moment 0 of a fissionable cell.
+        if (reads_fission_phi and xs.IsFissionable() and ell == 0)
+          for (auto gp = fission_first; gp <= fission_last; ++gp)
             phi_node_moment_[gp] = phi_group_blocks_[gp][transport_view.MapBlockDOF(i, m, gp)];
         const double* phi_im = phi_node_moment_.data();
 
@@ -135,7 +149,7 @@ SourceFunction::operator()(const LBSGroupset& groupset,
             if (apply_ags_scatter_src_)
               for (const auto& [_, gp, sigma_sm] : S_ell.Row(g))
                 if (gp < gs_i_ or gp > gs_f_)
-                  rhs += sigma_sm * phi_im[gp];
+                  rhs += sigma_sm * phi_group_blocks_[gp][transport_view.MapBlockDOF(i, m, gp)];
 
             // Add Within GroupSet Scattering (WGS)
             if (apply_wgs_scatter_src_)
@@ -144,7 +158,7 @@ SourceFunction::operator()(const LBSGroupset& groupset,
                 {
                   if (suppress_wg_scatter_src_ and g_ == gp)
                     continue;
-                  rhs += sigma_sm * phi_im[gp];
+                  rhs += sigma_sm * phi_gs[gp - gs_i_];
                 }
           }
 

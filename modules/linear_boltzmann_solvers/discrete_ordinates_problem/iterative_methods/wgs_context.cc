@@ -65,10 +65,12 @@ WGSContext::MatrixAction(Mat& matrix, Vec& action_vector, Vec& action)
   // Index of the last flux entry; the delayed angular unknowns follow it.
   const auto last_flux_index = static_cast<int64_t>(block_size) - 1;
 
-  const PetscScalar* v = nullptr;
-  PetscScalar* av = nullptr;
-  OpenSnPETScCall(VecGetArrayRead(action_vector, &v));
-  OpenSnPETScCall(VecGetArray(action, &av));
+  // Each checkout is guarded as soon as it succeeds, so an exception below restores every borrowed
+  // array. The guards outlive the block overrides, which are released first.
+  ScopedVecArray<true> v_checkout(action_vector);
+  ScopedVecArray<false> av_checkout(action);
+  const PetscScalar* v = v_checkout.Get();
+  PetscScalar* av = av_checkout.Get();
   {
     // The flux part of the Krylov vector is the groupset's phi_old, and the sweep writes the flux
     // part of the action directly. Sources go to scratch so that q is left unchanged.
@@ -107,8 +109,8 @@ WGSContext::MatrixAction(Mat& matrix, Vec& action_vector, Vec& action)
       groupset.angle_agg->AppendNewDelayedAngularDOFsToArray(index, av);
     }
   }
-  OpenSnPETScCall(VecRestoreArray(action, &av));
-  OpenSnPETScCall(VecRestoreArrayRead(action_vector, &v));
+  av_checkout.Restore();
+  v_checkout.Restore();
 
   // Computing action
   // A  = [I - DLinvMS]
