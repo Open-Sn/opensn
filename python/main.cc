@@ -20,7 +20,12 @@ main(int argc, char** argv) // NOLINT(bugprone-exception-escape)
   // and the import calls no MPI function that could crash. Python stops before PETSc and MPI, so
   // that the Python objects that hold OpenSn objects are destroyed while PETSc and MPI are active.
   py::initialize_interpreter();
-  const auto mpi4py_error = opensnpy::CheckMPI4Py();
+  auto startup_error = opensnpy::CheckMPI4Py();
+  // Code that Python runs while it starts may initialize MPI. The console must initialize MPI
+  // itself, so that it finalizes MPI after PETSc.
+  if (startup_error.empty() and mpi::Environment::is_initialized())
+    startup_error = "MPI was initialized before the console initialized it, for example by "
+                    "sitecustomize, usercustomize, or a .pth file that Python ran at startup";
 
   std::optional<mpi::Environment> env;
   try
@@ -41,10 +46,10 @@ main(int argc, char** argv) // NOLINT(bugprone-exception-escape)
   bool petsc_initialized = false;
   try
   {
-    if (not mpi4py_error.empty())
+    if (not startup_error.empty())
     {
       if (mpi::Communicator().rank() == 0)
-        std::cerr << mpi4py_error << std::endl;
+        std::cerr << startup_error << std::endl;
     }
     else
     {

@@ -210,8 +210,11 @@ third-party false positive, and scope the suppression narrowly.
      checks that mpi4py uses OpenSn's MPI library. While MPI is not
      initialized, importing an mpi4py built with another MPI library calls no
      MPI function with a handle, so it cannot crash. Do not initialize MPI
-     before this check.
-  3. `mpi::Environment` initializes MPI with `MPI_THREAD_MULTIPLE`. If the
+     before this check. The check fails if `mpi4py.MPI` was already imported,
+     for example by `sitecustomize`, because mpi4py then ignores these
+     settings. The console also stops if MPI was already initialized, because
+     it must finalize MPI itself, after PETSc.
+  3. `mpi::Environment` initializes MPI with `MPI_THREAD_MULTIPLE`. If a
      check failed, rank 0 reports it and the run stops. If MPI does not provide
      `MPI_THREAD_MULTIPLE`, rank 0 reports it and the job aborts.
   4. `BindDevice` selects each rank's GPU. It runs before PETSc, which selects

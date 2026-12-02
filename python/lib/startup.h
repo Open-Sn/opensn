@@ -25,8 +25,8 @@ bool MPI4PyUsesOpenSnMPI(const pybind11::module_& mpi);
  * another MPI library cannot crash it. mpi4py is set up to leave MPI to the program: it does not
  * initialize or finalize MPI or set error handlers.
  *
- * Returns an error message if mpi4py cannot be used, or an empty string if it can or is not
- * installed. Every process returns the same result.
+ * Returns an error message if mpi4py cannot be used, or was imported before this call, or an empty
+ * string if it can be used or is not installed. Every process returns the same result.
  */
 std::string CheckMPI4Py();
 

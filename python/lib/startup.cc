@@ -60,6 +60,14 @@ MPI4PyUsesOpenSnMPI(const py::module_& mpi)
 std::string
 CheckMPI4Py()
 {
+  // Code that Python runs while it starts can import mpi4py.MPI. mpi4py has then read its options,
+  // so the settings below come too late, and by default it has initialized MPI and finalizes it
+  // before PETSc.
+  if (py::module_::import("sys").attr("modules").contains("mpi4py.MPI"))
+    return "mpi4py.MPI was imported before the console imported it, for example by sitecustomize, "
+           "usercustomize, or a .pth file that Python ran at startup. The console initializes and "
+           "finalizes MPI, and must import mpi4py first";
+
   // mpi4py reads MPI4PY_RC_<NAME> when mpi4py.MPI is imported, and a variable that is set overrides
   // the rc attribute of that name. The console initializes and finalizes MPI, so these variables
   // are removed while mpi4py.MPI is imported and restored afterwards for the processes the input
