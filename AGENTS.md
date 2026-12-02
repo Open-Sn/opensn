@@ -334,9 +334,9 @@ collective participation merely to produce diagnostics.
   end with a period. A message with more than one sentence ends every
   sentence, including the last, with a period. A line that introduces a list
   may end with a colon. Exception messages are not covered by this rule.
-- `FloatCompare` and `StrCompare` checks count words from the start of the
-  line, so the rank and the time are words 0 and 1 of a logged line. A line
-  printed by Python `print` has neither.
+- `FloatCompare`, `StrCompare`, and `IntCompareCheck` checks count words from
+  the start of the line, so the rank and the time are words 0 and 1 of a logged
+  line. A line printed by Python `print` has neither.
 
 ## Tests
 
