@@ -4,9 +4,15 @@
 #include "framework/utils/utils.h"
 #include "framework/utils/error.h"
 #include <fstream>
+#include <cctype>
+#include <clocale>
 #include <cmath>
+#include <cstdlib>
 #include <iomanip>
 #include <sstream>
+#ifdef __APPLE__
+#include <xlocale.h>
+#endif
 
 namespace opensn
 {
@@ -97,6 +103,72 @@ AssertReadableFile(const std::string& file_name)
                          "Either the file does not exist or you do not have read permissions.");
 
   file.close();
+}
+
+bool
+ReadDecimalNumber(std::istream& stream, double& value)
+{
+  stream >> std::ws;
+  if (not stream.good())
+  {
+    stream.setstate(std::ios::failbit);
+    return false;
+  }
+
+  // Take the longest prefix that has the form of a decimal number. The peek at the end of the
+  // stream sets eofbit, as operator>> does.
+  std::string text;
+  const auto is_digit = [](const int c) { return std::isdigit(c) != 0; };
+  const auto take = [&stream, &text]() { text.push_back(static_cast<char>(stream.get())); };
+  int c = stream.peek();
+  if (c == '+' or c == '-')
+  {
+    take();
+    c = stream.peek();
+  }
+  bool mantissa_digit = false;
+  for (; is_digit(c); c = stream.peek())
+  {
+    take();
+    mantissa_digit = true;
+  }
+  if (c == '.')
+  {
+    take();
+    for (c = stream.peek(); is_digit(c); c = stream.peek())
+    {
+      take();
+      mantissa_digit = true;
+    }
+  }
+  if (mantissa_digit and (c == 'e' or c == 'E'))
+  {
+    take();
+    c = stream.peek();
+    if (c == '+' or c == '-')
+    {
+      take();
+      c = stream.peek();
+    }
+    for (; is_digit(c); c = stream.peek())
+      take();
+  }
+
+  // Convert in the C locale, whatever locale the program has set, as operator>> does with the
+  // classic locale of a stream. strtod_l rounds correctly, gives subnormal values or zero on
+  // underflow, and gives an infinite value on overflow.
+  static locale_t c_locale = newlocale(LC_ALL_MASK, "C", static_cast<locale_t>(nullptr));
+  OpenSnLogicalErrorIf(c_locale == static_cast<locale_t>(nullptr),
+                       "ReadDecimalNumber: failed to create the C locale.");
+  char* end = nullptr;
+  const double converted = strtod_l(text.c_str(), &end, c_locale);
+  if (text.empty() or end != text.c_str() + text.size() or std::isinf(converted))
+  {
+    stream.setstate(std::ios::failbit);
+    return false;
+  }
+  value = converted;
+  return true;
 }
 
 std::string

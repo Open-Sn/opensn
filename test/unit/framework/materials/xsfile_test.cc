@@ -793,3 +793,44 @@ TEST(MultiGroupXSTest, CombineAndScaleEnergyDeposition)
   for (unsigned int g = 0; g < 3; ++g)
     EXPECT_EQ(scaled.GetEnergyDeposition()[g], 2.0 * a->GetEnergyDeposition()[g]);
 }
+
+// Values too small for a normal double read as the nearest subnormal value or zero on every
+// platform. With libc++, reading them with operator>> failed, so these files could not be read on
+// macOS. The file has them in the group structure, a one-dimensional section, the transfer matrix
+// and the production matrix, which are read by the four routines that parse values.
+TEST(XSFileTest, ReadsSubnormalValues)
+{
+  const double denorm_min = std::numeric_limits<double>::denorm_min();
+  const auto fname = MakeTempThreeGroupXSFile("GROUP_STRUCTURE_BEGIN\n1.0\n0.5\n0.1\n1e-310\n"
+                                              "GROUP_STRUCTURE_END\n"
+                                              "ENERGY_DEPOSITION_BEGIN\n0 1e-310\n"
+                                              "1 4.9406564584124654e-324\n2 1e-400\n"
+                                              "ENERGY_DEPOSITION_END\n"
+                                              "TRANSFER_MOMENTS_BEGIN\n"
+                                              "M_GFROM_GTO_VAL 0 0 0 0.25\n"
+                                              "M_GFROM_GTO_VAL 0 0 1 2.2e-308\n"
+                                              "M_GFROM_GTO_VAL 1 1 2 1e-320\n"
+                                              "TRANSFER_MOMENTS_END\n"
+                                              "PRODUCTION_MATRIX_BEGIN\n"
+                                              "GPRIME_G_VAL 0 0 1.0\n"
+                                              "GPRIME_G_VAL 1 0 3e-315\n"
+                                              "PRODUCTION_MATRIX_END\n");
+  const auto xs = ReadAndRemove(fname);
+
+  ASSERT_EQ(xs->e_bounds_.size(), 4U);
+  EXPECT_EQ(xs->e_bounds_[3], 1e-310);
+
+  ASSERT_EQ(xs->energy_deposition_.size(), 3U);
+  EXPECT_EQ(xs->energy_deposition_[0], 1e-310);
+  EXPECT_EQ(xs->energy_deposition_[1], denorm_min);
+  EXPECT_EQ(xs->energy_deposition_[2], 0.0);
+
+  ASSERT_EQ(xs->transfer_matrices_.size(), 2U);
+  EXPECT_EQ(xs->transfer_matrices_[0].GetValueIJ(0, 0), 0.25);
+  EXPECT_EQ(xs->transfer_matrices_[0].GetValueIJ(1, 0), 2.2e-308);
+  EXPECT_EQ(xs->transfer_matrices_[1].GetValueIJ(2, 1), 1e-320);
+
+  ASSERT_EQ(xs->production_matrix_.size(), 3U);
+  EXPECT_EQ(xs->production_matrix_[0][0], 1.0);
+  EXPECT_EQ(xs->production_matrix_[1][0], 3e-315);
+}
