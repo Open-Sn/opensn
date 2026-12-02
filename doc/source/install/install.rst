@@ -116,6 +116,8 @@ before you configure the dependency build.
 Without the dependency build, or with ``-DENABLE_MPI4PY=OFF``, build ``mpi4py``
 from source with the ``mpicc`` of the MPI that builds OpenSn, before you install
 the module, which would otherwise install ``mpi4py`` from a binary package.
+Either way, install the module without pip's build isolation (see
+:ref:`install-module`), so that its build uses this ``mpi4py``.
 ``--force-reinstall`` replaces an ``mpi4py`` that is already installed, which pip
 would otherwise keep:
 
@@ -300,21 +302,32 @@ then checks that the MPI library supports the backend, and on Cray MPICH it link
 the needed GPU transport library. See :doc:`../userguide/running_problems` for
 the run-time settings.
 
+.. _install-module:
+
 Module
 ^^^^^^
 
-To compile the module and install in the Python ``site-packages`` path:
+To compile the module and install it in the Python ``site-packages`` path,
+install ``mpi4py`` as described in :ref:`install-mpi4py`, then the other
+packages that the build needs, and build without pip's build isolation:
 
 .. code-block:: bash
 
-   pip install .
+   python -m pip install setuptools wheel "cmake>=3.29" pybind11 numpy
+   python -m pip install --no-build-isolation .
+
+By default, pip builds in a separate environment with packages that it
+downloads, including ``mpi4py`` from a binary package. The build would then
+check and compile against that ``mpi4py`` instead of the one built with the MPI
+that builds OpenSn, and the check can stop the build if the two use different
+MPI libraries.
 
 For developers, it is recommended to use the following command to install the
 additional packages required for running regression tests:
 
 .. code-block:: bash
 
-   pip install .[dev]
+   python -m pip install --no-build-isolation .[dev]
 
 .. tip::
 

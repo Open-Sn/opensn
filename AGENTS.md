@@ -235,6 +235,12 @@ third-party false positive, and scope the suppression narrowly.
   catches it while it runs the input. The module installs a `sys.excepthook`
   that prints the traceback and, with more than one rank, aborts. Without the
   abort, the other ranks would wait for the failed rank in a collective.
+- `SystemExit`, which `sys.exit()` raises, differs. The console reports it like
+  any other exception and aborts every rank with exit code 1, whatever the exit
+  code. Python does not pass it to `sys.excepthook`, so in the module a rank
+  that calls `sys.exit()` exits normally, and ranks in a collective wait for it.
+  To stop a run from one rank, raise an exception or call
+  `MPI.COMM_WORLD.Abort()`.
 
 ### Memory, scalability, and resources
 
