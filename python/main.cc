@@ -10,6 +10,7 @@
 #include <exception>
 #include <iostream>
 #include <optional>
+#include <string>
 
 namespace mpi = mpicpp_lite;
 
@@ -20,12 +21,14 @@ main(int argc, char** argv) // NOLINT(bugprone-exception-escape)
   // and the import calls no MPI function that could crash. Python stops before PETSc and MPI, so
   // that the Python objects that hold OpenSn objects are destroyed while PETSc and MPI are active.
   py::initialize_interpreter();
-  auto startup_error = opensnpy::CheckMPI4Py();
   // Code that Python runs while it starts may initialize MPI. The console must initialize MPI
-  // itself, so that it finalizes MPI after PETSc.
-  if (startup_error.empty() and mpi::Environment::is_initialized())
-    startup_error = "MPI was initialized before the console initialized it, for example by "
-                    "sitecustomize, usercustomize, or a .pth file that Python ran at startup";
+  // itself, so that it finalizes MPI after PETSc. With MPI initialized, importing mpi4py calls MPI,
+  // so mpi4py is not imported.
+  const auto startup_error =
+    mpi::Environment::is_initialized()
+      ? std::string("MPI was initialized before the console initialized it, for example by "
+                    "sitecustomize, usercustomize, or a .pth file that Python ran at startup")
+      : opensnpy::CheckMPI4Py();
 
   std::optional<mpi::Environment> env;
   try
@@ -42,14 +45,23 @@ main(int argc, char** argv) // NOLINT(bugprone-exception-escape)
     mpi::Communicator().abort(EXIT_FAILURE);
   }
 
+  // The ranks may fail the checks differently, for example if Python starts differently on some of
+  // them. Every rank takes the same path, and the lowest-numbered rank that failed reports its
+  // error.
+  const mpi::Communicator world;
+  int first_failed = world.size();
+  world.all_reduce(
+    startup_error.empty() ? world.size() : world.rank(), first_failed, mpi::op::min<int>());
+
   int retval = EXIT_FAILURE;
   bool petsc_initialized = false;
   try
   {
-    if (not startup_error.empty())
+    if (first_failed < world.size())
     {
-      if (mpi::Communicator().rank() == 0)
-        std::cerr << startup_error << std::endl;
+      if (world.rank() == first_failed)
+        std::cerr << (first_failed == 0 ? "" : "Rank " + std::to_string(first_failed) + ": ")
+                  << startup_error << std::endl;
     }
     else
     {

@@ -212,10 +212,12 @@ third-party false positive, and scope the suppression narrowly.
      MPI function with a handle, so it cannot crash. Do not initialize MPI
      before this check. The check fails if `mpi4py.MPI` was already imported,
      for example by `sitecustomize`, because mpi4py then ignores these
-     settings. The console also stops if MPI was already initialized, because
-     it must finalize MPI itself, after PETSc.
-  3. `mpi::Environment` initializes MPI with `MPI_THREAD_MULTIPLE`. If a
-     check failed, rank 0 reports it and the run stops. If MPI does not provide
+     settings. If MPI was already initialized, the console stops without
+     importing mpi4py, because it must finalize MPI itself, after PETSc.
+  3. `mpi::Environment` initializes MPI with `MPI_THREAD_MULTIPLE`. The ranks
+     then agree on the result of the checks, so that all of them take the same
+     path. If any rank failed, the lowest-numbered rank that failed reports its
+     error and every rank stops. If MPI does not provide
      `MPI_THREAD_MULTIPLE`, rank 0 reports it and the job aborts.
   4. `BindDevice` selects each rank's GPU. It runs before PETSc, which selects
      its GPU while it initializes.
