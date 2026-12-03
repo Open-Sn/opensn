@@ -43,18 +43,17 @@ def MPIAllReduce(value, op="sum"):
     return MPI.COMM_WORLD.allreduce(value, op=_mpi_ops[op])
 
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.aquad import GLCProductQuadrature2DXY
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.solver import (
-        CMFDAcceleration,
-        DiscreteOrdinatesProblem,
-        PowerIterationKEigenSolver,
-        SCDSAAcceleration,
-        SMMAcceleration,
-    )
-    from pyopensn.xs import MultiGroupXS
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.aquad import GLCProductQuadrature2DXY
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.solver import (
+    CMFDAcceleration,
+    DiscreteOrdinatesProblem,
+    PowerIterationKEigenSolver,
+    SCDSAAcceleration,
+    SMMAcceleration,
+)
+from pyopensn.xs import MultiGroupXS
 
 
 def write_xs(fname, sigma_t, sigma_s, sigma_f, nu):

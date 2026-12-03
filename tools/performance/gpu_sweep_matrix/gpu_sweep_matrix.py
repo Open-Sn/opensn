@@ -41,13 +41,12 @@ def MPIBarrier():
     MPI.COMM_WORLD.Barrier()
 
 
-if "opensn_console" not in globals():
-    from pyopensn.mesh import (OrthogonalMeshGenerator, FromFileMeshGenerator,
-                               ExtruderMeshGenerator)
-    from pyopensn.xs import MultiGroupXS
-    from pyopensn.source import VolumetricSource
-    from pyopensn.aquad import GLCProductQuadrature2DXY, GLCProductQuadrature3DXYZ
-    from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
+from pyopensn.mesh import (OrthogonalMeshGenerator, FromFileMeshGenerator,
+                           ExtruderMeshGenerator)
+from pyopensn.xs import MultiGroupXS
+from pyopensn.source import VolumetricSource
+from pyopensn.aquad import GLCProductQuadrature2DXY, GLCProductQuadrature3DXYZ
+from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
 
 
 def get_option(name, default):

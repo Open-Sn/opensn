@@ -17,13 +17,12 @@ from mpi4py import MPI
 size = MPI.COMM_WORLD.Get_size()
 rank = MPI.COMM_WORLD.Get_rank()
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.aquad import GLCProductQuadrature2DXY
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.post import CrossSectionSensitivityPostprocessor
-    from pyopensn.solver import DiscreteOrdinatesProblem
-    from pyopensn.xs import MultiGroupXS
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.aquad import GLCProductQuadrature2DXY
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.post import CrossSectionSensitivityPostprocessor
+from pyopensn.solver import DiscreteOrdinatesProblem
+from pyopensn.xs import MultiGroupXS
 
 
 def make_problem(operator_method, adjoint=False):

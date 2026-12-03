@@ -113,16 +113,15 @@ def MPIAllReduce(value, op="sum"):
     return MPI.COMM_WORLD.allreduce(value, op=_mpi_ops[op])
 
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
-    from pyopensn.source import PointSource, VolumetricSource
-    from pyopensn.aquad import GLProductQuadrature1DSlab, GLCProductQuadrature3DXYZ
-    from pyopensn.logvol import RPPLogicalVolume
-    from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
-    from pyopensn.solver import PowerIterationKEigenSolver, CMFDAcceleration
-    from pyopensn.solver import UncollidedProblem, UncollidedSolver
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.xs import MultiGroupXS
+from pyopensn.source import PointSource, VolumetricSource
+from pyopensn.aquad import GLProductQuadrature1DSlab, GLCProductQuadrature3DXYZ
+from pyopensn.logvol import RPPLogicalVolume
+from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
+from pyopensn.solver import PowerIterationKEigenSolver, CMFDAcceleration
+from pyopensn.solver import UncollidedProblem, UncollidedSolver
 
 SIGMA_T = np.array([1.0, 1.0])
 SIGMA_A = np.array([0.2, 0.5])

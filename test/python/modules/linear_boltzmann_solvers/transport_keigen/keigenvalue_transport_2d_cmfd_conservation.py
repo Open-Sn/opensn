@@ -29,14 +29,13 @@ def MPIAllReduce(value, operation):
     return MPI.COMM_WORLD.allreduce(value, op=MPI.MAX)
 
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
-    from pyopensn.aquad import GLCProductQuadrature2DXY
-    from pyopensn.solver import (
-        DiscreteOrdinatesProblem, PowerIterationKEigenSolver, CMFDAcceleration)
-    from pyopensn.logvol import RPPLogicalVolume
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.xs import MultiGroupXS
+from pyopensn.aquad import GLCProductQuadrature2DXY
+from pyopensn.solver import (
+    DiscreteOrdinatesProblem, PowerIterationKEigenSolver, CMFDAcceleration)
+from pyopensn.logvol import RPPLogicalVolume
 
 
 def write_xs(filename, totals, absorption, fissile):

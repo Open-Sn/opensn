@@ -54,22 +54,21 @@ def MPIAllReduce(value, op="sum"):
     return MPI.COMM_WORLD.allreduce(value, op=_mpi_ops[op])
 
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.aquad import (
-        GLCProductQuadrature2DRZ,
-        GLCProductQuadrature2DXY,
-        GLProductQuadrature1DSlab,
-    )
-    from pyopensn.logvol import RPPLogicalVolume
-    from pyopensn.mesh import FromFileMeshGenerator, OrthogonalMeshGenerator
-    from pyopensn.solver import (
-        DiscreteOrdinatesCurvilinearProblem,
-        DiscreteOrdinatesProblem,
-        SteadyStateSourceSolver,
-    )
-    from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.aquad import (
+    GLCProductQuadrature2DRZ,
+    GLCProductQuadrature2DXY,
+    GLProductQuadrature1DSlab,
+)
+from pyopensn.logvol import RPPLogicalVolume
+from pyopensn.mesh import FromFileMeshGenerator, OrthogonalMeshGenerator
+from pyopensn.solver import (
+    DiscreteOrdinatesCurvilinearProblem,
+    DiscreteOrdinatesProblem,
+    SteadyStateSourceSolver,
+)
+from pyopensn.source import VolumetricSource
+from pyopensn.xs import MultiGroupXS
 
 
 def xy_problem(grid, xs, num_groups, groupsets, options=None):

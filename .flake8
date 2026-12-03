@@ -7,6 +7,8 @@ extend-exclude =
     build*
     distribution/spack/packages/*
 
+# Inputs add the source tree to sys.path before they import pyopensn, for in-place module builds.
 per-file-ignores =
-    test/python/*.py: F401, F821
-    tools/scaling/lib/unstructured.py: F401, F821
+    test/python/*.py: E402, F401, F821
+    tools/scaling/lib/unstructured.py: E402, F401, F821
+    tools/performance/*.py: E402

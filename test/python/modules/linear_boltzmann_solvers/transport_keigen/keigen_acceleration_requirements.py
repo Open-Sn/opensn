@@ -50,24 +50,23 @@ def MPIAllReduce(value, op="sum"):
     return MPI.COMM_WORLD.allreduce(value, op=_mpi_ops[op])
 
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.aquad import (
-        GLCProductQuadrature2DRZ,
-        GLCProductQuadrature2DXY,
-        GLProductQuadrature1DSpherical,
-    )
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.solver import (
-        CMFDAcceleration,
-        DiscreteOrdinatesCurvilinearProblem,
-        DiscreteOrdinatesProblem,
-        NonLinearKEigenSolver,
-        PowerIterationKEigenSolver,
-        SCDSAAcceleration,
-        SMMAcceleration,
-    )
-    from pyopensn.xs import MultiGroupXS
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.aquad import (
+    GLCProductQuadrature2DRZ,
+    GLCProductQuadrature2DXY,
+    GLProductQuadrature1DSpherical,
+)
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.solver import (
+    CMFDAcceleration,
+    DiscreteOrdinatesCurvilinearProblem,
+    DiscreteOrdinatesProblem,
+    NonLinearKEigenSolver,
+    PowerIterationKEigenSolver,
+    SCDSAAcceleration,
+    SMMAcceleration,
+)
+from pyopensn.xs import MultiGroupXS
 
 
 def groupset(groups, quadrature, **extra):

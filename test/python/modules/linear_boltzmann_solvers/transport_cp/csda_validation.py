@@ -21,17 +21,16 @@ import tempfile
 
 from mpi4py import MPI
 
-if "opensn_console" not in globals():
-    from pyopensn.aquad import GLProductQuadrature1DSlab
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.solver import (
-        DiscreteOrdinatesProblem,
-        NonLinearKEigenSolver,
-        PowerIterationKEigenSolver,
-        SteadyStateSourceSolver,
-    )
-    from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+from pyopensn.aquad import GLProductQuadrature1DSlab
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.solver import (
+    DiscreteOrdinatesProblem,
+    NonLinearKEigenSolver,
+    PowerIterationKEigenSolver,
+    SteadyStateSourceSolver,
+)
+from pyopensn.source import VolumetricSource
+from pyopensn.xs import MultiGroupXS
 
 comm = MPI.COMM_WORLD
 
