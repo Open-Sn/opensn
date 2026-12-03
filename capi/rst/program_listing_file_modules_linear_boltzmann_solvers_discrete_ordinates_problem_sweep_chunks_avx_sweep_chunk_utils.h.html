@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Program Listing for File avx_sweep_chunk_utils.h &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
 
@@ -17,9 +17,9 @@
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -90,7 +90,7 @@
 
 <span class="cp">#pragma once</span>
 
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;framework/simd/simd.h&quot;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/simd/simd.h"</span>
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;algorithm&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
@@ -106,9 +106,9 @@
 
 <span class="cp">#ifdef PRAGMA_UNROLL</span>
 <span class="cp">#elif __clang__ || __INTEL_COMPILER</span>
-<span class="cp">#define PRAGMA_UNROLL _Pragma(&quot;unroll&quot;)</span>
+<span class="cp">#define PRAGMA_UNROLL _Pragma("unroll")</span>
 <span class="cp">#elif __GNUC__</span>
-<span class="cp">#define PRAGMA_UNROLL _Pragma(&quot;GCC unroll 8&quot;)</span>
+<span class="cp">#define PRAGMA_UNROLL _Pragma("GCC unroll 8")</span>
 <span class="cp">#else</span>
 <span class="cp">#define PRAGMA_UNROLL</span>
 <span class="cp">#endif</span>
@@ -154,7 +154,7 @@
 <span class="cm"> * SimdBatchSolve&lt;N&gt; specialization (only covers 2-8 node cells).</span>
 <span class="cm"> */</span>
 <span class="kr">inline</span><span class="w"> </span><span class="n">SimdIndex</span>
-<span class="n">MakeGatherIndexDynamic</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">row</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">N</span><span class="p">)</span>
+<span class="nf">MakeGatherIndexDynamic</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">row</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">N</span><span class="p">)</span>
 <span class="p">{</span>
 <span class="w">  </span><span class="k">alignas</span><span class="p">(</span><span class="n">SimdIndex</span><span class="o">::</span><span class="n">alignment</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">int64_t</span><span class="w"> </span><span class="n">indices</span><span class="p">[</span><span class="n">Simd</span><span class="o">::</span><span class="n">size</span><span class="p">];</span>
 <span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">lane</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">lane</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">Simd</span><span class="o">::</span><span class="n">size</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">lane</span><span class="p">)</span>
@@ -163,13 +163,13 @@
 <span class="p">}</span>
 
 <span class="cm">/**</span>
-<span class="cm"> * Scalar runtime-N Gaussian elimination without pivoting, for one group&#39;s cell-local system.</span>
+<span class="cm"> * Scalar runtime-N Gaussian elimination without pivoting, for one group's cell-local system.</span>
 <span class="cm"> * Like SimdBatchSolve&lt;N&gt;, it eliminates in natural row order. Used for SIMD tail remainders</span>
-<span class="cm"> * (group-block lengths that don&#39;t fill a whole Simd::size lane group) and for cell topologies</span>
+<span class="cm"> * (group-block lengths that don't fill a whole Simd::size lane group) and for cell topologies</span>
 <span class="cm"> * with no compile-time SimdBatchSolve&lt;N&gt; specialization.</span>
 <span class="cm"> */</span>
 <span class="kr">inline</span><span class="w"> </span><span class="kt">void</span>
-<span class="n">GaussEliminateDynamic</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">N</span><span class="p">,</span>
+<span class="nf">GaussEliminateDynamic</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">N</span><span class="p">,</span>
 <span class="w">                      </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">Am</span><span class="p">,</span>
 <span class="w">                      </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">Mm</span><span class="p">,</span>
 <span class="w">                      </span><span class="kt">double</span><span class="w"> </span><span class="n">sigma_tg</span><span class="p">,</span>
@@ -205,17 +205,17 @@
 <span class="cm"> * specialization (SimdBatchSolve only covers 2-8 node cells). Group-vectorizes across</span>
 <span class="cm"> * Simd::size lanes exactly like SimdBatchSolve&lt;N&gt; -- one Gaussian elimination shared across</span>
 <span class="cm"> * Simd::size groups via FMA -- only the matrix-size loop bounds are runtime rather than</span>
-<span class="cm"> * compile-time, so this cannot be PRAGMA_UNROLL&#39;d the way SimdBatchSolve&lt;N&gt; is.</span>
+<span class="cm"> * compile-time, so this cannot be PRAGMA_UNROLL'd the way SimdBatchSolve&lt;N&gt; is.</span>
 <span class="cm"> *</span>
 <span class="cm"> * A_scratch/rhs_scratch are raw double buffers (N*N*Simd::size / N*Simd::size entries), not</span>
-<span class="cm"> * std::vector&lt;Simd&gt; -- GCC emits a spurious &quot;-Wignored-attributes&quot; warning for</span>
+<span class="cm"> * std::vector&lt;Simd&gt; -- GCC emits a spurious "-Wignored-attributes" warning for</span>
 <span class="cm"> * std::vector&lt;__m256d&gt;/std::vector&lt;__m512d&gt; (the vector-size attribute is dropped in certain</span>
 <span class="cm"> * template-instantiation contexts), and rather than rely on std::allocator still honoring</span>
 <span class="cm"> * alignof(T) correctly despite that warning, this avoids the aligned-vector-in-std::vector</span>
 <span class="cm"> * question entirely by using explicit unaligned Load/Store into plain double storage.</span>
 <span class="cm"> */</span>
 <span class="kr">inline</span><span class="w"> </span><span class="kt">void</span>
-<span class="n">SimdBatchSolveDynamic</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">N</span><span class="p">,</span>
+<span class="nf">SimdBatchSolveDynamic</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">N</span><span class="p">,</span>
 <span class="w">                      </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">Am</span><span class="p">,</span>
 <span class="w">                      </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">Mm</span><span class="p">,</span>
 <span class="w">                      </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">sigma_t</span><span class="p">,</span>
@@ -229,13 +229,13 @@
 <span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">row</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">N</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">row</span><span class="p">)</span>
 <span class="w">    </span><span class="n">Simd</span><span class="o">::</span><span class="n">Gather</span><span class="p">(</span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="n">MakeGatherIndexDynamic</span><span class="p">(</span><span class="n">row</span><span class="p">,</span><span class="w"> </span><span class="n">N</span><span class="p">)).</span><span class="n">StoreUnaligned</span><span class="p">(</span><span class="n">rhs</span><span class="p">(</span><span class="n">row</span><span class="p">));</span>
 
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">Simd</span><span class="w"> </span><span class="nf">sigma</span><span class="p">(</span><span class="n">sigma_t</span><span class="p">);</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">Simd</span><span class="w"> </span><span class="n">sigma</span><span class="p">(</span><span class="n">sigma_t</span><span class="p">);</span>
 <span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">N</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span>
 <span class="w">  </span><span class="p">{</span>
 <span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">N</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">j</span><span class="p">)</span>
 <span class="w">    </span><span class="p">{</span>
-<span class="w">      </span><span class="k">const</span><span class="w"> </span><span class="n">Simd</span><span class="w"> </span><span class="nf">Amij</span><span class="p">(</span><span class="n">Am</span><span class="p">[</span><span class="n">i</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">N</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">j</span><span class="p">]);</span>
-<span class="w">      </span><span class="k">const</span><span class="w"> </span><span class="n">Simd</span><span class="w"> </span><span class="nf">Mmij</span><span class="p">(</span><span class="n">Mm</span><span class="p">[</span><span class="n">i</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">N</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">j</span><span class="p">]);</span>
+<span class="w">      </span><span class="k">const</span><span class="w"> </span><span class="n">Simd</span><span class="w"> </span><span class="n">Amij</span><span class="p">(</span><span class="n">Am</span><span class="p">[</span><span class="n">i</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">N</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">j</span><span class="p">]);</span>
+<span class="w">      </span><span class="k">const</span><span class="w"> </span><span class="n">Simd</span><span class="w"> </span><span class="n">Mmij</span><span class="p">(</span><span class="n">Mm</span><span class="p">[</span><span class="n">i</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">N</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">j</span><span class="p">]);</span>
 <span class="w">      </span><span class="n">Simd</span><span class="o">::</span><span class="n">Fma</span><span class="p">(</span><span class="n">sigma</span><span class="p">,</span><span class="w"> </span><span class="n">Mmij</span><span class="p">,</span><span class="w"> </span><span class="n">Amij</span><span class="p">).</span><span class="n">StoreUnaligned</span><span class="p">(</span><span class="n">entry</span><span class="p">(</span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="n">j</span><span class="p">));</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="w">  </span><span class="p">}</span>
@@ -255,7 +255,7 @@
 
 <span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">pivot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">N</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="n">pivot</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="o">--</span><span class="n">pivot</span><span class="p">)</span>
 <span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="n">Simd</span><span class="w"> </span><span class="nf">rhs_vec</span><span class="p">(</span><span class="n">rhs</span><span class="p">(</span><span class="n">pivot</span><span class="p">));</span>
+<span class="w">    </span><span class="n">Simd</span><span class="w"> </span><span class="n">rhs_vec</span><span class="p">(</span><span class="n">rhs</span><span class="p">(</span><span class="n">pivot</span><span class="p">));</span>
 <span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">col</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pivot</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="n">col</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">N</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">col</span><span class="p">)</span>
 <span class="w">      </span><span class="n">rhs_vec</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Simd</span><span class="o">::</span><span class="n">Fnma</span><span class="p">(</span><span class="n">Simd</span><span class="p">(</span><span class="n">entry</span><span class="p">(</span><span class="n">pivot</span><span class="p">,</span><span class="w"> </span><span class="n">col</span><span class="p">)),</span><span class="w"> </span><span class="n">Simd</span><span class="p">(</span><span class="n">rhs</span><span class="p">(</span><span class="n">col</span><span class="p">)),</span><span class="w"> </span><span class="n">rhs_vec</span><span class="p">);</span>
 <span class="w">    </span><span class="p">(</span><span class="n">rhs_vec</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="n">Simd</span><span class="p">(</span><span class="mf">1.0</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">Simd</span><span class="p">(</span><span class="n">entry</span><span class="p">(</span><span class="n">pivot</span><span class="p">,</span><span class="w"> </span><span class="n">pivot</span><span class="p">)))).</span><span class="n">StoreUnaligned</span><span class="p">(</span><span class="n">rhs</span><span class="p">(</span><span class="n">pivot</span><span class="p">));</span>
@@ -321,9 +321,9 @@
 
 <span class="cm">/**</span>
 <span class="cm"> * Advances k over as many full Simd::size-group blocks of [k, block_len) as fit, solving each</span>
-<span class="cm"> * via SimdBatchSolve&lt;N&gt; when N (this cell&#39;s node count) has a compile-time specialization</span>
+<span class="cm"> * via SimdBatchSolve&lt;N&gt; when N (this cell's node count) has a compile-time specialization</span>
 <span class="cm"> * (2-8), else via SimdBatchSolveDynamic. b_block is the address of group-block-relative group</span>
-<span class="cm"> * 0&#39;s row, i.e. group (g0 + k)&#39;s row is b_block + k * N.</span>
+<span class="cm"> * 0's row, i.e. group (g0 + k)'s row is b_block + k * N.</span>
 <span class="cm"> */</span>
 <span class="kr">inline</span><span class="w"> </span><span class="kt">void</span>
 <span class="n">DispatchSimdGroupBlock</span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">N</span><span class="p">,</span>

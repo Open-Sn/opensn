@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>30. Running Problems &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../_static/pyopensn.css?v=59501074" />
 
@@ -17,9 +17,9 @@
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -210,7 +210,7 @@ For example:</p>
     <span class="n">groupsets</span><span class="o">=</span><span class="n">groupsets</span><span class="p">,</span>
     <span class="n">xs_map</span><span class="o">=</span><span class="n">xs_map</span><span class="p">,</span>
     <span class="n">use_gpus</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-    <span class="n">sweep_type</span><span class="o">=</span><span class="s2">&quot;AAH&quot;</span><span class="p">,</span>
+    <span class="n">sweep_type</span><span class="o">=</span><span class="s2">"AAH"</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -312,7 +312,7 @@ OpenSn scaling runs this cost no measurable time.</p>
 </ol>
 <p>For steady-state and eigenvalue problems, a typical driver looks like:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># This groupset covers all energy groups, numbered from zero.</span>
-<span class="n">num_groups</span> <span class="o">=</span> <span class="n">groupset</span><span class="p">[</span><span class="s2">&quot;groups_from_to&quot;</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span>
+<span class="n">num_groups</span> <span class="o">=</span> <span class="n">groupset</span><span class="p">[</span><span class="s2">"groups_from_to"</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span>
 <span class="n">phys</span> <span class="o">=</span> <span class="n">opensn</span><span class="o">.</span><span class="n">DiscreteOrdinatesProblem</span><span class="p">(</span>
     <span class="n">mesh</span><span class="o">=</span><span class="n">mesh</span><span class="p">,</span>
     <span class="n">num_groups</span><span class="o">=</span><span class="n">num_groups</span><span class="p">,</span>
@@ -344,7 +344,7 @@ options when constructing <code class="docutils literal notranslate"><span class
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
     <span class="n">dt</span><span class="o">=</span><span class="n">dt</span><span class="p">,</span>
     <span class="n">stop_time</span><span class="o">=</span><span class="n">stop_time</span><span class="p">,</span>
-    <span class="n">initial_state</span><span class="o">=</span><span class="s2">&quot;zero&quot;</span><span class="p">,</span>
+    <span class="n">initial_state</span><span class="o">=</span><span class="s2">"zero"</span><span class="p">,</span>
 <span class="p">)</span>
 
 <span class="n">solver</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>

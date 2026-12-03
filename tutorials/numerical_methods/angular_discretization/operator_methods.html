@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>5.1.1. Angular Operator Construction Methods &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../../../_static/nbsphinx-code-cells.css?v=2aa19091" />
       <link rel="stylesheet" type="text/css" href="../../../_static/pyopensn.css?v=59501074" />
@@ -18,14 +18,14 @@
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../../../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../../../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
       <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
-      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     <script src="../../../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../../../genindex.html" />
     <link rel="search" title="Search" href="../../../search.html" />
@@ -146,17 +146,17 @@
 </pre></div>
 </div>
 <div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">check_orthogonality</span><span class="p">(</span><span class="n">D_transpose</span><span class="p">,</span> <span class="n">M</span><span class="p">,</span> <span class="n">label</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Check how close the literature-form D @ M product is to identity.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Check how close the literature-form D @ M product is to identity."""</span>
     <span class="n">product</span> <span class="o">=</span> <span class="n">D_transpose</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">M</span>
     <span class="n">diag</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">product</span><span class="p">)</span>
     <span class="n">mask</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">product</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
     <span class="n">np</span><span class="o">.</span><span class="n">fill_diagonal</span><span class="p">(</span><span class="n">mask</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
     <span class="n">max_off_diag</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">product</span><span class="p">[</span><span class="n">mask</span><span class="p">])</span><span class="o">.</span><span class="n">max</span><span class="p">()</span> <span class="k">if</span> <span class="n">product</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span><span class="o">.</span><span class="n">size</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="mf">0.0</span>
     <span class="n">max_diag_dev</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">diag</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">()</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2">:&quot;</span><span class="p">)</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;  Stored D^T shape: </span><span class="si">{</span><span class="n">D_transpose</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">, M shape: </span><span class="si">{</span><span class="n">M</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;  Max off-diagonal of D @ M: </span><span class="si">{</span><span class="n">max_off_diag</span><span class="si">:</span><span class="s2">.6e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;  Max diagonal deviation from 1:   </span><span class="si">{</span><span class="n">max_diag_dev</span><span class="si">:</span><span class="s2">.6e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2">:"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  Stored D^T shape: </span><span class="si">{</span><span class="n">D_transpose</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">, M shape: </span><span class="si">{</span><span class="n">M</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  Max off-diagonal of D @ M: </span><span class="si">{</span><span class="n">max_off_diag</span><span class="si">:</span><span class="s2">.6e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  Max diagonal deviation from 1:   </span><span class="si">{</span><span class="n">max_diag_dev</span><span class="si">:</span><span class="s2">.6e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="nb">print</span><span class="p">()</span>
     <span class="k">return</span> <span class="n">max_off_diag</span><span class="p">,</span> <span class="n">max_diag_dev</span>
 </pre></div>
@@ -176,14 +176,14 @@
 </pre></div>
 </div>
 <div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pquad_std</span> <span class="o">=</span> <span class="n">GLCProductQuadrature3DXYZ</span><span class="p">(</span>
-    <span class="n">n_polar</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">n_azimuthal</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">scattering_order</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">operator_method</span><span class="o">=</span><span class="s1">&#39;standard&#39;</span>
+    <span class="n">n_polar</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">n_azimuthal</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">scattering_order</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">operator_method</span><span class="o">=</span><span class="s1">'standard'</span>
 <span class="p">)</span>
 
 <span class="n">D_transpose_pquad_std</span> <span class="o">=</span> <span class="n">pquad_std</span><span class="o">.</span><span class="n">GetDiscreteToMomentOperator</span><span class="p">()</span>
 <span class="n">M_pquad_std</span> <span class="o">=</span> <span class="n">pquad_std</span><span class="o">.</span><span class="n">GetMomentToDiscreteOperator</span><span class="p">()</span>
 
 <span class="n">off_pquad_std</span><span class="p">,</span> <span class="n">diag_pquad_std</span> <span class="o">=</span> <span class="n">check_orthogonality</span><span class="p">(</span>
-    <span class="n">D_transpose_pquad_std</span><span class="p">,</span> <span class="n">M_pquad_std</span><span class="p">,</span> <span class="s2">&quot;Standard&quot;</span>
+    <span class="n">D_transpose_pquad_std</span><span class="p">,</span> <span class="n">M_pquad_std</span><span class="p">,</span> <span class="s2">"Standard"</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -199,14 +199,14 @@
 </pre></div>
 </div>
 <div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pquad_g1</span> <span class="o">=</span> <span class="n">GLCProductQuadrature3DXYZ</span><span class="p">(</span>
-    <span class="n">n_polar</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">n_azimuthal</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">operator_method</span><span class="o">=</span><span class="s1">&#39;galerkin_one&#39;</span>
+    <span class="n">n_polar</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">n_azimuthal</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">operator_method</span><span class="o">=</span><span class="s1">'galerkin_one'</span>
 <span class="p">)</span>
 
 <span class="n">D_transpose_pquad_g1</span> <span class="o">=</span> <span class="n">pquad_g1</span><span class="o">.</span><span class="n">GetDiscreteToMomentOperator</span><span class="p">()</span>
 <span class="n">M_pquad_g1</span> <span class="o">=</span> <span class="n">pquad_g1</span><span class="o">.</span><span class="n">GetMomentToDiscreteOperator</span><span class="p">()</span>
 
 <span class="n">off_pquad_g1</span><span class="p">,</span> <span class="n">diag_pquad_g1</span> <span class="o">=</span> <span class="n">check_orthogonality</span><span class="p">(</span>
-    <span class="n">D_transpose_pquad_g1</span><span class="p">,</span> <span class="n">M_pquad_g1</span><span class="p">,</span> <span class="s2">&quot;Galerkin One&quot;</span>
+    <span class="n">D_transpose_pquad_g1</span><span class="p">,</span> <span class="n">M_pquad_g1</span><span class="p">,</span> <span class="s2">"Galerkin One"</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -222,14 +222,14 @@
 </pre></div>
 </div>
 <div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pquad_g3</span> <span class="o">=</span> <span class="n">GLCProductQuadrature3DXYZ</span><span class="p">(</span>
-    <span class="n">n_polar</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">n_azimuthal</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">scattering_order</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">operator_method</span><span class="o">=</span><span class="s1">&#39;galerkin_three&#39;</span>
+    <span class="n">n_polar</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">n_azimuthal</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">scattering_order</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span> <span class="n">operator_method</span><span class="o">=</span><span class="s1">'galerkin_three'</span>
 <span class="p">)</span>
 
 <span class="n">D_transpose_pquad_g3</span> <span class="o">=</span> <span class="n">pquad_g3</span><span class="o">.</span><span class="n">GetDiscreteToMomentOperator</span><span class="p">()</span>
 <span class="n">M_pquad_g3</span> <span class="o">=</span> <span class="n">pquad_g3</span><span class="o">.</span><span class="n">GetMomentToDiscreteOperator</span><span class="p">()</span>
 
 <span class="n">off_pquad_g3</span><span class="p">,</span> <span class="n">diag_pquad_g3</span> <span class="o">=</span> <span class="n">check_orthogonality</span><span class="p">(</span>
-    <span class="n">D_transpose_pquad_g3</span><span class="p">,</span> <span class="n">M_pquad_g3</span><span class="p">,</span> <span class="s2">&quot;Galerkin Three&quot;</span>
+    <span class="n">D_transpose_pquad_g3</span><span class="p">,</span> <span class="n">M_pquad_g3</span><span class="p">,</span> <span class="s2">"Galerkin Three"</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -242,20 +242,20 @@
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
-<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">&#39;Method&#39;</span><span class="si">:</span><span class="s2">&lt;20</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="s1">&#39;Max off-diagonal&#39;</span><span class="si">:</span><span class="s2">&gt;20</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="s1">&#39;Max diag deviation&#39;</span><span class="si">:</span><span class="s2">&gt;20</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;-&quot;</span> <span class="o">*</span> <span class="mi">62</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">&#39;Standard&#39;</span><span class="si">:</span><span class="s2">&lt;20</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">off_pquad_std</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">diag_pquad_std</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">&#39;Galerkin One&#39;</span><span class="si">:</span><span class="s2">&lt;20</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">off_pquad_g1</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">diag_pquad_g1</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">&#39;Galerkin Three&#39;</span><span class="si">:</span><span class="s2">&lt;20</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">off_pquad_g3</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">diag_pquad_g3</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'Method'</span><span class="si">:</span><span class="s2">&lt;20</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="s1">'Max off-diagonal'</span><span class="si">:</span><span class="s2">&gt;20</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="s1">'Max diag deviation'</span><span class="si">:</span><span class="s2">&gt;20</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"-"</span> <span class="o">*</span> <span class="mi">62</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'Standard'</span><span class="si">:</span><span class="s2">&lt;20</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">off_pquad_std</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">diag_pquad_std</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'Galerkin One'</span><span class="si">:</span><span class="s2">&lt;20</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">off_pquad_g1</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">diag_pquad_g1</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'Galerkin Three'</span><span class="si">:</span><span class="s2">&lt;20</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">off_pquad_g3</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">diag_pquad_g3</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
 <span class="n">pquad_results</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">&quot;STANDARD&quot;</span><span class="p">:</span> <span class="p">(</span><span class="n">off_pquad_std</span><span class="p">,</span> <span class="n">diag_pquad_std</span><span class="p">),</span>
-    <span class="s2">&quot;GALERKIN_ONE&quot;</span><span class="p">:</span> <span class="p">(</span><span class="n">off_pquad_g1</span><span class="p">,</span> <span class="n">diag_pquad_g1</span><span class="p">),</span>
-    <span class="s2">&quot;GALERKIN_THREE&quot;</span><span class="p">:</span> <span class="p">(</span><span class="n">off_pquad_g3</span><span class="p">,</span> <span class="n">diag_pquad_g3</span><span class="p">),</span>
+    <span class="s2">"STANDARD"</span><span class="p">:</span> <span class="p">(</span><span class="n">off_pquad_std</span><span class="p">,</span> <span class="n">diag_pquad_std</span><span class="p">),</span>
+    <span class="s2">"GALERKIN_ONE"</span><span class="p">:</span> <span class="p">(</span><span class="n">off_pquad_g1</span><span class="p">,</span> <span class="n">diag_pquad_g1</span><span class="p">),</span>
+    <span class="s2">"GALERKIN_THREE"</span><span class="p">:</span> <span class="p">(</span><span class="n">off_pquad_g3</span><span class="p">,</span> <span class="n">diag_pquad_g3</span><span class="p">),</span>
 <span class="p">}</span>
 <span class="k">for</span> <span class="n">method</span><span class="p">,</span> <span class="p">(</span><span class="n">off_diagonal</span><span class="p">,</span> <span class="n">diagonal_deviation</span><span class="p">)</span> <span class="ow">in</span> <span class="n">pquad_results</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;PQUAD_</span><span class="si">{</span><span class="n">method</span><span class="si">}</span><span class="s2">_MAX_OFF_DIAGONAL=</span><span class="si">{</span><span class="n">off_diagonal</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;PQUAD_</span><span class="si">{</span><span class="n">method</span><span class="si">}</span><span class="s2">_MAX_DIAG_DEVIATION=</span><span class="si">{</span><span class="n">diagonal_deviation</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"PQUAD_</span><span class="si">{</span><span class="n">method</span><span class="si">}</span><span class="s2">_MAX_OFF_DIAGONAL=</span><span class="si">{</span><span class="n">off_diagonal</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"PQUAD_</span><span class="si">{</span><span class="n">method</span><span class="si">}</span><span class="s2">_MAX_DIAG_DEVIATION=</span><span class="si">{</span><span class="n">diagonal_deviation</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
 <span class="k">assert</span> <span class="nb">all</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">result</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1.0e-12</span> <span class="k">for</span> <span class="n">result</span> <span class="ow">in</span> <span class="n">pquad_results</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
 </pre></div>
@@ -294,29 +294,29 @@
 </pre></div>
 </div>
 <div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">sldfesq_std</span> <span class="o">=</span> <span class="n">SLDFEsqQuadrature3DXYZ</span><span class="p">(</span>
-    <span class="n">level</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">scattering_order</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">operator_method</span><span class="o">=</span><span class="s2">&quot;standard&quot;</span>
+    <span class="n">level</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">scattering_order</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">operator_method</span><span class="o">=</span><span class="s2">"standard"</span>
 <span class="p">)</span>
 <span class="n">sldfesq_g1</span> <span class="o">=</span> <span class="n">SLDFEsqQuadrature3DXYZ</span><span class="p">(</span>
-    <span class="n">level</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">operator_method</span><span class="o">=</span><span class="s2">&quot;galerkin_one&quot;</span>
+    <span class="n">level</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">operator_method</span><span class="o">=</span><span class="s2">"galerkin_one"</span>
 <span class="p">)</span>
 <span class="n">sldfesq_g3</span> <span class="o">=</span> <span class="n">SLDFEsqQuadrature3DXYZ</span><span class="p">(</span>
-    <span class="n">level</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">scattering_order</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">operator_method</span><span class="o">=</span><span class="s2">&quot;galerkin_three&quot;</span>
+    <span class="n">level</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">scattering_order</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">operator_method</span><span class="o">=</span><span class="s2">"galerkin_three"</span>
 <span class="p">)</span>
 
 <span class="n">off_sldfesq_std</span><span class="p">,</span> <span class="n">diag_sldfesq_std</span> <span class="o">=</span> <span class="n">check_orthogonality</span><span class="p">(</span>
     <span class="n">sldfesq_std</span><span class="o">.</span><span class="n">GetDiscreteToMomentOperator</span><span class="p">(),</span>
     <span class="n">sldfesq_std</span><span class="o">.</span><span class="n">GetMomentToDiscreteOperator</span><span class="p">(),</span>
-    <span class="s2">&quot;Standard&quot;</span><span class="p">,</span>
+    <span class="s2">"Standard"</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">off_sldfesq_g1</span><span class="p">,</span> <span class="n">diag_sldfesq_g1</span> <span class="o">=</span> <span class="n">check_orthogonality</span><span class="p">(</span>
     <span class="n">sldfesq_g1</span><span class="o">.</span><span class="n">GetDiscreteToMomentOperator</span><span class="p">(),</span>
     <span class="n">sldfesq_g1</span><span class="o">.</span><span class="n">GetMomentToDiscreteOperator</span><span class="p">(),</span>
-    <span class="s2">&quot;Galerkin One&quot;</span><span class="p">,</span>
+    <span class="s2">"Galerkin One"</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">off_sldfesq_g3</span><span class="p">,</span> <span class="n">diag_sldfesq_g3</span> <span class="o">=</span> <span class="n">check_orthogonality</span><span class="p">(</span>
     <span class="n">sldfesq_g3</span><span class="o">.</span><span class="n">GetDiscreteToMomentOperator</span><span class="p">(),</span>
     <span class="n">sldfesq_g3</span><span class="o">.</span><span class="n">GetMomentToDiscreteOperator</span><span class="p">(),</span>
-    <span class="s2">&quot;Galerkin Three&quot;</span><span class="p">,</span>
+    <span class="s2">"Galerkin Three"</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -329,24 +329,24 @@
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
-<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">&#39;Method&#39;</span><span class="si">:</span><span class="s2">&lt;20</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="s1">&#39;Max off-diagonal&#39;</span><span class="si">:</span><span class="s2">&gt;20</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="s1">&#39;Max diag deviation&#39;</span><span class="si">:</span><span class="s2">&gt;20</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;-&quot;</span> <span class="o">*</span> <span class="mi">62</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">&#39;Standard&#39;</span><span class="si">:</span><span class="s2">&lt;20</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">off_sldfesq_std</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">diag_sldfesq_std</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">&#39;Galerkin One&#39;</span><span class="si">:</span><span class="s2">&lt;20</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">off_sldfesq_g1</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">diag_sldfesq_g1</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="s1">&#39;Galerkin Three&#39;</span><span class="si">:</span><span class="s2">&lt;20</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">off_sldfesq_g3</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">diag_sldfesq_g3</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'Method'</span><span class="si">:</span><span class="s2">&lt;20</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="s1">'Max off-diagonal'</span><span class="si">:</span><span class="s2">&gt;20</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="s1">'Max diag deviation'</span><span class="si">:</span><span class="s2">&gt;20</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"-"</span> <span class="o">*</span> <span class="mi">62</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'Standard'</span><span class="si">:</span><span class="s2">&lt;20</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">off_sldfesq_std</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">diag_sldfesq_std</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'Galerkin One'</span><span class="si">:</span><span class="s2">&lt;20</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">off_sldfesq_g1</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">diag_sldfesq_g1</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'Galerkin Three'</span><span class="si">:</span><span class="s2">&lt;20</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">off_sldfesq_g3</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">diag_sldfesq_g3</span><span class="si">:</span><span class="s2">&gt;20.6e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
 <span class="n">sldfesq_results</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">&quot;STANDARD&quot;</span><span class="p">:</span> <span class="p">(</span><span class="n">off_sldfesq_std</span><span class="p">,</span> <span class="n">diag_sldfesq_std</span><span class="p">),</span>
-    <span class="s2">&quot;GALERKIN_ONE&quot;</span><span class="p">:</span> <span class="p">(</span><span class="n">off_sldfesq_g1</span><span class="p">,</span> <span class="n">diag_sldfesq_g1</span><span class="p">),</span>
-    <span class="s2">&quot;GALERKIN_THREE&quot;</span><span class="p">:</span> <span class="p">(</span><span class="n">off_sldfesq_g3</span><span class="p">,</span> <span class="n">diag_sldfesq_g3</span><span class="p">),</span>
+    <span class="s2">"STANDARD"</span><span class="p">:</span> <span class="p">(</span><span class="n">off_sldfesq_std</span><span class="p">,</span> <span class="n">diag_sldfesq_std</span><span class="p">),</span>
+    <span class="s2">"GALERKIN_ONE"</span><span class="p">:</span> <span class="p">(</span><span class="n">off_sldfesq_g1</span><span class="p">,</span> <span class="n">diag_sldfesq_g1</span><span class="p">),</span>
+    <span class="s2">"GALERKIN_THREE"</span><span class="p">:</span> <span class="p">(</span><span class="n">off_sldfesq_g3</span><span class="p">,</span> <span class="n">diag_sldfesq_g3</span><span class="p">),</span>
 <span class="p">}</span>
 <span class="k">for</span> <span class="n">method</span><span class="p">,</span> <span class="p">(</span><span class="n">off_diagonal</span><span class="p">,</span> <span class="n">diagonal_deviation</span><span class="p">)</span> <span class="ow">in</span> <span class="n">sldfesq_results</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;SLDFESQ_</span><span class="si">{</span><span class="n">method</span><span class="si">}</span><span class="s2">_MAX_OFF_DIAGONAL=</span><span class="si">{</span><span class="n">off_diagonal</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;SLDFESQ_</span><span class="si">{</span><span class="n">method</span><span class="si">}</span><span class="s2">_MAX_DIAG_DEVIATION=</span><span class="si">{</span><span class="n">diagonal_deviation</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SLDFESQ_</span><span class="si">{</span><span class="n">method</span><span class="si">}</span><span class="s2">_MAX_OFF_DIAGONAL=</span><span class="si">{</span><span class="n">off_diagonal</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SLDFESQ_</span><span class="si">{</span><span class="n">method</span><span class="si">}</span><span class="s2">_MAX_DIAG_DEVIATION=</span><span class="si">{</span><span class="n">diagonal_deviation</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
-<span class="k">assert</span> <span class="nb">min</span><span class="p">(</span><span class="n">sldfesq_results</span><span class="p">[</span><span class="s2">&quot;STANDARD&quot;</span><span class="p">])</span> <span class="o">&gt;</span> <span class="mf">0.1</span>
-<span class="k">assert</span> <span class="nb">max</span><span class="p">(</span><span class="n">sldfesq_results</span><span class="p">[</span><span class="s2">&quot;GALERKIN_ONE&quot;</span><span class="p">])</span> <span class="o">&lt;</span> <span class="mf">1.0e-9</span>
-<span class="k">assert</span> <span class="nb">max</span><span class="p">(</span><span class="n">sldfesq_results</span><span class="p">[</span><span class="s2">&quot;GALERKIN_THREE&quot;</span><span class="p">])</span> <span class="o">&lt;</span> <span class="mf">1.0e-12</span>
+<span class="k">assert</span> <span class="nb">min</span><span class="p">(</span><span class="n">sldfesq_results</span><span class="p">[</span><span class="s2">"STANDARD"</span><span class="p">])</span> <span class="o">&gt;</span> <span class="mf">0.1</span>
+<span class="k">assert</span> <span class="nb">max</span><span class="p">(</span><span class="n">sldfesq_results</span><span class="p">[</span><span class="s2">"GALERKIN_ONE"</span><span class="p">])</span> <span class="o">&lt;</span> <span class="mf">1.0e-9</span>
+<span class="k">assert</span> <span class="nb">max</span><span class="p">(</span><span class="n">sldfesq_results</span><span class="p">[</span><span class="s2">"GALERKIN_THREE"</span><span class="p">])</span> <span class="o">&lt;</span> <span class="mf">1.0e-12</span>
 </pre></div>
 </div>
 </div>
@@ -383,7 +383,7 @@
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
-<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="s2">&quot;opensn_console&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">globals</span><span class="p">():</span>
+<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="s2">"opensn_console"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">globals</span><span class="p">():</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">IPython</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_ipython</span>
 
     <span class="k">if</span> <span class="n">get_ipython</span><span class="p">()</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>

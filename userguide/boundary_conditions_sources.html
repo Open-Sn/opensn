@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>10. Boundary Conditions and Sources &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../_static/pyopensn.css?v=59501074" />
 
@@ -17,14 +17,14 @@
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
       <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
-      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
@@ -258,9 +258,9 @@ normalization.</p>
 </div>
 <p>Example:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">boundary_conditions</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;xmin&quot;</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;vacuum&quot;</span><span class="p">},</span>
-    <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;xmax&quot;</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;reflecting&quot;</span><span class="p">},</span>
-    <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;ymin&quot;</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;isotropic&quot;</span><span class="p">,</span> <span class="s2">&quot;group_strength&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]},</span>
+    <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"xmin"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"vacuum"</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"xmax"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"reflecting"</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"ymin"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"isotropic"</span><span class="p">,</span> <span class="s2">"group_strength"</span><span class="p">:</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]},</span>
 <span class="p">]</span>
 </pre></div>
 </div>
@@ -268,7 +268,7 @@ normalization.</p>
 <h3><span class="section-number">10.2.1. </span>Vacuum Boundaries<a class="headerlink" href="#vacuum-boundaries" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">&quot;vacuum&quot;</span></code> means no incoming angular flux is prescribed on that boundary.</p>
 <p>Example:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;zmin&quot;</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;vacuum&quot;</span><span class="p">}</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"zmin"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"vacuum"</span><span class="p">}</span>
 </pre></div>
 </div>
 <p>Use vacuum boundaries when particles leaving the domain should not return.</p>
@@ -282,7 +282,7 @@ transport problems.</p>
 <h3><span class="section-number">10.2.2. </span>Reflecting Boundaries<a class="headerlink" href="#reflecting-boundaries" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">&quot;reflecting&quot;</span></code> mirrors the outgoing angular flux back into the domain.</p>
 <p>Example:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;xmin&quot;</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;reflecting&quot;</span><span class="p">}</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"xmin"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"reflecting"</span><span class="p">}</span>
 </pre></div>
 </div>
 <p>Use reflecting boundaries for symmetry planes or to model an infinite medium.</p>
@@ -301,7 +301,7 @@ boundary.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">bsrc</span> <span class="o">=</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">]</span> <span class="o">*</span> <span class="n">num_groups</span>
 <span class="n">bsrc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span>
 
-<span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;outside&quot;</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;isotropic&quot;</span><span class="p">,</span> <span class="s2">&quot;group_strength&quot;</span><span class="p">:</span> <span class="n">bsrc</span><span class="p">}</span>
+<span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"outside"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"isotropic"</span><span class="p">,</span> <span class="s2">"group_strength"</span><span class="p">:</span> <span class="n">bsrc</span><span class="p">}</span>
 </pre></div>
 </div>
 <p>Important points:</p>
@@ -327,11 +327,11 @@ than “create particles throughout a volume.”</p>
 time interval with <code class="docutils literal notranslate"><span class="pre">start_time</span></code> and <code class="docutils literal notranslate"><span class="pre">end_time</span></code>.</p>
 <p>Example:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
-    <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;xmin&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;isotropic&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;group_strength&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span>
-    <span class="s2">&quot;start_time&quot;</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
-    <span class="s2">&quot;end_time&quot;</span><span class="p">:</span> <span class="mf">0.5</span><span class="p">,</span>
+    <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"xmin"</span><span class="p">,</span>
+    <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"isotropic"</span><span class="p">,</span>
+    <span class="s2">"group_strength"</span><span class="p">:</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span>
+    <span class="s2">"start_time"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
+    <span class="s2">"end_time"</span><span class="p">:</span> <span class="mf">0.5</span><span class="p">,</span>
 <span class="p">}</span>
 </pre></div>
 </div>
@@ -379,8 +379,8 @@ angular-flux convention rather than rescaled by external solid-angle factors.</p
 <span class="n">xmin_bc</span> <span class="o">=</span> <span class="n">AngularFluxFunction</span><span class="p">(</span><span class="n">xmin_bc_func</span><span class="p">)</span>
 
 <span class="n">boundary_conditions</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;xmin&quot;</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;arbitrary&quot;</span><span class="p">,</span> <span class="s2">&quot;function&quot;</span><span class="p">:</span> <span class="n">xmin_bc</span><span class="p">},</span>
-    <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;xmax&quot;</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;vacuum&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"xmin"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"arbitrary"</span><span class="p">,</span> <span class="s2">"function"</span><span class="p">:</span> <span class="n">xmin_bc</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"xmax"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"vacuum"</span><span class="p">},</span>
 <span class="p">]</span>
 </pre></div>
 </div>
@@ -423,11 +423,11 @@ boundary entry.</p>
 
 <span class="n">boundary_conditions</span> <span class="o">=</span> <span class="p">[</span>
     <span class="p">{</span>
-        <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;xmin&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;arbitrary&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;time_function&quot;</span><span class="p">:</span> <span class="n">AngularFluxTimeFunction</span><span class="p">(</span><span class="n">xmin_pulse</span><span class="p">),</span>
+        <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"xmin"</span><span class="p">,</span>
+        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"arbitrary"</span><span class="p">,</span>
+        <span class="s2">"time_function"</span><span class="p">:</span> <span class="n">AngularFluxTimeFunction</span><span class="p">(</span><span class="n">xmin_pulse</span><span class="p">),</span>
     <span class="p">},</span>
-    <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;xmax&quot;</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;vacuum&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"xmax"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"vacuum"</span><span class="p">},</span>
 <span class="p">]</span>
 </pre></div>
 </div>
@@ -453,8 +453,8 @@ boundary replacement between solves.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">phys</span> <span class="o">=</span> <span class="n">DiscreteOrdinatesProblem</span><span class="p">(</span>
     <span class="o">...</span><span class="p">,</span>
     <span class="n">boundary_conditions</span><span class="o">=</span><span class="p">[</span>
-        <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;xmin&quot;</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;vacuum&quot;</span><span class="p">},</span>
-        <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;xmax&quot;</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;reflecting&quot;</span><span class="p">},</span>
+        <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"xmin"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"vacuum"</span><span class="p">},</span>
+        <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"xmax"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"reflecting"</span><span class="p">},</span>
     <span class="p">],</span>
 <span class="p">)</span>
 </pre></div>
@@ -463,8 +463,8 @@ boundary replacement between solves.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">phys</span><span class="o">.</span><span class="n">SetBoundaryOptions</span><span class="p">(</span>
     <span class="n">clear_boundary_conditions</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="n">boundary_conditions</span><span class="o">=</span><span class="p">[</span>
-        <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;xmin&quot;</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;vacuum&quot;</span><span class="p">},</span>
-        <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;xmax&quot;</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;vacuum&quot;</span><span class="p">},</span>
+        <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"xmin"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"vacuum"</span><span class="p">},</span>
+        <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"xmax"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"vacuum"</span><span class="p">},</span>
     <span class="p">],</span>
 <span class="p">)</span>
 </pre></div>
@@ -770,8 +770,8 @@ constructor.</p>
     <span class="n">point_sources</span><span class="o">=</span><span class="p">[</span><span class="n">psrc</span><span class="p">],</span>
     <span class="n">volumetric_sources</span><span class="o">=</span><span class="p">[</span><span class="n">vsrc</span><span class="p">],</span>
     <span class="n">boundary_conditions</span><span class="o">=</span><span class="p">[</span>
-        <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;zmin&quot;</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;vacuum&quot;</span><span class="p">},</span>
-        <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;zmax&quot;</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;vacuum&quot;</span><span class="p">},</span>
+        <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"zmin"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"vacuum"</span><span class="p">},</span>
+        <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"zmax"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"vacuum"</span><span class="p">},</span>
     <span class="p">],</span>
 <span class="p">)</span>
 </pre></div>
@@ -823,13 +823,13 @@ reconstructing the entire problem.</p>
 <p>Example of a time-windowed isotropic boundary:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">boundary_conditions</span> <span class="o">=</span> <span class="p">[</span>
     <span class="p">{</span>
-        <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;xmin&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;isotropic&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;group_strength&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">],</span>
-        <span class="s2">&quot;start_time&quot;</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
-        <span class="s2">&quot;end_time&quot;</span><span class="p">:</span> <span class="mf">10.0</span><span class="p">,</span>
+        <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"xmin"</span><span class="p">,</span>
+        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"isotropic"</span><span class="p">,</span>
+        <span class="s2">"group_strength"</span><span class="p">:</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">],</span>
+        <span class="s2">"start_time"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
+        <span class="s2">"end_time"</span><span class="p">:</span> <span class="mf">10.0</span><span class="p">,</span>
     <span class="p">},</span>
-    <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;xmax&quot;</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;vacuum&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"xmax"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"vacuum"</span><span class="p">},</span>
 <span class="p">]</span>
 </pre></div>
 </div>
@@ -841,11 +841,11 @@ reconstructing the entire problem.</p>
 
 <span class="n">boundary_conditions</span> <span class="o">=</span> <span class="p">[</span>
     <span class="p">{</span>
-        <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;xmin&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;arbitrary&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;time_function&quot;</span><span class="p">:</span> <span class="n">AngularFluxTimeFunction</span><span class="p">(</span><span class="n">angular_inflow</span><span class="p">),</span>
+        <span class="s2">"name"</span><span class="p">:</span> <span class="s2">"xmin"</span><span class="p">,</span>
+        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"arbitrary"</span><span class="p">,</span>
+        <span class="s2">"time_function"</span><span class="p">:</span> <span class="n">AngularFluxTimeFunction</span><span class="p">(</span><span class="n">angular_inflow</span><span class="p">),</span>
     <span class="p">},</span>
-    <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;xmax&quot;</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;vacuum&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"xmax"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"vacuum"</span><span class="p">},</span>
 <span class="p">]</span>
 </pre></div>
 </div>

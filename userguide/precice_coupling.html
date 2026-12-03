@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>14. preCICE Multiphysics Coupling &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../_static/pyopensn.css?v=59501074" />
 
@@ -17,14 +17,14 @@
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
       <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
-      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
@@ -202,7 +202,7 @@ same order, including ranks that own no coupled cells.</p>
 <p>The adapter integrates a grid-based field function that holds energy deposited
 per unit volume. Create it from the solved problem with
 <a class="reference internal" href="../pyapi/generated/pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.CreateFieldFunction" title="pyopensn.solver.LBSProblem.CreateFieldFunction"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.solver.LBSProblem.CreateFieldFunction()</span></code></a>:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">deposition</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">CreateFieldFunction</span><span class="p">(</span><span class="s2">&quot;deposition&quot;</span><span class="p">,</span> <span class="s2">&quot;energy_deposition&quot;</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">deposition</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">CreateFieldFunction</span><span class="p">(</span><span class="s2">"deposition"</span><span class="p">,</span> <span class="s2">"energy_deposition"</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>For a cross-section name, OpenSn computes at every node</p>
@@ -292,7 +292,7 @@ rate <span class="math notranslate nohighlight">\(\dot N\)</span> (particles per
 <p>where <span class="math notranslate nohighlight">\(S_\text{in}\)</span> is the input’s total source rate on the OpenSn mesh.
 Obtain it from the balance table after the solve:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">balance</span> <span class="o">=</span> <span class="n">solver</span><span class="o">.</span><span class="n">ComputeBalanceTable</span><span class="p">()</span>
-<span class="n">input_source_rate</span> <span class="o">=</span> <span class="n">balance</span><span class="p">[</span><span class="s2">&quot;production_rate&quot;</span><span class="p">]</span> <span class="o">+</span> <span class="n">balance</span><span class="p">[</span><span class="s2">&quot;inflow_rate&quot;</span><span class="p">]</span>
+<span class="n">input_source_rate</span> <span class="o">=</span> <span class="n">balance</span><span class="p">[</span><span class="s2">"production_rate"</span><span class="p">]</span> <span class="o">+</span> <span class="n">balance</span><span class="p">[</span><span class="s2">"inflow_rate"</span><span class="p">]</span>
 <span class="n">source_rate</span> <span class="o">=</span> <span class="n">particles_per_second</span> <span class="o">/</span> <span class="p">(</span><span class="n">input_source_rate</span> <span class="o">*</span> <span class="n">transverse_measure</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -313,7 +313,7 @@ Pass the target power to <code class="docutils literal notranslate"><span class=
 <code class="docutils literal notranslate"><span class="pre">joules_per_energy_unit=1</span></code>. The target applies to the integral over the OpenSn
 mesh, which is per unit area or depth in 1D and 2D, so pass the total power
 divided by <code class="docutils literal notranslate"><span class="pre">transverse_measure</span></code>:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">power</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">CreateFieldFunction</span><span class="p">(</span><span class="s2">&quot;power&quot;</span><span class="p">,</span> <span class="s2">&quot;power&quot;</span><span class="p">,</span> <span class="n">total_power_w</span> <span class="o">/</span> <span class="n">transverse_measure</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">power</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">CreateFieldFunction</span><span class="p">(</span><span class="s2">"power"</span><span class="p">,</span> <span class="s2">"power"</span><span class="p">,</span> <span class="n">total_power_w</span> <span class="o">/</span> <span class="n">transverse_measure</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>
@@ -382,43 +382,43 @@ group per cell.</p>
 <p>The adapter’s names default to those in the reference configuration below. The
 participant, mesh, and data names passed to <code class="docutils literal notranslate"><span class="pre">PreciceAdapter</span></code> must match the
 configuration.</p>
-<div class="highlight-xml notranslate"><div class="highlight"><pre><span></span><span class="cp">&lt;?xml version=&quot;1.0&quot; encoding=&quot;UTF-8&quot; ?&gt;</span>
+<div class="highlight-xml notranslate"><div class="highlight"><pre><span></span><span class="cp">&lt;?xml version="1.0" encoding="UTF-8" ?&gt;</span>
 <span class="nt">&lt;precice-configuration&gt;</span>
-<span class="w">  </span><span class="nt">&lt;data:scalar</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;TransportCellPower&quot;</span><span class="w"> </span><span class="nt">/&gt;</span>
+<span class="w">  </span><span class="nt">&lt;data:scalar</span><span class="w"> </span><span class="na">name=</span><span class="s">"TransportCellPower"</span><span class="w"> </span><span class="nt">/&gt;</span>
 
-<span class="w">  </span><span class="nt">&lt;mesh</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;OpenSn-Cells&quot;</span><span class="w"> </span><span class="na">dimensions=</span><span class="s">&quot;3&quot;</span><span class="nt">&gt;</span>
-<span class="w">    </span><span class="nt">&lt;use-data</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;TransportCellPower&quot;</span><span class="w"> </span><span class="nt">/&gt;</span>
+<span class="w">  </span><span class="nt">&lt;mesh</span><span class="w"> </span><span class="na">name=</span><span class="s">"OpenSn-Cells"</span><span class="w"> </span><span class="na">dimensions=</span><span class="s">"3"</span><span class="nt">&gt;</span>
+<span class="w">    </span><span class="nt">&lt;use-data</span><span class="w"> </span><span class="na">name=</span><span class="s">"TransportCellPower"</span><span class="w"> </span><span class="nt">/&gt;</span>
 <span class="w">  </span><span class="nt">&lt;/mesh&gt;</span>
-<span class="w">  </span><span class="nt">&lt;mesh</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;OpenFOAM-Cells&quot;</span><span class="w"> </span><span class="na">dimensions=</span><span class="s">&quot;3&quot;</span><span class="nt">&gt;</span>
-<span class="w">    </span><span class="nt">&lt;use-data</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;TransportCellPower&quot;</span><span class="w"> </span><span class="nt">/&gt;</span>
+<span class="w">  </span><span class="nt">&lt;mesh</span><span class="w"> </span><span class="na">name=</span><span class="s">"OpenFOAM-Cells"</span><span class="w"> </span><span class="na">dimensions=</span><span class="s">"3"</span><span class="nt">&gt;</span>
+<span class="w">    </span><span class="nt">&lt;use-data</span><span class="w"> </span><span class="na">name=</span><span class="s">"TransportCellPower"</span><span class="w"> </span><span class="nt">/&gt;</span>
 <span class="w">  </span><span class="nt">&lt;/mesh&gt;</span>
 
-<span class="w">  </span><span class="nt">&lt;participant</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;OpenSn&quot;</span><span class="nt">&gt;</span>
-<span class="w">    </span><span class="nt">&lt;provide-mesh</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;OpenSn-Cells&quot;</span><span class="w"> </span><span class="nt">/&gt;</span>
-<span class="w">    </span><span class="nt">&lt;receive-mesh</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;OpenFOAM-Cells&quot;</span><span class="w"> </span><span class="na">from=</span><span class="s">&quot;OpenFOAM&quot;</span><span class="w"> </span><span class="nt">/&gt;</span>
-<span class="w">    </span><span class="nt">&lt;write-data</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;TransportCellPower&quot;</span><span class="w"> </span><span class="na">mesh=</span><span class="s">&quot;OpenSn-Cells&quot;</span><span class="w"> </span><span class="nt">/&gt;</span>
+<span class="w">  </span><span class="nt">&lt;participant</span><span class="w"> </span><span class="na">name=</span><span class="s">"OpenSn"</span><span class="nt">&gt;</span>
+<span class="w">    </span><span class="nt">&lt;provide-mesh</span><span class="w"> </span><span class="na">name=</span><span class="s">"OpenSn-Cells"</span><span class="w"> </span><span class="nt">/&gt;</span>
+<span class="w">    </span><span class="nt">&lt;receive-mesh</span><span class="w"> </span><span class="na">name=</span><span class="s">"OpenFOAM-Cells"</span><span class="w"> </span><span class="na">from=</span><span class="s">"OpenFOAM"</span><span class="w"> </span><span class="nt">/&gt;</span>
+<span class="w">    </span><span class="nt">&lt;write-data</span><span class="w"> </span><span class="na">name=</span><span class="s">"TransportCellPower"</span><span class="w"> </span><span class="na">mesh=</span><span class="s">"OpenSn-Cells"</span><span class="w"> </span><span class="nt">/&gt;</span>
 <span class="w">    </span><span class="nt">&lt;mapping:nearest-neighbor</span>
-<span class="w">      </span><span class="na">direction=</span><span class="s">&quot;write&quot;</span>
-<span class="w">      </span><span class="na">from=</span><span class="s">&quot;OpenSn-Cells&quot;</span>
-<span class="w">      </span><span class="na">to=</span><span class="s">&quot;OpenFOAM-Cells&quot;</span>
-<span class="w">      </span><span class="na">constraint=</span><span class="s">&quot;conservative&quot;</span><span class="w"> </span><span class="nt">/&gt;</span>
+<span class="w">      </span><span class="na">direction=</span><span class="s">"write"</span>
+<span class="w">      </span><span class="na">from=</span><span class="s">"OpenSn-Cells"</span>
+<span class="w">      </span><span class="na">to=</span><span class="s">"OpenFOAM-Cells"</span>
+<span class="w">      </span><span class="na">constraint=</span><span class="s">"conservative"</span><span class="w"> </span><span class="nt">/&gt;</span>
 <span class="w">  </span><span class="nt">&lt;/participant&gt;</span>
-<span class="w">  </span><span class="nt">&lt;participant</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;OpenFOAM&quot;</span><span class="nt">&gt;</span>
-<span class="w">    </span><span class="nt">&lt;provide-mesh</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;OpenFOAM-Cells&quot;</span><span class="w"> </span><span class="nt">/&gt;</span>
-<span class="w">    </span><span class="nt">&lt;read-data</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;TransportCellPower&quot;</span><span class="w"> </span><span class="na">mesh=</span><span class="s">&quot;OpenFOAM-Cells&quot;</span><span class="w"> </span><span class="nt">/&gt;</span>
+<span class="w">  </span><span class="nt">&lt;participant</span><span class="w"> </span><span class="na">name=</span><span class="s">"OpenFOAM"</span><span class="nt">&gt;</span>
+<span class="w">    </span><span class="nt">&lt;provide-mesh</span><span class="w"> </span><span class="na">name=</span><span class="s">"OpenFOAM-Cells"</span><span class="w"> </span><span class="nt">/&gt;</span>
+<span class="w">    </span><span class="nt">&lt;read-data</span><span class="w"> </span><span class="na">name=</span><span class="s">"TransportCellPower"</span><span class="w"> </span><span class="na">mesh=</span><span class="s">"OpenFOAM-Cells"</span><span class="w"> </span><span class="nt">/&gt;</span>
 <span class="w">  </span><span class="nt">&lt;/participant&gt;</span>
 
-<span class="w">  </span><span class="nt">&lt;m2n:sockets</span><span class="w"> </span><span class="na">acceptor=</span><span class="s">&quot;OpenFOAM&quot;</span><span class="w"> </span><span class="na">connector=</span><span class="s">&quot;OpenSn&quot;</span><span class="w"> </span><span class="nt">/&gt;</span>
+<span class="w">  </span><span class="nt">&lt;m2n:sockets</span><span class="w"> </span><span class="na">acceptor=</span><span class="s">"OpenFOAM"</span><span class="w"> </span><span class="na">connector=</span><span class="s">"OpenSn"</span><span class="w"> </span><span class="nt">/&gt;</span>
 
 <span class="w">  </span><span class="nt">&lt;coupling-scheme:serial-explicit&gt;</span>
-<span class="w">    </span><span class="nt">&lt;participants</span><span class="w"> </span><span class="na">first=</span><span class="s">&quot;OpenSn&quot;</span><span class="w"> </span><span class="na">second=</span><span class="s">&quot;OpenFOAM&quot;</span><span class="w"> </span><span class="nt">/&gt;</span>
-<span class="w">    </span><span class="nt">&lt;max-time-windows</span><span class="w"> </span><span class="na">value=</span><span class="s">&quot;1&quot;</span><span class="w"> </span><span class="nt">/&gt;</span>
-<span class="w">    </span><span class="nt">&lt;time-window-size</span><span class="w"> </span><span class="na">value=</span><span class="s">&quot;1.0&quot;</span><span class="w"> </span><span class="nt">/&gt;</span>
+<span class="w">    </span><span class="nt">&lt;participants</span><span class="w"> </span><span class="na">first=</span><span class="s">"OpenSn"</span><span class="w"> </span><span class="na">second=</span><span class="s">"OpenFOAM"</span><span class="w"> </span><span class="nt">/&gt;</span>
+<span class="w">    </span><span class="nt">&lt;max-time-windows</span><span class="w"> </span><span class="na">value=</span><span class="s">"1"</span><span class="w"> </span><span class="nt">/&gt;</span>
+<span class="w">    </span><span class="nt">&lt;time-window-size</span><span class="w"> </span><span class="na">value=</span><span class="s">"1.0"</span><span class="w"> </span><span class="nt">/&gt;</span>
 <span class="w">    </span><span class="nt">&lt;exchange</span>
-<span class="w">      </span><span class="na">data=</span><span class="s">&quot;TransportCellPower&quot;</span>
-<span class="w">      </span><span class="na">mesh=</span><span class="s">&quot;OpenFOAM-Cells&quot;</span>
-<span class="w">      </span><span class="na">from=</span><span class="s">&quot;OpenSn&quot;</span>
-<span class="w">      </span><span class="na">to=</span><span class="s">&quot;OpenFOAM&quot;</span><span class="w"> </span><span class="nt">/&gt;</span>
+<span class="w">      </span><span class="na">data=</span><span class="s">"TransportCellPower"</span>
+<span class="w">      </span><span class="na">mesh=</span><span class="s">"OpenFOAM-Cells"</span>
+<span class="w">      </span><span class="na">from=</span><span class="s">"OpenSn"</span>
+<span class="w">      </span><span class="na">to=</span><span class="s">"OpenFOAM"</span><span class="w"> </span><span class="nt">/&gt;</span>
 <span class="w">  </span><span class="nt">&lt;/coupling-scheme:serial-explicit&gt;</span>
 <span class="nt">&lt;/precice-configuration&gt;</span>
 </pre></div>
@@ -503,9 +503,9 @@ temperatures alone does not show that the power was transferred correctly.</p></
 <li><p>The logged total must equal the physical deposition. For a CSDA problem with
 all blocks coupled, the converged balance gives it directly:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">balance</span> <span class="o">=</span> <span class="n">solver</span><span class="o">.</span><span class="n">ComputeBalanceTable</span><span class="p">()</span>
-<span class="n">deposited</span> <span class="o">=</span> <span class="p">(</span><span class="n">balance</span><span class="p">[</span><span class="s2">&quot;csda_energy_production_rate&quot;</span><span class="p">]</span>
-             <span class="o">+</span> <span class="n">balance</span><span class="p">[</span><span class="s2">&quot;csda_energy_inflow_rate&quot;</span><span class="p">]</span>
-             <span class="o">-</span> <span class="n">balance</span><span class="p">[</span><span class="s2">&quot;csda_energy_outflow_rate&quot;</span><span class="p">])</span>
+<span class="n">deposited</span> <span class="o">=</span> <span class="p">(</span><span class="n">balance</span><span class="p">[</span><span class="s2">"csda_energy_production_rate"</span><span class="p">]</span>
+             <span class="o">+</span> <span class="n">balance</span><span class="p">[</span><span class="s2">"csda_energy_inflow_rate"</span><span class="p">]</span>
+             <span class="o">-</span> <span class="n">balance</span><span class="p">[</span><span class="s2">"csda_energy_outflow_rate"</span><span class="p">])</span>
 <span class="n">expected_w</span> <span class="o">=</span> <span class="n">deposited</span> <span class="o">*</span> <span class="n">transverse_measure</span> <span class="o">*</span> <span class="n">source_rate</span> <span class="o">*</span> <span class="n">joules_per_energy_unit</span>
 </pre></div>
 </div>
@@ -535,7 +535,7 @@ CSDA data and energies in MeV; <code class="docutils literal notranslate"><span 
 
 <span class="n">rank</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">COMM_WORLD</span><span class="o">.</span><span class="n">rank</span>
 
-<span class="k">if</span> <span class="s2">&quot;opensn_console&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">globals</span><span class="p">():</span>
+<span class="k">if</span> <span class="s2">"opensn_console"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">globals</span><span class="p">():</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">OrthogonalMeshGenerator</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.logvol</span><span class="w"> </span><span class="kn">import</span> <span class="n">RPPLogicalVolume</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.xs</span><span class="w"> </span><span class="kn">import</span> <span class="n">MultiGroupXS</span>
@@ -544,12 +544,12 @@ CSDA data and energies in MeV; <code class="docutils literal notranslate"><span 
     <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.solver</span><span class="w"> </span><span class="kn">import</span> <span class="n">DiscreteOrdinatesProblem</span><span class="p">,</span> <span class="n">SteadyStateSourceSolver</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.coupling</span><span class="w"> </span><span class="kn">import</span> <span class="n">PreciceAdapter</span>
 
-<span class="n">xs_file</span> <span class="o">=</span> <span class="s2">&quot;electrons.bxslib&quot;</span>           <span class="c1"># CEPXS library with CSDA data, energies in MeV</span>
+<span class="n">xs_file</span> <span class="o">=</span> <span class="s2">"electrons.bxslib"</span>           <span class="c1"># CEPXS library with CSDA data, energies in MeV</span>
 <span class="n">num_groups</span> <span class="o">=</span> <span class="mi">3</span>                         <span class="c1"># groups in xs_file</span>
 <span class="n">beam_current_a</span> <span class="o">=</span> <span class="mf">1.0e-6</span>                <span class="c1"># physical source: 1 microampere of electrons</span>
 <span class="n">elementary_charge_c</span> <span class="o">=</span> <span class="mf">1.602176634e-19</span>
 <span class="n">mev_to_joule</span> <span class="o">=</span> <span class="mf">1.602176634e-13</span>
-<span class="n">depth_cm</span> <span class="o">=</span> <span class="mf">1.0</span>                         <span class="c1"># out-of-plane depth of the receiver&#39;s 2D case</span>
+<span class="n">depth_cm</span> <span class="o">=</span> <span class="mf">1.0</span>                         <span class="c1"># out-of-plane depth of the receiver's 2D case</span>
 
 <span class="c1"># 1. Transport problem: a 2 cm x 1 cm slab with a source in its first 0.2 cm.</span>
 <span class="n">x_nodes</span> <span class="o">=</span> <span class="p">[</span><span class="mf">2.0</span> <span class="o">*</span> <span class="n">i</span> <span class="o">/</span> <span class="mi">20</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">21</span><span class="p">)]</span>
@@ -568,39 +568,39 @@ CSDA data and energies in MeV; <code class="docutils literal notranslate"><span 
     <span class="n">mesh</span><span class="o">=</span><span class="n">grid</span><span class="p">,</span>
     <span class="n">num_groups</span><span class="o">=</span><span class="n">num_groups</span><span class="p">,</span>
     <span class="n">groupsets</span><span class="o">=</span><span class="p">[{</span>
-        <span class="s2">&quot;groups_from_to&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
-        <span class="s2">&quot;angular_quadrature&quot;</span><span class="p">:</span> <span class="n">GLCProductQuadrature2DXY</span><span class="p">(</span><span class="n">n_polar</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">n_azimuthal</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
+        <span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
+        <span class="s2">"angular_quadrature"</span><span class="p">:</span> <span class="n">GLCProductQuadrature2DXY</span><span class="p">(</span><span class="n">n_polar</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">n_azimuthal</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
                                                        <span class="n">scattering_order</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span>
-        <span class="s2">&quot;inner_linear_method&quot;</span><span class="p">:</span> <span class="s2">&quot;petsc_gmres&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;l_abs_tol&quot;</span><span class="p">:</span> <span class="mf">1.0e-10</span><span class="p">,</span>
-        <span class="s2">&quot;l_max_its&quot;</span><span class="p">:</span> <span class="mi">500</span><span class="p">,</span>
+        <span class="s2">"inner_linear_method"</span><span class="p">:</span> <span class="s2">"petsc_gmres"</span><span class="p">,</span>
+        <span class="s2">"l_abs_tol"</span><span class="p">:</span> <span class="mf">1.0e-10</span><span class="p">,</span>
+        <span class="s2">"l_max_its"</span><span class="p">:</span> <span class="mi">500</span><span class="p">,</span>
     <span class="p">}],</span>
-    <span class="n">xs_map</span><span class="o">=</span><span class="p">[{</span><span class="s2">&quot;block_ids&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s2">&quot;xs&quot;</span><span class="p">:</span> <span class="n">xs</span><span class="p">}],</span>
+    <span class="n">xs_map</span><span class="o">=</span><span class="p">[{</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">xs</span><span class="p">}],</span>
     <span class="n">volumetric_sources</span><span class="o">=</span><span class="p">[</span><span class="n">source</span><span class="p">],</span>
-    <span class="n">options</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;csda_enabled&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
+    <span class="n">options</span><span class="o">=</span><span class="p">{</span><span class="s2">"csda_enabled"</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
 <span class="p">)</span>
 <span class="n">solver</span> <span class="o">=</span> <span class="n">SteadyStateSourceSolver</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">)</span>
 <span class="n">solver</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>
 <span class="n">solver</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 
 <span class="c1"># 2. Energy-deposition field, in MeV/cm^3 per unit time for the input source.</span>
-<span class="n">deposition</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">CreateFieldFunction</span><span class="p">(</span><span class="s2">&quot;deposition&quot;</span><span class="p">,</span> <span class="s2">&quot;csda_energy_deposition&quot;</span><span class="p">)</span>
+<span class="n">deposition</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">CreateFieldFunction</span><span class="p">(</span><span class="s2">"deposition"</span><span class="p">,</span> <span class="s2">"csda_energy_deposition"</span><span class="p">)</span>
 
 <span class="c1"># 3. Normalization. Balance rates of a 2D problem are per cm of depth, so the input source of</span>
 <span class="c1">#    the whole slab is the balance rate times the depth.</span>
 <span class="n">balance</span> <span class="o">=</span> <span class="n">solver</span><span class="o">.</span><span class="n">ComputeBalanceTable</span><span class="p">()</span>
-<span class="n">input_source_rate</span> <span class="o">=</span> <span class="p">(</span><span class="n">balance</span><span class="p">[</span><span class="s2">&quot;production_rate&quot;</span><span class="p">]</span> <span class="o">+</span> <span class="n">balance</span><span class="p">[</span><span class="s2">&quot;inflow_rate&quot;</span><span class="p">])</span> <span class="o">*</span> <span class="n">depth_cm</span>
+<span class="n">input_source_rate</span> <span class="o">=</span> <span class="p">(</span><span class="n">balance</span><span class="p">[</span><span class="s2">"production_rate"</span><span class="p">]</span> <span class="o">+</span> <span class="n">balance</span><span class="p">[</span><span class="s2">"inflow_rate"</span><span class="p">])</span> <span class="o">*</span> <span class="n">depth_cm</span>
 <span class="n">physical_source_rate</span> <span class="o">=</span> <span class="n">beam_current_a</span> <span class="o">/</span> <span class="n">elementary_charge_c</span>
 <span class="n">source_rate</span> <span class="o">=</span> <span class="n">physical_source_rate</span> <span class="o">/</span> <span class="n">input_source_rate</span>
 
 <span class="c1"># Expected watts from the CSDA energy balance, for checking the transferred total.</span>
-<span class="n">deposited_mev</span> <span class="o">=</span> <span class="p">(</span><span class="n">balance</span><span class="p">[</span><span class="s2">&quot;csda_energy_production_rate&quot;</span><span class="p">]</span> <span class="o">+</span> <span class="n">balance</span><span class="p">[</span><span class="s2">&quot;csda_energy_inflow_rate&quot;</span><span class="p">]</span>
-                 <span class="o">-</span> <span class="n">balance</span><span class="p">[</span><span class="s2">&quot;csda_energy_outflow_rate&quot;</span><span class="p">])</span> <span class="o">*</span> <span class="n">depth_cm</span>
+<span class="n">deposited_mev</span> <span class="o">=</span> <span class="p">(</span><span class="n">balance</span><span class="p">[</span><span class="s2">"csda_energy_production_rate"</span><span class="p">]</span> <span class="o">+</span> <span class="n">balance</span><span class="p">[</span><span class="s2">"csda_energy_inflow_rate"</span><span class="p">]</span>
+                 <span class="o">-</span> <span class="n">balance</span><span class="p">[</span><span class="s2">"csda_energy_outflow_rate"</span><span class="p">])</span> <span class="o">*</span> <span class="n">depth_cm</span>
 <span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Expected deposited power = </span><span class="si">{</span><span class="n">deposited_mev</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">source_rate</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">mev_to_joule</span><span class="si">}</span><span class="s2"> W&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Expected deposited power = </span><span class="si">{</span><span class="n">deposited_mev</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">source_rate</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">mev_to_joule</span><span class="si">}</span><span class="s2"> W"</span><span class="p">)</span>
 
 <span class="c1"># 4. Send the power. This blocks until the coupling ends.</span>
-<span class="n">adapter</span> <span class="o">=</span> <span class="n">PreciceAdapter</span><span class="p">(</span><span class="n">configuration_file</span><span class="o">=</span><span class="s2">&quot;precice-config.xml&quot;</span><span class="p">,</span> <span class="n">length_scale</span><span class="o">=</span><span class="mf">0.01</span><span class="p">)</span>
+<span class="n">adapter</span> <span class="o">=</span> <span class="n">PreciceAdapter</span><span class="p">(</span><span class="n">configuration_file</span><span class="o">=</span><span class="s2">"precice-config.xml"</span><span class="p">,</span> <span class="n">length_scale</span><span class="o">=</span><span class="mf">0.01</span><span class="p">)</span>
 <span class="n">adapter</span><span class="o">.</span><span class="n">WriteSteadyCellPower</span><span class="p">(</span>
     <span class="n">deposition</span><span class="p">,</span>
     <span class="n">source_rate</span><span class="o">=</span><span class="n">source_rate</span><span class="p">,</span>
@@ -638,7 +638,7 @@ as the target and omit <code class="docutils literal notranslate"><span class="p
 
 <span class="n">rank</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">COMM_WORLD</span><span class="o">.</span><span class="n">rank</span>
 
-<span class="k">if</span> <span class="s2">&quot;opensn_console&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">globals</span><span class="p">():</span>
+<span class="k">if</span> <span class="s2">"opensn_console"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">globals</span><span class="p">():</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">OrthogonalMeshGenerator</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.logvol</span><span class="w"> </span><span class="kn">import</span> <span class="n">RCCLogicalVolume</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.xs</span><span class="w"> </span><span class="kn">import</span> <span class="n">MultiGroupXS</span>
@@ -646,13 +646,13 @@ as the target and omit <code class="docutils literal notranslate"><span class="p
     <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.solver</span><span class="w"> </span><span class="kn">import</span> <span class="n">DiscreteOrdinatesProblem</span><span class="p">,</span> <span class="n">PowerIterationKEigenSolver</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.coupling</span><span class="w"> </span><span class="kn">import</span> <span class="n">PreciceAdapter</span>
 
-<span class="n">fuel_xs_file</span> <span class="o">=</span> <span class="s2">&quot;XS_UO2.xs&quot;</span>             <span class="c1"># fissile material, OpenSn format</span>
-<span class="n">water_xs_file</span> <span class="o">=</span> <span class="s2">&quot;XS_water.xs&quot;</span>          <span class="c1"># moderator, OpenSn format</span>
+<span class="n">fuel_xs_file</span> <span class="o">=</span> <span class="s2">"XS_UO2.xs"</span>             <span class="c1"># fissile material, OpenSn format</span>
+<span class="n">water_xs_file</span> <span class="o">=</span> <span class="s2">"XS_water.xs"</span>          <span class="c1"># moderator, OpenSn format</span>
 <span class="n">num_groups</span> <span class="o">=</span> <span class="mi">7</span>
 <span class="n">pitch_cm</span> <span class="o">=</span> <span class="mf">1.26</span>
 <span class="n">fuel_radius_cm</span> <span class="o">=</span> <span class="mf">0.54</span>
 <span class="n">linear_power_w_per_cm</span> <span class="o">=</span> <span class="mf">200.0</span>          <span class="c1"># pin power per cm of height</span>
-<span class="n">depth_cm</span> <span class="o">=</span> <span class="mf">1.0</span>                         <span class="c1"># out-of-plane depth of the receiver&#39;s 2D case</span>
+<span class="n">depth_cm</span> <span class="o">=</span> <span class="mf">1.0</span>                         <span class="c1"># out-of-plane depth of the receiver's 2D case</span>
 <span class="n">fuel_block</span><span class="p">,</span> <span class="n">water_block</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span>
 
 <span class="c1"># 1. k-eigenvalue problem for a reflected pin cell.</span>
@@ -672,16 +672,16 @@ as the target and omit <code class="docutils literal notranslate"><span class="p
     <span class="n">mesh</span><span class="o">=</span><span class="n">grid</span><span class="p">,</span>
     <span class="n">num_groups</span><span class="o">=</span><span class="n">num_groups</span><span class="p">,</span>
     <span class="n">groupsets</span><span class="o">=</span><span class="p">[{</span>
-        <span class="s2">&quot;groups_from_to&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
-        <span class="s2">&quot;angular_quadrature&quot;</span><span class="p">:</span> <span class="n">GLCProductQuadrature2DXY</span><span class="p">(</span><span class="n">n_polar</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">n_azimuthal</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span>
+        <span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
+        <span class="s2">"angular_quadrature"</span><span class="p">:</span> <span class="n">GLCProductQuadrature2DXY</span><span class="p">(</span><span class="n">n_polar</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">n_azimuthal</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span>
                                                        <span class="n">scattering_order</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span>
-        <span class="s2">&quot;inner_linear_method&quot;</span><span class="p">:</span> <span class="s2">&quot;petsc_gmres&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;l_abs_tol&quot;</span><span class="p">:</span> <span class="mf">1.0e-10</span><span class="p">,</span>
-        <span class="s2">&quot;l_max_its&quot;</span><span class="p">:</span> <span class="mi">500</span><span class="p">,</span>
+        <span class="s2">"inner_linear_method"</span><span class="p">:</span> <span class="s2">"petsc_gmres"</span><span class="p">,</span>
+        <span class="s2">"l_abs_tol"</span><span class="p">:</span> <span class="mf">1.0e-10</span><span class="p">,</span>
+        <span class="s2">"l_max_its"</span><span class="p">:</span> <span class="mi">500</span><span class="p">,</span>
     <span class="p">}],</span>
-    <span class="n">xs_map</span><span class="o">=</span><span class="p">[{</span><span class="s2">&quot;block_ids&quot;</span><span class="p">:</span> <span class="p">[</span><span class="n">fuel_block</span><span class="p">],</span> <span class="s2">&quot;xs&quot;</span><span class="p">:</span> <span class="n">fuel</span><span class="p">},</span> <span class="p">{</span><span class="s2">&quot;block_ids&quot;</span><span class="p">:</span> <span class="p">[</span><span class="n">water_block</span><span class="p">],</span> <span class="s2">&quot;xs&quot;</span><span class="p">:</span> <span class="n">water</span><span class="p">}],</span>
-    <span class="n">boundary_conditions</span><span class="o">=</span><span class="p">[{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;reflecting&quot;</span><span class="p">}</span>
-                         <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">&quot;xmin&quot;</span><span class="p">,</span> <span class="s2">&quot;xmax&quot;</span><span class="p">,</span> <span class="s2">&quot;ymin&quot;</span><span class="p">,</span> <span class="s2">&quot;ymax&quot;</span><span class="p">]],</span>
+    <span class="n">xs_map</span><span class="o">=</span><span class="p">[{</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="n">fuel_block</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">fuel</span><span class="p">},</span> <span class="p">{</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="n">water_block</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">water</span><span class="p">}],</span>
+    <span class="n">boundary_conditions</span><span class="o">=</span><span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"reflecting"</span><span class="p">}</span>
+                         <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"xmin"</span><span class="p">,</span> <span class="s2">"xmax"</span><span class="p">,</span> <span class="s2">"ymin"</span><span class="p">,</span> <span class="s2">"ymax"</span><span class="p">]],</span>
 <span class="p">)</span>
 <span class="n">solver</span> <span class="o">=</span> <span class="n">PowerIterationKEigenSolver</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">,</span> <span class="n">k_tol</span><span class="o">=</span><span class="mf">1.0e-8</span><span class="p">)</span>
 <span class="n">solver</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>
@@ -689,10 +689,10 @@ as the target and omit <code class="docutils literal notranslate"><span class="p
 
 <span class="c1"># 2. Fission power, normalized so that its integral over the 2D mesh, which is per cm of</span>
 <span class="c1">#    depth, is the linear power. The field is in W/cm^3.</span>
-<span class="n">power</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">CreateFieldFunction</span><span class="p">(</span><span class="s2">&quot;power&quot;</span><span class="p">,</span> <span class="s2">&quot;power&quot;</span><span class="p">,</span> <span class="n">linear_power_w_per_cm</span><span class="p">)</span>
+<span class="n">power</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">CreateFieldFunction</span><span class="p">(</span><span class="s2">"power"</span><span class="p">,</span> <span class="s2">"power"</span><span class="p">,</span> <span class="n">linear_power_w_per_cm</span><span class="p">)</span>
 
 <span class="c1"># 3. Send the fuel heating: linear_power_w_per_cm * depth_cm watts in total.</span>
-<span class="n">adapter</span> <span class="o">=</span> <span class="n">PreciceAdapter</span><span class="p">(</span><span class="n">configuration_file</span><span class="o">=</span><span class="s2">&quot;precice-config.xml&quot;</span><span class="p">,</span> <span class="n">length_scale</span><span class="o">=</span><span class="mf">0.01</span><span class="p">)</span>
+<span class="n">adapter</span> <span class="o">=</span> <span class="n">PreciceAdapter</span><span class="p">(</span><span class="n">configuration_file</span><span class="o">=</span><span class="s2">"precice-config.xml"</span><span class="p">,</span> <span class="n">length_scale</span><span class="o">=</span><span class="mf">0.01</span><span class="p">)</span>
 <span class="n">adapter</span><span class="o">.</span><span class="n">WriteSteadyCellPower</span><span class="p">(</span>
     <span class="n">power</span><span class="p">,</span>
     <span class="n">source_rate</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>

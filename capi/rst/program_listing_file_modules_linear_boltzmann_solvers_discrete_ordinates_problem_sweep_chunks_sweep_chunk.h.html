@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Program Listing for File sweep_chunk.h &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
 
@@ -17,9 +17,9 @@
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -90,12 +90,12 @@
 
 <span class="cp">#pragma once</span>
 
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;framework/math/spatial_discretization/finite_element/unit_cell_matrices.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/angle_aggregation.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;modules/linear_boltzmann_solvers/lbs_problem/outflow/cell_outflow_view.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;modules/linear_boltzmann_solvers/lbs_problem/lbs_view.h&quot;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/angle_aggregation.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/outflow/cell_outflow_view.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/lbs_view.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;algorithm&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;functional&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
@@ -139,12 +139,12 @@
 <span class="w">      </span><span class="n">groupset_group_stride_</span><span class="p">(</span><span class="n">groupset_</span><span class="p">.</span><span class="n">GetNumGroups</span><span class="p">()),</span>
 <span class="w">      </span><span class="n">destination_phi_</span><span class="p">(</span><span class="n">destination_phi</span><span class="p">),</span>
 <span class="w">      </span><span class="n">destination_psi_</span><span class="p">(</span><span class="n">destination_psi</span><span class="p">),</span>
-<span class="w">      </span><span class="n">cell_</span><span class="p">(</span><span class="k">nullptr</span><span class="p">)</span>
+<span class="w">      </span><span class="n">cell_</span><span class="p">(</span><span class="nb">nullptr</span><span class="p">)</span>
 <span class="w">  </span><span class="p">{</span>
 <span class="w">  </span><span class="p">}</span>
 
 <span class="w">  </span><span class="c1">/// Sweep chunks should override this.</span>
-<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">Sweep</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">);</span>
+<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">Sweep</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">);</span>
 
 <span class="w">  </span><span class="c1">/// Sets the currently active angleset.</span>
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetAngleSet</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">);</span>
@@ -176,7 +176,7 @@
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsTimeDependent</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Overwrite this groupset&#39;s scalar flux moments and outflows with sums over the stored angular</span>
+<span class="cm">   * Overwrite this groupset's scalar flux moments and outflows with sums over the stored angular</span>
 <span class="cm">   * flux in a fixed order: angle sets in aggregation order, then their directions.</span>
 <span class="cm">   *</span>
 <span class="cm">   * \param angle_agg Angle aggregation of the groupset; its order fixes the summation order.</span>
@@ -187,19 +187,19 @@
 <span class="cm">   * Prepares the chunk for a sweep.</span>
 <span class="cm">   * The sweep scheduler calls this before the first angle set of a sweep, after the destination</span>
 <span class="cm">   * flux moments of the groupset are zeroed. A chunk with compact groupset moments copies the</span>
-<span class="cm">   * groupset&#39;s source moments here.</span>
+<span class="cm">   * groupset's source moments here.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">BeginSweep</span><span class="p">();</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Finishes a sweep of the chunk.</span>
 <span class="cm">   * The sweep scheduler calls this after the last angle set of a sweep. A chunk with compact</span>
-<span class="cm">   * groupset moments copies the groupset&#39;s flux moments to the destination here.</span>
+<span class="cm">   * groupset moments copies the groupset's flux moments to the destination here.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">EndSweep</span><span class="p">();</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Where a sweep reads the groupset&#39;s source moments and adds its flux moments.</span>
+<span class="cm">   * Where a sweep reads the groupset's source moments and adds its flux moments.</span>
 <span class="cm">   * Moment m of group g of the groupset at node n is entry n * node_stride + m * moment_stride +</span>
 <span class="cm">   * group_offset + g of both arrays. Initialize it with braces, which zero any members left out.</span>
 <span class="cm">   */</span>
@@ -211,7 +211,7 @@
 <span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">moment_stride</span><span class="p">;</span>
 <span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">group_offset</span><span class="p">;</span>
 
-<span class="w">    </span><span class="c1">/// Index of moment m of the groupset&#39;s first group at node n.</span>
+<span class="w">    </span><span class="c1">/// Index of moment m of the groupset's first group at node n.</span>
 <span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">Index</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">m</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
 <span class="w">    </span><span class="p">{</span>
 <span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">node_stride</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">moment_stride</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">group_offset</span><span class="p">;</span>
@@ -230,9 +230,9 @@
 
 <span class="k">protected</span><span class="o">:</span>
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Makes the sweeps of this chunk use contiguous copies of the groupset&#39;s moments.</span>
-<span class="cm">   * When the groupset does not hold every group, a sweep reads the groupset&#39;s source moments from,</span>
-<span class="cm">   * and adds its flux moments to, contiguous copies of the groupset&#39;s part of the moments. The</span>
+<span class="cm">   * Makes the sweeps of this chunk use contiguous copies of the groupset's moments.</span>
+<span class="cm">   * When the groupset does not hold every group, a sweep reads the groupset's source moments from,</span>
+<span class="cm">   * and adds its flux moments to, contiguous copies of the groupset's part of the moments. The</span>
 <span class="cm">   * moments of a node then lie together, so a kernel reads them in fewer memory accesses. The</span>
 <span class="cm">   * copies exist only during a sweep. A chunk enables this only if every kernel it runs reads the</span>
 <span class="cm">   * moments through GetGroupsetMoments().</span>

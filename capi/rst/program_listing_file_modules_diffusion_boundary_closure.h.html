@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Program Listing for File boundary_closure.h &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
 
@@ -17,9 +17,9 @@
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -90,9 +90,9 @@
 
 <span class="cp">#pragma once</span>
 
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;framework/data_types/dense_matrix.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;framework/data_types/vector3.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;framework/math/geometry.h&quot;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/data_types/dense_matrix.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/data_types/vector3.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/math/geometry.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
@@ -102,13 +102,13 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">CellMapping</span><span class="p">;</span>
 
 <span class="cm">/**</span>
-<span class="cm"> * Helpers of the blended vacuum-boundary closure (&quot;closure R&quot;) of the MIP diffusion operator used</span>
+<span class="cm"> * Helpers of the blended vacuum-boundary closure ("closure R") of the MIP diffusion operator used</span>
 <span class="cm"> * by DSA. On a face f with a prescribed incoming flux the closure adds</span>
 <span class="cm"> * \f[</span>
 <span class="cm"> *   b_\theta(\delta, v) = \beta_f (1 + \theta_f) \int_f \delta v</span>
 <span class="cm"> *     - \frac{1 - \theta_f}{2} \int_f D (\partial_n \delta\, v + \partial_n v\, \delta),</span>
 <span class="cm"> * \f]</span>
-<span class="cm"> * which for \f$\theta_f = 1\f$ is the Marshak condition with the quadrature&#39;s half-range moment</span>
+<span class="cm"> * which for \f$\theta_f = 1\f$ is the Marshak condition with the quadrature's half-range moment</span>
 <span class="cm"> * (coefficient \f$2\beta_f\f$, no gradient terms; equal to the Marshak coefficient 1/2 only when</span>
 <span class="cm"> * \f$\beta_f = 1/4\f$) and for \f$\theta_f = 0\f$ the half-range transport moment (coefficient</span>
 <span class="cm"> * \f$\beta_f\f$, half-strength gradient terms). The blend is</span>
@@ -141,7 +141,7 @@
 <span class="kt">double</span><span class="w"> </span><span class="nf">FaceOrthogonalLength</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Cell</span><span class="o">&amp;</span><span class="w"> </span><span class="n">cell</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">f</span><span class="p">);</span>
 
 <span class="cm">/**</span>
-<span class="cm"> * Side length of face `f` of `cell` for the PWLD basis: twice the smallest height of the face&#39;s</span>
+<span class="cm"> * Side length of face `f` of `cell` for the PWLD basis: twice the smallest height of the face's</span>
 <span class="cm"> * side simplices over their face part, \f$2 \min_k d |S_k| / |T_k|\f$. In 3D \f$S_k\f$ is the</span>
 <span class="cm"> * tetrahedron (edge k of the face, face centroid, cell centroid) and \f$T_k\f$ its triangle on</span>
 <span class="cm"> * the face; in 2D \f$S\f$ is the triangle (face edge, cell centroid) and \f$T\f$ the edge.</span>
@@ -165,7 +165,7 @@
 <span class="cm">/**</span>
 <span class="cm"> * Trace constant \f$C_{grad} = h_f \max_v \|\partial_n v\|_f^2 / \|\nabla v\|_K^2\f$ of the basis</span>
 <span class="cm"> * of `cell_mapping` on face `f` of `cell`, from the cell stiffness matrix `stiffness`</span>
-<span class="cm"> * (\f$\int_K \nabla b_i \cdot \nabla b_j\f$) and the face&#39;s normal-derivative mass matrix, with</span>
+<span class="cm"> * (\f$\int_K \nabla b_i \cdot \nabla b_j\f$) and the face's normal-derivative mass matrix, with</span>
 <span class="cm"> * \f$h_f\f$ = FaceOrthogonalLength. Exactly 3 for linear functions on a tetrahedron. Both norms</span>
 <span class="cm"> * carry the spatial weight of `coord_sys` (r in RZ); `stiffness` must be computed with the same</span>
 <span class="cm"> * weight (ComputeUnitCellIntegrals with `coord_sys`).</span>

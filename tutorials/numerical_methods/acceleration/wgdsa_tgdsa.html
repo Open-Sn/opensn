@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>5.3.2. WGDSA and TGDSA in a Multigroup Source-Detector Problem &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../../../_static/nbsphinx-code-cells.css?v=2aa19091" />
       <link rel="stylesheet" type="text/css" href="../../../_static/pyopensn.css?v=59501074" />
@@ -18,14 +18,14 @@
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../../../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../../../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
       <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
-      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     <script src="../../../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../../../genindex.html" />
     <link rel="search" title="Search" href="../../../search.html" />
@@ -142,7 +142,7 @@ through 11 more than 99% of its total cross section is absorption.</p>
 
 <span class="n">comm</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">COMM_WORLD</span>
 <span class="n">rank</span> <span class="o">=</span> <span class="n">comm</span><span class="o">.</span><span class="n">rank</span>
-<span class="n">tutorial_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parent</span> <span class="k">if</span> <span class="s2">&quot;__file__&quot;</span> <span class="ow">in</span> <span class="nb">globals</span><span class="p">()</span> <span class="k">else</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span>
+<span class="n">tutorial_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parent</span> <span class="k">if</span> <span class="s2">"__file__"</span> <span class="ow">in</span> <span class="nb">globals</span><span class="p">()</span> <span class="k">else</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span>
 <span class="n">num_groups</span> <span class="o">=</span> <span class="mi">12</span>
 <span class="n">source_spectrum</span> <span class="o">=</span> <span class="p">[</span>
     <span class="mf">8.70673882298e-1</span><span class="p">,</span> <span class="mf">1.27603333571e-1</span><span class="p">,</span> <span class="mf">1.69874391340e-3</span><span class="p">,</span>
@@ -209,35 +209,35 @@ correct within-group scattering, which is exactly the part WGDSA accelerates, so
 <div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">solve</span><span class="p">(</span><span class="n">use_wgdsa</span><span class="p">,</span> <span class="n">use_tgdsa</span><span class="p">):</span>
     <span class="n">comm</span><span class="o">.</span><span class="n">Barrier</span><span class="p">()</span>
     <span class="n">start</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">Wtime</span><span class="p">()</span>
-    <span class="n">moderator_xs</span> <span class="o">=</span> <span class="n">load_xs</span><span class="p">(</span><span class="s2">&quot;wgdsa_multigroup_moderator.cxs&quot;</span><span class="p">)</span>
-    <span class="n">source_xs</span> <span class="o">=</span> <span class="n">load_xs</span><span class="p">(</span><span class="s2">&quot;wgdsa_multigroup_source.cxs&quot;</span><span class="p">)</span>
-    <span class="n">detector_xs</span> <span class="o">=</span> <span class="n">load_xs</span><span class="p">(</span><span class="s2">&quot;wgdsa_multigroup_detector.cxs&quot;</span><span class="p">)</span>
+    <span class="n">moderator_xs</span> <span class="o">=</span> <span class="n">load_xs</span><span class="p">(</span><span class="s2">"wgdsa_multigroup_moderator.cxs"</span><span class="p">)</span>
+    <span class="n">source_xs</span> <span class="o">=</span> <span class="n">load_xs</span><span class="p">(</span><span class="s2">"wgdsa_multigroup_source.cxs"</span><span class="p">)</span>
+    <span class="n">detector_xs</span> <span class="o">=</span> <span class="n">load_xs</span><span class="p">(</span><span class="s2">"wgdsa_multigroup_detector.cxs"</span><span class="p">)</span>
 
     <span class="n">groupset</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="s2">&quot;groups_from_to&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
-        <span class="s2">&quot;angular_quadrature&quot;</span><span class="p">:</span> <span class="n">GLCProductQuadrature2DXY</span><span class="p">(</span>
+        <span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
+        <span class="s2">"angular_quadrature"</span><span class="p">:</span> <span class="n">GLCProductQuadrature2DXY</span><span class="p">(</span>
             <span class="n">n_polar</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">n_azimuthal</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span> <span class="n">scattering_order</span><span class="o">=</span><span class="mi">0</span>
         <span class="p">),</span>
-        <span class="s2">&quot;inner_linear_method&quot;</span><span class="p">:</span> <span class="s2">&quot;classic_richardson&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;l_abs_tol&quot;</span><span class="p">:</span> <span class="mf">1.0e-8</span><span class="p">,</span>
-        <span class="s2">&quot;l_max_its&quot;</span><span class="p">:</span> <span class="mi">5000</span><span class="p">,</span>
+        <span class="s2">"inner_linear_method"</span><span class="p">:</span> <span class="s2">"classic_richardson"</span><span class="p">,</span>
+        <span class="s2">"l_abs_tol"</span><span class="p">:</span> <span class="mf">1.0e-8</span><span class="p">,</span>
+        <span class="s2">"l_max_its"</span><span class="p">:</span> <span class="mi">5000</span><span class="p">,</span>
     <span class="p">}</span>
     <span class="k">if</span> <span class="n">use_wgdsa</span><span class="p">:</span>
         <span class="n">groupset</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
             <span class="p">{</span>
-                <span class="s2">&quot;apply_wgdsa&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-                <span class="s2">&quot;wgdsa_l_abs_tol&quot;</span><span class="p">:</span> <span class="mf">1.0e-8</span><span class="p">,</span>
-                <span class="s2">&quot;wgdsa_l_max_its&quot;</span><span class="p">:</span> <span class="mi">200</span><span class="p">,</span>
-                <span class="s2">&quot;wgdsa_solver_policy&quot;</span><span class="p">:</span> <span class="s2">&quot;auto&quot;</span><span class="p">,</span>
+                <span class="s2">"apply_wgdsa"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+                <span class="s2">"wgdsa_l_abs_tol"</span><span class="p">:</span> <span class="mf">1.0e-8</span><span class="p">,</span>
+                <span class="s2">"wgdsa_l_max_its"</span><span class="p">:</span> <span class="mi">200</span><span class="p">,</span>
+                <span class="s2">"wgdsa_solver_policy"</span><span class="p">:</span> <span class="s2">"auto"</span><span class="p">,</span>
             <span class="p">}</span>
         <span class="p">)</span>
     <span class="k">if</span> <span class="n">use_tgdsa</span><span class="p">:</span>
         <span class="n">groupset</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
             <span class="p">{</span>
-                <span class="s2">&quot;apply_tgdsa&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-                <span class="s2">&quot;tgdsa_l_abs_tol&quot;</span><span class="p">:</span> <span class="mf">1.0e-8</span><span class="p">,</span>
-                <span class="s2">&quot;tgdsa_l_max_its&quot;</span><span class="p">:</span> <span class="mi">200</span><span class="p">,</span>
-                <span class="s2">&quot;tgdsa_solver_policy&quot;</span><span class="p">:</span> <span class="s2">&quot;auto&quot;</span><span class="p">,</span>
+                <span class="s2">"apply_tgdsa"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+                <span class="s2">"tgdsa_l_abs_tol"</span><span class="p">:</span> <span class="mf">1.0e-8</span><span class="p">,</span>
+                <span class="s2">"tgdsa_l_max_its"</span><span class="p">:</span> <span class="mi">200</span><span class="p">,</span>
+                <span class="s2">"tgdsa_solver_policy"</span><span class="p">:</span> <span class="s2">"auto"</span><span class="p">,</span>
             <span class="p">}</span>
         <span class="p">)</span>
 
@@ -246,20 +246,20 @@ correct within-group scattering, which is exactly the part WGDSA accelerates, so
         <span class="n">num_groups</span><span class="o">=</span><span class="n">num_groups</span><span class="p">,</span>
         <span class="n">groupsets</span><span class="o">=</span><span class="p">[</span><span class="n">groupset</span><span class="p">],</span>
         <span class="n">xs_map</span><span class="o">=</span><span class="p">[</span>
-            <span class="p">{</span><span class="s2">&quot;block_ids&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">&quot;xs&quot;</span><span class="p">:</span> <span class="n">moderator_xs</span><span class="p">},</span>
-            <span class="p">{</span><span class="s2">&quot;block_ids&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s2">&quot;xs&quot;</span><span class="p">:</span> <span class="n">detector_xs</span><span class="p">},</span>
-            <span class="p">{</span><span class="s2">&quot;block_ids&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mi">2</span><span class="p">],</span> <span class="s2">&quot;xs&quot;</span><span class="p">:</span> <span class="n">source_xs</span><span class="p">},</span>
+            <span class="p">{</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">moderator_xs</span><span class="p">},</span>
+            <span class="p">{</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">detector_xs</span><span class="p">},</span>
+            <span class="p">{</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="mi">2</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">source_xs</span><span class="p">},</span>
         <span class="p">],</span>
         <span class="n">volumetric_sources</span><span class="o">=</span><span class="p">[</span>
             <span class="n">VolumetricSource</span><span class="p">(</span><span class="n">block_ids</span><span class="o">=</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span> <span class="n">group_strength</span><span class="o">=</span><span class="n">source_spectrum</span><span class="p">)</span>
         <span class="p">],</span>
         <span class="n">boundary_conditions</span><span class="o">=</span><span class="p">[</span>
-            <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;xmin&quot;</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;vacuum&quot;</span><span class="p">},</span>
-            <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;xmax&quot;</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;vacuum&quot;</span><span class="p">},</span>
-            <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;ymin&quot;</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;vacuum&quot;</span><span class="p">},</span>
-            <span class="p">{</span><span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;ymax&quot;</span><span class="p">,</span> <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;vacuum&quot;</span><span class="p">},</span>
+            <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"xmin"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"vacuum"</span><span class="p">},</span>
+            <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"xmax"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"vacuum"</span><span class="p">},</span>
+            <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"ymin"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"vacuum"</span><span class="p">},</span>
+            <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"ymax"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"vacuum"</span><span class="p">},</span>
         <span class="p">],</span>
-        <span class="n">options</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;verbose_inner_iterations&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">},</span>
+        <span class="n">options</span><span class="o">=</span><span class="p">{</span><span class="s2">"verbose_inner_iterations"</span><span class="p">:</span> <span class="kc">False</span><span class="p">},</span>
     <span class="p">)</span>
 
     <span class="n">solver</span> <span class="o">=</span> <span class="n">SteadyStateSourceSolver</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">)</span>
@@ -277,7 +277,7 @@ correct within-group scattering, which is exactly the part WGDSA accelerates, so
         <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="p">(</span><span class="n">model_done</span> <span class="o">-</span> <span class="n">start</span><span class="p">,</span> <span class="n">init_done</span> <span class="o">-</span> <span class="n">model_done</span><span class="p">,</span> <span class="n">end</span> <span class="o">-</span> <span class="n">init_done</span><span class="p">)</span>
     <span class="p">]</span>
 
-    <span class="n">average</span> <span class="o">=</span> <span class="n">VolumePostprocessor</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">,</span> <span class="n">value_type</span><span class="o">=</span><span class="s2">&quot;avg&quot;</span><span class="p">)</span>
+    <span class="n">average</span> <span class="o">=</span> <span class="n">VolumePostprocessor</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">,</span> <span class="n">value_type</span><span class="o">=</span><span class="s2">"avg"</span><span class="p">)</span>
     <span class="n">average</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
     <span class="n">group_flux</span> <span class="o">=</span> <span class="n">average</span><span class="o">.</span><span class="n">GetValue</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span>
     <span class="k">return</span> <span class="n">problem</span><span class="p">,</span> <span class="nb">sum</span><span class="p">(</span><span class="n">group_flux</span><span class="p">),</span> <span class="n">group_flux</span><span class="p">[</span><span class="mi">11</span><span class="p">],</span> <span class="n">solver</span><span class="o">.</span><span class="n">GetNumSweeps</span><span class="p">(),</span> <span class="n">times</span>
@@ -293,42 +293,42 @@ correct within-group scattering, which is exactly the part WGDSA accelerates, so
 </pre></div>
 </div>
 <div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">cases</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">&quot;Unaccelerated&quot;</span><span class="p">:</span> <span class="n">solve</span><span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="kc">False</span><span class="p">),</span>
-    <span class="s2">&quot;WGDSA alone&quot;</span><span class="p">:</span> <span class="n">solve</span><span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="kc">False</span><span class="p">),</span>
-    <span class="s2">&quot;TGDSA alone&quot;</span><span class="p">:</span> <span class="n">solve</span><span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="kc">True</span><span class="p">),</span>
-    <span class="s2">&quot;WGDSA+TGDSA&quot;</span><span class="p">:</span> <span class="n">solve</span><span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="kc">True</span><span class="p">),</span>
+    <span class="s2">"Unaccelerated"</span><span class="p">:</span> <span class="n">solve</span><span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="kc">False</span><span class="p">),</span>
+    <span class="s2">"WGDSA alone"</span><span class="p">:</span> <span class="n">solve</span><span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="kc">False</span><span class="p">),</span>
+    <span class="s2">"TGDSA alone"</span><span class="p">:</span> <span class="n">solve</span><span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="kc">True</span><span class="p">),</span>
+    <span class="s2">"WGDSA+TGDSA"</span><span class="p">:</span> <span class="n">solve</span><span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="kc">True</span><span class="p">),</span>
 <span class="p">}</span>
-<span class="n">combined_problem</span> <span class="o">=</span> <span class="n">cases</span><span class="p">[</span><span class="s2">&quot;WGDSA+TGDSA&quot;</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+<span class="n">combined_problem</span> <span class="o">=</span> <span class="n">cases</span><span class="p">[</span><span class="s2">"WGDSA+TGDSA"</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
 
 <span class="n">_</span><span class="p">,</span> <span class="n">unaccelerated_flux</span><span class="p">,</span> <span class="n">unaccelerated_g11</span><span class="p">,</span> <span class="n">unaccelerated_sweeps</span><span class="p">,</span> <span class="n">unaccelerated_times</span> <span class="o">=</span> <span class="n">cases</span><span class="p">[</span>
-    <span class="s2">&quot;Unaccelerated&quot;</span>
+    <span class="s2">"Unaccelerated"</span>
 <span class="p">]</span>
 <span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
     <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="p">(</span><span class="n">_</span><span class="p">,</span> <span class="n">flux</span><span class="p">,</span> <span class="n">g11</span><span class="p">,</span> <span class="n">sweeps</span><span class="p">,</span> <span class="n">times</span><span class="p">)</span> <span class="ow">in</span> <span class="n">cases</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> total average flux=</span><span class="si">{</span><span class="n">flux</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> group 11 average flux=</span><span class="si">{</span><span class="n">g11</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> sweeps=</span><span class="si">{</span><span class="n">sweeps</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> model setup time (s)=</span><span class="si">{</span><span class="n">times</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> solver initialization time (s)=</span><span class="si">{</span><span class="n">times</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> iteration time (s)=</span><span class="si">{</span><span class="n">times</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> total wall time (s)=</span><span class="si">{</span><span class="nb">sum</span><span class="p">(</span><span class="n">times</span><span class="p">)</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> time per sweep (s)=</span><span class="si">{</span><span class="n">times</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">sweeps</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> total average flux=</span><span class="si">{</span><span class="n">flux</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> group 11 average flux=</span><span class="si">{</span><span class="n">g11</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> sweeps=</span><span class="si">{</span><span class="n">sweeps</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> model setup time (s)=</span><span class="si">{</span><span class="n">times</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> solver initialization time (s)=</span><span class="si">{</span><span class="n">times</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> iteration time (s)=</span><span class="si">{</span><span class="n">times</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> total wall time (s)=</span><span class="si">{</span><span class="nb">sum</span><span class="p">(</span><span class="n">times</span><span class="p">)</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> time per sweep (s)=</span><span class="si">{</span><span class="n">times</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">sweeps</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
 <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="p">(</span><span class="n">_</span><span class="p">,</span> <span class="n">flux</span><span class="p">,</span> <span class="n">g11</span><span class="p">,</span> <span class="n">sweeps</span><span class="p">,</span> <span class="n">times</span><span class="p">)</span> <span class="ow">in</span> <span class="n">cases</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">&quot;Unaccelerated&quot;</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"Unaccelerated"</span><span class="p">:</span>
         <span class="k">continue</span>
     <span class="n">relative_difference</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">flux</span> <span class="o">-</span> <span class="n">unaccelerated_flux</span><span class="p">)</span> <span class="o">/</span> <span class="nb">abs</span><span class="p">(</span><span class="n">unaccelerated_flux</span><span class="p">)</span>
     <span class="n">g11_relative_difference</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">g11</span> <span class="o">-</span> <span class="n">unaccelerated_g11</span><span class="p">)</span> <span class="o">/</span> <span class="nb">abs</span><span class="p">(</span><span class="n">unaccelerated_g11</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> total flux relative difference=</span><span class="si">{</span><span class="n">relative_difference</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> group 11 relative difference=</span><span class="si">{</span><span class="n">g11_relative_difference</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> iteration speedup=</span><span class="si">{</span><span class="n">unaccelerated_times</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">times</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
-        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> total speedup=</span><span class="si">{</span><span class="nb">sum</span><span class="p">(</span><span class="n">unaccelerated_times</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nb">sum</span><span class="p">(</span><span class="n">times</span><span class="p">)</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> total flux relative difference=</span><span class="si">{</span><span class="n">relative_difference</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> group 11 relative difference=</span><span class="si">{</span><span class="n">g11_relative_difference</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> iteration speedup=</span><span class="si">{</span><span class="n">unaccelerated_times</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">times</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> total speedup=</span><span class="si">{</span><span class="nb">sum</span><span class="p">(</span><span class="n">unaccelerated_times</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nb">sum</span><span class="p">(</span><span class="n">times</span><span class="p">)</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">assert</span> <span class="n">relative_difference</span> <span class="o">&lt;</span> <span class="mf">1.0e-6</span>
     <span class="k">assert</span> <span class="n">g11_relative_difference</span> <span class="o">&lt;</span> <span class="mf">1.0e-6</span>
     <span class="k">assert</span> <span class="n">sweeps</span> <span class="o">&lt;</span> <span class="n">unaccelerated_sweeps</span>
 
-<span class="k">assert</span> <span class="n">cases</span><span class="p">[</span><span class="s2">&quot;WGDSA+TGDSA&quot;</span><span class="p">][</span><span class="mi">3</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">cases</span><span class="p">[</span><span class="s2">&quot;WGDSA alone&quot;</span><span class="p">][</span><span class="mi">3</span><span class="p">]</span>
+<span class="k">assert</span> <span class="n">cases</span><span class="p">[</span><span class="s2">"WGDSA+TGDSA"</span><span class="p">][</span><span class="mi">3</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">cases</span><span class="p">[</span><span class="s2">"WGDSA alone"</span><span class="p">][</span><span class="mi">3</span><span class="p">]</span>
 </pre></div>
 </div>
 </div>
@@ -365,7 +365,8 @@ correct within-group scattering, which is exactly the part WGDSA accelerates, so
 </tbody>
 </table>
 <p>Relative to the unaccelerated solve, the energy-summed fluxes differ by <span class="math notranslate nohighlight">\(9.4\times10^{-12}\)</span> (WGDSA), <span class="math notranslate nohighlight">\(1.1\times10^{-9}\)</span> (TGDSA), and <span class="math notranslate nohighlight">\(4.6\times10^{-10}\)</span> (WGDSA+TGDSA), and the group-11 fluxes by at most <span class="math notranslate nohighlight">\(2.5\times10^{-9}\)</span>. All are well within the <span class="math notranslate nohighlight">\(10^{-8}\)</span> iteration tolerance. Agreement among the solves alone does not show that they are converged. As an independent check, the same problem was solved with one groupset per group and the across-groupset iteration
-converged to a pointwise change below <span class="math notranslate nohighlight">\(10^{-10}\)</span>. That solve gives an energy-summed flux of 0.1844789434, which agrees with the unaccelerated and WGDSA results to <span class="math notranslate nohighlight">\(4.4\times10^{-10}\)</span> and with the TGDSA and WGDSA+TGDSA results to better than <span class="math notranslate nohighlight">\(10^{-9}\)</span>. The fluxes and sweep counts were identical in five repeated runs. WGDSA removes about 75% of the sweeps, and TGDSA alone or combined with WGDSA about 96%.</p>
+converged to a pointwise change below <span class="math notranslate nohighlight">\(10^{-10}\)</span>. That solve gives an energy-summed flux of 0.1844789434, which agrees with the unaccelerated and WGDSA results to <span class="math notranslate nohighlight">\(4.4\times10^{-10}\)</span> and with the TGDSA and WGDSA+TGDSA results to better than <span class="math notranslate nohighlight">\(10^{-9}\)</span>. On several processes the sweeps add angle-set contributions to the flux in the order the angle sets finish, so the round-off, and with it the sweep at which a slowly converging solve stops, can change from run to run. A repeated
+run can take a sweep or two more or fewer. WGDSA removes about 75% of the sweeps, and TGDSA alone or combined with WGDSA about 96%.</p>
 <p>TGDSA alone removes far more sweeps than WGDSA alone. The slowly converging error in this problem is therefore mainly the coupling between the thermal groups, which TGDSA corrects, rather than within-group scattering, which WGDSA corrects. Adding WGDSA to TGDSA reduces the sweeps further, from 115 to 108, because TGDSA leaves the within-group part of the error to the source iteration.</p>
 <p>The wall-time breakdown below is the median of five four-process runs:</p>
 <table class="docutils align-default">
@@ -419,7 +420,7 @@ converged to a pointwise change below <span class="math notranslate nohighlight"
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.fieldfunc</span><span class="w"> </span><span class="kn">import</span> <span class="n">FieldFunctionGridBased</span>
 
 <span class="n">FieldFunctionGridBased</span><span class="o">.</span><span class="n">ExportMultipleToPVTU</span><span class="p">(</span>
-    <span class="n">combined_problem</span><span class="o">.</span><span class="n">GetScalarFluxFieldFunction</span><span class="p">(),</span> <span class="s2">&quot;Flux/WGDSA_TGDSA_Flux&quot;</span>
+    <span class="n">combined_problem</span><span class="o">.</span><span class="n">GetScalarFluxFieldFunction</span><span class="p">(),</span> <span class="s2">"Flux/WGDSA_TGDSA_Flux"</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -433,7 +434,7 @@ converged to a pointwise change below <span class="math notranslate nohighlight"
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
-<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="s2">&quot;opensn_console&quot;</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">globals</span><span class="p">():</span>
+<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="s2">"opensn_console"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">globals</span><span class="p">():</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">IPython</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_ipython</span>
 
     <span class="k">if</span> <span class="n">get_ipython</span><span class="p">()</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>

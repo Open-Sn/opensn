@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>6. Iterative Solution Algorithms &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../_static/pyopensn.css?v=59501074" />
 
@@ -17,14 +17,14 @@
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
       <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
-      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
@@ -125,7 +125,7 @@
 <h1><span class="section-number">6. </span>Iterative Solution Algorithms<a class="headerlink" href="#iterative-solution-algorithms" title="Link to this heading"></a></h1>
 <p>The Adams-Larsen review paper is a good reference for fast iterative
 schemes for discrete-ordinates particle transport calculations
-<span id="id1">Adams and Larsen [<a class="reference internal" href="#id57" title="ML Adams and EW Larsen. Fast iterative methods for discrete-ordinates particle transport calculations. Progress in Nuclear Energy, 40(1):3–159, 2002.">AL02</a>]</span>.</p>
+<span class="bibtex-citation" id="id1">Adams and Larsen [<a class="reference internal" href="#id57" title="ML Adams and EW Larsen. Fast iterative methods for discrete-ordinates particle transport calculations. Progress in Nuclear Energy, 40(1):3–159, 2002.">AL02</a>]</span>.</p>
 <section id="multigroup-solution-process-background">
 <h2><span class="section-number">6.1. </span>Multigroup Solution Process: Background<a class="headerlink" href="#multigroup-solution-process-background" title="Link to this heading"></a></h2>
 <p>The transport equation needs to be solved for each group <span class="math notranslate nohighlight">\(g\)</span>
@@ -175,7 +175,7 @@ contributions).</p>
 <section id="source-iteration">
 <h3><span class="section-number">6.2.1. </span>Source Iteration:<a class="headerlink" href="#source-iteration" title="Link to this heading"></a></h3>
 <p>In the Source Iteration (SI) method
-<span id="id2">Adams and Larsen [<a class="reference internal" href="#id57" title="ML Adams and EW Larsen. Fast iterative methods for discrete-ordinates particle transport calculations. Progress in Nuclear Energy, 40(1):3–159, 2002.">AL02</a>]</span>, the flux moments are
+<span class="bibtex-citation" id="id2">Adams and Larsen [<a class="reference internal" href="#id57" title="ML Adams and EW Larsen. Fast iterative methods for discrete-ordinates particle transport calculations. Progress in Nuclear Energy, 40(1):3–159, 2002.">AL02</a>]</span>, the flux moments are
 lagged at iteration <span class="math notranslate nohighlight">\(i\)</span> to yield the following iterative strategy</p>
 <div class="math notranslate nohighlight">
 \[\begin{split}\begin{cases}
@@ -252,7 +252,7 @@ only its action is required. Each action of <span class="math notranslate nohigh
 transport sweep to evaluate the action of <span class="math notranslate nohighlight">\(L^{-1}\)</span>. Krylov
 subspace methods, such as GMRes, can be employed in a matrix-free
 fashion to solve such a system
-<span id="id3">Saad and Schultz [<a class="reference internal" href="#id255" title="Youcef Saad and Martin H Schultz. Gmres: a generalized minimal residual algorithm for solving nonsymmetric linear systems. SIAM Journal on scientific and statistical computing, 7(3):856–869, 1986.">SS86</a>]</span>, <span id="id4">Saad [<a class="reference internal" href="#id254" title="Yousef Saad. Iterative methods for sparse linear systems. Siam, 2003.">Saa03</a>]</span>, <span id="id5">Patton and Holloway [<a class="reference internal" href="#id77" title="BW Patton and JP Holloway. Application of krylov subspace methods to the slab geometry transport equation. In ANS Topical Meeting on Radiation Protection and Shielding, volume 1, 384. 1996.">PH96</a>]</span>, <span id="id6">Guthrie <em>et al.</em> [<a class="reference internal" href="#id78" title="Brian Guthrie, James P Holloway, and Bruce W Patton. Gmres as a multi-step transport sweep accelerator. Transport Theory and Statistical Physics, 28(1):83–102, 1999.">GHP99</a>]</span>, <span id="id7">Oliveira and Deng [<a class="reference internal" href="#id79" title="Suely Oliveira and Yuanhua Deng. Preconditioned krylov subspace methods for transport equations. Progress in Nuclear Energy, 33(1):155–174, 1998.">OD98</a>]</span>, <span id="id8">Warsa <em>et al.</em> [<a class="reference internal" href="#id176" title="James S Warsa, Todd A Wareing, and Jim E Morel. Krylov iterative methods and the degraded effectiveness of diffusion synthetic acceleration for multidimensional $s_n$ calculations in problems with material discontinuities. Nuclear Science and Engineering, 147(3):218–248, 2004.">WWM04</a>]</span>, <span id="id9">Fichtl <em>et al.</em> [<a class="reference internal" href="#id81" title="Erin D Fichtl, James S Warsa, and Anil K Prinja. Krylov iterative methods and synthetic acceleration for transport in binary statistical media. Journal of Computational Physics, 228(22):8413–8426, 2009.">FWP09</a>]</span>.</p>
+<span class="bibtex-citation" id="id3">Saad and Schultz [<a class="reference internal" href="#id255" title="Youcef Saad and Martin H Schultz. Gmres: a generalized minimal residual algorithm for solving nonsymmetric linear systems. SIAM Journal on scientific and statistical computing, 7(3):856–869, 1986.">SS86</a>]</span>, <span class="bibtex-citation" id="id4">Saad [<a class="reference internal" href="#id254" title="Yousef Saad. Iterative methods for sparse linear systems. Siam, 2003.">Saa03</a>]</span>, <span class="bibtex-citation" id="id5">Patton and Holloway [<a class="reference internal" href="#id77" title="BW Patton and JP Holloway. Application of krylov subspace methods to the slab geometry transport equation. In ANS Topical Meeting on Radiation Protection and Shielding, volume 1, 384. 1996.">PH96</a>]</span>, <span class="bibtex-citation" id="id6">Guthrie <em>et al.</em> [<a class="reference internal" href="#id78" title="Brian Guthrie, James P Holloway, and Bruce W Patton. Gmres as a multi-step transport sweep accelerator. Transport Theory and Statistical Physics, 28(1):83–102, 1999.">GHP99</a>]</span>, <span class="bibtex-citation" id="id7">Oliveira and Deng [<a class="reference internal" href="#id79" title="Suely Oliveira and Yuanhua Deng. Preconditioned krylov subspace methods for transport equations. Progress in Nuclear Energy, 33(1):155–174, 1998.">OD98</a>]</span>, <span class="bibtex-citation" id="id8">Warsa <em>et al.</em> [<a class="reference internal" href="#id176" title="James S Warsa, Todd A Wareing, and Jim E Morel. Krylov iterative methods and the degraded effectiveness of diffusion synthetic acceleration for multidimensional $s_n$ calculations in problems with material discontinuities. Nuclear Science and Engineering, 147(3):218–248, 2004.">WWM04</a>]</span>, <span class="bibtex-citation" id="id9">Fichtl <em>et al.</em> [<a class="reference internal" href="#id81" title="Erin D Fichtl, James S Warsa, and Anil K Prinja. Krylov iterative methods and synthetic acceleration for transport in binary statistical media. Journal of Computational Physics, 228(22):8413–8426, 2009.">FWP09</a>]</span>.</p>
 </section>
 </section>
 <section id="within-group-acceleration">
@@ -261,7 +261,7 @@ fashion to solve such a system
 Source Iteration process can be slow. From spectral error analyses, the
 slowest-decaying error modes are diffusive modes. Hence, the idea to
 accelerate the SI procedure with a low-order synthetic accelerator
-<span id="id10">Adams and Larsen [<a class="reference internal" href="#id57" title="ML Adams and EW Larsen. Fast iterative methods for discrete-ordinates particle transport calculations. Progress in Nuclear Energy, 40(1):3–159, 2002.">AL02</a>]</span>, <span id="id11">Morel [<a class="reference internal" href="#id160" title="JE Morel. A synthetic acceleration method for discrete ordinates calculations with highly anisotropic scattering. Nuclear Science and Engineering, 82:34–46, 1982.">Mor82</a>]</span>, <span id="id12">Larsen [<a class="reference internal" href="#id167" title="Edward W. Larsen. Diffusion-synthetic acceleration methods for discrete-ordinates problems. Transport Theory and Statistical Physics, 13(1-2):107–126, 1984. URL: https://doi.org/10.1080/00411458408211656, doi:10.1080/00411458408211656.">Lar84</a>]</span>.</p>
+<span class="bibtex-citation" id="id10">Adams and Larsen [<a class="reference internal" href="#id57" title="ML Adams and EW Larsen. Fast iterative methods for discrete-ordinates particle transport calculations. Progress in Nuclear Energy, 40(1):3–159, 2002.">AL02</a>]</span>, <span class="bibtex-citation" id="id11">Morel [<a class="reference internal" href="#id160" title="JE Morel. A synthetic acceleration method for discrete ordinates calculations with highly anisotropic scattering. Nuclear Science and Engineering, 82:34–46, 1982.">Mor82</a>]</span>, <span class="bibtex-citation" id="id12">Larsen [<a class="reference internal" href="#id167" title="Edward W. Larsen. Diffusion-synthetic acceleration methods for discrete-ordinates problems. Transport Theory and Statistical Physics, 13(1-2):107–126, 1984. URL: https://doi.org/10.1080/00411458408211656, doi:10.1080/00411458408211656.">Lar84</a>]</span>.</p>
 <p>We proceed by presenting an iteration of SI, solved using a transport
 sweep:</p>
 <div class="math notranslate nohighlight">
@@ -291,7 +291,7 @@ discretization with the original transport problem. In OpenSn, the
 operator <span class="math notranslate nohighlight">\(A\)</span> is a diffusion operator. The resulting Diffusion
 Synthetic Acceleration (DSA) equations are discretized with DGFEM as
 well, using the Modified Interior Penalty (MIP) formalism
-<span id="id13">Wang and Ragusa [<a class="reference internal" href="#id166" title="Yaqi Wang and Jean C. Ragusa. Diffusion synthetic acceleration for high-order discontinuous finite element $s_n$ transport schemes and application to locally refined unstructured meshes. Nuclear Science and Engineering, 166:145-166, 2010.">WR10</a>]</span>, <span id="id14">Turcksin and Ragusa [<a class="reference internal" href="#id137" title="Bruno Turcksin and Jean C. Ragusa. Discontinuous diffusion synthetic acceleration for sn transport on 2d arbitrary polygonal meshes. Journal of Computational Physics, 274:356-369, 2014. URL: https://www.sciencedirect.com/science/article/pii/S0021999114004100, doi:https://doi.org/10.1016/j.jcp.2014.05.044.">TR14</a>]</span>.</p>
+<span class="bibtex-citation" id="id13">Wang and Ragusa [<a class="reference internal" href="#id166" title="Yaqi Wang and Jean C. Ragusa. Diffusion synthetic acceleration for high-order discontinuous finite element $s_n$ transport schemes and application to locally refined unstructured meshes. Nuclear Science and Engineering, 166:145-166, 2010.">WR10</a>]</span>, <span class="bibtex-citation" id="id14">Turcksin and Ragusa [<a class="reference internal" href="#id137" title="Bruno Turcksin and Jean C. Ragusa. Discontinuous diffusion synthetic acceleration for sn transport on 2d arbitrary polygonal meshes. Journal of Computational Physics, 274:356-369, 2014. URL: https://www.sciencedirect.com/science/article/pii/S0021999114004100, doi:https://doi.org/10.1016/j.jcp.2014.05.044.">TR14</a>]</span>.</p>
 <p>OpenSn’s within-group DSA (WGDSA, groupset option <code class="docutils literal notranslate"><span class="pre">apply_wgdsa</span></code>) is applied
 to one groupset at a time, after each iteration of that groupset. It corrects
 only the scalar flux, and it corrects each group separately: the groups of the
@@ -375,7 +375,7 @@ dominate the consistency terms <span class="math notranslate nohighlight">\(\int
 \delta\Phi\}[\![v]\!]\)</span> for the operator to be symmetric positive definite.</p>
 <p>By default (groupset option <code class="docutils literal notranslate"><span class="pre">wgdsa_h_perp_convention</span> <span class="pre">=</span> <span class="pre">&quot;face_side&quot;</span></code>)
 <span class="math notranslate nohighlight">\(h_\perp\)</span> is the face-dependent orthogonal projection of
-<span id="id15">Turcksin and Ragusa [<a class="reference internal" href="#id137" title="Bruno Turcksin and Jean C. Ragusa. Discontinuous diffusion synthetic acceleration for sn transport on 2d arbitrary polygonal meshes. Journal of Computational Physics, 274:356-369, 2014. URL: https://www.sciencedirect.com/science/article/pii/S0021999114004100, doi:https://doi.org/10.1016/j.jcp.2014.05.044.">TR14</a>]</span> (<span class="math notranslate nohighlight">\(3V/A_f\)</span> on tetrahedra,
+<span class="bibtex-citation" id="id15">Turcksin and Ragusa [<a class="reference internal" href="#id137" title="Bruno Turcksin and Jean C. Ragusa. Discontinuous diffusion synthetic acceleration for sn transport on 2d arbitrary polygonal meshes. Journal of Computational Physics, 274:356-369, 2014. URL: https://www.sciencedirect.com/science/article/pii/S0021999114004100, doi:https://doi.org/10.1016/j.jcp.2014.05.044.">TR14</a>]</span> (<span class="math notranslate nohighlight">\(3V/A_f\)</span> on tetrahedra,
 <span class="math notranslate nohighlight">\(V/A_f\)</span> on hexahedra and quadrilaterals, <span class="math notranslate nohighlight">\(2V/A_f\)</span> on triangles),
 capped by four times the smallest height of the face’s PWLD side simplices (the
 triangles or tetrahedra between the face and the cell centroid), with
@@ -476,7 +476,7 @@ absorption (e.g., graphite or heavy water), the thermal iterations can
 converge very slowly, and acceleration is required. This acceleration
 process will be applied over all thermal groups at once and is based on
 the two-grid (TG) methods by Adams and Morel
-<span id="id16">Adams and Morel [<a class="reference internal" href="#id169" title="BT Adams and JE Morel. A two-grid acceleration scheme for the multigroup $s_n$ equations with neutron upscattering. Nuclear Science and Engineering, 115(3):253–264, 1993.">AM93</a>]</span>, <span id="id17">Hanus and Ragusa [<a class="reference internal" href="#id170" title="Milan Hanus and Jean C. Ragusa. Thermal upscattering acceleration schemes for parallel transport sweeps. Nuclear Science and Engineering, 194(10):873–893, 2020. URL: https://doi.org/10.1080/00295639.2020.1767436, doi:10.1080/00295639.2020.1767436.">HR20</a>]</span>. Akin to the
+<span class="bibtex-citation" id="id16">Adams and Morel [<a class="reference internal" href="#id169" title="BT Adams and JE Morel. A two-grid acceleration scheme for the multigroup $s_n$ equations with neutron upscattering. Nuclear Science and Engineering, 115(3):253–264, 1993.">AM93</a>]</span>, <span class="bibtex-citation" id="id17">Hanus and Ragusa [<a class="reference internal" href="#id170" title="Milan Hanus and Jean C. Ragusa. Thermal upscattering acceleration schemes for parallel transport sweeps. Nuclear Science and Engineering, 194(10):873–893, 2020. URL: https://doi.org/10.1080/00295639.2020.1767436, doi:10.1080/00295639.2020.1767436.">HR20</a>]</span>. Akin to the
 spatial multigrid techniques, the TG method consists of two energy
 grids: a fine grid (corresponding to the thermal group structure) and a
 coarse grid (a single macro-group over the entire thermal range). Adams
@@ -509,7 +509,7 @@ infinite medium calculation for each distinct material type.</p>
 </ol>
 <p>In OpenSn, the thermal groups of a groupset are iterated together with Jacobi
 iteration in energy, and the two-grid correction follows the Jacobi form of
-<span id="id18">Hanus and Ragusa [<a class="reference internal" href="#id170" title="Milan Hanus and Jean C. Ragusa. Thermal upscattering acceleration schemes for parallel transport sweeps. Nuclear Science and Engineering, 194(10):873–893, 2020. URL: https://doi.org/10.1080/00295639.2020.1767436, doi:10.1080/00295639.2020.1767436.">HR20</a>]</span>. Split the isotropic transfer matrix into its
+<span class="bibtex-citation" id="id18">Hanus and Ragusa [<a class="reference internal" href="#id170" title="Milan Hanus and Jean C. Ragusa. Thermal upscattering acceleration schemes for parallel transport sweeps. Nuclear Science and Engineering, 194(10):873–893, 2020. URL: https://doi.org/10.1080/00295639.2020.1767436, doi:10.1080/00295639.2020.1767436.">HR20</a>]</span>. Split the isotropic transfer matrix into its
 diagonal (within-group) part <span class="math notranslate nohighlight">\(S_D\)</span> and off-diagonal part <span class="math notranslate nohighlight">\(S_O\)</span>, and
 let <span class="math notranslate nohighlight">\(\Sigma_t = \operatorname{diag}(\sigma_{t,g})\)</span>. The spectrum
 <span class="math notranslate nohighlight">\(\xi\)</span> is the eigenvector of the largest eigenvalue <span class="math notranslate nohighlight">\(\rho\)</span> of the
@@ -598,7 +598,7 @@ for each of these iterative schemes):</p>
 <div class="line-block">
 <div class="line">Power Iterations can be slow to converge when the dominance ratio
 (ratio of the largest eigenvalue to the second largest eigenvalue) is
-close to 1 <span id="id19">Reed [<a class="reference internal" href="#id152" title="Wm H Reed. The effectiveness of acceleration techniques for iterative methods in transport theory. Nuclear Science and Engineering, 45(3):245, 1971.">Ree71</a>]</span>. To remedy this,
+close to 1 <span class="bibtex-citation" id="id19">Reed [<a class="reference internal" href="#id152" title="Wm H Reed. The effectiveness of acceleration techniques for iterative methods in transport theory. Nuclear Science and Engineering, 45(3):245, 1971.">Ree71</a>]</span>. To remedy this,
 acceleration of Power Iterations is necessary. To do so, the
 second-moment method, a linearization of the variable Eddington-tensor
 method, is employed in OpenSn. For efficiency’s sake, a smaller number
@@ -615,7 +615,7 @@ However, a low-order approximation to the transport equation is
 employed to solve for the approximation of the scalar error
 <span class="math notranslate nohighlight">\(\delta \Phi = \Phi - \Phi^{\text{(o+1/2)}}\)</span>. At this stage,
 this description gives rise to the Adams-Barbu method
-<span id="id20">Barbu and Adams [<a class="reference internal" href="#id172" title="Anthony P. Barbu and Marvin L. Adams. Convergence properties of a linear diffusion-acceleration method for k-eigenvalue transport problems. Nuclear Science and Engineering, 197(4):517–533, 2023. URL: https://doi.org/10.1080/00295639.2022.2123205, doi:10.1080/00295639.2022.2123205.">BA23</a>]</span> if the diffusion is chosen as
+<span class="bibtex-citation" id="id20">Barbu and Adams [<a class="reference internal" href="#id172" title="Anthony P. Barbu and Marvin L. Adams. Convergence properties of a linear diffusion-acceleration method for k-eigenvalue transport problems. Nuclear Science and Engineering, 197(4):517–533, 2023. URL: https://doi.org/10.1080/00295639.2022.2123205, doi:10.1080/00295639.2022.2123205.">BA23</a>]</span> if the diffusion is chosen as
 the low-order operator. Note that an eigenvalue problem that contains
 an inhomogeneous source term needs to be solved. Then, the flux update
 would be given by
@@ -627,7 +627,7 @@ would be given by
 terms of the flux update <span class="math notranslate nohighlight">\(\Phi^{\text{(o+1)}}\)</span>. When the
 low-order operator is chosen to be the second-moment method, a
 linearization of the variable Eddington-tensor method
-<span id="id21">Connor Woodsford and Morel [<a class="reference internal" href="#id173" title="James Tutt Connor Woodsford and Jim E. Morel. A variant of the second-moment method for k-eigenvalue calculations. Nuclear Science and Engineering, 0(0):1–9, 2024. URL: https://doi.org/10.1080/00295639.2024.2303107, doi:10.1080/00295639.2024.2303107.">CWM24</a>]</span>, the scheme implemented in OpenSn
+<span class="bibtex-citation" id="id21">Connor Woodsford and Morel [<a class="reference internal" href="#id173" title="James Tutt Connor Woodsford and Jim E. Morel. A variant of the second-moment method for k-eigenvalue calculations. Nuclear Science and Engineering, 0(0):1–9, 2024. URL: https://doi.org/10.1080/00295639.2024.2303107, doi:10.1080/00295639.2024.2303107.">CWM24</a>]</span>, the scheme implemented in OpenSn
 is obtained:</div>
 </div>
 <blockquote>
@@ -742,7 +742,7 @@ collapsed into one CMFD group. The number of CMFD energy groups is the
 ceiling of the number of transport groups divided by this block size.</p>
 <p>OpenSn homogenizes the material data in space and condenses it in energy
 using the most recent fine-mesh scalar flux. This is the usual
-reaction-rate-preserving weighting used in CMFD <span id="id22">OpenMOC Documentation [<a class="reference internal" href="#id330" title="OpenMOC Documentation. Coarse mesh finite difference acceleration. 2019. Accessed: 2026-05-18. URL: https://mit-crpg.github.io/OpenMOC/methods/cmfd.html.">OpenMOCDocumentation19</a>]</span>.
+reaction-rate-preserving weighting used in CMFD <span class="bibtex-citation" id="id22">OpenMOC Documentation [<a class="reference internal" href="#id330" title="OpenMOC Documentation. Coarse mesh finite difference acceleration. 2019. Accessed: 2026-05-18. URL: https://mit-crpg.github.io/OpenMOC/methods/cmfd.html.">OpenMOCDocumentation19</a>]</span>.
 Let</p>
 <div class="math notranslate nohighlight">
 \[\Phi_{i,g_f}=\sum_n V_{i,n}\phi_{i,n,g_f},
@@ -954,7 +954,7 @@ nonlinear current correction from transport.</p>
 is not guaranteed to equal the net current produced by the high-order
 transport sweep.
 Traditional CMFD fixes this by adding a nonlinear current correction
-<span id="id23">OpenMOC Documentation [<a class="reference internal" href="#id330" title="OpenMOC Documentation. Coarse mesh finite difference acceleration. 2019. Accessed: 2026-05-18. URL: https://mit-crpg.github.io/OpenMOC/methods/cmfd.html.">OpenMOCDocumentation19</a>]</span>. In the net-current form of standard CMFD, the corrected current is</p>
+<span class="bibtex-citation" id="id23">OpenMOC Documentation [<a class="reference internal" href="#id330" title="OpenMOC Documentation. Coarse mesh finite difference acceleration. 2019. Accessed: 2026-05-18. URL: https://mit-crpg.github.io/OpenMOC/methods/cmfd.html.">OpenMOCDocumentation19</a>]</span>. In the net-current form of standard CMFD, the corrected current is</p>
 <div class="math notranslate nohighlight">
 \[J_{I,J,g_c}
 =
@@ -991,7 +991,7 @@ face, OpenSn adds the owner’s outward angular outflow and subtracts the
 neighbor’s opposing outflow. If the neighbor cell is on another MPI rank,
 the needed neighbor outflow is exchanged before the CMFD operator is
 assembled.</p>
-<p>OpenSn uses the partial-current CMFD (pCMFD) closure of <span id="id24">Cho <em>et al.</em> [<a class="reference internal" href="#id329" title="Nam Zin Cho, Gil Soo Lee, and Chang Je Park. Partial current-based CMFD acceleration of the 2D/1D fusion method for 3D whole-core transport calculations. Transactions of the American Nuclear Society, 88:594, 2003.">CLP03</a>]</span>
+<p>OpenSn uses the partial-current CMFD (pCMFD) closure of <span class="bibtex-citation" id="id24">Cho <em>et al.</em> [<a class="reference internal" href="#id329" title="Nam Zin Cho, Gil Soo Lee, and Chang Je Park. Partial current-based CMFD acceleration of the 2D/1D fusion method for 3D whole-core transport calculations. Transactions of the American Nuclear Society, 88:594, 2003.">CLP03</a>]</span>
 instead. Let <span class="math notranslate nohighlight">\(P_{I\rightarrow J,g_c}\)</span> be the restricted
 outgoing partial current from coarse cell <span class="math notranslate nohighlight">\(I\)</span> through the face shared
 with <span class="math notranslate nohighlight">\(J\)</span>, and let <span class="math notranslate nohighlight">\(P_{J\rightarrow I,g_c}\)</span> be the opposing outgoing
@@ -1271,7 +1271,7 @@ and accelerates the all-groups scalar-flux balance.</p>
 of scattering, and with localized small sources, the <span class="math notranslate nohighlight">\(S_n\)</span> method
 will exhibit ray effects (angular discretization error). These ray
 effects can be mitigated by splitting the angular flux into uncollided
-and collided components <span id="id25">Hanus <em>et al.</em> [<a class="reference internal" href="#id174" title="Milan Hanus, Logan H Harbour, Jean C Ragusa, Michael P Adams, and Marvin L Adams. Uncollided flux techniques for arbitrary finite element meshes. Journal of Computational Physics, 398:108848, 2019.">HHR+19</a>]</span>:</p>
+and collided components <span class="bibtex-citation" id="id25">Hanus <em>et al.</em> [<a class="reference internal" href="#id174" title="Milan Hanus, Logan H Harbour, Jean C Ragusa, Michael P Adams, and Marvin L Adams. Uncollided flux techniques for arbitrary finite element meshes. Journal of Computational Physics, 398:108848, 2019.">HHR+19</a>]</span>:</p>
 <div class="math notranslate nohighlight">
 \[\Psi = \Psi^u + \Psi^c \,.\]</div>
 <p>Then, the original transport problem
@@ -1312,7 +1312,7 @@ Within the near-source region, OpenSn ray-traces both a volumetric
 least-squares projection of the scalar flux onto the local PWLD basis
 (from which cell removal is computed) and the outgoing face currents,
 using the point source’s exact analytic attenuation, following the
-near-source treatment of <span id="id26">Woodsford <em>et al.</em> [<a class="reference internal" href="#id331" title="Connor Woodsford, Jean C. Ragusa, and Jim E. Morel. Sweep-based uncollided-flux treatment on unstructured grids. Progress in Nuclear Energy, 200:106524, 2026. URL: https://doi.org/10.1016/j.pnucene.2026.106524, doi:10.1016/j.pnucene.2026.106524.">WRM26</a>]</span>. For the true field,
+near-source treatment of <span class="bibtex-citation" id="id26">Woodsford <em>et al.</em> [<a class="reference internal" href="#id331" title="Connor Woodsford, Jean C. Ragusa, and Jim E. Morel. Sweep-based uncollided-flux treatment on unstructured grids. Progress in Nuclear Energy, 200:106524, 2026. URL: https://doi.org/10.1016/j.pnucene.2026.106524, doi:10.1016/j.pnucene.2026.106524.">WRM26</a>]</span>. For the true field,
 away from the source itself, <span class="math notranslate nohighlight">\(\vec{\nabla}\cdot(\phi\vec{\Omega}_s)
 + \sigma_t\phi = 0\)</span>, so by the divergence theorem the incoming current
 plus the cell source equals the outgoing current plus absorption
@@ -1320,7 +1320,7 @@ exactly; a mismatch between the two independently ray-traced quadratures
 is therefore purely a numerical artifact of finite quadrature resolution
 near the source’s own near-singular field, not missing physics. OpenSn
 reconciles the two quadratures with the single shared scale factor from
-Eqs. (24)–(25) of <span id="id27">Woodsford <em>et al.</em> [<a class="reference internal" href="#id331" title="Connor Woodsford, Jean C. Ragusa, and Jim E. Morel. Sweep-based uncollided-flux treatment on unstructured grids. Progress in Nuclear Energy, 200:106524, 2026. URL: https://doi.org/10.1016/j.pnucene.2026.106524, doi:10.1016/j.pnucene.2026.106524.">WRM26</a>]</span>. It scales the raw
+Eqs. (24)–(25) of <span class="bibtex-citation" id="id27">Woodsford <em>et al.</em> [<a class="reference internal" href="#id331" title="Connor Woodsford, Jean C. Ragusa, and Jim E. Morel. Sweep-based uncollided-flux treatment on unstructured grids. Progress in Nuclear Energy, 200:106524, 2026. URL: https://doi.org/10.1016/j.pnucene.2026.106524, doi:10.1016/j.pnucene.2026.106524.">WRM26</a>]</span>. It scales the raw
 least-squares projection (and thus removal) and outgoing currents by that
 factor, so that the cell’s source, removal, and leakage balance exactly.
 Because no nonlinear positivity correction is applied, individual PWLD

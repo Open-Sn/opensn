@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Struct SurfaceShard &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
 
@@ -17,9 +17,9 @@
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -102,7 +102,7 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn12SurfaceShardE">
 <span class="target" id="structopensn_1_1_surface_shard"></span><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SurfaceShard</span></span></span><a class="headerlink" href="#_CPPv4N6opensn12SurfaceShardE" title="Link to this definition"></a><br /></dt>
 <dd><p>The faces of one stored surface tag that are owned by this rank. </p>
-<p>A face is owned by rank <code class="docutils literal notranslate"><span class="pre">SurfaceFaceOwner(key,</span> <span class="pre">P)</span></code>, where <code class="docutils literal notranslate"><span class="pre">key</span></code> is its centroid key, so every data set read on the same communicator places a given physical face, from either side of an interior surface, on the same rank. Faces are stored in arrival order; <code class="docutils literal notranslate"><span class="pre">index</span></code> gives the local face index of each key in key order. </p>
+<p>A face is owned by rank <code class="docutils literal notranslate"><span class="pre">SurfaceFaceOwner(key,</span> <span class="pre">P)</span></code>, where <code class="docutils literal notranslate"><span class="pre">key</span></code> is its centroid key, so every data set read on the same communicator places a given physical face, from either side of an interior surface, on the same rank. Faces are stored in arrival order; <code class="docutils literal notranslate"><a class="reference internal" href="#structopensn_1_1_surface_shard_1af9d6ff0f84e70495525296d7351b92c8"><span class="std std-ref"><span class="pre">index</span></span></a></code> gives the local face index of each key in key order. </p>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
 <dl class="cpp function">

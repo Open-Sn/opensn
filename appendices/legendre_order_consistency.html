@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Legendre Order Consistency Checks &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../_static/pyopensn.css?v=59501074" />
 
@@ -17,9 +17,9 @@
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -103,7 +103,7 @@ block.</p></li>
 </ul>
 <p>All groupsets in a <code class="docutils literal notranslate"><span class="pre">DiscreteOrdinatesProblem</span></code> must use quadratures with the
 same <code class="docutils literal notranslate"><span class="pre">scattering_order</span></code>; otherwise construction fails with:</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="s2">&quot;Number of scattering moments differs between groupsets&quot;</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="s2">"Number of scattering moments differs between groupsets"</span>
 </pre></div>
 </div>
 <p>When the problem is constructed, the solver’s scattering order is taken from
@@ -121,8 +121,8 @@ moments line up exactly.</p>
 <p class="admonition-title">Warning</p>
 <p>Quadrature scattering order exceeds the cross-section scattering order</p>
 <p>Warning message (per block):</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="s2">&quot;Computing the flux with more scattering moments than are present in the</span>
-<span class="n">cross</span><span class="o">-</span><span class="n">section</span> <span class="n">data</span> <span class="k">for</span> <span class="n">block</span> <span class="o">&lt;</span><span class="n">ID</span><span class="o">&gt;</span><span class="s2">&quot;</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="s2">"Computing the flux with more scattering moments than are present in the</span>
+<span class="n">cross</span><span class="o">-</span><span class="n">section</span> <span class="n">data</span> <span class="k">for</span> <span class="n">block</span> <span class="o">&lt;</span><span class="n">ID</span><span class="o">&gt;</span><span class="s2">"</span>
 </pre></div>
 </div>
 <p>The additional moments are still computed and stored (e.g., for plotting or
@@ -132,9 +132,9 @@ post-processing), but they are unaffected by scattering.</p>
 <p class="admonition-title">Warning</p>
 <p>Quadrature scattering order is lower than the cross-section scattering order</p>
 <p>Warning message (per block):</p>
-<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="s2">&quot;Computing the flux with fewer scattering moments than are present in the</span>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="s2">"Computing the flux with fewer scattering moments than are present in the</span>
 <span class="n">cross</span><span class="o">-</span><span class="n">section</span> <span class="n">data</span> <span class="k">for</span> <span class="n">block</span> <span class="o">&lt;</span><span class="n">ID</span><span class="o">&gt;.</span>
-<span class="n">A</span> <span class="n">truncated</span> <span class="n">cross</span><span class="o">-</span><span class="n">section</span> <span class="n">expansion</span> <span class="n">will</span> <span class="n">be</span> <span class="n">used</span><span class="o">.</span><span class="s2">&quot;</span>
+<span class="n">A</span> <span class="n">truncated</span> <span class="n">cross</span><span class="o">-</span><span class="n">section</span> <span class="n">expansion</span> <span class="n">will</span> <span class="n">be</span> <span class="n">used</span><span class="o">.</span><span class="s2">"</span>
 </pre></div>
 </div>
 <p>The cross-section expansion is truncated to the quadrature’s scattering

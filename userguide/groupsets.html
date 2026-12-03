@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>7. Groupsets &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../_static/pyopensn.css?v=59501074" />
 
@@ -17,14 +17,14 @@
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
       <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
-      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
@@ -201,8 +201,8 @@ is enough, and when a multi-groupset split makes sense.</p>
 <p>The simplest valid pattern is one groupset covering all groups:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">groupsets</span> <span class="o">=</span> <span class="p">[</span>
     <span class="p">{</span>
-        <span class="s2">&quot;groups_from_to&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
-        <span class="s2">&quot;angular_quadrature&quot;</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
+        <span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
+        <span class="s2">"angular_quadrature"</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
     <span class="p">}</span>
 <span class="p">]</span>
 </pre></div>
@@ -244,7 +244,7 @@ and how each energy range is swept and iterated.</p>
 <h3><span class="section-number">7.3.1. </span><code class="docutils literal notranslate"><span class="pre">groups_from_to</span></code><a class="headerlink" href="#groups-from-to" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">groups_from_to</span></code> is required. It defines the first and last global group
 index in the groupset:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="s2">&quot;groups_from_to&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">19</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">19</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>This means the groupset contains groups 0 through 19, inclusive.</p>
@@ -261,7 +261,7 @@ index in the groupset:</p>
 <p><code class="docutils literal notranslate"><span class="pre">angular_quadrature</span></code> is also required. It defines the angular quadrature used
 for the groupset.</p>
 <p>Example:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="s2">&quot;angular_quadrature&quot;</span><span class="p">:</span> <span class="n">GLCProductQuadrature3DXYZ</span><span class="p">(</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="s2">"angular_quadrature"</span><span class="p">:</span> <span class="n">GLCProductQuadrature3DXYZ</span><span class="p">(</span>
     <span class="n">n_polar</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
     <span class="n">n_azimuthal</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
     <span class="n">scattering_order</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -282,11 +282,11 @@ for the groupset.</p>
 <p>A minimal practical groupset often looks like:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">groupsets</span> <span class="o">=</span> <span class="p">[</span>
     <span class="p">{</span>
-        <span class="s2">&quot;groups_from_to&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
-        <span class="s2">&quot;angular_quadrature&quot;</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
-        <span class="s2">&quot;inner_linear_method&quot;</span><span class="p">:</span> <span class="s2">&quot;petsc_gmres&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;l_abs_tol&quot;</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
-        <span class="s2">&quot;l_max_its&quot;</span><span class="p">:</span> <span class="mi">200</span><span class="p">,</span>
+        <span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
+        <span class="s2">"angular_quadrature"</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
+        <span class="s2">"inner_linear_method"</span><span class="p">:</span> <span class="s2">"petsc_gmres"</span><span class="p">,</span>
+        <span class="s2">"l_abs_tol"</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
+        <span class="s2">"l_max_its"</span><span class="p">:</span> <span class="mi">200</span><span class="p">,</span>
     <span class="p">}</span>
 <span class="p">]</span>
 </pre></div>
@@ -316,9 +316,9 @@ for the groupset.</p>
 </ul>
 <p>Example:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
-    <span class="s2">&quot;groups_from_to&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
-    <span class="s2">&quot;angular_quadrature&quot;</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
-    <span class="s2">&quot;angle_aggregation_type&quot;</span><span class="p">:</span> <span class="s2">&quot;single&quot;</span><span class="p">,</span>
+    <span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
+    <span class="s2">"angular_quadrature"</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
+    <span class="s2">"angle_aggregation_type"</span><span class="p">:</span> <span class="s2">"single"</span><span class="p">,</span>
 <span class="p">}</span>
 </pre></div>
 </div>
@@ -365,12 +365,12 @@ for that groupset.</p>
 </ul>
 <p>Example:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
-    <span class="s2">&quot;groups_from_to&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
-    <span class="s2">&quot;angular_quadrature&quot;</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
-    <span class="s2">&quot;inner_linear_method&quot;</span><span class="p">:</span> <span class="s2">&quot;petsc_gmres&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;l_abs_tol&quot;</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
-    <span class="s2">&quot;l_max_its&quot;</span><span class="p">:</span> <span class="mi">200</span><span class="p">,</span>
-    <span class="s2">&quot;gmres_restart_interval&quot;</span><span class="p">:</span> <span class="mi">30</span><span class="p">,</span>
+    <span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
+    <span class="s2">"angular_quadrature"</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
+    <span class="s2">"inner_linear_method"</span><span class="p">:</span> <span class="s2">"petsc_gmres"</span><span class="p">,</span>
+    <span class="s2">"l_abs_tol"</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
+    <span class="s2">"l_max_its"</span><span class="p">:</span> <span class="mi">200</span><span class="p">,</span>
+    <span class="s2">"gmres_restart_interval"</span><span class="p">:</span> <span class="mi">30</span><span class="p">,</span>
 <span class="p">}</span>
 </pre></div>
 </div>
@@ -645,8 +645,8 @@ story.</p>
 TGDSA diffusion correction solve that the corresponding WGDSA options have for
 WGDSA. The TGDSA system has one unknown per spatial node, whatever the number of
 groups. The default threshold is <code class="docutils literal notranslate"><span class="pre">20000</span></code> global unknowns.</p>
-<p>TGDSA follows the two-grid method of <span id="id1">Adams and Morel [<a class="reference internal" href="#id144" title="BT Adams and JE Morel. A two-grid acceleration scheme for the multigroup $s_n$ equations with neutron upscattering. Nuclear Science and Engineering, 115(3):253–264, 1993.">GSAM93</a>]</span> in the Jacobi
-form of <span id="id2">Hanus and Ragusa [<a class="reference internal" href="#id145" title="Milan Hanus and Jean C. Ragusa. Thermal upscattering acceleration schemes for parallel transport sweeps. Nuclear Science and Engineering, 194(10):873–893, 2020. URL: https://doi.org/10.1080/00295639.2020.1767436, doi:10.1080/00295639.2020.1767436.">GSHR20</a>]</span>. Each groupset iteration lags the
+<p>TGDSA follows the two-grid method of <span class="bibtex-citation" id="id1">Adams and Morel [<a class="reference internal" href="#id144" title="BT Adams and JE Morel. A two-grid acceleration scheme for the multigroup $s_n$ equations with neutron upscattering. Nuclear Science and Engineering, 115(3):253–264, 1993.">GSAM93</a>]</span> in the Jacobi
+form of <span class="bibtex-citation" id="id2">Hanus and Ragusa [<a class="reference internal" href="#id145" title="Milan Hanus and Jean C. Ragusa. Thermal upscattering acceleration schemes for parallel transport sweeps. Nuclear Science and Engineering, 194(10):873–893, 2020. URL: https://doi.org/10.1080/00295639.2020.1767436, doi:10.1080/00295639.2020.1767436.">GSHR20</a>]</span>. Each groupset iteration lags the
 scattering between groups. The slowest error mode of that iteration in an infinite medium is flat in space
 with a fixed energy shape <span class="math notranslate nohighlight">\(\xi_g\)</span>, the eigenvector of the largest
 eigenvalue of the infinite-medium iteration matrix. TGDSA solves one
@@ -818,21 +818,21 @@ as fast groups without upscatter and thermal groups with TGDSA (see
 <p>Example:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">groupsets</span> <span class="o">=</span> <span class="p">[</span>
     <span class="p">{</span>
-        <span class="s2">&quot;groups_from_to&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">19</span><span class="p">),</span>
-        <span class="s2">&quot;angular_quadrature&quot;</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
-        <span class="s2">&quot;inner_linear_method&quot;</span><span class="p">:</span> <span class="s2">&quot;petsc_gmres&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;l_abs_tol&quot;</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
-        <span class="s2">&quot;l_max_its&quot;</span><span class="p">:</span> <span class="mi">200</span><span class="p">,</span>
+        <span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">19</span><span class="p">),</span>
+        <span class="s2">"angular_quadrature"</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
+        <span class="s2">"inner_linear_method"</span><span class="p">:</span> <span class="s2">"petsc_gmres"</span><span class="p">,</span>
+        <span class="s2">"l_abs_tol"</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
+        <span class="s2">"l_max_its"</span><span class="p">:</span> <span class="mi">200</span><span class="p">,</span>
     <span class="p">},</span>
     <span class="p">{</span>
-        <span class="s2">&quot;groups_from_to&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">39</span><span class="p">),</span>
-        <span class="s2">&quot;angular_quadrature&quot;</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
-        <span class="s2">&quot;inner_linear_method&quot;</span><span class="p">:</span> <span class="s2">&quot;petsc_gmres&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;l_abs_tol&quot;</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
-        <span class="s2">&quot;l_max_its&quot;</span><span class="p">:</span> <span class="mi">200</span><span class="p">,</span>
-        <span class="s2">&quot;apply_tgdsa&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-        <span class="s2">&quot;tgdsa_l_abs_tol&quot;</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
-        <span class="s2">&quot;tgdsa_l_max_its&quot;</span><span class="p">:</span> <span class="mi">100</span><span class="p">,</span>
+        <span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">(</span><span class="mi">20</span><span class="p">,</span> <span class="mi">39</span><span class="p">),</span>
+        <span class="s2">"angular_quadrature"</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
+        <span class="s2">"inner_linear_method"</span><span class="p">:</span> <span class="s2">"petsc_gmres"</span><span class="p">,</span>
+        <span class="s2">"l_abs_tol"</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
+        <span class="s2">"l_max_its"</span><span class="p">:</span> <span class="mi">200</span><span class="p">,</span>
+        <span class="s2">"apply_tgdsa"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s2">"tgdsa_l_abs_tol"</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
+        <span class="s2">"tgdsa_l_max_its"</span><span class="p">:</span> <span class="mi">100</span><span class="p">,</span>
     <span class="p">},</span>
 <span class="p">]</span>
 </pre></div>
@@ -901,12 +901,12 @@ iteration and acceleration.</p>
 <h3><span class="section-number">7.8.1. </span>Single groupset for all groups<a class="headerlink" href="#single-groupset-for-all-groups" title="Link to this heading"></a></h3>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">groupsets</span> <span class="o">=</span> <span class="p">[</span>
     <span class="p">{</span>
-        <span class="s2">&quot;groups_from_to&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
-        <span class="s2">&quot;angular_quadrature&quot;</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
-        <span class="s2">&quot;inner_linear_method&quot;</span><span class="p">:</span> <span class="s2">&quot;petsc_gmres&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;l_abs_tol&quot;</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
-        <span class="s2">&quot;l_max_its&quot;</span><span class="p">:</span> <span class="mi">200</span><span class="p">,</span>
-        <span class="s2">&quot;angle_aggregation_type&quot;</span><span class="p">:</span> <span class="s2">&quot;single&quot;</span><span class="p">,</span>
+        <span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
+        <span class="s2">"angular_quadrature"</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
+        <span class="s2">"inner_linear_method"</span><span class="p">:</span> <span class="s2">"petsc_gmres"</span><span class="p">,</span>
+        <span class="s2">"l_abs_tol"</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
+        <span class="s2">"l_max_its"</span><span class="p">:</span> <span class="mi">200</span><span class="p">,</span>
+        <span class="s2">"angle_aggregation_type"</span><span class="p">:</span> <span class="s2">"single"</span><span class="p">,</span>
     <span class="p">}</span>
 <span class="p">]</span>
 </pre></div>
@@ -916,21 +916,21 @@ iteration and acceleration.</p>
 <h3><span class="section-number">7.8.2. </span>Two groupsets split by energy<a class="headerlink" href="#two-groupsets-split-by-energy" title="Link to this heading"></a></h3>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">groupsets</span> <span class="o">=</span> <span class="p">[</span>
     <span class="p">{</span>
-        <span class="s2">&quot;groups_from_to&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">fast_last</span><span class="p">),</span>
-        <span class="s2">&quot;angular_quadrature&quot;</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
-        <span class="s2">&quot;inner_linear_method&quot;</span><span class="p">:</span> <span class="s2">&quot;petsc_gmres&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;l_abs_tol&quot;</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
-        <span class="s2">&quot;l_max_its&quot;</span><span class="p">:</span> <span class="mi">200</span><span class="p">,</span>
+        <span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">fast_last</span><span class="p">),</span>
+        <span class="s2">"angular_quadrature"</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
+        <span class="s2">"inner_linear_method"</span><span class="p">:</span> <span class="s2">"petsc_gmres"</span><span class="p">,</span>
+        <span class="s2">"l_abs_tol"</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
+        <span class="s2">"l_max_its"</span><span class="p">:</span> <span class="mi">200</span><span class="p">,</span>
     <span class="p">},</span>
     <span class="p">{</span>
-        <span class="s2">&quot;groups_from_to&quot;</span><span class="p">:</span> <span class="p">(</span><span class="n">fast_last</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
-        <span class="s2">&quot;angular_quadrature&quot;</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
-        <span class="s2">&quot;inner_linear_method&quot;</span><span class="p">:</span> <span class="s2">&quot;petsc_gmres&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;l_abs_tol&quot;</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
-        <span class="s2">&quot;l_max_its&quot;</span><span class="p">:</span> <span class="mi">200</span><span class="p">,</span>
-        <span class="s2">&quot;apply_tgdsa&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-        <span class="s2">&quot;tgdsa_l_abs_tol&quot;</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
-        <span class="s2">&quot;tgdsa_l_max_its&quot;</span><span class="p">:</span> <span class="mi">100</span><span class="p">,</span>
+        <span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">(</span><span class="n">fast_last</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
+        <span class="s2">"angular_quadrature"</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
+        <span class="s2">"inner_linear_method"</span><span class="p">:</span> <span class="s2">"petsc_gmres"</span><span class="p">,</span>
+        <span class="s2">"l_abs_tol"</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
+        <span class="s2">"l_max_its"</span><span class="p">:</span> <span class="mi">200</span><span class="p">,</span>
+        <span class="s2">"apply_tgdsa"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s2">"tgdsa_l_abs_tol"</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
+        <span class="s2">"tgdsa_l_max_its"</span><span class="p">:</span> <span class="mi">100</span><span class="p">,</span>
     <span class="p">},</span>
 <span class="p">]</span>
 </pre></div>
@@ -940,12 +940,12 @@ iteration and acceleration.</p>
 <h3><span class="section-number">7.8.3. </span>Unstructured-mesh groupset<a class="headerlink" href="#unstructured-mesh-groupset" title="Link to this heading"></a></h3>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">groupsets</span> <span class="o">=</span> <span class="p">[</span>
     <span class="p">{</span>
-        <span class="s2">&quot;groups_from_to&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
-        <span class="s2">&quot;angular_quadrature&quot;</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
-        <span class="s2">&quot;angle_aggregation_type&quot;</span><span class="p">:</span> <span class="s2">&quot;single&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;inner_linear_method&quot;</span><span class="p">:</span> <span class="s2">&quot;petsc_gmres&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;l_abs_tol&quot;</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
-        <span class="s2">&quot;l_max_its&quot;</span><span class="p">:</span> <span class="mi">200</span><span class="p">,</span>
+        <span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
+        <span class="s2">"angular_quadrature"</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
+        <span class="s2">"angle_aggregation_type"</span><span class="p">:</span> <span class="s2">"single"</span><span class="p">,</span>
+        <span class="s2">"inner_linear_method"</span><span class="p">:</span> <span class="s2">"petsc_gmres"</span><span class="p">,</span>
+        <span class="s2">"l_abs_tol"</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
+        <span class="s2">"l_max_its"</span><span class="p">:</span> <span class="mi">200</span><span class="p">,</span>
     <span class="p">}</span>
 <span class="p">]</span>
 </pre></div>

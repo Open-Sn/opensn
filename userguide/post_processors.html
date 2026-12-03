@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>28. Post Processors &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../_static/pyopensn.css?v=59501074" />
 
@@ -17,14 +17,14 @@
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
       <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
-      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
@@ -270,8 +270,8 @@ moments are mainly for diagnostics and specialized analysis.</p>
 scalar field function derived from a 1D cross section or from the special case
 <code class="docutils literal notranslate"><span class="pre">&quot;power&quot;</span></code>.</p>
 <p>Examples:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">fission_rate_ff</span> <span class="o">=</span> <span class="n">phys</span><span class="o">.</span><span class="n">CreateFieldFunction</span><span class="p">(</span><span class="s2">&quot;fission_rate&quot;</span><span class="p">,</span> <span class="s2">&quot;sigma_f&quot;</span><span class="p">)</span>
-<span class="n">power_ff</span> <span class="o">=</span> <span class="n">phys</span><span class="o">.</span><span class="n">CreateFieldFunction</span><span class="p">(</span><span class="s2">&quot;power_generation&quot;</span><span class="p">,</span> <span class="s2">&quot;power&quot;</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">fission_rate_ff</span> <span class="o">=</span> <span class="n">phys</span><span class="o">.</span><span class="n">CreateFieldFunction</span><span class="p">(</span><span class="s2">"fission_rate"</span><span class="p">,</span> <span class="s2">"sigma_f"</span><span class="p">)</span>
+<span class="n">power_ff</span> <span class="o">=</span> <span class="n">phys</span><span class="o">.</span><span class="n">CreateFieldFunction</span><span class="p">(</span><span class="s2">"power_generation"</span><span class="p">,</span> <span class="s2">"power"</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>For a built-in or custom 1D XS name, this creates the field:</p>
@@ -281,8 +281,8 @@ scalar field function derived from a 1D cross section or from the special case
 <p>at each spatial point.</p>
 <p>If a power-normalized view is needed:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">power_ff</span> <span class="o">=</span> <span class="n">phys</span><span class="o">.</span><span class="n">CreateFieldFunction</span><span class="p">(</span>
-    <span class="s2">&quot;power_generation_norm&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;power&quot;</span><span class="p">,</span>
+    <span class="s2">"power_generation_norm"</span><span class="p">,</span>
+    <span class="s2">"power"</span><span class="p">,</span>
     <span class="n">power_normalization_target</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
@@ -379,17 +379,17 @@ names as well.</p>
 <span class="n">scalar_ffs</span> <span class="o">=</span> <span class="n">phys</span><span class="o">.</span><span class="n">GetScalarFluxFieldFunction</span><span class="p">()</span>
 <span class="n">FieldFunctionGridBased</span><span class="o">.</span><span class="n">ExportMultipleToPVTU</span><span class="p">(</span>
     <span class="n">scalar_ffs</span><span class="p">,</span>
-    <span class="s2">&quot;scalar_flux&quot;</span><span class="p">,</span>
+    <span class="s2">"scalar_flux"</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>
 <p>Export a derived field:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.fieldfunc</span><span class="w"> </span><span class="kn">import</span> <span class="n">FieldFunctionGridBased</span>
 
-<span class="n">power_ff</span> <span class="o">=</span> <span class="n">phys</span><span class="o">.</span><span class="n">CreateFieldFunction</span><span class="p">(</span><span class="s2">&quot;power_generation&quot;</span><span class="p">,</span> <span class="s2">&quot;power&quot;</span><span class="p">)</span>
+<span class="n">power_ff</span> <span class="o">=</span> <span class="n">phys</span><span class="o">.</span><span class="n">CreateFieldFunction</span><span class="p">(</span><span class="s2">"power_generation"</span><span class="p">,</span> <span class="s2">"power"</span><span class="p">)</span>
 <span class="n">FieldFunctionGridBased</span><span class="o">.</span><span class="n">ExportMultipleToPVTU</span><span class="p">(</span>
     <span class="p">[</span><span class="n">power_ff</span><span class="p">],</span>
-    <span class="s2">&quot;power&quot;</span><span class="p">,</span>
+    <span class="s2">"power"</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -397,11 +397,11 @@ names as well.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.fieldfunc</span><span class="w"> </span><span class="kn">import</span> <span class="n">FieldFunctionGridBased</span>
 
 <span class="n">scalar_ffs</span> <span class="o">=</span> <span class="n">phys</span><span class="o">.</span><span class="n">GetScalarFluxFieldFunction</span><span class="p">()</span>
-<span class="n">power_ff</span> <span class="o">=</span> <span class="n">phys</span><span class="o">.</span><span class="n">CreateFieldFunction</span><span class="p">(</span><span class="s2">&quot;power_generation&quot;</span><span class="p">,</span> <span class="s2">&quot;power&quot;</span><span class="p">)</span>
+<span class="n">power_ff</span> <span class="o">=</span> <span class="n">phys</span><span class="o">.</span><span class="n">CreateFieldFunction</span><span class="p">(</span><span class="s2">"power_generation"</span><span class="p">,</span> <span class="s2">"power"</span><span class="p">)</span>
 
 <span class="n">FieldFunctionGridBased</span><span class="o">.</span><span class="n">ExportMultipleToPVTU</span><span class="p">(</span>
     <span class="n">scalar_ffs</span> <span class="o">+</span> <span class="p">[</span><span class="n">power_ff</span><span class="p">],</span>
-    <span class="s2">&quot;transport_outputs&quot;</span><span class="p">,</span>
+    <span class="s2">"transport_outputs"</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -445,7 +445,7 @@ field function along a line.</p>
 <span class="n">ffi</span><span class="o">.</span><span class="n">SetFinalPoint</span><span class="p">(</span><span class="n">Vector3</span><span class="p">(</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span>
 <span class="n">ffi</span><span class="o">.</span><span class="n">SetNumberOfPoints</span><span class="p">(</span><span class="mi">101</span><span class="p">)</span>
 <span class="n">ffi</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
-<span class="n">ffi</span><span class="o">.</span><span class="n">ExportToCSV</span><span class="p">(</span><span class="s2">&quot;centerline&quot;</span><span class="p">)</span>
+<span class="n">ffi</span><span class="o">.</span><span class="n">ExportToCSV</span><span class="p">(</span><span class="s2">"centerline"</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>This is useful for profiles, attenuation curves, and one-dimensional
@@ -461,7 +461,7 @@ averages, sums, maxima, and function-weighted variants over a logical volume.</p
 <span class="n">ffi</span> <span class="o">=</span> <span class="n">FieldFunctionInterpolationVolume</span><span class="p">()</span>
 <span class="n">ffi</span><span class="o">.</span><span class="n">AddFieldFunction</span><span class="p">(</span><span class="n">phys</span><span class="o">.</span><span class="n">GetScalarFluxFieldFunction</span><span class="p">()[</span><span class="mi">0</span><span class="p">])</span>
 <span class="n">ffi</span><span class="o">.</span><span class="n">SetLogicalVolume</span><span class="p">(</span><span class="n">my_lv</span><span class="p">)</span>
-<span class="n">ffi</span><span class="o">.</span><span class="n">SetOperationType</span><span class="p">(</span><span class="s2">&quot;avg&quot;</span><span class="p">)</span>
+<span class="n">ffi</span><span class="o">.</span><span class="n">SetOperationType</span><span class="p">(</span><span class="s2">"avg"</span><span class="p">)</span>
 <span class="n">ffi</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 <span class="n">avg_value</span> <span class="o">=</span> <span class="n">ffi</span><span class="o">.</span><span class="n">GetValue</span><span class="p">()</span>
 </pre></div>
@@ -497,7 +497,7 @@ energy ranges.</p>
 
 <span class="n">pps</span> <span class="o">=</span> <span class="n">VolumePostprocessor</span><span class="p">(</span>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
-    <span class="n">value_type</span><span class="o">=</span><span class="s2">&quot;integral&quot;</span><span class="p">,</span>
+    <span class="n">value_type</span><span class="o">=</span><span class="s2">"integral"</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">pps</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">pps</span><span class="o">.</span><span class="n">GetValue</span><span class="p">()</span>
@@ -517,7 +517,7 @@ energy ranges.</p>
 to mesh blocks:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pps</span> <span class="o">=</span> <span class="n">VolumePostprocessor</span><span class="p">(</span>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
-    <span class="n">value_type</span><span class="o">=</span><span class="s2">&quot;integral&quot;</span><span class="p">,</span>
+    <span class="n">value_type</span><span class="o">=</span><span class="s2">"integral"</span><span class="p">,</span>
     <span class="n">block_ids</span><span class="o">=</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">],</span>
 <span class="p">)</span>
 </pre></div>
@@ -528,7 +528,7 @@ to mesh blocks:</p>
 <span class="n">lv</span> <span class="o">=</span> <span class="n">RPPLogicalVolume</span><span class="p">(</span><span class="n">xmin</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">xmax</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">ymin</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">ymax</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
 <span class="n">pps</span> <span class="o">=</span> <span class="n">VolumePostprocessor</span><span class="p">(</span>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
-    <span class="n">value_type</span><span class="o">=</span><span class="s2">&quot;avg&quot;</span><span class="p">,</span>
+    <span class="n">value_type</span><span class="o">=</span><span class="s2">"avg"</span><span class="p">,</span>
     <span class="n">logical_volumes</span><span class="o">=</span><span class="p">[</span><span class="n">lv</span><span class="p">],</span>
 <span class="p">)</span>
 </pre></div>
@@ -539,7 +539,7 @@ inside both:</p>
 <span class="n">lv2</span> <span class="o">=</span> <span class="n">RPPLogicalVolume</span><span class="p">(</span><span class="n">xmin</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">xmax</span><span class="o">=</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">ymin</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">ymax</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
 <span class="n">pps</span> <span class="o">=</span> <span class="n">VolumePostprocessor</span><span class="p">(</span>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
-    <span class="n">value_type</span><span class="o">=</span><span class="s2">&quot;integral&quot;</span><span class="p">,</span>
+    <span class="n">value_type</span><span class="o">=</span><span class="s2">"integral"</span><span class="p">,</span>
     <span class="n">logical_volumes</span><span class="o">=</span><span class="p">[</span><span class="n">lv1</span><span class="p">,</span> <span class="n">lv2</span><span class="p">],</span>
     <span class="n">block_ids</span><span class="o">=</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
 <span class="p">)</span>
@@ -555,7 +555,7 @@ restriction, or any logical volume, selects no cells.</p>
 single group:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pps</span> <span class="o">=</span> <span class="n">VolumePostprocessor</span><span class="p">(</span>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
-    <span class="n">value_type</span><span class="o">=</span><span class="s2">&quot;integral&quot;</span><span class="p">,</span>
+    <span class="n">value_type</span><span class="o">=</span><span class="s2">"integral"</span><span class="p">,</span>
     <span class="n">group</span><span class="o">=</span><span class="mi">6</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
@@ -563,7 +563,7 @@ single group:</p>
 <p>Or restrict to a single groupset:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pps</span> <span class="o">=</span> <span class="n">VolumePostprocessor</span><span class="p">(</span>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
-    <span class="n">value_type</span><span class="o">=</span><span class="s2">&quot;integral&quot;</span><span class="p">,</span>
+    <span class="n">value_type</span><span class="o">=</span><span class="s2">"integral"</span><span class="p">,</span>
     <span class="n">groupset</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
@@ -576,7 +576,7 @@ single group:</p>
 uniform multiplier:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pps</span> <span class="o">=</span> <span class="n">VolumePostprocessor</span><span class="p">(</span>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
-    <span class="n">value_type</span><span class="o">=</span><span class="s2">&quot;integral&quot;</span><span class="p">,</span>
+    <span class="n">value_type</span><span class="o">=</span><span class="s2">"integral"</span><span class="p">,</span>
     <span class="n">multiplier</span><span class="o">=</span><span class="mf">2.5</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
@@ -585,7 +585,7 @@ uniform multiplier:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">group_mults</span> <span class="o">=</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">]</span>  <span class="c1"># one per group</span>
 <span class="n">pps</span> <span class="o">=</span> <span class="n">VolumePostprocessor</span><span class="p">(</span>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
-    <span class="n">value_type</span><span class="o">=</span><span class="s2">&quot;integral&quot;</span><span class="p">,</span>
+    <span class="n">value_type</span><span class="o">=</span><span class="s2">"integral"</span><span class="p">,</span>
     <span class="n">group_multipliers</span><span class="o">=</span><span class="n">group_mults</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
@@ -593,8 +593,8 @@ uniform multiplier:</p>
 <p>Weight by a cross section (for example, fission rate):</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pps</span> <span class="o">=</span> <span class="n">VolumePostprocessor</span><span class="p">(</span>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
-    <span class="n">value_type</span><span class="o">=</span><span class="s2">&quot;integral&quot;</span><span class="p">,</span>
-    <span class="n">xs_multiplier</span><span class="o">=</span><span class="s2">&quot;sigma_f&quot;</span><span class="p">,</span>
+    <span class="n">value_type</span><span class="o">=</span><span class="s2">"integral"</span><span class="p">,</span>
+    <span class="n">xs_multiplier</span><span class="o">=</span><span class="s2">"sigma_f"</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -612,7 +612,7 @@ material. A definition without one value per group is rejected. Only one of
 value is a 2D array indexed as <code class="docutils literal notranslate"><span class="pre">result[region][group]</span></code>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pps</span> <span class="o">=</span> <span class="n">VolumePostprocessor</span><span class="p">(</span>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
-    <span class="n">value_type</span><span class="o">=</span><span class="s2">&quot;integral&quot;</span><span class="p">,</span>
+    <span class="n">value_type</span><span class="o">=</span><span class="s2">"integral"</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">pps</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">pps</span><span class="o">.</span><span class="n">GetValue</span><span class="p">()</span>
@@ -620,7 +620,7 @@ value is a 2D array indexed as <code class="docutils literal notranslate"><span 
 <span class="c1"># Single region, all groups</span>
 <span class="c1"># result[0] is a vector of values, one per group</span>
 <span class="k">for</span> <span class="n">group_index</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Group </span><span class="si">{</span><span class="n">group_index</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Group </span><span class="si">{</span><span class="n">group_index</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>With multiple logical volumes:</p>
@@ -628,7 +628,7 @@ value is a 2D array indexed as <code class="docutils literal notranslate"><span 
 <span class="n">lv2</span> <span class="o">=</span> <span class="n">RPPLogicalVolume</span><span class="p">(</span><span class="o">...</span><span class="p">)</span>
 <span class="n">pps</span> <span class="o">=</span> <span class="n">VolumePostprocessor</span><span class="p">(</span>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
-    <span class="n">value_type</span><span class="o">=</span><span class="s2">&quot;integral&quot;</span><span class="p">,</span>
+    <span class="n">value_type</span><span class="o">=</span><span class="s2">"integral"</span><span class="p">,</span>
     <span class="n">logical_volumes</span><span class="o">=</span><span class="p">[</span><span class="n">lv1</span><span class="p">,</span> <span class="n">lv2</span><span class="p">],</span>
 <span class="p">)</span>
 <span class="n">pps</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
@@ -641,7 +641,7 @@ value is a 2D array indexed as <code class="docutils literal notranslate"><span 
 <p>With energy restriction:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pps</span> <span class="o">=</span> <span class="n">VolumePostprocessor</span><span class="p">(</span>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
-    <span class="n">value_type</span><span class="o">=</span><span class="s2">&quot;integral&quot;</span><span class="p">,</span>
+    <span class="n">value_type</span><span class="o">=</span><span class="s2">"integral"</span><span class="p">,</span>
     <span class="n">group</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">pps</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
@@ -670,14 +670,14 @@ writes that state to disk, solves adjoint, then builds the postprocessor
 against the current (adjoint) state and the saved forward files:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.post</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossSectionSensitivityPostprocessor</span>
 
-<span class="c1"># ... solve forward, then phys.WriteAngularFluxes(&quot;forward_psi&quot;)</span>
-<span class="c1"># and phys.WriteFluxMoments(&quot;forward_phi&quot;)</span>
+<span class="c1"># ... solve forward, then phys.WriteAngularFluxes("forward_psi")</span>
+<span class="c1"># and phys.WriteFluxMoments("forward_phi")</span>
 <span class="c1"># ... solve adjoint (phys now holds the adjoint state)</span>
 
 <span class="n">sens</span> <span class="o">=</span> <span class="n">CrossSectionSensitivityPostprocessor</span><span class="p">(</span>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
-    <span class="n">sensitivity_type</span><span class="o">=</span><span class="s2">&quot;sigma_t&quot;</span><span class="p">,</span>
-    <span class="n">forward_angular_fluxes</span><span class="o">=</span><span class="s2">&quot;forward_psi&quot;</span><span class="p">,</span>
+    <span class="n">sensitivity_type</span><span class="o">=</span><span class="s2">"sigma_t"</span><span class="p">,</span>
+    <span class="n">forward_angular_fluxes</span><span class="o">=</span><span class="s2">"forward_psi"</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">sens</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">sens</span><span class="o">.</span><span class="n">GetValue</span><span class="p">()</span>
@@ -702,19 +702,19 @@ delayed-neutron fraction held fixed. Always a single column.</p></li>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Scattering sensitivity for group 2 -&gt; group 1, moment 0</span>
 <span class="n">scatter_sens</span> <span class="o">=</span> <span class="n">CrossSectionSensitivityPostprocessor</span><span class="p">(</span>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
-    <span class="n">sensitivity_type</span><span class="o">=</span><span class="s2">&quot;scatter&quot;</span><span class="p">,</span>
+    <span class="n">sensitivity_type</span><span class="o">=</span><span class="s2">"scatter"</span><span class="p">,</span>
     <span class="n">from_group</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
     <span class="n">to_group</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
     <span class="n">moment</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
-    <span class="n">forward_flux_moments</span><span class="o">=</span><span class="s2">&quot;forward_phi&quot;</span><span class="p">,</span>
+    <span class="n">forward_flux_moments</span><span class="o">=</span><span class="s2">"forward_phi"</span><span class="p">,</span>
 <span class="p">)</span>
 
 <span class="c1"># Production sensitivity for group 0</span>
 <span class="n">prod_sens</span> <span class="o">=</span> <span class="n">CrossSectionSensitivityPostprocessor</span><span class="p">(</span>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
-    <span class="n">sensitivity_type</span><span class="o">=</span><span class="s2">&quot;production&quot;</span><span class="p">,</span>
+    <span class="n">sensitivity_type</span><span class="o">=</span><span class="s2">"production"</span><span class="p">,</span>
     <span class="n">group</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
-    <span class="n">forward_flux_moments</span><span class="o">=</span><span class="s2">&quot;forward_phi&quot;</span><span class="p">,</span>
+    <span class="n">forward_flux_moments</span><span class="o">=</span><span class="s2">"forward_phi"</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -735,10 +735,10 @@ integral, and can be combined:</p>
 <span class="n">lv</span> <span class="o">=</span> <span class="n">RPPLogicalVolume</span><span class="p">(</span><span class="n">xmin</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">xmax</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">ymin</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">ymax</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
 <span class="n">sens</span> <span class="o">=</span> <span class="n">CrossSectionSensitivityPostprocessor</span><span class="p">(</span>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
-    <span class="n">sensitivity_type</span><span class="o">=</span><span class="s2">&quot;sigma_t&quot;</span><span class="p">,</span>
+    <span class="n">sensitivity_type</span><span class="o">=</span><span class="s2">"sigma_t"</span><span class="p">,</span>
     <span class="n">logical_volumes</span><span class="o">=</span><span class="p">[</span><span class="n">lv</span><span class="p">],</span>
     <span class="n">block_ids</span><span class="o">=</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
-    <span class="n">forward_angular_fluxes</span><span class="o">=</span><span class="s2">&quot;forward_psi&quot;</span><span class="p">,</span>
+    <span class="n">forward_angular_fluxes</span><span class="o">=</span><span class="s2">"forward_psi"</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -783,9 +783,9 @@ forward file as the adjoint term or the reverse.</p>
 which is dimensionless and easier to compare across coefficients:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">sens</span> <span class="o">=</span> <span class="n">CrossSectionSensitivityPostprocessor</span><span class="p">(</span>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
-    <span class="n">sensitivity_type</span><span class="o">=</span><span class="s2">&quot;sigma_t&quot;</span><span class="p">,</span>
+    <span class="n">sensitivity_type</span><span class="o">=</span><span class="s2">"sigma_t"</span><span class="p">,</span>
     <span class="n">relative</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-    <span class="n">forward_angular_fluxes</span><span class="o">=</span><span class="s2">&quot;forward_psi&quot;</span><span class="p">,</span>
+    <span class="n">forward_angular_fluxes</span><span class="o">=</span><span class="s2">"forward_psi"</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -833,14 +833,14 @@ k-eigenvalue sensitivities, normalized by the fission-weighted inner product
 <span class="math notranslate nohighlight">\(F\)</span> above, built from the same forward/adjoint flux-moment sources
 configured at construction. As above, this requires an actual forward and
 adjoint pair of states:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># ... solve forward, then phys.WriteFluxMoments(&quot;forward_phi&quot;)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># ... solve forward, then phys.WriteFluxMoments("forward_phi")</span>
 <span class="c1"># ... solve adjoint (phys now holds the adjoint state)</span>
 
 <span class="n">sens</span> <span class="o">=</span> <span class="n">CrossSectionSensitivityPostprocessor</span><span class="p">(</span>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
-    <span class="n">sensitivity_type</span><span class="o">=</span><span class="s2">&quot;production&quot;</span><span class="p">,</span>
+    <span class="n">sensitivity_type</span><span class="o">=</span><span class="s2">"production"</span><span class="p">,</span>
     <span class="n">group</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
-    <span class="n">forward_flux_moments</span><span class="o">=</span><span class="s2">&quot;forward_phi&quot;</span><span class="p">,</span>
+    <span class="n">forward_flux_moments</span><span class="o">=</span><span class="s2">"forward_phi"</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">sens</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 <span class="n">sens</span><span class="o">.</span><span class="n">ApplyKEigenvalueScaling</span><span class="p">(</span><span class="n">k_eff</span><span class="o">=</span><span class="mf">1.00123</span><span class="p">)</span>
@@ -862,7 +862,7 @@ return value is a 2D array indexed as <code class="docutils literal notranslate"
 
 <span class="c1"># Single region, sigma_t sensitivities for every group</span>
 <span class="k">for</span> <span class="n">group_index</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Group </span><span class="si">{</span><span class="n">group_index</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Group </span><span class="si">{</span><span class="n">group_index</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>

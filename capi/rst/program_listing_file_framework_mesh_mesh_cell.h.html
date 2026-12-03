@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Program Listing for File cell.h &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
 
@@ -17,9 +17,9 @@
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -90,8 +90,8 @@
 
 <span class="cp">#pragma once</span>
 
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;framework/data_types/vector3.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;framework/data_types/byte_array.h&quot;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/data_types/vector3.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/data_types/byte_array.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;limits&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;functional&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;tuple&gt;</span>
@@ -196,16 +196,16 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">CellFace</span>
 <span class="p">{</span>
 <span class="k">public</span><span class="o">:</span>
-<span class="w">  </span><span class="c1">/// Determines the neighbor&#39;s partition and whether it&#39;s local or not.</span>
+<span class="w">  </span><span class="c1">/// Determines the neighbor's partition and whether it's local or not.</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">IsNeighborLocal</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Mesh</span><span class="o">*</span><span class="w"> </span><span class="n">grid</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
-<span class="w">  </span><span class="c1">/// Determines the neighbor&#39;s partition.</span>
+<span class="w">  </span><span class="c1">/// Determines the neighbor's partition.</span>
 <span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="nf">GetNeighborPartitionID</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Mesh</span><span class="o">*</span><span class="w"> </span><span class="n">grid</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
-<span class="w">  </span><span class="c1">/// Determines the neighbor&#39;s local id.</span>
+<span class="w">  </span><span class="c1">/// Determines the neighbor's local id.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="nf">GetNeighborLocalID</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Mesh</span><span class="o">*</span><span class="w"> </span><span class="n">grid</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
-<span class="w">  </span><span class="c1">/// Determines the neighbor&#39;s associated face.</span>
+<span class="w">  </span><span class="c1">/// Determines the neighbor's associated face.</span>
 <span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="nf">GetNeighborAdjacentFaceIndex</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Mesh</span><span class="o">*</span><span class="w"> </span><span class="n">grid</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="c1">/// Computes the geometric info on the face.</span>
@@ -298,7 +298,7 @@
 <span class="cm">/**</span>
 <span class="cm"> * Hash functor for `CellFaceKey`.</span>
 <span class="cm"> *</span>
-<span class="cm"> * Adapted from Wolfgang Brehm&#39;s answer to mitigate systematic hash collisions in unordered maps</span>
+<span class="cm"> * Adapted from Wolfgang Brehm's answer to mitigate systematic hash collisions in unordered maps</span>
 <span class="cm"> * keyed by aggregate types (https://stackoverflow.com/a/50978188).</span>
 <span class="cm"> */</span>
 <span class="k">template</span><span class="w"> </span><span class="o">&lt;&gt;</span>

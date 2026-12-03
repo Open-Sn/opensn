@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Program Listing for File device_binding.h &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
 
@@ -17,9 +17,9 @@
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -106,7 +106,7 @@
 <span class="cm"> * (for example with `CUDA_VISIBLE_DEVICES`, `ROCR_VISIBLE_DEVICES` or `ONEAPI_DEVICE_SELECTOR`),</span>
 <span class="cm"> * puts each rank in a set of its own, so the rank uses the first GPU it was given.</span>
 <span class="cm"> *</span>
-<span class="cm"> * With CUDA or HIP, PETSc and OpenSn share the runtime&#39;s current device, and PETSc selects its</span>
+<span class="cm"> * With CUDA or HIP, PETSc and OpenSn share the runtime's current device, and PETSc selects its</span>
 <span class="cm"> * device while it initializes. When PETSc has a CUDA or HIP backend, this therefore sets its</span>
 <span class="cm"> * `-device_select_cuda` or `-device_select_hip` option, whichever matches that backend, to the</span>
 <span class="cm"> * selected device. Selecting a different PETSc device, for example through `PETSC_OPTIONS`, makes</span>
@@ -139,7 +139,7 @@
 
 <span class="cm">/**</span>
 <span class="cm"> * Returns an identifier of each GPU this process can see, in device order. The identifier combines</span>
-<span class="cm"> * the GPU&#39;s PCI bus ID and UUID, so it differs between the GPUs on a node and between the MIG</span>
+<span class="cm"> * the GPU's PCI bus ID and UUID, so it differs between the GPUs on a node and between the MIG</span>
 <span class="cm"> * instances of one GPU, and is the same in every process that sees the GPU. SYCL lists a GPU once</span>
 <span class="cm"> * for each of its backends that reaches it, so the same identifier can appear more than once.</span>
 <span class="cm"> * When a SYCL device does not support these queries, the identifiers are the device indices.</span>
@@ -150,7 +150,7 @@
 <span class="c1">/// Makes `device`, an index into GetVisibleGPUIDs(), the current GPU of the calling thread.</span>
 <span class="kt">void</span><span class="w"> </span><span class="nf">SetCurrentGPU</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">device</span><span class="p">);</span>
 
-<span class="c1">/// Returns whether OpenSn&#39;s GPU backend is CUDA or HIP, whose current device PETSc also sets.</span>
+<span class="c1">/// Returns whether OpenSn's GPU backend is CUDA or HIP, whose current device PETSc also sets.</span>
 <span class="kt">bool</span><span class="w"> </span><span class="nf">GPUBackendIsCUDAOrHIP</span><span class="p">();</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>

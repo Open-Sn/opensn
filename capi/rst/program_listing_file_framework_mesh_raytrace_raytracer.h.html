@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Program Listing for File raytracer.h &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
 
@@ -17,9 +17,9 @@
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -90,8 +90,8 @@
 
 <span class="cp">#pragma once</span>
 
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;framework/mesh/mesh/cell.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;framework/data_types/vector3.h&quot;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/mesh/mesh/cell.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/data_types/vector3.h"</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
 <span class="p">{</span>
@@ -115,7 +115,7 @@
 <span class="p">{</span>
 <span class="k">private</span><span class="o">:</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">Mesh</span><span class="o">&gt;</span><span class="w"> </span><span class="n">reference_grid_</span><span class="p">;</span>
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;*</span><span class="w"> </span><span class="n">cell_sizes_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;*</span><span class="w"> </span><span class="n">cell_sizes_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">epsilon_nudge_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0e-10</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">backward_tolerance_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0e-10</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">extension_distance_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0e5</span><span class="p">;</span>
@@ -123,7 +123,7 @@
 
 <span class="k">public</span><span class="o">:</span>
 <span class="w">  </span><span class="k">explicit</span><span class="w"> </span><span class="n">RayTracer</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">Mesh</span><span class="o">&gt;</span><span class="w"> </span><span class="n">grid</span><span class="p">,</span>
-<span class="w">                     </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;*</span><span class="w"> </span><span class="n">cell_sizes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">nullptr</span><span class="p">,</span>
+<span class="w">                     </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;*</span><span class="w"> </span><span class="n">cell_sizes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">,</span>
 <span class="w">                     </span><span class="kt">bool</span><span class="w"> </span><span class="n">perform_concavity_checks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">)</span>
 <span class="w">    </span><span class="o">:</span><span class="w"> </span><span class="n">reference_grid_</span><span class="p">(</span><span class="n">grid</span><span class="p">),</span>
 <span class="w">      </span><span class="n">cell_sizes_</span><span class="p">(</span><span class="n">cell_sizes</span><span class="p">),</span>
@@ -181,7 +181,7 @@
 <span class="cm"> * Computes the intersection of a line with a plane.</span>
 <span class="cm"> *</span>
 <span class="cm"> * The first step of this algorithm is to compute v0 and v1. These</span>
-<span class="cm"> * are vectors from the plane&#39;s reference point to each of the line-points,</span>
+<span class="cm"> * are vectors from the plane's reference point to each of the line-points,</span>
 <span class="cm"> * respectively.</span>
 <span class="cm"> * We then take the dot-products of these</span>
 <span class="cm"> * vectors with the plane normal.</span>
@@ -196,8 +196,8 @@
 <span class="cm"> *</span>
 <span class="cm"> * \param plane_normal The normal associated with the plane</span>
 <span class="cm"> * \param plane_point The reference point for the plane</span>
-<span class="cm"> * \param line_point_0 The line&#39;s initial point</span>
-<span class="cm"> * \param line_point_1 The line&#39;s destination point</span>
+<span class="cm"> * \param line_point_0 The line's initial point</span>
+<span class="cm"> * \param line_point_1 The line's destination point</span>
 <span class="cm"> * \param intersection_point The point to be populated with the intersection</span>
 <span class="cm"> *                           point</span>
 <span class="cm"> * \param weights The weights associated with this intersection</span>
@@ -209,7 +209,7 @@
 <span class="w">                             </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">line_point_0</span><span class="p">,</span>
 <span class="w">                             </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">line_point_1</span><span class="p">,</span>
 <span class="w">                             </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">intersection_point</span><span class="p">,</span>
-<span class="w">                             </span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="kt">double</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;*</span><span class="w"> </span><span class="n">weights</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">nullptr</span><span class="p">);</span>
+<span class="w">                             </span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="kt">double</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;*</span><span class="w"> </span><span class="n">weights</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span>
 
 <span class="cm">/**</span>
 <span class="cm"> * Given a strip defined by two points (v0,v1) and a normal, n, (meaning infinite in the direction</span>
@@ -223,7 +223,7 @@
 <span class="w">                             </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">line_point0</span><span class="p">,</span>
 <span class="w">                             </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">line_point1</span><span class="p">,</span>
 <span class="w">                             </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">intersection_point</span><span class="p">,</span>
-<span class="w">                             </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">distance_to_intersection</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">nullptr</span><span class="p">);</span>
+<span class="w">                             </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">distance_to_intersection</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span>
 
 <span class="c1">/// Given a triangle defined by three points, computes whether a line intersects this triangle.</span>
 <span class="kt">bool</span><span class="w"> </span><span class="nf">CheckLineIntersectTriangle2</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">tri_point0</span><span class="p">,</span>
@@ -232,7 +232,7 @@
 <span class="w">                                 </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">ray_posi</span><span class="p">,</span>
 <span class="w">                                 </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">ray_dir</span><span class="p">,</span>
 <span class="w">                                 </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">intersection_point</span><span class="p">,</span>
-<span class="w">                                 </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">distance_to_intersection</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">nullptr</span><span class="p">);</span>
+<span class="w">                                 </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">distance_to_intersection</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span>
 
 <span class="c1">/// Check whether a point lies in a triangle.</span>
 <span class="kt">bool</span><span class="w"> </span><span class="nf">CheckPointInTriangle</span><span class="p">(</span>

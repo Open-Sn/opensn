@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Binding C++ classes to Python &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../_static/pyopensn.css?v=59501074" />
 
@@ -17,9 +17,9 @@
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -138,14 +138,14 @@ development team.</p>
 <span class="w">  </span><span class="c1">// my class</span>
 <span class="w">  </span><span class="k">auto</span><span class="w"> </span><span class="n">my_class</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">py</span><span class="o">::</span><span class="n">class_</span><span class="o">&lt;</span><span class="n">MyClass</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">MyClass</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">BaseClassIfBinded</span><span class="o">&gt;</span><span class="p">(</span>
 <span class="w">    </span><span class="n">aquad</span><span class="p">,</span>
-<span class="w">    </span><span class="s">&quot;MyClass&quot;</span><span class="p">,</span>
-<span class="w">    </span><span class="sa">R</span><span class="s">&quot;</span><span class="dl">(</span>
+<span class="w">    </span><span class="s">"MyClass"</span><span class="p">,</span>
+<span class="w">    </span><span class="sa">R</span><span class="s">"</span><span class="dl">(</span>
 <span class="s">    Short description...</span>
 
 <span class="s">    Long description of MyClass...</span>
 
 <span class="s">    Wrapper of :cpp:class:`opensn::MyClass`.</span>
-<span class="s">    </span><span class="dl">)</span><span class="s">&quot;</span>
+<span class="s">    </span><span class="dl">)</span><span class="s">"</span>
 <span class="w">  </span><span class="p">);</span>
 <span class="w">  </span><span class="n">my_class</span><span class="p">.</span><span class="n">def</span><span class="p">(</span>
 <span class="w">    </span><span class="n">py</span><span class="o">::</span><span class="n">init</span><span class="p">(</span>
@@ -154,7 +154,7 @@ development team.</p>
 <span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">make_shared</span><span class="o">&lt;</span><span class="n">MyClass</span><span class="o">&gt;</span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">);</span>
 <span class="w">      </span><span class="p">}</span>
 <span class="w">    </span><span class="p">),</span>
-<span class="w">    </span><span class="sa">R</span><span class="s">&quot;</span><span class="dl">(</span>
+<span class="w">    </span><span class="sa">R</span><span class="s">"</span><span class="dl">(</span>
 <span class="s">    Constructor documentation...</span>
 
 <span class="s">    Parameters</span>
@@ -165,15 +165,15 @@ development team.</p>
 <span class="s">        ...</span>
 <span class="s">    c: str</span>
 <span class="s">        ...</span>
-<span class="s">    </span><span class="dl">)</span><span class="s">&quot;</span><span class="p">,</span>
-<span class="w">    </span><span class="n">py</span><span class="o">::</span><span class="n">arg</span><span class="p">(</span><span class="s">&quot;a&quot;</span><span class="p">),</span>
-<span class="w">    </span><span class="n">py</span><span class="o">::</span><span class="n">arg</span><span class="p">(</span><span class="s">&quot;b&quot;</span><span class="p">),</span>
-<span class="w">    </span><span class="n">py</span><span class="o">::</span><span class="n">arg</span><span class="p">(</span><span class="s">&quot;c&quot;</span><span class="p">)</span>
+<span class="s">    </span><span class="dl">)</span><span class="s">"</span><span class="p">,</span>
+<span class="w">    </span><span class="n">py</span><span class="o">::</span><span class="n">arg</span><span class="p">(</span><span class="s">"a"</span><span class="p">),</span>
+<span class="w">    </span><span class="n">py</span><span class="o">::</span><span class="n">arg</span><span class="p">(</span><span class="s">"b"</span><span class="p">),</span>
+<span class="w">    </span><span class="n">py</span><span class="o">::</span><span class="n">arg</span><span class="p">(</span><span class="s">"c"</span><span class="p">)</span>
 <span class="w">  </span><span class="p">);</span>
 <span class="w">  </span><span class="n">my_class</span><span class="p">.</span><span class="n">def</span><span class="p">(</span>
-<span class="w">    </span><span class="s">&quot;MyMethod1&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="s">"MyMethod1"</span><span class="p">,</span>
 <span class="w">    </span><span class="o">&amp;</span><span class="n">MyClass</span><span class="o">::</span><span class="n">MyMethod1</span><span class="p">,</span>
-<span class="w">    </span><span class="sa">R</span><span class="s">&quot;</span><span class="dl">(</span>
+<span class="w">    </span><span class="sa">R</span><span class="s">"</span><span class="dl">(</span>
 <span class="s">    Docstrings...</span>
 
 <span class="s">    Parameters</span>
@@ -182,16 +182,16 @@ development team.</p>
 <span class="s">        String ...</span>
 <span class="s">    b: int, default=1</span>
 <span class="s">        Number of...</span>
-<span class="s">    </span><span class="dl">)</span><span class="s">&quot;</span><span class="p">,</span>
-<span class="w">    </span><span class="n">py</span><span class="o">::</span><span class="n">arg</span><span class="p">(</span><span class="s">&quot;a&quot;</span><span class="p">),</span>
-<span class="w">    </span><span class="n">py</span><span class="o">::</span><span class="n">arg</span><span class="p">(</span><span class="s">&quot;b&quot;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
+<span class="s">    </span><span class="dl">)</span><span class="s">"</span><span class="p">,</span>
+<span class="w">    </span><span class="n">py</span><span class="o">::</span><span class="n">arg</span><span class="p">(</span><span class="s">"a"</span><span class="p">),</span>
+<span class="w">    </span><span class="n">py</span><span class="o">::</span><span class="n">arg</span><span class="p">(</span><span class="s">"b"</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
 <span class="w">  </span><span class="p">);</span>
 <span class="w">  </span><span class="n">my_class</span><span class="p">.</span><span class="n">def_static</span><span class="p">(</span>
-<span class="w">    </span><span class="s">&quot;MyClassMethod&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="s">"MyClassMethod"</span><span class="p">,</span>
 <span class="w">    </span><span class="o">&amp;</span><span class="n">MyClass</span><span class="o">::</span><span class="n">MyClassMethod</span><span class="p">,</span>
-<span class="w">    </span><span class="sa">R</span><span class="s">&quot;</span><span class="dl">(</span>
+<span class="w">    </span><span class="sa">R</span><span class="s">"</span><span class="dl">(</span>
 <span class="s">    ...</span>
-<span class="s">    </span><span class="dl">)</span><span class="s">&quot;</span><span class="p">,</span>
+<span class="s">    </span><span class="dl">)</span><span class="s">"</span><span class="p">,</span>
 <span class="w">    </span><span class="p">...</span>
 <span class="w">  </span><span class="p">);</span>
 <span class="w">  </span><span class="c1">// clang-format on</span>
@@ -200,7 +200,7 @@ development team.</p>
 <span class="kt">void</span>
 <span class="nf">py_aquad</span><span class="p">(</span><span class="n">py</span><span class="o">::</span><span class="k">module</span><span class="o">&amp;</span><span class="w"> </span><span class="n">pyopensn</span><span class="p">)</span>
 <span class="p">{</span>
-<span class="w">  </span><span class="n">py</span><span class="o">::</span><span class="k">module</span><span class="w"> </span><span class="n">aquad</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pyopensn</span><span class="p">.</span><span class="n">def_submodule</span><span class="p">(</span><span class="s">&quot;aquad&quot;</span><span class="p">,</span><span class="w"> </span><span class="s">&quot;Angular quadrature module.&quot;</span><span class="p">);</span>
+<span class="w">  </span><span class="n">py</span><span class="o">::</span><span class="k">module</span><span class="w"> </span><span class="n">aquad</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pyopensn</span><span class="p">.</span><span class="n">def_submodule</span><span class="p">(</span><span class="s">"aquad"</span><span class="p">,</span><span class="w"> </span><span class="s">"Angular quadrature module."</span><span class="p">);</span>
 <span class="w">  </span><span class="p">...</span>
 <span class="w">  </span><span class="n">WrapMyClass</span><span class="p">(</span><span class="n">aquad</span><span class="p">);</span>
 <span class="p">}</span>
@@ -241,7 +241,7 @@ process.</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">CMAKE_ARGS</span></code>: extra arguments to pass to CMake during configure step.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">BUILD_ARGS</span></code>: extra arguments to pass to CMake during build step.</p></li>
 </ul>
-<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span class="nv">CMAKE_ARGS</span><span class="o">=</span><span class="s1">&#39;-DOPENSN_WITH_DOCS=ON&#39;</span><span class="w"> </span><span class="nv">BUILD_ARGS</span><span class="o">=</span><span class="s1">&#39;--target __init__ --target doc&#39;</span><span class="w"> </span>python<span class="w"> </span>setup.py<span class="w"> </span>build_ext<span class="w"> </span>--inplace
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span class="nv">CMAKE_ARGS</span><span class="o">=</span><span class="s1">'-DOPENSN_WITH_DOCS=ON'</span><span class="w"> </span><span class="nv">BUILD_ARGS</span><span class="o">=</span><span class="s1">'--target __init__ --target doc'</span><span class="w"> </span>python<span class="w"> </span>setup.py<span class="w"> </span>build_ext<span class="w"> </span>--inplace
 </pre></div>
 </div>
 </section>

@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>13. CSDA Charged-Particle Transport &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../_static/pyopensn.css?v=59501074" />
 
@@ -17,14 +17,14 @@
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
       <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
-      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
@@ -170,24 +170,24 @@ result.</p></li>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.solver</span><span class="w"> </span><span class="kn">import</span> <span class="n">DiscreteOrdinatesProblem</span><span class="p">,</span> <span class="n">SteadyStateSourceSolver</span>
 
 <span class="n">xs</span> <span class="o">=</span> <span class="n">MultiGroupXS</span><span class="p">()</span>
-<span class="n">xs</span><span class="o">.</span><span class="n">LoadFromCEPXS</span><span class="p">(</span><span class="s2">&quot;plastic_csda.bxslib&quot;</span><span class="p">,</span> <span class="n">material_id</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">csda_format</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">xs</span><span class="o">.</span><span class="n">LoadFromCEPXS</span><span class="p">(</span><span class="s2">"plastic_csda.bxslib"</span><span class="p">,</span> <span class="n">material_id</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">csda_format</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
 <span class="n">problem</span> <span class="o">=</span> <span class="n">DiscreteOrdinatesProblem</span><span class="p">(</span>
     <span class="n">mesh</span><span class="o">=</span><span class="n">mesh</span><span class="p">,</span>
     <span class="n">num_groups</span><span class="o">=</span><span class="n">xs</span><span class="o">.</span><span class="n">num_groups</span><span class="p">,</span>
     <span class="n">groupsets</span><span class="o">=</span><span class="p">[</span>
         <span class="p">{</span>
-            <span class="s2">&quot;groups_from_to&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">xs</span><span class="o">.</span><span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
-            <span class="s2">&quot;angular_quadrature&quot;</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
-            <span class="s2">&quot;inner_linear_method&quot;</span><span class="p">:</span> <span class="s2">&quot;petsc_gmres&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;l_abs_tol&quot;</span><span class="p">:</span> <span class="mf">1.0e-10</span><span class="p">,</span>
+            <span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">xs</span><span class="o">.</span><span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
+            <span class="s2">"angular_quadrature"</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
+            <span class="s2">"inner_linear_method"</span><span class="p">:</span> <span class="s2">"petsc_gmres"</span><span class="p">,</span>
+            <span class="s2">"l_abs_tol"</span><span class="p">:</span> <span class="mf">1.0e-10</span><span class="p">,</span>
         <span class="p">},</span>
     <span class="p">],</span>
-    <span class="n">xs_map</span><span class="o">=</span><span class="p">[{</span><span class="s2">&quot;block_ids&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">&quot;xs&quot;</span><span class="p">:</span> <span class="n">xs</span><span class="p">}],</span>
+    <span class="n">xs_map</span><span class="o">=</span><span class="p">[{</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">xs</span><span class="p">}],</span>
     <span class="n">boundary_conditions</span><span class="o">=</span><span class="n">boundary_conditions</span><span class="p">,</span>
     <span class="n">volumetric_sources</span><span class="o">=</span><span class="n">volumetric_sources</span><span class="p">,</span>
-    <span class="n">options</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;csda_enabled&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
-    <span class="n">sweep_type</span><span class="o">=</span><span class="s2">&quot;AAH&quot;</span><span class="p">,</span>
+    <span class="n">options</span><span class="o">=</span><span class="p">{</span><span class="s2">"csda_enabled"</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
+    <span class="n">sweep_type</span><span class="o">=</span><span class="s2">"AAH"</span><span class="p">,</span>
 <span class="p">)</span>
 
 <span class="n">solver</span> <span class="o">=</span> <span class="n">SteadyStateSourceSolver</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">,</span> <span class="n">compute_balance</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
@@ -195,8 +195,8 @@ result.</p></li>
 <span class="n">solver</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 
 <span class="n">balance</span> <span class="o">=</span> <span class="n">solver</span><span class="o">.</span><span class="n">ComputeBalanceTable</span><span class="p">()</span>
-<span class="n">edep</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">CreateFieldFunction</span><span class="p">(</span><span class="s2">&quot;edep&quot;</span><span class="p">,</span> <span class="s2">&quot;csda_energy_deposition&quot;</span><span class="p">)</span>
-<span class="n">cdep</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">CreateFieldFunction</span><span class="p">(</span><span class="s2">&quot;cdep&quot;</span><span class="p">,</span> <span class="s2">&quot;csda_charge_deposition&quot;</span><span class="p">)</span>
+<span class="n">edep</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">CreateFieldFunction</span><span class="p">(</span><span class="s2">"edep"</span><span class="p">,</span> <span class="s2">"csda_energy_deposition"</span><span class="p">)</span>
+<span class="n">cdep</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">CreateFieldFunction</span><span class="p">(</span><span class="s2">"cdep"</span><span class="p">,</span> <span class="s2">"csda_charge_deposition"</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>
@@ -204,7 +204,7 @@ result.</p></li>
 <h2><span class="section-number">13.2. </span>CEPXS CSDA Data<a class="headerlink" href="#cepxs-csda-data" title="Link to this heading"></a></h2>
 <p>Use <a class="reference internal" href="../pyapi/generated/pyopensn.xs.MultiGroupXS.html#pyopensn.xs.MultiGroupXS.LoadFromCEPXS" title="pyopensn.xs.MultiGroupXS.LoadFromCEPXS"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.xs.MultiGroupXS.LoadFromCEPXS()</span></code></a> for CEPXS-BFP binary
 libraries:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">xs</span><span class="o">.</span><span class="n">LoadFromCEPXS</span><span class="p">(</span><span class="s2">&quot;material.bxslib&quot;</span><span class="p">,</span> <span class="n">material_id</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">csda_format</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">xs</span><span class="o">.</span><span class="n">LoadFromCEPXS</span><span class="p">(</span><span class="s2">"material.bxslib"</span><span class="p">,</span> <span class="n">material_id</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">csda_format</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </pre></div>
 </div>
 <div class="admonition note">
@@ -230,10 +230,10 @@ electrons. A single block with zero stopping power remains unspecified so that a
 void material can inherit the species used by the other materials. For a
 multi-block CSDA library, provide the order reported in the CEPXS output file:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">xs</span><span class="o">.</span><span class="n">LoadFromCEPXS</span><span class="p">(</span>
-    <span class="s2">&quot;material.bxslib&quot;</span><span class="p">,</span>
+    <span class="s2">"material.bxslib"</span><span class="p">,</span>
     <span class="n">material_id</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
     <span class="n">csda_format</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-    <span class="n">particle_order</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;electron&quot;</span><span class="p">,</span> <span class="s2">&quot;photon&quot;</span><span class="p">],</span>
+    <span class="n">particle_order</span><span class="o">=</span><span class="p">[</span><span class="s2">"electron"</span><span class="p">,</span> <span class="s2">"photon"</span><span class="p">],</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -292,7 +292,7 @@ order, so check convergence in both.</p>
 <p>CSDA is enabled with the problem option <code class="docutils literal notranslate"><span class="pre">csda_enabled</span></code>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">problem</span> <span class="o">=</span> <span class="n">DiscreteOrdinatesProblem</span><span class="p">(</span>
     <span class="o">...</span><span class="p">,</span>
-    <span class="n">options</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;csda_enabled&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
+    <span class="n">options</span><span class="o">=</span><span class="p">{</span><span class="s2">"csda_enabled"</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -432,11 +432,11 @@ scattering sources of the groups below it. Groupsets without charged-particle
 groups use the standard WGDSA operator. See <a class="reference internal" href="../theory/csda.html#theory-csda-wgdsa"><span class="std std-ref">Within-group diffusion synthetic acceleration</span></a>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">groupsets</span><span class="o">=</span><span class="p">[</span>
     <span class="p">{</span>
-        <span class="s2">&quot;groups_from_to&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">xs</span><span class="o">.</span><span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
-        <span class="s2">&quot;angular_quadrature&quot;</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
-        <span class="s2">&quot;inner_linear_method&quot;</span><span class="p">:</span> <span class="s2">&quot;petsc_fgmres&quot;</span><span class="p">,</span>
-        <span class="s2">&quot;l_abs_tol&quot;</span><span class="p">:</span> <span class="mf">1.0e-10</span><span class="p">,</span>
-        <span class="s2">&quot;apply_wgdsa&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">xs</span><span class="o">.</span><span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
+        <span class="s2">"angular_quadrature"</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
+        <span class="s2">"inner_linear_method"</span><span class="p">:</span> <span class="s2">"petsc_fgmres"</span><span class="p">,</span>
+        <span class="s2">"l_abs_tol"</span><span class="p">:</span> <span class="mf">1.0e-10</span><span class="p">,</span>
+        <span class="s2">"apply_wgdsa"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
     <span class="p">},</span>
 <span class="p">]</span>
 </pre></div>

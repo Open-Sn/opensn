@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Program Listing for File unknown_manager.h &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
 
@@ -17,9 +17,9 @@
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -132,7 +132,7 @@
 <span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">c</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">num_components</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">c</span><span class="p">)</span>
 <span class="w">    </span><span class="p">{</span>
 <span class="w">      </span><span class="n">std</span><span class="o">::</span><span class="n">ostringstream</span><span class="w"> </span><span class="n">oss</span><span class="p">;</span>
-<span class="w">      </span><span class="n">oss</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">&#39; &#39;</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">setw</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">setfill</span><span class="p">(</span><span class="sc">&#39;0&#39;</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">c</span><span class="p">;</span>
+<span class="w">      </span><span class="n">oss</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="sc">' '</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">setw</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">setfill</span><span class="p">(</span><span class="sc">'0'</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">c</span><span class="p">;</span>
 <span class="w">      </span><span class="n">component_names</span><span class="p">[</span><span class="n">c</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">oss</span><span class="p">.</span><span class="n">str</span><span class="p">();</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="w">    </span><span class="n">num_off_block_connections</span><span class="p">.</span><span class="n">resize</span><span class="p">(</span><span class="n">num_components</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
@@ -145,40 +145,40 @@
 <span class="w">    </span><span class="p">{</span>
 <span class="w">      </span><span class="k">case</span><span class="w"> </span><span class="no">UnknownType</span><span class="o">::</span><span class="no">SCALAR</span><span class="p">:</span>
 <span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">component_number</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">num_components</span><span class="p">)</span>
-<span class="w">          </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">out_of_range</span><span class="p">(</span><span class="s">&quot;Attempting to access component &quot;</span><span class="w"> </span><span class="o">+</span>
+<span class="w">          </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">out_of_range</span><span class="p">(</span><span class="s">"Attempting to access component "</span><span class="w"> </span><span class="o">+</span>
 <span class="w">                                  </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">component_number</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
-<span class="w">                                  </span><span class="s">&quot;&gt;=1&quot;</span>
-<span class="w">                                  </span><span class="s">&quot; for a SCALAR unknown.&quot;</span><span class="p">);</span>
+<span class="w">                                  </span><span class="s">"&gt;=1"</span>
+<span class="w">                                  </span><span class="s">" for a SCALAR unknown."</span><span class="p">);</span>
 <span class="w">        </span><span class="n">map_value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">        </span><span class="k">break</span><span class="p">;</span>
 <span class="w">      </span><span class="k">case</span><span class="w"> </span><span class="no">UnknownType</span><span class="o">::</span><span class="no">VECTOR_2</span><span class="p">:</span>
 <span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">component_number</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">num_components</span><span class="p">)</span>
-<span class="w">          </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">out_of_range</span><span class="p">(</span><span class="s">&quot;Attempting to access component &quot;</span><span class="w"> </span><span class="o">+</span>
+<span class="w">          </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">out_of_range</span><span class="p">(</span><span class="s">"Attempting to access component "</span><span class="w"> </span><span class="o">+</span>
 <span class="w">                                  </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">component_number</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
-<span class="w">                                  </span><span class="s">&quot;&gt;=2&quot;</span>
-<span class="w">                                  </span><span class="s">&quot; for a VECTOR_2 unknown.&quot;</span><span class="p">);</span>
+<span class="w">                                  </span><span class="s">"&gt;=2"</span>
+<span class="w">                                  </span><span class="s">" for a VECTOR_2 unknown."</span><span class="p">);</span>
 <span class="w">        </span><span class="n">map_value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">map_begin</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">component_number</span><span class="p">;</span>
 <span class="w">        </span><span class="k">break</span><span class="p">;</span>
 <span class="w">      </span><span class="k">case</span><span class="w"> </span><span class="no">UnknownType</span><span class="o">::</span><span class="no">VECTOR_3</span><span class="p">:</span>
 <span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">component_number</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">num_components</span><span class="p">)</span>
-<span class="w">          </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">out_of_range</span><span class="p">(</span><span class="s">&quot;Attempting to access component &quot;</span><span class="w"> </span><span class="o">+</span>
+<span class="w">          </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">out_of_range</span><span class="p">(</span><span class="s">"Attempting to access component "</span><span class="w"> </span><span class="o">+</span>
 <span class="w">                                  </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">component_number</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
-<span class="w">                                  </span><span class="s">&quot;&gt;=3&quot;</span>
-<span class="w">                                  </span><span class="s">&quot; for a VECTOR_3 unknown.&quot;</span><span class="p">);</span>
+<span class="w">                                  </span><span class="s">"&gt;=3"</span>
+<span class="w">                                  </span><span class="s">" for a VECTOR_3 unknown."</span><span class="p">);</span>
 <span class="w">        </span><span class="n">map_value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">map_begin</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">component_number</span><span class="p">;</span>
 <span class="w">        </span><span class="k">break</span><span class="p">;</span>
 <span class="w">      </span><span class="k">case</span><span class="w"> </span><span class="no">UnknownType</span><span class="o">::</span><span class="no">VECTOR_N</span><span class="p">:</span>
 <span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">component_number</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">num_components</span><span class="p">)</span>
 <span class="w">          </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">out_of_range</span><span class="p">(</span>
-<span class="w">            </span><span class="s">&quot;Attempting to access component &quot;</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">component_number</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
-<span class="w">            </span><span class="s">&quot;&gt;=&quot;</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">num_components</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">&quot; for a VECTOR_N unknown.&quot;</span><span class="p">);</span>
+<span class="w">            </span><span class="s">"Attempting to access component "</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">component_number</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">            </span><span class="s">"&gt;="</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">num_components</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">" for a VECTOR_N unknown."</span><span class="p">);</span>
 <span class="w">        </span><span class="n">map_value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">map_begin</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">component_number</span><span class="p">;</span>
 <span class="w">        </span><span class="k">break</span><span class="p">;</span>
 <span class="w">      </span><span class="k">case</span><span class="w"> </span><span class="no">UnknownType</span><span class="o">::</span><span class="no">TENSOR</span><span class="p">:</span>
 <span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">component_number</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">num_components</span><span class="p">)</span>
-<span class="w">          </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">out_of_range</span><span class="p">(</span><span class="s">&quot;Attempting to access component &quot;</span><span class="w"> </span><span class="o">+</span>
+<span class="w">          </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">out_of_range</span><span class="p">(</span><span class="s">"Attempting to access component "</span><span class="w"> </span><span class="o">+</span>
 <span class="w">                                  </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">component_number</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
-<span class="w">                                  </span><span class="s">&quot;&gt;=&quot;</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">num_components</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">&quot; for a TENSOR unknown.&quot;</span><span class="p">);</span>
+<span class="w">                                  </span><span class="s">"&gt;="</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">num_components</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">" for a TENSOR unknown."</span><span class="p">);</span>
 <span class="w">        </span><span class="n">map_value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">map_begin</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">component_number</span><span class="p">;</span>
 <span class="w">        </span><span class="k">break</span><span class="p">;</span>
 <span class="w">      </span><span class="k">default</span><span class="o">:</span>
@@ -263,7 +263,7 @@
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">AddUnknown</span><span class="p">(</span><span class="n">UnknownType</span><span class="w"> </span><span class="n">unk_type</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">dimension</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
 
-<span class="w">  </span><span class="c1">/// Maps the unknown&#39;s component within the storage of a node.</span>
+<span class="w">  </span><span class="c1">/// Maps the unknown's component within the storage of a node.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">MapUnknown</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">unknown_id</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">component</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="c1">/// Determines the total number of components over all unknowns.</span>

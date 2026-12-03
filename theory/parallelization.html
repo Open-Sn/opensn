@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>7. Parallel Sweeps &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../_static/pyopensn.css?v=59501074" />
 
@@ -17,14 +17,14 @@
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
       <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
-      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
@@ -126,7 +126,7 @@ order by each processor.</p></li>
 aggregation, partitioning, and scheduling. The interplay of the three
 components is complex and nuanced, and the reader is referred to the
 recommended references for more detailed discussions,
-<span id="id1">Mathis <em>et al.</em> [<a class="reference internal" href="#id98" title="Mark M Mathis, Nancy M Amato, and Marvin L Adams. A general performance model for parallel sweeps on orthogonal grids for particle transport calculations. In Proceedings of the 14th international conference on Supercomputing, 255–263. ACM, 2000.">MAA00</a>]</span>, <span id="id2">Koch <em>et al.</em> [<a class="reference internal" href="#id101" title="Kenneth R Koch, Randal S Baker, and Raymond E Alcouffe. Solution of the first-order form of three-dimensional discrete ordinates equations on a massively parallel machine. In Transactions of the American Nuclear Society, volume 65, 198-199. 1992.">KBA92</a>]</span>, <span id="id3">Baker and Koch [<a class="reference internal" href="#id102" title="Randal S Baker and Kenneth R Koch. An $s_n$ algorithm for the massively parallel cm-200 computer. Nuclear Science and Engineering, 1998.">BK98</a>]</span>, <span id="id4">Bailey and Falgout [<a class="reference internal" href="#id104" title="Teresa S Bailey and Robert D Falgout. Analysis of massively parallel discrete-ordinates transport sweep algorithms with collisions. In International Conference on Mathematics, Computational Methods &amp; Reactor Physics, Saratoga Springs, NY. 2009.">BF09</a>]</span>, <span id="id5">Pautz [<a class="reference internal" href="#id109" title="Shawn D Pautz. An algorithm for parallel $s_n$ sweeps on unstructured meshes. Nuclear Science and Engineering, 140(2):111–136, 2002.">Pau02</a>]</span>, <span id="id6">Zeyao and Lianxiang [<a class="reference internal" href="#id111" title="Mo Zeyao and Fu Lianxiang. Parallel flux sweep algorithm for neutron transport on unstructured grid. The Journal of Supercomputing, 30(1):5–17, 2004.">ZL04</a>]</span>, <span id="id7">Hanebutte and Lewis [<a class="reference internal" href="#id112" title="UR Hanebutte and EE Lewis. A massively parallel discrete ordinates response matrix method for neutron transport. Nuclear Science and Engineering, 1992.">HL92</a>]</span>, <span id="id8">Brown <em>et al.</em> [<a class="reference internal" href="#id114" title="Peter N Brown, Britton Chang, Milo R Dorr, Ulf R Hanebutte, and Carol S Woodward. Performing three-dimensional neutral particle transport calculations on tera scale computers. In High Performance Computing, volume 99, 11–15. 1999.">BCD+99</a>]</span>, <span id="id9">Brown <em>et al.</em> [<a class="reference internal" href="#id115" title="PN Brown, B Chang, UR Hanebutte, and CS Woodward. The quest for a high performance boltzmann transport solver. In International conference on applications of high-performance computing in engineering n o, volume 6. 2000.">BCHW00</a>]</span>, <span id="id10">Adams <em>et al.</em> [<a class="reference internal" href="#id99" title="Michael P Adams, Marvin L Adams, W Daryl Hawkins, Timmie Smith, Lawrence Rauchwerger, Nancy M Amato, Teresa S Bailey, and Robert D Falgout. Provably optimal parallel transport sweeps on regular grids. In Proc. International Conference on Mathematics and Computational Methods Applied to Nuclear Science &amp; Engineering, Idaho. 2013.">AAH+13</a>]</span>, <span id="id11">Hawkins <em>et al.</em> [<a class="reference internal" href="#id100" title="William Daryl Hawkins, Timmie Smith, Michael P Adams, Lawrence Rauchwerger, Nancy M Amato, and Marvin L Adams. Efficient massively parallel transport sweeps. In Transactions of the American Nuclear Society, volume 107, 477-481. 2012.">HSA+12</a>]</span>, <span id="id12">Vermaak <em>et al.</em> [<a class="reference internal" href="#id122" title="Jan IC Vermaak, Jean C Ragusa, Marvin L Adams, and Jim E Morel. Massively parallel transport sweeps on meshes with cyclic dependencies. Journal of Computational Physics, 425:109892, 2021.">VRAM21</a>]</span>.
+<span class="bibtex-citation" id="id1">Mathis <em>et al.</em> [<a class="reference internal" href="#id98" title="Mark M Mathis, Nancy M Amato, and Marvin L Adams. A general performance model for parallel sweeps on orthogonal grids for particle transport calculations. In Proceedings of the 14th international conference on Supercomputing, 255–263. ACM, 2000.">MAA00</a>]</span>, <span class="bibtex-citation" id="id2">Koch <em>et al.</em> [<a class="reference internal" href="#id101" title="Kenneth R Koch, Randal S Baker, and Raymond E Alcouffe. Solution of the first-order form of three-dimensional discrete ordinates equations on a massively parallel machine. In Transactions of the American Nuclear Society, volume 65, 198-199. 1992.">KBA92</a>]</span>, <span class="bibtex-citation" id="id3">Baker and Koch [<a class="reference internal" href="#id102" title="Randal S Baker and Kenneth R Koch. An $s_n$ algorithm for the massively parallel cm-200 computer. Nuclear Science and Engineering, 1998.">BK98</a>]</span>, <span class="bibtex-citation" id="id4">Bailey and Falgout [<a class="reference internal" href="#id104" title="Teresa S Bailey and Robert D Falgout. Analysis of massively parallel discrete-ordinates transport sweep algorithms with collisions. In International Conference on Mathematics, Computational Methods &amp; Reactor Physics, Saratoga Springs, NY. 2009.">BF09</a>]</span>, <span class="bibtex-citation" id="id5">Pautz [<a class="reference internal" href="#id109" title="Shawn D Pautz. An algorithm for parallel $s_n$ sweeps on unstructured meshes. Nuclear Science and Engineering, 140(2):111–136, 2002.">Pau02</a>]</span>, <span class="bibtex-citation" id="id6">Zeyao and Lianxiang [<a class="reference internal" href="#id111" title="Mo Zeyao and Fu Lianxiang. Parallel flux sweep algorithm for neutron transport on unstructured grid. The Journal of Supercomputing, 30(1):5–17, 2004.">ZL04</a>]</span>, <span class="bibtex-citation" id="id7">Hanebutte and Lewis [<a class="reference internal" href="#id112" title="UR Hanebutte and EE Lewis. A massively parallel discrete ordinates response matrix method for neutron transport. Nuclear Science and Engineering, 1992.">HL92</a>]</span>, <span class="bibtex-citation" id="id8">Brown <em>et al.</em> [<a class="reference internal" href="#id114" title="Peter N Brown, Britton Chang, Milo R Dorr, Ulf R Hanebutte, and Carol S Woodward. Performing three-dimensional neutral particle transport calculations on tera scale computers. In High Performance Computing, volume 99, 11–15. 1999.">BCD+99</a>]</span>, <span class="bibtex-citation" id="id9">Brown <em>et al.</em> [<a class="reference internal" href="#id115" title="PN Brown, B Chang, UR Hanebutte, and CS Woodward. The quest for a high performance boltzmann transport solver. In International conference on applications of high-performance computing in engineering n o, volume 6. 2000.">BCHW00</a>]</span>, <span class="bibtex-citation" id="id10">Adams <em>et al.</em> [<a class="reference internal" href="#id99" title="Michael P Adams, Marvin L Adams, W Daryl Hawkins, Timmie Smith, Lawrence Rauchwerger, Nancy M Amato, Teresa S Bailey, and Robert D Falgout. Provably optimal parallel transport sweeps on regular grids. In Proc. International Conference on Mathematics and Computational Methods Applied to Nuclear Science &amp; Engineering, Idaho. 2013.">AAH+13</a>]</span>, <span class="bibtex-citation" id="id11">Hawkins <em>et al.</em> [<a class="reference internal" href="#id100" title="William Daryl Hawkins, Timmie Smith, Michael P Adams, Lawrence Rauchwerger, Nancy M Amato, and Marvin L Adams. Efficient massively parallel transport sweeps. In Transactions of the American Nuclear Society, volume 107, 477-481. 2012.">HSA+12</a>]</span>, <span class="bibtex-citation" id="id12">Vermaak <em>et al.</em> [<a class="reference internal" href="#id122" title="Jan IC Vermaak, Jean C Ragusa, Marvin L Adams, and Jim E Morel. Massively parallel transport sweeps on meshes with cyclic dependencies. Journal of Computational Physics, 425:109892, 2021.">VRAM21</a>]</span>.
 The content below is only intended to be a very brief introduction to
 the basic concepts.</p>
 </section>
@@ -153,7 +153,7 @@ The optimal ordering of loops is problem-dependent, and, while we could
 introduce separate compute kernels for each ordering, a better solution
 is to extend our sweep algorithm to support sets of groups and angles.</p>
 <figure class="align-center">
-<a class="reference internal image-reference" href="../_images/algo1.png"><img alt="../_images/algo1.png" src="../_images/algo1.png" style="width: 793.0px; height: 402.0px;" />
+<a class="reference internal image-reference" href="../_images/algo1.png"><img alt="../_images/algo1.png" height="402" src="../_images/algo1.png" width="793" />
 </a>
 </figure>
 <section id="group-sets">
@@ -163,7 +163,7 @@ flexibility to support different loop orderings without requiring
 multiple compute kernels. Algorithm 2 extends Algorithm 1 to support
 group-sets.</p>
 <figure class="align-center">
-<a class="reference internal image-reference" href="../_images/algo2.png"><img alt="../_images/algo2.png" src="../_images/algo2.png" style="width: 744.0px; height: 515.0px;" />
+<a class="reference internal image-reference" href="../_images/algo2.png"><img alt="../_images/algo2.png" height="515" src="../_images/algo2.png" width="744" />
 </a>
 </figure>
 <p>If each group is its own group-set, our solution algorithm is similar to
@@ -183,7 +183,7 @@ to cache common geometric quantities for cell solves and to optimize our
 sweep-plane data structures for cache efficiency. Algorithm 3 extends
 our group-set algorithm to include angle-sets.</p>
 <figure class="align-center">
-<a class="reference internal image-reference" href="../_images/algo3.png"><img alt="../_images/algo3.png" src="../_images/algo3.png" style="width: 758.0px; height: 594.0px;" />
+<a class="reference internal image-reference" href="../_images/algo3.png"><img alt="../_images/algo3.png" height="594" src="../_images/algo3.png" width="758" />
 </a>
 </figure>
 </section>
@@ -196,7 +196,7 @@ This 4x4 mesh has been decomposed among four processors, with each
 processor being assigned a column of four cells. This columnar
 decomposition is the type of partitioning produced by the KBA algorithm.</p>
 <figure class="align-center" id="id318">
-<a class="reference internal image-reference" href="../_images/ProcMesh.png"><img alt="../_images/ProcMesh.png" src="../_images/ProcMesh.png" style="width: 671.0px; height: 623.0px;" />
+<a class="reference internal image-reference" href="../_images/ProcMesh.png"><img alt="../_images/ProcMesh.png" height="623" src="../_images/ProcMesh.png" width="671" />
 </a>
 <figcaption>
 <p><span class="caption-text">Partitioned, 4x4, XY, Rectangular Mesh</span><a class="headerlink" href="#id318" title="Link to this image"></a></p>
@@ -220,7 +220,7 @@ efficiency. In the case where multiple angle-sets can be solved
 simultaneously, a scheduling algorithm is required to tell the processor
 the order in which to execute the available tasks.</p>
 <figure class="align-center" id="id319">
-<a class="reference internal image-reference" href="../_images/ProcGraph.png"><img alt="../_images/ProcGraph.png" src="../_images/ProcGraph.png" style="width: 630.0px; height: 873.0px;" />
+<a class="reference internal image-reference" href="../_images/ProcGraph.png"><img alt="../_images/ProcGraph.png" height="873" src="../_images/ProcGraph.png" width="630" />
 </a>
 <figcaption>
 <p><span class="caption-text">Task Dependency Graph for Direction <span class="math notranslate nohighlight">\(\vec{\Omega}\)</span>.</span><a class="headerlink" href="#id319" title="Link to this image"></a></p>
@@ -230,7 +230,7 @@ the order in which to execute the available tasks.</p>
 Cartesian geometry, each process orders its angle-sets by its downstream depth in
 each angle-set’s process-dependency graph, deepest first. Ties go to angle-sets
 with <span class="math notranslate nohighlight">\(\Omega_x &gt; 0\)</span>, then <span class="math notranslate nohighlight">\(\Omega_y &gt; 0\)</span>, then <span class="math notranslate nohighlight">\(\Omega_z &gt; 0\)</span>.
-This is the depth-of-graph schedule of <span id="id13">Adams <em>et al.</em> [<a class="reference internal" href="#id99" title="Michael P Adams, Marvin L Adams, W Daryl Hawkins, Timmie Smith, Lawrence Rauchwerger, Nancy M Amato, Teresa S Bailey, and Robert D Falgout. Provably optimal parallel transport sweeps on regular grids. In Proc. International Conference on Mathematics and Computational Methods Applied to Nuclear Science &amp; Engineering, Idaho. 2013.">AAH+13</a>]</span>, which
+This is the depth-of-graph schedule of <span class="bibtex-citation" id="id13">Adams <em>et al.</em> [<a class="reference internal" href="#id99" title="Michael P Adams, Marvin L Adams, W Daryl Hawkins, Timmie Smith, Lawrence Rauchwerger, Nancy M Amato, Teresa S Bailey, and Robert D Falgout. Provably optimal parallel transport sweeps on regular grids. In Proc. International Conference on Mathematics and Computational Methods Applied to Nuclear Science &amp; Engineering, Idaho. 2013.">AAH+13</a>]</span>, which
 completes the full sweep in the minimum possible number of stages when the
 processes own the bricks of a <span class="math notranslate nohighlight">\(P_x \times P_y \times P_z\)</span> decomposition,
 such as the one <code class="docutils literal notranslate"><span class="pre">KBAGraphPartitioner</span></code> produces.</p>

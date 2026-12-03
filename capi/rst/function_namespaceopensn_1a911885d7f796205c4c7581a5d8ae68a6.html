@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Function opensn::AAH_Sweep_Unified &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
 
@@ -17,9 +17,9 @@
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -409,7 +409,7 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn17AAH_Sweep_UnifiedER12AAHSweepDataR8AngleSet">
 <span class="target" id="namespaceopensn_1a911885d7f796205c4c7581a5d8ae68a6"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-prename descclassname"><span class="n"><span class="pre">opensn</span></span><span class="p"><span class="pre">::</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">AAH_Sweep_Unified</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="structopensn_1_1_a_a_h_sweep_data.html#_CPPv4N6opensn12AAHSweepDataE" title="opensn::AAHSweepData"><span class="n"><span class="pre">AAHSweepData</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">data</span></span>, <a class="reference internal" href="classopensn_1_1_angle_set.html#_CPPv4N6opensn8AngleSetE" title="opensn::AngleSet"><span class="n"><span class="pre">AngleSet</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">angle_set</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn17AAH_Sweep_UnifiedER12AAHSweepDataR8AngleSet" title="Link to this definition"></a><br /></dt>
 <dd><p>Per-cell dispatch sweep kernel (steady-state only). </p>
-<p>Unlike Sweep_FixedN&lt;N&gt;, which specializes an entire mesh sweep at compile time and requires every cell to share the same node count N in [2, 8], this kernel picks a solve strategy independently for each cell: SimdBatchSolve&lt;N&gt; (compile-time N) when this cell’s own node count is in [2, 8], else the runtime-N SimdBatchSolveDynamic, with a scalar GaussEliminateDynamic tail for any group-block remainder that doesn’t fill a whole SIMD lane group. This replaces AAH_Sweep_Generic&lt;false&gt; as the fallback used whenever Sweep_FixedN&lt;N&gt;’s whole-mesh restriction doesn’t apply &amp;#8212; meshes with mixed cell topologies, or a uniform N outside [2, 8] &amp;#8212; turning what used to be an all-or-nothing option (one stray cell forces the entire mesh to the fully scalar generic kernel) into a per-cell solve decision.</p>
+<p>Unlike Sweep_FixedN&lt;N&gt;, which specializes an entire mesh sweep at compile time and requires every cell to share the same node count N in [2, 8], this kernel picks a solve strategy independently for each cell: SimdBatchSolve&lt;N&gt; (compile-time N) when this cell’s own node count is in [2, 8], else the runtime-N SimdBatchSolveDynamic, with a scalar GaussEliminateDynamic tail for any group-block remainder that doesn’t fill a whole SIMD lane group. This replaces AAH_Sweep_Generic&lt;false&gt; as the fallback used whenever Sweep_FixedN&lt;N&gt;’s whole-mesh restriction doesn’t apply – meshes with mixed cell topologies, or a uniform N outside [2, 8] – turning what used to be an all-or-nothing option (one stray cell forces the entire mesh to the fully scalar generic kernel) into a per-cell solve decision.</p>
 <p><a class="reference internal" href="classopensn_1_1_f_l_u_d_s.html#classopensn_1_1_f_l_u_d_s"><span class="std std-ref">FLUDS</span></a> slot indexing invariant: deploc_face_counter/preloc_face_counter must be incremented in exactly the same per-cell, per-face order as AAH_Sweep_Generic/AAH_Sweep_FixedN, since AAH_FLUDS::SlotDynamics allocated <a class="reference internal" href="classopensn_1_1_f_l_u_d_s.html#classopensn_1_1_f_l_u_d_s"><span class="std std-ref">FLUDS</span></a> slots assuming that exact traversal order. </p>
 </dd></dl>
 

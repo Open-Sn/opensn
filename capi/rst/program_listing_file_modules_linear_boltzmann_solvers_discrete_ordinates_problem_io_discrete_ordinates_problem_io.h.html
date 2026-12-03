@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Program Listing for File discrete_ordinates_problem_io.h &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
 
@@ -17,9 +17,9 @@
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -90,9 +90,9 @@
 
 <span class="cp">#pragma once</span>
 
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;modules/linear_boltzmann_solvers/lbs_problem/io/lbs_problem_io.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;framework/data_types/vector3.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;hdf5.h&quot;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/io/lbs_problem_io.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/data_types/vector3.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"hdf5.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;array&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
@@ -164,7 +164,7 @@
 <span class="cm">   * unspecified to accept any. Files of other roles, and files without provenance, pass.</span>
 <span class="cm">   *</span>
 <span class="cm">   * The file must have been written with the same rank count, partition, and quadrature; files</span>
-<span class="cm">   * that record their quadrature are checked against the problem&#39;s. Collective: a file that</span>
+<span class="cm">   * that record their quadrature are checked against the problem's. Collective: a file that</span>
 <span class="cm">   * cannot be read or does not match the problem raises an error on every rank, and the</span>
 <span class="cm">   * destination is left unchanged.</span>
 <span class="cm">   */</span>
@@ -201,9 +201,9 @@
 <span class="cm">   *</span>
 <span class="cm">   * Faces are stored in file order. `num_face_nodes` gives the node count n_f of each face, and the</span>
 <span class="cm">   * node arrays (`nodes_x`, `nodes_y`, `nodes_z`, `fe_shape`) list the nodes of every face in turn.</span>
-<span class="cm">   * `normals` holds the outward normal of each face&#39;s cell, three components per face, and</span>
+<span class="cm">   * `normals` holds the outward normal of each face's cell, three components per face, and</span>
 <span class="cm">   * `mass_matrix` the n_f x n_f face mass matrix of each face in turn, row-major by face node.</span>
-<span class="cm">   * `fe_shape` holds the face integral of each node&#39;s shape function. Face integrals include the</span>
+<span class="cm">   * `fe_shape` holds the face integral of each node's shape function. Face integrals include the</span>
 <span class="cm">   * angular extent of curvilinear coordinates. All arrays are empty when the tag has no faces in</span>
 <span class="cm">   * the file.</span>
 <span class="cm">   */</span>
@@ -233,11 +233,11 @@
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Angular-flux data of one surface tag and groupset.</span>
 <span class="cm">   *</span>
-<span class="cm">   * `omega` holds the groupset&#39;s direction vectors, three components per direction, and `weights`</span>
+<span class="cm">   * `omega` holds the groupset's direction vectors, three components per direction, and `weights`</span>
 <span class="cm">   * its quadrature weights. The cosine of direction d with the normal of face f is</span>
 <span class="cm">   * `omega_d . normal_f`.</span>
 <span class="cm">   *</span>
-<span class="cm">   * `psi` holds the face-node values of the problem&#39;s stored angular flux on the cell that owns the</span>
+<span class="cm">   * `psi` holds the face-node values of the problem's stored angular flux on the cell that owns the</span>
 <span class="cm">   * face, ordered by face node (as in SurfaceMap), direction, and group: the value of node k,</span>
 <span class="cm">   * direction d, and group g is `psi[(k * num_directions + d) * num_groups + g]`. The two sides of</span>
 <span class="cm">   * an interior surface are stored under separate tags. For an adjoint problem the writer requires</span>
@@ -298,23 +298,23 @@
 <span class="cm">   * \param do_problem Discrete ordinates problem</span>
 <span class="cm">   * \param file_base File name base</span>
 <span class="cm">   * \param boundary_surfs Boundary surface names</span>
-<span class="cm">   * \param interior_surfs Interior surface definitions, keyed by name, as an axis (&quot;x&quot;, &quot;y&quot;, or</span>
-<span class="cm">   * &quot;z&quot;) and a coordinate. Each surface must lie inside the mesh, on cell faces (it must not cut</span>
+<span class="cm">   * \param interior_surfs Interior surface definitions, keyed by name, as an axis ("x", "y", or</span>
+<span class="cm">   * "z") and a coordinate. Each surface must lie inside the mesh, on cell faces (it must not cut</span>
 <span class="cm">   * through a cell), must match at least one cell face, must not coincide with an exterior</span>
 <span class="cm">   * boundary, and must not share a plane with another requested surface. Each surface is written</span>
 <span class="cm">   * with an `_u` tag for face normals aligned with the positive specified axis and a `_d` tag for</span>
 <span class="cm">   * the opposite orientation; neither these tags nor the surface name may equal a requested</span>
-<span class="cm">   * boundary name. Each tag&#39;s `mesh/&lt;tag&gt;` group records in its `interior` attribute whether the</span>
+<span class="cm">   * boundary name. Each tag's `mesh/&lt;tag&gt;` group records in its `interior` attribute whether the</span>
 <span class="cm">   * tag is one side of an interior surface or a boundary, so boundaries may have any name.</span>
 <span class="cm">   *</span>
 <span class="cm">   * Collective over all ranks. Surface selections may differ by rank, but each file contains only</span>
-<span class="cm">   * its rank&#39;s tags, and DistributeSurfaceAngularFluxes requires every requested tag in every file</span>
+<span class="cm">   * its rank's tags, and DistributeSurfaceAngularFluxes requires every requested tag in every file</span>
 <span class="cm">   * of a set. Plane-matching tolerances are relative to the global mesh extent. Each rank writes</span>
 <span class="cm">   * `&lt;file_base&gt;&lt;rank&gt;.h5`, which records the file format version (`format_version`, see</span>
 <span class="cm">   * SURFACE_FILE_FORMAT_VERSION), whether the problem is in adjoint mode, the number of files</span>
 <span class="cm">   * written (`num_partitions`), and an identifier shared by the files of the set (`file_set_id`).</span>
 <span class="cm">   * Each groupset records its first group. Boundary tags also store the upwind face values</span>
-<span class="cm">   * (`upwind_flux`; see SurfaceData), taken from the problem&#39;s boundary conditions for the</span>
+<span class="cm">   * (`upwind_flux`; see SurfaceData), taken from the problem's boundary conditions for the</span>
 <span class="cm">   * directions that enter the domain.</span>
 <span class="cm">   *</span>
 <span class="cm">   * Requires `options.save_angular_flux=true`. An adjoint problem must hold its solution in the</span>

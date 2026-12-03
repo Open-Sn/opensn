@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Program Listing for File fused_main.h &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
 
@@ -17,9 +17,9 @@
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -90,10 +90,10 @@
 
 <span class="cp">#pragma once</span>
 
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/aahd_batch_slot.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/arguments.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/main.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;caribou/main.hpp&quot;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/aahd_batch_slot.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/arguments.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/main.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"caribou/main.hpp"</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">crb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nn">caribou</span><span class="p">;</span>
 
@@ -137,11 +137,11 @@
 <span class="p">}</span>
 
 <span class="cm">/**</span>
-<span class="cm"> * Assemble a thread&#39;s sweep arguments from the shared launch data and its batch slot.</span>
+<span class="cm"> * Assemble a thread's sweep arguments from the shared launch data and its batch slot.</span>
 <span class="cm"> *</span>
 <span class="cm"> * \param shared_args Launch data shared by every angle set of the launch.</span>
-<span class="cm"> * \param slot Batch slot of the thread&#39;s angle set.</span>
-<span class="cm"> * \return Arguments of the thread&#39;s angle set.</span>
+<span class="cm"> * \param slot Batch slot of the thread's angle set.</span>
+<span class="cm"> * \return Arguments of the thread's angle set.</span>
 <span class="cm"> */</span>
 <span class="n">__CRB_DEVICE_FUNC__</span><span class="w"> </span><span class="n">Arguments</span><span class="o">&lt;</span><span class="n">SweepKind</span><span class="o">::</span><span class="n">AAH</span><span class="o">&gt;</span>
 <span class="n">SlotArguments</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Arguments</span><span class="o">&lt;</span><span class="n">SweepKind</span><span class="o">::</span><span class="n">AAH</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">shared_args</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">AAHD_BatchSlot</span><span class="o">&amp;</span><span class="w"> </span><span class="n">slot</span><span class="p">)</span>
@@ -157,16 +157,16 @@
 
 <span class="cm">/**</span>
 <span class="cm"> * Sweep the current level of every batch slot, with one thread per cell and angle-group.</span>
-<span class="cm"> * Each grid-z slice (block index along axis 2) is a different angle set&#39;s current level.</span>
+<span class="cm"> * Each grid-z slice (block index along axis 2) is a different angle set's current level.</span>
 <span class="cm"> * One launch therefore covers many angle sets instead of one. The per-thread work is the same</span>
 <span class="cm"> * solver.h Sweep as `SweepKernel` in main.h. Its arguments are assembled from the shared launch</span>
-<span class="cm"> * data and the thread&#39;s batch slot.</span>
+<span class="cm"> * data and the thread's batch slot.</span>
 <span class="cm"> *</span>
 <span class="cm"> * \tparam fixed_ndofs Single compiled cell DOF count, or 0 for all counts (see DispatchCellDOFs).</span>
 <span class="cm"> * \param shared_args Launch data shared by every angle set of the launch.</span>
 <span class="cm"> * \param batch_slots Batch slots of the launch, one per grid-z slice.</span>
-<span class="cm"> * \param linear_mapping If true, x enumerates the slot&#39;s (cell, angle-group) pairs cell by cell,</span>
-<span class="cm"> *        so a warp covers consecutive cells&#39; angle-groups with no idle lanes. If false, x is the</span>
+<span class="cm"> * \param linear_mapping If true, x enumerates the slot's (cell, angle-group) pairs cell by cell,</span>
+<span class="cm"> *        so a warp covers consecutive cells' angle-groups with no idle lanes. If false, x is the</span>
 <span class="cm"> *        angle-group and y is the cell, which spreads a small level over more warps.</span>
 <span class="cm"> */</span>
 <span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">fixed_ndofs</span><span class="o">&gt;</span>

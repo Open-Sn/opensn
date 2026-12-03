@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Program Listing for File aahd_sweep_chunk.h &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
 
@@ -17,9 +17,9 @@
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -90,11 +90,11 @@
 
 <span class="cp">#pragma once</span>
 
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/aahd_batch_slot.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;framework/math/spatial_discretization/spatial_discretization.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;caribou/main.hpp&quot;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/aahd_batch_slot.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/math/spatial_discretization/spatial_discretization.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"caribou/main.hpp"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;array&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cmath&gt;</span>
@@ -122,7 +122,7 @@
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * \name Fused all-at-once batch runs</span>
 <span class="cm">   * Used only by SweepScheduler::ScheduleAlgoAAOFused. A batch run sweeps every level of every</span>
-<span class="cm">   * member angle set as one uninterrupted sequence of fused kernel launches on a lane&#39;s stream.</span>
+<span class="cm">   * member angle set as one uninterrupted sequence of fused kernel launches on a lane's stream.</span>
 <span class="cm">   * Several lanes run at once. Angle sets that become ready later, for example when upstream</span>
 <span class="cm">   * angular fluxes arrive from another rank, start on a free lane. They do not wait for the runs</span>
 <span class="cm">   * already in flight.</span>
@@ -170,18 +170,18 @@
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">FusedLane</span>
 <span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="c1">/// Stream of the lane&#39;s runs.</span>
+<span class="w">    </span><span class="c1">/// Stream of the lane's runs.</span>
 <span class="w">    </span><span class="n">crb</span><span class="o">::</span><span class="n">Stream</span><span class="w"> </span><span class="n">stream</span><span class="p">;</span>
-<span class="w">    </span><span class="c1">/// Pinned host copy of the run&#39;s batch slots.</span>
+<span class="w">    </span><span class="c1">/// Pinned host copy of the run's batch slots.</span>
 <span class="w">    </span><span class="n">crb</span><span class="o">::</span><span class="n">HostVector</span><span class="o">&lt;</span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">AAHD_BatchSlot</span><span class="o">&gt;</span><span class="w"> </span><span class="n">host_slots</span><span class="p">;</span>
-<span class="w">    </span><span class="c1">/// Device copy of the run&#39;s batch slots.</span>
+<span class="w">    </span><span class="c1">/// Device copy of the run's batch slots.</span>
 <span class="w">    </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">AAHD_BatchSlot</span><span class="o">&gt;</span><span class="w"> </span><span class="n">device_slots</span><span class="p">;</span>
 <span class="w">  </span><span class="p">};</span>
 <span class="w">  </span><span class="c1">/// Lanes for concurrent fused runs.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">FusedLane</span><span class="o">&gt;</span><span class="w"> </span><span class="n">lanes_</span><span class="p">;</span>
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Fused-kernel launch parameters.</span>
-<span class="cm">   * They are derived once from the device&#39;s warp (wavefront) size and compute-unit count, so the</span>
+<span class="cm">   * They are derived once from the device's warp (wavefront) size and compute-unit count, so the</span>
 <span class="cm">   * heuristics scale with the hardware. The defaults are the values for a 32-lane warp.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">FusedLaunchParameters</span>

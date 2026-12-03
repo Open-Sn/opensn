@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Program Listing for File cbc_sweep_kernels.h &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
 
@@ -17,9 +17,9 @@
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -90,14 +90,14 @@
 
 <span class="cp">#pragma once</span>
 
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;framework/data_types/dense_matrix.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;framework/data_types/vector.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;framework/mesh/mesh/cell.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;framework/math/spatial_discretization/spatial_discretization.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/cbc_async_comm.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbc_fluds.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h&quot;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/data_types/dense_matrix.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/data_types/vector.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/mesh/mesh/cell.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/math/spatial_discretization/spatial_discretization.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/cbc_async_comm.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbc_fluds.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;algorithm&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span>
 
@@ -146,7 +146,7 @@
 <span class="w">  </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">outgoing_psi_by_face</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">workspace</span><span class="p">.</span><span class="n">outgoing_psi_by_face</span><span class="p">;</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">common_data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fluds</span><span class="p">.</span><span class="n">GetCommonData</span><span class="p">();</span>
 <span class="w">  </span><span class="n">nonlocal_outgoing_psi</span><span class="p">.</span><span class="n">reserve</span><span class="p">(</span><span class="n">cell</span><span class="p">.</span><span class="n">faces</span><span class="p">.</span><span class="n">size</span><span class="p">());</span>
-<span class="w">  </span><span class="n">outgoing_psi_by_face</span><span class="p">.</span><span class="n">assign</span><span class="p">(</span><span class="n">cell</span><span class="p">.</span><span class="n">faces</span><span class="p">.</span><span class="n">size</span><span class="p">(),</span><span class="w"> </span><span class="k">nullptr</span><span class="p">);</span>
+<span class="w">  </span><span class="n">outgoing_psi_by_face</span><span class="p">.</span><span class="n">assign</span><span class="p">(</span><span class="n">cell</span><span class="p">.</span><span class="n">faces</span><span class="p">.</span><span class="n">size</span><span class="p">(),</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span>
 <span class="w">  </span><span class="n">workspace</span><span class="p">.</span><span class="n">num_nonlocal_outgoing_psi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 
 <span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">cell</span><span class="p">.</span><span class="n">faces</span><span class="p">.</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="o">++</span><span class="n">f</span><span class="p">)</span>
@@ -241,7 +241,7 @@
 <span class="w">      </span><span class="n">tau_gsg</span><span class="p">[</span><span class="n">gsg</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">inv_velg</span><span class="p">[</span><span class="n">gs_gi</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">gsg</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">inv_theta</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">inv_dt</span><span class="p">;</span>
 <span class="w">  </span><span class="p">}</span>
 
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">psi_old</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">psi_old</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
 <span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">time_dependent</span><span class="p">)</span>
 <span class="w">    </span><span class="n">psi_old</span><span class="w"> </span><span class="o">=</span>
 <span class="w">      </span><span class="o">&amp;</span><span class="n">sweep_chunk</span>
@@ -284,7 +284,7 @@
 <span class="w">      </span><span class="k">const</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">is_boundary_face</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">face</span><span class="p">.</span><span class="n">has_neighbor</span><span class="p">;</span>
 <span class="w">      </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">*</span><span class="w"> </span><span class="n">face_nodal_mapping</span><span class="w"> </span><span class="o">=</span>
 <span class="w">        </span><span class="n">is_boundary_face</span>
-<span class="w">          </span><span class="o">?</span><span class="w"> </span><span class="k">nullptr</span>
+<span class="w">          </span><span class="o">?</span><span class="w"> </span><span class="nb">nullptr</span>
 <span class="w">          </span><span class="o">:</span><span class="w"> </span><span class="o">&amp;</span><span class="n">common_data</span><span class="p">.</span><span class="n">GetFaceNodalMapping</span><span class="p">(</span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">f</span><span class="p">));</span>
 <span class="w">      </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">incoming_nonlocal_slot</span><span class="w"> </span><span class="o">=</span>
 <span class="w">        </span><span class="p">(</span><span class="n">is_boundary_face</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">is_local_face</span><span class="p">)</span>
@@ -302,7 +302,7 @@
 <span class="w">          </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">mu_Nij</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="n">face_mu_values</span><span class="p">[</span><span class="n">f</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">M_surf</span><span class="p">[</span><span class="n">f</span><span class="p">](</span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="n">j</span><span class="p">);</span>
 <span class="w">          </span><span class="n">Amat</span><span class="p">(</span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="n">j</span><span class="p">)</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">mu_Nij</span><span class="p">;</span>
 
-<span class="w">          </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">psi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">nullptr</span><span class="p">;</span>
+<span class="w">          </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">psi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
 
 <span class="w">          </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">is_local_face</span><span class="p">)</span>
 <span class="w">            </span><span class="n">psi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fluds</span><span class="p">.</span><span class="n">UpwindPsi</span><span class="p">(</span><span class="o">*</span><span class="n">cell_transport_view</span><span class="p">.</span><span class="n">FaceNeighbor</span><span class="p">(</span><span class="n">f</span><span class="p">),</span>
@@ -320,7 +320,7 @@
 <span class="w">                                        </span><span class="mi">0</span><span class="p">,</span>
 <span class="w">                                        </span><span class="n">sweep_chunk</span><span class="p">.</span><span class="n">IsSurfaceSourceActive</span><span class="p">());</span>
 
-<span class="w">          </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">psi</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="k">nullptr</span><span class="p">)</span>
+<span class="w">          </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">psi</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">)</span>
 <span class="w">            </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">gsg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">gsg</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">gs_size</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">gsg</span><span class="p">)</span>
 <span class="w">              </span><span class="n">b</span><span class="p">[</span><span class="n">gsg</span><span class="p">](</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">psi</span><span class="p">[</span><span class="n">gsg</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">mu_Nij</span><span class="p">;</span>
 <span class="w">        </span><span class="p">}</span>
@@ -435,7 +435,7 @@
 <span class="w">      </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">IntF_shapeI</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">IntS_shapeI</span><span class="p">[</span><span class="n">f</span><span class="p">];</span>
 
 <span class="w">      </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_face_nodes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cell_mapping</span><span class="p">.</span><span class="n">GetNumFaceNodes</span><span class="p">(</span><span class="n">f</span><span class="p">);</span>
-<span class="w">      </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;*</span><span class="w"> </span><span class="n">psi_nonlocal_outgoing</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">nullptr</span><span class="p">;</span>
+<span class="w">      </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;*</span><span class="w"> </span><span class="n">psi_nonlocal_outgoing</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
 <span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">is_boundary_face</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">is_local_face</span><span class="p">)</span>
 <span class="w">        </span><span class="n">psi_nonlocal_outgoing</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">sweep_chunk</span><span class="p">.</span><span class="n">workspace_</span><span class="p">.</span><span class="n">outgoing_psi_by_face</span><span class="p">[</span><span class="n">f</span><span class="p">]</span><span class="o">-&gt;</span><span class="n">data</span><span class="p">;</span>
 
@@ -447,7 +447,7 @@
 <span class="w">          </span><span class="n">cell_outflow_view</span><span class="p">.</span><span class="n">Add</span><span class="p">(</span>
 <span class="w">            </span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="n">gs_gi</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">gsg</span><span class="p">,</span><span class="w"> </span><span class="n">wt</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">face_mu_values</span><span class="p">[</span><span class="n">f</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">b</span><span class="p">[</span><span class="n">gsg</span><span class="p">](</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">IntF_shapeI</span><span class="p">(</span><span class="n">i</span><span class="p">));</span>
 
-<span class="w">        </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">psi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">nullptr</span><span class="p">;</span>
+<span class="w">        </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">psi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
 <span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">is_local_face</span><span class="p">)</span>
 <span class="w">          </span><span class="n">psi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fluds</span><span class="p">.</span><span class="n">OutgoingPsi</span><span class="p">(</span><span class="n">cell</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">);</span>
 <span class="w">        </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">is_boundary_face</span><span class="p">)</span>
@@ -455,7 +455,7 @@
 <span class="w">        </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">is_reflecting_boundary_face</span><span class="p">)</span>
 <span class="w">          </span><span class="n">psi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">angle_set</span><span class="p">.</span><span class="n">PsiReflected</span><span class="p">(</span><span class="n">face</span><span class="p">.</span><span class="n">neighbor_id</span><span class="p">,</span><span class="w"> </span><span class="n">direction_num</span><span class="p">,</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="n">fi</span><span class="p">);</span>
 
-<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">psi</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="k">nullptr</span><span class="p">)</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">psi</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">)</span>
 <span class="w">          </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">gsg</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">gsg</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">gs_size</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">gsg</span><span class="p">)</span>
 <span class="w">            </span><span class="n">psi</span><span class="p">[</span><span class="n">gsg</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">b</span><span class="p">[</span><span class="n">gsg</span><span class="p">](</span><span class="n">i</span><span class="p">);</span>
 <span class="w">      </span><span class="p">}</span>

@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Class AAHCellSweepData &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
 
@@ -17,9 +17,9 @@
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -156,49 +156,6 @@
 
 </div>
 <dl class="cpp struct">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn16AAHCellSweepData4CellE">
-<span class="target" id="structopensn_1_1_a_a_h_cell_sweep_data_1_1_cell"></span><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Cell</span></span></span><a class="headerlink" href="#_CPPv4N6opensn16AAHCellSweepData4CellE" title="Link to this definition"></a><br /></dt>
-<dd><p>A cell. </p>
-<div class="breathe-sectiondef docutils container">
-<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-members">Public Members</p>
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn16AAHCellSweepData4Cell10first_nodeE">
-<span class="target" id="structopensn_1_1_a_a_h_cell_sweep_data_1_1_cell_1a63358458b5a48e79bcbe05224ceca014"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">first_node</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn16AAHCellSweepData4Cell10first_nodeE" title="Link to this definition"></a><br /></dt>
-<dd><p>Index of the cell’s first node in the scalar flux moments, the cell’s phi address divided by the number of moments and groups. </p>
-</dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn16AAHCellSweepData4Cell11face_offsetE">
-<span class="target" id="structopensn_1_1_a_a_h_cell_sweep_data_1_1_cell_1acc267b7a41fd51c5bcf1a49462521da6"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">face_offset</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn16AAHCellSweepData4Cell11face_offsetE" title="Link to this definition"></a><br /></dt>
-<dd><p>Start of the cell’s faces in the face array. </p>
-</dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn16AAHCellSweepData4Cell13vector_offsetE">
-<span class="target" id="structopensn_1_1_a_a_h_cell_sweep_data_1_1_cell_1ac5ebfaee2fddf6c496b8823eb2051079"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">vector_offset</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn16AAHCellSweepData4Cell13vector_offsetE" title="Link to this definition"></a><br /></dt>
-<dd><p>Start of the cell’s gradient matrix in the vector array. </p>
-</dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn16AAHCellSweepData4Cell13scalar_offsetE">
-<span class="target" id="structopensn_1_1_a_a_h_cell_sweep_data_1_1_cell_1a6dfa155110f338b09204a578bce9de03"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">scalar_offset</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn16AAHCellSweepData4Cell13scalar_offsetE" title="Link to this definition"></a><br /></dt>
-<dd><p>Start of the cell’s mass matrix in the scalar array. </p>
-</dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn16AAHCellSweepData4Cell9num_nodesE">
-<span class="target" id="structopensn_1_1_a_a_h_cell_sweep_data_1_1_cell_1ae8078e6879fd63663d43cfd4c9046802"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">num_nodes</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn16AAHCellSweepData4Cell9num_nodesE" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn16AAHCellSweepData4Cell9num_facesE">
-<span class="target" id="structopensn_1_1_a_a_h_cell_sweep_data_1_1_cell_1a7a25314515d195623f9af9245b4c7417"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">num_faces</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn16AAHCellSweepData4Cell9num_facesE" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
-
-</div>
-</dd></dl>
-
-<dl class="cpp struct">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn16AAHCellSweepData4FaceE">
 <span class="target" id="structopensn_1_1_a_a_h_cell_sweep_data_1_1_face"></span><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Face</span></span></span><a class="headerlink" href="#_CPPv4N6opensn16AAHCellSweepData4FaceE" title="Link to this definition"></a><br /></dt>
 <dd><p>A face of a cell. </p>
@@ -245,6 +202,49 @@
 <span class="target" id="structopensn_1_1_a_a_h_cell_sweep_data_1_1_face_1ad70e8b871b818ab33d882023441815a3"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">is_local</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">false</span></span><a class="headerlink" href="#_CPPv4N6opensn16AAHCellSweepData4Face8is_localE" title="Link to this definition"></a><br /></dt>
 <dd><p>Whether the neighbor cell is on this rank. </p>
 </dd></dl>
+
+</div>
+</dd></dl>
+
+<dl class="cpp struct">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn16AAHCellSweepData4CellE">
+<span class="target" id="structopensn_1_1_a_a_h_cell_sweep_data_1_1_cell"></span><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Cell</span></span></span><a class="headerlink" href="#_CPPv4N6opensn16AAHCellSweepData4CellE" title="Link to this definition"></a><br /></dt>
+<dd><p>A cell. </p>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-members">Public Members</p>
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn16AAHCellSweepData4Cell10first_nodeE">
+<span class="target" id="structopensn_1_1_a_a_h_cell_sweep_data_1_1_cell_1a63358458b5a48e79bcbe05224ceca014"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">first_node</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn16AAHCellSweepData4Cell10first_nodeE" title="Link to this definition"></a><br /></dt>
+<dd><p>Index of the cell’s first node in the scalar flux moments, the cell’s phi address divided by the number of moments and groups. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn16AAHCellSweepData4Cell11face_offsetE">
+<span class="target" id="structopensn_1_1_a_a_h_cell_sweep_data_1_1_cell_1acc267b7a41fd51c5bcf1a49462521da6"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">face_offset</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn16AAHCellSweepData4Cell11face_offsetE" title="Link to this definition"></a><br /></dt>
+<dd><p>Start of the cell’s faces in the face array. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn16AAHCellSweepData4Cell13vector_offsetE">
+<span class="target" id="structopensn_1_1_a_a_h_cell_sweep_data_1_1_cell_1ac5ebfaee2fddf6c496b8823eb2051079"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">vector_offset</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn16AAHCellSweepData4Cell13vector_offsetE" title="Link to this definition"></a><br /></dt>
+<dd><p>Start of the cell’s gradient matrix in the vector array. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn16AAHCellSweepData4Cell13scalar_offsetE">
+<span class="target" id="structopensn_1_1_a_a_h_cell_sweep_data_1_1_cell_1a6dfa155110f338b09204a578bce9de03"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">scalar_offset</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn16AAHCellSweepData4Cell13scalar_offsetE" title="Link to this definition"></a><br /></dt>
+<dd><p>Start of the cell’s mass matrix in the scalar array. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn16AAHCellSweepData4Cell9num_nodesE">
+<span class="target" id="structopensn_1_1_a_a_h_cell_sweep_data_1_1_cell_1ae8078e6879fd63663d43cfd4c9046802"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">num_nodes</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn16AAHCellSweepData4Cell9num_nodesE" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn16AAHCellSweepData4Cell9num_facesE">
+<span class="target" id="structopensn_1_1_a_a_h_cell_sweep_data_1_1_cell_1a7a25314515d195623f9af9245b4c7417"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">num_faces</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn16AAHCellSweepData4Cell9num_facesE" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
 
 </div>
 </dd></dl>

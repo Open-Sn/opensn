@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Program Listing for File cmfd_acceleration.h &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
 
@@ -17,9 +17,9 @@
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -90,10 +90,10 @@
 
 <span class="cp">#pragma once</span>
 
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/discrete_ordinates_keigen_acceleration.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_coarse_mesh.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;framework/math/petsc_utils/petsc_utils.h&quot;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/discrete_ordinates_keigen_acceleration.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_coarse_mesh.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/math/petsc_utils/petsc_utils.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;petscksp.h&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;limits&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;map&gt;</span>
@@ -130,7 +130,7 @@
 <span class="cm">   * Return the removal coefficients of the last assembled CMFD operator for one coarse cell.</span>
 <span class="cm">   *</span>
 <span class="cm">   * Initialize(), which the owning solver calls at the start of each Execute(), assembles a</span>
-<span class="cm">   * volume-weighted operator; each active power iteration reassembles it from that iteration&#39;s</span>
+<span class="cm">   * volume-weighted operator; each active power iteration reassembles it from that iteration's</span>
 <span class="cm">   * transport iterate before the correction is applied. Not collective.</span>
 <span class="cm">   *</span>
 <span class="cm">   * \param coarse_cell_global_id Global id of a coarse cell owned by the calling rank.</span>
@@ -154,13 +154,13 @@
 <span class="cm">   * The operator lifecycle and exceptions are as for GetHomogenizedRemovalXS(). Not collective.</span>
 <span class="cm">   *</span>
 <span class="cm">   * The matrix is condensed on demand from the cross-section objects of the last assembly, which</span>
-<span class="cm">   * the problem shares. Replacing the problem&#39;s cross sections does not change it, but changing</span>
+<span class="cm">   * the problem shares. Replacing the problem's cross sections does not change it, but changing</span>
 <span class="cm">   * those objects in place does.</span>
 <span class="cm">   *</span>
 <span class="cm">   * \param coarse_cell_global_id Global id of a coarse cell owned by the calling rank.</span>
 <span class="cm">   * \return Row-major matrix whose entry [g, gp] is the transfer from coarse group gp to g. The</span>
 <span class="cm">   *         diagonal is the within-group transfer, which the removal coefficient accounts for.</span>
-<span class="cm">   * \throw std::logic_error If those objects no longer have the solver&#39;s group count.</span>
+<span class="cm">   * \throw std::logic_error If those objects no longer have the solver's group count.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetHomogenizedScatteringXS</span><span class="p">(</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">coarse_cell_global_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 <span class="w">  </span><span class="cm">/**</span>
@@ -173,7 +173,7 @@
 <span class="cm">   * \param coarse_cell_global_id Global id of a coarse cell owned by the calling rank.</span>
 <span class="cm">   * \return Row-major matrix whose entry [g, gp] is the production in coarse group g per unit</span>
 <span class="cm">   *         flux in coarse group gp, including delayed production when precursors are enabled.</span>
-<span class="cm">   * \throw std::logic_error If those objects no longer have the solver&#39;s group count.</span>
+<span class="cm">   * \throw std::logic_error If those objects no longer have the solver's group count.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetHomogenizedProductionXS</span><span class="p">(</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">coarse_cell_global_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Number of active CMFD corrections applied during the last power-iteration solve.</span>
@@ -335,7 +335,7 @@
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Prolongs the coarse solution onto the transport iterate. A coarse value whose ratio would</span>
 <span class="cm">   * change the sign of the fine flux keeps the transport iterate, scaled by `coarse_amplitude`,</span>
-<span class="cm">   * the ratio of the coarse solution&#39;s amplitude to the transport iterate&#39;s. A correction that</span>
+<span class="cm">   * the ratio of the coarse solution's amplitude to the transport iterate's. A correction that</span>
 <span class="cm">   * gives a non-finite flux or an invalid k is skipped and the transport iterate is kept. Returns</span>
 <span class="cm">   * the k of the iterate that is kept. Collective.</span>
 <span class="cm">   */</span>
@@ -351,7 +351,7 @@
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">CoarseMeshSpec</span><span class="w"> </span><span class="n">coarse_mesh_spec_</span><span class="p">;</span>
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * The deprecated update_wgs_max_its when given, which then overrides the sweeps of the owning</span>
-<span class="cm">   * solver&#39;s automatic choice.</span>
+<span class="cm">   * solver's automatic choice.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">legacy_update_wgs_max_its_</span><span class="p">;</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">first_group_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
@@ -377,7 +377,7 @@
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">char</span><span class="o">&gt;</span><span class="w"> </span><span class="n">held_</span><span class="p">;</span>
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Per local coarse value: a held value&#39;s restricted transport flux, or a free value&#39;s incoming</span>
+<span class="cm">   * Per local coarse value: a held value's restricted transport flux, or a free value's incoming</span>
 <span class="cm">   * partial currents from held neighbors.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">held_source_</span><span class="p">;</span>
@@ -420,11 +420,11 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">tuple</span><span class="o">&lt;</span><span class="kt">uint64_t</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">diffusion_coefficient_cache_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">tuple</span><span class="o">&lt;</span><span class="kt">uint64_t</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="p">,</span><span class="w"> </span><span class="kt">uint64_t</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">face_current_cache_</span><span class="p">;</span>
 
-<span class="w">  </span><span class="n">Mat</span><span class="w"> </span><span class="n">A_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="n">Mat</span><span class="w"> </span><span class="n">A_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// A_ minus the coarse production matrix over the Wielandt shift, for the coarse solves.</span>
-<span class="w">  </span><span class="n">Mat</span><span class="w"> </span><span class="n">A_shift_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">nullptr</span><span class="p">;</span>
-<span class="w">  </span><span class="n">Vec</span><span class="w"> </span><span class="n">rhs_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">nullptr</span><span class="p">;</span>
-<span class="w">  </span><span class="n">KSP</span><span class="w"> </span><span class="n">ksp_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="n">Mat</span><span class="w"> </span><span class="n">A_shift_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="n">Vec</span><span class="w"> </span><span class="n">rhs_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="n">KSP</span><span class="w"> </span><span class="n">ksp_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Options of the coarse solver, which are in the global database only while it uses them.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">PETScOptionsDatabase</span><span class="o">&gt;</span><span class="w"> </span><span class="n">petsc_options_db_</span><span class="p">;</span>
 <span class="w">  </span><span class="k">mutable</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">last_ksp_iterations_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>

@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>5. Materials and Cross-Section Data &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../_static/pyopensn.css?v=59501074" />
 
@@ -17,14 +17,14 @@
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
       <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
-      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
@@ -225,8 +225,8 @@ block ids to decide which cross section applies in each cell.</p>
     <span class="n">num_groups</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
     <span class="n">groupsets</span><span class="o">=</span><span class="p">[</span>
         <span class="p">{</span>
-            <span class="s2">&quot;groups_from_to&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span>
-            <span class="s2">&quot;angular_quadrature&quot;</span><span class="p">:</span> <span class="n">GLCProductQuadrature2DXY</span><span class="p">(</span>
+            <span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span>
+            <span class="s2">"angular_quadrature"</span><span class="p">:</span> <span class="n">GLCProductQuadrature2DXY</span><span class="p">(</span>
                 <span class="n">n_polar</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
                 <span class="n">n_azimuthal</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
                 <span class="n">scattering_order</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
@@ -234,7 +234,7 @@ block ids to decide which cross section applies in each cell.</p>
         <span class="p">},</span>
     <span class="p">],</span>
     <span class="n">xs_map</span><span class="o">=</span><span class="p">[</span>
-        <span class="p">{</span><span class="s2">&quot;block_ids&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">&quot;xs&quot;</span><span class="p">:</span> <span class="n">xs_fuel</span><span class="p">},</span>
+        <span class="p">{</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">xs_fuel</span><span class="p">},</span>
     <span class="p">],</span>
 <span class="p">)</span>
 </pre></div>
@@ -242,7 +242,7 @@ block ids to decide which cross section applies in each cell.</p>
 <p>If multiple block ids should use the same material, put them in the same
 <code class="docutils literal notranslate"><span class="pre">block_ids</span></code> list:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">xs_map</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="p">{</span><span class="s2">&quot;block_ids&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">7</span><span class="p">],</span> <span class="s2">&quot;xs&quot;</span><span class="p">:</span> <span class="n">xs_fuel</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">7</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">xs_fuel</span><span class="p">},</span>
 <span class="p">]</span>
 </pre></div>
 </div>
@@ -320,7 +320,7 @@ results of operations such as <a class="reference internal" href="../pyapi/gener
 <p>Use <a class="reference internal" href="../pyapi/generated/pyopensn.xs.MultiGroupXS.html#pyopensn.xs.MultiGroupXS.LoadFromOpenSn" title="pyopensn.xs.MultiGroupXS.LoadFromOpenSn"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.xs.MultiGroupXS.LoadFromOpenSn()</span></code></a> to load OpenSn’s native
 text cross-section format:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">xs</span> <span class="o">=</span> <span class="n">MultiGroupXS</span><span class="p">()</span>
-<span class="n">xs</span><span class="o">.</span><span class="n">LoadFromOpenSn</span><span class="p">(</span><span class="s2">&quot;fuel.cxs&quot;</span><span class="p">)</span>
+<span class="n">xs</span><span class="o">.</span><span class="n">LoadFromOpenSn</span><span class="p">(</span><span class="s2">"fuel.cxs"</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>This is often the most convenient format when:</p>
@@ -569,8 +569,8 @@ from an OpenMC multi-group HDF5 library. Delayed-neutron data is imported when
 it is present in the OpenMC file.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">xs_uo2</span> <span class="o">=</span> <span class="n">MultiGroupXS</span><span class="p">()</span>
 <span class="n">xs_uo2</span><span class="o">.</span><span class="n">LoadFromOpenMC</span><span class="p">(</span>
-    <span class="n">file_name</span><span class="o">=</span><span class="s2">&quot;mgxs.h5&quot;</span><span class="p">,</span>
-    <span class="n">dataset_name</span><span class="o">=</span><span class="s2">&quot;set1&quot;</span><span class="p">,</span>
+    <span class="n">file_name</span><span class="o">=</span><span class="s2">"mgxs.h5"</span><span class="p">,</span>
+    <span class="n">dataset_name</span><span class="o">=</span><span class="s2">"set1"</span><span class="p">,</span>
     <span class="n">temperature</span><span class="o">=</span><span class="mf">294.0</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
@@ -586,10 +586,10 @@ datasets to import as custom XS</p></li>
 <p>Example:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">xs_hdpe</span> <span class="o">=</span> <span class="n">MultiGroupXS</span><span class="p">()</span>
 <span class="n">xs_hdpe</span><span class="o">.</span><span class="n">LoadFromOpenMC</span><span class="p">(</span>
-    <span class="n">file_name</span><span class="o">=</span><span class="s2">&quot;HDPE.h5&quot;</span><span class="p">,</span>
-    <span class="n">dataset_name</span><span class="o">=</span><span class="s2">&quot;set1&quot;</span><span class="p">,</span>
+    <span class="n">file_name</span><span class="o">=</span><span class="s2">"HDPE.h5"</span><span class="p">,</span>
+    <span class="n">dataset_name</span><span class="o">=</span><span class="s2">"set1"</span><span class="p">,</span>
     <span class="n">temperature</span><span class="o">=</span><span class="mf">294.0</span><span class="p">,</span>
-    <span class="n">extra_xs_names</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;absorption&quot;</span><span class="p">],</span>
+    <span class="n">extra_xs_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"absorption"</span><span class="p">],</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -674,7 +674,7 @@ delayed production is exact either way.</p>
 <p>Use <a class="reference internal" href="../pyapi/generated/pyopensn.xs.MultiGroupXS.html#pyopensn.xs.MultiGroupXS.LoadFromCEPXS" title="pyopensn.xs.MultiGroupXS.LoadFromCEPXS"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.xs.MultiGroupXS.LoadFromCEPXS()</span></code></a> to load a material from a
 Fortran-record binary CEPXS-BFP library:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">xs</span> <span class="o">=</span> <span class="n">MultiGroupXS</span><span class="p">()</span>
-<span class="n">xs</span><span class="o">.</span><span class="n">LoadFromCEPXS</span><span class="p">(</span><span class="s2">&quot;plastic.bxslib&quot;</span><span class="p">,</span> <span class="n">material_id</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<span class="n">xs</span><span class="o">.</span><span class="n">LoadFromCEPXS</span><span class="p">(</span><span class="s2">"plastic.bxslib"</span><span class="p">,</span> <span class="n">material_id</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>Parameters:</p>
@@ -688,7 +688,7 @@ and <code class="docutils literal notranslate"><span class="pre">&quot;positron&
 </ul>
 <p>For ordinary CEPXS transport data, leave <code class="docutils literal notranslate"><span class="pre">csda_format</span></code> at its default value of
 <code class="docutils literal notranslate"><span class="pre">False</span></code>. For charged-particle CSDA transport, load the library with:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">xs</span><span class="o">.</span><span class="n">LoadFromCEPXS</span><span class="p">(</span><span class="s2">&quot;plastic_csda.bxslib&quot;</span><span class="p">,</span> <span class="n">material_id</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">csda_format</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">xs</span><span class="o">.</span><span class="n">LoadFromCEPXS</span><span class="p">(</span><span class="s2">"plastic_csda.bxslib"</span><span class="p">,</span> <span class="n">material_id</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">csda_format</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>With <code class="docutils literal notranslate"><span class="pre">csda_format=True</span></code>, OpenSn also imports stopping power. Both formats import
@@ -716,17 +716,17 @@ inspection, combination, scaling, or use in derived field functions.</p>
 <p>To load OpenMC datasets by name, use <code class="docutils literal notranslate"><span class="pre">extra_xs_names</span></code>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">xs</span> <span class="o">=</span> <span class="n">MultiGroupXS</span><span class="p">()</span>
 <span class="n">xs</span><span class="o">.</span><span class="n">LoadFromOpenMC</span><span class="p">(</span>
-    <span class="s2">&quot;HDPE.h5&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;set1&quot;</span><span class="p">,</span>
+    <span class="s2">"HDPE.h5"</span><span class="p">,</span>
+    <span class="s2">"set1"</span><span class="p">,</span>
     <span class="mf">294.0</span><span class="p">,</span>
-    <span class="n">extra_xs_names</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;absorption&quot;</span><span class="p">,</span> <span class="s2">&quot;heating&quot;</span><span class="p">],</span>
+    <span class="n">extra_xs_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"absorption"</span><span class="p">,</span> <span class="s2">"heating"</span><span class="p">],</span>
 <span class="p">)</span>
 </pre></div>
 </div>
 <p>Inspect them with:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="n">xs</span><span class="o">.</span><span class="n">custom_xs_names</span><span class="p">())</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">xs</span><span class="o">.</span><span class="n">has_custom_xs</span><span class="p">(</span><span class="s2">&quot;heating&quot;</span><span class="p">))</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">xs</span><span class="o">.</span><span class="n">get_custom_xs</span><span class="p">(</span><span class="s2">&quot;heating&quot;</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">xs</span><span class="o">.</span><span class="n">has_custom_xs</span><span class="p">(</span><span class="s2">"heating"</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">xs</span><span class="o">.</span><span class="n">get_custom_xs</span><span class="p">(</span><span class="s2">"heating"</span><span class="p">))</span>
 </pre></div>
 </div>
 <p>Important behavior:</p>
@@ -835,18 +835,18 @@ regions:</p>
 <span class="n">grid</span> <span class="o">=</span> <span class="o">...</span>
 
 <span class="n">xs_air</span> <span class="o">=</span> <span class="n">MultiGroupXS</span><span class="p">()</span>
-<span class="n">xs_air</span><span class="o">.</span><span class="n">LoadFromOpenSn</span><span class="p">(</span><span class="s2">&quot;Air.cxs&quot;</span><span class="p">)</span>
+<span class="n">xs_air</span><span class="o">.</span><span class="n">LoadFromOpenSn</span><span class="p">(</span><span class="s2">"Air.cxs"</span><span class="p">)</span>
 
 <span class="n">xs_poly</span> <span class="o">=</span> <span class="n">MultiGroupXS</span><span class="p">()</span>
-<span class="n">xs_poly</span><span class="o">.</span><span class="n">LoadFromOpenMC</span><span class="p">(</span><span class="s2">&quot;HDPE.h5&quot;</span><span class="p">,</span> <span class="s2">&quot;set1&quot;</span><span class="p">,</span> <span class="mf">294.0</span><span class="p">,</span> <span class="n">extra_xs_names</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;absorption&quot;</span><span class="p">])</span>
+<span class="n">xs_poly</span><span class="o">.</span><span class="n">LoadFromOpenMC</span><span class="p">(</span><span class="s2">"HDPE.h5"</span><span class="p">,</span> <span class="s2">"set1"</span><span class="p">,</span> <span class="mf">294.0</span><span class="p">,</span> <span class="n">extra_xs_names</span><span class="o">=</span><span class="p">[</span><span class="s2">"absorption"</span><span class="p">])</span>
 
 <span class="n">problem</span> <span class="o">=</span> <span class="n">DiscreteOrdinatesProblem</span><span class="p">(</span>
     <span class="n">mesh</span><span class="o">=</span><span class="n">grid</span><span class="p">,</span>
     <span class="n">num_groups</span><span class="o">=</span><span class="n">xs_air</span><span class="o">.</span><span class="n">num_groups</span><span class="p">,</span>
     <span class="n">groupsets</span><span class="o">=</span><span class="p">[</span>
         <span class="p">{</span>
-            <span class="s2">&quot;groups_from_to&quot;</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">xs_air</span><span class="o">.</span><span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
-            <span class="s2">&quot;angular_quadrature&quot;</span><span class="p">:</span> <span class="n">GLCProductQuadrature2DXY</span><span class="p">(</span>
+            <span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">xs_air</span><span class="o">.</span><span class="n">num_groups</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span>
+            <span class="s2">"angular_quadrature"</span><span class="p">:</span> <span class="n">GLCProductQuadrature2DXY</span><span class="p">(</span>
                 <span class="n">n_polar</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
                 <span class="n">n_azimuthal</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
                 <span class="n">scattering_order</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -854,8 +854,8 @@ regions:</p>
         <span class="p">},</span>
     <span class="p">],</span>
     <span class="n">xs_map</span><span class="o">=</span><span class="p">[</span>
-        <span class="p">{</span><span class="s2">&quot;block_ids&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">&quot;xs&quot;</span><span class="p">:</span> <span class="n">xs_air</span><span class="p">},</span>
-        <span class="p">{</span><span class="s2">&quot;block_ids&quot;</span><span class="p">:</span> <span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s2">&quot;xs&quot;</span><span class="p">:</span> <span class="n">xs_poly</span><span class="p">},</span>
+        <span class="p">{</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">xs_air</span><span class="p">},</span>
+        <span class="p">{</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">xs_poly</span><span class="p">},</span>
     <span class="p">],</span>
 <span class="p">)</span>
 </pre></div>

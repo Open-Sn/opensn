@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>2.4.2. Using Logical Volumes &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../../../_static/nbsphinx-code-cells.css?v=2aa19091" />
       <link rel="stylesheet" type="text/css" href="../../../_static/pyopensn.css?v=59501074" />
@@ -18,14 +18,14 @@
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../../../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../../../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
       <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
-      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     <script src="../../../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../../../genindex.html" />
     <link rel="search" title="Search" href="../../../search.html" />
@@ -141,11 +141,11 @@
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
-<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">meshgen</span> <span class="o">=</span> <span class="n">FromFileMeshGenerator</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="s2">&quot;simple_cube_fine.msh&quot;</span><span class="p">)</span>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">meshgen</span> <span class="o">=</span> <span class="n">FromFileMeshGenerator</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="s2">"simple_cube_fine.msh"</span><span class="p">)</span>
 <span class="n">grid</span> <span class="o">=</span> <span class="n">meshgen</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 
 <span class="c1"># Export</span>
-<span class="n">grid</span><span class="o">.</span><span class="n">ExportToPVTU</span><span class="p">(</span><span class="s2">&quot;original_mesh&quot;</span><span class="p">)</span>
+<span class="n">grid</span><span class="o">.</span><span class="n">ExportToPVTU</span><span class="p">(</span><span class="s2">"original_mesh"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -183,11 +183,11 @@
 
 <span class="n">volumes_per_block</span> <span class="o">=</span> <span class="n">grid</span><span class="o">.</span><span class="n">ComputeVolumePerBlockID</span><span class="p">()</span>
 <span class="k">for</span> <span class="n">block_id</span><span class="p">,</span> <span class="n">volume</span> <span class="ow">in</span> <span class="n">volumes_per_block</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;1-Block </span><span class="si">{</span><span class="n">block_id</span><span class="si">}</span><span class="s2">: volume = </span><span class="si">{</span><span class="n">volume</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"1-Block </span><span class="si">{</span><span class="n">block_id</span><span class="si">}</span><span class="s2">: volume = </span><span class="si">{</span><span class="n">volume</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
 
 <span class="c1"># Export</span>
-<span class="n">grid</span><span class="o">.</span><span class="n">ExportToPVTU</span><span class="p">(</span><span class="s2">&quot;RCC_mesh&quot;</span><span class="p">)</span>
+<span class="n">grid</span><span class="o">.</span><span class="n">ExportToPVTU</span><span class="p">(</span><span class="s2">"RCC_mesh"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -211,10 +211,10 @@
 
 <span class="n">volumes_per_block</span> <span class="o">=</span> <span class="n">grid</span><span class="o">.</span><span class="n">ComputeVolumePerBlockID</span><span class="p">()</span>
 <span class="k">for</span> <span class="n">block_id</span><span class="p">,</span> <span class="n">volume</span> <span class="ow">in</span> <span class="n">volumes_per_block</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;2-Block </span><span class="si">{</span><span class="n">block_id</span><span class="si">}</span><span class="s2">: volume = </span><span class="si">{</span><span class="n">volume</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"2-Block </span><span class="si">{</span><span class="n">block_id</span><span class="si">}</span><span class="s2">: volume = </span><span class="si">{</span><span class="n">volume</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
 <span class="c1"># Export</span>
-<span class="n">grid</span><span class="o">.</span><span class="n">ExportToPVTU</span><span class="p">(</span><span class="s2">&quot;RPP_mesh&quot;</span><span class="p">)</span>
+<span class="n">grid</span><span class="o">.</span><span class="n">ExportToPVTU</span><span class="p">(</span><span class="s2">"RPP_mesh"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -238,10 +238,10 @@
 
 <span class="n">volumes_per_block</span> <span class="o">=</span> <span class="n">grid</span><span class="o">.</span><span class="n">ComputeVolumePerBlockID</span><span class="p">()</span>
 <span class="k">for</span> <span class="n">block_id</span><span class="p">,</span> <span class="n">volume</span> <span class="ow">in</span> <span class="n">volumes_per_block</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;3-Block </span><span class="si">{</span><span class="n">block_id</span><span class="si">}</span><span class="s2">: volume = </span><span class="si">{</span><span class="n">volume</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"3-Block </span><span class="si">{</span><span class="n">block_id</span><span class="si">}</span><span class="s2">: volume = </span><span class="si">{</span><span class="n">volume</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
 <span class="c1"># Export</span>
-<span class="n">grid</span><span class="o">.</span><span class="n">ExportToPVTU</span><span class="p">(</span><span class="s2">&quot;Sphere_mesh&quot;</span><span class="p">)</span>
+<span class="n">grid</span><span class="o">.</span><span class="n">ExportToPVTU</span><span class="p">(</span><span class="s2">"Sphere_mesh"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -270,7 +270,7 @@
 <span class="n">grid</span><span class="o">.</span><span class="n">SetBlockIDFromFunction</span><span class="p">(</span><span class="n">MatIDFunction1</span><span class="p">)</span>
 
 <span class="c1"># Export</span>
-<span class="n">grid</span><span class="o">.</span><span class="n">ExportToPVTU</span><span class="p">(</span><span class="s2">&quot;Sphere2_mesh&quot;</span><span class="p">)</span>
+<span class="n">grid</span><span class="o">.</span><span class="n">ExportToPVTU</span><span class="p">(</span><span class="s2">"Sphere2_mesh"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -304,8 +304,8 @@
 
 <span class="c1"># Create logical volume lv3 as boolean: True if cell is in lv2 and False if in lv1</span>
 <span class="n">lv3</span> <span class="o">=</span> <span class="n">BooleanLogicalVolume</span><span class="p">(</span><span class="n">parts</span><span class="o">=</span><span class="p">[</span>
-    <span class="p">{</span><span class="s2">&quot;op&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">&quot;lv&quot;</span><span class="p">:</span> <span class="n">lv2</span><span class="p">},</span>
-    <span class="p">{</span><span class="s2">&quot;op&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">&quot;lv&quot;</span><span class="p">:</span> <span class="n">lv1</span><span class="p">}</span>
+    <span class="p">{</span><span class="s2">"op"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"lv"</span><span class="p">:</span> <span class="n">lv2</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">"op"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"lv"</span><span class="p">:</span> <span class="n">lv1</span><span class="p">}</span>
 <span class="p">])</span>
 
 <span class="c1"># Assign block ID 2 to all cells in lv3 which is the part of lv2 that is not in lv1</span>
@@ -316,10 +316,10 @@
 
 <span class="n">volumes_per_block</span> <span class="o">=</span> <span class="n">grid</span><span class="o">.</span><span class="n">ComputeVolumePerBlockID</span><span class="p">()</span>
 <span class="k">for</span> <span class="n">block_id</span><span class="p">,</span> <span class="n">volume</span> <span class="ow">in</span> <span class="n">volumes_per_block</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;4-Block </span><span class="si">{</span><span class="n">block_id</span><span class="si">}</span><span class="s2">: volume = </span><span class="si">{</span><span class="n">volume</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"4-Block </span><span class="si">{</span><span class="n">block_id</span><span class="si">}</span><span class="s2">: volume = </span><span class="si">{</span><span class="n">volume</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
 <span class="c1"># Export</span>
-<span class="n">grid</span><span class="o">.</span><span class="n">ExportToPVTU</span><span class="p">(</span><span class="s2">&quot;Bool_mesh&quot;</span><span class="p">)</span>
+<span class="n">grid</span><span class="o">.</span><span class="n">ExportToPVTU</span><span class="p">(</span><span class="s2">"Bool_mesh"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -363,17 +363,17 @@
 
 <span class="c1"># Create a logical volume as the interior of a skin mesh</span>
 <span class="n">surfmesh</span> <span class="o">=</span> <span class="n">SurfaceMesh</span><span class="p">()</span>
-<span class="n">surfmesh</span><span class="o">.</span><span class="n">ImportFromOBJFile</span><span class="p">(</span><span class="s2">&quot;./cube_with_normals.obj&quot;</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="n">Vector3</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+<span class="n">surfmesh</span><span class="o">.</span><span class="n">ImportFromOBJFile</span><span class="p">(</span><span class="s2">"./cube_with_normals.obj"</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="n">Vector3</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
 <span class="n">lv_skinmesh</span> <span class="o">=</span> <span class="n">SurfaceMeshLogicalVolume</span><span class="p">(</span><span class="n">surface_mesh</span><span class="o">=</span><span class="n">surfmesh</span><span class="p">)</span>
 <span class="c1"># Assign mat ID 3 to lv of skin mesh</span>
 <span class="n">grid</span><span class="o">.</span><span class="n">SetBlockIDFromLogicalVolume</span><span class="p">(</span><span class="n">lv_skinmesh</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
 
 <span class="n">volumes_per_block</span> <span class="o">=</span> <span class="n">grid</span><span class="o">.</span><span class="n">ComputeVolumePerBlockID</span><span class="p">()</span>
 <span class="k">for</span> <span class="n">block_id</span><span class="p">,</span> <span class="n">volume</span> <span class="ow">in</span> <span class="n">volumes_per_block</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;5-Block </span><span class="si">{</span><span class="n">block_id</span><span class="si">}</span><span class="s2">: volume = </span><span class="si">{</span><span class="n">volume</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"5-Block </span><span class="si">{</span><span class="n">block_id</span><span class="si">}</span><span class="s2">: volume = </span><span class="si">{</span><span class="n">volume</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
 <span class="c1"># Export to vtk</span>
-<span class="n">grid</span><span class="o">.</span><span class="n">ExportToPVTU</span><span class="p">(</span><span class="s2">&quot;lv_skinmesh&quot;</span><span class="p">)</span>
+<span class="n">grid</span><span class="o">.</span><span class="n">ExportToPVTU</span><span class="p">(</span><span class="s2">"lv_skinmesh"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -398,7 +398,7 @@
 
 <span class="n">ipython_instance</span> <span class="o">=</span> <span class="n">get_ipython</span><span class="p">()</span>
 <span class="k">if</span> <span class="n">ipython_instance</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-    <span class="n">ipython_instance</span><span class="o">.</span><span class="n">events</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">&quot;post_execute&quot;</span><span class="p">,</span> <span class="n">finalize_env</span><span class="p">)</span>
+    <span class="n">ipython_instance</span><span class="o">.</span><span class="n">events</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"post_execute"</span><span class="p">,</span> <span class="n">finalize_env</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>

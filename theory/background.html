@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>1. Background on the Linear Boltzmann Equation &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../_static/pyopensn.css?v=59501074" />
 
@@ -17,14 +17,14 @@
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
       <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
-      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
@@ -111,12 +111,12 @@
   <section id="background-on-the-linear-boltzmann-equation">
 <h1><span class="section-number">1. </span>Background on the Linear Boltzmann Equation<a class="headerlink" href="#background-on-the-linear-boltzmann-equation" title="Link to this heading"></a></h1>
 <p>The following textbooks are a good source of information on transport
-theory <span id="id1">Duderstadt and Martin [<a class="reference internal" href="#id10" title="James J Duderstadt and William Russell Martin. Transport theory. John Wiley &amp; Sons, 1979.">DM79</a>]</span>, computational
-methods for transport <span id="id2">Lewis and Miller [<a class="reference internal" href="#id14" title="Elmer Eugene Lewis and Warren F Miller. Computational methods of neutron transport. John Wiley and Sons, Inc., New York, NY, 1984. ISBN 0-89448-452-4.">LM84</a>]</span>, and
+theory <span class="bibtex-citation" id="id1">Duderstadt and Martin [<a class="reference internal" href="#id10" title="James J Duderstadt and William Russell Martin. Transport theory. John Wiley &amp; Sons, 1979.">DM79</a>]</span>, computational
+methods for transport <span class="bibtex-citation" id="id2">Lewis and Miller [<a class="reference internal" href="#id14" title="Elmer Eugene Lewis and Warren F Miller. Computational methods of neutron transport. John Wiley and Sons, Inc., New York, NY, 1984. ISBN 0-89448-452-4.">LM84</a>]</span>, and
 nuclear reactor theory
-<span id="id3">Bell and Glasstone [<a class="reference internal" href="#id13" title="George I Bell and Samuel Glasstone. Nuclear reactor theory. RE Krieger Publishing Company, 1979. ISBN 978-0-442-20684-0.">BG79</a>]</span>, <span id="id4">Duderstadt and Hamilton [<a class="reference internal" href="#id15" title="James J Duderstadt and Louis J Hamilton. Nuclear reactor analysis. Wiley, 1976.">DH76</a>]</span>. For a review
+<span class="bibtex-citation" id="id3">Bell and Glasstone [<a class="reference internal" href="#id13" title="George I Bell and Samuel Glasstone. Nuclear reactor theory. RE Krieger Publishing Company, 1979. ISBN 978-0-442-20684-0.">BG79</a>]</span>, <span class="bibtex-citation" id="id4">Duderstadt and Hamilton [<a class="reference internal" href="#id15" title="James J Duderstadt and Louis J Hamilton. Nuclear reactor analysis. Wiley, 1976.">DH76</a>]</span>. For a review
 article on transport approximations, consult
-<span id="id5">Sanchez and McCormick [<a class="reference internal" href="#id67" title="R Sanchez and Norman J McCormick. Review of neutron transport approximations. Nuclear Science and Engineering, 1982.">SM82</a>]</span>, <span id="id6">Azmy and Sartori [<a class="reference internal" href="#id18" title="Y. Azmy and E. Sartori. Nuclear Computational Science: A Century in Review. Springer Netherlands, 2010. ISBN 9789048134113. URL: https://books.google.com/books?id=4imnyVPQ-0AC.">AS10</a>]</span>.</p>
+<span class="bibtex-citation" id="id5">Sanchez and McCormick [<a class="reference internal" href="#id67" title="R Sanchez and Norman J McCormick. Review of neutron transport approximations. Nuclear Science and Engineering, 1982.">SM82</a>]</span>, <span class="bibtex-citation" id="id6">Azmy and Sartori [<a class="reference internal" href="#id18" title="Y. Azmy and E. Sartori. Nuclear Computational Science: A Century in Review. Springer Netherlands, 2010. ISBN 9789048134113. URL: https://books.google.com/books?id=4imnyVPQ-0AC.">AS10</a>]</span>.</p>
 <section id="definitions">
 <h2><span class="section-number">1.1. </span>Definitions<a class="headerlink" href="#definitions" title="Link to this heading"></a></h2>
 <p>In radiation transport, particles are described by their position in

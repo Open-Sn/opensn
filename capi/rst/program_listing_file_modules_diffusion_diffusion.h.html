@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Program Listing for File diffusion.h &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
 
@@ -17,9 +17,9 @@
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -90,11 +90,11 @@
 
 <span class="cp">#pragma once</span>
 
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/acceleration.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;framework/math/unknown_manager/unknown_manager.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;framework/math/petsc_utils/petsc_utils.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;mpicpp-lite/mpicpp-lite.h&quot;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&quot;petscksp.h&quot;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/acceleration.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/math/unknown_manager/unknown_manager.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/math/petsc_utils/petsc_utils.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"mpicpp-lite/mpicpp-lite.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"petscksp.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">mpi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nn">mpicpp_lite</span><span class="p">;</span>
@@ -125,25 +125,25 @@
 <span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">verbose</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="w">    </span><span class="c1">/// For debugging only (very expensive)</span>
 <span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">perform_symmetry_check</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
-<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">solver_policy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;auto&quot;</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">solver_policy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"auto"</span><span class="p">;</span>
 <span class="w">    </span><span class="n">PetscInt</span><span class="w"> </span><span class="n">direct_solve_threshold</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">20000</span><span class="p">;</span>
 <span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">additional_options_string</span><span class="p">;</span>
 <span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">penalty_factor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">4.0</span><span class="p">;</span>
 <span class="w">    </span><span class="cm">/**</span>
-<span class="cm">     * Penalty length h_perp of the interior-penalty terms. &quot;cell&quot; (OpenSn&#39;s original, the default</span>
+<span class="cm">     * Penalty length h_perp of the interior-penalty terms. "cell" (OpenSn's original, the default</span>
 <span class="cm">     * of this solver) uses the cell-wide values 3V/S (tet), V/S (hex), 6V/S (other polyhedra), S</span>
 <span class="cm">     * the total surface area, with an extra factor 2 on polyhedra, and the face-dependent polygon</span>
-<span class="cm">     * lengths without that factor. &quot;face_side&quot; uses, on polygons and polyhedra, the face-dependent</span>
+<span class="cm">     * lengths without that factor. "face_side" uses, on polygons and polyhedra, the face-dependent</span>
 <span class="cm">     * orthogonal length (FaceOrthogonalLength: 3V/A_f tet, V/A_f hex, 2V/A_f triangle, V/A_f quad,</span>
 <span class="cm">     * 2dV/S other) capped by 2 FaceSideLength, which is four times the smallest height of the</span>
-<span class="cm">     * face&#39;s PWLD side simplices, with the factor 2 on interior and boundary faces. The cap leaves</span>
+<span class="cm">     * face's PWLD side simplices, with the factor 2 on interior and boundary faces. The cap leaves</span>
 <span class="cm">     * the penalty unchanged on tetrahedra (where it equals the face length) and cubes (twice the</span>
-<span class="cm">     * face length; the penalty is 2 penalty_factor D/h on a cube of side h, a sixth of the &quot;cell&quot;</span>
-<span class="cm">     * penalty); on a face with a skinny side simplex it raises the penalty to what PWLD&#39;s exact</span>
+<span class="cm">     * face length; the penalty is 2 penalty_factor D/h on a cube of side h, a sixth of the "cell"</span>
+<span class="cm">     * penalty); on a face with a skinny side simplex it raises the penalty to what PWLD's exact</span>
 <span class="cm">     * trace inequality requires, which keeps the operator positive definite on strongly distorted</span>
 <span class="cm">     * cells.</span>
 <span class="cm">     */</span>
-<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">h_perp_convention</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">&quot;cell&quot;</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">h_perp_convention</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"cell"</span><span class="p">;</span>
 <span class="w">    </span><span class="c1">/// Switch point s0 (in mean free paths) of the CLOSURE_R blend, 1 + p/2 with p = 1 for PWLD.</span>
 <span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">closure_r_s0</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.5</span><span class="p">;</span>
 <span class="w">  </span><span class="p">}</span><span class="w"> </span><span class="n">options</span><span class="p">;</span>
@@ -183,7 +183,7 @@
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Initializes the diffusion solver. This involves creating the sparse matrix with the appropriate</span>
 <span class="cm">   * sparsity pattern. Creating the RHS vector. Creating the KSP solver. Setting the very</span>
-<span class="cm">   * specialized parameters for Hypre&#39;s BooomerAMG. Note: `PCSetFromOptions` and `KSPSetFromOptions`</span>
+<span class="cm">   * specialized parameters for Hypre's BooomerAMG. Note: `PCSetFromOptions` and `KSPSetFromOptions`</span>
 <span class="cm">   * are called at the end, with the options of PETSC_OPTIONS and the .petscrc files, then the</span>
 <span class="cm">   * BoomerAMG parameters, then `options.additional_options_string`. The options are in the global</span>
 <span class="cm">   * database only while this solver uses them, so they do not reach other solvers.</span>
@@ -243,10 +243,10 @@
 <span class="cm">   * from sharing that grid.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">mpi</span><span class="o">::</span><span class="n">Communicator</span><span class="w"> </span><span class="n">petsc_comm_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MPI_COMM_NULL</span><span class="p">;</span>
-<span class="w">  </span><span class="n">Mat</span><span class="w"> </span><span class="n">A_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">nullptr</span><span class="p">;</span>
-<span class="w">  </span><span class="n">Vec</span><span class="w"> </span><span class="n">rhs_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">nullptr</span><span class="p">;</span>
-<span class="w">  </span><span class="n">Vec</span><span class="w"> </span><span class="n">x_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">nullptr</span><span class="p">;</span>
-<span class="w">  </span><span class="n">KSP</span><span class="w"> </span><span class="n">ksp_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="n">Mat</span><span class="w"> </span><span class="n">A_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="n">Vec</span><span class="w"> </span><span class="n">rhs_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="n">Vec</span><span class="w"> </span><span class="n">x_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="n">KSP</span><span class="w"> </span><span class="n">ksp_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Options of this solver, which are in the global database only while the solver uses them.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">PETScOptionsDatabase</span><span class="o">&gt;</span><span class="w"> </span><span class="n">petsc_options_</span><span class="p">;</span>
 

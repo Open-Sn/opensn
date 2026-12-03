@@ -8,8 +8,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>4. Geometry and Mesh &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
-      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=e59714d7" />
-      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=95c83b7e" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
       <link rel="stylesheet" type="text/css" href="../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
       <link rel="stylesheet" type="text/css" href="../_static/pyopensn.css?v=59501074" />
 
@@ -17,9 +17,9 @@
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
       <script src="../_static/documentation_options.js?v=292eb321"></script>
-      <script src="../_static/doctools.js?v=9a2dae69"></script>
-      <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
-      <script src="../_static/design-tabs.js?v=f930bc37"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
       <script src="../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
@@ -254,13 +254,13 @@ another.</p>
 </ul>
 <p>For example, these are all valid chaining patterns:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Import an existing mesh directly.</span>
-<span class="n">mesh</span> <span class="o">=</span> <span class="n">FromFileMeshGenerator</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="s2">&quot;mesh.msh&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+<span class="n">mesh</span> <span class="o">=</span> <span class="n">FromFileMeshGenerator</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="s2">"mesh.msh"</span><span class="p">)</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 
 <span class="c1"># Import a 2D mesh and then extrude it to 3D.</span>
-<span class="n">base</span> <span class="o">=</span> <span class="n">FromFileMeshGenerator</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="s2">&quot;base_2d.obj&quot;</span><span class="p">)</span>
+<span class="n">base</span> <span class="o">=</span> <span class="n">FromFileMeshGenerator</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="s2">"base_2d.obj"</span><span class="p">)</span>
 <span class="n">mesh</span> <span class="o">=</span> <span class="n">ExtruderMeshGenerator</span><span class="p">(</span>
     <span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="n">base</span><span class="p">],</span>
-    <span class="n">layers</span><span class="o">=</span><span class="p">[{</span><span class="s2">&quot;z&quot;</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span> <span class="s2">&quot;n&quot;</span><span class="p">:</span> <span class="mi">4</span><span class="p">}],</span>
+    <span class="n">layers</span><span class="o">=</span><span class="p">[{</span><span class="s2">"z"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span> <span class="s2">"n"</span><span class="p">:</span> <span class="mi">4</span><span class="p">}],</span>
 <span class="p">)</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 
 <span class="c1"># Build an orthogonal mesh and then distribute it across ranks.</span>
@@ -365,7 +365,7 @@ tools such as <code class="docutils literal notranslate"><span class="pre">gmshT
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">FromFileMeshGenerator</span>
 
 <span class="n">mesh</span> <span class="o">=</span> <span class="n">FromFileMeshGenerator</span><span class="p">(</span>
-    <span class="n">filename</span><span class="o">=</span><span class="s2">&quot;mesh.msh&quot;</span><span class="p">,</span>
+    <span class="n">filename</span><span class="o">=</span><span class="s2">"mesh.msh"</span><span class="p">,</span>
 <span class="p">)</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 </pre></div>
 </div>
@@ -410,12 +410,12 @@ ends at <code class="docutils literal notranslate"><span class="pre">z</span> <s
 <p>Example:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">FromFileMeshGenerator</span><span class="p">,</span> <span class="n">ExtruderMeshGenerator</span>
 
-<span class="n">base</span> <span class="o">=</span> <span class="n">FromFileMeshGenerator</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="s2">&quot;base_2d.msh&quot;</span><span class="p">)</span>
+<span class="n">base</span> <span class="o">=</span> <span class="n">FromFileMeshGenerator</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="s2">"base_2d.msh"</span><span class="p">)</span>
 <span class="n">mesh</span> <span class="o">=</span> <span class="n">ExtruderMeshGenerator</span><span class="p">(</span>
     <span class="n">inputs</span><span class="o">=</span><span class="p">[</span><span class="n">base</span><span class="p">],</span>
     <span class="n">layers</span><span class="o">=</span><span class="p">[</span>
-        <span class="p">{</span><span class="s2">&quot;n&quot;</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span> <span class="s2">&quot;h&quot;</span><span class="p">:</span> <span class="mf">0.5</span><span class="p">},</span>
-        <span class="p">{</span><span class="s2">&quot;n&quot;</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span> <span class="s2">&quot;h&quot;</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">},</span>
+        <span class="p">{</span><span class="s2">"n"</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span> <span class="s2">"h"</span><span class="p">:</span> <span class="mf">0.5</span><span class="p">},</span>
+        <span class="p">{</span><span class="s2">"n"</span><span class="p">:</span> <span class="mi">4</span><span class="p">,</span> <span class="s2">"h"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">},</span>
     <span class="p">],</span>
 <span class="p">)</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 </pre></div>
@@ -501,17 +501,17 @@ construction choice for new users.</p>
 <p>Examples:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">mesh</span> <span class="o">=</span> <span class="n">OrthogonalMeshGenerator</span><span class="p">(</span>
     <span class="n">node_sets</span><span class="o">=</span><span class="p">[</span><span class="n">x_nodes</span><span class="p">,</span> <span class="n">y_nodes</span><span class="p">,</span> <span class="n">z_nodes</span><span class="p">],</span>
-    <span class="n">coord_sys</span><span class="o">=</span><span class="s2">&quot;cartesian&quot;</span><span class="p">,</span>
+    <span class="n">coord_sys</span><span class="o">=</span><span class="s2">"cartesian"</span><span class="p">,</span>
 <span class="p">)</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 
 <span class="n">mesh</span> <span class="o">=</span> <span class="n">OrthogonalMeshGenerator</span><span class="p">(</span>
     <span class="n">node_sets</span><span class="o">=</span><span class="p">[</span><span class="n">r_nodes</span><span class="p">,</span> <span class="n">z_nodes</span><span class="p">],</span>
-    <span class="n">coord_sys</span><span class="o">=</span><span class="s2">&quot;cylindrical&quot;</span><span class="p">,</span>
+    <span class="n">coord_sys</span><span class="o">=</span><span class="s2">"cylindrical"</span><span class="p">,</span>
 <span class="p">)</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 
 <span class="n">mesh</span> <span class="o">=</span> <span class="n">FromFileMeshGenerator</span><span class="p">(</span>
-    <span class="n">filename</span><span class="o">=</span><span class="s2">&quot;../../../../assets/mesh/rz_rect_single.msh&quot;</span><span class="p">,</span>
-    <span class="n">coord_sys</span><span class="o">=</span><span class="s2">&quot;cylindrical&quot;</span><span class="p">,</span>
+    <span class="n">filename</span><span class="o">=</span><span class="s2">"../../../../assets/mesh/rz_rect_single.msh"</span><span class="p">,</span>
+    <span class="n">coord_sys</span><span class="o">=</span><span class="s2">"cylindrical"</span><span class="p">,</span>
 <span class="p">)</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 </pre></div>
 </div>
@@ -550,13 +550,13 @@ partitioners. In practice, it is another general-purpose graph-based choice
 for problems where you want an alternative to ParMETIS.</p>
 <p>Example:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">mesh</span> <span class="o">=</span> <span class="n">FromFileMeshGenerator</span><span class="p">(</span>
-    <span class="n">filename</span><span class="o">=</span><span class="s2">&quot;mesh.msh&quot;</span><span class="p">,</span>
-    <span class="n">partitioner</span><span class="o">=</span><span class="n">PETScGraphPartitioner</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s2">&quot;parmetis&quot;</span><span class="p">),</span>
+    <span class="n">filename</span><span class="o">=</span><span class="s2">"mesh.msh"</span><span class="p">,</span>
+    <span class="n">partitioner</span><span class="o">=</span><span class="n">PETScGraphPartitioner</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s2">"parmetis"</span><span class="p">),</span>
 <span class="p">)</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 
 <span class="n">mesh</span> <span class="o">=</span> <span class="n">FromFileMeshGenerator</span><span class="p">(</span>
-    <span class="n">filename</span><span class="o">=</span><span class="s2">&quot;mesh.msh&quot;</span><span class="p">,</span>
-    <span class="n">partitioner</span><span class="o">=</span><span class="n">PETScGraphPartitioner</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s2">&quot;ptscotch&quot;</span><span class="p">),</span>
+    <span class="n">filename</span><span class="o">=</span><span class="s2">"mesh.msh"</span><span class="p">,</span>
+    <span class="n">partitioner</span><span class="o">=</span><span class="n">PETScGraphPartitioner</span><span class="p">(</span><span class="nb">type</span><span class="o">=</span><span class="s2">"ptscotch"</span><span class="p">),</span>
 <span class="p">)</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 </pre></div>
 </div>
@@ -618,13 +618,13 @@ the mesh graph. That can be acceptable for some simple orthogonal meshes, but
 it is usually a poor choice for unstructured problems.</p>
 <p>Example:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">mesh</span> <span class="o">=</span> <span class="n">FromFileMeshGenerator</span><span class="p">(</span>
-    <span class="n">filename</span><span class="o">=</span><span class="s2">&quot;mesh.msh&quot;</span><span class="p">,</span>
+    <span class="n">filename</span><span class="o">=</span><span class="s2">"mesh.msh"</span><span class="p">,</span>
     <span class="n">partitioner</span><span class="o">=</span><span class="n">LinearGraphPartitioner</span><span class="p">(),</span>
 <span class="p">)</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 
 <span class="c1"># Or force everything to a single rank for testing.</span>
 <span class="n">mesh</span> <span class="o">=</span> <span class="n">FromFileMeshGenerator</span><span class="p">(</span>
-    <span class="n">filename</span><span class="o">=</span><span class="s2">&quot;mesh.msh&quot;</span><span class="p">,</span>
+    <span class="n">filename</span><span class="o">=</span><span class="s2">"mesh.msh"</span><span class="p">,</span>
     <span class="n">partitioner</span><span class="o">=</span><span class="n">LinearGraphPartitioner</span><span class="p">(</span><span class="n">all_to_rank</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span>
 <span class="p">)</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 </pre></div>
@@ -792,7 +792,7 @@ centroid lies inside it.</p>
     <span class="n">infy</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
     <span class="n">infz</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="n">mesh</span><span class="o">.</span><span class="n">SetBoundaryIDFromLogicalVolume</span><span class="p">(</span><span class="n">left_face_region</span><span class="p">,</span> <span class="s2">&quot;xmin&quot;</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+<span class="n">mesh</span><span class="o">.</span><span class="n">SetBoundaryIDFromLogicalVolume</span><span class="p">(</span><span class="n">left_face_region</span><span class="p">,</span> <span class="s2">"xmin"</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>For selecting the complement of a region:</p>
@@ -912,8 +912,8 @@ combining simpler logical volumes.</p>
 <span class="p">)</span>
 <span class="n">region</span> <span class="o">=</span> <span class="n">BooleanLogicalVolume</span><span class="p">(</span>
     <span class="n">parts</span><span class="o">=</span><span class="p">[</span>
-        <span class="p">{</span><span class="s2">&quot;op&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">&quot;lv&quot;</span><span class="p">:</span> <span class="n">outer</span><span class="p">},</span>
-        <span class="p">{</span><span class="s2">&quot;op&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">&quot;lv&quot;</span><span class="p">:</span> <span class="n">hole</span><span class="p">},</span>
+        <span class="p">{</span><span class="s2">"op"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"lv"</span><span class="p">:</span> <span class="n">outer</span><span class="p">},</span>
+        <span class="p">{</span><span class="s2">"op"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"lv"</span><span class="p">:</span> <span class="n">hole</span><span class="p">},</span>
     <span class="p">]</span>
 <span class="p">)</span>
 </pre></div>
