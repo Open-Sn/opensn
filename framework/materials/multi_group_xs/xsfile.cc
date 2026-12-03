@@ -167,6 +167,17 @@ XSFile::Read()
       }
 
       //
+      // Particle species of the groups
+      //
+
+      if (fw == "PARTICLE_TYPES_BEGIN")
+      {
+        require_num_groups();
+        mark_unique_section("PARTICLE_TYPES");
+        ReadParticleTypes("PARTICLE_TYPES", particle_types_, num_groups_, f, ls, ln);
+      }
+
+      //
       // Read cross-section data
       //
 
@@ -503,7 +514,7 @@ XSFile::Read()
         fw == "CHI_PROMPT_BEGIN" or fw == "CHI_DELAYED_BEGIN" or
         fw == "PRECURSOR_DECAY_CONSTANTS_BEGIN" or fw == "PRECURSOR_FRACTIONAL_YIELDS_BEGIN" or
         fw == "TRANSFER_MOMENTS_BEGIN" or fw == "PRODUCTION_MATRIX_BEGIN" or
-        fw == "ENERGY_DEPOSITION_BEGIN";
+        fw == "ENERGY_DEPOSITION_BEGIN" or fw == "PARTICLE_TYPES_BEGIN";
       OpenSnLogicalErrorIf(not recognized and not fw.empty() and fw.front() != '#',
                            "Unknown top-level token \"" + fw + "\" encountered.");
     } // try
@@ -556,6 +567,235 @@ XSFile::Read()
     OpenSnLogicalError("Ambiguous fission neutron yield. Both NU and NU_PROMPT were specified.");
   if (not chi_.empty() and not chi_prompt_.empty())
     OpenSnLogicalError("Ambiguous fission spectrum. Both CHI and CHI_PROMPT were specified.");
+
+  if (not particle_types_.empty())
+  {
+    try
+    {
+      CheckParticleTypes();
+    }
+    catch (const std::logic_error& err)
+    {
+      throw std::logic_error("Error reading OpenSn cross-section file "
+                             "\"" +
+                             file_name_ + "\".\n" + err.what());
+    }
+  }
+}
+
+void
+XSFile::ReadParticleTypes(const std::string& keyword,
+                          std::vector<ParticleType>& destination,
+                          const unsigned int n_grps,
+                          std::ifstream& file,
+                          std::istringstream& line_stream,
+                          size_t& line_number)
+{
+  destination.assign(n_grps, ParticleType::UNKNOWN);
+  std::vector<bool> seen(n_grps, false);
+
+  std::string line;
+  const std::string end_token = keyword + "_END";
+  const std::string eof_message = "Unexpected EOF encountered while parsing " + keyword + ".";
+
+  // Read the block
+  OpenSnLogicalErrorIf(not std::getline(file, line), eof_message);
+  line_stream = std::istringstream(line);
+  ++line_number;
+  while (true)
+  {
+    std::string first_token;
+    if (line_stream >> first_token)
+    {
+      if (first_token == end_token)
+        break;
+
+      if (first_token.front() != '#')
+      {
+        // Parse strict "<group> <name>" format. The group index is written with digits only.
+        const bool digits_only =
+          std::all_of(first_token.begin(),
+                      first_token.end(),
+                      [](const unsigned char c) { return std::isdigit(c) != 0; });
+        if (not digits_only)
+        {
+          std::ostringstream err;
+          err << "Group index \"" << first_token << "\" in " << keyword
+              << " is not a non-negative integer.";
+          OpenSnLogicalError(err.str());
+        }
+        std::size_t g = 0;
+        try
+        {
+          g = static_cast<std::size_t>(std::stoul(first_token));
+        }
+        catch (const std::out_of_range&)
+        {
+          g = n_grps;
+        }
+        if (g >= n_grps)
+        {
+          std::ostringstream err;
+          err << "Group index " << first_token << " in " << keyword << " is out of range for "
+              << n_grps << " groups.";
+          OpenSnLogicalError(err.str());
+        }
+        if (seen[g])
+        {
+          std::ostringstream err;
+          err << "Duplicate group index " << g << " in " << keyword << ".";
+          OpenSnLogicalError(err.str());
+        }
+
+        std::string name;
+        if (not(line_stream >> name) or name.front() == '#')
+        {
+          std::ostringstream err;
+          err << "Missing particle name after group index " << g << " in " << keyword << ".";
+          OpenSnLogicalError(err.str());
+        }
+        ParticleType type = ParticleType::UNKNOWN;
+        if (name == "neutron")
+          type = ParticleType::NEUTRON;
+        else if (name == "photon")
+          type = ParticleType::PHOTON;
+        else if (name == "electron")
+          type = ParticleType::ELECTRON;
+        else if (name == "positron")
+          type = ParticleType::POSITRON;
+        else
+        {
+          std::ostringstream err;
+          err << "Unknown particle name \"" << name << "\" for group " << g << " in " << keyword
+              << ". Expected neutron, photon, electron, or positron.";
+          OpenSnLogicalError(err.str());
+        }
+
+        // Only whitespace or a comment may follow the name.
+        std::string trailing;
+        if (static_cast<bool>(line_stream >> trailing) and trailing.front() != '#')
+        {
+          std::ostringstream err;
+          err << "Unexpected text \"" << trailing << "\" after the particle name of group " << g
+              << " in " << keyword << ".";
+          OpenSnLogicalError(err.str());
+        }
+
+        destination[g] = type;
+        seen[g] = true;
+      }
+    }
+
+    // Go to next line
+    OpenSnLogicalErrorIf(not std::getline(file, line), eof_message);
+    line_stream = std::istringstream(line);
+    ++line_number;
+  }
+
+  const auto missing = std::find(seen.begin(), seen.end(), false);
+  if (missing != seen.end())
+  {
+    std::ostringstream err;
+    err << keyword << " must list every group exactly once. Group "
+        << std::distance(seen.begin(), missing) << " is missing.";
+    OpenSnLogicalError(err.str());
+  }
+}
+
+void
+XSFile::CheckParticleTypes() const
+{
+  const auto name = [](const ParticleType type) -> std::string
+  {
+    switch (type)
+    {
+      case ParticleType::NEUTRON:
+        return "neutron";
+      case ParticleType::PHOTON:
+        return "photon";
+      case ParticleType::ELECTRON:
+        return "electron";
+      case ParticleType::POSITRON:
+        return "positron";
+      case ParticleType::UNKNOWN:
+        break;
+    }
+    return "unknown";
+  };
+
+  // Transfers between particle species are production terms, not scattering, so the absorption
+  // cannot be inferred from the transfer matrices (sigma_t minus the outgoing transfers).
+  if (sigma_a_.empty())
+  {
+    for (size_t ell = 0; ell < transfer_matrices_.size(); ++ell)
+    {
+      const auto& matrix = transfer_matrices_[ell];
+      // Find the first crossing transfer of this moment in (from-group, to-group) order.
+      bool found = false;
+      size_t first_from = 0, first_to = 0;
+      for (size_t gto = 0; gto < matrix.rowI_indices.size(); ++gto)
+        for (size_t k = 0; k < matrix.rowI_indices[gto].size(); ++k)
+        {
+          const auto gfrom = matrix.rowI_indices[gto][k];
+          if (matrix.rowI_values[gto][k] == 0.0 or particle_types_[gfrom] == particle_types_[gto])
+            continue;
+          if (not found or gfrom < first_from or (gfrom == first_from and gto < first_to))
+          {
+            found = true;
+            first_from = gfrom;
+            first_to = gto;
+          }
+        }
+      if (found)
+      {
+        std::ostringstream err;
+        err << "TRANSFER_MOMENTS entry (moment " << ell << ", from group " << first_from
+            << ", to group " << first_to << ") transfers from " << name(particle_types_[first_from])
+            << " to " << name(particle_types_[first_to])
+            << ". SIGMA_A must be given when transfers cross particle species.";
+        OpenSnLogicalError(err.str());
+      }
+    }
+  }
+
+  // Fission data must vanish outside the neutron groups: photofission and photons born in
+  // fission are not supported.
+  const auto check_neutron_only = [&](const std::vector<double>& values, const std::string& what)
+  {
+    for (size_t g = 0; g < values.size(); ++g)
+      if (values[g] != 0.0 and particle_types_[g] != ParticleType::NEUTRON)
+      {
+        std::ostringstream err;
+        const auto species = name(particle_types_[g]);
+        const char* const article = species == "electron" or species == "unknown" ? "an " : "a ";
+        err << what << " is nonzero in group " << g << ", " << article << species
+            << " group. Fission data must vanish outside the neutron groups.";
+        OpenSnLogicalError(err.str());
+      }
+  };
+  check_neutron_only(sigma_f_, "SIGMA_F");
+  check_neutron_only(nu_sigma_f_, "NU_SIGMA_F");
+  check_neutron_only(nu_, "NU");
+  check_neutron_only(nu_prompt_, "NU_PROMPT");
+  check_neutron_only(nu_delayed_, "NU_DELAYED");
+  check_neutron_only(chi_, "CHI");
+  check_neutron_only(chi_prompt_, "CHI_PROMPT");
+  for (size_t j = 0; j < emission_spectra_.size(); ++j)
+  {
+    std::ostringstream what;
+    what << "CHI_DELAYED of precursor " << j;
+    check_neutron_only(emission_spectra_[j], what.str());
+  }
+  for (size_t i = 0; i < production_matrix_.size(); ++i)
+    for (size_t j = 0; j < production_matrix_[i].size(); ++j)
+      if (production_matrix_[i][j] != 0.0 and (particle_types_[i] != ParticleType::NEUTRON or
+                                               particle_types_[j] != ParticleType::NEUTRON))
+      {
+        std::ostringstream err;
+        err << "PRODUCTION_MATRIX entry (" << i << ", " << j << ") is nonzero outside the neutron "
+            << "groups. Fission data must vanish outside the neutron groups.";
+        OpenSnLogicalError(err.str());
+      }
 }
 
 void
