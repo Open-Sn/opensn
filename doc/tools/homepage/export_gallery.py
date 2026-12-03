@@ -12,12 +12,9 @@ from pathlib import Path
 import runpy
 
 from mpi4py import MPI
-
-if "opensn_console" not in globals():
-    raise RuntimeError("Run this input with the OpenSn console, not Python.")
+from pyopensn.fieldfunc import FieldFunctionGridBased
 
 root = Path(__file__).resolve().parents[3]
-api = globals()
 output = Path(globals().get("gallery_output", "gallery-output")).resolve()
 if MPI.COMM_WORLD.rank == 0:
     output.mkdir(parents=True, exist_ok=True)
@@ -35,6 +32,6 @@ if not solver.IsConverged():
 # Same discretization and acceptance as the existing C5G7 regression.
 if abs(solver.GetEigenvalue() - 1.192559) > 1.0e-4:
     raise RuntimeError("C5G7 does not match the existing regression reference.")
-api["FieldFunctionGridBased"].ExportMultipleToPVTU(
+FieldFunctionGridBased.ExportMultipleToPVTU(
     [state["phys"].GetScalarFluxFieldFunction()[6]], str(output / "c5g7_thermal")
 )

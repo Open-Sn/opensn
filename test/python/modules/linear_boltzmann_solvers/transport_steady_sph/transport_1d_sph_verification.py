@@ -48,14 +48,13 @@ def MPIBarrier():
     MPI.COMM_WORLD.Barrier()
 
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
-    from pyopensn.source import VolumetricSource, PointSource
-    from pyopensn.aquad import GLProductQuadrature1DSpherical
-    from pyopensn.solver import (DiscreteOrdinatesCurvilinearProblem, SteadyStateSourceSolver,
-                                 PowerIterationKEigenSolver)
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.xs import MultiGroupXS
+from pyopensn.source import VolumetricSource, PointSource
+from pyopensn.aquad import GLProductQuadrature1DSpherical
+from pyopensn.solver import (DiscreteOrdinatesCurvilinearProblem, SteadyStateSourceSolver,
+                             PowerIterationKEigenSolver)
 
 
 def sphere_mesh(r_min, r_max, n_cells):

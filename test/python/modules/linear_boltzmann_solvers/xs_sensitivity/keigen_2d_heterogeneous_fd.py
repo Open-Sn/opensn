@@ -22,18 +22,17 @@ size = MPI.COMM_WORLD.size
 barrier = MPI.COMM_WORLD.Barrier
 global_sum = MPI.COMM_WORLD.allreduce
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.aquad import GLCProductQuadrature2DXY
-    from pyopensn.logvol import RPPLogicalVolume
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.post import CrossSectionSensitivityPostprocessor
-    from pyopensn.solver import (
-        DiscreteOrdinatesProblem,
-        NonLinearKEigenSolver,
-        PowerIterationKEigenSolver,
-    )
-    from pyopensn.xs import MultiGroupXS
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.aquad import GLCProductQuadrature2DXY
+from pyopensn.logvol import RPPLogicalVolume
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.post import CrossSectionSensitivityPostprocessor
+from pyopensn.solver import (
+    DiscreteOrdinatesProblem,
+    NonLinearKEigenSolver,
+    PowerIterationKEigenSolver,
+)
+from pyopensn.xs import MultiGroupXS
 
 
 def raises_on_all_ranks(action, error_type):

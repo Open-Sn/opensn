@@ -14,13 +14,12 @@ ell = 1 rows of the discrete-to-moment operator must equal w * (Omega_x, Omega_y
 import os
 import sys
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../")))
-    from pyopensn.aquad import (
-        GLCProductQuadrature2DRZ,
-        GLCProductQuadrature2DXY,
-        GLCProductQuadrature3DXYZ,
-    )
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../")))
+from pyopensn.aquad import (
+    GLCProductQuadrature2DRZ,
+    GLCProductQuadrature2DXY,
+    GLCProductQuadrature3DXYZ,
+)
 
 
 def check(name, quad, expected, first_moment_components):

@@ -10,9 +10,8 @@ and compares the named xs values to the raw HDF5 dataset for a few indices.
 import os
 import sys
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.xs import MultiGroupXS
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.xs import MultiGroupXS
 
 
 def main():
