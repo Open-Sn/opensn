@@ -544,10 +544,11 @@ and the elapsed program time. In the module mode they are in
 Settings
 --------
 
-.. important::
+.. note::
 
-   Functions in this section are only available to the module mode. For the
-   console mode, refer to ``opensn --help`` for more information.
+   In the console, the command-line options listed by ``opensn --help`` also
+   set these. In the console, ``context.Finalize`` does nothing, because the
+   console finalizes OpenSn after the input ends.
 
 Logs
 ^^^^

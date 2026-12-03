@@ -158,8 +158,13 @@ Direct console run:
 build/python/opensn -i path/to/input.py
 ```
 
-The console and `pyopensn` module are separate modes; do not import `pyopensn`
-inside the console. Exercise module-visible changes in module mode:
+The console and the `pyopensn` module are separate programs that bind the same
+classes and functions in the same `pyopensn` submodules. The console compiles
+the bindings in and provides `pyopensn` as a built-in module. It never loads the
+Python module. Inputs import from `pyopensn` in both. The console still defines
+`opensn_console` and the old unimported names, and warns when an input uses
+them. Do not use them in new inputs. Exercise module-visible changes in module
+mode too:
 
 ```sh
 export PYTHONPATH="$PWD/build${PYTHONPATH:+:$PYTHONPATH}"

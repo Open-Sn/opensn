@@ -4,7 +4,6 @@
 #include "python/lib/py_app.h"
 #include "python/lib/console.h"
 #include "python/lib/startup.h"
-#include "python/lib/py_wrappers.h"
 #include "framework/logging/log.h"
 #include "framework/utils/utils.h"
 #include "framework/utils/memory.h"
@@ -15,7 +14,6 @@
 #include <string>
 
 using namespace opensn;
-namespace py = pybind11;
 
 namespace opensnpy
 {
@@ -24,53 +22,7 @@ PyApp::PyApp(const mpi::Communicator& comm)
 {
   opensn::mpi_comm = comm;
 
-  py::exec("opensn_console = True");
-
-  Console::BindModule(WrapLog);
-  Console::BindModule(WrapYlm);
-  Console::BindModule(WrapVector3);
-  Console::BindModule(WrapFunctors);
-
-  Console::BindModule(WrapQuadraturePointPhiTheta);
-  Console::BindModule(WrapHarmonicIndices);
-  Console::BindModule(WrapQuadrature);
-  Console::BindModule(WrapProductQuadrature);
-  Console::BindModule(WrapTriangularQuadrature);
-  Console::BindModule(WrapCurvilinearProductQuadrature);
-  Console::BindModule(WrapSLDFEsqQuadrature);
-  Console::BindModule(WrapLebedevQuadrature);
-
-  Console::BindModule(WrapMesh);
-  Console::BindModule(WrapMeshGenerator);
-  Console::BindModule(WrapGraphPartitioner);
-
-  Console::BindModule(WrapLogicalVolume);
-
-  Console::BindModule(WrapPointSource);
-  Console::BindModule(WrapVolumetricSource);
-
-  Console::BindModule(WrapMultiGroupXS);
-
-  Console::BindModule(WrapFieldFunction);
-  Console::BindModule(WrapFieldFunctionGridBased);
-  Console::BindModule(WrapFieldFunctionInterpolation);
-
-#ifdef OPENSN_WITH_PRECICE
-  Console::BindModule(WrapPreciceAdapter);
-#endif
-
-  Console::BindModule(WrapResEval);
-
-  Console::BindModule(WrapProblem);
-  Console::BindModule(WrapSolver);
-  Console::BindModule(WrapLBS);
-  Console::BindModule(WrapUncollidedSolver);
-  Console::BindModule(WrapSteadyState);
-  Console::BindModule(WrapTransient);
-  Console::BindModule(WrapNLKEigen);
-  Console::BindModule(WrapPIteration);
-  Console::BindModule(WrapDiscreteOrdinatesKEigenAcceleration);
-  Console::BindModule(WrapPostprocessors);
+  console.DefineLegacyNames();
 }
 
 int
