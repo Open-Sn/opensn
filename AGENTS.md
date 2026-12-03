@@ -461,8 +461,12 @@ the iteration at which a solve stops. Check a count against its gold value
 within max(2, 2% of the gold value), and compare the counts of two solves that
 should match within the same allowance. That catches a loss of convergence or
 acceleration. Check a count exactly only when it follows from construction, such
-as an iteration limit or a fixed number of sweeps per iteration, or when the
-solve uses `deterministic_sweeps`, which is too slow for routine tests.
+as an iteration limit or a fixed number of sweeps per iteration, or when it
+compares two solves in the same run that both use `deterministic_sweeps`. The
+same build and decomposition then give identical bits. `deterministic_sweeps`
+does not make a count reproducible across compilers, libraries, or rank counts,
+because those change the round-off in the convergence norms. It is also too slow
+for routine tests.
 
 Print stable, unique metrics from one rank. Prefer numeric `KeyValuePair` or
 `FloatCompare` checks for physical quantities, errors, norms, balances, rates,
