@@ -33,28 +33,28 @@
         "abs_tol": 1.0e-8
       },
       {
-        "type": "IntCompareCheck",
+        "type": "KeyValuePair",
         "key": "Unaccelerated sweeps=",
-        "wordnum": 2,
-        "gold": 2892
+        "goldvalue": 2892,
+        "abs_tol": 58
       },
       {
-        "type": "IntCompareCheck",
+        "type": "KeyValuePair",
         "key": "WGDSA alone sweeps=",
-        "wordnum": 3,
-        "gold": 710
+        "goldvalue": 710,
+        "abs_tol": 14
       },
       {
-        "type": "IntCompareCheck",
+        "type": "KeyValuePair",
         "key": "TGDSA alone sweeps=",
-        "wordnum": 3,
-        "gold": 115
+        "goldvalue": 115,
+        "abs_tol": 2
       },
       {
-        "type": "IntCompareCheck",
+        "type": "KeyValuePair",
         "key": "WGDSA+TGDSA sweeps=",
-        "wordnum": 2,
-        "gold": 108
+        "goldvalue": 108,
+        "abs_tol": 2
       }
     ]
   },

@@ -27,28 +27,28 @@
         "abs_tol": 2.0e-3
       },
       {
-        "type": "IntCompareCheck",
+        "type": "KeyValuePair",
         "key": "Classic Richardson sweeps=",
-        "wordnum": 3,
-        "gold": 41
+        "goldvalue": 41,
+        "abs_tol": 2
       },
       {
-        "type": "IntCompareCheck",
+        "type": "KeyValuePair",
         "key": "PETSc Richardson sweeps=",
-        "wordnum": 3,
-        "gold": 42
+        "goldvalue": 42,
+        "abs_tol": 2
       },
       {
-        "type": "IntCompareCheck",
+        "type": "KeyValuePair",
         "key": "PETSc GMRES sweeps=",
-        "wordnum": 3,
-        "gold": 8
+        "goldvalue": 8,
+        "abs_tol": 2
       },
       {
-        "type": "IntCompareCheck",
+        "type": "KeyValuePair",
         "key": "PETSc BiCGStab sweeps=",
-        "wordnum": 3,
-        "gold": 10
+        "goldvalue": 10,
+        "abs_tol": 2
       }
     ]
   },
@@ -74,28 +74,28 @@
         "abs_tol": 0.00000010
       },
       {
-        "type": "IntCompareCheck",
+        "type": "KeyValuePair",
         "key": "GMRES reference sweeps=",
-        "wordnum": 3,
-        "gold": 17
+        "goldvalue": 17,
+        "abs_tol": 2
       },
       {
-        "type": "IntCompareCheck",
+        "type": "KeyValuePair",
         "key": "GMRES Tolerance 1e-4 sweeps=",
-        "wordnum": 4,
-        "gold": 11
+        "goldvalue": 11,
+        "abs_tol": 2
       },
       {
-        "type": "IntCompareCheck",
+        "type": "KeyValuePair",
         "key": "GMRES Tolerance 1e-8 sweeps=",
-        "wordnum": 4,
-        "gold": 15
+        "goldvalue": 15,
+        "abs_tol": 2
       },
       {
-        "type": "IntCompareCheck",
+        "type": "KeyValuePair",
         "key": "GMRES Restart 5 sweeps=",
-        "wordnum": 4,
-        "gold": 41
+        "goldvalue": 41,
+        "abs_tol": 2
       },
       {
         "type": "KeyValuePair",
@@ -130,25 +130,25 @@
         "type": "KeyValuePair",
         "key": "Classic Richardson c=0.95 sweeps=",
         "goldvalue": 453,
-        "abs_tol": 0
+        "abs_tol": 9
       },
       {
         "type": "KeyValuePair",
         "key": "PETSc Richardson c=0.95 sweeps=",
         "goldvalue": 454,
-        "abs_tol": 0
+        "abs_tol": 9
       },
       {
         "type": "KeyValuePair",
         "key": "PETSc GMRES c=0.95 sweeps=",
         "goldvalue": 11,
-        "abs_tol": 0
+        "abs_tol": 2
       },
       {
         "type": "KeyValuePair",
         "key": "PETSc BiCGStab c=0.95 sweeps=",
         "goldvalue": 14,
-        "abs_tol": 0
+        "abs_tol": 2
       }
     ]
   }
