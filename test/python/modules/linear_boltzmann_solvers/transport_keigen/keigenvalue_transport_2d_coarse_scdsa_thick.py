@@ -26,19 +26,18 @@ of the two solves.
 import os
 import sys
 
+from mpi4py import MPI
+
+size = MPI.COMM_WORLD.size
+rank = MPI.COMM_WORLD.rank
+
 if "opensn_console" not in globals():
-    from mpi4py import MPI
-    size = MPI.COMM_WORLD.size
-    rank = MPI.COMM_WORLD.rank
-    barrier = MPI.COMM_WORLD.Barrier
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLCProductQuadrature2DXY
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import CoarseSCDSAAcceleration, DiscreteOrdinatesProblem
     from pyopensn.solver import PowerIterationKEigenSolver
     from pyopensn.xs import MultiGroupXS
-else:
-    barrier = MPIBarrier
 
 
 def get_option(name, default):
@@ -56,10 +55,10 @@ def one_group_xs(path, scattering_ratio, nu_sigma_f):
                   "TRANSFER_MOMENTS_END"]
         with open(path, "w") as f:
             f.write("\n".join(lines) + "\n")
-    barrier()
+    MPI.COMM_WORLD.Barrier()
     xs = MultiGroupXS()
     xs.LoadFromOpenSn(path)
-    barrier()
+    MPI.COMM_WORLD.Barrier()
     if rank == 0:
         os.remove(path)
     return xs

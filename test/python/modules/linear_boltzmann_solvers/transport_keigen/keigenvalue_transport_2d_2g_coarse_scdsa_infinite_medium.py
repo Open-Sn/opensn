@@ -32,14 +32,13 @@ import sys
 
 import numpy as np
 
+from mpi4py import MPI
+
+size = MPI.COMM_WORLD.size
+rank = MPI.COMM_WORLD.rank
+
+
 if "opensn_console" not in globals():
-    from mpi4py import MPI
-    size = MPI.COMM_WORLD.size
-    rank = MPI.COMM_WORLD.rank
-
-    def MPIAllReduce(value, op="sum"):
-        return MPI.COMM_WORLD.allreduce(value, op={"sum": MPI.SUM, "min": MPI.MIN}[op])
-
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLCProductQuadrature2DXY
     from pyopensn.mesh import OrthogonalMeshGenerator
@@ -94,7 +93,7 @@ if __name__ == "__main__":
                         "M_GFROM_GTO_VAL 0 0 0 0.6\nM_GFROM_GTO_VAL 0 0 1 0.1\n"
                         "M_GFROM_GTO_VAL 0 1 0 0.02\nM_GFROM_GTO_VAL 0 1 1 1.8\n"
                         "TRANSFER_MOMENTS_END\n")
-        MPIAllReduce(0)
+        MPI.COMM_WORLD.Barrier()
         xs.LoadFromOpenSn(xs_file)
     else:
         xs.LoadFromOpenSn("../../../../assets/xs/cmfd_material_a_2g.xs")
@@ -172,7 +171,7 @@ if __name__ == "__main__":
     )
     first.Initialize()
     first.Execute()
-    MPIAllReduce(0)
+    MPI.COMM_WORLD.Barrier()
     if rank == 0:
         if delayed:
             os.remove(xs_file)

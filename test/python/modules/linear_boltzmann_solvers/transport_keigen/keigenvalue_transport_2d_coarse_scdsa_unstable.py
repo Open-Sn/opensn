@@ -17,19 +17,18 @@ to the spurious k. The accelerator must keep the solve from converging and warn.
 import os
 import sys
 
+from mpi4py import MPI
+
+size = MPI.COMM_WORLD.size
+rank = MPI.COMM_WORLD.rank
+
 if "opensn_console" not in globals():
-    from mpi4py import MPI
-    size = MPI.COMM_WORLD.size
-    rank = MPI.COMM_WORLD.rank
-    barrier = MPI.COMM_WORLD.Barrier
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLCProductQuadrature2DXY
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import CoarseSCDSAAcceleration, DiscreteOrdinatesProblem
     from pyopensn.solver import PowerIterationKEigenSolver
     from pyopensn.xs import MultiGroupXS
-else:
-    barrier = MPIBarrier
 
 
 if __name__ == "__main__":
@@ -40,10 +39,10 @@ if __name__ == "__main__":
                     "NU_SIGMA_F_BEGIN\n0 0.012\nNU_SIGMA_F_END\nNU_BEGIN\n0 2.43\nNU_END\n"
                     "CHI_BEGIN\n0 1.0\nCHI_END\nTRANSFER_MOMENTS_BEGIN\n"
                     "M_GFROM_GTO_VAL 0 0 0 0.99\nTRANSFER_MOMENTS_END\n")
-    barrier()
+    MPI.COMM_WORLD.Barrier()
     xs = MultiGroupXS()
     xs.LoadFromOpenSn(xs_file)
-    barrier()
+    MPI.COMM_WORLD.Barrier()
     if rank == 0:
         os.remove(xs_file)
 

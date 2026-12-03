@@ -22,19 +22,18 @@ Options: void_sigma_t (0 for a true void, or a small total cross section).
 import os
 import sys
 
+from mpi4py import MPI
+
+size = MPI.COMM_WORLD.size
+rank = MPI.COMM_WORLD.rank
+
 if "opensn_console" not in globals():
-    from mpi4py import MPI
-    size = MPI.COMM_WORLD.size
-    rank = MPI.COMM_WORLD.rank
-    barrier = MPI.COMM_WORLD.Barrier
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLCProductQuadrature2DXY
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import CoarseSCDSAAcceleration, DiscreteOrdinatesProblem
     from pyopensn.solver import PowerIterationKEigenSolver
     from pyopensn.xs import MultiGroupXS
-else:
-    barrier = MPIBarrier
 
 
 def get_option(name, default):
@@ -45,10 +44,10 @@ def write_xs(path, sigma_t, transfer, nu_sigma_f=None):
     """Writes and loads two-group OpenSn cross sections. transfer[gfrom][gto]."""
     if rank == 0:
         write_xs_file(path, sigma_t, transfer, nu_sigma_f)
-    barrier()
+    MPI.COMM_WORLD.Barrier()
     xs = MultiGroupXS()
     xs.LoadFromOpenSn(path)
-    barrier()
+    MPI.COMM_WORLD.Barrier()
     if rank == 0:
         os.remove(path)
     return xs
