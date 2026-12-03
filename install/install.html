@@ -56,6 +56,7 @@
 <li class="toctree-l3"><a class="reference internal" href="#install-with-docker">Install with Docker</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#install-with-spack">Install with Spack</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#virtual-environments-recommended">Virtual environments (recommended)</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#install-mpi4py">Install mpi4py</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#clone-opensn">Clone OpenSn</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#install-dependencies">Install dependencies</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#configure-and-build-opensn">Configure and build OpenSn</a><ul>
@@ -112,7 +113,10 @@
 your system:</p>
 <ol class="arabic simple">
 <li><p>A recent version of <code class="docutils literal notranslate"><span class="pre">clang++</span></code>/<code class="docutils literal notranslate"><span class="pre">g++</span></code> that supports C++20</p></li>
-<li><p>Python 3.9+ with pybind11 and <code class="docutils literal notranslate"><span class="pre">pip</span></code></p></li>
+<li><p>Python 3.9+ with pybind11, <code class="docutils literal notranslate"><span class="pre">pip</span></code>, and <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> built with the MPI that
+builds OpenSn (see <a class="reference internal" href="#install-mpi4py"><span class="std std-ref">Install mpi4py</span></a>). The module, the regression inputs,
+and inputs that import <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> require it. The console runs an input that
+does not import <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> without it.</p></li>
 <li><p>Git version control system</p></li>
 <li><p>CMake v3.29+</p></li>
 <li><p>MPI (OpenMPI, MPICH, and MVAPICH have been tested)</p></li>
@@ -189,6 +193,47 @@ python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </sp
 </pre></div>
 </div>
 </section>
+<section id="install-mpi4py">
+<span id="id1"></span><h2>Install mpi4py<a class="headerlink" href="#install-mpi4py" title="Link to this heading"></a></h2>
+<p>OpenSn inputs do their own MPI work, such as finding their rank, reducing a
+result, or waiting at a barrier, with <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code>, in both the console and the
+module. OpenSn and <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> run in one process and must use one MPI library,
+the one that builds OpenSn.</p>
+<p>The dependency build (see <a class="reference internal" href="#install-dependencies"><span class="std std-ref">Install dependencies</span></a>) builds <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> from
+source with that MPI’s <code class="docutils literal notranslate"><span class="pre">mpicc</span></code>, for the Python that is active when you
+configure it, and <code class="docutils literal notranslate"><span class="pre">set_opensn_env.sh</span></code> puts it ahead of any other <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code>
+on <code class="docutils literal notranslate"><span class="pre">PYTHONPATH</span></code>. Activate the Python environment you will use with OpenSn
+before you configure the dependency build.</p>
+<p>Without the dependency build, or with <code class="docutils literal notranslate"><span class="pre">-DENABLE_MPI4PY=OFF</span></code>, build <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code>
+from source with the <code class="docutils literal notranslate"><span class="pre">mpicc</span></code> of the MPI that builds OpenSn, before you install
+the module, which would otherwise install <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> from a binary package.
+Either way, install the module without pip’s build isolation (see
+<a class="reference internal" href="#install-module"><span class="std std-ref">Module</span></a>), so that its build uses this <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code>.
+<code class="docutils literal notranslate"><span class="pre">--force-reinstall</span></code> replaces an <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> that is already installed, which pip
+would otherwise keep:</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span><span class="nv">MPI4PY_BUILD_MPICC</span><span class="o">=</span><span class="k">$(</span><span class="nb">command</span><span class="w"> </span>-v<span class="w"> </span>mpicc<span class="k">)</span><span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--no-binary<span class="o">=</span>mpi4py<span class="w"> </span>--no-cache-dir<span class="w"> </span>--force-reinstall<span class="w"> </span>mpi4py
+</pre></div>
+</div>
+<p>Check that <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> reports the MPI library and version that <code class="docutils literal notranslate"><span class="pre">mpicc</span></code>
+belongs to, as <code class="docutils literal notranslate"><span class="pre">mpichversion</span></code> (MPICH) or <code class="docutils literal notranslate"><span class="pre">ompi_info</span> <span class="pre">--version</span></code> (Open MPI)
+reports them:</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;from mpi4py import MPI; print(MPI.Get_library_version())&quot;</span>
+</pre></div>
+</div>
+<p>Rebuild <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> whenever OpenSn moves to another MPI, by rerunning the
+dependency build or with the command above.</p>
+<p>When you configure OpenSn, CMake compares the MPI library that <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> loads
+with the one that builds OpenSn, each in its own process, and stops if they
+differ. <code class="docutils literal notranslate"><span class="pre">-DOPENSN_CHECK_MPI4PY=OFF</span></code> skips the check. The console checks
+<code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> again at startup, before it initializes MPI, and the module checks
+it when it is imported. If <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> loads, and was built with a different MPI
+library, both stop with an error that names the <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> and the MPI library
+that OpenSn uses. If <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> cannot be imported, for example because the MPI
+library it was built with cannot be found, the console runs the input, and the
+input’s own import of <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> reports the error. The console also prints the
+MPI library that OpenSn uses at startup.</p>
+</section>
 <section id="clone-opensn">
 <h2>Clone OpenSn<a class="headerlink" href="#clone-opensn" title="Link to this heading"></a></h2>
 <div class="admonition important">
@@ -206,7 +251,7 @@ first fork the <strong>OpenSn</strong> repository then clone your fork.</p>
 </div>
 </section>
 <section id="install-dependencies">
-<h2>Install dependencies<a class="headerlink" href="#install-dependencies" title="Link to this heading"></a></h2>
+<span id="id2"></span><h2>Install dependencies<a class="headerlink" href="#install-dependencies" title="Link to this heading"></a></h2>
 <p>You can install all required dependencies for <strong>OpenSn</strong> into a dedicated
 directory using <strong>CMake</strong>:</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>mkdir<span class="w"> </span>build_deps<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>build_deps
@@ -219,14 +264,17 @@ rm<span class="w"> </span>-rf<span class="w"> </span>build_deps
 </div>
 <p>During this step, <strong>CMake</strong> automatically searches for compatible system
 installations of the required packages. Any missing dependencies will be
-downloaded, built, and installed into the specified directory.</p>
+downloaded, built, and installed into the specified directory. <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> is
+always built, with the MPI that <strong>CMake</strong> finds, unless you configure with
+<code class="docutils literal notranslate"><span class="pre">-DENABLE_MPI4PY=OFF</span></code> (see <a class="reference internal" href="#install-mpi4py"><span class="std std-ref">Install mpi4py</span></a>).</p>
 <p>When the process completes, a helper script named <code class="docutils literal notranslate"><span class="pre">set_opensn_env.sh</span></code>
 is generated in the installation directory:</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>/path/to/dependencies/directory/bin/set_opensn_env.sh
 </pre></div>
 </div>
 <p>This script updates your environment so that future <strong>CMake</strong> builds can
-locate the installed libraries and headers. To make these settings
+locate the installed libraries and headers, and Python finds the <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code>
+built with your MPI. To make these settings
 persistent, add the following line to your shell’s startup file (for
 example, <code class="docutils literal notranslate"><span class="pre">~/.bashrc</span></code> or <code class="docutils literal notranslate"><span class="pre">~/.zshrc</span></code>):</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span><span class="nb">source</span><span class="w"> </span>/path/to/dependencies/directory/bin/set_opensn_env.sh
@@ -296,6 +344,15 @@ into the <code class="docutils literal notranslate"><span class="pre">__main__</
 when referring to class or function names. Additionally, avoid redefining any
 <strong>OpenSn</strong> class or function names to prevent naming conflicts.</p>
 </div>
+<p>The console initializes and finalizes MPI on <code class="docutils literal notranslate"><span class="pre">MPI_COMM_WORLD</span></code>. An input uses
+<code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> for its own MPI work, as it does with the module, and <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code>
+neither initializes nor finalizes MPI in the console:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">mpi4py</span><span class="w"> </span><span class="kn">import</span> <span class="n">MPI</span>
+
+<span class="n">rank</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">COMM_WORLD</span><span class="o">.</span><span class="n">rank</span>
+<span class="n">size</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">COMM_WORLD</span><span class="o">.</span><span class="n">size</span>
+</pre></div>
+</div>
 </section>
 <section id="gpu-builds">
 <h3>GPU builds<a class="headerlink" href="#gpu-builds" title="Link to this heading"></a></h3>
@@ -309,30 +366,38 @@ the needed GPU transport library. See <a class="reference internal" href="../use
 the run-time settings.</p>
 </section>
 <section id="module">
-<h3>Module<a class="headerlink" href="#module" title="Link to this heading"></a></h3>
-<p>To compile the module and install in the Python <code class="docutils literal notranslate"><span class="pre">site-packages</span></code> path:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>.
+<span id="install-module"></span><h3>Module<a class="headerlink" href="#module" title="Link to this heading"></a></h3>
+<p>To compile the module and install it in the Python <code class="docutils literal notranslate"><span class="pre">site-packages</span></code> path,
+install <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> as described in <a class="reference internal" href="#install-mpi4py"><span class="std std-ref">Install mpi4py</span></a>, then the other
+packages that the build needs, and build without pip’s build isolation. Run
+these commands from the top of the OpenSn source tree, which contains
+<code class="docutils literal notranslate"><span class="pre">setup.py</span></code>. After the console build above, return there with <code class="docutils literal notranslate"><span class="pre">cd</span> <span class="pre">..</span></code>:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>setuptools<span class="w"> </span>wheel<span class="w"> </span><span class="s2">&quot;cmake&gt;=3.29&quot;</span><span class="w"> </span>pybind11<span class="w"> </span>numpy
+python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--no-build-isolation<span class="w"> </span>.
 </pre></div>
 </div>
+<p>By default, pip builds in a separate environment with packages that it
+downloads, including <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> from a binary package. The build would then
+check and compile against that <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> instead of the one built with the MPI
+that builds OpenSn, and the check can stop the build if the two use different
+MPI libraries.</p>
 <p>For developers, it is recommended to use the following command to install the
 additional packages required for running regression tests:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>.<span class="o">[</span>dev<span class="o">]</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--no-build-isolation<span class="w"> </span>.<span class="o">[</span>dev<span class="o">]</span>
 </pre></div>
 </div>
 <div class="admonition tip">
 <p class="admonition-title">Tip</p>
-<p>Unlike the console, the Python interface is fully compatible with <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code>.
-Both <strong>OpenSn</strong> and <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> share the same MPI communicator. Therefore,
-the Python module can be used in scripts that incorporate other tasks using
-<code class="docutils literal notranslate"><span class="pre">mpi4py</span></code>.</p>
+<p>The module runs OpenSn on <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code>’s <code class="docutils literal notranslate"><span class="pre">MPI.COMM_WORLD</span></code>, so scripts can
+combine OpenSn with other work that uses <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code>.</p>
 </div>
 </section>
 </section>
 <section id="run-regression-tests">
 <h2>Run regression tests<a class="headerlink" href="#run-regression-tests" title="Link to this heading"></a></h2>
-<p>The regression inputs use NumPy and <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code>. Install them in the virtual
-environment:</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>numpy<span class="w"> </span>mpi4py
+<p>The regression inputs use NumPy and <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code>. Install <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> as
+described in <a class="reference internal" href="#install-mpi4py"><span class="std std-ref">Install mpi4py</span></a>, and NumPy in the virtual environment:</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>numpy
 </pre></div>
 </div>
 <p>Run the regression tests to verify your installation:</p>

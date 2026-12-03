@@ -163,6 +163,17 @@ to the solver setup itself.</p>
 size in mind. Very small problems generally do not benefit from large MPI
 counts, while large three-dimensional transport problems are usually intended
 to run in parallel.</p>
+<p>If an exception that the input does not catch ends the input on any rank,
+OpenSn prints the error and aborts every rank. This holds for the console and
+for the Python module (<code class="docutils literal notranslate"><span class="pre">mpirun</span> <span class="pre">-np</span> <span class="pre">4</span> <span class="pre">python</span> <span class="pre">my_input.py</span></code>). Without the abort,
+the other ranks would wait for the failed rank indefinitely. An exception in a
+thread that the input starts ends only that thread, not the input, and does
+not abort the run.</p>
+<p><code class="docutils literal notranslate"><span class="pre">sys.exit()</span></code> behaves differently in the two modes. The console reports it as
+an error and aborts every rank with exit code 1, whatever the exit code. The
+module does not treat it as an error: a rank that calls <code class="docutils literal notranslate"><span class="pre">sys.exit()</span></code> exits,
+and the other ranks wait for it if they are still communicating. To stop a run
+from one rank, raise an exception or call <code class="docutils literal notranslate"><span class="pre">MPI.COMM_WORLD.Abort()</span></code>.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>If a mesh generator or imported mesh already contains partitioning

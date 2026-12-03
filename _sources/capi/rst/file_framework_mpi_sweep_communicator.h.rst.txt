@@ -34,8 +34,6 @@ Includes
 
 - ``framework/runtime.h`` (:ref:`file_framework_runtime.h`)
 
-- ``framework/utils/error.h`` (:ref:`file_framework_utils_error.h`)
-
 - ``limits``
 
 - ``mpicpp-lite/mpicpp-lite.h``

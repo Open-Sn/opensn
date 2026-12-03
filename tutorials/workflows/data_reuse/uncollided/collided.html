@@ -196,7 +196,8 @@
     <span class="p">)</span>
 
 <span class="n">output_dir</span> <span class="o">=</span> <span class="n">tutorial_dir</span> <span class="o">/</span> <span class="s2">&quot;tutorial_output&quot;</span>
-<span class="n">uncollided_line_file</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">output_dir</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">&quot;uncollided_line_*.csv&quot;</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span>
+<span class="c1"># uncollided.ipynb also writes uncollided_line_fine_*.csv, from its refined mesh.</span>
+<span class="n">uncollided_line_file</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">output_dir</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">&quot;uncollided_line_phi_*.csv&quot;</span><span class="p">),</span> <span class="kc">None</span><span class="p">)</span>
 <span class="n">total_line_base</span> <span class="o">=</span> <span class="n">output_dir</span> <span class="o">/</span> <span class="s2">&quot;total_line&quot;</span>
 <span class="n">line_y</span> <span class="o">=</span> <span class="mf">0.024</span>
 <span class="n">line_z</span> <span class="o">=</span> <span class="mf">0.024</span>

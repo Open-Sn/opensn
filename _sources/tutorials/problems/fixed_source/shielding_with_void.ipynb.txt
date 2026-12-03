@@ -25,8 +25,11 @@
    "metadata": {},
    "outputs": [],
    "source": [
+    "from mpi4py import MPI\n",
+    "\n",
+    "rank = MPI.COMM_WORLD.rank\n",
+    "\n",
     "if \"opensn_console\" not in globals():\n",
-    "    from mpi4py import MPI\n",
     "    from pyopensn.aquad import GLCProductQuadrature2DXY\n",
     "    from pyopensn.context import Finalize, UseColor\n",
     "    from pyopensn.logvol import RPPLogicalVolume\n",
@@ -35,8 +38,6 @@
     "    from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver\n",
     "    from pyopensn.source import VolumetricSource\n",
     "    from pyopensn.xs import MultiGroupXS\n",
-    "\n",
-    "    rank = MPI.COMM_WORLD.rank\n",
     "    UseColor(False)"
    ]
   },
