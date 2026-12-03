@@ -3329,5 +3329,32 @@
         "abs_tol": 7.5e-10
       }
     ]
+  },
+  {
+    "file": "transport_1d_particle_types_native_xs.py",
+    "comment": "1D infinite medium (reflecting slab) with a neutron group and a photon group declared in the PARTICLE_TYPES section of an OpenSn cross-section file: the group fluxes (2, 7.5) against the exact values within 1e-10 of each; the same with an electron group, which without stopping power is solved without CSDA and refused with csda_enabled; and the file without SIGMA_A refused",
+    "num_procs": 1,
+    "checks": [
+      {"type": "KeyValuePair", "key": "PTYPES_NP_PHI_0_AVG=", "goldvalue": 2.0, "abs_tol": 2e-10},
+      {"type": "KeyValuePair", "key": "PTYPES_NP_PHI_1_AVG=", "goldvalue": 7.5, "abs_tol": 7.5e-10},
+      {"type": "KeyValuePair", "key": "PTYPES_NE_PHI_0_AVG=", "goldvalue": 2.0, "abs_tol": 2e-10},
+      {"type": "KeyValuePair", "key": "PTYPES_NE_PHI_1_AVG=", "goldvalue": 7.5, "abs_tol": 7.5e-10},
+      {"type": "KeyValuePair", "key": "PTYPES_NE_CSDA_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_NO_SIGMA_A_REFUSED=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "transport_1d_particle_types_native_xs.py",
+    "comment": "Same as transport_1d_particle_types_native_xs on two ranks",
+    "outfileprefix": "transport_1d_particle_types_native_xs_np2",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "PTYPES_NP_PHI_0_AVG=", "goldvalue": 2.0, "abs_tol": 2e-10},
+      {"type": "KeyValuePair", "key": "PTYPES_NP_PHI_1_AVG=", "goldvalue": 7.5, "abs_tol": 7.5e-10},
+      {"type": "KeyValuePair", "key": "PTYPES_NE_PHI_0_AVG=", "goldvalue": 2.0, "abs_tol": 2e-10},
+      {"type": "KeyValuePair", "key": "PTYPES_NE_PHI_1_AVG=", "goldvalue": 7.5, "abs_tol": 7.5e-10},
+      {"type": "KeyValuePair", "key": "PTYPES_NE_CSDA_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_NO_SIGMA_A_REFUSED=", "goldvalue": 1, "abs_tol": 0}
+    ]
   }
 ]

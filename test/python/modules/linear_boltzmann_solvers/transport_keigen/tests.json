@@ -2221,5 +2221,56 @@
       {"type": "KeyValuePair", "key": "KHET_EDEP_REFL_REL_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
       {"type": "KeyValuePair", "key": "KHET_EDEP_ABSENT_MAX=", "goldvalue": 0, "abs_tol": 0}
     ]
+  },
+  {
+    "file": "keigenvalue_transport_1d_4g_particle_types.py",
+    "comment": "PARTICLE_TYPES in OpenSn cross-section files: a 1D four-group (two neutron, two photon groups) fuel-reflector slab solved by power iteration with neutron-to-photon transfers and SIGMA_A given; with two groupsets it follows the neutron-only trajectory bitwise after 5 and 20 power iterations, converges to its k within 2e-12, and gives the same k, flux moments and iteration count as the same files without the section",
+    "num_procs": 1,
+    "checks": [
+      {"type": "KeyValuePair", "key": "PTYPES_D1_N5_ITS_A=", "goldvalue": 5, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D1_N5_ITS_B2=", "goldvalue": 5, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D1_N5_CONVERGED_ANY=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D1_N5_K_REL_DIFF=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D1_N5_PHI_N_MAX_REL_DIFF=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D1_N20_ITS_A=", "goldvalue": 20, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D1_N20_ITS_B2=", "goldvalue": 20, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D1_N20_CONVERGED_ANY=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D1_N20_K_REL_DIFF=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D1_N20_PHI_N_MAX_REL_DIFF=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D2_A_CONVERGED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D2_B2_CONVERGED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D2_B2_K_REL_ERR=", "goldvalue": 0, "abs_tol": 2e-12},
+      {"type": "KeyValuePair", "key": "PTYPES_D3_K_REL_DIFF=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D3_PHI_MAX_REL_DIFF=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D3_ITS_DIFF=", "goldvalue": 0, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "keigenvalue_transport_1d_4g_particle_types.py",
+    "comment": "Same as keigenvalue_transport_1d_4g_particle_types on two ranks with deterministic sweeps, so k and the flux moments agree bitwise",
+    "outfileprefix": "keigenvalue_transport_1d_4g_particle_types_np2",
+    "num_procs": 2,
+    "args": [
+      "deterministic_sweeps=True"
+    ],
+    "checks": [
+      {"type": "KeyValuePair", "key": "PTYPES_DETERMINISTIC_SWEEPS=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D1_N5_ITS_A=", "goldvalue": 5, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D1_N5_ITS_B2=", "goldvalue": 5, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D1_N5_CONVERGED_ANY=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D1_N5_K_REL_DIFF=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D1_N5_PHI_N_MAX_REL_DIFF=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D1_N20_ITS_A=", "goldvalue": 20, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D1_N20_ITS_B2=", "goldvalue": 20, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D1_N20_CONVERGED_ANY=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D1_N20_K_REL_DIFF=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D1_N20_PHI_N_MAX_REL_DIFF=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D2_A_CONVERGED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D2_B2_CONVERGED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D2_B2_K_REL_ERR=", "goldvalue": 0, "abs_tol": 2e-12},
+      {"type": "KeyValuePair", "key": "PTYPES_D3_K_REL_DIFF=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D3_PHI_MAX_REL_DIFF=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_D3_ITS_DIFF=", "goldvalue": 0, "abs_tol": 0}
+    ]
   }
 ]
