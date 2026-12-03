@@ -6,9 +6,9 @@
 
 This regression reuses the 8-rank extruded-unstructured CMFD k-eigenvalue
 benchmark and enables verbose CMFD diagnostics inline so the regression harness
-can inspect the rank-local coarse-mesh aggregation. It verifies the benchmark
+can inspect the Cartesian coarse-mesh overlay. It verifies the benchmark
 k-eigenvalue, a bounded accelerated sweep count, and the reported aggregation
-ratio for the default unstructured mesh configuration.
+ratio, which depends only on the geometry.
 """
 
 import os

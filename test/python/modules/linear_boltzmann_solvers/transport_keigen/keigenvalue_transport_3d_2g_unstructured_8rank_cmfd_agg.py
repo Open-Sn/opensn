@@ -2,7 +2,19 @@
 # -*- coding: utf-8 -*-
 
 """
-8-rank 3D 2G heterogeneous extruded-unstructured benchmark using rank-local aggregated CMFD.
+8-rank 3D 2G extruded-unstructured benchmark with CMFD on a Cartesian overlay.
+
+The triangle mesh covers [-1, 1] x [-1, 1] and is extruded to z = 14 in 12 layers. Fuel fills
+z < 10 and water the rest, with reflecting boundaries on every side.
+
+The coarse cells are boxes of 0.25 cm in x and y, one per transport layer in z, so the coarse
+mesh depends only on the geometry, not on the partition of the mesh. The fine triangles cross the
+box faces, and each belongs to the box that contains its centroid. A box whose triangles form two
+face-connected groups gives two coarse cells. Two boxes in each layer do, so the 8232 fine cells
+form 792 coarse cells.
+
+CMFD takes 80 sweeps with AAH and with CBC sweeps. The bound of 100 leaves room for the
+partition, which still changes the sweep order, and the build stack.
 """
 
 import os
@@ -28,13 +40,11 @@ if __name__ == "__main__":
         sys.exit(f"Incorrect number of processors. Expected {num_procs} but got {size}.")
 
     base_mesh = "triangle_mesh2x2_cuts.obj"
-    xy_scale = 7.0
     n_layers = 12
     n_polar = 6
     n_azimuthal = 12
     wgs_atol = 1.0e-8
     wgs_maxits = 100
-    aggregation_size = 16
     cmfd_verbose = bool(globals().get("cmfd_verbose", False))
 
     zmax = 14.0
@@ -42,7 +52,6 @@ if __name__ == "__main__":
         inputs=[
             FromFileMeshGenerator(
                 filename=f"../../../../assets/mesh/{base_mesh}",
-                scale=xy_scale,
             )
         ],
         layers=[
@@ -60,14 +69,7 @@ if __name__ == "__main__":
     grid = meshgen.Execute()
     grid.SetOrthogonalBoundaries()
     grid.SetUniformBlockID(0)
-    fuel = RPPLogicalVolume(
-        xmin=-1000.0,
-        xmax=3.0,
-        ymin=-1000.0,
-        ymax=3.0,
-        zmin=-1000.0,
-        zmax=10.0,
-    )
+    fuel = RPPLogicalVolume(infx=True, infy=True, zmin=-1000.0, zmax=10.0)
     grid.SetBlockIDFromLogicalVolume(fuel, 1, True)
 
     xss = {}
@@ -117,7 +119,12 @@ if __name__ == "__main__":
 
     cmfd = CMFDAcceleration(
         problem=phys,
-        coarse_mesh={"type": "local_aggregation", "size": aggregation_size},
+        coarse_mesh={
+            "type": "cartesian",
+            "x_edges": [-1.0 + 0.25 * i for i in range(9)],
+            "y_edges": [-1.0 + 0.25 * i for i in range(9)],
+            "z_edges": [zmax * i / n_layers for i in range(n_layers + 1)],
+        },
         verbose=cmfd_verbose,
     )
     k_solver = PowerIterationKEigenSolver(
@@ -140,7 +147,7 @@ if __name__ == "__main__":
     expected_k = 1.0441134
     if abs(k - expected_k) > 5.0e-5:
         raise RuntimeError(f"Expected k near {expected_k}, got {k}")
-    if sweeps > 220:
+    if sweeps > 100:
         raise RuntimeError(
-            f"Expected CMFD benchmark to use no more than 220 sweeps, got {sweeps}"
+            f"Expected CMFD benchmark to use no more than 100 sweeps, got {sweeps}"
         )
