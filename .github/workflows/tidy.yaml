@@ -19,14 +19,13 @@ jobs:
       - name: build
         shell: bash
         run: |
-          module load python3/3.12.3 opensn/clang/22
+          module load opensn/clang/22.1.8
           mkdir build && cd build && cmake -DOPENSN_WITH_PYTHON_MODULE=ON .. && make -j && cd ..
       - name: clang-tidy
         shell: bash
         run: |
-          module load python3/3.12.3 opensn/clang/22
-          tools/developer/run-clang-tidy.sh -extra-arg-before=--gcc-toolchain=/opt/local/opensn/gcc/14.2.0/gcc-14.2.0 \
-                                            -extra-arg=-I/opt/local/opensn/clang/22.1.0/mpich-5.0.1/include
+          module load opensn/clang/22.1.8
+          tools/developer/run-clang-tidy.sh -extra-arg=-I"$OPENSN_STACK/include"
   tidy-cuda:
     runs-on: [self-hosted, cuda]
     timeout-minutes: 60
@@ -35,12 +34,11 @@ jobs:
       - name: build
         shell: bash
         run: |
-          module load cuda/13.3.1 python3/3.12.3 opensn/clang/22
+          module load cuda/13.4.2 opensn/clang/22.1.8
           mkdir build
           cd build
           cmake -DOPENSN_WITH_CUDA=ON \
-                -DCMAKE_CUDA_ARCHITECTURES=89 \
-                -DCMAKE_CUDA_FLAGS=--allow-unsupported-compiler \
+                -DCMAKE_CUDA_ARCHITECTURES=native \
                 -DOPENSN_WITH_PYTHON_MODULE=ON \
                 ..
           make -j
@@ -48,9 +46,10 @@ jobs:
       - name: clang-tidy
         shell: bash
         run: |
-          module load cuda/13.3.1 python3/3.12.3 opensn/clang/22
+          module load cuda/13.4.2 opensn/clang/22.1.8
+          # Check the code for the runner's GPU, as the build does.
+          arch=sm_$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader | head -1 | tr -d .)
           tools/developer/run-cuda-clang-tidy.sh \
-            --cuda-path /opt/local/cuda-13.3.1 \
-            --cuda-arch sm_89 \
-            --clang-arg="-I/opt/local/opensn/clang/22.1.0/mpich-5.0.1/include" \
-            --clang-arg="--gcc-toolchain=/opt/local/opensn/gcc/14.2.0/gcc-14.2.0"
+            --cuda-path "$CUDA_HOME" \
+            --cuda-arch "$arch" \
+            --clang-arg="-I$OPENSN_STACK/include"
