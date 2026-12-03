@@ -49,6 +49,7 @@ public:
   std::vector<std::vector<double>> emission_spectra_;
   std::vector<SparseMatrix> transfer_matrices_;
   std::vector<std::vector<double>> production_matrix_;
+  std::vector<ParticleType> particle_types_;
 
 private:
   /// Reading group structure data.
@@ -76,6 +77,17 @@ private:
                   std::ifstream& file,
                   std::istringstream& line_stream,
                   size_t& line_number);
+
+  /// Reading the particle species of each group.
+  void ReadParticleTypes(const std::string& keyword,
+                         std::vector<ParticleType>& destination,
+                         unsigned int n_grps,
+                         std::ifstream& file,
+                         std::istringstream& line_stream,
+                         size_t& line_number);
+
+  /// Checks the data of a file whose groups have particle species.
+  void CheckParticleTypes() const;
 
   /// Lambda for reading transfer matrix data.
   void ReadTransferMatrices(const std::string& keyword,
