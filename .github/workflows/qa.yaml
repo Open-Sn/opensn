@@ -17,8 +17,10 @@ jobs:
 
       - name: clang-format style check
         run: |
-          module load opensn/clang/19
-          clang-format --version
+          module load opensn/clang/22.1.8
+          # CLANG_FORMAT is the version that the repository is formatted with. The clang-format on
+          # PATH comes with the compiler and formats differently.
+          "$CLANG_FORMAT" --version
 
           git ls-files -z -- \
             '*.c' '*.cc' '*.cpp' '*.cxx' '*.h' '*.hh' '*.hpp' '*.cu' \
@@ -26,7 +28,7 @@ jobs:
             ':(exclude)resources/**' \
             ':(exclude)tutorials/**' \
             ':(exclude)external/**' \
-          | xargs -0 -r clang-format --dry-run --Werror
+          | xargs -0 -r "$CLANG_FORMAT" --dry-run --Werror
 
   check-spdx-tags:
     name: check spdx tags

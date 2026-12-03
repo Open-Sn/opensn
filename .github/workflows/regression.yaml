@@ -24,19 +24,19 @@ jobs:
       - name: build
         shell: bash
         run: |
-          module load python3/3.12.3 opensn/gcc/14
+          module load opensn/gcc/16.2.0
           mkdir build && cd build && cmake -DOPENSN_WITH_PYTHON_MODULE=ON .. && make -j && cd ..
       - name: test
         shell: bash
         run: |
-          module load python3/3.12.3 opensn/gcc/14
+          module load opensn/gcc/16.2.0
           mkdir -p "$RUNNER_TEMP/logs"
           test/run_tests -d test/python -j 16 -v 1 -w "$TEST_WEIGHTS" \
             --run-log "$RUNNER_TEMP/logs/regression_test_log.txt"
       - name: test tutorials
         shell: bash
         run: |
-          module load python3/3.12.3 opensn/gcc/14
+          module load opensn/gcc/16.2.0
           export PYTHONPATH=$PWD/build
           mkdir -p "$RUNNER_TEMP/logs"
           test/run_tests -d doc/source/tutorials -j 16 -v 1 -w "$TEST_WEIGHTS" --engine=jupyter \
@@ -44,17 +44,17 @@ jobs:
       - name: test unit (MPI=1)
         shell: bash
         run: |
-          module load python3/3.12.3 opensn/gcc/14
+          module load opensn/gcc/16.2.0
           build/test/opensn-unit
       - name: test unit (MPI=2)
         shell: bash
         run: |
-          module load python3/3.12.3 opensn/gcc/14
+          module load opensn/gcc/16.2.0
           mpirun -np 2 build/test/opensn-unit
       - name: test unit (MPI=4)
         shell: bash
         run: |
-          module load python3/3.12.3 opensn/gcc/14
+          module load opensn/gcc/16.2.0
           mpirun -np 4 build/test/opensn-unit
       - name: upload test logs
         if: always()
@@ -82,12 +82,12 @@ jobs:
       - name: build
         shell: bash
         run: |
-          module load cuda/13.3.1 python3/3.12.3 opensn/gcc/14
-          mkdir build && cd build && cmake -DOPENSN_WITH_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=89 -DOPENSN_WITH_PYTHON_MODULE=ON .. && make -j && cd ..
+          module load cuda/13.4.2 opensn/gcc/16.2.0
+          mkdir build && cd build && cmake -DOPENSN_WITH_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=native -DOPENSN_WITH_PYTHON_MODULE=ON .. && make -j && cd ..
       - name: test
         shell: bash
         run: |
-          module load cuda/13.3.1 python3/3.12.3 opensn/gcc/14
+          module load cuda/13.4.2 opensn/gcc/16.2.0
           mkdir -p "$RUNNER_TEMP/logs"
           test/run_tests --gpu -d test/python -j 16 -v 1 \
             --run-log "$RUNNER_TEMP/logs/regression_cuda_log.txt"
@@ -117,14 +117,16 @@ jobs:
       - name: build
         shell: bash
         run: |
-          module load cuda/13.3.1 python3/3.12.3 rocm/7.1.1 opensn/clang/19
+          module load cuda/13.4.2 hip-nvidia/10.1.0 opensn/clang/22.1.8
           export HIP_PLATFORM=nvidia
           export HIP_COMPILER=nvcc
-          mkdir build && cd build && cmake -DOPENSN_WITH_HIP=ON -DCMAKE_HIP_ARCHITECTURES=89 -DOPENSN_WITH_PYTHON_MODULE=ON .. && make -j && cd ..
+          # HIP on NVIDIA takes the runner GPU's compute capability without the dot.
+          arch=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader | head -1 | tr -d .)
+          mkdir build && cd build && cmake -DOPENSN_WITH_HIP=ON -DCMAKE_HIP_ARCHITECTURES="$arch" -DOPENSN_WITH_PYTHON_MODULE=ON .. && make -j && cd ..
       - name: test
         shell: bash
         run: |
-          module load cuda/13.3.1 python3/3.12.3 rocm/7.1.1 opensn/clang/19
+          module load cuda/13.4.2 hip-nvidia/10.1.0 opensn/clang/22.1.8
           mkdir -p "$RUNNER_TEMP/logs"
           test/run_tests --gpu -d test/python -j 16 -v 1 \
             --run-log "$RUNNER_TEMP/logs/regression_hip_log.txt"

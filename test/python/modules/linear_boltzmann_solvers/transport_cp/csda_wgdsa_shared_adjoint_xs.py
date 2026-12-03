@@ -15,7 +15,8 @@ and the solve took 24 instead of 17 sweeps. With no leakage the solution is spat
 its group averages are the exact solution of the infinite-medium algebraic system of the discrete
 CSDA model (compute_reference in transport_2d_cepxs_synthetic_csda_infinite_medium.py, solved here
 in rational arithmetic). Checks:
-  CSDA_WGDSA_SHARED_EXTRA_SWEEPS: sweeps after the adjoint problem minus sweeps before (0).
+  CSDA_WGDSA_SHARED_EXTRA_SWEEPS: sweeps after the adjoint problem minus sweeps before (0). The
+    check allows 2, because round-off can move the converged sweep count, and the defect added 7.
   CSDA_WGDSA_SHARED_MAX_PHI_REL_ERR: the largest relative error of the group averages of both
     solves against the exact solution (0 to the solver tolerance, classic Richardson with
     l_abs_tol 1e-10).

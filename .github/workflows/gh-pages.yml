@@ -15,7 +15,7 @@ jobs:
       - name: Build documentation
         shell: bash
         run: |
-          module load python3/3.12.3 opensn/gcc/14 doxygen/1.13.2 pandoc/3.6.4
+          module load opensn/gcc/16.2.0 doxygen/1.18.0 pandoc/3.13
           python3 setup.py build_ext --inplace
           cd doc
           make html
