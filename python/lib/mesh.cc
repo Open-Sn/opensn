@@ -443,9 +443,10 @@ WrapMeshGenerator(py::module& mesh)
     Parameters
     ----------
     scale: float, default=1.0
-        Factor by which every coordinate of the mesh is multiplied after it is read, for
-        example 0.1 for a mesh in millimeters, since OpenSn works in centimeters. Applies to
-        every supported file format. Must be positive and finite.
+        Factor by which every coordinate of the mesh is multiplied after it is read. The scaled
+        coordinates must be in the length unit of the cross sections. For example, use 0.1 for
+        a mesh in millimeters with cross sections in 1/cm. Applies to every supported file
+        format. Must be positive and finite.
     inputs: List[pyopensn.mesh.MeshGenerator], default=[]
         A list of MeshGenerator objects.
     partitioner: pyopensn.mesh.GraphPartitioner, default=None

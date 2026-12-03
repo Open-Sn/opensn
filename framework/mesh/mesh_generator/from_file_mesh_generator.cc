@@ -88,8 +88,9 @@ FromFileMeshGenerator::GetInputParameters()
   params.AddOptionalParameter(
     "scale",
     1.0,
-    "Factor by which every coordinate of the mesh is multiplied after it is read, for example 0.1 "
-    "for a mesh in millimeters. Must be positive and finite.");
+    "Factor by which every coordinate of the mesh is multiplied after it is read. The scaled "
+    "coordinates must be in the length unit of the cross sections. For example, use 0.1 for a mesh "
+    "in millimeters with cross sections in 1/cm. Must be positive and finite.");
   params.AddOptionalParameter("block_id_fieldname",
                               "BlockID",
                               "The name of the field storing cell block/material ids. Only really "

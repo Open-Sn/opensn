@@ -122,18 +122,18 @@ TEST(MeshScaleTest, FromFileScalesEveryFormat)
     ASSERT_GT(plain->GetVertices().size(), 0U);
     ASSERT_EQ(scaled->GetVertices().size(), plain->GetVertices().size());
     for (size_t v = 0; v < plain->GetVertices().size(); ++v)
-      ASSERT_TRUE(ExactlyScaled(scaled->GetVertices()[v], plain->GetVertices()[v], factor))
+      EXPECT_TRUE(ExactlyScaled(scaled->GetVertices()[v], plain->GetVertices()[v], factor))
         << "vertex " << v;
 
     ASSERT_EQ(scaled->GetNumberOfCells(), plain->GetNumberOfCells());
     for (size_t c = 0; c < plain->GetNumberOfCells(); ++c)
-      ASSERT_TRUE(ExactlyScaled(
+      EXPECT_TRUE(ExactlyScaled(
         scaled->GetRawCells()[c]->centroid, plain->GetRawCells()[c]->centroid, factor))
         << "cell " << c;
 
     ASSERT_EQ(scaled->GetRawBoundaryCells().size(), plain->GetRawBoundaryCells().size());
     for (size_t c = 0; c < plain->GetRawBoundaryCells().size(); ++c)
-      ASSERT_TRUE(ExactlyScaled(scaled->GetRawBoundaryCells()[c]->centroid,
+      EXPECT_TRUE(ExactlyScaled(scaled->GetRawBoundaryCells()[c]->centroid,
                                 plain->GetRawBoundaryCells()[c]->centroid,
                                 factor))
         << "boundary cell " << c;
