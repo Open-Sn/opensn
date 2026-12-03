@@ -30,16 +30,18 @@ import os
 import struct
 import sys
 
+from mpi4py import MPI
+
+size = MPI.COMM_WORLD.size
+rank = MPI.COMM_WORLD.rank
+comm = MPI.COMM_WORLD
+
+
+def MPIAllReduce(value, op="sum"):
+    return comm.allreduce(value, op={"sum": MPI.SUM, "min": MPI.MIN}[op])
+
+
 if "opensn_console" not in globals():
-    from mpi4py import MPI
-
-    size = MPI.COMM_WORLD.size
-    rank = MPI.COMM_WORLD.rank
-    comm = MPI.COMM_WORLD
-
-    def MPIAllReduce(value, op="sum"):
-        return comm.allreduce(value, op={"sum": MPI.SUM, "min": MPI.MIN}[op])
-
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLCProductQuadrature3DXYZ
     from pyopensn.mesh import ExtruderMeshGenerator, FromFileMeshGenerator, KBAGraphPartitioner

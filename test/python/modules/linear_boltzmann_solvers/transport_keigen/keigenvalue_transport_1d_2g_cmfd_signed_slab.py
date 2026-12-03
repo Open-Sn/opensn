@@ -28,16 +28,18 @@ import sys
 
 import numpy as np
 
+from mpi4py import MPI
+
+size = MPI.COMM_WORLD.size
+rank = MPI.COMM_WORLD.rank
+
+
+def MPIAllReduce(value, operation):
+    operations = {"max": MPI.MAX, "min": MPI.MIN, "sum": MPI.SUM}
+    return MPI.COMM_WORLD.allreduce(value, op=operations[operation])
+
+
 if "opensn_console" not in globals():
-    from mpi4py import MPI
-
-    size = MPI.COMM_WORLD.size
-    rank = MPI.COMM_WORLD.rank
-
-    def MPIAllReduce(value, operation):
-        operations = {"max": MPI.MAX, "min": MPI.MIN, "sum": MPI.SUM}
-        return MPI.COMM_WORLD.allreduce(value, op=operations[operation])
-
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.fieldfunc import FieldFunctionInterpolationVolume

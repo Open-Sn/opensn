@@ -26,15 +26,17 @@ import sys
 
 import numpy as np
 
+from mpi4py import MPI
+
+size = MPI.COMM_WORLD.size
+rank = MPI.COMM_WORLD.rank
+
+
+def MPIAllReduce(value, op="sum"):
+    return MPI.COMM_WORLD.allreduce(value, op={"sum": MPI.SUM, "max": MPI.MAX}[op])
+
+
 if "opensn_console" not in globals():
-    from mpi4py import MPI
-
-    size = MPI.COMM_WORLD.size
-    rank = MPI.COMM_WORLD.rank
-
-    def MPIAllReduce(value, op="sum"):
-        return MPI.COMM_WORLD.allreduce(value, op={"sum": MPI.SUM, "max": MPI.MAX}[op])
-
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import FromFileMeshGenerator
     from pyopensn.logvol import RPPLogicalVolume

@@ -1,6 +1,11 @@
 # Find Python3
 find_package(Python3 COMPONENTS Interpreter Development REQUIRED)
 
+if(OPENSN_CHECK_MPI4PY)
+  include(OpenSnCheckMPI4Py)
+  opensn_check_mpi4py()
+endif()
+
 # Get pybind11 CMake directory and append it to CMake prefix path
 execute_process(
     COMMAND ${Python3_EXECUTABLE} -m pybind11 --cmakedir

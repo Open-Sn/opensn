@@ -20,13 +20,14 @@ detector side to the source side, the surface response must equal minus the QoI.
 import os
 import sys
 
-if "opensn_console" not in globals():
-    from mpi4py import MPI
+from mpi4py import MPI
 
-    size = MPI.COMM_WORLD.Get_size()
-    rank = MPI.COMM_WORLD.Get_rank()
-    barrier = MPI.COMM_WORLD.Barrier
-    global_sum = MPI.COMM_WORLD.allreduce
+size = MPI.COMM_WORLD.Get_size()
+rank = MPI.COMM_WORLD.Get_rank()
+barrier = MPI.COMM_WORLD.Barrier
+global_sum = MPI.COMM_WORLD.allreduce
+
+if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLCProductQuadrature2DXY
     from pyopensn.fieldfunc import FieldFunctionInterpolationVolume
@@ -36,9 +37,6 @@ if "opensn_console" not in globals():
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
     from pyopensn.xs import MultiGroupXS
-else:
-    barrier = MPIBarrier
-    global_sum = MPIAllReduce
 
 
 if __name__ == "__main__":

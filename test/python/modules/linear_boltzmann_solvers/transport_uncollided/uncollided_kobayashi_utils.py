@@ -10,8 +10,10 @@ from itertools import product
 from math import sqrt
 from pathlib import Path
 
-rank = getattr(__main__, "rank", 0)
-size = getattr(__main__, "size", 1)
+from mpi4py import MPI
+
+rank = MPI.COMM_WORLD.rank
+size = MPI.COMM_WORLD.size
 
 
 def _get_preloaded_symbol(name):
@@ -23,8 +25,6 @@ def _get_preloaded_symbol(name):
 
 
 preloaded_names = [
-    "rank",
-    "size",
     "GLCProductQuadrature3DXYZ",
     "FieldFunctionInterpolationPoint",
     "RPPLogicalVolume",
@@ -40,8 +40,6 @@ preloaded_names = [
 preloaded_symbols = {name: _get_preloaded_symbol(name) for name in preloaded_names}
 
 if all(value is not None for value in preloaded_symbols.values()):
-    rank = preloaded_symbols["rank"]
-    size = preloaded_symbols["size"]
     GLCProductQuadrature3DXYZ = preloaded_symbols["GLCProductQuadrature3DXYZ"]
     FieldFunctionInterpolationPoint = preloaded_symbols["FieldFunctionInterpolationPoint"]
     RPPLogicalVolume = preloaded_symbols["RPPLogicalVolume"]
@@ -54,14 +52,6 @@ if all(value is not None for value in preloaded_symbols.values()):
     PointSource = preloaded_symbols["PointSource"]
     MultiGroupXS = preloaded_symbols["MultiGroupXS"]
 else:
-    try:
-        from mpi4py import MPI
-
-        rank = MPI.COMM_WORLD.rank
-        size = MPI.COMM_WORLD.size
-    except ImportError:
-        pass
-
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLCProductQuadrature3DXYZ
     from pyopensn.fieldfunc import FieldFunctionInterpolationPoint

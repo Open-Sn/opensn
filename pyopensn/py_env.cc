@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "python/lib/py_env.h"
+#include "python/lib/startup.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
 #include "framework/gpu/device_binding.h"
@@ -9,6 +10,10 @@
 #include "framework/utils/timer.h"
 #include "mpi4py/mpi4py.h"
 #include "petscsys.h"
+#include <mpi.h>
+#include <cstdlib>
+#include <iostream>
+#include <stdexcept>
 
 namespace opensn
 {
@@ -24,12 +29,61 @@ PyEnv::PyEnv()
   ::import_mpi4py();
   py::object mpi_module = py::module::import("mpi4py.MPI");
   py::object comm_world = mpi_module.attr("COMM_WORLD");
+  const auto mismatch = opensnpy::MPI4PyMismatchMessage(
+    "mpi4py (" + py::module::import("mpi4py").attr("__file__").cast<std::string>() +
+    ") was built with a different MPI library than OpenSn");
+  if (not opensnpy::MPI4PyUsesOpenSnMPI(mpi_module))
+    throw std::runtime_error(mismatch);
+  // mpi4py uses OpenSn's MPI library, so these calls through mpi4py are safe.
+  if (not mpi_module.attr("Is_initialized")().cast<bool>())
+    throw std::runtime_error(
+      "MPI is not initialized. Leave mpi4py.rc.initialize set to True, or call "
+      "MPI.Init_thread(MPI.THREAD_MULTIPLE) before importing pyopensn");
+  if (mpi_module.attr("Is_finalized")().cast<bool>())
+    throw std::runtime_error("MPI was finalized before pyopensn was imported");
+  // An mpi4py built with another library of the same ABI may have initialized that library
+  // instead of OpenSn's.
+  if (not mpi::Environment::is_initialized())
+    throw std::runtime_error(mismatch);
   mpi_comm = mpi::Communicator(*(::PyMPIComm_Get(comm_world.ptr())));
+  // An exception that ends the script on one rank would leave the other ranks waiting for it, and
+  // this rank waiting for them in Finalize. Report it and abort every rank, as the console does.
+  const auto sys = py::module_::import("sys");
+  sys.attr("excepthook") = py::cpp_function(
+    [previous = py::object(sys.attr("excepthook")),
+     sys](const py::object& type, const py::object& value, const py::object& traceback)
+    {
+      if (mpi_comm.size() == 1)
+      {
+        previous(type, value, traceback);
+        return;
+      }
+      // Every rank aborts even if reporting the exception fails. If the previous hook fails,
+      // Python's default hook reports the exception, as Python does when sys.excepthook raises.
+      const auto attempt = [](const char* what, const auto& call)
+      {
+        try
+        {
+          call();
+          return true;
+        }
+        catch (const std::exception& error)
+        {
+          std::cerr << what << " failed: " << error.what() << std::endl;
+          return false;
+        }
+      };
+      if (not attempt("sys.excepthook", [&] { previous(type, value, traceback); }))
+        attempt("sys.__excepthook__", [&] { sys.attr("__excepthook__")(type, value, traceback); });
+      attempt("Flushing sys.stderr", [&] { sys.attr("stderr").attr("flush")(); });
+      mpi_comm.abort(EXIT_FAILURE);
+    });
   if (mpi_comm.rank() == 0)
   {
     std::cout << program << " version " << GetVersionStr() << "\n";
     std::cout << Timer::GetLocalDateTimeString() << " Running " << program << " with "
-              << mpi_comm.size() << " processes.\n\n";
+              << mpi_comm.size() << " processes.\n";
+    std::cout << "MPI library: " << opensnpy::OpenSnMPILibrary() << "\n\n";
   }
   // check MPI threading level
   auto provided = mpi::Environment::query_thread();
@@ -41,9 +95,8 @@ PyEnv::PyEnv()
   // select this rank's GPU before PETSc, which selects its GPU while it initializes
   BindDevice(mpi_comm);
   // initialize PETSc and OpenSn
-  ::PetscOptionsSetValue(nullptr, "-options_left", "0");
-  ::PetscOptionsInsertString(nullptr, "-no_signal_handler");
-  ::PetscInitialize(nullptr, nullptr, nullptr, nullptr);
+  if (not opensnpy::InitializePETSc())
+    throw std::runtime_error("PETSc failed to initialize");
   log.SetColorEnabled(false);
   Initialize();
 }

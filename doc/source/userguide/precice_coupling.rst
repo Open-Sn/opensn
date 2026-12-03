@@ -379,6 +379,9 @@ Check conservation in every new setup:
 Complete examples
 -----------------
 
+Both examples use ``mpi4py``, in the console and in the module. Install it with
+the MPI that builds OpenSn, as described in :ref:`install-mpi4py`.
+
 Charged-particle deposition
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -395,9 +398,11 @@ CSDA data and energies in MeV; ``num_groups`` is its group count.
    import os
    import sys
 
+   from mpi4py import MPI
+
+   rank = MPI.COMM_WORLD.rank
+
    if "opensn_console" not in globals():
-       from mpi4py import MPI
-       rank = MPI.COMM_WORLD.rank
        from pyopensn.mesh import OrthogonalMeshGenerator
        from pyopensn.logvol import RPPLogicalVolume
        from pyopensn.xs import MultiGroupXS
@@ -502,9 +507,11 @@ as the target and omit ``transverse_measure``.
    import os
    import sys
 
+   from mpi4py import MPI
+
+   rank = MPI.COMM_WORLD.rank
+
    if "opensn_console" not in globals():
-       from mpi4py import MPI
-       rank = MPI.COMM_WORLD.rank
        from pyopensn.mesh import OrthogonalMeshGenerator
        from pyopensn.logvol import RCCLogicalVolume
        from pyopensn.xs import MultiGroupXS

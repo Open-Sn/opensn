@@ -31,20 +31,23 @@ import os
 import sys
 import numpy as np
 
+from mpi4py import MPI
+
+size = MPI.COMM_WORLD.size
+rank = MPI.COMM_WORLD.rank
+
+_mpi_ops = {"sum": MPI.SUM, "max": MPI.MAX, "min": MPI.MIN}
+
+
+def MPIAllReduce(value, op="sum"):
+    return MPI.COMM_WORLD.allreduce(value, op=_mpi_ops[op])
+
+
+def MPIBarrier():
+    MPI.COMM_WORLD.Barrier()
+
+
 if "opensn_console" not in globals():
-    from mpi4py import MPI
-
-    size = MPI.COMM_WORLD.size
-    rank = MPI.COMM_WORLD.rank
-
-    _mpi_ops = {"sum": MPI.SUM, "max": MPI.MAX, "min": MPI.MIN}
-
-    def MPIAllReduce(value, op="sum"):
-        return MPI.COMM_WORLD.allreduce(value, op=_mpi_ops[op])
-
-    def MPIBarrier():
-        MPI.COMM_WORLD.Barrier()
-
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.xs import MultiGroupXS

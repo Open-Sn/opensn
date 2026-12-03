@@ -28,15 +28,17 @@ Checks:
 import os
 import sys
 
+from mpi4py import MPI
+
+rank = MPI.COMM_WORLD.rank
+barrier = MPI.COMM_WORLD.Barrier
+
+
+def global_max(value):
+    return MPI.COMM_WORLD.allreduce(value, op=MPI.MAX)
+
+
 if "opensn_console" not in globals():
-    from mpi4py import MPI
-
-    rank = MPI.COMM_WORLD.rank
-    barrier = MPI.COMM_WORLD.Barrier
-
-    def global_max(value):
-        return MPI.COMM_WORLD.allreduce(value, op=MPI.MAX)
-
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLCProductQuadrature3DXYZ
     from pyopensn.logvol import RPPLogicalVolume
@@ -49,11 +51,6 @@ if "opensn_console" not in globals():
     )
     from pyopensn.source import PointSource
     from pyopensn.xs import MultiGroupXS
-else:
-    barrier = MPIBarrier
-
-    def global_max(value):
-        return MPIAllReduce(value, "max")
 
 
 SIGMA_T = (1.0, 0.8)

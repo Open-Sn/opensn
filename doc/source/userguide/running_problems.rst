@@ -39,6 +39,19 @@ size in mind. Very small problems generally do not benefit from large MPI
 counts, while large three-dimensional transport problems are usually intended
 to run in parallel.
 
+If an exception that the input does not catch ends the input on any rank,
+OpenSn prints the error and aborts every rank. This holds for the console and
+for the Python module (``mpirun -np 4 python my_input.py``). Without the abort,
+the other ranks would wait for the failed rank indefinitely. An exception in a
+thread that the input starts ends only that thread, not the input, and does
+not abort the run.
+
+``sys.exit()`` behaves differently in the two modes. The console reports it as
+an error and aborts every rank with exit code 1, whatever the exit code. The
+module does not treat it as an error: a rank that calls ``sys.exit()`` exits,
+and the other ranks wait for it if they are still communicating. To stop a run
+from one rank, raise an exception or call ``MPI.COMM_WORLD.Abort()``.
+
 .. note::
 
    If a mesh generator or imported mesh already contains partitioning

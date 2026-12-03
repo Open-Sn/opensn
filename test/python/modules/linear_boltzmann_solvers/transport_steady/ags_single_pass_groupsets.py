@@ -71,11 +71,12 @@ import sys
 
 import numpy as np
 
-if "opensn_console" not in globals():
-    from mpi4py import MPI
+from mpi4py import MPI
 
-    size = MPI.COMM_WORLD.size
-    rank = MPI.COMM_WORLD.rank
+size = MPI.COMM_WORLD.size
+rank = MPI.COMM_WORLD.rank
+
+if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.mesh import OrthogonalMeshGenerator

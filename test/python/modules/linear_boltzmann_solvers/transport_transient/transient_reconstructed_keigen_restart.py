@@ -20,8 +20,16 @@ from pathlib import Path
 
 import numpy as np
 
+from mpi4py import MPI
+
+rank = MPI.COMM_WORLD.rank
+
+
+def MPIAllReduce(value, op="sum"):
+    return MPI.COMM_WORLD.allreduce(value, op={"sum": MPI.SUM, "max": MPI.MAX}[op])
+
+
 if "opensn_console" not in globals():
-    from mpi4py import MPI
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.xs import MultiGroupXS
     from pyopensn.aquad import GLProductQuadrature1DSlab
@@ -30,11 +38,6 @@ if "opensn_console" not in globals():
         DiscreteOrdinatesProblem, PowerIterationKEigenSolver,
         SteadyStateSourceSolver, TransientSolver,
     )
-
-    rank = MPI.COMM_WORLD.rank
-
-    def MPIAllReduce(value, op="sum"):
-        return MPI.COMM_WORLD.allreduce(value, op={"sum": MPI.SUM, "max": MPI.MAX}[op])
 
 
 def make_problem(grid, xs, quad, sweep, vacuum, options, source=False):

@@ -8,7 +8,10 @@ Before installing OpenSn, you must have the following packages installed on
 your system:
 
 1. A recent version of ``clang++``/``g++`` that supports C++20
-2. Python 3.9+ with pybind11 and ``pip``
+2. Python 3.9+ with pybind11, ``pip``, and ``mpi4py`` built with the MPI that
+   builds OpenSn (see :ref:`install-mpi4py`). The module, the regression inputs,
+   and inputs that import ``mpi4py`` require it. The console runs an input that
+   does not import ``mpi4py`` without it.
 3. Git version control system
 4. CMake v3.29+
 5. MPI (OpenMPI, MPICH, and MVAPICH have been tested)
@@ -94,7 +97,56 @@ To leave the environment, run:
 
    deactivate
 
+.. _install-mpi4py:
 
+Install mpi4py
+--------------
+
+OpenSn inputs do their own MPI work, such as finding their rank, reducing a
+result, or waiting at a barrier, with ``mpi4py``, in both the console and the
+module. OpenSn and ``mpi4py`` run in one process and must use one MPI library,
+the one that builds OpenSn.
+
+The dependency build (see :ref:`install-dependencies`) builds ``mpi4py`` from
+source with that MPI's ``mpicc``, for the Python that is active when you
+configure it, and ``set_opensn_env.sh`` puts it ahead of any other ``mpi4py``
+on ``PYTHONPATH``. Activate the Python environment you will use with OpenSn
+before you configure the dependency build.
+
+Without the dependency build, or with ``-DENABLE_MPI4PY=OFF``, build ``mpi4py``
+from source with the ``mpicc`` of the MPI that builds OpenSn, before you install
+the module, which would otherwise install ``mpi4py`` from a binary package.
+Either way, install the module without pip's build isolation (see
+:ref:`install-module`), so that its build uses this ``mpi4py``.
+``--force-reinstall`` replaces an ``mpi4py`` that is already installed, which pip
+would otherwise keep:
+
+.. code-block:: shell
+
+   MPI4PY_BUILD_MPICC=$(command -v mpicc) python -m pip install \
+       --no-binary=mpi4py --no-cache-dir --force-reinstall mpi4py
+
+Check that ``mpi4py`` reports the MPI library and version that ``mpicc``
+belongs to, as ``mpichversion`` (MPICH) or ``ompi_info --version`` (Open MPI)
+reports them:
+
+.. code-block:: shell
+
+   python -c "from mpi4py import MPI; print(MPI.Get_library_version())"
+
+Rebuild ``mpi4py`` whenever OpenSn moves to another MPI, by rerunning the
+dependency build or with the command above.
+
+When you configure OpenSn, CMake compares the MPI library that ``mpi4py`` loads
+with the one that builds OpenSn, each in its own process, and stops if they
+differ. ``-DOPENSN_CHECK_MPI4PY=OFF`` skips the check. The console checks
+``mpi4py`` again at startup, before it initializes MPI, and the module checks
+it when it is imported. If ``mpi4py`` loads, and was built with a different MPI
+library, both stop with an error that names the ``mpi4py`` and the MPI library
+that OpenSn uses. If ``mpi4py`` cannot be imported, for example because the MPI
+library it was built with cannot be found, the console runs the input, and the
+input's own import of ``mpi4py`` reports the error. The console also prints the
+MPI library that OpenSn uses at startup.
 
 Clone OpenSn
 ------------
@@ -116,6 +168,8 @@ To clone your fork of **OpenSn**:
 
    git clone https://github.com/<username>/opensn.git
 
+.. _install-dependencies:
+
 Install dependencies
 --------------------
 
@@ -133,7 +187,9 @@ directory using **CMake**:
 
 During this step, **CMake** automatically searches for compatible system
 installations of the required packages. Any missing dependencies will be
-downloaded, built, and installed into the specified directory.
+downloaded, built, and installed into the specified directory. ``mpi4py`` is
+always built, with the MPI that **CMake** finds, unless you configure with
+``-DENABLE_MPI4PY=OFF`` (see :ref:`install-mpi4py`).
 
 When the process completes, a helper script named ``set_opensn_env.sh``
 is generated in the installation directory:
@@ -143,7 +199,8 @@ is generated in the installation directory:
    /path/to/dependencies/directory/bin/set_opensn_env.sh
 
 This script updates your environment so that future **CMake** builds can
-locate the installed libraries and headers. To make these settings
+locate the installed libraries and headers, and Python finds the ``mpi4py``
+built with your MPI. To make these settings
 persistent, add the following line to your shell's startup file (for
 example, ``~/.bashrc`` or ``~/.zshrc``):
 
@@ -222,6 +279,17 @@ To compile the console application:
    when referring to class or function names. Additionally, avoid redefining any
    **OpenSn** class or function names to prevent naming conflicts.
 
+The console initializes and finalizes MPI on ``MPI_COMM_WORLD``. An input uses
+``mpi4py`` for its own MPI work, as it does with the module, and ``mpi4py``
+neither initializes nor finalizes MPI in the console:
+
+.. code-block:: python
+
+   from mpi4py import MPI
+
+   rank = MPI.COMM_WORLD.rank
+   size = MPI.COMM_WORLD.size
+
 GPU builds
 ^^^^^^^^^^
 
@@ -234,38 +302,49 @@ then checks that the MPI library supports the backend, and on Cray MPICH it link
 the needed GPU transport library. See :doc:`../userguide/running_problems` for
 the run-time settings.
 
+.. _install-module:
+
 Module
 ^^^^^^
 
-To compile the module and install in the Python ``site-packages`` path:
+To compile the module and install it in the Python ``site-packages`` path,
+install ``mpi4py`` as described in :ref:`install-mpi4py`, then the other
+packages that the build needs, and build without pip's build isolation. Run
+these commands from the top of the OpenSn source tree, which contains
+``setup.py``. After the console build above, return there with ``cd ..``:
 
 .. code-block:: bash
 
-   pip install .
+   python -m pip install setuptools wheel "cmake>=3.29" pybind11 numpy
+   python -m pip install --no-build-isolation .
+
+By default, pip builds in a separate environment with packages that it
+downloads, including ``mpi4py`` from a binary package. The build would then
+check and compile against that ``mpi4py`` instead of the one built with the MPI
+that builds OpenSn, and the check can stop the build if the two use different
+MPI libraries.
 
 For developers, it is recommended to use the following command to install the
 additional packages required for running regression tests:
 
 .. code-block:: bash
 
-   pip install .[dev]
+   python -m pip install --no-build-isolation .[dev]
 
 .. tip::
 
-   Unlike the console, the Python interface is fully compatible with ``mpi4py``.
-   Both **OpenSn** and ``mpi4py`` share the same MPI communicator. Therefore,
-   the Python module can be used in scripts that incorporate other tasks using
-   ``mpi4py``.
+   The module runs OpenSn on ``mpi4py``'s ``MPI.COMM_WORLD``, so scripts can
+   combine OpenSn with other work that uses ``mpi4py``.
 
 Run regression tests
 --------------------
 
-The regression inputs use NumPy and ``mpi4py``. Install them in the virtual
-environment:
+The regression inputs use NumPy and ``mpi4py``. Install ``mpi4py`` as
+described in :ref:`install-mpi4py`, and NumPy in the virtual environment:
 
 .. code-block:: shell
 
-   python -m pip install numpy mpi4py
+   python -m pip install numpy
 
 Run the regression tests to verify your installation:
 

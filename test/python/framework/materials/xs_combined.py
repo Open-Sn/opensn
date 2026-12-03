@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+from mpi4py import MPI
+
 if "opensn_console" not in globals():
-    from mpi4py import MPI
     from pyopensn.xs import MultiGroupXS
-else:
-    barrier = MPIBarrier
 
 
 if __name__ == "__main__":

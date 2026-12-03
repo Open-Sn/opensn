@@ -263,7 +263,9 @@ class TestSlot:
         test.run_directory = CreateRunDirectory(test, test.producer)
 
         if self.argv.engine in ["module", "jupyter"]:
-            cmd_exe = sys.executable
+            # The launcher applies the console's arguments, such as --py, before it runs the input.
+            launcher = os.path.join(os.path.dirname(os.path.abspath(__file__)), "module_input.py")
+            cmd_exe = f"{shlex.quote(sys.executable)} {shlex.quote(launcher)}"
         else:
             prefix = f"{self.argv.exe_prefix} " if self.argv.exe_prefix else ""
             cmd_exe = f"{prefix}{shlex.quote(self.argv.exe)} -i"

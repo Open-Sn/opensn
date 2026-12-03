@@ -42,19 +42,18 @@ import sys
 
 import numpy as np
 
-if "opensn_console" not in globals():
-    from mpi4py import MPI
+from mpi4py import MPI
 
-    rank = MPI.COMM_WORLD.rank
-    barrier = MPI.COMM_WORLD.Barrier
+rank = MPI.COMM_WORLD.rank
+barrier = MPI.COMM_WORLD.Barrier
+
+if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.post import CrossSectionSensitivityPostprocessor
     from pyopensn.solver import DiscreteOrdinatesProblem, PowerIterationKEigenSolver
     from pyopensn.xs import MultiGroupXS
-else:
-    barrier = MPIBarrier
 
 
 SIGMA_T = np.array([1.0, 1.5])

@@ -3,6 +3,7 @@
 
 #include "python/lib/py_app.h"
 #include "python/lib/console.h"
+#include "python/lib/startup.h"
 #include "python/lib/py_wrappers.h"
 #include "framework/logging/log.h"
 #include "framework/utils/utils.h"
@@ -10,6 +11,7 @@
 #include "framework/utils/timer.h"
 #include "framework/runtime.h"
 #include "cxxopts/cxxopts.h"
+#include <iostream>
 #include <string>
 
 using namespace opensn;
@@ -22,13 +24,7 @@ PyApp::PyApp(const mpi::Communicator& comm)
 {
   opensn::mpi_comm = comm;
 
-  py::module sys = py::module::import("sys");
-  py::exec("rank = " + std::to_string(comm.rank()));
-  py::exec("size = " + std::to_string(comm.size()));
   py::exec("opensn_console = True");
-
-  console.BindBarrier(comm);
-  console.BindAllReduce(comm);
 
   Console::BindModule(WrapYlm);
   Console::BindModule(WrapVector3);
@@ -84,6 +80,7 @@ PyApp::Run(int argc, char** argv)
     std::cout << opensn::program << " version " << GetVersionStr() << "\n"
               << Timer::GetLocalDateTimeString() << " Running " << opensn::program << " with "
               << opensn::mpi_comm.size() << " processes.\n"
+              << "MPI library: " << OpenSnMPILibrary() << "\n"
               << opensn::program << " number of arguments supplied: " << argc - 1 << "\n"
               << std::endl;
   }

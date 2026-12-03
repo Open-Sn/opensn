@@ -19,12 +19,13 @@ as a library does for a quantity that only some materials have.
 import os
 import sys
 
-if "opensn_console" not in globals():
-    from mpi4py import MPI
+from mpi4py import MPI
 
-    size = MPI.COMM_WORLD.size
-    rank = MPI.COMM_WORLD.rank
-    global_sum = MPI.COMM_WORLD.allreduce
+size = MPI.COMM_WORLD.size
+rank = MPI.COMM_WORLD.rank
+global_sum = MPI.COMM_WORLD.allreduce
+
+if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLCProductQuadrature2DXY
     from pyopensn.logvol import RPPLogicalVolume
@@ -33,8 +34,6 @@ if "opensn_console" not in globals():
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
     from pyopensn.xs import MultiGroupXS
-else:
-    global_sum = MPIAllReduce
 
 if __name__ == "__main__":
     nodes = [i / 4 for i in range(5)]

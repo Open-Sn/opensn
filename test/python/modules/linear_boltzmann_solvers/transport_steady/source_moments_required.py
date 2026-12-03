@@ -23,17 +23,19 @@ unchanged) that hold on every rank.
 import os
 import sys
 
+from mpi4py import MPI
+
+size = MPI.COMM_WORLD.size
+rank = MPI.COMM_WORLD.rank
+
+_mpi_ops = {"sum": MPI.SUM, "max": MPI.MAX, "min": MPI.MIN}
+
+
+def MPIAllReduce(value, op="sum"):
+    return MPI.COMM_WORLD.allreduce(value, op=_mpi_ops[op])
+
+
 if "opensn_console" not in globals():
-    from mpi4py import MPI
-
-    size = MPI.COMM_WORLD.size
-    rank = MPI.COMM_WORLD.rank
-
-    _mpi_ops = {"sum": MPI.SUM, "max": MPI.MAX, "min": MPI.MIN}
-
-    def MPIAllReduce(value, op="sum"):
-        return MPI.COMM_WORLD.allreduce(value, op=_mpi_ops[op])
-
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.mesh import OrthogonalMeshGenerator

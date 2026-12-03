@@ -19,11 +19,12 @@ cell data. A valid distributed orthogonal mesh is then generated.
 import os
 import sys
 
-if "opensn_console" not in globals():
-    from mpi4py import MPI
+from mpi4py import MPI
 
-    rank = MPI.COMM_WORLD.rank
-    global_sum = MPI.COMM_WORLD.allreduce
+rank = MPI.COMM_WORLD.rank
+global_sum = MPI.COMM_WORLD.allreduce
+
+if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../")))
     from pyopensn.mesh import (
         DistributedMeshGenerator,
@@ -31,8 +32,6 @@ if "opensn_console" not in globals():
         KBAGraphPartitioner,
         OrthogonalMeshGenerator,
     )
-else:
-    global_sum = MPIAllReduce
 
 if __name__ == "__main__":
     mesh_dir = "../../../assets/mesh"

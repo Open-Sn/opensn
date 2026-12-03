@@ -25,16 +25,18 @@
 import os
 import sys
 
+from mpi4py import MPI
+
+rank = MPI.COMM_WORLD.rank
+size = MPI.COMM_WORLD.size
+
+
+def MPIAllReduce(value, op="max"):
+    operations = {"max": MPI.MAX}
+    return MPI.COMM_WORLD.allreduce(value, op=operations[op])
+
+
 if "opensn_console" not in globals():
-    from mpi4py import MPI
-
-    rank = MPI.COMM_WORLD.rank
-    size = MPI.COMM_WORLD.size
-
-    def MPIAllReduce(value, op="max"):
-        operations = {"max": MPI.MAX}
-        return MPI.COMM_WORLD.allreduce(value, op=operations[op])
-
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import (
         GLCProductQuadrature2DXY,

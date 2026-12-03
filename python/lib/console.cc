@@ -5,7 +5,6 @@
 #include "framework/utils/utils.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
-#include <pybind11/stl.h>
 #include <iostream>
 #include <functional>
 #include <regex>
@@ -24,85 +23,6 @@ Console::BindModule(std::function<void(py::module&)> bind_function)
 {
   py::module main = py::module::import("__main__");
   bind_function(main);
-}
-
-void
-Console::BindBarrier(const mpi::Communicator& comm)
-{
-  // clang-format off
-  py::module main = py::module::import("__main__");
-  main.def(
-    "MPIBarrier",
-    [comm]()
-    {
-      comm.barrier();
-    },
-    "MPI barrier for console."
-  );
-  // clang-format on
-}
-
-void
-Console::BindAllReduce(const mpi::Communicator& comm)
-{
-  // clang-format off
-  py::module main = py::module::import("__main__");
-
-  // Register integers before floating point because Python integers are also convertible to double.
-  // Scalar int — op: "sum" (default), "max", "min", "bor"
-  main.def(
-    "MPIAllReduce",
-    [comm](int value, const std::string& op) -> int
-    {
-      int out = 0;
-      if (op == "sum")       comm.all_reduce(value, out, mpi::op::sum<int>());
-      else if (op == "max")  comm.all_reduce(value, out, mpi::op::max<int>());
-      else if (op == "min")  comm.all_reduce(value, out, mpi::op::min<int>());
-      else if (op == "bor")  comm.all_reduce(value, out, mpi::op::bor<int>());
-      else throw std::invalid_argument("MPIAllReduce: unknown op '" + op + "'");
-      return out;
-    },
-    py::arg("value"), py::arg("op") = "sum",
-    "MPI all-reduce for a scalar integer."
-  );
-
-  // Scalar double — op: "sum" (default), "max", "min"
-  main.def(
-    "MPIAllReduce",
-    [comm](double value, const std::string& op) -> double
-    {
-      double out = 0.0;
-      if (op == "sum")      comm.all_reduce(value, out, mpi::op::sum<double>());
-      else if (op == "max") comm.all_reduce(value, out, mpi::op::max<double>());
-      else if (op == "min") comm.all_reduce(value, out, mpi::op::min<double>());
-      else throw std::invalid_argument("MPIAllReduce: unknown op '" + op + "'");
-      return out;
-    },
-    py::arg("value"), py::arg("op") = "sum",
-    "MPI all-reduce for a scalar double."
-  );
-
-  // Vector of doubles — op: "sum" (default), "max", "min"
-  main.def(
-    "MPIAllReduce",
-    [comm](const std::vector<double>& values, const std::string& op) -> std::vector<double>
-    {
-      std::vector<double> out(values.size(), 0.0);
-      if (not values.empty())
-      {
-        const auto n = static_cast<int>(values.size());
-        if (op == "sum")      comm.all_reduce(values.data(), n, out.data(), mpi::op::sum<double>());
-        else if (op == "max") comm.all_reduce(values.data(), n, out.data(), mpi::op::max<double>());
-        else if (op == "min") comm.all_reduce(values.data(), n, out.data(), mpi::op::min<double>());
-        else throw std::invalid_argument("MPIAllReduce: unknown op '" + op + "'");
-      }
-      return out;
-    },
-    py::arg("values"), py::arg("op") = "sum",
-    "MPI all-reduce for a list of doubles."
-  );
-
-  // clang-format on
 }
 
 void

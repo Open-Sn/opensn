@@ -11,15 +11,17 @@ Override gallery_output to choose the destination (default: gallery-output).
 from pathlib import Path
 import runpy
 
+from mpi4py import MPI
+
 if "opensn_console" not in globals():
     raise RuntimeError("Run this input with the OpenSn console, not Python.")
 
 root = Path(__file__).resolve().parents[3]
 api = globals()
 output = Path(globals().get("gallery_output", "gallery-output")).resolve()
-if api["rank"] == 0:
+if MPI.COMM_WORLD.rank == 0:
     output.mkdir(parents=True, exist_ok=True)
-api["MPIBarrier"]()
+MPI.COMM_WORLD.Barrier()
 
 source = root / "test/python/modules/linear_boltzmann_solvers/transport_keigen/c5g7/c5g7.py"
 state = runpy.run_path(

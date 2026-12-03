@@ -27,12 +27,12 @@ With use_gpus=True the sweeps run on the GPU.
 import os
 import sys
 
+from mpi4py import MPI
+
+rank = MPI.COMM_WORLD.rank
+barrier = MPI.COMM_WORLD.Barrier
+
 if "opensn_console" not in globals():
-    from mpi4py import MPI
-
-    rank = MPI.COMM_WORLD.rank
-    barrier = MPI.COMM_WORLD.Barrier
-
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLCProductQuadrature2DXY
     from pyopensn.logvol import RPPLogicalVolume
@@ -45,8 +45,6 @@ if "opensn_console" not in globals():
         SCDSAAcceleration,
     )
     from pyopensn.xs import MultiGroupXS
-else:
-    barrier = MPIBarrier
 
 
 def get_option(name, default):

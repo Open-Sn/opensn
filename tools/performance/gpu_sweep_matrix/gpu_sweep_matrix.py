@@ -29,16 +29,19 @@ coarse mesh (quads and triangles, so mixed cell DOF counts).
 
 import os
 
+from mpi4py import MPI
+rank = MPI.COMM_WORLD.rank
+
+
+def MPIAllReduce(value):
+    return MPI.COMM_WORLD.allreduce(value, op=MPI.SUM)
+
+
+def MPIBarrier():
+    MPI.COMM_WORLD.Barrier()
+
+
 if "opensn_console" not in globals():
-    from mpi4py import MPI
-    rank = MPI.COMM_WORLD.rank
-
-    def MPIAllReduce(value):
-        return MPI.COMM_WORLD.allreduce(value, op=MPI.SUM)
-
-    def MPIBarrier():
-        MPI.COMM_WORLD.Barrier()
-
     from pyopensn.mesh import (OrthogonalMeshGenerator, FromFileMeshGenerator,
                                ExtruderMeshGenerator)
     from pyopensn.xs import MultiGroupXS

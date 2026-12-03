@@ -189,6 +189,61 @@ third-party false positive, and scope the suppression narrowly.
 - For `mpi4py`, use the MPI implementation that built OpenSn and `mpi4py`; check
   communicator ownership and initialization/finalization ordering.
 
+### MPI calls, errors, start-up, and shutdown
+
+- Call MPI only through mpicpp-lite (`mpi::Communicator`, `mpi::Environment`),
+  in library code and in tests. mpicpp-lite checks every return code and aborts
+  the job with the MPI error. Do not call `MPI_*` functions directly. For a
+  function that mpicpp-lite does not wrap, such as `MPI_Get_library_version`,
+  wrap the call in `OpenSnMPICall`, which throws on an error code. Passing an
+  `MPI_Comm` or MPI constants to another library is not an MPI call.
+- MPI errors in OpenSn are fatal because mpicpp-lite checks every call. PETSc
+  sets `MPI_ERRORS_RETURN` on `MPI_COMM_WORLD` when it initializes, and
+  communicators derived from it inherit that handler, so an unchecked call
+  continues after an error. Do not change error handlers. The console sets
+  `mpi4py.rc.errors = "default"` so that mpi4py does not set them either.
+- The console (`python/main.cc`) starts up in this order:
+  1. It starts the Python interpreter.
+  2. `CheckMPI4Py` imports mpi4py, with `rc.initialize`, `rc.finalize`, and
+     `rc.errors` set, and the `MPI4PY_RC_*` variables that would override them
+     removed for the import, so that mpi4py leaves MPI to the console. It
+     checks that mpi4py uses OpenSn's MPI library. While MPI is not
+     initialized, importing an mpi4py built with another MPI library calls no
+     MPI function with a handle, so it cannot crash. Do not initialize MPI
+     before this check. The check fails if `mpi4py.MPI` was already imported,
+     for example by `sitecustomize`, because mpi4py then ignores these
+     settings. If MPI was already initialized, the console stops without
+     importing mpi4py, because it must finalize MPI itself, after PETSc.
+  3. `mpi::Environment` initializes MPI with `MPI_THREAD_MULTIPLE`. The ranks
+     then agree on the result of the checks, so that all of them take the same
+     path. If any rank failed, the lowest-numbered rank that failed reports its
+     error and every rank stops. If MPI does not provide
+     `MPI_THREAD_MULTIPLE`, rank 0 reports it and the job aborts.
+  4. `BindDevice` selects each rank's GPU. It runs before PETSc, which selects
+     its GPU while it initializes.
+  5. PETSc initializes through `InitializePETSc` (`python/lib/startup.h`),
+     which the module also uses. PETSc installs no signal handlers, so Python
+     keeps its own, and does not report unused options.
+  6. The input runs.
+- The console tears down in this order: Python, then PETSc, then MPI (the
+  `mpi::Environment` destructor). Python objects can hold OpenSn objects that
+  own PETSc and MPI resources, so they must be destroyed while PETSc and MPI
+  are active.
+- The module (`pyopensn`) leaves MPI to mpi4py. mpi4py initializes MPI when it
+  is imported. `PyEnv` checks mpi4py, selects the GPU, and initializes PETSc
+  when `pyopensn` is imported. At exit, Python destroys its objects, then
+  `PyEnv` finalizes PETSc, then mpi4py finalizes MPI.
+- An uncaught Python exception aborts every rank in both modes. The console
+  catches it while it runs the input. The module installs a `sys.excepthook`
+  that prints the traceback and, with more than one rank, aborts. Without the
+  abort, the other ranks would wait for the failed rank in a collective.
+- `SystemExit`, which `sys.exit()` raises, differs. The console reports it like
+  any other exception and aborts every rank with exit code 1, whatever the exit
+  code. Python does not pass it to `sys.excepthook`, so in the module a rank
+  that calls `sys.exit()` exits normally, and ranks in a collective wait for it.
+  To stop a run from one rank, raise an exception or call
+  `MPI.COMM_WORLD.Abort()`.
+
 ### Memory, scalability, and resources
 
 - Derive storage and communication cost in cells, faces, groups, angles, and MPI

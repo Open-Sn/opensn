@@ -25,6 +25,17 @@ import sys
 
 import numpy as np
 
+from mpi4py import MPI
+size = MPI.COMM_WORLD.size
+rank = MPI.COMM_WORLD.rank
+MPIBarrier = MPI.COMM_WORLD.Barrier
+
+
+def MPIAllReduce(value, operation):
+    operations = {"max": MPI.MAX, "min": MPI.MIN, "sum": MPI.SUM}
+    return MPI.COMM_WORLD.allreduce(value, op=operations[operation])
+
+
 if "opensn_console" not in globals():
     import argparse
     import ast
@@ -35,15 +46,6 @@ if "opensn_console" not in globals():
     for assignment in arguments.py:
         key, value = assignment.split("=", 1)
         globals()[key] = ast.literal_eval(value)
-
-    from mpi4py import MPI
-    size = MPI.COMM_WORLD.size
-    rank = MPI.COMM_WORLD.rank
-    MPIBarrier = MPI.COMM_WORLD.Barrier
-
-    def MPIAllReduce(value, operation):
-        operations = {"max": MPI.MAX, "min": MPI.MIN, "sum": MPI.SUM}
-        return MPI.COMM_WORLD.allreduce(value, op=operations[operation])
 
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import (
