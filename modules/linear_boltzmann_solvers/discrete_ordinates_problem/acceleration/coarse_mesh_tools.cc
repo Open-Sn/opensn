@@ -422,7 +422,7 @@ CollapseCoarseMeshXS(const CoarseMeshXS& xs,
   if (fallbacks > 0)
     log.Log0Warning() << name << ": " << fallbacks
                       << " coarse-cell energy groups have no positive infinite-medium spectrum "
-                         "and use a flat one.";
+                         "and use a flat one";
   return result;
 }
 
@@ -530,7 +530,7 @@ MergeSliverCoarseCells(const Mesh& grid, CoarseMesh& coarse_mesh, const std::str
   if (merged_any)
     log.Log0() << name << ": merged " << total_merged << " coarse cells smaller than "
                << CoarseMesh::overlay_sliver_fraction << " of each neighbor into a neighbor, "
-               << num_before << " -> " << coarse_mesh.NumGlobalCells() << " coarse cells.";
+               << num_before << " -> " << coarse_mesh.NumGlobalCells() << " coarse cells";
   return merged_any;
 }
 
@@ -636,7 +636,7 @@ SplitThickCoarseCells(const Mesh& grid,
   coarse_mesh = CoarseMesh::BuildFromRegionKeys(grid, fine_keys);
   log.Log0() << name << ": split " << split << " of " << num_before << " coarse cells thicker than "
              << max_mfp << " transport mean free paths, giving " << coarse_mesh.NumGlobalCells()
-             << " coarse cells.";
+             << " coarse cells";
   return true;
 }
 

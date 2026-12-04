@@ -376,8 +376,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
     {
       anderson->Reset();
       if (options.verbose_outer_iterations)
-        log.Log() << program_timer.GetTimeString()
-                  << " Anderson mixing history reset after a skipped correction";
+        log.Log() << "Anderson mixing history reset after a skipped correction";
     }
     else if (anderson_active and not converged)
     {
@@ -396,8 +395,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
           anderson->Reset();
       }
       if (options.verbose_outer_iterations)
-        log.Log() << program_timer.GetTimeString()
-                  << " Anderson mixing depth = " << anderson->LastDepth()
+        log.Log() << "Anderson mixing depth = " << anderson->LastDepth()
                   << ", residual = " << anderson->LastResidualNorm()
                   << ", gamma = " << anderson->LastGammaNorm();
     }

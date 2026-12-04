@@ -17,7 +17,6 @@
 #include "framework/parameters/input_parameters.h"
 #include "framework/runtime.h"
 #include "framework/utils/error.h"
-#include "framework/utils/timer.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -224,9 +223,8 @@ CoarseSCDSAAcceleration::Initialize()
   AssembleOperators();
   factor_valid_ = false;
 
-  log.Log() << no_wrap << program_timer.GetTimeString() << " " << GetName() << ": "
-            << coarse_mesh_.NumGlobalCells() << " coarse cells, " << num_coarse_groups_
-            << " coarse groups, " << num_unknowns_ << " coarse unknowns.";
+  log.Log() << no_wrap << GetName() << ": " << coarse_mesh_.NumGlobalCells() << " coarse cells, "
+            << num_coarse_groups_ << " coarse groups, " << num_unknowns_ << " coarse unknowns";
 }
 
 void
@@ -477,9 +475,8 @@ CoarseSCDSAAcceleration::PostPowerIteration()
                                   production_before_
                               : 1.0 / mu;
   if (verbose_)
-    log.Log() << no_wrap << program_timer.GetTimeString() << " " << GetName()
-              << ": power iteration " << outer_iteration_ << ", k = " << std::setprecision(10) << k
-              << " (previous k " << k_previous << ").";
+    log.Log() << no_wrap << GetName() << ": power iteration " << outer_iteration_
+              << ", k = " << std::setprecision(10) << k << " (previous k " << k_previous << ")";
   return k;
 }
 
@@ -959,7 +956,7 @@ CoarseSCDSAAcceleration::SolveBordered(const double k,
       if (reason < 0)
       {
         if (verbose_)
-          log.Log0() << GetName() << ": coarse linear solve failed, reason " << reason << ".";
+          log.Log0() << GetName() << ": coarse linear solve failed, reason " << reason;
         factor_valid_ = false;
         break;
       }
@@ -1052,10 +1049,9 @@ CoarseSCDSAAcceleration::SolveCorrection(const double k,
   for (Vec* vec : {&e, &le, &fe, &r, &d, &unit})
     OpenSnPETScCall(VecDestroy(vec));
   if (verbose_)
-    log.Log() << no_wrap << program_timer.GetTimeString() << " " << GetName() << ": coarse Newton "
-              << (converged ? "converged" : "failed") << " in " << iterations
-              << " iteration(s), k = " << 1.0 / mu << ", " << num_factorizations_
-              << " factorization(s) in this solve so far.";
+    log.Log() << no_wrap << GetName() << ": coarse Newton " << (converged ? "converged" : "failed")
+              << " in " << iterations << " iteration(s), k = " << 1.0 / mu << ", "
+              << num_factorizations_ << " factorization(s) in this solve so far";
   return converged;
 }
 
