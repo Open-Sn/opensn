@@ -331,8 +331,18 @@ the number of moving parts during early debugging.</p>
 external file or supported case directory. The mesh generator will automatically
 determine the file type.</p>
 <p>Important constructor parameters:</p>
-<ul class="simple">
+<ul>
 <li><p><code class="docutils literal notranslate"><span class="pre">filename</span></code>: required input path</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">scale</span></code>: optional factor by which every coordinate is multiplied after the
+file is read. It must be positive and finite. The scaled coordinates must be
+in the length unit of the cross sections. For example, use <code class="docutils literal notranslate"><span class="pre">0.1</span></code> for a mesh
+in millimeters with cross sections in 1/cm.</p>
+<p>OpenSn 1.0.1 and earlier ignored <code class="docutils literal notranslate"><span class="pre">scale</span></code> for <code class="docutils literal notranslate"><span class="pre">.obj</span></code>, Gmsh, and OpenFOAM
+files, and for <code class="docutils literal notranslate"><span class="pre">.vtu</span></code>, <code class="docutils literal notranslate"><span class="pre">.pvtu</span></code>, and EnSight Gold files without global cell
+and point IDs. Inputs that pass <code class="docutils literal notranslate"><span class="pre">scale</span></code> with those files now get a scaled
+mesh, so check the value in existing inputs. The other mesh generators, which
+never used <code class="docutils literal notranslate"><span class="pre">scale</span></code>, no longer accept it.</p>
+</li>
 <li><p><code class="docutils literal notranslate"><span class="pre">inputs</span></code>: optional list of preceding mesh generators</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">partitioner</span></code>: optional graph partitioner</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">replicated_mesh</span></code>: optional replicated/distributed choice</p></li>

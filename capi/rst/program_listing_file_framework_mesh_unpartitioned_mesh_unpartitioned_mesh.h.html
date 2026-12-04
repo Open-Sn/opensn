@@ -131,7 +131,6 @@
 <span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">file_name</span><span class="p">;</span>
 <span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">block_id_fieldname</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"BlockID"</span><span class="p">;</span>
 <span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">boundary_id_fieldname</span><span class="p">;</span>
-<span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">scale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0</span><span class="p">;</span>
 <span class="w">  </span><span class="p">};</span>
 
 <span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">BoundBox</span>
@@ -201,6 +200,15 @@
 
 <span class="w">  </span><span class="c1">/// Compute centroids for all cells.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ComputeCentroids</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Multiplies every coordinate of the mesh by a factor.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Scales the vertices and everything stored from them: the centroids of the cells and of the</span>
+<span class="cm">   * boundary cells, and the bounding box. Throws std::invalid_argument unless the factor is</span>
+<span class="cm">   * positive and finite.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Scale</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">factor</span><span class="p">);</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Checks the quality of the cells.</span>
