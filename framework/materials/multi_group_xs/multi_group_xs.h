@@ -33,7 +33,13 @@ class MultiGroupXS
 {
 public:
   static constexpr double STOPPING_POWER_TOLERANCE = 1.0e-12;
-  /// Transport cross-section magnitude below which the diffusion coefficient is bounded.
+  /**
+   * Transport cross-section magnitude below which a group is void in the diffusion acceleration
+   * methods. Such groups get D = MAX_DIFFUSION_COEFFICIENT here. It is also the default of the
+   * problem option dsa_void_sigma_tr, below which a DiscreteOrdinatesProblem replaces the
+   * coefficient with a length of its geometry
+   * (DiscreteOrdinatesProblem::GetDSADiffusionCoefficient).
+   */
   static constexpr double TRANSPORT_XS_TOLERANCE = 1.0e-12;
   /// Upper bound on diffusion coefficients in void and near-void groups.
   static constexpr double MAX_DIFFUSION_COEFFICIENT = 1.0 / (3.0 * TRANSPORT_XS_TOLERANCE);
@@ -192,7 +198,10 @@ public:
     return adjoint ? adjoint_sigma_tr_ : sigma_tr_;
   }
 
-  /// Returns the diffusion coefficient 1/(3 sigma_tr) for the forward or the adjoint mode.
+  /**
+   * Returns the diffusion coefficient 1/(3 sigma_tr) for the forward or the adjoint mode, limited
+   * to MAX_DIFFUSION_COEFFICIENT.
+   */
   const std::vector<double>& GetDiffusionCoefficient(bool adjoint) const
   {
     return adjoint ? adjoint_diffusion_coeff_ : diffusion_coeff_;

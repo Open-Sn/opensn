@@ -204,7 +204,8 @@ For group :math:`g` the correction solves
 .. math:: -\nabla \cdot D_g \nabla \delta\phi_g + \sigma_{r,g}\, \delta\phi_g
           = \sigma_{s0,g \leftarrow g} \left( \phi_g^{(i+1/2)} - \phi_g^{(i)} \right) \,,
 
-with :math:`D_g = 1/(3\sigma_{tr,g})`, :math:`\sigma_{tr,g} = \sigma_{t,g} -
+with :math:`D_g = 1/(3\sigma_{tr,g})` (limited in voids, see
+:ref:`theory_dsa_void_diffusion`), :math:`\sigma_{tr,g} = \sigma_{t,g} -
 \sigma_{s1,g}`, :math:`\sigma_{s1,g}` the P1 scattering out of group :math:`g`,
 and :math:`\sigma_{r,g} = \max(0,\, \sigma_{t,g} - \sigma_{s0,g \leftarrow g})`.
 The source is the change of the isotropic within-group scattering source. The
@@ -346,6 +347,61 @@ The floor :math:`\theta_c` keeps the operator positive definite. Let
 :math:`[0, 1]` of :math:`(1-\theta)^2/(1+\theta) = r`; otherwise
 :math:`\theta_c = 0`. The exact coercivity condition has 12 in place of 6; the
 rule uses it with a safety factor 2.
+
+.. _theory_dsa_void_diffusion:
+
+Diffusion Coefficient in Voids
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+In a void the transport cross section is zero, and :math:`1/(3\sigma_{tr,g})` is
+infinite. A group of a material is void when
+:math:`|\sigma_{tr,g}| < \sigma_{void}`, where :math:`\sigma_{void}` is the
+problem option ``dsa_void_sigma_tr`` with the default :math:`10^{-12}`. Every
+other group, including the groups of thin gases such as air, uses the
+coefficient of the cross sections, :math:`D_g = 1/(3\sigma_{tr,g})`, which is
+limited to :math:`1/(3 \cdot 10^{-12})`. The limit applies to a group that is
+not void only when :math:`\sigma_{void}` is below its default.
+
+A void bounded by scattering walls carries the error between the walls by
+streaming. Suppose the walls emit an isotropic flux :math:`\phi` that varies
+slowly in space. The angular flux at a point :math:`x` of the void in direction
+:math:`\Omega` is then that of the wall point at the distance
+:math:`\ell(x, -\Omega)` upstream, and the current in the void is
+
+.. math:: J(x) = -\Big[\frac{1}{4\pi} \int_{4\pi} \Omega\,\Omega^T\,
+          \ell(x, -\Omega)\, d\Omega\Big] \nabla\phi \,.
+
+The isotropic part of the bracket is :math:`D(x) = \lambda(x)/3`, with
+:math:`\lambda` the direction average of :math:`\ell`. The diffusion coefficient
+of a void is therefore a length of the size of the void rather than an infinite
+value. The diffusion operators of the acceleration methods WGDSA, TGDSA, SCDSA,
+and CMFD use, in the void groups of a material :math:`m`,
+
+.. math:: D_{m,g} = \max_{r \in m} \frac{V_r}{S_r} \,,
+
+where the maximum is over the connected regions :math:`r` of the cells of the
+material (two cells of the material that share a face are in the same region),
+:math:`V_r` is the volume of a region and :math:`S_r` the area of its faces that
+border a cell of another material or a boundary that is not reflecting.
+:math:`V/S` is a quarter of the mean chord length :math:`4V/S` of a convex
+region. One value per material is used instead of :math:`\lambda(x)/3` because
+the number of iterations depends weakly on :math:`D` above :math:`V/S`. Below
+it the dependence is strong: a :math:`D` of a fraction of a region's
+:math:`V/S` can make the iteration diverge. A material whose cells form several
+separate regions therefore uses the largest :math:`V/S` of its regions in all
+of them, which only slows the convergence in its smaller regions. Separate
+regions of very different sizes converge best as separate materials. Regions
+without such faces are ignored, and a material whose regions all lack them
+keeps :math:`D_g = 1/(3\sigma_{tr,g})`, which is limited to
+:math:`1/(3 \cdot 10^{-12})`. In one and two dimensions, :math:`V` and :math:`S`
+are the measures of the mesh cells and faces. CMFD applies the void test to the
+transport cross section of each coarse cell, homogenized over its materials, as
+described with its coarse cross sections below. The diffusion coefficient
+changes only the convergence of the iteration, not the converged solution. SMM
+does not support void groups. Its low-order source correction divides the
+second-moment closure by the transport cross section, so it is undefined there,
+and SMM rejects such a problem. It also rejects a group with a zero transport
+cross section when :math:`\sigma_{void} = 0`.
 
 .. _theory_wgdsa_energy_coupling:
 
@@ -767,8 +823,20 @@ and then condenses the spatially homogenized diffusion coefficients,
 The order matters: averaging material diffusion coefficients first
 would average :math:`1/\Sigma^{tr}` rather than preserving the transport
 reaction rate. If the homogenized transport cross section is below
-:math:`10^{-12}`, OpenSn applies the same near-void bound as the material
-cross-section object, :math:`D=1/(3\times10^{-12})`.
+:math:`\sigma_{void}` (:ref:`theory_dsa_void_diffusion`), the group is void,
+and OpenSn instead averages the diffusion coefficients :math:`D_{m,g_f}` of
+the acceleration methods,
+
+.. math::
+
+   D_{I,g_f}
+   =
+   \frac{\displaystyle\sum_{m\in I} D_{m,g_f}|\Phi_{I,m,g_f}|}
+   {\displaystyle\sum_{m\in I}|\Phi_{I,m,g_f}|},
+
+which are :math:`V_m/S_m` in the void groups of a material. Elsewhere a
+homogenized transport cross section below :math:`10^{-12}` is limited to
+:math:`10^{-12}`.
 
 For source coarse group :math:`g_c^{\prime}` and destination coarse
 group :math:`g_c`, the P0 scattering transfer and fission production

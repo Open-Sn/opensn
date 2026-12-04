@@ -590,6 +590,8 @@ MultiGroupXS::ComputeDiffusionParameters()
   if (diffusion_initialized_)
     return;
 
+  unsigned int num_limited_groups = 0;
+
   // Initialize diffusion data
   sigma_tr_.resize(num_groups_, 0.0);
   diffusion_coeff_.resize(num_groups_, 1.0);
@@ -627,14 +629,12 @@ MultiGroupXS::ComputeDiffusionParameters()
     }
     sigma_tr = sigma_t_[g] - sigma_1;
 
-    // Cap the diffusion coefficient for when the transport cross section is near zero
+    // Compute the diffusion coefficient. It is limited in void groups.
     if (std::fabs(sigma_tr) < TRANSPORT_XS_TOLERANCE)
     {
-      log.Log(level) << "Transport cross section near zero for group " << g << " (" << mode
-                     << "sigma_tr = " << sigma_tr << ", sigma_tr_min = " << TRANSPORT_XS_TOLERANCE
-                     << "). Setting the " << mode << "diffusion coefficient to "
-                     << MAX_DIFFUSION_COEFFICIENT << " for this group.";
       diffusion = MAX_DIFFUSION_COEFFICIENT;
+      if (not adjoint)
+        ++num_limited_groups;
     }
     else
       diffusion = 1.0 / 3.0 / sigma_tr;
@@ -665,6 +665,11 @@ MultiGroupXS::ComputeDiffusionParameters()
     // Compute removal cross section
     sigma_r_[g] = std::max(0.0, sigma_t_[g] - sigma_s_gtog_[g]);
   } // for g
+
+  if (num_limited_groups > 0)
+    log.Log0Verbose1() << "Transport cross section below " << TRANSPORT_XS_TOLERANCE
+                       << " (void) in " << num_limited_groups << " of " << num_groups_
+                       << " groups.";
 
   diffusion_initialized_ = true;
 }
