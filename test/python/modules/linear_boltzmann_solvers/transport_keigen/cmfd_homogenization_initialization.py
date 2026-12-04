@@ -3,9 +3,12 @@
 
 """CMFD fallback homogenization in voids and unequal-volume cells.
 
-The Cartesian checks establish the documented bounded diffusion coefficient for
-pure and near voids and the transport-rate result for a mixed void/material
-coarse cell. The two-group check has identically zero transport flux in its second
+The Cartesian checks establish the documented diffusion coefficient V/S of pure
+and near voids, the bounded coefficient 1/(3e-12) when the problem option
+dsa_void_sigma_tr = 0 disables V/S, and the transport-rate result for a mixed
+void/material coarse cell. In the slab of three unit cells, the void and the
+near-void cell each have V = 1 and two faces that border another material or the
+vacuum boundary, so V/S = 0.5. The two-group check has identically zero transport flux in its second
 group and fine-cell volumes in a 1:2 ratio; it therefore exercises volume fallback
 and fails if fine cells are counted instead of integrated.
 
@@ -51,7 +54,7 @@ def slab_groupset():
     }
 
 
-def initialize_cartesian(materials, edges):
+def initialize_cartesian(materials, edges, options=None):
     grid = OrthogonalMeshGenerator(
         node_sets=[[float(i) for i in range(len(materials) + 1)]]
     ).Execute()
@@ -69,7 +72,7 @@ def initialize_cartesian(materials, edges):
         num_groups=1,
         groupsets=[slab_groupset()],
         xs_map=[{"block_ids": [i], "xs": xs} for i, xs in enumerate(materials)],
-        options={"use_precursors": False},
+        options={"use_precursors": False, **(options or {})},
     )
     cmfd_options = {
         "problem": problem,
@@ -96,11 +99,21 @@ if __name__ == "__main__":
     near_void.CreateSimpleOneGroup(sigma_t=1.0e-13, c=0.0)
 
     _, separated = initialize_cartesian([fissile, void, near_void], None)
+    volume_over_surface = 0.5
+    _, bounded = initialize_cartesian(
+        [fissile, void, near_void], None, {"dsa_void_sigma_tr": 0.0}
+    )
     maximum_diffusion = 1.0 / (3.0e-12)
     void_error = max(
-        abs_error(separated.GetHomogenizedDiffusionCoefficient(1)[0], maximum_diffusion),
-        abs_error(separated.GetHomogenizedDiffusionCoefficient(2)[0], maximum_diffusion),
-    ) / maximum_diffusion
+        abs_error(separated.GetHomogenizedDiffusionCoefficient(1)[0], volume_over_surface)
+        / volume_over_surface,
+        abs_error(separated.GetHomogenizedDiffusionCoefficient(2)[0], volume_over_surface)
+        / volume_over_surface,
+        abs_error(bounded.GetHomogenizedDiffusionCoefficient(1)[0], maximum_diffusion)
+        / maximum_diffusion,
+        abs_error(bounded.GetHomogenizedDiffusionCoefficient(2)[0], maximum_diffusion)
+        / maximum_diffusion,
+    )
 
     mixed_problem, mixed = initialize_cartesian([fissile, void], [0.0, 2.0])
     phi = mixed_problem.GetPhiNewLocal()
