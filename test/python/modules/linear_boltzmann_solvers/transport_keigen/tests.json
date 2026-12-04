@@ -741,7 +741,7 @@
   },
   {
     "file": "cmfd_homogenization_initialization.py",
-    "comment": "Void and near-void diffusion bounds, mixed void/material transport-rate homogenization, and unequal-cell physical-volume fallback",
+    "comment": "Void and near-void diffusion coefficient V/S, the 1/(3e-12) bound with dsa_void_sigma_tr = 0, mixed void/material transport-rate homogenization, and unequal-cell physical-volume fallback",
     "num_procs": 1,
     "checks": [
       {
