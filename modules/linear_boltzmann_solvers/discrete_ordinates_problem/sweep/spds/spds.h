@@ -129,8 +129,6 @@ public:
   /// Maps location J to a dependent location.
   int MapLocJToDeplocI(int locJ) const;
 
-  void PrintGhostedGraph() const;
-
   virtual ~SPDS() = default;
 
 protected:

@@ -5,7 +5,6 @@
 #include "framework/data_types/vector_ghost_communicator/vector_ghost_communicator.h"
 #include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_continuous.h"
 #include "framework/runtime.h"
-#include "framework/utils/timer.h"
 #include "modules/diffusion/diffusion_mip_solver.h"
 #include "modules/diffusion/diffusion_pwlc_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
@@ -238,7 +237,7 @@ SCDSAAcceleration::PostPowerIteration()
       AppendNumericField(out, "lambda_change", lambda_change, Scientific(6));
       if (status != IterationStatus::NONE)
         out << ", status = " << IterationStatusName(status);
-      log.Log() << no_wrap << program_timer.GetTimeString() << " " << out.str();
+      log.Log() << no_wrap << out.str();
     }
 
     if (converged)

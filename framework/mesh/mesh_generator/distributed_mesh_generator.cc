@@ -5,7 +5,6 @@
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/data_types/byte_array.h"
 #include "framework/logging/log.h"
-#include "framework/utils/timer.h"
 #include "framework/utils/utils.h"
 #include "framework/utils/error.h"
 #include "framework/utils/collective_error.h"
@@ -27,8 +26,7 @@ DistributedMeshGenerator::Execute()
   const auto num_partitions = mpi_comm.size();
   DistributedMeshData mesh_info;
 
-  log.Log() << program_timer.GetTimeString() << " Distributing mesh with " << num_partitions
-            << " parts";
+  log.Log() << "Distributing mesh with " << num_partitions << " parts";
 
   // Only rank 0 builds and partitions the mesh. A failure there is raised on every rank, so that
   // the other ranks do not wait for mesh data that will never be sent.
@@ -68,7 +66,7 @@ DistributedMeshGenerator::Execute()
 
   mpi_comm.barrier();
 
-  log.Log() << program_timer.GetTimeString() << " Mesh successfully distributed";
+  log.Log() << "Mesh successfully distributed";
 
   return grid_ptr;
 }

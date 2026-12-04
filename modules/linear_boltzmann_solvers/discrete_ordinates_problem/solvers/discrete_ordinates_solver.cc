@@ -135,7 +135,7 @@ DiscreteOrdinatesSolver::CheckTransportSolveConverged(const std::string& what) c
   if (summary.status == IterationStatus::NONE)
     log.Log0Warning() << GetName() << ": " << what
                       << " applied no convergence test (a single sweep), so it is not reported "
-                         "as converged.";
+                         "as converged";
   else if (label == "AGS")
     // The change between across-groupset iterates includes the error of the within-group solves,
     // so it stalls above ags_tolerance when they are not tight enough.

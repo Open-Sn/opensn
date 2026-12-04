@@ -1,0 +1,46 @@
+[
+  {
+    "file": "log_messages.py",
+    "comment": "Python Log, LogWarning and LogError: rank and elapsed time prefix, rank-0 and all-ranks output, multi-line messages, warning label, and rejected verbosity",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "PY_LOG_ROOT",
+        "wordnum": 0,
+        "gold": "[0]"
+      },
+      {
+        "type": "StrCompare",
+        "key": "PY_LOG_ALL_RANKS",
+        "wordnum": 0,
+        "gold": "[1]"
+      },
+      {
+        "type": "StrCompare",
+        "key": "PY_LOG_LINE_B",
+        "wordnum": 0,
+        "gold": "[0]"
+      },
+      {
+        "type": "StrCompare",
+        "key": "PY_LOG_WARNING",
+        "wordnum": 3,
+        "gold": "WARNING"
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PY_LOG_ERROR_RETURNED",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PY_LOG_BAD_VERBOSITY_REJECTED",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  }
+]

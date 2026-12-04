@@ -178,7 +178,7 @@ LogCMFDAcceleratorMetric(const std::string& category,
                          const std::string& value)
 {
   std::ostringstream out;
-  out << program_timer.GetTimeString() << " CMFD_ACCEL category=" << category;
+  out << "CMFD_ACCEL category=" << category;
   if (iteration >= 0)
     out << " iteration=" << iteration;
   out << " metric=" << metric << " value=" << value;
@@ -806,11 +806,10 @@ CMFDAcceleration::Initialize()
                                             static_cast<double>(diagnostics.global_coarse_cells)
                                         : 0.0;
 
-  log.Log() << no_wrap << program_timer.GetTimeString() << " Initialized CMFD coarse mesh with "
-            << diagnostics.global_coarse_cells << " global coarse cells from "
-            << diagnostics.global_fine_cells << " fine cells"
+  log.Log() << no_wrap << "Initialized CMFD coarse mesh with " << diagnostics.global_coarse_cells
+            << " global coarse cells from " << diagnostics.global_fine_cells << " fine cells"
             << " (avg fine/coarse=" << aggregation_ratio << ", coarse groups=" << num_coarse_groups_
-            << ", global unknowns=" << GlobalUnknownCount() << ").";
+            << ", global unknowns=" << GlobalUnknownCount() << ")";
   if (verbose_)
   {
     const auto LogMetric = [](const std::string& metric, const auto value)
@@ -865,9 +864,8 @@ CMFDAcceleration::PrePowerIteration()
   if (outer_iteration_ == 0)
   {
     ConfigureTransportSolve(sweeps_per_update_, transport_update_abs_tol);
-    log.Log() << no_wrap << program_timer.GetTimeString() << " CMFD switching " << groupsets_.size()
-              << " groupset WGS solver(s) to " << sweeps_per_update_
-              << " within-group iteration(s) per groupset in each AGS pass.";
+    log.Log() << no_wrap << "CMFD switching " << groupsets_.size() << " groupset WGS solver(s) to "
+              << sweeps_per_update_ << " within-group iteration(s) per groupset in each AGS pass";
   }
 
   const double t0 = NowSeconds();
@@ -941,8 +939,7 @@ CMFDAcceleration::PostPowerIteration()
     std::array<std::size_t, 3> global_counts = {0, 0, 0};
     for (std::size_t i = 0; i < local_counts.size(); ++i)
       mpi_comm.all_reduce(local_counts[i], global_counts[i], mpi::op::sum<std::size_t>());
-    log.Log() << no_wrap << program_timer.GetTimeString()
-              << " CMFD operator signs: nonpositive_diagonals = " << global_counts[0]
+    log.Log() << no_wrap << "CMFD operator signs: nonpositive_diagonals = " << global_counts[0]
               << ", positive_off_diagonals = " << global_counts[1]
               << ", negative_coarse_fluxes = " << global_counts[2]
               << ", rows = " << GlobalUnknownCount();
@@ -983,8 +980,8 @@ CMFDAcceleration::PostPowerIteration()
       by_group << " " << cg << ":" << static_cast<std::size_t>(global_counts_g[cg]) << "("
                << std::setprecision(2) << global_min[cg] / std::max(global_max_g[cg], 1.0e-300)
                << ")";
-    log.Log() << no_wrap << program_timer.GetTimeString()
-              << " CMFD negative coarse fluxes by coarse group (count and most negative relative "
+    log.Log() << no_wrap
+              << "CMFD negative coarse fluxes by coarse group (count and most negative relative "
                  "to the group maximum):"
               << by_group.str();
   }
@@ -1002,12 +999,10 @@ CMFDAcceleration::PostPowerIteration()
     last_transport_current_balance_relative_l2_ = transport_current_balance_residual.relative_l2;
     if (outer_iteration_ < 5 or outer_iteration_ % 25 == 0)
     {
-      log.Log() << no_wrap << program_timer.GetTimeString()
-                << " CMFD operator balance residual: max_abs = "
+      log.Log() << no_wrap << "CMFD operator balance residual: max_abs = "
                 << transport_balance_residual.max_abs
                 << ", relative_l2 = " << transport_balance_residual.relative_l2;
-      log.Log() << no_wrap << program_timer.GetTimeString()
-                << " CMFD transport-current balance residual: max_abs = "
+      log.Log() << no_wrap << "CMFD transport-current balance residual: max_abs = "
                 << transport_current_balance_residual.max_abs
                 << ", relative_l2 = " << transport_current_balance_residual.relative_l2;
     }
@@ -1176,7 +1171,7 @@ CMFDAcceleration::PostPowerIteration()
     if (verbose_ or outer_iteration_ < 5 or outer_iteration_ % 25 == 0)
       log.Log0Warning() << no_wrap
                         << "CMFD correction skipped because a coarse linear solve did not "
-                           "converge.";
+                           "converge";
   }
   else if (coarse_eigensolve_failed)
   {
@@ -1186,7 +1181,7 @@ CMFDAcceleration::PostPowerIteration()
     if (verbose_ or outer_iteration_ < 5 or outer_iteration_ % 25 == 0)
       log.Log0Warning() << no_wrap
                         << "CMFD correction skipped because the coarse eigensolve did not "
-                           "converge to a positive finite production and k.";
+                           "converge to a positive finite production and k";
   }
   else
     k_eff = ApplyFluxCorrection(phi_new_local_,
@@ -1231,7 +1226,7 @@ CMFDAcceleration::PostPowerIteration()
   if (do_problem_.GetOptions().verbose_outer_iterations)
   {
     std::ostringstream iter_info;
-    iter_info << program_timer.GetTimeString() << " CMFD iteration = " << outer_iteration_;
+    iter_info << "CMFD iteration = " << outer_iteration_;
     AppendNumericField(iter_info, "k_eff", k_eff, Fixed(7));
     iter_info << ", status = " << (skipped_correction ? "skipped" : "applied");
     log.Log() << no_wrap << iter_info.str();
@@ -1801,8 +1796,7 @@ CMFDAcceleration::ConfigureCoarseLinearSolver()
     solver_name = "FGMRES with additive Schwarz and ILU(0)";
   }
   using_direct_coarse_solver_ = direct;
-  log.Log() << no_wrap << program_timer.GetTimeString()
-            << " CMFD coarse linear solver: " << solver_name << " (estimated LU memory "
+  log.Log() << no_wrap << "CMFD coarse linear solver: " << solver_name << " (estimated LU memory "
             << lu_bytes / (1024.0 * 1024.0 * 1024.0) << " GiB, budget "
             << coarse_direct_bytes_per_rank / (1024.0 * 1024.0 * 1024.0) << " GiB per rank, "
             << budget / (1024.0 * 1024.0 * 1024.0) << " GiB in total)"
@@ -2810,9 +2804,8 @@ CMFDAcceleration::CheckOpticalThickness()
   const int axis = static_cast<int>(std::max_element(global_max, global_max + 3) - global_max);
   const double tau = global_max[axis];
   if (verbose_)
-    log.Log() << no_wrap << program_timer.GetTimeString()
-              << " CMFD coarse-cell optical thickness: max x = " << global_max[0]
-              << ", y = " << global_max[1] << ", z = " << global_max[2] << " mean free paths.";
+    log.Log() << no_wrap << "CMFD coarse-cell optical thickness: max x = " << global_max[0]
+              << ", y = " << global_max[1] << ", z = " << global_max[2] << " mean free paths";
   if (global_thick == 0)
     return;
   // Convergence rate per update of CMFD with one sweep per update on a 1D slab of coarse cells of

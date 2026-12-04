@@ -67,7 +67,7 @@ PointSource::PointSource(const InputParameters& params)
   if (not strength_.empty() &&
       std::all_of(strength_.begin(), strength_.end(), [](double x) { return x == 0.0; }))
     log.Log0Warning() << "Point source at " << location_.PrintStr() << " "
-                      << "does not have a non-zero source strength.";
+                      << "does not have a non-zero source strength";
 }
 
 void
@@ -179,7 +179,7 @@ PointSource::Initialize(const LBSProblem& lbs_problem)
 
   log.LogAll() << "Point source has " << num_local_subs << " subscribing cells on processor "
                << mpi_comm.rank();
-  log.Log() << "Point source has " << num_global_subscribers_ << " global subscribing cells.";
+  log.Log() << "Point source has " << num_global_subscribers_ << " global subscribing cells";
 }
 
 bool

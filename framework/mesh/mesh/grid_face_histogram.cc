@@ -40,7 +40,7 @@ GridFaceHistogram::GetFaceHistogramBinDOFSize(size_t bin_number) const
   catch (std::out_of_range& o)
   {
     log.LogAllWarning() << "Fault detected in Mesh::"
-                        << "GetFaceHistogramBinDOFSize.";
+                        << "GetFaceHistogramBinDOFSize";
     return 0;
   }
 

@@ -5,7 +5,6 @@
 #include "framework/mesh/mesh/cell.h"
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
-#include "framework/utils/timer.h"
 #include "framework/utils/error.h"
 #include <algorithm>
 #include <array>
@@ -534,7 +533,7 @@ UnpartitionedMesh::ComputeBoundingBox()
 void
 UnpartitionedMesh::ComputeCentroids()
 {
-  log.Log0Verbose1() << "Computing cell-centroids.";
+  log.Log0Verbose1() << "Computing cell-centroids";
   for (auto& cell : raw_cells_)
   {
     cell->centroid = Vector3(0.0, 0.0, 0.0);
@@ -543,7 +542,7 @@ UnpartitionedMesh::ComputeCentroids()
 
     cell->centroid = cell->centroid / static_cast<double>(cell->vertex_ids.size());
   }
-  log.Log0Verbose1() << "Done computing cell-centroids.";
+  log.Log0Verbose1() << "Done computing cell-centroids";
 }
 
 void
@@ -743,10 +742,9 @@ UnpartitionedMesh::BuildMeshConnectivity()
       if (not face.has_neighbor)
         ++num_bndry_faces;
 
-  log.Log0Verbose1() << program_timer.GetTimeString()
-                     << " Number of unconnected faces before connectivity: " << num_bndry_faces;
+  log.Log0Verbose1() << "Number of unconnected faces before connectivity: " << num_bndry_faces;
 
-  log.Log() << program_timer.GetTimeString() << " Establishing cell connectivity.";
+  log.Log() << "Establishing cell connectivity";
 
   // Establish internal connectivity
   // Populate vertex subscriptions to internal cells
@@ -761,7 +759,7 @@ UnpartitionedMesh::BuildMeshConnectivity()
     }
   }
 
-  log.Log() << program_timer.GetTimeString() << " Vertex cell subscriptions complete.";
+  log.Log() << "Vertex cell subscriptions complete";
 
   // Process raw cells. The two cells of an interior face must lie on opposite sides of it, so their
   // copies of the face have opposite area vectors. When they have the same direction, the cells lie
@@ -857,8 +855,8 @@ UnpartitionedMesh::BuildMeshConnectivity()
         static_cast<double>(cur_cell_id) / static_cast<double>(num_raw_cells);
       if (fraction_complete >= static_cast<double>(aux_counter + 1) * 0.1)
       {
-        log.Log() << program_timer.GetTimeString() << " Surpassing cell " << cur_cell_id << " of "
-                  << num_raw_cells << " (" << (aux_counter + 1) * 10 << "%)";
+        log.Log() << "Surpassing cell " << cur_cell_id << " of " << num_raw_cells << " ("
+                  << (aux_counter + 1) * 10 << "%)";
         ++aux_counter;
       }
     } // for cell
@@ -898,7 +896,7 @@ UnpartitionedMesh::BuildMeshConnectivity()
       "boundaries inside the domain. The first is a face of cell " +
       std::to_string(hanging.first_cell) + " at " + hanging.first_center.PrintStr() + ".");
 
-  log.Log() << program_timer.GetTimeString() << " Establishing cell boundary connectivity.";
+  log.Log() << "Establishing cell boundary connectivity";
 
   // Establish boundary connectivity
   // Make list of internal cells on the boundary
@@ -962,12 +960,11 @@ UnpartitionedMesh::BuildMeshConnectivity()
       if (not face.has_neighbor)
         ++num_bndry_faces;
 
-  log.Log0Verbose1() << program_timer.GetTimeString()
-                     << " Number of boundary faces "
+  log.Log0Verbose1() << "Number of boundary faces "
                         "after connectivity: "
                      << num_bndry_faces;
 
-  log.Log() << program_timer.GetTimeString() << " Done establishing cell connectivity.";
+  log.Log() << "Done establishing cell connectivity";
 }
 
 } // namespace opensn

@@ -7,7 +7,6 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "framework/logging/log.h"
-#include "framework/utils/timer.h"
 #include "framework/runtime.h"
 
 namespace opensn
@@ -56,8 +55,8 @@ GSConvergenceTest(
 
   // Print iteration information
   std::stringstream iter_info;
-  iter_info << program_timer.GetTimeString() << " WGS groups [" << context->groupset.first_group
-            << "-" << context->groupset.last_group << "]"
+  iter_info << "WGS groups [" << context->groupset.first_group << "-"
+            << context->groupset.last_group << "]"
             << " iteration = " << n;
   AppendNumericField(iter_info, "residual", scaled_residual, Scientific(6));
 

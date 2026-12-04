@@ -7,7 +7,6 @@
 #include "framework/math/petsc_utils/petsc_utils.h"
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
-#include "framework/utils/timer.h"
 #include <petscsnes.h>
 #include <cmath>
 
@@ -40,7 +39,7 @@ KEigenSNESMonitor(SNES snes, PetscInt iter, PetscReal rnorm, void* ctx)
     if (log.GetVerbosity() >= 2)
       out << ", detail = " << GetPETScConvergedReasonstring(linear_reason);
   }
-  log.Log() << no_wrap << program_timer.GetTimeString() << " " << out.str();
+  log.Log() << no_wrap << out.str();
 
   return 0;
 }
@@ -51,7 +50,7 @@ KEigenKSPMonitor(KSP /*ksp*/, PetscInt iter, PetscReal rnorm, void* ctx)
   auto& residual_context = *static_cast<KResidualFunctionContext*>(ctx);
 
   std::stringstream iter_info;
-  iter_info << program_timer.GetTimeString() << " NLKE inner"
+  iter_info << "NLKE inner"
             << " iteration = " << iter;
   AppendNumericField(iter_info, "residual", rnorm, Scientific(6));
   log.Log() << no_wrap << iter_info.str();

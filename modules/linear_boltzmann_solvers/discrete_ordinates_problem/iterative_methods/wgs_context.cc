@@ -28,7 +28,7 @@ ScopedRestore::~ScopedRestore()
   }
   catch (...)
   {
-    log.LogAllError() << "Failed to restore solver settings (unknown error).";
+    log.LogAllError() << "Failed to restore solver settings (unknown error)";
   }
 }
 

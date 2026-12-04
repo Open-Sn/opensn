@@ -7,7 +7,6 @@
 #include "framework/parameters/input_parameters.h"
 #include "framework/runtime.h"
 #include "framework/utils/error.h"
-#include "framework/utils/timer.h"
 #include "framework/utils/caliper_scopes.h"
 #include "caliper/cali.h"
 
@@ -61,7 +60,7 @@ UncollidedSolver::InitializeSolver()
   CaliperPhaseScope cali_solve_phase("Solve", CaliperSolvePhaseDepth());
   CaliperRegionScope cali_uncollided("Uncollided", CaliperUncollidedScopeDepth());
   CALI_CXX_MARK_SCOPE("Initialize");
-  log.Log() << program_timer.GetTimeString() << " Initializing solver " << GetName() << ".";
+  log.Log() << "Initializing solver " << GetName();
 }
 
 void
@@ -71,13 +70,13 @@ UncollidedSolver::ExecuteSolver()
   CaliperRegionScope cali_uncollided("Uncollided", CaliperUncollidedScopeDepth());
   CALI_CXX_MARK_SCOPE("Execute");
 
-  log.Log() << program_timer.GetTimeString() << " Starting solver execution " << GetName() << ".";
+  log.Log() << "Starting solver execution " << GetName();
   // Build the source points from the sources just validated, so a source changed after
   // Initialize() is used rather than a stale copy.
   problem_->BuildSourcePoints();
   problem_->AddReflectedSourcePoints();
   problem_->Execute(file_name_, progress_interval_);
-  log.Log() << program_timer.GetTimeString() << " Finished solver execution " << GetName() << ".";
+  log.Log() << "Finished solver execution " << GetName();
 }
 
 } // namespace opensn

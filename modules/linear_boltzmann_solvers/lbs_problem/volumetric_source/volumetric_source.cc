@@ -146,9 +146,9 @@ VolumetricSource::Initialize(const LBSProblem& lbs_problem)
   mpi_comm.all_reduce(num_local_subsribers_, num_global_subscribers_, mpi::op::sum<size_t>());
 
   log.LogAllVerbose1() << "Volumetric source #" << id_ << " has " << num_local_subsribers_
-                       << " subscribing cells on processor " << opensn::mpi_comm.rank() << ".";
+                       << " subscribing cells on processor " << opensn::mpi_comm.rank();
   log.Log() << "Volumetric source #" << id_ << " has " << num_global_subscribers_
-            << " total subscribing cells.";
+            << " total subscribing cells";
 }
 
 std::vector<double>

@@ -1212,12 +1212,6 @@
       {
         "type": "IntCompareCheck",
         "key": "Local cell count",
-        "wordnum": 7,
-        "gold": 2048
-      },
-      {
-        "type": "IntCompareCheck",
-        "key": "Local cell count",
         "wordnum": 8,
         "gold": 2048
       },
@@ -1225,6 +1219,12 @@
         "type": "IntCompareCheck",
         "key": "Local cell count",
         "wordnum": 9,
+        "gold": 2048
+      },
+      {
+        "type": "IntCompareCheck",
+        "key": "Local cell count",
+        "wordnum": 10,
         "gold": 2048
       }
     ]
@@ -1250,12 +1250,6 @@
       {
         "type": "IntCompareCheck",
         "key": "Local cell count",
-        "wordnum": 7,
-        "gold": 2048
-      },
-      {
-        "type": "IntCompareCheck",
-        "key": "Local cell count",
         "wordnum": 8,
         "gold": 2048
       },
@@ -1263,6 +1257,12 @@
         "type": "IntCompareCheck",
         "key": "Local cell count",
         "wordnum": 9,
+        "gold": 2048
+      },
+      {
+        "type": "IntCompareCheck",
+        "key": "Local cell count",
+        "wordnum": 10,
         "gold": 2048
       }
     ]
@@ -1288,12 +1288,6 @@
       {
         "type": "IntCompareCheck",
         "key": "Local cell count",
-        "wordnum": 7,
-        "gold": 2048
-      },
-      {
-        "type": "IntCompareCheck",
-        "key": "Local cell count",
         "wordnum": 8,
         "gold": 2048
       },
@@ -1301,6 +1295,12 @@
         "type": "IntCompareCheck",
         "key": "Local cell count",
         "wordnum": 9,
+        "gold": 2048
+      },
+      {
+        "type": "IntCompareCheck",
+        "key": "Local cell count",
+        "wordnum": 10,
         "gold": 2048
       }
     ]
@@ -1326,12 +1326,6 @@
       {
         "type": "IntCompareCheck",
         "key": "Local cell count",
-        "wordnum": 7,
-        "gold": 2048
-      },
-      {
-        "type": "IntCompareCheck",
-        "key": "Local cell count",
         "wordnum": 8,
         "gold": 2048
       },
@@ -1339,6 +1333,12 @@
         "type": "IntCompareCheck",
         "key": "Local cell count",
         "wordnum": 9,
+        "gold": 2048
+      },
+      {
+        "type": "IntCompareCheck",
+        "key": "Local cell count",
+        "wordnum": 10,
         "gold": 2048
       }
     ]

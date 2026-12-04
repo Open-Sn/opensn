@@ -137,7 +137,7 @@ AAH_FLUDSCommonData::InitializeAlphaElements(const SPDS& spds,
   outb_face_offsets_.push_back(ToFaceIndex(outb_face_slots_.size(), "face offset"));
   inco_face_offsets_.push_back(ToFaceIndex(inco_face_categories_.size(), "face offset"));
 
-  log.Log(Logger::LOG_LVL::LOG_0VERBOSE_2) << "Done with Slot Dynamics.";
+  log.Log(Logger::LOG_LVL::LOG_0VERBOSE_2) << "Done with Slot Dynamics";
 
   // PERFORM INCIDENT MAPPING
   // Loop over cells in sweep order
@@ -164,7 +164,7 @@ AAH_FLUDSCommonData::InitializeAlphaElements(const SPDS& spds,
   delayed_local_psi_Gn_block_stride_ = largest_face_ * delayed_lock_box.slots.size();
   delayed_local_psi_Gn_block_strideG_ = delayed_local_psi_Gn_block_stride_ * /*G=*/1;
 
-  log.Log(Logger::LOG_LVL::LOG_0VERBOSE_2) << "Done with Local Incidence mapping.";
+  log.Log(Logger::LOG_LVL::LOG_0VERBOSE_2) << "Done with Local Incidence mapping";
 
   // The incident mapping visits the same incoming faces as the slot dynamics.
   if (inco_face_slots_.size() != inco_face_categories_.size())

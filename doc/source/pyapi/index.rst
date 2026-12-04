@@ -524,6 +524,23 @@ Multiphysics coupling
    coupling.PreciceAdapter
 
 
+Logging
+-------
+
+These functions write to the OpenSn log, which starts every line with the rank
+and the elapsed program time. In the module mode they are in
+``pyopensn.context``. In the console mode they are available without an import.
+
+.. autosummary::
+   :toctree: generated
+   :nosignatures:
+   :template: noinit.rst
+
+   context.Log
+   context.LogWarning
+   context.LogError
+
+
 Settings
 --------
 

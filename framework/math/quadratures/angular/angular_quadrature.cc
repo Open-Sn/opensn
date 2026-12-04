@@ -228,7 +228,7 @@ AngularQuadrature::BuildDiscreteToMomentOperator()
         if (num_pruned > 0)
         {
           log.Log() << "GALERKIN_THREE D2M: Removing " << num_pruned
-                    << " zero vector(s) from orthogonalized harmonic set.";
+                    << " zero vector(s) from orthogonalized harmonic set";
 
           std::vector<HarmonicIndices> new_map;
           NDArray<double, 2> new_harmonics({num_angles, valid_cols.size()}, 0.0);
@@ -382,7 +382,7 @@ AngularQuadrature::BuildMomentToDiscreteOperator()
         if (num_pruned > 0)
         {
           log.Log() << "GALERKIN_THREE M2D: Removing " << num_pruned
-                    << " zero vector(s) from orthogonalized harmonic set.";
+                    << " zero vector(s) from orthogonalized harmonic set";
 
           std::vector<HarmonicIndices> new_map;
           NDArray<double, 2> new_harmonics({num_angles, valid_cols.size()}, 0.0);

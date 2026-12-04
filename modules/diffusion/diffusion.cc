@@ -8,7 +8,6 @@
 #include "framework/math/petsc_utils/petsc_utils.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
-#include "framework/utils/timer.h"
 #include "framework/utils/error.h"
 #include <sstream>
 #include <string>
@@ -28,7 +27,7 @@ LogDiffusionSolveStart(const std::string& name, Vec rhs)
   std::ostringstream out;
   out << name << " solve";
   AppendNumericField(out, "rhs_norm", rhs_norm, Scientific(6));
-  log.Log() << no_wrap << program_timer.GetTimeString() << " " << out.str();
+  log.Log() << no_wrap << out.str();
 }
 
 void
@@ -50,7 +49,7 @@ LogDiffusionSolveFinal(const std::string& name, KSP ksp, Vec x)
   AppendNumericField(out, "solution_norm", solution_norm, Scientific(6));
   if (log.GetVerbosity() >= 2)
     out << ", detail = " << GetPETScConvergedReasonstring(reason);
-  log.Log() << no_wrap << program_timer.GetTimeString() << " " << out.str();
+  log.Log() << no_wrap << out.str();
 }
 
 } // namespace

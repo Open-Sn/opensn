@@ -194,7 +194,7 @@ UncollidedProblem::InitializeSpatialDiscretization()
 {
   CALI_CXX_MARK_SCOPE("InitializeSpatialDiscretization");
 
-  log.Log() << "Initializing spatial discretization.\n";
+  log.Log() << "Initializing spatial discretization\n";
   discretization_ = PieceWiseLinearDiscontinuous::New(grid_, QuadratureOrder::FOURTH);
 
   ComputeUnitIntegrals();
@@ -228,7 +228,7 @@ UncollidedProblem::InitializeSpatialDiscretization()
   all_cells_convex_ = std::all_of(
     local_cells.begin(), local_cells.end(), [this](const auto& cell) { return IsConvex(*cell); });
   if (not all_cells_convex_)
-    log.Log() << "Non-convex cells detected; concavity checks enabled globally.";
+    log.Log() << "Non-convex cells detected; concavity checks enabled globally";
 
   mesh_segment_tracer_ = std::make_unique<MeshSegmentTracer>(*grid_);
 }
@@ -384,7 +384,7 @@ UncollidedProblem::AddReflectedSourcePoints()
 
   log.Log() << "Added " << reflected_source_points_.size() << " reflected image sources for "
             << physical_source_count << " physical sources "
-            << "and " << reflection_planes_.size() << " symmetry planes.";
+            << "and " << reflection_planes_.size() << " symmetry planes";
 }
 
 UncollidedProblem::~UncollidedProblem() = default;
@@ -670,7 +670,7 @@ UncollidedProblem::Execute(const std::string& file_name, const unsigned int prog
   {
     const auto& source_point = source_points_[source_index];
     if (progress_interval > 0 and source_index == 0 and num_source_points > 1)
-      log.Log() << "Uncollided progress: processing source point 1 / " << num_source_points << ".";
+      log.Log() << "Uncollided progress: processing source point 1 / " << num_source_points;
 
     const auto& pt_loc = source_point.location;
 
@@ -716,7 +716,7 @@ UncollidedProblem::Execute(const std::string& file_name, const unsigned int prog
         log.Log() << std::fixed << std::setprecision(1) << "Uncollided progress: " << completed
                   << " / " << num_source_points << " source points (" << completed_percent
                   << "%), elapsed " << FormatDuration(elapsed_seconds) << ", ETA "
-                  << FormatDuration(remaining_seconds) << ".";
+                  << FormatDuration(remaining_seconds);
 
         while (next_progress_percent <= completed_percent and next_progress_percent < 100)
           next_progress_percent = std::min(100U, next_progress_percent + progress_interval);
@@ -856,7 +856,7 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
 
   log.Log() << "Directly projecting " << reflected_source_points_.size()
             << " reflected image sources over " << num_cells << " cells with " << num_threads
-            << " threads.";
+            << " threads";
 
   auto ProjectCells = [&](const size_t thread_id)
   {
@@ -1011,7 +1011,7 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
                         << "Reflected projection progress: " << completed << " / " << num_cells
                         << " cells (" << completed_percent << "%), elapsed "
                         << FormatDuration(elapsed_seconds) << ", ETA "
-                        << FormatDuration(remaining_seconds) << ".";
+                        << FormatDuration(remaining_seconds);
               break;
             }
         }
@@ -1043,7 +1043,7 @@ void
 UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
 {
   CALI_CXX_MARK_SCOPE("RaytraceNearSourceRegion");
-  log.Log() << "\nRay-tracing near-source region.\n";
+  log.Log() << "\nRay-tracing near-source region\n";
 
   const auto& sdm = *discretization_;
 
@@ -1548,7 +1548,7 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
       << "Exact near-source leakage: " << exact_neighbor_count
       << " neighbor cells integrated over direction, " << exact_neighbor_fallback_count
       << " cells projected from quadrature points because they are non-convex or an outgoing face "
-         "is not directly visible from the source.";
+         "is not directly visible from the source";
 
   const size_t near_source_pair_count = near_spls_.size() * num_groups_;
   const double mismatched_cell_fraction =
@@ -1560,7 +1560,7 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
   log.Log() << std::setprecision(6) << std::scientific
             << "Near-source consistency: " << mismatched_cell_count << " / " << near_spls_.size()
             << " cells required a conservation correction greater than 1%"
-            << " (aggregate correction " << aggregate_relative_change << ").";
+            << " (aggregate correction " << aggregate_relative_change << ")";
   log.Log0Verbose1() << " Near-source conservation correction:\n"
                      << "  Corrected cells             = " << mismatched_cell_count << " / "
                      << near_spls_.size() << "\n"
@@ -1941,7 +1941,7 @@ void
 UncollidedProblem::SweepBulkRegion(const SourcePoint& source_point)
 {
   CALI_CXX_MARK_SCOPE("SweepBulkRegion");
-  log.Log() << "Sweeping bulk region.\n";
+  log.Log() << "Sweeping bulk region\n";
 
   const auto& sdm = *discretization_;
   const auto& pt_loc = source_point.location;
@@ -1949,7 +1949,7 @@ UncollidedProblem::SweepBulkRegion(const SourcePoint& source_point)
 
   if (num_group_threads > 1)
     log.Log() << "Bulk sweep will process " << num_groups_ << " groups over " << num_group_threads
-              << " threads.";
+              << " threads";
 
   auto SweepGroups = [&](const size_t thread_id)
   {
@@ -2341,7 +2341,7 @@ UncollidedProblem::FinalizeBalance(hid_t file)
   constexpr double balance_warning_tolerance = 1.0e-3;
   if (std::abs(balance) > balance_warning_tolerance * correction_scale)
     log.Log0Warning() << GetName() << ": uncollided balance residual is " << std::setprecision(6)
-                      << std::scientific << balance << ".";
+                      << std::scientific << balance;
 
   // The PWLD flux can be negative on the outgoing faces of optically thick boundary cells, so the
   // net outflow can be slightly negative and the removal can exceed the production while the

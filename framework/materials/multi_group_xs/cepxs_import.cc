@@ -297,7 +297,7 @@ ExtractEnergyGroupStructure(const std::vector<char>& group_structure_record,
     synthetic[i] = static_cast<double>(n_groups - static_cast<int>(i));
   log.Log()
     << "Warning: CEPXS energy group structure was not found in the group-structure record; using "
-       "synthetic bounds.\n";
+       "synthetic bounds\n";
   return synthetic;
 }
 

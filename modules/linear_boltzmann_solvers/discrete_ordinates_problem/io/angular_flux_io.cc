@@ -301,7 +301,7 @@ DiscreteOrdinatesProblemIO::ReadAngularFluxes(
         }
         else
           log.Log0Warning() << file_name << " was written without the quadrature of groupset " << gs
-                            << "; it cannot be checked against the problem's quadrature.";
+                            << "; it cannot be checked against the problem's quadrature";
 
         std::vector<double> values;
         OpenSnLogicalErrorIf(not H5ReadDataset1D<double>(file.Id(), group_name + "/values", values),

@@ -9,7 +9,6 @@
 #include "framework/math/petsc_utils/petsc_utils.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/logging/log.h"
-#include "framework/utils/timer.h"
 #include "framework/runtime.h"
 
 namespace opensn
@@ -53,7 +52,7 @@ DiffusionPWLCSolver::AssembleAand_b(const std::vector<double>& q_vector)
                                    "Check that Initialize has been called.");
   const PETScOptionsDatabase::Scope petsc_options_scope(*petsc_options_);
   if (options.verbose)
-    log.Log() << program_timer.GetTimeString() << " Starting assembly";
+    log.Log() << "Starting assembly";
 
   const unsigned int num_groups = uk_man_.unknowns.front().num_components;
 
@@ -235,7 +234,7 @@ DiffusionPWLCSolver::AssembleAand_b(const std::vector<double>& q_vector)
   OpenSnPETScCall(KSPSetOperators(ksp_, A_, A_));
 
   if (options.verbose)
-    log.Log() << program_timer.GetTimeString() << " Assembly completed";
+    log.Log() << "Assembly completed";
 
   PC pc = nullptr;
   OpenSnPETScCall(KSPGetPC(ksp_, &pc));
@@ -258,7 +257,7 @@ DiffusionPWLCSolver::Assemble_b(const std::vector<double>& q_vector)
     throw std::logic_error(fname + ": Some or all PETSc elements are null. "
                                    "Check that Initialize has been called.");
   if (options.verbose)
-    log.Log() << program_timer.GetTimeString() << " Starting assembly";
+    log.Log() << "Starting assembly";
 
   const unsigned int num_groups = uk_man_.unknowns.front().num_components;
 
@@ -396,7 +395,7 @@ DiffusionPWLCSolver::Assemble_b(const std::vector<double>& q_vector)
   OpenSnPETScCall(VecAssemblyEnd(rhs_));
 
   if (options.verbose)
-    log.Log() << program_timer.GetTimeString() << " Assembly completed";
+    log.Log() << "Assembly completed";
 }
 
 void
@@ -408,7 +407,7 @@ DiffusionPWLCSolver::Assemble_b(Vec petsc_q_vector)
     throw std::logic_error(fname + ": Some or all PETSc elements are null. "
                                    "Check that Initialize has been called.");
   if (options.verbose)
-    log.Log() << program_timer.GetTimeString() << " Starting assembly";
+    log.Log() << "Starting assembly";
 
   const unsigned int num_groups = uk_man_.unknowns.front().num_components;
 
@@ -533,7 +532,7 @@ DiffusionPWLCSolver::Assemble_b(Vec petsc_q_vector)
   OpenSnPETScCall(VecAssemblyEnd(rhs_));
 
   if (options.verbose)
-    log.Log() << program_timer.GetTimeString() << " Assembly completed";
+    log.Log() << "Assembly completed";
 }
 
 } // namespace opensn

@@ -878,7 +878,7 @@ MeshIO::FromOpenFOAM(const UnpartitionedMesh::Options& options)
       mesh, patches, owner_face_location, ninternal_faces, n_faces, fname);
   }
 
-  log.Log() << "OpenFOAM polyMesh processed.\n"
+  log.Log() << "OpenFOAM polyMesh processed\n"
             << "Number of nodes read: " << mesh->GetVertices().size() << "\n"
             << "Number of cells read: " << mesh->GetRawCells().size() << "\n"
             << "Number of boundary patches read: " << patches.size() << "\n";

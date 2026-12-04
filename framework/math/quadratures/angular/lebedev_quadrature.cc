@@ -111,7 +111,7 @@ LebedevQuadrature3DXYZ::LoadFromOrder(unsigned int quadrature_order, bool verbos
   {
     if (verbose)
     {
-      log.Log() << "Warning: Sum of weights differs from expected value 1.";
+      log.Log() << "Warning: Sum of weights differs from expected value 1";
       log.Log() << "Expected: " << expected_sum << ", Actual: " << weight_sum;
     }
 
@@ -121,7 +121,7 @@ LebedevQuadrature3DXYZ::LoadFromOrder(unsigned int quadrature_order, bool verbos
       w *= scale_factor;
 
     if (verbose)
-      log.Log() << "Weights have been normalized to sum to 1.";
+      log.Log() << "Weights have been normalized to sum to 1";
   }
 }
 
@@ -221,7 +221,7 @@ LebedevQuadrature2DXY::LoadFromOrder(unsigned int quadrature_order, bool verbose
   {
     if (verbose)
     {
-      log.Log() << "Warning: Sum of weights differs from expected value 1.0.";
+      log.Log() << "Warning: Sum of weights differs from expected value 1.0";
       log.Log() << "Expected: " << expected_sum << ", Actual: " << weight_sum;
     }
   }

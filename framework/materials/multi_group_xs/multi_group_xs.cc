@@ -554,7 +554,7 @@ MultiGroupXS::ComputeAbsorption()
   // Estimate from a transfer matrix
   else
   {
-    log.Log0Warning() << "Estimating absorption from the transfer matrices.";
+    log.Log0Warning() << "Estimating absorption from the transfer matrices";
 
     const auto& S0 = transfer_matrices_.front();
     for (unsigned int g = 0; g < num_groups_; ++g)

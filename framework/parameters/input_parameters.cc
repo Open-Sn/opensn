@@ -243,7 +243,7 @@ InputParameters::AssignParameters(const ParameterBlock& params)
 
       if (this->Has(param_name) and (dep_warns.count(param_name) > 0))
         log.Log0Warning() << "Parameter \"" << param_name << "\" has been deprecated "
-                          << "and will be removed soon.\n"
+                          << "and will be removed soon\n"
                           << dep_warns.at(param_name);
     }
   }

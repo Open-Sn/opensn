@@ -29,7 +29,7 @@ FieldFunctionInterpolationLine::Create()
 void
 FieldFunctionInterpolationLine::RebuildLineLocationData()
 {
-  log.Log0Verbose1() << "Initializing line interpolator.";
+  log.Log0Verbose1() << "Initializing line interpolator";
 
   if (not field_function_)
     throw std::logic_error("Unassigned field function in line field function interpolator.");
@@ -147,7 +147,7 @@ FieldFunctionInterpolationLine::RebuildLineLocationData()
     }
   }
 
-  log.Log0Verbose1() << "Finished initializing interpolator.";
+  log.Log0Verbose1() << "Finished initializing interpolator";
 }
 
 void
@@ -155,7 +155,7 @@ FieldFunctionInterpolationLine::Execute()
 {
   RebuildLineLocationData();
 
-  log.Log0Verbose1() << "Executing line interpolator.";
+  log.Log0Verbose1() << "Executing line interpolator";
 
   const auto& sdm = ref_ff_->GetSpatialDiscretization();
   const auto& grid = sdm.GetGrid();

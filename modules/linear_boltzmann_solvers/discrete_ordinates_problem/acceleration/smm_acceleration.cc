@@ -3,7 +3,6 @@
 #include "framework/parameters/input_parameters.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
-#include "framework/utils/timer.h"
 #include "framework/data_types/parallel_vector/ghosted_parallel_stl_vector.h"
 #include "framework/data_types/parallel_vector/parallel_stl_vector.h"
 #include "framework/math/spatial_discretization/finite_element/finite_element_data.h"
@@ -136,16 +135,16 @@ SMMAcceleration::Initialize()
   diffusion_solver_->options.max_iters = max_iters_;
   diffusion_solver_->options.verbose = verbose_;
   diffusion_solver_->options.additional_options_string = petsc_options_;
-  log.Log() << "Done creating diffusion solver.";
+  log.Log() << "Done creating diffusion solver";
 
   // Initialize the solver
-  log.Log() << "Initializing diffusion solver.";
+  log.Log() << "Initializing diffusion solver";
   diffusion_solver_->Initialize();
   mpi_comm.barrier();
-  log.Log() << "Done initializing diffusion solver.";
+  log.Log() << "Done initializing diffusion solver";
 
   // Assemble the system
-  log.Log() << "Assembling diffusion system.";
+  log.Log() << "Assembling diffusion system";
   std::vector<double> tmp;
   if (sdm_ == "pwld")
     tmp.assign(sdm.GetNumLocalDOFs(diff_uk_man), 0.0);
@@ -153,7 +152,7 @@ SMMAcceleration::Initialize()
     tmp.assign(pwlc_ptr_->GetNumLocalAndGhostDOFs(diff_uk_man), 0.0);
   AssembleDiffusionBCs();
   diffusion_solver_->AssembleAand_b(tmp);
-  log.Log() << "Done assembling diffusion system.";
+  log.Log() << "Done assembling diffusion system";
 }
 
 void
@@ -230,7 +229,7 @@ SMMAcceleration::PostPowerIteration()
       AppendNumericField(out, "lambda_change", lambda_change, Scientific(6));
       if (status != IterationStatus::NONE)
         out << ", status = " << IterationStatusName(status);
-      log.Log() << no_wrap << program_timer.GetTimeString() << " " << out.str();
+      log.Log() << no_wrap << out.str();
     }
 
     if (converged_this_iteration)
@@ -312,7 +311,7 @@ SMMAcceleration::ComputeAuxiliaryUnitCellMatrices()
 
   opensn::mpi_comm.barrier();
   if (verbose_)
-    log.Log() << "Second moment method cell matrices computed.";
+    log.Log() << "Second moment method cell matrices computed";
 }
 
 void

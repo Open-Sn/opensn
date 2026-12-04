@@ -499,9 +499,9 @@ SetBoundaryIDsFromBlocks(std::shared_ptr<UnpartitionedMesh> mesh,
       if (not map_found)
       {
         log.Log0Warning() << "UnpartitionedMesh::"
-                             "SetBoundaryIDsFromBlocks: Failed to map a vertex. " +
+                             "SetBoundaryIDsFromBlocks: Failed to map vertex " +
                                point.PrintStr() + " for boundary " + ugrid_name.second +
-                               " therefore the boundary assignment was skipped.";
+                               ", so the boundary assignment was skipped";
         mapping_failed = true;
         break;
       }
@@ -562,7 +562,7 @@ SetBoundaryIDsFromBlocks(std::shared_ptr<UnpartitionedMesh> mesh,
 std::shared_ptr<UnpartitionedMesh>
 MeshIO::FromExodusII(const UnpartitionedMesh::Options& options)
 {
-  log.Log() << "Reading ExodusII file: " << options.file_name << ".";
+  log.Log() << "Reading ExodusII file: " << options.file_name;
 
   std::shared_ptr<UnpartitionedMesh> mesh = std::make_shared<UnpartitionedMesh>();
 
@@ -654,7 +654,7 @@ MeshIO::FromExodusII(const UnpartitionedMesh::Options& options)
   // Set boundary ids
   SetBoundaryIDsFromBlocks(mesh, bndry_grid_blocks);
 
-  log.Log() << "Done reading ExodusII file: " << options.file_name << ".";
+  log.Log() << "Done reading ExodusII file: " << options.file_name;
 
   return mesh;
 }
@@ -662,7 +662,7 @@ MeshIO::FromExodusII(const UnpartitionedMesh::Options& options)
 std::shared_ptr<UnpartitionedMesh>
 MeshIO::FromVTU(const UnpartitionedMesh::Options& options)
 {
-  log.Log() << "Reading VTU file: " << options.file_name << ".";
+  log.Log() << "Reading VTU file: " << options.file_name;
 
   std::shared_ptr<UnpartitionedMesh> mesh = std::make_shared<UnpartitionedMesh>();
 
@@ -708,7 +708,7 @@ MeshIO::FromVTU(const UnpartitionedMesh::Options& options)
   mesh->CheckQuality();
   mesh->BuildMeshConnectivity();
 
-  log.Log() << "Done reading VTU file: " << options.file_name << ".";
+  log.Log() << "Done reading VTU file: " << options.file_name;
 
   return mesh;
 }
@@ -716,7 +716,7 @@ MeshIO::FromVTU(const UnpartitionedMesh::Options& options)
 std::shared_ptr<UnpartitionedMesh>
 MeshIO::FromPVTU(const UnpartitionedMesh::Options& options)
 {
-  log.Log() << "Reading PVTU file: " << options.file_name << ".";
+  log.Log() << "Reading PVTU file: " << options.file_name;
 
   std::shared_ptr<UnpartitionedMesh> mesh = std::make_shared<UnpartitionedMesh>();
 
@@ -762,7 +762,7 @@ MeshIO::FromPVTU(const UnpartitionedMesh::Options& options)
   mesh->CheckQuality();
   mesh->BuildMeshConnectivity();
 
-  log.Log() << "Done reading PVTU file: " << options.file_name << ".";
+  log.Log() << "Done reading PVTU file: " << options.file_name;
 
   return mesh;
 }
@@ -770,7 +770,7 @@ MeshIO::FromPVTU(const UnpartitionedMesh::Options& options)
 std::shared_ptr<UnpartitionedMesh>
 MeshIO::FromEnsightGold(const UnpartitionedMesh::Options& options)
 {
-  log.Log() << "Reading Ensight-Gold file: " << options.file_name << ".";
+  log.Log() << "Reading Ensight-Gold file: " << options.file_name;
 
   std::shared_ptr<UnpartitionedMesh> mesh = std::make_shared<UnpartitionedMesh>();
 
@@ -837,7 +837,7 @@ MeshIO::FromEnsightGold(const UnpartitionedMesh::Options& options)
   // Set boundary ids
   SetBoundaryIDsFromBlocks(mesh, bndry_grid_blocks);
 
-  log.Log() << "Done reading Ensight-Gold file: " << options.file_name << ".";
+  log.Log() << "Done reading Ensight-Gold file: " << options.file_name;
 
   return mesh;
 }
@@ -1215,7 +1215,7 @@ MeshIO::ToExodusII(const std::shared_ptr<Mesh>& grid,
   log.Log() << "Num node sets:  " << em->GetNumberOfNodeSets();
   log.Log() << "Num side sets:  " << em->GetNumberOfSideSets();
   log.Log() << "Dimension    :  " << em->GetDimension();
-  log.Log() << "Done exporting mesh to ExodusII.";
+  log.Log() << "Done exporting mesh to ExodusII";
 
   opensn::mpi_comm.barrier();
 }
@@ -1231,7 +1231,7 @@ MeshIO::ToPVTU(const std::shared_ptr<Mesh>& grid, const std::string& file_base_n
 
   WritePVTUFiles(ugrid, file_base_name);
 
-  log.Log() << "Done exporting mesh to VTK.";
+  log.Log() << "Done exporting mesh to VTK";
 
   opensn::mpi_comm.barrier();
 }

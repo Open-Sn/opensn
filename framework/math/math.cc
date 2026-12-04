@@ -425,14 +425,6 @@ OrthogonalizeMatrixSpan(const NDArray<double, 2>& matrix, const std::vector<doub
 }
 
 void
-PrintVector(const std::vector<double>& x)
-{
-  for (const auto& xi : x)
-    std::cout << xi << ' ';
-  std::cout << std::endl;
-}
-
-void
 Scale(std::vector<double>& x, const double& val)
 {
   for (double& xi : x)

@@ -220,8 +220,7 @@ AGSLinearSolver::Solve()
     logged_inexact_reason_.clear();
   else if (print_ags_stats and *inexact_reason != logged_inexact_reason_)
   {
-    log.Log() << no_wrap << program_timer.GetTimeString() << " AGS will iterate because "
-              << *inexact_reason;
+    log.Log() << no_wrap << "AGS will iterate because " << *inexact_reason;
     logged_inexact_reason_ = *inexact_reason;
   }
 
@@ -261,7 +260,7 @@ AGSLinearSolver::Solve()
     const auto wgs_status = MostSevereIterationStatus(wgs_summaries);
 
     std::stringstream iter_stats;
-    iter_stats << program_timer.GetTimeString() << " AGS iteration = " << iter;
+    iter_stats << "AGS iteration = " << iter;
 
     if (measures_change and lbs_problem_.GetOptions().ags_pointwise_convergence)
     {
@@ -327,8 +326,7 @@ AGSLinearSolver::Solve()
   last_solve_.metric_value = last_error;
   if (print_ags_stats and (last_solve_.status == IterationStatus::FAILED or
                            last_solve_.status == IterationStatus::LIMIT))
-    log.Log() << no_wrap << program_timer.GetTimeString() << " "
-              << FormatIterationSummary("AGS", last_solve_);
+    log.Log() << no_wrap << FormatIterationSummary("AGS", last_solve_);
 
   for (const auto& solver : wgs_solvers_)
   {
@@ -365,14 +363,14 @@ AGSLinearSolver::Solve()
     AppendNumericField(
       sweep_timing, "sweep_time_per_unknown", sweep_time_per_unknown, Scientific(6));
     sweep_timing << " ns";
-    log.Log() << no_wrap << program_timer.GetTimeString() << " " << sweep_timing.str();
+    log.Log() << no_wrap << sweep_timing.str();
 
     std::stringstream sweep_work;
     sweep_work << label;
     AppendNumericField(sweep_work, "unknowns", num_unknowns, false);
     AppendNumericField(sweep_work, "lagged_unknowns", num_delayed_unknowns);
     AppendNumericField(sweep_work, "lagged_pct", delayed_unknown_percent, Fixed(2));
-    log.Log() << no_wrap << program_timer.GetTimeString() << " " << sweep_work.str();
+    log.Log() << no_wrap << sweep_work.str();
 
     sweep_context->ResetAccumulatedSweepStats();
   }

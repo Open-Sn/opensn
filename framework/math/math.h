@@ -89,9 +89,6 @@ double Factorial(int x);
  */
 std::pair<double, double> OmegaToPhiThetaSafe(const Vector3& omega);
 
-/// Prints the Vector.
-void PrintVector(const std::vector<double>& x);
-
 /// Scales a vector in place by constant.
 void Scale(std::vector<double>& x, const double& val);
 
