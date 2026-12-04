@@ -34,10 +34,12 @@ configuration that satisfies it:
     section),
 20. the same geometry with sigma_t = 1e-6 /cm in that block (accepted), and
 21. the same with the problem option dsa_void_sigma_tr = 1e-3 /cm, which makes the thin block a
-    void (rejected).
+    void (rejected), and
+22. the void block with dsa_void_sigma_tr = 0, which makes no group void (rejected: the transport
+    cross section is still zero).
 
 Checks:
-  KEIGEN_ACCELERATION_REQUIREMENTS_PASSED: number of cases (of 21) that behave as described.
+  KEIGEN_ACCELERATION_REQUIREMENTS_PASSED: number of cases (of 22) that behave as described.
 """
 
 import os
@@ -324,7 +326,7 @@ if __name__ == "__main__":
         == "rejected"
     )
 
-    # Cases 19 to 21
+    # Cases 19 to 22
     problem = two_block_problem(xy_grid2, fissile, absorbers[0.0], [groupset((0, 0), xy_quad())],
                                 save_psi)
     passed += on_all_ranks(
@@ -340,6 +342,12 @@ if __name__ == "__main__":
     passed += on_all_ranks(
         outcome(pi(problem, SMMAcceleration(problem=problem)),
                 "block 1 is void in group 0", "option dsa_void_sigma_tr") == "rejected"
+    )
+    problem = two_block_problem(xy_grid2, fissile, absorbers[0.0], [groupset((0, 0), xy_quad())],
+                                {**save_psi, "dsa_void_sigma_tr": 0.0})
+    passed += on_all_ranks(
+        outcome(pi(problem, SMMAcceleration(problem=problem)),
+                "block 1 is void in group 0", "dsa_void_sigma_tr = 0.") == "rejected"
     )
 
     MPIAllReduce(0)
