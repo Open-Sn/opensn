@@ -715,8 +715,9 @@ LBSProblem::GetOptionsBlock()
     "dsa_void_sigma_tr",
     MultiGroupXS::TRANSPORT_XS_TOLERANCE,
     "Transport cross section (1/cm) below which a group of a material is void for the diffusion "
-    "acceleration methods. In such groups they use the diffusion coefficient V/S of the material "
-    "instead of 1/(3 sigma_tr), and SMM rejects the problem. With 0, no group is void.");
+    "acceleration methods. In such groups they use the largest V/S of the connected regions of "
+    "the material instead of 1/(3 sigma_tr), and SMM rejects the problem. With 0, no group is "
+    "void.");
   params.AddOptionalParameter("field_function_prefix_option",
                               "prefix",
                               "Prefix option on field function names. Default: `\"prefix\"`. Can "

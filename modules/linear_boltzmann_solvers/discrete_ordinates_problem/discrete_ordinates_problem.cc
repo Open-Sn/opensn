@@ -27,6 +27,7 @@
 #include "framework/utils/error.h"
 #include "framework/utils/caliper_scopes.h"
 #include "framework/runtime.h"
+#include "framework/mpi/mpi_utils.h"
 #include "caliper/cali.h"
 #include <algorithm>
 #include <array>
@@ -35,8 +36,11 @@
 #include <iomanip>
 #include <numeric>
 #include <limits>
+#include <map>
+#include <set>
 #include <sstream>
 #include <stdexcept>
+#include <unordered_map>
 
 namespace opensn
 {
@@ -1304,43 +1308,198 @@ DiscreteOrdinatesProblem::BuildDSAVoidDiffusionCoefficients()
       materials.push_back(xs.get());
   }
 
-  // Volume of each material, and the area of its faces that border another material or a
-  // boundary that is not reflecting. Each rank adds the faces of its own cells, so every face of
-  // a material interface is counted once for each side.
   const size_t num_materials = materials.size();
-  std::vector<double> local_vs(2 * num_materials, 0.0);
-  for (const auto& cell : grid_->GetLocalCells())
+  const double sigma_tr_min = options_.dsa_void_sigma_tr;
+  std::vector<char> has_void_group(num_materials, 0);
+  for (size_t m = 0; m < num_materials; ++m)
+    for (const double sigma_tr : materials[m]->GetSigmaTransport(options_.adjoint))
+      if (std::fabs(sigma_tr) < sigma_tr_min)
+        has_void_group[m] = 1;
+  // Every rank has the same materials, so every rank returns here or none does.
+  if (std::none_of(has_void_group.begin(), has_void_group.end(), [](char v) { return v != 0; }))
+    return;
+
+  // Connected regions of the cells of each void material. Two cells of the same material that
+  // share a face are in the same region. A region is labeled with the smallest global id of its
+  // cells. The local cells are joined first, and the labels then cross partition boundaries, one
+  // partition per round, until no label changes on any rank.
+  const auto& local_cells = grid_->GetLocalCells();
+  const auto material_of = [&](const Cell& cell) { return block_material.at(cell.block_id); };
+  const auto is_void_cell = [&](const Cell& cell)
+  { return has_void_group[material_of(cell)] != 0; };
+
+  std::vector<std::uint32_t> parent(local_cells.size());
+  std::iota(parent.begin(), parent.end(), 0);
+  const auto find = [&parent](std::uint32_t i)
   {
-    const size_t m = block_material.at(cell->block_id);
-    local_vs[m] += cell->volume;
+    while (parent[i] != i)
+    {
+      parent[i] = parent[parent[i]];
+      i = parent[i];
+    }
+    return i;
+  };
+
+  // Faces to a ghost cell of the same material: (local cell id, ghost global id). The local cells
+  // that the partition of each such ghost needs the labels of.
+  std::vector<std::pair<std::uint32_t, uint64_t>> ghost_links;
+  std::map<int, std::set<std::uint32_t>> cells_to_send;
+  for (const auto& cell : local_cells)
+  {
+    if (not is_void_cell(*cell))
+      continue;
+    const size_t m = material_of(*cell);
+    for (const auto& face : cell->faces)
+    {
+      if (not face.has_neighbor)
+        continue;
+      const auto& neighbor = grid_->GetGlobalCell(face.neighbor_id);
+      if (material_of(neighbor) != m)
+        continue;
+      if (grid_->IsCellLocal(face.neighbor_id))
+      {
+        const auto a = find(cell->local_id);
+        const auto b = find(neighbor.local_id);
+        if (a != b)
+          parent[std::max(a, b)] = std::min(a, b);
+      }
+      else
+      {
+        ghost_links.emplace_back(cell->local_id, face.neighbor_id);
+        cells_to_send[neighbor.partition_id].insert(cell->local_id);
+      }
+    }
+  }
+
+  std::vector<uint64_t> label(local_cells.size(), std::numeric_limits<uint64_t>::max());
+  for (const auto& cell : local_cells)
+    if (is_void_cell(*cell))
+    {
+      auto& root_label = label[find(cell->local_id)];
+      root_label = std::min(root_label, cell->global_id);
+    }
+
+  while (true)
+  {
+    std::map<int, std::vector<uint64_t>> labels_to_send;
+    for (const auto& [partition, cell_ids] : cells_to_send)
+      for (const auto local_id : cell_ids)
+      {
+        labels_to_send[partition].push_back(local_cells[local_id]->global_id);
+        labels_to_send[partition].push_back(label[find(local_id)]);
+      }
+    std::unordered_map<uint64_t, uint64_t> ghost_label;
+    for (const auto& [partition, values] : MapAllToAll(labels_to_send))
+      for (size_t i = 0; i + 1 < values.size(); i += 2)
+        ghost_label[values[i]] = values[i + 1];
+
+    int changed = 0;
+    for (const auto& [local_id, ghost_id] : ghost_links)
+    {
+      auto& root_label = label[find(local_id)];
+      const auto received = ghost_label.at(ghost_id);
+      if (received < root_label)
+      {
+        root_label = received;
+        changed = 1;
+      }
+    }
+    int any_changed = 0;
+    mpi_comm.all_reduce(changed, any_changed, mpi::op::max<int>());
+    if (any_changed == 0)
+      break;
+  }
+
+  // Volume of each region, and the area of its faces that border another material or a boundary
+  // that is not reflecting. Each rank adds the faces of its own cells, so every face of a material
+  // interface is counted once for each side.
+  std::map<uint64_t, std::array<double, 3>> local_regions; // label -> (material, V, S)
+  for (const auto& cell : local_cells)
+  {
+    if (not is_void_cell(*cell))
+      continue;
+    const size_t m = material_of(*cell);
+    auto& region = local_regions
+                     .try_emplace(label[find(cell->local_id)],
+                                  std::array<double, 3>{static_cast<double>(m), 0.0, 0.0})
+                     .first->second;
+    region[1] += cell->volume;
     for (const auto& face : cell->faces)
     {
       bool wall = false;
       if (face.has_neighbor)
-        wall = block_material.at(grid_->GetGlobalCell(face.neighbor_id).block_id) != m;
+        wall = material_of(grid_->GetGlobalCell(face.neighbor_id)) != m;
       else
       {
         const auto it = sweep_boundaries_.find(face.neighbor_id);
         wall = it == sweep_boundaries_.end() or not it->second->IsReflecting();
       }
       if (wall)
-        local_vs[num_materials + m] += face.area;
+        region[2] += face.area;
     }
   }
-  std::vector<double> global_vs(local_vs.size(), 0.0);
-  mpi_comm.all_reduce(
-    local_vs.data(), static_cast<int>(local_vs.size()), global_vs.data(), mpi::op::sum<double>());
 
-  const double sigma_tr_min = options_.dsa_void_sigma_tr;
+  // Every rank gets the parts of every region and adds them in rank order.
+  std::vector<uint64_t> local_labels;
+  std::vector<double> local_values;
+  for (const auto& [region_label, values] : local_regions)
+  {
+    local_labels.push_back(region_label);
+    local_values.insert(local_values.end(), values.begin(), values.end());
+  }
+  const int num_ranks = mpi_comm.size();
+  std::vector<int> label_counts(num_ranks, 0);
+  mpi_comm.all_gather(static_cast<int>(local_labels.size()), label_counts);
+  std::vector<int> label_offsets(num_ranks, 0), value_counts(num_ranks, 0),
+    value_offsets(num_ranks, 0);
+  for (int r = 0; r < num_ranks; ++r)
+  {
+    value_counts[r] = 3 * label_counts[r];
+    if (r > 0)
+    {
+      label_offsets[r] = label_offsets[r - 1] + label_counts[r - 1];
+      value_offsets[r] = value_offsets[r - 1] + value_counts[r - 1];
+    }
+  }
+  std::vector<uint64_t> all_labels;
+  std::vector<double> all_values;
+  mpi_comm.all_gather(local_labels, all_labels, label_counts, label_offsets);
+  mpi_comm.all_gather(local_values, all_values, value_counts, value_offsets);
+  std::map<uint64_t, std::array<double, 3>> regions;
+  for (size_t i = 0; i < all_labels.size(); ++i)
+  {
+    auto& region =
+      regions.try_emplace(all_labels[i], std::array<double, 3>{all_values[3 * i], 0.0, 0.0})
+        .first->second;
+    region[1] += all_values[3 * i + 1];
+    region[2] += all_values[3 * i + 2];
+  }
+
+  // A material uses the largest V / S of its regions in all of them. A D well below a region's own
+  // V / S can make the iteration diverge, while a larger D only slows it, so the smaller regions of
+  // the material get a larger D rather than the large ones a smaller one.
+  // Regions without walls (bounded only by reflecting boundaries) are ignored, and a material
+  // whose regions all lack walls keeps its own D.
+  std::vector<size_t> num_regions(num_materials, 0);
+  std::vector<double> min_length(num_materials, std::numeric_limits<double>::max());
+  std::vector<double> max_length(num_materials, 0.0);
+  for (const auto& [region_label, region] : regions)
+  {
+    if (region[2] <= 0.0)
+      continue;
+    const auto m = static_cast<size_t>(region[0]);
+    const double length = region[1] / region[2];
+    ++num_regions[m];
+    min_length[m] = std::min(min_length[m], length);
+    max_length[m] = std::max(max_length[m], length);
+  }
+
   for (size_t m = 0; m < num_materials; ++m)
   {
-    const auto& xs = *materials[m];
-    const double volume = global_vs[m];
-    const double surface = global_vs[num_materials + m];
-    // A material without walls (filling a domain whose boundaries all reflect) keeps its own D.
-    if (surface <= 0.0)
+    if (has_void_group[m] == 0 or num_regions[m] == 0)
       continue;
-    const double length = volume / surface;
+    const auto& xs = *materials[m];
+    const double length = max_length[m];
     const auto& sigma_tr = xs.GetSigmaTransport(options_.adjoint);
     auto diffusion_coeff = xs.GetDiffusionCoefficient(options_.adjoint);
     unsigned int num_void_groups = 0;
@@ -1350,11 +1509,10 @@ DiscreteOrdinatesProblem::BuildDSAVoidDiffusionCoefficients()
         diffusion_coeff[g] = length;
         ++num_void_groups;
       }
-    if (num_void_groups == 0)
-      continue;
-    log.Log0Verbose1() << "DSA void diffusion: material " << m << " (V = " << volume
-                       << ", S = " << surface << ") uses D = V / S = " << length << " in "
-                       << num_void_groups << " groups with sigma_tr below " << sigma_tr_min << ".";
+    log.Log0Verbose1() << "DSA void diffusion: material " << m << " (" << num_regions[m]
+                       << " regions, V / S from " << min_length[m] << " to " << max_length[m]
+                       << ") uses D = " << length << " in " << num_void_groups
+                       << " groups with sigma_tr below " << sigma_tr_min << ".";
     dsa_void_diffusion_coeff_.emplace(&xs, std::move(diffusion_coeff));
   }
 }

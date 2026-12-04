@@ -375,16 +375,22 @@ of a void is therefore a length of the size of the void rather than an infinite
 value. The diffusion operators of the acceleration methods WGDSA, TGDSA, SCDSA,
 and CMFD use, in the void groups of a material :math:`m`,
 
-.. math:: D_{m,g} = \frac{V_m}{S_m} \,,
+.. math:: D_{m,g} = \max_{r \in m} \frac{V_r}{S_r} \,,
 
-where :math:`V_m` is the volume of the cells of the material and :math:`S_m`
-the area of their faces that border a cell of another material or a boundary
-that is not reflecting. :math:`V/S` is a quarter of the mean chord length
-:math:`4V/S` of a convex region. One value per material is used instead of
-:math:`\lambda(x)/3` because the number of iterations depends weakly on
-:math:`D` near :math:`V/S`. A material whose cells form several separate regions
-gets a single value from the sum of their volumes and wall areas. A material
-without such faces keeps :math:`D_g = 1/(3\sigma_{tr,g})`, which is limited to
+where the maximum is over the connected regions :math:`r` of the cells of the
+material (two cells of the material that share a face are in the same region),
+:math:`V_r` is the volume of a region and :math:`S_r` the area of its faces that
+border a cell of another material or a boundary that is not reflecting.
+:math:`V/S` is a quarter of the mean chord length :math:`4V/S` of a convex
+region. One value per material is used instead of :math:`\lambda(x)/3` because
+the number of iterations depends weakly on :math:`D` above :math:`V/S`. Below
+it the dependence is strong: a :math:`D` of a fraction of a region's
+:math:`V/S` can make the iteration diverge. A material whose cells form several
+separate regions therefore uses the largest :math:`V/S` of its regions in all
+of them, which only slows the convergence in its smaller regions. Separate
+regions of very different sizes converge best as separate materials. Regions
+without such faces are ignored, and a material whose regions all lack them
+keeps :math:`D_g = 1/(3\sigma_{tr,g})`, which is limited to
 :math:`1/(3 \cdot 10^{-12})`. In one and two dimensions, :math:`V` and :math:`S`
 are the measures of the mesh cells and faces. The diffusion coefficient changes
 only the convergence of the iteration, not the converged solution. SMM does not

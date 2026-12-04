@@ -1516,9 +1516,9 @@ WrapLBS(py::module& slv)
           - dsa_void_sigma_tr: float, default=1e-12
             Transport cross section (1/cm) below which a group of a material is void for the
             diffusion acceleration methods (WGDSA, TGDSA, SCDSA, and CMFD). In such groups they
-            use the diffusion coefficient ``V/S`` of the material, its volume over the area of
-            its faces that border another material or a non-reflecting boundary, instead of
-            ``1/(3 sigma_tr)``. SMM rejects a problem with a void group in the accelerated
+            use the diffusion coefficient ``V/S`` instead of ``1/(3 sigma_tr)``: the largest,
+            over the connected regions of the material's cells, of a region's volume over the
+            area of its faces that border another material or a non-reflecting boundary. SMM rejects a problem with a void group in the accelerated
             groupset. Must be at least 0. With 0 no group is void. The option changes only the
             convergence of the iterations, not the converged solution.
           - verbose_inner_iterations: bool, default=True
@@ -2192,9 +2192,9 @@ WrapLBS(py::module& slv)
           - dsa_void_sigma_tr: float, default=1e-12
             Transport cross section (1/cm) below which a group of a material is void for the
             diffusion acceleration methods (WGDSA, TGDSA, SCDSA, and CMFD). In such groups they
-            use the diffusion coefficient ``V/S`` of the material, its volume over the area of
-            its faces that border another material or a non-reflecting boundary, instead of
-            ``1/(3 sigma_tr)``. SMM rejects a problem with a void group in the accelerated
+            use the diffusion coefficient ``V/S`` instead of ``1/(3 sigma_tr)``: the largest,
+            over the connected regions of the material's cells, of a region's volume over the
+            area of its faces that border another material or a non-reflecting boundary. SMM rejects a problem with a void group in the accelerated
             groupset. Must be at least 0. With 0 no group is void. The option changes only the
             convergence of the iterations, not the converged solution.
           - verbose_inner_iterations: bool, default=True
