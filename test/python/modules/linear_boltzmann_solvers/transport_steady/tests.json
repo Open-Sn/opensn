@@ -998,6 +998,27 @@
     ]
   },
   {
+    "file": "transport_2d_dsa_void_regions.py",
+    "comment": "One void material fills a 12 cm cavity (V / S = 3 cm) and twelve 0.1 cm slits. WGDSA uses the largest V / S of the material's 13 connected regions, 3 cm, and source iteration converges within the limit of 40 (20 to 25 iterations). The V / S of the whole material, 0.54 cm, makes it diverge. On 4 ranks the cavity region is joined across partitions.",
+    "num_procs": 4,
+    "args": [
+      "wgs_max_its=40"
+    ],
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "status = converged"
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BALANCE_REL=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      }
+    ]
+  },
+  {
     "file": "transport_3d_3a_dsa_ortho.py",
     "comment": "3D LinearBSolver test of a block of graphite with an air cavity. DSA and TG. One AGS pass (max_ags_iterations=1); Max-value1 (group 39) and Max-value2 (group 120) are checked against the fully converged values 0.0949528 and 0.0944793 (AGS tolerance 1e-10, FGMRES, WGDSA and TGDSA tolerances 1e-10, 4 ranks), Max-value2 within the one-pass error, which is below 0.2% for the DSA boundary closures and penalty lengths tested",
     "num_procs": 4,
