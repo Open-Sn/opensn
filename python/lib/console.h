@@ -67,10 +67,11 @@ private:
   void WarnDeprecatedUse(const std::string& input_filename) const;
 
   /**
-   * If the input finalized MPI, reports it on rank 0 and exits every rank without further MPI,
-   * PETSc, or Python calls, which would fail with MPI finalized.
+   * If the input finalized MPI, reports it on rank 0 and exits every rank without further MPI or
+   * PETSc calls, which would fail with MPI finalized. Python's streams are flushed first, so the
+   * input's output is not lost. An error that the input raised, if given, is printed on every rank.
    */
-  static void ExitIfMPIFinalized(bool root);
+  static void ExitIfMPIFinalized(bool root, const char* error = nullptr);
 
   /**
    * Deletes the names the input defined in the main module's globals, in the order it defined them,

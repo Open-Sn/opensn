@@ -17,10 +17,17 @@ list(APPEND CMAKE_PREFIX_PATH "${PYBIND11_CMAKE_DIR}")
 # Locate Pybind11
 find_package(pybind11 CONFIG REQUIRED)
 
-# libopensnpython
+# The bindings and start-up code that the Python module and the console share. The module links
+# only this library, so it never contains the console, which registers pyopensn as a built-in module
+# before Python starts.
 file(GLOB_RECURSE LIBOPENSN_PY_SRCS CONFIGURE_DEPENDS lib/*.cc)
-add_library(libopensnpy STATIC ${LIBOPENSN_PY_SRCS})
-target_include_directories(libopensnpy
+set(LIBOPENSN_PY_CONSOLE_SRCS
+    ${CMAKE_CURRENT_SOURCE_DIR}/lib/console.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/lib/py_app.cc
+)
+list(REMOVE_ITEM LIBOPENSN_PY_SRCS ${LIBOPENSN_PY_CONSOLE_SRCS})
+add_library(libopensnpy_bindings STATIC ${LIBOPENSN_PY_SRCS})
+target_include_directories(libopensnpy_bindings
     PRIVATE
     $<INSTALL_INTERFACE:include/opensn>
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}>
@@ -28,7 +35,7 @@ target_include_directories(libopensnpy
     ${PROJECT_SOURCE_DIR}
     ${PROJECT_SOURCE_DIR}/external
 )
-target_link_libraries(libopensnpy
+target_link_libraries(libopensnpy_bindings
     PUBLIC
     libopensn
     PETSc::PETSc
@@ -37,9 +44,31 @@ target_link_libraries(libopensnpy
     pybind11::embed
 )
 if(OPENSN_WITH_PRECICE)
-  target_link_libraries(libopensnpy PUBLIC opensn_precice)
-  target_compile_definitions(libopensnpy PRIVATE OPENSN_WITH_PRECICE)
+  target_link_libraries(libopensnpy_bindings PUBLIC opensn_precice)
+  target_compile_definitions(libopensnpy_bindings PRIVATE OPENSN_WITH_PRECICE)
 endif()
+target_compile_options(libopensnpy_bindings PRIVATE ${OPENSN_CXX_FLAGS})
+set_target_properties(
+    libopensnpy_bindings
+    PROPERTIES
+        VERSION ${PROJECT_VERSION}
+        SOVERSION ${PROJECT_VERSION_MAJOR}
+        POSITION_INDEPENDENT_CODE ON
+        INTERPROCEDURAL_OPTIMIZATION OFF
+        OUTPUT_NAME opensnpy_bindings
+)
+
+# The console, which programs that run inputs, such as opensn, link.
+add_library(libopensnpy STATIC ${LIBOPENSN_PY_CONSOLE_SRCS})
+target_include_directories(libopensnpy
+    PRIVATE
+    $<INSTALL_INTERFACE:include/opensn>
+    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}>
+    $<BUILD_INTERFACE:${CMAKE_BINARY_DIR}>
+    ${PROJECT_SOURCE_DIR}
+    ${PROJECT_SOURCE_DIR}/external
+)
+target_link_libraries(libopensnpy PUBLIC libopensnpy_bindings)
 target_compile_options(libopensnpy PRIVATE ${OPENSN_CXX_FLAGS})
 set_target_properties(
     libopensnpy
