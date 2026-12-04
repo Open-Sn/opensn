@@ -49,7 +49,10 @@ jobs:
           module load cuda/13.4.2 opensn/gcc/16.2.0 coveralls/0.6.22
           gcovr --gcov-ignore-parse-errors=negative_hits.warn --gcov-suspicious-hits-threshold=2000000000000 -r "$PWD" \
             --filter '^(framework|python|modules)/' --coveralls coverage.json
-          coveralls -c /opt/local/opensn/coveralls/.coveralls.yml -f coverage.json
+          # Newer gcovr versions write branch coverage, which Coveralls adds to the reported
+          # percentage. Report line coverage only.
+          jq 'del(.source_files[].branches)' coverage.json > coverage_lines.json
+          coveralls -c /opt/local/opensn/coveralls/.coveralls.yml -f coverage_lines.json
       - name: upload test logs
         if: always()
         uses: actions/upload-artifact@v7
