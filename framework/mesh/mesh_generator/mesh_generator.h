@@ -72,7 +72,6 @@ protected:
                          const std::vector<std::set<uint64_t>>& vertex_subscriptions,
                          const std::vector<int>& cell_partition_ids) const;
 
-  const double scale_;
   const bool replicated_;
   std::vector<std::shared_ptr<MeshGenerator>> inputs_;
   std::shared_ptr<GraphPartitioner> partitioner_ = nullptr;
@@ -88,6 +87,12 @@ protected:
                                          int partition_id);
 
   static void ComputeAndPrintStats(const std::shared_ptr<Mesh>& grid);
+
+  /**
+   * Adds the parameter scale, which only FromFileMeshGenerator uses, marked as an error. A
+   * generator that does not read a file calls it so that passing scale says where it belongs.
+   */
+  static void AddUnsupportedScaleParameter(InputParameters& params);
 
   /// Broadcasts PIDs to other locations.
   static void

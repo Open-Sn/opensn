@@ -348,8 +348,6 @@ WrapMeshGenerator(py::module& mesh)
 
     Parameters
     ----------
-    scale: float, default=1.0
-        Uniform scale to apply to the mesh after reading.
     inputs: List[pyopensn.mesh.MeshGenerator], default=[]
         A list of MeshGenerator objects.
     partitioner: pyopensn.mesh.GraphPartitioner, default=None
@@ -402,8 +400,6 @@ WrapMeshGenerator(py::module& mesh)
 
     Parameters
     ----------
-    scale: float, default=1.0
-        Uniform scale to apply to the mesh after reading.
     inputs: List[pyopensn.mesh.MeshGenerator], default=[]
         A list of MeshGenerator objects.
     partitioner: pyopensn.mesh.GraphPartitioner, default=None
@@ -445,7 +441,10 @@ WrapMeshGenerator(py::module& mesh)
     Parameters
     ----------
     scale: float, default=1.0
-        Uniform scale to apply to the mesh after reading.
+        Factor by which every coordinate of the mesh is multiplied after it is read. The scaled
+        coordinates must be in the length unit of the cross sections. For example, use 0.1 for
+        a mesh in millimeters with cross sections in 1/cm. Applies to every supported file
+        format. Must be positive and finite.
     inputs: List[pyopensn.mesh.MeshGenerator], default=[]
         A list of MeshGenerator objects.
     partitioner: pyopensn.mesh.GraphPartitioner, default=None
@@ -492,8 +491,6 @@ WrapMeshGenerator(py::module& mesh)
 
     Parameters
     ----------
-    scale: float, default=1.0
-        Uniform scale to apply to the mesh after reading.
     inputs: List[pyopensn.mesh.MeshGenerator], default=[]
         A list of MeshGenerator objects.
     partitioner: pyopensn.mesh.GraphPartitioner, default=None
@@ -545,8 +542,6 @@ WrapMeshGenerator(py::module& mesh)
 
     Parameters
     ----------
-    scale: float, default=1.0
-        Uniform scale to apply to the mesh after reading.
     inputs: List[pyopensn.mesh.MeshGenerator], default=[]
         A list of MeshGenerator objects.
     partitioner: pyopensn.mesh.GraphPartitioner, default=None
