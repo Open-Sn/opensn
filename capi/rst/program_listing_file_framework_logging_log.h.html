@@ -148,10 +148,19 @@
 <span class="cm"> * \endcode</span>
 <span class="cm"> *</span>
 <span class="cm"> * \verbatim</span>
-<span class="cm"> * [0]  This is printed on location 0 only</span>
-<span class="cm"> * [0]  **** WARNING **** This is a warning</span>
-<span class="cm"> * [0]  ****  ERROR  **** This is an error</span>
+<span class="cm"> * [0]  00:00:01.3  This is printed on location 0 only</span>
+<span class="cm"> * [0]  00:00:01.3  *** WARNING ***  This is a warning</span>
+<span class="cm"> * [0]  00:00:01.3  **** ERROR ****  This is an error</span>
 <span class="cm"> * \endverbatim</span>
+<span class="cm"> *</span>
+<span class="cm"> * Every line starts with the rank and the elapsed program time (hh:mm:ss.s), so a message does</span>
+<span class="cm"> * not add a time itself. The run banner, the end-of-run summary, the command-line help, errors in</span>
+<span class="cm"> * the command-line arguments, and the fatal errors that end the console stream `no_prefix` to omit</span>
+<span class="cm"> * it. Errors from the start-up checks keep it, so they name the rank that failed. A single-sentence</span>
+<span class="cm"> * message does not end with a period. A message with more than one sentence ends every sentence,</span>
+<span class="cm"> * including the last, with a period. The variants of one message end alike, so a one-sentence</span>
+<span class="cm"> * variant of a message that can have several sentences, such as an AGS iteration reason, also ends</span>
+<span class="cm"> * with a period.</span>
 <span class="cm"> */</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Logger</span>
 <span class="p">{</span>

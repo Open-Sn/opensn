@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a0a0234b45da937fbf07a510f4ca57534:
+
+Function opensn::no_prefix
+==========================
+
+- Defined in :ref:`file_framework_logging_log_stream.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::no_prefix(std::ostream&)
+   :project: opensn

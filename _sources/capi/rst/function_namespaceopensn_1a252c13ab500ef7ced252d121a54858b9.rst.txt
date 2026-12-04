@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a252c13ab500ef7ced252d121a54858b9:
+
+Function opensn::NoPrefixStreamIndex
+====================================
+
+- Defined in :ref:`file_framework_logging_log_stream.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::NoPrefixStreamIndex()
+   :project: opensn

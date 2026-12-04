@@ -250,6 +250,12 @@
 <li class="toctree-l3"><a class="reference internal" href="generated/pyopensn.coupling.PreciceAdapter.html">pyopensn.coupling.PreciceAdapter</a></li>
 </ul>
 </li>
+<li class="toctree-l2"><a class="reference internal" href="#logging">Logging</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="generated/pyopensn.context.Log.html">pyopensn.context.Log</a></li>
+<li class="toctree-l3"><a class="reference internal" href="generated/pyopensn.context.LogWarning.html">pyopensn.context.LogWarning</a></li>
+<li class="toctree-l3"><a class="reference internal" href="generated/pyopensn.context.LogError.html">pyopensn.context.LogError</a></li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="#settings">Settings</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#logs">Logs</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="generated/pyopensn.context.SetVerbosityLevel.html">pyopensn.context.SetVerbosityLevel</a></li>
@@ -853,6 +859,25 @@ configured angular-flux storage setting is otherwise unchanged.</p>
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="generated/pyopensn.coupling.PreciceAdapter.html#pyopensn.coupling.PreciceAdapter" title="pyopensn.coupling.PreciceAdapter"><code class="xref py py-obj docutils literal notranslate"><span class="pre">coupling.PreciceAdapter</span></code></a></p></td>
 <td><p>One-way OpenSn preCICE volume-coupling participant.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="logging">
+<h2>Logging<a class="headerlink" href="#logging" title="Link to this heading"></a></h2>
+<p>These functions write to the OpenSn log, which starts every line with the rank
+and the elapsed program time. In the module mode they are in
+<code class="docutils literal notranslate"><span class="pre">pyopensn.context</span></code>. In the console mode they are available without an import.</p>
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/pyopensn.context.Log.html#pyopensn.context.Log" title="pyopensn.context.Log"><code class="xref py py-obj docutils literal notranslate"><span class="pre">context.Log</span></code></a></p></td>
+<td><p>Write a message to the OpenSn log.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="generated/pyopensn.context.LogWarning.html#pyopensn.context.LogWarning" title="pyopensn.context.LogWarning"><code class="xref py py-obj docutils literal notranslate"><span class="pre">context.LogWarning</span></code></a></p></td>
+<td><p>Write a warning to the OpenSn log.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="generated/pyopensn.context.LogError.html#pyopensn.context.LogError" title="pyopensn.context.LogError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">context.LogError</span></code></a></p></td>
+<td><p>Write an error message to the OpenSn log on standard error.</p></td>
 </tr>
 </tbody>
 </table>

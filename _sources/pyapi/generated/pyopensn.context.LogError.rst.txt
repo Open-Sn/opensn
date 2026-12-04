@@ -1,0 +1,6 @@
+﻿pyopensn.context.LogError
+=========================
+
+.. currentmodule:: pyopensn.context
+
+.. autofunction:: LogError

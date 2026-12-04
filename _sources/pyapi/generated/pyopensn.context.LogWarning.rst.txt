@@ -1,0 +1,6 @@
+﻿pyopensn.context.LogWarning
+===========================
+
+.. currentmodule:: pyopensn.context
+
+.. autofunction:: LogWarning

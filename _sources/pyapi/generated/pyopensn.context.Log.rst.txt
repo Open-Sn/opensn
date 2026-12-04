@@ -1,0 +1,6 @@
+﻿pyopensn.context.Log
+====================
+
+.. currentmodule:: pyopensn.context
+
+.. autofunction:: Log

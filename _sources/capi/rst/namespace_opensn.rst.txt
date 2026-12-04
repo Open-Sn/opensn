@@ -943,9 +943,9 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a911885d7f796205c4c7581a5d8ae68a6`
 
-- :ref:`exhale_function_namespaceopensn_1a9affbff5b51b7bfaa644f85f5053b003`
-
 - :ref:`exhale_function_namespaceopensn_1af306a78772d819be3c1ee3fd5cab48ed`
+
+- :ref:`exhale_function_namespaceopensn_1a9affbff5b51b7bfaa644f85f5053b003`
 
 - :ref:`exhale_function_namespaceopensn_1a1af06d1ab7a9c35fb0bbf2d9251c748d`
 
@@ -1341,7 +1341,11 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a6d7b56f4b6e1297b2ec484f0f3a54e45`
 
+- :ref:`exhale_function_namespaceopensn_1a0a0234b45da937fbf07a510f4ca57534`
+
 - :ref:`exhale_function_namespaceopensn_1aba6bd2f49e2e42cd961df2a01567b3d5`
+
+- :ref:`exhale_function_namespaceopensn_1a252c13ab500ef7ced252d121a54858b9`
 
 - :ref:`exhale_function_namespaceopensn_1a84b675bfbf054453addd93c485875f14`
 
@@ -1398,8 +1402,6 @@ Functions
 - :ref:`exhale_function_namespaceopensn_1a7cc9e85017c12c498d06e91d9fe9d6e1`
 
 - :ref:`exhale_function_namespaceopensn_1a891316856b0d433bce824b76e18cd208`
-
-- :ref:`exhale_function_namespaceopensn_1a1c36c8d4ab7c73dd14d760aa62e10594`
 
 - :ref:`exhale_function_namespaceopensn_1af5a739f60f3141a7ec2b03b8cf495d99`
 
@@ -1471,9 +1473,9 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a2089fb72f7703c7ce8dba7fb6d654dc1`
 
-- :ref:`exhale_function_namespaceopensn_1ad0c00d88888a00738dc5fa25ba3e15b1`
-
 - :ref:`exhale_function_namespaceopensn_1a9703a3c5ab99e86885289ed9122e096d`
+
+- :ref:`exhale_function_namespaceopensn_1ad0c00d88888a00738dc5fa25ba3e15b1`
 
 - :ref:`exhale_function_namespaceopensn_1a198d54428c01927dea20b2a975c350aa`
 
@@ -1493,11 +1495,11 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1ae62f4dc1681fb76a73f286898a82c55b`
 
+- :ref:`exhale_function_namespaceopensn_1a011ab6fa829baf57968f74b833b3fed0`
+
 - :ref:`exhale_function_namespaceopensn_1a3f3074c6aeadd445ee556459fdc31564`
 
 - :ref:`exhale_function_namespaceopensn_1a453c952935eb4bd4e5b4f15e048758b9`
-
-- :ref:`exhale_function_namespaceopensn_1a011ab6fa829baf57968f74b833b3fed0`
 
 - :ref:`exhale_function_namespaceopensn_1a6c0ed6c651dd58f8d684435e40c94d95`
 
