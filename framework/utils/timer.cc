@@ -36,16 +36,21 @@ Timer::GetTime() const
 std::string
 Timer::GetTimeString() const
 {
-  double time_sec = this->GetTime() / 1000.0;
-  int hours = std::floor(time_sec / 3600);
-  int minutes = std::floor((time_sec - 3600 * hours) / 60);
-  // Keep seconds as a double since we want fractional seconds
-  double seconds = time_sec - 3600.0 * hours - 60.0 * minutes;
+  return FormatTime(GetTime());
+}
+
+std::string
+Timer::FormatTime(double milliseconds)
+{
+  // Round the total before splitting it, so that 59.96 s carries into the minutes.
+  const long long tenths = std::llround(milliseconds / 100.0);
+  const long long hours = tenths / 36000;
+  const long long minutes = tenths / 600 % 60;
+  const long long seconds = tenths / 10 % 60;
 
   std::ostringstream oss;
-  oss << std::setw(2) << std::setfill('0') << hours << ':' << std::setw(2) << std::setfill('0')
-      << minutes << ':' << std::setw(4) << std::setfill('0') << std::fixed << std::setprecision(1)
-      << seconds;
+  oss << std::setfill('0') << std::setw(2) << hours << ':' << std::setw(2) << minutes << ':'
+      << std::setw(2) << seconds << '.' << tenths % 10;
 
   return oss.str();
 }

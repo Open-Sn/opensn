@@ -22,8 +22,19 @@ public:
   /// Gets the current timer value in milliseconds.
   double GetTime() const;
 
-  /// Obtains a string in the format of hh:mm::ss.
+  /// Returns the timer value as hh:mm:ss.s. See FormatTime.
   std::string GetTimeString() const;
+
+  /**
+   * Formats a time as hh:mm:ss.s.
+   *
+   * The time is rounded to tenths of a second before it is split into hours, minutes and seconds,
+   * so a rounded-up time carries into the minutes and hours. Hours take more than two digits when
+   * needed.
+   *
+   * \param milliseconds Non-negative time in milliseconds.
+   */
+  static std::string FormatTime(double milliseconds);
 
 private:
   std::chrono::steady_clock::time_point start_time_;
