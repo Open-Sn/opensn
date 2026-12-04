@@ -255,6 +255,16 @@ MeshGenerator::GetInputParameters()
   return params;
 }
 
+void
+MeshGenerator::AddUnsupportedScaleParameter(InputParameters& params)
+{
+  params.AddOptionalParameter("scale", 1.0, "Not supported. Only FromFileMeshGenerator scales.");
+  params.MarkParameterDeprecatedError(
+    "scale",
+    "Only FromFileMeshGenerator applies scale, to the coordinates of the file that it reads. Pass "
+    "scale to that generator, or give this generator scaled coordinates.");
+}
+
 std::shared_ptr<MeshGenerator>
 MeshGenerator::Create(const ParameterBlock& params)
 {

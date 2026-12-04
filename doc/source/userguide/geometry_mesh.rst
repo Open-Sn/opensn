@@ -190,6 +190,12 @@ Important constructor parameters:
   file is read. It must be positive and finite. The scaled coordinates must be
   in the length unit of the cross sections. For example, use ``0.1`` for a mesh
   in millimeters with cross sections in 1/cm.
+
+  OpenSn 1.0.1 and earlier ignored ``scale`` for ``.obj``, Gmsh, and OpenFOAM
+  files, and for ``.vtu``, ``.pvtu``, and EnSight Gold files without global cell
+  and point IDs. Inputs that pass ``scale`` with those files now get a scaled
+  mesh, so check the value in existing inputs. The other mesh generators, which
+  never used ``scale``, no longer accept it.
 * ``inputs``: optional list of preceding mesh generators
 * ``partitioner``: optional graph partitioner
 * ``replicated_mesh``: optional replicated/distributed choice
