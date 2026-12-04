@@ -74,7 +74,7 @@ CheckAGSIterates(const LBSProblem& lbs_problem,
 {
   const auto& options = lbs_problem.GetOptions();
   if (options.csda_enabled)
-    return "CSDA is enabled";
+    return "CSDA is enabled.";
 
   const size_t num_solvers = wgs_solvers.size();
   std::vector<size_t> solve_index(lbs_problem.GetNumGroups(), num_solvers);
@@ -83,20 +83,20 @@ CheckAGSIterates(const LBSProblem& lbs_problem,
   {
     const auto context = std::dynamic_pointer_cast<WGSContext>(wgs_solvers[k]->GetContext());
     if (not context)
-      return "a groupset has no within-group solver";
+      return "a groupset has no within-group solver.";
     for (auto g = context->groupset.first_group; g <= context->groupset.last_group; ++g)
       solve_index[g] = k;
     across_groupset_fission =
       across_groupset_fission or (context->GetRHSSourceScope() & APPLY_AGS_FISSION_SOURCES);
   }
   if (std::find(solve_index.begin(), solve_index.end(), num_solvers) != solve_index.end())
-    return "the groupsets do not cover every group";
+    return "the groupsets do not cover every group.";
 
   const auto& xs_map = lbs_problem.GetBlockID2XSMap();
   if (across_groupset_fission)
     for (const auto& [_, xs] : xs_map)
       if (xs->IsFissionable())
-        return "fission couples the groupsets";
+        return "fission couples the groupsets.";
 
   // Cross sections may have more groups than the problem simulates. Only transfers between
   // simulated groups couple the groupsets.
