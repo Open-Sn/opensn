@@ -13,7 +13,10 @@ package. The module calls it when Python imports it, and the console, which
 does not load the module, registers it as a built-in module. An application
 built on the console binds its own classes in a submodule with
 ``Console::BindModule(submodule, bind_function)``, so that its inputs import
-them from ``pyopensn.<submodule>``.
+them from ``pyopensn.<submodule>``. An application links the ``opensn::opensn``
+and ``opensn::libopensnpy`` CMake targets. ``libopensnpy`` holds the console,
+which provides ``pyopensn`` as a built-in module, and links
+``opensn::libopensnpy_bindings``, the bindings that the Python module also uses.
 
 All binding code is located in the ``python/lib`` directory.
 
