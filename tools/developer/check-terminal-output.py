@@ -16,12 +16,14 @@ The check reports three kinds of findings:
                     one.
 
 The punctuation check reads only the text written directly into a log statement
-(log.Log*() << ... or Logger::GetInstance().Log*() << ...). A line that ends with a value, or text
-built elsewhere and then logged, is not checked. A period after an abbreviation such as "e.g."
-reads as a sentence end.
+(log.Log*() << ... or Logger::GetInstance().Log*() << ...). std::endl ends a line of the message.
+A line that ends with a value, or text built elsewhere and then logged, is not checked. A period
+after an abbreviation such as "e.g." reads as a sentence end. A punctuation finding is reported on
+the line of the text that ends the message line.
 
 The logger itself, framework/logging/, is not checked. To allow one finding, put the comment
-"terminal-output-ok: <reason>" on the reported line or on the line before it.
+"terminal-output-ok: <reason>" on the reported line or on the line before it. Each such comment
+allows one finding. The text counts only in a comment.
 
 Usage:
   tools/developer/check-terminal-output.py            Check framework/, modules/, python/,
@@ -49,8 +51,10 @@ MANUAL_TIMESTAMP = re.compile(r"\bprogram_timer\s*\.\s*GetTimeString\s*\(")
 LOG_CALL = re.compile(r"(?:\blog|Logger::GetInstance\(\s*\))\s*\.\s*Log\w*\s*\(")
 # Stream items that write no text.
 SILENT_ITEMS = re.compile(
-    r"^(?:(?:std|opensn)::)?(endl|flush|no_wrap|no_prefix|fixed|scientific|defaultfloat|left|"
+    r"^(?:(?:std|opensn)::)?(flush|no_wrap|no_prefix|fixed|scientific|defaultfloat|left|"
     r"right|setprecision\(.*\)|setw\(.*\)|setfill\(.*\))$", re.S)
+# A stream item that ends the line.
+ENDL = re.compile(r"^(?:std::)?endl$")
 # A sentence end followed by more of the line. Closing quotes and brackets may follow the mark.
 SENTENCE_BREAK = re.compile(r"[.!?][\"')\]]*\s+\S")
 VALUE = "\0"
@@ -59,14 +63,23 @@ VALUE = "\0"
 def Lex(source):
     """
     Returns the source with comments blanked, the source with comments and string and character
-    literals blanked, and the string literals as (start, end, text) spans. Blanking keeps every
-    newline, so positions and line numbers match the source.
+    literals blanked, the string literals as (start, end, text) spans, and the number of opt-out
+    comments on each line. Blanking keeps every newline, so positions and line numbers match the
+    source.
     """
     no_comments = list(source)
     code = list(source)
     literals = []
+    opt_outs = {}
     i = 0
     n = len(source)
+
+    def CountOptOuts(start, end):
+        k = source.find(OPT_OUT, start, end)
+        while k >= 0:
+            line = LineOf(source, k)
+            opt_outs[line] = opt_outs.get(line, 0) + 1
+            k = source.find(OPT_OUT, k + len(OPT_OUT), end)
 
     def Blank(chars, start, end):
         for k in range(start, end):
@@ -78,12 +91,14 @@ def Lex(source):
         if source.startswith("//", i):
             end = source.find("\n", i)
             end = n if end < 0 else end
+            CountOptOuts(i, end)
             Blank(no_comments, i, end)
             Blank(code, i, end)
             i = end
         elif source.startswith("/*", i):
             end = source.find("*/", i + 2)
             end = n if end < 0 else end + 2
+            CountOptOuts(i, end)
             Blank(no_comments, i, end)
             Blank(code, i, end)
             i = end
@@ -106,16 +121,23 @@ def Lex(source):
             literals.append((start, end, text))
             Blank(code, start, end)
             i = end
-        elif c == "'" and not (i > 0 and (source[i - 1].isalnum())):
-            # A character literal. A digit separator such as 1'000 follows an alphanumeric.
+        elif c == "'":
+            # A character literal, which may have an encoding prefix (L'x', u'x', U'x', u8'x'). A
+            # digit separator such as 1'000 follows a character of a number.
+            prefix = re.search(r"(?:u8|[uUL])$", source[max(0, i - 2):i])
+            start = i - len(prefix.group(0)) if prefix else i
+            if start > 0 and (source[start - 1].isalnum() or source[start - 1] == "_"):
+                i += 1
+                continue
             j = i + 1
             while j < n and source[j] != "'":
                 j += 2 if source[j] == "\\" else 1
-            Blank(code, i, j + 1)
-            i = j + 1
+            end = min(j + 1, n)
+            Blank(code, start, end)
+            i = end
         else:
             i += 1
-    return "".join(no_comments), "".join(code), literals
+    return "".join(no_comments), "".join(code), literals, opt_outs
 
 
 def Unescape(text):
@@ -164,20 +186,31 @@ def StreamItems(code, start, end):
 
 def MessageText(code, no_comments, literals, items):
     """
-    Returns the message text, with VALUE in place of each item that is not a string literal, or
-    None when the statement streams nothing.
+    Returns the message text, with VALUE in place of each item that is not a string literal and a
+    newline for std::endl, and the source position of each of its characters.
     """
     text = ""
+    positions = []
+
+    def Append(piece, position):
+        nonlocal text
+        text += piece
+        positions.extend([position] * len(piece))
+
     for item_start, item_end in items:
         item_code = code[item_start:item_end].strip()
         item_literals = [lit for lit in literals if item_start <= lit[0] and lit[1] <= item_end]
+        item_text = " ".join(no_comments[item_start:item_end].split())
         if item_literals and item_code == "":
-            text += "".join(lit[2] for lit in item_literals)
-        elif SILENT_ITEMS.match(" ".join(no_comments[item_start:item_end].split())):
+            for start, _, literal_text in item_literals:
+                Append(literal_text, start)
+        elif ENDL.match(item_text):
+            Append("\n", item_start)
+        elif SILENT_ITEMS.match(item_text):
             continue
         else:
-            text += VALUE
-    return text
+            Append(VALUE, item_start)
+    return text, positions
 
 
 def PunctuationProblem(line):
@@ -198,29 +231,26 @@ def LineOf(source, position):
     return source.count("\n", 0, position) + 1
 
 
-def OptedOut(lines, first_line, last_line):
-    """True when the opt-out comment is on one of the lines or on the line before them."""
-    return any(OPT_OUT in lines[k - 1] for k in range(max(1, first_line - 1), last_line + 1))
-
-
 def CheckFile(path):
     with open(path, encoding="utf-8", errors="replace") as file:
         source = file.read()
-    no_comments, code, literals = Lex(source)
-    lines = source.split("\n")
+    no_comments, code, literals, opt_outs = Lex(source)
     findings = []
 
-    def Report(position, end, kind, message):
-        first_line = LineOf(source, position)
-        if not OptedOut(lines, first_line, LineOf(source, end)):
-            findings.append((path, first_line, kind, message))
+    def Report(position, kind, message):
+        # An opt-out comment on the reported line or the line before it allows one finding.
+        line = LineOf(source, position)
+        for opt_out_line in (line, line - 1):
+            if opt_outs.get(opt_out_line, 0) > 0:
+                opt_outs[opt_out_line] -= 1
+                return
+        findings.append((path, line, kind, message))
 
     for match in DIRECT_OUTPUT.finditer(code):
-        Report(match.start(), match.start(), "direct-output",
+        Report(match.start(), "direct-output",
                f"'{match.group(0).strip()}' writes to the terminal without the logger")
     for match in MANUAL_TIMESTAMP.finditer(code):
-        Report(match.start(), match.start(), "manual-timestamp",
-               "the logger already prints the elapsed time")
+        Report(match.start(), "manual-timestamp", "the logger already prints the elapsed time")
 
     for match in LOG_CALL.finditer(code):
         call_end = StatementEnd(code, match.end())
@@ -228,12 +258,15 @@ def CheckFile(path):
         items = StreamItems(code, call_end + 1, end)
         if not items:
             continue
-        text = MessageText(code, no_comments, literals, items)
+        text, positions = MessageText(code, no_comments, literals, items)
+        line_start = 0
         for message_line in text.split("\n"):
             problem = PunctuationProblem(message_line)
             if problem:
-                Report(match.start(), end, "punctuation",
+                last = line_start + len(message_line.rstrip()) - 1
+                Report(positions[last], "punctuation",
                        f"{problem}: \"{message_line.strip().replace(VALUE, '<value>')}\"")
+            line_start += len(message_line) + 1
     return findings
 
 
