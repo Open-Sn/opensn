@@ -121,9 +121,6 @@ if(ENABLE_PETSC)
     endif()
   endif()
   if (NOT PETSC_FOUND OR NOT PETSC_CONFIG_OK)
-    # GCC 15 compiles C as C23 by default, which rejects the unprototyped function-pointer
-    # declarations in the Scotch release PETSc 3.23 downloads (fixed in Scotch 7.0.8). Build the C
-    # code as gnu17, the default dialect of GCC 8 through 14.
     ExternalProject_Add(petsc
       URL https://web.cels.anl.gov/projects/petsc/download/release-snapshots/petsc-3.26.1.tar.gz
       SOURCE_DIR ${CMAKE_BINARY_DIR}/petsc-src
@@ -133,7 +130,7 @@ if(ENABLE_PETSC)
                         --download-metis=yes --download-parmetis=yes --download-superlu_dist=yes
                         --download-ptscotch=yes --download-slepc=yes --with-cxx-dialect=C++11
                         --with-64-bit-indices=yes --CC=${MPI_C_COMPILER} --CXX=${MPI_CXX_COMPILER}
-                        "--CFLAGS+=-O3 -std=gnu17" --CXXFLAGS+=-O3
+                        --CFLAGS+=-O3 --CXXFLAGS+=-O3
       BUILD_COMMAND ${CMAKE_COMMAND} -E chdir <SOURCE_DIR> make -j${JOBS}
       INSTALL_COMMAND ${CMAKE_COMMAND} -E chdir <SOURCE_DIR> make install
       LOG_DOWNLOAD  1
@@ -163,8 +160,11 @@ if(ENABLE_HDF5)
       URL https://github.com/HDFGroup/hdf5/releases/download/2.2.0/hdf5-2.2.0.tar.gz
       SOURCE_DIR ${CMAKE_BINARY_DIR}/hdf5-src
       BINARY_DIR ${CMAKE_BINARY_DIR}/hdf5-build
+      # HDF5 2 builds without zlib by default. Without it, HDF5 cannot read deflate-compressed
+      # datasets, such as those in compressed Exodus meshes.
       CMAKE_ARGS
         -DCMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX}
+        -DHDF5_ENABLE_ZLIB_SUPPORT=ON
       BUILD_COMMAND
         ${CMAKE_COMMAND} --build <BINARY_DIR> -- -j${JOBS}
       INSTALL_COMMAND
@@ -206,7 +206,7 @@ if(ENABLE_VTK)
   else()
     # VTK's HDF5 module requires HDF5_IS_PARALLEL. CMake's FindHDF5 sets it for HDF5 1, but the
     # package configuration of HDF5 2 sets HDF5_PROVIDES_PARALLEL instead, so it is passed to VTK.
-    # The HDF5 built here is serial.
+    # The HDF5 built here is serial, and an installed HDF5 that sets neither is taken to be serial.
     set(VTK_HDF5_ARGS)
     if(NOT HDF5_FOUND)
       list(APPEND VTK_HDF5_ARGS -DHDF5_IS_PARALLEL=OFF)
@@ -214,6 +214,10 @@ if(ENABLE_VTK)
       list(APPEND VTK_HDF5_ARGS -DHDF5_IS_PARALLEL=${HDF5_IS_PARALLEL})
     elseif(DEFINED HDF5_PROVIDES_PARALLEL)
       list(APPEND VTK_HDF5_ARGS -DHDF5_IS_PARALLEL=${HDF5_PROVIDES_PARALLEL})
+    else()
+      message(WARNING "The installed HDF5 does not say whether it is parallel. VTK will be "
+                      "configured for a serial HDF5. Pass -DHDF5_IS_PARALLEL=ON if it is parallel.")
+      list(APPEND VTK_HDF5_ARGS -DHDF5_IS_PARALLEL=OFF)
     endif()
     ExternalProject_Add(vtk
       URL https://www.vtk.org/files/release/9.7/VTK-9.7.0.tar.gz
