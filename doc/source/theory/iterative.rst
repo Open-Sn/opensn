@@ -357,8 +357,10 @@ In a void the transport cross section is zero, and :math:`1/(3\sigma_{tr,g})` is
 infinite. A group of a material is void when
 :math:`|\sigma_{tr,g}| < \sigma_{void}`, where :math:`\sigma_{void}` is the
 problem option ``dsa_void_sigma_tr`` with the default :math:`10^{-12}`. Every
-other group, including the groups of thin gases such as air, uses
-:math:`D_g = 1/(3\sigma_{tr,g})`.
+other group, including the groups of thin gases such as air, uses the
+coefficient of the cross sections, :math:`D_g = 1/(3\sigma_{tr,g})`, which is
+limited to :math:`1/(3 \cdot 10^{-12})`. The limit applies to a group that is
+not void only when :math:`\sigma_{void}` is below its default.
 
 A void bounded by scattering walls carries the error between the walls by
 streaming. Suppose the walls emit an isotropic flux :math:`\phi` that varies
@@ -392,11 +394,14 @@ regions of very different sizes converge best as separate materials. Regions
 without such faces are ignored, and a material whose regions all lack them
 keeps :math:`D_g = 1/(3\sigma_{tr,g})`, which is limited to
 :math:`1/(3 \cdot 10^{-12})`. In one and two dimensions, :math:`V` and :math:`S`
-are the measures of the mesh cells and faces. The diffusion coefficient changes
-only the convergence of the iteration, not the converged solution. SMM does not
-support void groups. Its low-order source correction divides the second-moment
-closure by the transport cross section, so it is undefined there, and SMM
-rejects such a problem.
+are the measures of the mesh cells and faces. CMFD applies the void test to the
+transport cross section of each coarse cell, homogenized over its materials, as
+described with its coarse cross sections below. The diffusion coefficient
+changes only the convergence of the iteration, not the converged solution. SMM
+does not support void groups. Its low-order source correction divides the
+second-moment closure by the transport cross section, so it is undefined there,
+and SMM rejects such a problem. It also rejects a group with a zero transport
+cross section when :math:`\sigma_{void} = 0`.
 
 .. _theory_wgdsa_energy_coupling:
 

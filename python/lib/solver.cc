@@ -1518,9 +1518,16 @@ WrapLBS(py::module& slv)
             diffusion acceleration methods (WGDSA, TGDSA, SCDSA, and CMFD). In such groups they
             use the diffusion coefficient ``V/S`` instead of ``1/(3 sigma_tr)``: the largest,
             over the connected regions of the material's cells, of a region's volume over the
-            area of its faces that border another material or a non-reflecting boundary. SMM rejects a problem with a void group in the accelerated
-            groupset. Must be at least 0. With 0 no group is void. The option changes only the
-            convergence of the iterations, not the converged solution.
+            area of its faces that border another material or a non-reflecting boundary.
+            Regions without such faces, such as a void enclosed by reflecting boundaries, are
+            skipped, and a material with no other region keeps ``1/(3 sigma_tr)``, which is
+            limited to ``1/(3e-12)``. CMFD instead compares the transport cross section of a
+            coarse cell, homogenized over its materials, with the threshold. Below it, CMFD
+            uses the weighted average of the materials' coefficients described above.
+            Otherwise it uses ``1/(3 sigma_tr)`` of the homogenized cross section. SMM rejects
+            a problem with a void group, or a group with a zero transport cross section, in the
+            accelerated groupset. Must be at least 0. With 0 no group is void. The option
+            changes only the convergence of the iterations, not the converged solution.
           - verbose_inner_iterations: bool, default=True
             Print inner iteration details, including WGS and AGS iterations.
           - verbose_outer_iterations: bool, default=True
@@ -2194,9 +2201,16 @@ WrapLBS(py::module& slv)
             diffusion acceleration methods (WGDSA, TGDSA, SCDSA, and CMFD). In such groups they
             use the diffusion coefficient ``V/S`` instead of ``1/(3 sigma_tr)``: the largest,
             over the connected regions of the material's cells, of a region's volume over the
-            area of its faces that border another material or a non-reflecting boundary. SMM rejects a problem with a void group in the accelerated
-            groupset. Must be at least 0. With 0 no group is void. The option changes only the
-            convergence of the iterations, not the converged solution.
+            area of its faces that border another material or a non-reflecting boundary.
+            Regions without such faces, such as a void enclosed by reflecting boundaries, are
+            skipped, and a material with no other region keeps ``1/(3 sigma_tr)``, which is
+            limited to ``1/(3e-12)``. CMFD instead compares the transport cross section of a
+            coarse cell, homogenized over its materials, with the threshold. Below it, CMFD
+            uses the weighted average of the materials' coefficients described above.
+            Otherwise it uses ``1/(3 sigma_tr)`` of the homogenized cross section. SMM rejects
+            a problem with a void group, or a group with a zero transport cross section, in the
+            accelerated groupset. Must be at least 0. With 0 no group is void. The option
+            changes only the convergence of the iterations, not the converged solution.
           - verbose_inner_iterations: bool, default=True
             Print inner iteration details, including WGS and AGS iterations.
           - verbose_outer_iterations: bool, default=True
@@ -3071,7 +3085,7 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
        SMM acceleration is **experimental** and should be used with caution!
        SMM acceleration only supports problems with isotropic scattering.
        SMM acceleration does not support void groups, in which the transport cross section of a
-       material is below the problem option ``dsa_void_sigma_tr`` (default 1e-12).
+       material is zero or below the problem option ``dsa_void_sigma_tr`` (default 1e-12).
 
     Parameters
     ----------

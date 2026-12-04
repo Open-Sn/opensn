@@ -74,21 +74,25 @@ SMMAcceleration::CheckRequirements(std::vector<std::string>& errors) const
                           " is isotropic or arbitrary; only vacuum and reflecting boundaries are "
                           "supported.");
   // The low-order source correction divides the second-moment closure by the transport cross
-  // section, so it is not defined in a void group.
+  // section, so it is not defined in a void group. A zero cross section is rejected even when the
+  // void threshold is zero.
   const double sigma_tr_min = do_problem_.GetOptions().dsa_void_sigma_tr;
   for (const auto& [block_id, xs] : do_problem_.GetBlockID2XSMap())
   {
     const auto& sigma_tr = xs->GetSigmaTransport(do_problem_.GetOptions().adjoint);
     for (auto g = front_gs_.first_group; g <= front_gs_.last_group; ++g)
-      if (std::fabs(sigma_tr.at(g)) < sigma_tr_min)
+    {
+      const double abs_sigma_tr = std::fabs(sigma_tr.at(g));
+      if (abs_sigma_tr == 0.0 or abs_sigma_tr < sigma_tr_min)
       {
         std::ostringstream message;
         message << GetName() << ": the material of block " << block_id << " is void in group " << g
-                << " (transport cross section below " << sigma_tr_min
-                << ", option dsa_void_sigma_tr), which SMM does not support.";
+                << ", which SMM does not support. Its transport cross section, " << sigma_tr.at(g)
+                << ", is zero or below the option dsa_void_sigma_tr = " << sigma_tr_min << ".";
         errors.emplace_back(message.str());
         break;
       }
+    }
   }
 }
 
