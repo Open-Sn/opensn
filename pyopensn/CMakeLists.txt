@@ -37,7 +37,7 @@ target_include_directories(__init__
 target_link_libraries(__init__
     PRIVATE
     libopensn
-    libopensnpy
+    libopensnpy_bindings
     ${PETSC_LIBRARY}
     MPI::MPI_CXX
     caliper

@@ -28,8 +28,8 @@ namespace opensnpy
 // Programs that run inputs with the console, such as opensn, provide pyopensn as a built-in module,
 // built from the bindings that the Python module uses, so that their inputs import OpenSn as module
 // inputs do. They do not load the Python module. Python finds built-in modules before it searches
-// its path, so an installed module is not imported. The module does not use the console, so this
-// registration, which must precede the interpreter, is not linked into it.
+// its path, so an installed module is not imported. This registration must precede the interpreter.
+// The module does not link libopensnpy, which holds the console, so it never contains it.
 PYBIND11_EMBEDDED_MODULE(pyopensn, pyopensn)
 {
   // The console finalizes OpenSn after the input ends, so pyopensn.context.Finalize does nothing.
@@ -173,16 +173,27 @@ def find(path, names):
 }
 
 void
-Console::ExitIfMPIFinalized(bool root)
+Console::ExitIfMPIFinalized(bool root, const char* error)
 {
   if (not mpi::Environment::is_finalized())
     return;
+  // std::_Exit does not flush Python's streams, so the input's last output is flushed first.
+  try
+  {
+    py::exec("import sys; sys.stdout.flush(); sys.stderr.flush();");
+  }
+  catch (const py::error_already_set& flush_error)
+  {
+    std::cerr << flush_error.what() << "\n";
+  }
+  std::cout << std::flush;
+  if (error != nullptr)
+    std::cerr << error << "\n";
   if (root)
     std::cerr << "The input finalized MPI, for example with MPI.Finalize(). The console finalizes "
                  "MPI after the input ends, and after it destroys the input's objects and "
-                 "finalizes PETSc, which need MPI. Remove the call from the input."
-              << std::endl;
-  std::cout << std::flush;
+                 "finalizes PETSc, which need MPI. Remove the call from the input.\n";
+  std::cerr << std::flush;
   std::_Exit(EXIT_FAILURE);
 }
 
@@ -227,11 +238,7 @@ Console::ExecuteFile(const std::string& input_filename) const
   {
     // The logger and the abort call MPI, so an error after the input finalized MPI is reported
     // without them.
-    if (mpi::Environment::is_finalized())
-    {
-      std::cerr << e.what() << std::endl;
-      ExitIfMPIFinalized(root);
-    }
+    ExitIfMPIFinalized(root, e.what());
     opensn::log.LogAllError() << e.what();
     opensn::mpi_comm.abort(EXIT_FAILURE);
   }
