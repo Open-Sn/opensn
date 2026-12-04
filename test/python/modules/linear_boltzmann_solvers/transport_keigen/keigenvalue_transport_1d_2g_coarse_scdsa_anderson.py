@@ -23,10 +23,11 @@ cell-mean flux below 1e-6, each with a wide margin.
 
 Coarse SCDSA takes about 69 updates without mixing and about 31 with it, a ratio of about 2.25.
 A mixer whose history is reset after every update whose correction has not yet vanished mixes
-only the last few updates. It takes 37 updates, a ratio of 1.86. The ratio must be between 2.05
-and 2.45, so that defect fails, as does a mixer that does nothing. A solver that ignores
-anderson_start mixes after the default 3 updates instead. The ratio is then 2.72 with two
-groupsets, which fails, and 2.46 with one, at the edge of the range.
+only the last few updates. It takes 37 updates, a ratio of 1.86. The check lets each update count
+move by 2: the ratio must be between 2.03 and 2.45 with one groupset (69 and 31 updates) and
+between 2.06 and 2.50 with two (68 and 30). That defect fails, as does a mixer that does nothing.
+A solver that ignores anderson_start mixes after the default 3 updates instead. The ratio is then
+2.46 with one groupset and 2.72 with two, and both fail.
 """
 import os
 import sys

@@ -1303,8 +1303,8 @@
       {
         "type": "KeyValuePair",
         "key": "CSCDSA_ANDERSON_SPEEDUP",
-        "goldvalue": 2.25,
-        "abs_tol": 0.2
+        "goldvalue": 2.24,
+        "abs_tol": 0.21
       }
     ]
   },
@@ -1351,8 +1351,8 @@
       {
         "type": "KeyValuePair",
         "key": "CSCDSA_ANDERSON_SPEEDUP",
-        "goldvalue": 2.25,
-        "abs_tol": 0.2
+        "goldvalue": 2.28,
+        "abs_tol": 0.22
       }
     ]
   },
