@@ -109,8 +109,19 @@
 <span class="w">  </span><span class="c1">/// Gets the current timer value in milliseconds.</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">GetTime</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
-<span class="w">  </span><span class="c1">/// Obtains a string in the format of hh:mm::ss.</span>
+<span class="w">  </span><span class="c1">/// Returns the timer value as hh:mm:ss.s. See FormatTime.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">GetTimeString</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Formats a time as hh:mm:ss.s.</span>
+<span class="cm">   *</span>
+<span class="cm">   * The time is rounded to tenths of a second before it is split into hours, minutes and seconds,</span>
+<span class="cm">   * so a rounded-up time carries into the minutes and hours. Hours take more than two digits when</span>
+<span class="cm">   * needed.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param milliseconds Non-negative time in milliseconds.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">FormatTime</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">milliseconds</span><span class="p">);</span>
 
 <span class="k">private</span><span class="o">:</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">steady_clock</span><span class="o">::</span><span class="n">time_point</span><span class="w"> </span><span class="n">start_time_</span><span class="p">;</span>

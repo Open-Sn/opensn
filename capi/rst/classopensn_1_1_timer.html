@@ -116,12 +116,24 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn5Timer13GetTimeStringEv">
 <span class="target" id="classopensn_1_1_timer_1ae40b71f304f11935bba4576db05e79fc"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">string</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetTimeString</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn5Timer13GetTimeStringEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Obtains a string in the format of hh:mm::ss. </p>
+<dd><p>Returns the timer value as hh:mm:ss.s. See FormatTime. </p>
 </dd></dl>
 
 </div>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-static-functions">Public Static Functions</p>
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn5Timer10FormatTimeEd">
+<span class="target" id="classopensn_1_1_timer_1aaa9d4928a272cef0fd3e5a4b848a4db7"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">string</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">FormatTime</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">milliseconds</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn5Timer10FormatTimeEd" title="Link to this definition"></a><br /></dt>
+<dd><p>Formats a time as hh:mm:ss.s. </p>
+<p>The time is rounded to tenths of a second before it is split into hours, minutes and seconds, so a rounded-up time carries into the minutes and hours. Hours take more than two digits when needed.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>milliseconds</strong> – Non-negative time in milliseconds. </p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn5Timer22GetLocalDateTimeStringEv">
 <span class="target" id="classopensn_1_1_timer_1afe0b19f1b77f60422f3028d73410b9ca"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">string</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetLocalDateTimeString</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn5Timer22GetLocalDateTimeStringEv" title="Link to this definition"></a><br /></dt>
