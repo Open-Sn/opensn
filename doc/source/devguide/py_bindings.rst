@@ -17,6 +17,8 @@ them from ``pyopensn.<submodule>``. An application links the ``opensn::opensn``
 and ``opensn::libopensnpy`` CMake targets. ``libopensnpy`` holds the console,
 which provides ``pyopensn`` as a built-in module, and links
 ``opensn::libopensnpy_bindings``, the bindings that the Python module also uses.
+:doc:`applications` describes how to build an application as a Python module, a
+console application, or both.
 
 All binding code is located in the ``python/lib`` directory.
 
