@@ -978,6 +978,27 @@ With a groupset restriction:
    for col, value in enumerate(result[0]):
       print(f"Group {first_group + col}: {value}")
 
+Complete Example
+----------------
+
+The following input solves a one-group fixed-source problem on the unit square
+with vacuum boundaries. It then computes the net current through all four
+boundaries and the outgoing current through the lower half of ``xmin``:
+
+.. literalinclude:: ../../../test/python/modules/linear_boltzmann_solvers/pps/surface_pps_example.py
+   :language: python
+   :start-after: # [surface-pps-example-start]
+   :end-before: # [surface-pps-example-end]
+   :dedent: 4
+
+On vacuum boundaries nothing enters the domain, so ``net_leakage`` equals the
+sum of :py:meth:`ComputeLeakage` over the four boundaries and the
+``outflow_rate`` of :py:meth:`ComputeBalanceTable`. The regression suite checks
+both, along with the particle balance. The
+:doc:`surface postprocessor tutorial </tutorials/workflows/postprocessing/surface_postprocessors>`
+extends this example to incoming and outgoing currents per group, and to
+several logical volumes on one boundary.
+
 Other Useful Post-Processing Paths
 ==================================
 

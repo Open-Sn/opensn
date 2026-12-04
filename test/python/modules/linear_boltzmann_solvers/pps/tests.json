@@ -172,5 +172,211 @@
         "error_code": 0
       }
     ]
+  },
+  {
+    "file": "surface_pps_example.py",
+    "comment": "SurfacePostprocessor user-guide example: net current over all vacuum boundaries equals ComputeLeakage and the balance-table outflow, and closes the particle balance",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "ErrorCode",
+        "error_code": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SURF_EXAMPLE_LEAKAGE_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SURF_EXAMPLE_BALANCE_RESIDUAL=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-10
+      }
+    ]
+  },
+  {
+    "file": "surface_pps_checks.py",
+    "outfileprefix": "surface_pps_checks_2",
+    "comment": "SurfacePostprocessor: incoming current on an isotropic boundary equals the quadrature value of the prescribed inflow; net current on a reflecting boundary vanishes; net current over all boundaries equals production minus absorption; net equals ComputeLeakage on every boundary; group and groupset restrictions across two groupsets reproduce the unrestricted column; four logical volumes give four rows for integral, max, and min, tile the edge, and keep the extrema; invalid input is rejected on every rank. SPP_YMAX_NET_* are baselines from this input (l_abs_tol=1e-12) that every rank count must reproduce",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "ErrorCode",
+        "error_code": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_ISOTROPIC_INFLOW_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_REFLECTING_NET_REL=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_CONSERVATION_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_LEAKAGE_AGREEMENT_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_GROUP_RESTRICTION_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-14
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_RESTRICTED_SINGLE_COLUMN=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_LOGVOL_NUM_ROWS=",
+        "goldvalue": 4,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_LOGVOL_ROWS_PER_TYPE_OK=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_LOGVOL_TILING_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_LOGVOL_EXTREMA_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_REJECTIONS_ON_ALL_RANKS=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_YMAX_NET_G0=",
+        "goldvalue": 0.2024725486,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_YMAX_NET_G1=",
+        "goldvalue": 0.068393202973,
+        "abs_tol": 1.0e-9
+      }
+    ]
+  },
+  {
+    "file": "surface_pps_checks.py",
+    "outfileprefix": "surface_pps_checks_4",
+    "comment": "SurfacePostprocessor: incoming current on an isotropic boundary equals the quadrature value of the prescribed inflow; net current on a reflecting boundary vanishes; net current over all boundaries equals production minus absorption; net equals ComputeLeakage on every boundary; group and groupset restrictions across two groupsets reproduce the unrestricted column; four logical volumes give four rows for integral, max, and min, tile the edge, and keep the extrema; invalid input is rejected on every rank. SPP_YMAX_NET_* are baselines from this input (l_abs_tol=1e-12) that every rank count must reproduce",
+    "num_procs": 4,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "ErrorCode",
+        "error_code": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_ISOTROPIC_INFLOW_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_REFLECTING_NET_REL=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_CONSERVATION_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_LEAKAGE_AGREEMENT_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_GROUP_RESTRICTION_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-14
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_RESTRICTED_SINGLE_COLUMN=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_LOGVOL_NUM_ROWS=",
+        "goldvalue": 4,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_LOGVOL_ROWS_PER_TYPE_OK=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_LOGVOL_TILING_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_LOGVOL_EXTREMA_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_REJECTIONS_ON_ALL_RANKS=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_YMAX_NET_G0=",
+        "goldvalue": 0.2024725486,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_YMAX_NET_G1=",
+        "goldvalue": 0.068393202973,
+        "abs_tol": 1.0e-9
+      }
+    ]
   }
 ]
