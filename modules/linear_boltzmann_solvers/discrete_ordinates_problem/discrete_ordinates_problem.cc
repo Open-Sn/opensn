@@ -485,7 +485,8 @@ DiscreteOrdinatesProblem::CheckConfigurationErrors(std::vector<std::string>& err
       errors.emplace_back("Groupset " + std::to_string(groupset.id) +
                           ": wgdsa_energy_coupling requires apply_wgdsa.");
 
-  // Quadratures: every groupset needs one, with a common scattering order and the mesh dimension.
+  // All groupsets share the flux moments in the order of the first quadrature.
+  int mismatched_groupset = -1;
   const auto grid_dim = grid_->GetDimension();
   for (const auto& groupset : groupsets_)
   {
@@ -497,6 +498,11 @@ DiscreteOrdinatesProblem::CheckConfigurationErrors(std::vector<std::string>& err
     }
     if (groupset.quadrature->GetScatteringOrder() != scattering_order_)
       errors.emplace_back("Number of scattering moments differs between groupsets.");
+    const auto& first_quadrature = groupsets_.front().quadrature;
+    if (first_quadrature and first_quadrature != groupset.quadrature and
+        first_quadrature->GetMomentToHarmonicsIndexMap() !=
+          groupset.quadrature->GetMomentToHarmonicsIndexMap())
+      mismatched_groupset = groupset.id;
     const auto quad_dim = groupset.quadrature->GetDimension();
     if (grid_dim != quad_dim)
       errors.emplace_back("Dimensionality of quadrature set (" + std::to_string(quad_dim) +
@@ -532,14 +538,18 @@ DiscreteOrdinatesProblem::CheckConfigurationErrors(std::vector<std::string>& err
       }
   }
 
+  int global_mismatched_groupset = -1;
+  mpi_comm.all_reduce(mismatched_groupset, global_mismatched_groupset, mpi::op::max<int>());
+  if (global_mismatched_groupset >= 0)
+    errors.emplace_back("Groupset " + std::to_string(global_mismatched_groupset) +
+                        " must have the same ordered spherical harmonics as groupset 0.");
+
   // The fused scheduler is only for GPU AAH sweeps.
   if (options_.fused_aao_sweep and (not use_gpus_ or sweep_type_ != "AAH"))
     errors.emplace_back("fused_aao_sweep requires sweep_type=\"AAH\" and use_gpus=True.");
 
-  // Only the CPU AAH communicator limits its posted sends.
-  if (options_.max_mpi_outstanding_sends > 0 and (use_gpus_ or sweep_type_ != "AAH"))
-    errors.emplace_back(
-      "max_mpi_outstanding_sends requires sweep_type=\"AAH\" and use_gpus=False.");
+  if (options_.max_mpi_outstanding_sends > 0 and use_gpus_)
+    errors.emplace_back("max_mpi_outstanding_sends requires use_gpus=False.");
 
   CheckCSDA(errors);
 

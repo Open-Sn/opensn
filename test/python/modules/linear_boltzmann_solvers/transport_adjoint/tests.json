@@ -594,6 +594,71 @@
     ]
   },
   {
+    "file": "mode_switch_boundaries.py",
+    "outfileprefix": "mode_switch_boundaries_cbc",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "comment": "A mode change keeps vacuum and reflecting boundaries and clears isotropic and arbitrary boundary sources. Kept reflecting boundaries give the exact infinite-medium flux in both modes. Without an adjoint source the cleared boundaries give an exactly zero adjoint flux. Cleared source moments make the adjoint solve fail until they are read again. (CBC)",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "MODE_SWITCH_FWD_REFLECTING_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "MODE_SWITCH_ADJ_REFLECTING_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "MODE_SWITCH_FWD_AGAIN_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "MODE_SWITCH_FWD_BOUNDARY_DRIVEN=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "MODE_SWITCH_ADJ_SOURCE_FREE_MAX=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "MODE_SWITCH_ADJ_VACUUM_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "MODE_SWITCH_SRC_MOMENTS_FWD_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "MODE_SWITCH_SRC_MOMENTS_CLEARED=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "MODE_SWITCH_SRC_MOMENTS_ADJ_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      }
+    ]
+  },
+  {
     "file": "mode_switch_forward_adjoint_forward.py",
     "comment": "Forward -> adjoint -> forward mode switching with source and boundary reset",
     "num_procs": 4,
@@ -1683,7 +1748,7 @@
   },
   {
     "file": "adjoint_duality_3d_p1_groupsets.py",
-    "comment": "CBC-sweep variant of adjoint_duality_3d_p1_groupsets.py.",
+    "comment": "Forward-adjoint duality of a detector response for a 3D, two-group problem with P1 up- and downscatter in two groupsets and a reflecting boundary. Forward and adjoint are solved independently. (CBC)",
     "outfileprefix": "adjoint_duality_3d_p1_groupsets_cbc",
     "num_procs": 2,
     "args": [

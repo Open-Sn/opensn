@@ -5,6 +5,7 @@
 3D Transport test with Vacuum and Incident-isotropic BC.
 SDM: PWLD
 Test: Max-value=0.49903 and 7.18243e-4
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -90,6 +91,7 @@ if __name__ == "__main__":
              "type": "isotropic",
              "group_strength": bsrc},
         ],
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
     ss_solver = SteadyStateSourceSolver(problem=phys)
     ss_solver.Initialize()

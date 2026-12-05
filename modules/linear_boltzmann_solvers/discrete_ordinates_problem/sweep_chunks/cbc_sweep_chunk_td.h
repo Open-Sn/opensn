@@ -40,6 +40,8 @@ protected:
   DiscreteOrdinatesProblem& problem_;
   const std::vector<double>& psi_old_;
 
+  /// Cell data shared by the problem's host sweep chunks.
+  const AAHCellSweepData& cell_data_;
   CBC_FLUDS* fluds_ = nullptr;
   CBC_AsynchronousCommunicator* async_comm_ = nullptr;
 
