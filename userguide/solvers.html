@@ -487,10 +487,15 @@ curvilinear companion to the Cartesian problem class.</p>
 <a class="reference internal" href="../pyapi/generated/pyopensn.solver.DiscreteOrdinatesProblem.html#pyopensn.solver.DiscreteOrdinatesProblem" title="pyopensn.solver.DiscreteOrdinatesProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.DiscreteOrdinatesProblem</span></code></a>, but is intended for
 curvilinear geometry and currently requires:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">coord_system=2</span></code> for cylindrical coordinates</p></li>
+<li><p>a cylindrical mesh with <code class="docutils literal notranslate"><span class="pre">GLCProductQuadrature2DRZ</span></code> quadrature, or</p></li>
+<li><p>a 1D spherical mesh with <code class="docutils literal notranslate"><span class="pre">GLProductQuadrature1DSpherical</span></code> quadrature</p></li>
 </ul>
 <p>This problem type is experimental, and it should be treated that way in
 production workflows.</p>
+<p>CPU RZ and 1D spherical curvilinear solves support both <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code> and
+<code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;CBC&quot;</span></code>. Use <code class="docutils literal notranslate"><span class="pre">AAH</span></code> as the default, particularly when cyclic sweep
+dependencies are possible. Choose <code class="docutils literal notranslate"><span class="pre">CBC</span></code> only for problems whose sweep graph
+satisfies CBC’s acyclicity requirements.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>The curvilinear problem class is best used when the mesh and quadrature are
@@ -513,7 +518,8 @@ boundary conditions rather than an eigenvalue solve</p></li>
 <h2><span class="section-number">21.1. </span>Constructor<a class="headerlink" href="#constructor" title="Link to this heading"></a></h2>
 <p>The constructor takes:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">problem</span></code>: an existing <a class="reference internal" href="../pyapi/generated/pyopensn.solver.DiscreteOrdinatesProblem.html#pyopensn.solver.DiscreteOrdinatesProblem" title="pyopensn.solver.DiscreteOrdinatesProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.DiscreteOrdinatesProblem</span></code></a></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">problem</span></code>: an existing <a class="reference internal" href="../pyapi/generated/pyopensn.solver.DiscreteOrdinatesProblem.html#pyopensn.solver.DiscreteOrdinatesProblem" title="pyopensn.solver.DiscreteOrdinatesProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.DiscreteOrdinatesProblem</span></code></a>
+or <a class="reference internal" href="../pyapi/generated/pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.html#pyopensn.solver.DiscreteOrdinatesCurvilinearProblem" title="pyopensn.solver.DiscreteOrdinatesCurvilinearProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.DiscreteOrdinatesCurvilinearProblem</span></code></a></p></li>
 </ul>
 </section>
 <section id="gpu-support">
@@ -885,7 +891,8 @@ problem with outer power iteration.</p>
 <p>The constructor takes:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">problem</span></code>: an existing
-<a class="reference internal" href="../pyapi/generated/pyopensn.solver.DiscreteOrdinatesProblem.html#pyopensn.solver.DiscreteOrdinatesProblem" title="pyopensn.solver.DiscreteOrdinatesProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.DiscreteOrdinatesProblem</span></code></a></p></li>
+<a class="reference internal" href="../pyapi/generated/pyopensn.solver.DiscreteOrdinatesProblem.html#pyopensn.solver.DiscreteOrdinatesProblem" title="pyopensn.solver.DiscreteOrdinatesProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.DiscreteOrdinatesProblem</span></code></a> or
+<a class="reference internal" href="../pyapi/generated/pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.html#pyopensn.solver.DiscreteOrdinatesCurvilinearProblem" title="pyopensn.solver.DiscreteOrdinatesCurvilinearProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.DiscreteOrdinatesCurvilinearProblem</span></code></a></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">max_iters</span></code>: maximum power iterations</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">k_tol</span></code>: tolerance on the estimated relative error of <code class="docutils literal notranslate"><span class="pre">k_eff</span></code>: the
 relative change of <code class="docutils literal notranslate"><span class="pre">k_eff</span></code> between power iterations divided by
@@ -1013,7 +1020,8 @@ nonlinear solve</p></li>
 <h2><span class="section-number">24.1. </span>Constructor<a class="headerlink" href="#id5" title="Link to this heading"></a></h2>
 <p>The constructor takes:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">problem</span></code>: an existing <a class="reference internal" href="../pyapi/generated/pyopensn.solver.DiscreteOrdinatesProblem.html#pyopensn.solver.DiscreteOrdinatesProblem" title="pyopensn.solver.DiscreteOrdinatesProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.DiscreteOrdinatesProblem</span></code></a></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">problem</span></code>: an existing <a class="reference internal" href="../pyapi/generated/pyopensn.solver.DiscreteOrdinatesProblem.html#pyopensn.solver.DiscreteOrdinatesProblem" title="pyopensn.solver.DiscreteOrdinatesProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.DiscreteOrdinatesProblem</span></code></a>
+or <a class="reference internal" href="../pyapi/generated/pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.html#pyopensn.solver.DiscreteOrdinatesCurvilinearProblem" title="pyopensn.solver.DiscreteOrdinatesCurvilinearProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.DiscreteOrdinatesCurvilinearProblem</span></code></a></p></li>
 <li><p>nonlinear tolerances:
 <code class="docutils literal notranslate"><span class="pre">nl_abs_tol</span></code>, <code class="docutils literal notranslate"><span class="pre">nl_rel_tol</span></code>, <code class="docutils literal notranslate"><span class="pre">nl_sol_tol</span></code>, <code class="docutils literal notranslate"><span class="pre">nl_max_its</span></code></p></li>
 <li><p>linear tolerances:

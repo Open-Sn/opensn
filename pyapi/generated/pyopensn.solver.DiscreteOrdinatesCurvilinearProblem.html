@@ -958,7 +958,7 @@ spherical (a 1D radial mesh with <code class="docutils literal notranslate"><spa
 <a class="reference internal" href="pyopensn.aquad.GLProductQuadrature1DSpherical.html#pyopensn.aquad.GLProductQuadrature1DSpherical" title="pyopensn.aquad.GLProductQuadrature1DSpherical"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.aquad.GLProductQuadrature1DSpherical</span></code></a>; boundaries <code class="docutils literal notranslate"><span class="pre">zmin</span></code> (inner) and
 <code class="docutils literal notranslate"><span class="pre">zmax</span></code> (outer), and a mesh starting at r = 0 is a solid sphere whose center needs no
 boundary condition). Groupsets must use <code class="docutils literal notranslate"><span class="pre">angle_aggregation_type</span></code> <code class="docutils literal notranslate"><span class="pre">'azimuthal'</span></code> or
-<code class="docutils literal notranslate"><span class="pre">'single'</span></code>, <code class="docutils literal notranslate"><span class="pre">sweep_type</span></code> must be <code class="docutils literal notranslate"><span class="pre">'AAH'</span></code>, and time-dependent problems and GPU
+<code class="docutils literal notranslate"><span class="pre">'single'</span></code>, <code class="docutils literal notranslate"><span class="pre">sweep_type</span></code> must be <code class="docutils literal notranslate"><span class="pre">'AAH'</span></code> or <code class="docutils literal notranslate"><span class="pre">'CBC'</span></code>, and time-dependent problems and GPU
 acceleration are not supported. Integrated quantities are reported for the full revolution
 (<code class="docutils literal notranslate"><span class="pre">r-z</span></code>) or the full sphere.</p>
 <div class="admonition warning">
@@ -1360,8 +1360,10 @@ ascending order.</p></li>
 </dd>
 </dl>
 </p></li>
-<li><p><strong>sweep_type</strong> (<em>str</em><em>, </em><em>optional</em>) – The sweep type to use. Curvilinear problems support only <cite>AAH</cite>, the default.
-Time-dependent mode is not supported for curvilinear problems.</p></li>
+<li><p><strong>sweep_type</strong> (<em>str</em><em>, </em><em>optional</em>) – The sweep type to use: <code class="docutils literal notranslate"><span class="pre">AAH</span></code> (the default) or <code class="docutils literal notranslate"><span class="pre">CBC</span></code> in RZ and 1D spherical
+geometry on the CPU. CBC requires an acyclic spatial sweep graph. Both use the
+same angular redistribution and boundary treatment. Time-dependent mode is not
+supported for curvilinear problems.</p></li>
 </ul>
 </dd>
 </dl>

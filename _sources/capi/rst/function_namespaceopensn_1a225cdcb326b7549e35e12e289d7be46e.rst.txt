@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a225cdcb326b7549e35e12e289d7be46e:
+
+Function opensn::FindZeroRadiusBoundaryFaces
+============================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_curvilinear_problem_sweep_chunks_curvilinear_sweep_chunk_utils.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::FindZeroRadiusBoundaryFaces(const Mesh&, std::size_t)
+   :project: opensn

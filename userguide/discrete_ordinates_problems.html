@@ -570,6 +570,8 @@ fluxes are always lagged.</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">AAH</span></code> remains the default production choice and is the safer option for
 most users, particularly for problems with cyclic sweep dependencies.</p></li>
 <li><p>Both <code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> support time-dependent (transient) mode.</p></li>
+<li><p>Both <code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> are available for CPU curvilinear
+<a class="reference internal" href="../pyapi/generated/pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.html#pyopensn.solver.DiscreteOrdinatesCurvilinearProblem" title="pyopensn.solver.DiscreteOrdinatesCurvilinearProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.DiscreteOrdinatesCurvilinearProblem</span></code></a> solves.</p></li>
 <li><p>Choose <code class="docutils literal notranslate"><span class="pre">CBC</span></code> only when the sweep graph is known to be acyclic or when
 you have verified it meets the acyclicity requirement for your specific
 problem.</p></li>
@@ -1211,7 +1213,10 @@ every rank.</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">angle_aggregation_type</span></code> must be <code class="docutils literal notranslate"><span class="pre">&quot;single&quot;</span></code> (the default) or
 <code class="docutils literal notranslate"><span class="pre">&quot;azimuthal&quot;</span></code>. In 1D spherical geometry <code class="docutils literal notranslate"><span class="pre">&quot;azimuthal&quot;</span></code> forms one inward and
 one outward angle set.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">sweep_type</span></code> must be <code class="docutils literal notranslate"><span class="pre">&quot;AAH&quot;</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">sweep_type</span></code> may be <code class="docutils literal notranslate"><span class="pre">&quot;AAH&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;CBC&quot;</span></code> in both geometries on the CPU.
+CBC requires an acyclic spatial sweep graph, which the 1D radial mesh satisfies.
+Both sweep types use the same angular redistribution, starting
+direction, and boundary treatment.</p></li>
 <li><p>In <code class="docutils literal notranslate"><span class="pre">r-z</span></code>, reflecting boundaries are supported only on the symmetry axis
 (<code class="docutils literal notranslate"><span class="pre">rmin</span></code> at <span class="math notranslate nohighlight">\(r = 0\)</span>) and on constant-<code class="docutils literal notranslate"><span class="pre">z</span></code> boundaries. An inner radial
 boundary at <span class="math notranslate nohighlight">\(r &gt; 0\)</span> (an annulus) may be vacuum or isotropic.</p></li>

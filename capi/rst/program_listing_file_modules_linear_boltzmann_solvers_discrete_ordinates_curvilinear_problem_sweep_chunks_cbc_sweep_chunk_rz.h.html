@@ -1,0 +1,209 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Program Listing for File cbc_sweep_chunk_rz.h &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../userguide/index.html">OpenSn User Guide (Draft)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../theory/index.html">Theory Manual</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tutorials/index.html">Tutorials</a></li>
+<li class="toctree-l1"><a class="reference internal" href="index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../devguide/index.html">Developer’s Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Program Listing for File cbc_sweep_chunk_rz.h</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="program-listing-for-file-cbc-sweep-chunk-rz-h">
+<span id="program-listing-file-modules-linear-boltzmann-solvers-discrete-ordinates-curvilinear-problem-sweep-chunks-cbc-sweep-chunk-rz-h"></span><h1>Program Listing for File cbc_sweep_chunk_rz.h<a class="headerlink" href="#program-listing-for-file-cbc-sweep-chunk-rz-h" title="Link to this heading"></a></h1>
+<p>↰ <a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_curvilinear_problem_sweep_chunks_cbc_sweep_chunk_rz.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-curvilinear-problem-sweep-chunks-cbc-sweep-chunk-rz-h"><span class="std std-ref">Return to documentation for file</span></a> (<code class="docutils literal notranslate"><span class="pre">modules/linear_boltzmann_solvers/discrete_ordinates_curvilinear_problem/sweep_chunks/cbc_sweep_chunk_rz.h</span></code>)</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="c1">// SPDX-FileCopyrightText: 2026 The OpenSn Authors &lt;https://open-sn.github.io/opensn/&gt;</span>
+<span class="c1">// SPDX-License-Identifier: MIT</span>
+
+<span class="cp">#pragma once</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/cbc_sweep_kernels.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
+<span class="p">{</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">DiscreteOrdinatesProblem</span><span class="p">;</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">LBSGroupset</span><span class="p">;</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CurvilinearProductQuadrature</span><span class="p">;</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * CBC sweep chunk for 2D r-z geometry.</span>
+<span class="cm"> * The groupset quadrature must be a GLCProductQuadrature2DRZ. CBCSweepChunkSpherical sweeps 1D</span>
+<span class="cm"> * spherical problems.</span>
+<span class="cm"> */</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CBCSweepChunkRZ</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">SweepChunk</span>
+<span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Sweep chunk for one groupset of an RZ problem.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param problem Discrete-ordinates curvilinear problem that owns the flux and cell data.</span>
+<span class="cm">   * \param groupset Groupset to sweep. Its quadrature must be a GLCProductQuadrature2DRZ.</span>
+<span class="cm">   * \throw std::invalid_argument If the groupset quadrature is not a GLCProductQuadrature2DRZ.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">CBCSweepChunkRZ</span><span class="p">(</span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">problem</span><span class="p">,</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// Set the CBC FLUDS and communicator for the active angle set.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetAngleSet</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Sweep the active cell for an angle set.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Sweep</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">SweepFunc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">(</span><span class="n">CBCSweepChunkRZ</span><span class="o">::*</span><span class="p">)(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// Dispatch a cell to the fixed-size or generic implementation.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Sweep_Dispatch</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// Sweep a cell whose node count is not handled by a fixed-size implementation.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Sweep_Generic</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// Sweep a cell with a compile-time node count.</span>
+<span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">NumNodes</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">Sweep_FixedN</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// Curvilinear angular quadrature used for RZ streaming factors.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">CurvilinearProductQuadrature</span><span class="o">&amp;</span><span class="w"> </span><span class="n">curvilinear_quadrature_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Secondary spatial discretization cell matrices.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">UnitCellMatrices</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">secondary_unit_cell_matrices_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Unknown manager.</span>
+<span class="w">  </span><span class="n">UnknownManager</span><span class="w"> </span><span class="n">unknown_manager_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Sweeping dependency angular intensity for each polar level.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">psi_sweep_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Direction index to polar level mapping.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">direction_polar_level_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// CBC FLUDS for the active angle set.</span>
+<span class="w">  </span><span class="n">CBC_FLUDS</span><span class="o">*</span><span class="w"> </span><span class="n">fluds_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// CBC async communicator for the active angle set.</span>
+<span class="w">  </span><span class="n">CBC_AsynchronousCommunicator</span><span class="o">*</span><span class="w"> </span><span class="n">async_comm_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Number of groups solved in one block.</span>
+<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">group_block_size_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Reusable CBC auxiliary sweep data storage.</span>
+<span class="w">  </span><span class="n">CBCSweepWorkspace</span><span class="w"> </span><span class="n">workspace_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Streaming matrix of the generic sweep, allocated on first use and reused across cells.</span>
+<span class="w">  </span><span class="n">DenseMatrix</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">streaming_matrix_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// System matrix of the generic sweep, allocated on first use and reused across cells.</span>
+<span class="w">  </span><span class="n">DenseMatrix</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">system_matrix_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Right-hand sides of the generic sweep, one per group, reused across cells.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">rhs_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Reusable polar-level node addresses for generic sweeps.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">polar_dof_map_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Flags for local cell boundary faces that have all vertices at r = 0.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">zero_radius_boundary_faces_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Upwind psi pointers of the face nodes of the active incoming face for generic sweeps.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*&gt;</span><span class="w"> </span><span class="n">upwind_psi_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Selected sweep implementation.</span>
+<span class="w">  </span><span class="n">SweepFunc</span><span class="w"> </span><span class="n">sweep_impl_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>
+</pre></div>
+</div>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

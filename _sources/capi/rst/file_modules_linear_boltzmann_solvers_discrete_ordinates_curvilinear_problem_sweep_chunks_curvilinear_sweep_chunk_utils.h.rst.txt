@@ -1,0 +1,60 @@
+
+.. _file_modules_linear_boltzmann_solvers_discrete_ordinates_curvilinear_problem_sweep_chunks_curvilinear_sweep_chunk_utils.h:
+
+File curvilinear_sweep_chunk_utils.h
+====================================
+
+|exhale_lsh| :ref:`Parent directory <dir_modules_linear_boltzmann_solvers_discrete_ordinates_curvilinear_problem_sweep_chunks>` (``modules/linear_boltzmann_solvers/discrete_ordinates_curvilinear_problem/sweep_chunks``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+Definition (``modules/linear_boltzmann_solvers/discrete_ordinates_curvilinear_problem/sweep_chunks/curvilinear_sweep_chunk_utils.h``)
+-------------------------------------------------------------------------------------------------------------------------------------
+
+
+.. toctree::
+   :maxdepth: 1
+
+   program_listing_file_modules_linear_boltzmann_solvers_discrete_ordinates_curvilinear_problem_sweep_chunks_curvilinear_sweep_chunk_utils.h.rst
+
+
+
+
+
+Includes
+--------
+
+
+- ``cstddef``
+
+- ``framework/mesh/mesh/cell.h`` (:ref:`file_framework_mesh_mesh_cell.h`)
+
+- ``framework/mesh/mesh/mesh.h`` (:ref:`file_framework_mesh_mesh_mesh.h`)
+
+- ``vector`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`)
+
+
+
+
+
+
+Namespaces
+----------
+
+
+- :ref:`namespace_opensn`
+
+
+Functions
+---------
+
+
+- :ref:`exhale_function_namespaceopensn_1a225cdcb326b7549e35e12e289d7be46e`
+
+- :ref:`exhale_function_namespaceopensn_1ab44f598eb792c9b3baf7584d098e9623`
+

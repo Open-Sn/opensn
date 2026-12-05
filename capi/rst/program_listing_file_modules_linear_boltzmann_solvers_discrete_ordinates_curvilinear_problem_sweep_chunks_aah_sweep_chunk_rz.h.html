@@ -98,8 +98,13 @@
 
 <span class="k">class</span><span class="w"> </span><span class="nc">LBSGroupset</span><span class="p">;</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">DiscreteOrdinatesProblem</span><span class="p">;</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CurvilinearProductQuadrature</span><span class="p">;</span>
 
-<span class="c1">/// A sweep-chunk in point-symmetric and axial-symmetric curvilinear coordinates.</span>
+<span class="cm">/**</span>
+<span class="cm"> * AAH sweep chunk for 2D r-z geometry.</span>
+<span class="cm"> * The groupset quadrature must be a GLCProductQuadrature2DRZ. AAHSweepChunkSpherical sweeps 1D</span>
+<span class="cm"> * spherical problems.</span>
+<span class="cm"> */</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">AAHSweepChunkRZ</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">SweepChunk</span>
 <span class="p">{</span>
 <span class="k">public</span><span class="o">:</span>
@@ -108,16 +113,31 @@
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Sweep</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
 <span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">SweepFunc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">(</span><span class="n">AAHSweepChunkRZ</span><span class="o">::*</span><span class="p">)(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="p">);</span>
+
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Sweep_Generic</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">);</span>
+
+<span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">NumNodes</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">Sweep_FixedN</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// Curvilinear angular quadrature used for RZ streaming factors.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">CurvilinearProductQuadrature</span><span class="o">&amp;</span><span class="w"> </span><span class="n">curvilinear_quadrature_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Secondary spatial discretization cell matrices</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">UnitCellMatrices</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">secondary_unit_cell_matrices_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Unknown manager.</span>
 <span class="w">  </span><span class="n">UnknownManager</span><span class="w"> </span><span class="n">unknown_manager_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Sweeping dependency angular intensity (for each polar level).</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">psi_sweep_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Mapping from direction linear index to direction polar level.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">map_polar_level_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Normal vector to determine symmetric boundary condition.</span>
-<span class="w">  </span><span class="n">Vector3</span><span class="w"> </span><span class="n">normal_vector_boundary_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Direction index to polar level mapping.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">direction_polar_level_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of groups solved in one block.</span>
+<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">group_block_size_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Flags for local cell boundary faces that have all vertices at r = 0.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">zero_radius_boundary_faces_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Upwind psi pointers of the face nodes of the active incoming face for generic sweeps.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*&gt;</span><span class="w"> </span><span class="n">upwind_psi_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Selected sweep implementation.</span>
+<span class="w">  </span><span class="n">SweepFunc</span><span class="w"> </span><span class="n">sweep_impl_</span><span class="p">;</span>
 <span class="p">};</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>

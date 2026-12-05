@@ -34,6 +34,8 @@ Includes
 
 - ``framework/math/quadratures/gausslegendre_quadrature.h`` (:ref:`file_framework_math_quadratures_gausslegendre_quadrature.h`)
 
+- ``stdexcept``
+
 
 
 

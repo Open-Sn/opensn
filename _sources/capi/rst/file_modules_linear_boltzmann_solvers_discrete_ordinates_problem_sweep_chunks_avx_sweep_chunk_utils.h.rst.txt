@@ -32,6 +32,8 @@ Includes
 
 - ``algorithm``
 
+- ``array`` (:ref:`file_framework_data_types_byte_array.h`)
+
 - ``cstddef``
 
 - ``cstdint``

@@ -202,6 +202,9 @@ cyclic sweep dependencies.</p>
 <p>Both <code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> support time-dependent (transient) mode. Choose <code class="docutils literal notranslate"><span class="pre">CBC</span></code>
 only if the sweep graph is known to be acyclic or has been verified to meet
 <code class="docutils literal notranslate"><span class="pre">CBC</span></code>’s acyclicity requirements for your specific problem.</p>
+<p>For CPU curvilinear problems, both <code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> are available. The same
+acyclicity requirement applies when using <code class="docutils literal notranslate"><span class="pre">CBC</span></code>. Curvilinear GPU sweeps are
+not yet supported.</p>
 </section>
 <section id="do-i-need-to-export-field-functions-during-every-run">
 <h2><span class="section-number">33.9. </span>Do I need to export field functions during every run?<a class="headerlink" href="#do-i-need-to-export-field-functions-during-every-run" title="Link to this heading"></a></h2>

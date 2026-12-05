@@ -1175,6 +1175,16 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   classopensn_1_1_c_b_c_sweep_chunk_r_z.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   classopensn_1_1_c_b_c_sweep_chunk_spherical.rst
+
+.. toctree::
+   :maxdepth: 1
+
    classopensn_1_1_c_b_c_sweep_chunk_t_d.rst
 
 .. toctree::
@@ -2917,6 +2927,16 @@ Files
 .. toctree::
    :maxdepth: 1
 
+   file_modules_linear_boltzmann_solvers_discrete_ordinates_curvilinear_problem_sweep_chunks_cbc_sweep_chunk_rz.h.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   file_modules_linear_boltzmann_solvers_discrete_ordinates_curvilinear_problem_sweep_chunks_cbc_sweep_chunk_spherical.h.rst
+
+.. toctree::
+   :maxdepth: 1
+
    file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_cbc_sweep_chunk_td.h.rst
 
 .. toctree::
@@ -3018,6 +3038,11 @@ Files
    :maxdepth: 1
 
    file_framework_math_quadratures_angular_curvilinear_product_quadrature.h.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   file_modules_linear_boltzmann_solvers_discrete_ordinates_curvilinear_problem_sweep_chunks_curvilinear_sweep_chunk_utils.h.rst
 
 .. toctree::
    :maxdepth: 1

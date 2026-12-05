@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1ab44f598eb792c9b3baf7584d098e9623:
+
+Function opensn::IsZeroRadiusFace
+=================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_curvilinear_problem_sweep_chunks_curvilinear_sweep_chunk_utils.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::IsZeroRadiusFace(const Mesh&, const CellFace&, std::size_t)
+   :project: opensn

@@ -92,14 +92,22 @@
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/math/quadratures/angular/product_quadrature.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/math/quadratures/gausslegendre_quadrature.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdexcept&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
 <span class="p">{</span>
 
-<span class="c1">/// Base class for curvilinear angular quadratures.</span>
-<span class="c1">///</span>
-<span class="c1">/// Extends product quadratures with direction-dependent parametrizing factors</span>
-<span class="c1">/// needed for the curvilinear streaming operator.</span>
+<span class="cm">/**</span>
+<span class="cm"> * Base class for curvilinear angular quadratures.</span>
+<span class="cm"> * Extends product quadratures with direction-dependent parametrizing factors needed for the</span>
+<span class="cm"> * curvilinear streaming operator.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The direction set contains zero-weight starting and final directions that start and end the</span>
+<span class="cm"> * angular-derivative recursion. They are not integration points. GALERKIN_ONE inverts the</span>
+<span class="cm"> * moment-to-discrete operator over all directions, and thus also over these directions, so the</span>
+<span class="cm"> * constructor rejects it with std::invalid_argument. STANDARD and GALERKIN_THREE give zero</span>
+<span class="cm"> * discrete-to-moment rows for the zero-weight directions.</span>
+<span class="cm"> */</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">CurvilinearProductQuadrature</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">ProductQuadrature</span>
 <span class="p">{</span>
 <span class="k">public</span><span class="o">:</span>
@@ -115,6 +123,11 @@
 <span class="w">                               </span><span class="n">OperatorConstructionMethod</span><span class="w"> </span><span class="n">method</span><span class="p">)</span>
 <span class="w">    </span><span class="o">:</span><span class="w"> </span><span class="n">ProductQuadrature</span><span class="p">(</span><span class="n">dimension</span><span class="p">,</span><span class="w"> </span><span class="n">scattering_order</span><span class="p">,</span><span class="w"> </span><span class="n">method</span><span class="p">)</span>
 <span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">method</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">OperatorConstructionMethod</span><span class="o">::</span><span class="n">GALERKIN_ONE</span><span class="p">)</span>
+<span class="w">      </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">invalid_argument</span><span class="p">(</span>
+<span class="w">        </span><span class="s">"Curvilinear product quadratures do not support the GALERKIN_ONE operator method. The "</span>
+<span class="w">        </span><span class="s">"zero-weight starting and final directions are not integration points. Use STANDARD or "</span>
+<span class="w">        </span><span class="s">"GALERKIN_THREE."</span><span class="p">);</span>
 <span class="w">  </span><span class="p">}</span>
 
 <span class="w">  </span><span class="c1">/// Scale the weights to sum to one, the normalization used by all OpenSn quadratures.</span>

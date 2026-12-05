@@ -628,7 +628,8 @@ nonlinear k-eigen solve must use a single groupset.</p>
 <section id="example-8-curvilinear-problem">
 <h2><span class="section-number">27.11. </span>Example 8: Curvilinear Problem<a class="headerlink" href="#example-8-curvilinear-problem" title="Link to this heading"></a></h2>
 <p>Curvilinear problems follow the same general pattern, but use the curvilinear
-problem type and a compatible quadrature.</p>
+problem type and a compatible quadrature. Generate <code class="docutils literal notranslate"><span class="pre">mesh</span></code> with
+<code class="docutils literal notranslate"><span class="pre">coord_sys=&quot;cylindrical&quot;</span></code>.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.aquad</span><span class="w"> </span><span class="kn">import</span> <span class="n">GLCProductQuadrature2DRZ</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.solver</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">DiscreteOrdinatesCurvilinearProblem</span><span class="p">,</span>
@@ -643,7 +644,6 @@ problem type and a compatible quadrature.</p>
 
 <span class="n">phys</span> <span class="o">=</span> <span class="n">DiscreteOrdinatesCurvilinearProblem</span><span class="p">(</span>
     <span class="n">mesh</span><span class="o">=</span><span class="n">mesh</span><span class="p">,</span>
-    <span class="n">coord_system</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
     <span class="n">num_groups</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
     <span class="n">groupsets</span><span class="o">=</span><span class="p">[</span>
         <span class="p">{</span>
@@ -659,6 +659,10 @@ problem type and a compatible quadrature.</p>
 <span class="n">solver</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 </pre></div>
 </div>
+<p>The curvilinear problem supports CPU <code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> sweep types. Use
+<code class="docutils literal notranslate"><span class="pre">AAH</span></code> as the default, particularly when cyclic sweep dependencies are
+possible, and choose <code class="docutils literal notranslate"><span class="pre">CBC</span></code> only when the sweep graph satisfies CBC’s acyclicity
+requirements.</p>
 </section>
 <section id="example-9-updating-a-problem-in-place">
 <h2><span class="section-number">27.12. </span>Example 9: Updating a Problem In Place<a class="headerlink" href="#example-9-updating-a-problem-in-place" title="Link to this heading"></a></h2>

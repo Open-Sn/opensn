@@ -62,6 +62,8 @@ Included By
 
 - :ref:`file_framework_mesh_unpartitioned_mesh_unpartitioned_mesh.h`
 
+- :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_curvilinear_problem_sweep_chunks_curvilinear_sweep_chunk_utils.h`
+
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_boundary_reflecting_boundary.h`
 
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_aahd_structs.h`

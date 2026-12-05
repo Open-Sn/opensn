@@ -98,6 +98,7 @@
 
 <span class="k">class</span><span class="w"> </span><span class="nc">LBSGroupset</span><span class="p">;</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">DiscreteOrdinatesProblem</span><span class="p">;</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CurvilinearProductQuadrature</span><span class="p">;</span>
 
 <span class="cm">/**</span>
 <span class="cm"> * AAH sweep chunk for 1D spherical geometry.</span>
@@ -111,7 +112,7 @@
 <span class="cm"> * angle). The recursion starts from the zero-weight direction mu = -1, which has no angular term.</span>
 <span class="cm"> * The 1/r term uses mass matrices with weight r. Directions must reach each cell in order of</span>
 <span class="cm"> * increasing mu: the angle aggregation groups them into an inward and an outward set and the inward</span>
-<span class="cm"> * set precedes the outward set.</span>
+<span class="cm"> * set precedes the outward set. SINGLE aggregation chains individual directions in the same order.</span>
 <span class="cm"> *</span>
 <span class="cm"> * A boundary face at r = 0 (the center of a solid sphere) has zero area and receives no incident</span>
 <span class="cm"> * flux; any other boundary face, including the inner surface of a hollow sphere, uses the</span>
@@ -125,12 +126,26 @@
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Sweep</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
 <span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">Sweep_Generic</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// Sweep a cell with a compile-time node count.</span>
+<span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">NumNodes</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">Sweep_FixedN</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// Validated spherical quadrature, owned by the groupset.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">CurvilinearProductQuadrature</span><span class="o">&amp;</span><span class="w"> </span><span class="n">curvilinear_quadrature_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of groups solved in one block.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">group_block_size_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Mass matrices with radial weight r for the 1/r angular-redistribution term.</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">UnitCellMatrices</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">secondary_unit_cell_matrices_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Unknown manager for the angular-edge flux (one vector of groupset groups per node).</span>
 <span class="w">  </span><span class="n">UnknownManager</span><span class="w"> </span><span class="n">unknown_manager_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Angular-edge flux psi_{n+1/2} of the most recently swept direction at each node.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">psi_edge_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Flags for local cell boundary faces that have all vertices at r = 0.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">zero_radius_boundary_faces_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Upwind psi pointers of the face nodes of the active incoming face for generic sweeps.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*&gt;</span><span class="w"> </span><span class="n">upwind_psi_</span><span class="p">;</span>
 <span class="p">};</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>
