@@ -240,6 +240,7 @@ CoarseSCDSAAcceleration::PreExecute()
   last_correction_applied_ = true;
   last_correction_size_ = 0.0;
   warned_nonvanishing_correction_ = false;
+  checked_kernel_coverage_ = false;
 }
 
 bool
@@ -461,10 +462,13 @@ CoarseSCDSAAcceleration::PostPowerIteration()
     });
   std::size_t total_uncovered = 0;
   opensn::mpi_comm.all_reduce(uncovered, total_uncovered, mpi::op::sum<std::size_t>());
-  if (total_uncovered > 0 and outer_iteration_ == 1)
+  // The uncovered nodes depend only on the meshes, so the first prolongation of a solve reports
+  // them.
+  if (total_uncovered > 0 and not checked_kernel_coverage_)
     log.Log0Warning() << GetName() << ": " << total_uncovered
                       << " transport nodes lie outside every prolongation kernel and take the "
                          "value of their coarse cell. Increase prolongation_radius.";
+  checked_kernel_coverage_ = true;
   // The coarse problem conserves the coarse fission production, but the prolonged correction can
   // still leave a fine-mesh production that is not positive where the coarse model is poor.
   const double production_after = ComputeFissionProduction(do_problem_, phi_new_local_);

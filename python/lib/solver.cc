@@ -3026,7 +3026,7 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     the forward operator. The coarse problem, ``(L - S_x - mu F) eps - mu R F phi* = R (r - f)``
     with ``p^T eps = 0`` for the correction ``eps`` and ``mu = 1 / k``, is solved by Newton's
     method on the bordered system with a sparse direct solver (SuperLU_DIST or MUMPS). Newton
-    converges in two to six steps. The factorization is kept while ``1 / k`` changes little, so
+    typically converges in two to six steps. The factorization is kept while ``1 / k`` changes little, so
     most updates need none.
 
     The prolongation is a partition of unity of compactly supported kernels on the coarse-cell
@@ -3035,8 +3035,8 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     kernel reaches, the correction depends only on position and is continuous across coarse faces
     on any coarse mesh, which the stability of an additive correction on optically thick coarse
     cells requires. A transport node that no kernel reaches takes the correction of its own coarse
-    cell, which can jump between coarse cells. The first power iteration warns with the number of
-    such nodes. Increase ``prolongation_radius`` to remove them.
+    cell, which can jump between coarse cells. The first update of a solve that applies a
+    correction warns with the number of such nodes. Increase ``prolongation_radius`` to remove them.
 
     Coarse cells thicker than ``max_coarse_cell_mfp`` mean free paths along an axis are split
     into equal intervals of that axis. A coarse cell many mean free paths thick cannot represent

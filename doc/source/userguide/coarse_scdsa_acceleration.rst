@@ -62,14 +62,15 @@ Energy Collapse
 ===============
 
 ``coarse_groups`` splits the transport groups into consecutive coarse groups, by default only when
-there are more than 16 groups. The coarse cross sections of a coarse cell are collapsed with a
-fixed spectrum: the infinite-medium flux of the cell's homogenized material, driven by the fission
-source of the whole problem. The spectrum of a coarse group is positive when every group absorbs
-and the fission source reaches every group of the coarse group, directly or through scattering in
-the cell. Otherwise the coarse group uses a flat spectrum, and a warning reports the number of
-such coarse groups. The spectrum does not depend on the iterate, so the coarse operator stays
-fixed. The correction of a coarse group returns to its transport groups with the same spectrum,
-before the spatial prolongation.
+there are more than 16 groups. The coarse cross sections of a coarse cell are collapsed with a fixed
+spectrum: the infinite-medium flux of the cell's homogenized material, driven by the fission source
+of the whole problem. A coarse group uses this spectrum where it is finite and positive in every
+transport group of the coarse group, which holds when the material absorbs and the fission source
+reaches every group of the coarse group, directly or through scattering in the cell. Where it is
+not, or where the cell's spectrum cannot be computed, the coarse group uses a flat spectrum, and a
+warning reports the number of such coarse groups. The spectrum does not depend on the iterate, so
+the coarse operator stays fixed. The correction of a coarse group returns to its transport groups
+with the same spectrum, before the spatial prolongation.
 
 Collapse reduces the coarse problem, whose direct factorization grows with the square of the
 number of coarse groups per cell. It can cost convergence rate. Two transport groups per coarse
@@ -122,12 +123,15 @@ blends the corrections of neighboring coarse cells, so the corrected flux at a t
 still be negative. A correction that would have to be shortened below 1% of its length, or whose
 corrected flux has no positive fission production, is skipped.
 
-On a coarse mesh where the iteration is unstable, the iteration can settle at a state that is not
-a transport eigenpair, with a correction that does not vanish. Convergence therefore also requires
-the largest coarse correction of the last update, relative to the largest coarse flux, to be at
-most 100 times the power-iteration tolerance. The tolerance is ``fission_source_tol``, or
-``k_tol`` without it, but at least 1e-12, so the bound is never below 1e-10. A solve that stops
-at such a state warns and does not report convergence.
+On a coarse mesh where the iteration is unstable, the iteration can settle at a state that is not a
+transport eigenpair, with a correction that does not vanish. Convergence therefore also requires the
+largest coarse correction of the last update, relative to the largest coarse flux, to be at most 100
+times the power-iteration tolerance. The correction is measured in coarse groups, before it is
+spread over their transport groups, and the flux is the restricted transport flux in transport
+groups. The spectrum of a coarse group sums to one, so with energy collapse the ratio is at least
+the one computed from the transport-group corrections. The tolerance is ``fission_source_tol``, or
+``k_tol`` without it, but at least 1e-12, so the bound is never below 1e-10. A solve that stops at
+such a state warns and does not report convergence.
 
 Requirements
 ============
@@ -191,15 +195,16 @@ angular fluxes dominate this storage. Anderson mixing is available only with coa
 Prolongation
 ============
 
-The correction is defined on the coarse cells. It reaches the transport nodes through a partition
-of unity of compactly supported kernels centered on the coarse-cell centroids, with radius
+The correction is defined on the coarse cells. It reaches the transport nodes through a partition of
+unity of compactly supported kernels centered on the coarse-cell centroids, with radius
 ``prolongation_radius`` (default 1.5) times the extent of each coarse cell along each axis. Where a
 kernel reaches, the value at a node depends only on its position, so the correction is continuous
 across coarse-cell faces on any coarse mesh. A node that no kernel reaches takes the correction of
-its own coarse cell, which can jump between coarse cells. The first power iteration warns with the
-number of such nodes, and a larger ``prolongation_radius`` removes them. A correction that is
-constant in each coarse cell, or that jumps at coarse faces, is unstable on coarse cells thicker
-than one to a few mean free paths. Kernel radii below about 1.5 have the same problem.
+its own coarse cell, which can jump between coarse cells. The first update of a solve that applies a
+correction warns with the number of such nodes, and a larger ``prolongation_radius`` removes them. A
+correction that is constant in each coarse cell, or that jumps at coarse faces, is unstable on
+coarse cells thicker than one to a few mean free paths. Kernel radii below about 1.5 have the same
+problem.
 
 Boundaries enter through extra kernels at the boundary faces. On a vacuum face the kernel carries
 the face value of the coarse Marshak solution, so the correction falls toward the boundary as the
@@ -221,10 +226,10 @@ infinite medium, converges to the exact infinite-medium eigenvalue.
 Cost
 ====
 
-Per update the accelerator restricts three fine-mesh vectors, solves the bordered coarse system two
-to six times with a factorization it keeps while ``1 / k`` changes by less than one percent and the
-steps contract, and adds the prolonged correction. Over a solve this is typically a few
-factorizations in tens of updates. Between updates it keeps two zeroth-moment vectors of the
+Per update the accelerator restricts three fine-mesh vectors, solves the bordered coarse system,
+typically two to six times, with a factorization it keeps while ``1 / k`` changes by less than one
+percent and the steps contract, and adds the prolonged correction. Over a solve this is typically a
+few factorizations in tens of updates. Between updates it keeps two zeroth-moment vectors of the
 transport mesh and the inward current of the lagged angular fluxes per transport cell and group. It
 stores no face currents. During an update it also allocates a vector the size of the flux moments,
 up to three more zeroth-moment vectors, and, for groupsets with lagged angular fluxes, a copy of

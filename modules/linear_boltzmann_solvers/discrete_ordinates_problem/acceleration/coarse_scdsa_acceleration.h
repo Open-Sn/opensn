@@ -173,6 +173,8 @@ private:
   double last_correction_size_ = 0.0;
   /// Whether the warning about a converged iterate with a nonvanishing correction was printed.
   mutable bool warned_nonvanishing_correction_ = false;
+  /// Whether a correction has been prolonged in this solve, so the uncovered nodes were counted.
+  bool checked_kernel_coverage_ = false;
   unsigned int outer_iteration_ = 0;
 
   PetscInt num_unknowns_ = 0;

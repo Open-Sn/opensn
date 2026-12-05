@@ -140,7 +140,9 @@ CoarseMeshProlongation::CoarseMeshProlongation(
   // same reduction finds the largest and the smallest group count. They must agree because every
   // rank decodes the gathered records with its own count.
   std::int64_t local_error = 0;
-  if (not(radius_factor > 0.0) or not std::isfinite(radius_factor))
+  if (num_groups == 0)
+    local_error = 4;
+  else if (not(radius_factor > 0.0) or not std::isfinite(radius_factor))
     local_error = 1;
   else if (local_sites.size() != coarse_mesh.NumLocalCells())
     local_error = 2;
@@ -160,6 +162,7 @@ CoarseMeshProlongation::CoarseMeshProlongation(
                           "Coarse prolongation: one site list per local coarse cell is required.");
   OpenSnInvalidArgumentIf(error == 3,
                           "Coarse prolongation: a site needs no factors or one per group.");
+  OpenSnInvalidArgumentIf(error == 4, "Coarse prolongation: at least one group is required.");
   OpenSnInvalidArgumentIf(check[1] != -check[2],
                           "Coarse prolongation: every rank needs the same number of groups.");
   const int rank = opensn::mpi_comm.rank();
@@ -204,7 +207,6 @@ CoarseMeshProlongation::CoarseMeshProlongation(
   std::vector<GlobalSite> all_sites;
   std::vector<double> all_factors;
   std::map<std::uint64_t, std::array<double, 6>> boxes_by_id;
-  std::array<double, 3> mesh_extent = {0.0, 0.0, 0.0};
   {
     std::size_t k = 0;
     std::size_t v = 0;
@@ -221,8 +223,6 @@ CoarseMeshProlongation::CoarseMeshProlongation(
                 box.begin());
       v += 9;
       boxes_by_id[coarse_id] = box;
-      for (int a = 0; a < 3; ++a)
-        mesh_extent[a] = std::max(mesh_extent[a], box[3 + a] - box[a]);
       all_sites.push_back({centroid, Vector3(), coarse_id, owner, -1});
       for (std::size_t s = 0; s < num_sites; ++s)
       {
@@ -247,18 +247,19 @@ CoarseMeshProlongation::CoarseMeshProlongation(
                          "Coarse prolongation: invalid gathered coarse-cell records.");
   }
 
-  // An axis along which no coarse cell has extent is not a direction of the mesh, and every kernel
-  // ignores it. Along every other axis every kernel has a positive radius, so that the kernels and
-  // the candidate search below select the same sites. Every rank decides this from the same
-  // gathered records, so all ranks throw together.
-  const double largest_extent = *std::max_element(mesh_extent.begin(), mesh_extent.end());
+  // The mesh dimension sets the axes of the kernels: z in 1D, where slabs lie along z, x and y in
+  // 2D, and all three in 3D. Every kernel ignores the other axes and has a positive radius along
+  // these, so that the kernels and the candidate search below select the same sites. Every rank
+  // decides this from the same gathered records, so all ranks throw together.
+  const auto dimension = grid.GetDimension();
+  const std::array<bool, 3> mesh_axes = {dimension >= 2, dimension >= 2, dimension != 2};
   Vector3 max_radius(0.0, 0.0, 0.0);
   for (auto& site : all_sites)
   {
     const auto& box = boxes_by_id.at(site.coarse_id);
     for (int a = 0; a < 3; ++a)
     {
-      if (not(mesh_extent[a] > 1.0e-12 * largest_extent))
+      if (not mesh_axes[a])
         continue;
       const double extent = box[3 + a] - box[a];
       OpenSnLogicalErrorIf(not(extent > 0.0),
