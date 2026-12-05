@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 # Infinite 172-group problem
+# The option sweep_type selects "AAH" (default) or "CBC".
 
 import os
 import sys
@@ -77,6 +78,7 @@ if __name__ == "__main__":
         options={
             "save_angular_flux": True,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     # Initialize and execute solver

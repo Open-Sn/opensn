@@ -8,6 +8,7 @@ Initialize with a transient step from zero state, then advance one BE step with
 TransientSolver using the existing state. The next step should satisfy the analytic update
 phi^{n+1} = (phi^n + dt*Q)/(1 + sigma_t*dt).
 TD_INIT_PASS is 1 if the transient step matches the update within 2%.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -81,6 +82,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     td_solver = TransientSolver(problem=phys, dt=dt, theta=1.0, stop_time=dt, initial_state="zero")

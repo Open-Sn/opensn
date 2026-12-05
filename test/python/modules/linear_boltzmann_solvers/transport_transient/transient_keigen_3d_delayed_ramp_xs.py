@@ -10,6 +10,7 @@ Similar to the prompt ramp, but with delayed neutrons enabled.
 should grow monotonically for this case with reflecting BCs.
 
 TRANSIENT_OK checks finite response and non-decreasing FP.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import math
@@ -119,6 +120,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     keigen = PowerIterationKEigenSolver(problem=phys, max_iters=200, k_tol=1.0e-10)

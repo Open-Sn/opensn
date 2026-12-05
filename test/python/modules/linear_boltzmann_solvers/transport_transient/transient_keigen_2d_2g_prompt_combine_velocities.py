@@ -15,6 +15,7 @@ sigma_f_mix / sigma_f_crit = 1.0 + 1.2 = 2.2.
 FP_RATIO_ACTUAL checks Combine behavior with
 mixed group velocities. TRANSIENT_OK ensures the first transient step is
 finite and positive.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -85,6 +86,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     keigen = PowerIterationKEigenSolver(problem=phys)

@@ -4,6 +4,7 @@
 """
 1D 1G keigenvalue test using power iteration
 Test: Final k-eigenvalue: 0.9995433
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -67,7 +68,8 @@ if __name__ == "__main__":
             "use_precursors": False,
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": True,
-        }
+        },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
     k_solver = NonLinearKEigenSolver(
         problem=phys,
