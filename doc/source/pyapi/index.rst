@@ -326,7 +326,8 @@ Cross section
 -------------
 
 CEPXS-BFP charged-particle CSDA data is loaded through
-``xs.MultiGroupXS.LoadFromCEPXS(..., csda_format=True)`` and enabled for
+``xs.MultiGroupXS.LoadFromCEPXS(..., csda_format=True)``, and Radiant.jl
+FMAC-M data through ``xs.MultiGroupXS.LoadFromRadiant``. CSDA is enabled for
 ``solver.DiscreteOrdinatesProblem`` with ``options={"csda_enabled": True}``.
 See :doc:`/userguide/csda` for the supported workflow, restrictions, and
 balance/output names.

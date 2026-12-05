@@ -4,8 +4,8 @@ CSDA Charged-Particle Transport
 
 OpenSn's CSDA mode adds continuous-slowing-down charged-particle transport to a
 steady-state discrete-ordinates solve. It is intended for electron and positron
-CEPXS-BFP data that includes stopping power, charge deposition, and energy
-deposition data.
+CEPXS-BFP or Radiant.jl data that includes stopping power, charge deposition,
+and energy deposition data.
 
 The CSDA implementation augments the angular sweep with a groupwise energy-loss
 term. It also carries enough terminal charged-particle information to report
@@ -19,7 +19,8 @@ Basic Workflow
 
 The usual CSDA workflow is:
 
-1. Load CEPXS data with ``csda_format=True``.
+1. Load CEPXS data with ``csda_format=True``, or Radiant data produced in its
+   OpenSn CSDA mode.
 2. Enable CSDA on a Cartesian :py:class:`pyopensn.solver.DiscreteOrdinatesProblem`.
 3. Put each contiguous charged-particle group block in a single groupset.
 4. Solve the problem to a tight enough convergence tolerance for balance work.
@@ -160,6 +161,40 @@ linear groups 2 MeV wide and 0.79 with logarithmic groups. The standard library
 gives 0.84 and 0.77, and Monte Carlo gives 0.70. Reverse leakage at such
 energies also depends strongly on the angular quadrature and the scattering
 order, so check convergence in both.
+
+Radiant CSDA Data
+=================
+
+Use :py:meth:`pyopensn.xs.MultiGroupXS.LoadFromRadiant` for FMAC-M libraries
+written by `Radiant.jl <https://github.com/CBienvenue/Radiant.jl>`_:
+
+.. code-block:: python
+
+   xs.LoadFromRadiant("material.fmac", material_id=0)
+
+Produce the library with the Boltzmann Fokker-Planck (``BFP``) scattering model
+and Radiant's OpenSn CSDA mode, ``Cross_Sections.set_opensn_csda(true)``. In
+that mode Radiant:
+
+* computes the restricted stopping power and writes its group averages in an
+  extra FMAC-M record,
+* omits the restricted momentum transfer and keeps elastic scattering in the
+  transfer matrices, so soft collisions slow particles down without deflecting
+  them,
+* leaves the continuous slowing-down contributions out of the energy and charge
+  deposition data, both within each group and at the cutoff, because OpenSn
+  computes them from the stopping power.
+
+The OpenSn CSDA mode is available in a modified version of Radiant. Contact the
+OpenSn developers for more information.
+
+The particle names in the file set the species of each group, so
+``particle_order`` is not needed. Each species keeps its own group structure,
+including its maximum energy. OpenSn imports the same data as for CEPXS:
+transfer data, ``charge_deposition``, energy deposition, and stopping power. The
+``cepxs_energy_deposition`` field function uses the imported Radiant energy
+deposition. OpenSn rejects libraries with momentum transfer, and libraries with
+stopping powers but no group-averaged stopping powers.
 
 Problem Requirements
 ====================
