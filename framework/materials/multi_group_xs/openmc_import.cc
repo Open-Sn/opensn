@@ -22,6 +22,32 @@ IsFinite(const std::vector<double>& values)
   return std::all_of(values.begin(), values.end(), [](double x) { return std::isfinite(x); });
 }
 
+/// Reads a one-dimensional attribute of doubles. Returns false if it is missing or unreadable.
+bool
+ReadDoubleArrayAttribute(hid_t id, const std::string& name, std::vector<double>& values)
+{
+  values.clear();
+  if (H5Aexists(id, name.c_str()) <= 0)
+    return false;
+  const hid_t attribute = H5Aopen(id, name.c_str(), H5P_DEFAULT);
+  if (attribute < 0)
+    return false;
+  const hid_t space = H5Aget_space(attribute);
+  const auto count = space < 0 ? -1 : H5Sget_simple_extent_npoints(space);
+  bool read = count > 0;
+  if (read)
+  {
+    values.resize(static_cast<size_t>(count));
+    read = H5Aread(attribute, H5T_NATIVE_DOUBLE, values.data()) >= 0;
+  }
+  if (space >= 0)
+    H5Sclose(space);
+  H5Aclose(attribute);
+  if (not read)
+    values.clear();
+  return read;
+}
+
 /// Reads a one-dimensional dataset of `size` finite, non-negative values.
 std::vector<double>
 ReadOpenMCVector(hid_t file_id,
@@ -123,9 +149,21 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
   if (not H5ReadAttribute<unsigned int>(file.Id(), "energy_groups", mgxs.num_groups_))
     throw std::runtime_error("Failure reading \"energy_groups\" from " + file_name);
 
-  // Group structure
-  H5ReadDataset1D<double>(file.Id(), "/group structure", mgxs.e_bounds_);
-  std::reverse(mgxs.e_bounds_.begin(), mgxs.e_bounds_.end());
+  // Group structure: OpenMC stores the ascending group bounds in eV as an optional root
+  // attribute. OpenSn stores them descending.
+  if (ReadDoubleArrayAttribute(file.Id(), "group structure", mgxs.e_bounds_))
+  {
+    OpenSnInvalidArgumentIf(mgxs.e_bounds_.size() != static_cast<size_t>(mgxs.num_groups_) + 1,
+                            "The group structure of " + file_name + " has " +
+                              std::to_string(mgxs.e_bounds_.size()) + " bounds. Expected " +
+                              std::to_string(mgxs.num_groups_ + 1) + ".");
+    for (size_t i = 0; i < mgxs.e_bounds_.size(); ++i)
+      OpenSnInvalidArgumentIf(not std::isfinite(mgxs.e_bounds_[i]) or mgxs.e_bounds_[i] < 0.0 or
+                                (i > 0 and not(mgxs.e_bounds_[i] > mgxs.e_bounds_[i - 1])),
+                              "The group structure of " + file_name +
+                                " must be finite, non-negative, and strictly ascending.");
+    std::reverse(mgxs.e_bounds_.begin(), mgxs.e_bounds_.end());
+  }
 
   // Temperature
   log.Log0() << file_name + " cross-section data evaluated at " << temperature << "K\n";
