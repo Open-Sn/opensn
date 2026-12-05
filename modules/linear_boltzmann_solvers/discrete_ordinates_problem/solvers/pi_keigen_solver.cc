@@ -331,8 +331,6 @@ PowerIterationKEigenSolver::ExecuteSolver()
     OpenSnLogicalErrorIf(k_eff_ <= 0.0 or not std::isfinite(k_eff_),
                          GetName() + ": invalid k_eff computed: " + std::to_string(k_eff_));
 
-    const double reactivity = (k_eff_ - 1.0) / k_eff_;
-
     // Check convergence, bookkeeping
     k_eff_change = std::fabs(k_eff_ - k_eff_prev) / k_eff_;
     k_eff_prev = k_eff_;
@@ -416,6 +414,9 @@ PowerIterationKEigenSolver::ExecuteSolver()
 
       const auto ags_summary = ags_solver->GetLastSolveSummary();
       const auto outer_status = IterationStatusFromSolve(converged, nit >= max_iters_);
+      // The reactivity is that of the printed k_eff_, which Anderson mixing may have replaced. The
+      // change still compares the image of this iteration with the previous iterate.
+      const double reactivity = (k_eff_ - 1.0) / k_eff_;
       std::ostringstream iter_info;
       iter_info << FormatKEigenOuterIteration(
         "PI",

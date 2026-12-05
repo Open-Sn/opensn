@@ -6,15 +6,15 @@ Quarter BEAVRS assembly in 2D and 3D with CMFD and coarse SCDSA.
 
 The central BEAVRS assembly (264 fuel pins of 1.6 % enrichment, 24 guide tubes and an instrument
 tube, 975 ppm boron) is modeled in its first quadrant on a pin-resolved polygon mesh of 5153
-cells, with 8-group P1 cross sections collapsed from the 361-group library of the BEAVRS CMFD
-validation package (`assets/xs/beavrs_assembly_8g`). The groups form two groupsets, 0-3 and 4-7,
+cells, with 8-group P1 cross sections collapsed from a 361-group library that internal scripts
+generated (`assets/xs/beavrs_assembly_8g`). The groups form two groupsets, 0-3 and 4-7,
 split at 4 eV, below which upscatter is significant. The mesh is partitioned by METIS, whose
 partitions do not follow the sweep directions, so on several ranks the sweep lags the angular
 fluxes of the cycles between ranks.
 
 * dimension=2: the slice at the assembly midplane (z = 225 cm), with reflecting faces. The
   reference is the converged unaccelerated power iteration.
-* dimension=3: the full height of 460 cm, with the axial materials of the package (end plugs,
+* dimension=3: the full height of 460 cm, with the axial materials of the model (end plugs,
   grids, plenum and the nozzle and reflector regions), reflecting radial faces and vacuum top and
   bottom. The axial layers follow every material interface and are at most `max_layer_cm` thick.
   The tall assembly has a dominance ratio close to 1, so the unaccelerated power iteration is too

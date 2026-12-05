@@ -22,6 +22,7 @@ AndersonMixer::Reset()
   delta_g_.clear();
   previous_f_.clear();
   previous_g_.clear();
+  has_previous_ = false;
   last_depth_ = 0;
   min_residual_norm_ = 0.0;
 }
@@ -113,7 +114,10 @@ AndersonMixer::Mix(const std::vector<double>& x, const std::vector<double>& g)
   min_residual_norm_ = min_residual_norm_ > 0.0 ? std::min(min_residual_norm_, last_residual_norm_)
                                                 : last_residual_norm_;
 
-  if (not previous_f_.empty())
+  // The history is tracked by a flag rather than by the stored vectors, which are empty on a rank
+  // whose local state is empty. Every rank then holds the same number of differences and enters
+  // the same reductions.
+  if (has_previous_)
   {
     OpenSnLogicalErrorIf(previous_f_.size() != f.size(),
                          "AndersonMixer state size changed without a Reset().");
@@ -134,6 +138,7 @@ AndersonMixer::Mix(const std::vector<double>& x, const std::vector<double>& g)
   }
   previous_f_ = f;
   previous_g_ = g;
+  has_previous_ = true;
 
   const auto m = delta_f_.size();
   last_depth_ = 0;

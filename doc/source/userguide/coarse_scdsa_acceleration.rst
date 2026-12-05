@@ -34,6 +34,11 @@ Compared with CMFD:
 Basic Usage
 ===========
 
+The fragment below adds the accelerator to an existing
+:py:class:`pyopensn.solver.DiscreteOrdinatesProblem` ``phys`` that meets the `Requirements`_. The
+coarse mesh is the pin-cell lattice of a 17 x 17 assembly with a 1.26 cm pitch centered on the
+origin.
+
 .. code-block:: python
 
    from pyopensn.solver import CoarseSCDSAAcceleration, PowerIterationKEigenSolver
@@ -59,9 +64,12 @@ Energy Collapse
 ``coarse_groups`` splits the transport groups into consecutive coarse groups, by default only when
 there are more than 16 groups. The coarse cross sections of a coarse cell are collapsed with a
 fixed spectrum: the infinite-medium flux of the cell's homogenized material, driven by the fission
-source of the whole problem. The spectrum is positive whenever every group absorbs, and it does
-not depend on the iterate, so the coarse operator stays fixed. The correction of a coarse group
-returns to its transport groups with the same spectrum, before the spatial prolongation.
+source of the whole problem. The spectrum of a coarse group is positive when every group absorbs
+and the fission source reaches every group of the coarse group, directly or through scattering in
+the cell. Otherwise the coarse group uses a flat spectrum, and a warning reports the number of
+such coarse groups. The spectrum does not depend on the iterate, so the coarse operator stays
+fixed. The correction of a coarse group returns to its transport groups with the same spectrum,
+before the spatial prolongation.
 
 Collapse reduces the coarse problem, whose direct factorization grows with the square of the
 number of coarse groups per cell. It can cost convergence rate. Two transport groups per coarse
@@ -77,7 +85,9 @@ The accelerator therefore splits every coarse cell thicker than ``max_coarse_cel
 transport mean free paths along an axis into equal intervals of that axis. The thickness uses the
 transport cross section of the cell's homogenized material weighted by its infinite-medium
 spectrum. Pin cells of light-water lattices are 2 to 3 mean free paths thick and are kept. An
-assembly or a reflector region given as one coarse cell is split.
+assembly or a reflector region given as one coarse cell is split. The split is made once, and each
+transport cell goes whole to the interval that holds its centroid, so a split cell can still be
+somewhat thicker than ``max_coarse_cell_mfp``.
 
 A coarse cell cannot be smaller than a transport cell. Transport cells many mean free paths thick,
 such as black absorbers meshed with few cells, therefore still converge slowly or not at all.
@@ -104,16 +114,20 @@ mean free path thick.
 Safeguards
 ==========
 
-The fundamental mode is positive. A correction that would take a coarse flux below -0.001 times
+The fundamental mode is positive. A correction that would take a coarse value below -0.001 times
 the largest coarse flux is shortened to the longest step that does not, which keeps the iteration
-from settling on a higher mode. A correction that would have to be shortened below 1% of its
-length, or whose corrected flux has no positive fission production, is skipped.
+from settling on a higher mode. A coarse value is the restricted transport flux of a coarse cell
+in one transport group plus its correction. The test is made before the prolongation, which
+blends the corrections of neighboring coarse cells, so the corrected flux at a transport node can
+still be negative. A correction that would have to be shortened below 1% of its length, or whose
+corrected flux has no positive fission production, is skipped.
 
 On a coarse mesh where the iteration is unstable, the iteration can settle at a state that is not
 a transport eigenpair, with a correction that does not vanish. Convergence therefore also requires
-the last correction to be below 100 times the power-iteration tolerance (``fission_source_tol``,
-or ``k_tol`` without it), relative to the coarse flux. A solve that stops at such a state warns
-and does not report convergence.
+the largest coarse correction of the last update, relative to the largest coarse flux, to be at
+most 100 times the power-iteration tolerance. The tolerance is ``fission_source_tol``, or
+``k_tol`` without it, but at least 1e-12, so the bound is never below 1e-10. A solve that stops
+at such a state warns and does not report convergence.
 
 Requirements
 ============
@@ -179,17 +193,21 @@ Prolongation
 
 The correction is defined on the coarse cells. It reaches the transport nodes through a partition
 of unity of compactly supported kernels centered on the coarse-cell centroids, with radius
-``prolongation_radius`` (default 1.5) times the extent of each coarse cell along each axis. The
-value at a node depends only on its position, so the correction is continuous across coarse-cell
-faces on any coarse mesh. A correction that is constant in each coarse cell, or that jumps at
-coarse faces, is unstable on coarse cells thicker than one to a few mean free paths. Kernel radii
-below about 1.5 have the same problem.
+``prolongation_radius`` (default 1.5) times the extent of each coarse cell along each axis. Where a
+kernel reaches, the value at a node depends only on its position, so the correction is continuous
+across coarse-cell faces on any coarse mesh. A node that no kernel reaches takes the correction of
+its own coarse cell, which can jump between coarse cells. The first power iteration warns with the
+number of such nodes, and a larger ``prolongation_radius`` removes them. A correction that is
+constant in each coarse cell, or that jumps at coarse faces, is unstable on coarse cells thicker
+than one to a few mean free paths. Kernel radii below about 1.5 have the same problem.
 
 Boundaries enter through extra kernels at the boundary faces. On a vacuum face the kernel carries
 the face value of the coarse Marshak solution, so the correction falls toward the boundary as the
 error does. Without it, a coarse cell thicker than a few mean free paths next to a vacuum face is
 unstable. On a reflecting face the kernel sits at the mirror image of the coarse centroid and
-carries the cell's value, which gives a zero normal gradient.
+carries the cell's value, so the centroid kernel and its image are symmetric about the face.
+Other kernels without an image across the face, such as those of coarse cells farther from it, can
+also reach the face, and the correction then has a nonzero normal gradient there.
 
 Lagged Angular Fluxes
 =====================
@@ -203,13 +221,17 @@ infinite medium, converges to the exact infinite-medium eigenvalue.
 Cost
 ====
 
-Per update the accelerator restricts three fine-mesh vectors, solves the bordered coarse system
-two to six times with a factorization it keeps while ``1 / k`` changes by less than one percent
-and the steps contract, and adds the prolonged correction. Over a solve this is typically a few
-factorizations in tens of updates. It stores two zeroth-moment
-vectors of the transport mesh and no face currents. Every rank holds the centroid, bounding box
-and boundary points of every coarse cell, as CMFD's global aggregation holds its coarse-cell data.
-Each correction exchanges only the coarse values near a rank's cells.
+Per update the accelerator restricts three fine-mesh vectors, solves the bordered coarse system two
+to six times with a factorization it keeps while ``1 / k`` changes by less than one percent and the
+steps contract, and adds the prolonged correction. Over a solve this is typically a few
+factorizations in tens of updates. Between updates it keeps two zeroth-moment vectors of the
+transport mesh and the inward current of the lagged angular fluxes per transport cell and group. It
+stores no face currents. During an update it also allocates a vector the size of the flux moments,
+up to three more zeroth-moment vectors, and, for groupsets with lagged angular fluxes, a copy of
+those fluxes. The flux-moment vector is as large as one zeroth-moment vector per flux moment. Every
+rank holds the centroid, bounding box and boundary points of every coarse cell, as CMFD's global
+aggregation holds its coarse-cell data. Each correction exchanges only the coarse values near a
+rank's cells.
 
 Diagnostics
 ===========
@@ -217,5 +239,7 @@ Diagnostics
 ``verbose=True`` prints the Newton steps of each coarse solve and the eigenvalue of each
 correction. A coarse solve that does not converge skips the correction for that power iteration
 with a warning, and the power iteration keeps the transport update and its eigenvalue.
-``CoarseSCDSAAcceleration.GetNumSkippedCorrections()``, ``GetNumShortenedCorrections()``, and
-``GetNumFactorizations()`` report the counts after a solve.
+A correction skipped by the safeguards above also keeps the transport update.
+``CoarseSCDSAAcceleration.GetNumSkippedCorrections()`` counts the corrections skipped for any of
+these reasons. ``GetNumShortenedCorrections()`` and ``GetNumFactorizations()`` report the other
+counts after a solve.

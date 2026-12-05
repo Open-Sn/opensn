@@ -1382,6 +1382,28 @@ CoarseMesh::BuildCartesianOverlay(const Mesh& grid,
 }
 
 CoarseMesh
+CoarseMesh::BuildFromRegionKeys(const Mesh& grid,
+                                const std::map<uint64_t, uint64_t>& local_cell_keys)
+{
+  // The keys are checked on every rank before the first collective of the build, so that all
+  // ranks throw. Keys that match local cells are distinct, so the count of the others is
+  // nonnegative.
+  const auto num_local_cells = grid.GetLocalCells().size();
+  std::size_t local_missing = 0;
+  for (const auto& cell : grid.GetLocalCells())
+    if (local_cell_keys.count(cell->global_id) == 0)
+      ++local_missing;
+  const std::size_t local_extra = local_cell_keys.size() - (num_local_cells - local_missing);
+  std::size_t mismatches = 0;
+  opensn::mpi_comm.all_reduce(local_missing + local_extra, mismatches, mpi::op::sum<std::size_t>());
+  OpenSnInvalidArgumentIf(mismatches > 0,
+                          "Coarse mesh: " + std::to_string(mismatches) +
+                            " region keys are missing for local fine cells or name fine cells "
+                            "that are not local. Each rank needs one key per local fine cell.");
+  return BuildOverlay(grid, local_cell_keys);
+}
+
+CoarseMesh
 CoarseMesh::BuildOverlay(const Mesh& grid, const std::map<uint64_t, uint64_t>& local_cell_keys)
 {
   OpenSnLogicalErrorIf(local_cell_keys.size() != grid.GetLocalCells().size(),

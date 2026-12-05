@@ -41,11 +41,14 @@ struct CoarseProlongationSite
  * `sum_s w_s(x) f_s v_s / sum_s w_s(x)`, where `v_s` is the value of the site's coarse cell,
  * `f_s` its factor and `w_s` the Wendland C2 kernel `(1 - r)^4 (4 r + 1)` of the scaled distance
  * `r = |(x - p_s) / R_s|`. The kernel radius `R_s` is `radius_factor` times the extent of the
- * coarse cell's bounding box along each axis. Axes along which the coarse cell has no extent are
- * ignored. The value depends only on x, so it is continuous across coarse-cell faces, and it
- * reproduces constants away from sites with factors. A kernel radius of 1.5 coarse cells keeps the
- * transition smooth on the coarse scale, which the stability of an additive coarse correction
- * needs on optically thick coarse cells.
+ * coarse cell's bounding box along each axis. Axes along which no coarse cell has extent are
+ * ignored. Where some kernel reaches x, the value depends only on x, so it is continuous across
+ * coarse-cell faces, and it reproduces constants away from sites with factors. A point that no
+ * kernel reaches takes the value of its own transport cell's coarse cell instead, so the
+ * prolongation can jump there. A small radius factor can leave such points, for example where
+ * coarse cells meet when the factor is 0.5. Prolong returns their number. A kernel radius of 1.5
+ * coarse cells keeps the transition smooth on the coarse scale, which the stability of an additive
+ * coarse correction needs on optically thick coarse cells.
  *
  * Construction gathers the centroid, bounding box and sites of every coarse cell to every rank,
  * like the coarse-cell data CoarseMesh replicates for global aggregation. Each evaluation
@@ -59,7 +62,7 @@ public:
    *
    * \param grid Transport mesh.
    * \param coarse_mesh Coarse mesh of `grid`.
-   * \param num_groups Number of values per coarse cell.
+   * \param num_groups Number of values per coarse cell. It must be the same on every rank.
    * \param local_sites Extra sites of each local coarse cell, indexed by local id. A site's
    *        factors are empty or have `num_groups` entries.
    * \param radius_factor Kernel radius in coarse-cell extents. Must be positive.

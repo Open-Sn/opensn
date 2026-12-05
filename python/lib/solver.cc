@@ -3031,9 +3031,12 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
 
     The prolongation is a partition of unity of compactly supported kernels on the coarse-cell
     centroids, with extra kernels at boundary faces: the face value of the coarse Marshak
-    solution on vacuum faces and the mirror image of the centroid on reflecting faces. It is
-    continuous across coarse faces on any coarse mesh, which the stability of an additive
-    correction on optically thick coarse cells requires.
+    solution on vacuum faces and the mirror image of the centroid on reflecting faces. Where a
+    kernel reaches, the correction depends only on position and is continuous across coarse faces
+    on any coarse mesh, which the stability of an additive correction on optically thick coarse
+    cells requires. A transport node that no kernel reaches takes the correction of its own coarse
+    cell, which can jump between coarse cells. The first power iteration warns with the number of
+    such nodes. Increase ``prolongation_radius`` to remove them.
 
     Coarse cells thicker than ``max_coarse_cell_mfp`` mean free paths along an axis are split
     into equal intervals of that axis. A coarse cell many mean free paths thick cannot represent
@@ -3044,11 +3047,15 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     :class:`pyopensn.solver.PowerIterationKEigenSolver`) removes the slowly decaying modes of such
     meshes, and modes that the correction overshoots.
 
-    Safeguards: a correction that would make the coarse flux negative is shortened, which keeps
-    the iteration on the fundamental mode, and one whose corrected flux has no positive fission
-    production is skipped. Convergence also requires the last correction to be below 100 times the
-    power-iteration tolerance relative to the coarse flux: an iteration that is unstable on its
-    coarse mesh can otherwise settle at a state that is not a transport eigenpair.
+    Safeguards: a correction that would take a coarse value, the restricted flux of a coarse cell
+    in a transport group plus its correction, below -0.001 times the largest coarse flux is
+    shortened, which keeps the iteration on the fundamental mode. The test is made before the
+    prolongation, so the corrected nodal flux can still be negative. A correction that would have
+    to be shortened below 1% of its length, or whose corrected flux has no positive fission
+    production, is skipped. Convergence also requires the last correction to be at most 100 times
+    the power-iteration tolerance (``fission_source_tol``, or ``k_tol`` without it, but at least
+    1e-12) relative to the coarse flux. An iteration that is unstable on its coarse mesh can
+    otherwise settle at a state that is not a transport eigenpair.
 
     The last transport pass of each power iteration must have a known scattering source. With
     ``sweeps_per_update`` m > 1 the solver's pass does m - 1 sweeps per groupset and the
@@ -3084,7 +3091,8 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     max_coarse_cell_mfp: float, default=3.0
         Largest optical thickness of a coarse cell along each axis, in transport mean free paths
         of its homogenized material weighted by its infinite-medium spectrum. Thicker cells are
-        split. Pin cells of light-water lattices are about 2 to 3 mean free paths thick and are
+        split once into equal intervals, and each transport cell goes whole to the interval of its
+        centroid, so a split cell can still be somewhat thicker. Pin cells of light-water lattices are about 2 to 3 mean free paths thick and are
         kept. Smaller values give fewer power iterations and more coarse unknowns. In small
         problems with vacuum on every side and few directions, cells near the default limit can
         make the iteration diverge, and 2 or Anderson mixing converges. Zero keeps the coarse
@@ -3120,8 +3128,11 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     "GetNumSkippedCorrections",
     &CoarseSCDSAAcceleration::GetNumSkippedCorrections,
     R"(
-    Return the number of corrections skipped in the last ``Execute()`` because the coarse solve
-    failed.
+    Return the number of corrections skipped in the last ``Execute()``.
+
+    A correction is skipped when the coarse solve fails, when the positivity safeguard would
+    shorten it below 1% of its length, or when the corrected flux has no positive fission
+    production. The power iteration then keeps the transport update and its eigenvalue.
     )"
   );
   coarse_scdsa_acceleration.def(

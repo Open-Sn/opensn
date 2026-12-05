@@ -32,8 +32,9 @@ public:
 
   /**
    * Records the iterate x and its image g = G(x) and returns the next iterate. All ranks must call
-   * this with vectors whose local sizes are unchanged since the last Reset(). Returns g, and
-   * discards the history, if the least-squares problem is singular. Collective.
+   * this with vectors whose local sizes are unchanged since the last Reset(). A local size may be
+   * zero. Returns g, and discards the history, if the least-squares problem is singular.
+   * Collective.
    */
   std::vector<double> Mix(const std::vector<double>& x, const std::vector<double>& g);
 
@@ -52,6 +53,7 @@ private:
   std::deque<std::vector<double>> delta_g_;
   std::vector<double> previous_f_;
   std::vector<double> previous_g_;
+  bool has_previous_ = false;
   unsigned int last_depth_ = 0;
   double last_residual_norm_ = 0.0;
   double last_gamma_norm_ = 0.0;

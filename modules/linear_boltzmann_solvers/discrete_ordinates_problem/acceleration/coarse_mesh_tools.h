@@ -18,10 +18,14 @@ class Mesh;
  *
  * The groups first_group to first_group + num_groups - 1 are summed in consecutive coarse groups
  * of group_aggregation_size groups. The result holds the values of the local coarse cells, indexed
- * by `coarse cell local id * num_coarse_groups + coarse group`. Fine cells send their integrals to
+ * by `coarse cell local id * num_coarse_groups + coarse group`. Each value is the integral of the
+ * flux in the measure of the cell integrals divided by the Cartesian volume of the coarse cell. In
+ * 2D RZ geometry it is therefore the mean flux times the mean radius of the coarse cell, and the
+ * Cartesian volume times the value is the r-weighted integral. Fine cells send their integrals to
  * the owners of their coarse cells, so the operation is collective.
  *
- * \throw std::invalid_argument If phi has the wrong size or group_aggregation_size is zero.
+ * \throw std::invalid_argument On every rank, if group_aggregation_size is zero, the group range
+ *        exceeds the problem's groups, or phi has the wrong size on any rank.
  */
 std::vector<double> RestrictScalarFluxToCoarseMesh(const DiscreteOrdinatesProblem& do_problem,
                                                    unsigned int first_group,
@@ -43,10 +47,14 @@ std::vector<double> RestrictScalarFluxToCoarseMesh(const DiscreteOrdinatesProble
  */
 double CoarseMeshMeasureWeight(const DiscreteOrdinatesProblem& do_problem, const Vector3& point);
 
-/// Multigroup diffusion coefficients of one coarse cell.
+/// Multigroup diffusion coefficients of one coarse cell. Each group vector has G entries.
 struct CoarseCellXS
 {
+  /// Diffusion coefficient, with the void cap of HomogenizeCoarseMeshXS.
   std::vector<double> diffusion;
+  /// Homogenized transport cross section, without the cap. CollapseCoarseMeshXS leaves it empty
+  /// when it merges groups.
+  std::vector<double> transport;
   std::vector<double> removal;
   /// Row-major [g * G + gp]: transfer from gp to g, without the diagonal.
   std::vector<double> scattering;
@@ -73,13 +81,18 @@ struct CoarseMeshXS
 CoarseMeshXS HomogenizeCoarseMeshXS(const DiscreteOrdinatesProblem& do_problem,
                                     const CoarseMesh& coarse_mesh);
 
-/// The fission source of the whole problem from a flat flux, by group. Collective.
+/**
+ * The fission source of the whole problem from a flat flux, by group. Each of the xs.cells has a
+ * production matrix of xs.num_groups by xs.num_groups entries, and xs.volumes holds one volume per
+ * cell, in the same local order. The result has xs.num_groups entries. Collective.
+ */
 std::vector<double> FlatFluxFissionSource(const CoarseMeshXS& xs);
 
 /**
  * Solves (T - S) xi = s for one coarse cell, with T - S its removal minus its transfers between
- * groups. Returns an empty vector if T - S is singular. T - S is an M-matrix when every group
- * absorbs, and xi is then positive for a positive source.
+ * groups. The group count G is the size of xs.removal. xs.scattering has G by G entries and source
+ * has G entries. Returns an empty vector if T - S is singular. T - S is an M-matrix when every
+ * group absorbs, and xi is then positive for a positive source.
  */
 std::vector<double> InfiniteMediumSpectrum(const CoarseCellXS& xs,
                                            const std::vector<double>& source);
@@ -113,9 +126,11 @@ bool MergeSliverCoarseCells(const Mesh& grid, CoarseMesh& coarse_mesh, const std
 /**
  * Splits each coarse cell whose optical thickness along an axis exceeds max_mfp into equal
  * intervals of its bounding box along that axis, and rebuilds the coarse mesh. The thickness uses
- * the transport cross section 1 / (3 D) of the cell's coefficients `xs`, weighted by its
- * infinite-medium spectrum. Returns whether a cell was split, which is logged with `name`. A
- * nonpositive max_mfp splits nothing. Collective.
+ * the uncapped transport cross section of the cell's coefficients `xs`, from
+ * HomogenizeCoarseMeshXS, weighted by its infinite-medium spectrum. A cell without a positive
+ * spectrum weights its groups equally. The split runs once. Each rebuilt cell takes whole fine
+ * cells by centroid, so it can exceed max_mfp. Returns whether a cell was split, which is logged
+ * with `name`. A nonpositive max_mfp splits nothing. Collective.
  */
 bool SplitThickCoarseCells(const Mesh& grid,
                            CoarseMesh& coarse_mesh,

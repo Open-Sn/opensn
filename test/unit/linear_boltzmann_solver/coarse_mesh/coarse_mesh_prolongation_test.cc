@@ -7,9 +7,12 @@
 #include "framework/runtime.h"
 #include "test/unit/common/mesh_builders.h"
 #include "gtest/gtest.h"
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <map>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 using namespace opensn;
@@ -27,17 +30,14 @@ CellVertices(const Mesh& grid, const Cell& cell)
   return points;
 }
 
-/// Gathers (key, value) pairs from every rank.
-template <typename K>
-std::vector<std::pair<K, double>>
-GatherPairs(const std::vector<std::pair<K, double>>& local)
+/// Gathers fixed-size records from every rank.
+template <std::size_t N>
+std::vector<std::array<double, N>>
+GatherRecords(const std::vector<std::array<double, N>>& local)
 {
   std::vector<double> flat;
-  for (const auto& [key, v] : local)
-  {
-    flat.push_back(static_cast<double>(key));
-    flat.push_back(v);
-  }
+  for (const auto& record : local)
+    flat.insert(flat.end(), record.begin(), record.end());
   const int count = static_cast<int>(flat.size());
   std::vector<int> counts(opensn::mpi_comm.size(), 0);
   opensn::mpi_comm.all_gather(count, counts);
@@ -46,10 +46,10 @@ GatherPairs(const std::vector<std::pair<K, double>>& local)
     displacements[r] = displacements[r - 1] + counts[r - 1];
   std::vector<double> global;
   opensn::mpi_comm.all_gather(flat, global, counts, displacements);
-  std::vector<std::pair<K, double>> pairs;
-  for (std::size_t i = 0; i < global.size(); i += 2)
-    pairs.emplace_back(static_cast<K>(global[i]), global[i + 1]);
-  return pairs;
+  std::vector<std::array<double, N>> records(global.size() / N);
+  for (std::size_t i = 0; i < records.size(); ++i)
+    std::copy_n(global.begin() + static_cast<std::ptrdiff_t>(i * N), N, records[i].begin());
+  return records;
 }
 
 } // namespace
@@ -76,12 +76,13 @@ TEST(CoarseMeshProlongation, ReproducesConstantsAndIsContinuousAcrossCoarseFaces
   EXPECT_EQ(uncovered, 0U);
 
   // A field that differs in every coarse cell gives one value per vertex, on every rank, although
-  // vertices on coarse faces belong to cells of different coarse cells.
+  // vertices on coarse faces belong to cells of different coarse cells. Each record is (vertex,
+  // coarse cell of the visiting transport cell, value).
   std::vector<double> varying(coarse_mesh.NumLocalCells() * num_groups, 0.0);
   for (const auto& coarse_cell : coarse_mesh.LocalCells())
     varying[static_cast<std::size_t>(coarse_cell.local_id) * num_groups] =
       1.0 + std::sin(1.3 * static_cast<double>(coarse_cell.global_id));
-  std::vector<std::pair<uint64_t, double>> local_values;
+  std::vector<std::array<double, 3>> local_values;
   prolongation.Prolong(
     varying,
     [&grid](const Cell& cell) { return CellVertices(*grid, cell); },
@@ -90,21 +91,28 @@ TEST(CoarseMeshProlongation, ReproducesConstantsAndIsContinuousAcrossCoarseFaces
         const unsigned int g,
         const double v)
     {
-      if (g == 0)
-        local_values.emplace_back(grid->GetLocalCells()[cell_local_id]->vertex_ids[point], v);
+      if (g != 0)
+        return;
+      const auto& cell = *grid->GetLocalCells()[cell_local_id];
+      local_values.push_back({static_cast<double>(cell.vertex_ids[point]),
+                              static_cast<double>(coarse_mesh.MapFineCell(cell.global_id)),
+                              v});
     });
-  std::map<uint64_t, double> first_value;
-  std::size_t shared = 0;
-  for (const auto& [vertex, v] : GatherPairs(local_values))
+  // The first visit of each vertex: (coarse cell, value).
+  std::map<uint64_t, std::pair<uint64_t, double>> first_visit;
+  std::size_t across_coarse_faces = 0;
+  for (const auto& [vertex_value, coarse_value, v] : GatherRecords(local_values))
   {
-    const auto [it, inserted] = first_value.emplace(vertex, v);
-    if (not inserted)
-    {
-      ++shared;
-      EXPECT_NEAR(v, it->second, 1.0e-13) << "vertex " << vertex;
-    }
+    const auto vertex = static_cast<uint64_t>(vertex_value);
+    const auto coarse_id = static_cast<uint64_t>(coarse_value);
+    const auto [it, inserted] = first_visit.emplace(vertex, std::make_pair(coarse_id, v));
+    if (inserted)
+      continue;
+    EXPECT_NEAR(v, it->second.second, 1.0e-13) << "vertex " << vertex;
+    if (coarse_id != it->second.first)
+      ++across_coarse_faces;
   }
-  EXPECT_GT(shared, 0U);
+  EXPECT_GT(across_coarse_faces, 0U);
 }
 
 TEST(CoarseMeshProlongation, BoundarySiteBlendsTheFactorNearItsFace)
@@ -121,17 +129,17 @@ TEST(CoarseMeshProlongation, BoundarySiteBlendsTheFactorNearItsFace)
 
   // Values at the vertices of every rank's cells, keyed by z.
   const std::vector<double> ones(coarse_mesh.NumLocalCells(), 1.0);
-  std::vector<std::pair<double, double>> local_values;
+  std::vector<std::array<double, 2>> local_values;
   const auto uncovered = prolongation.Prolong(
     ones,
     [&grid](const Cell& cell) { return CellVertices(*grid, cell); },
     [&](const std::uint32_t cell_local_id, const std::size_t point, unsigned int, const double v)
     {
       const auto& cell = *grid->GetLocalCells()[cell_local_id];
-      local_values.emplace_back(grid->GlobalVertex(cell.vertex_ids[point]).z, v);
+      local_values.push_back({grid->GlobalVertex(cell.vertex_ids[point]).z, v});
     });
   EXPECT_EQ(uncovered, 0U);
-  const auto values = GatherPairs(local_values);
+  const auto values = GatherRecords(local_values);
 
   // At z = 10 the boundary site has weight 1 and the last centroid (z = 9, radius 3) has the
   // Wendland weight of r = 1/3. Every point farther than 3 from z = 10 sees no boundary site.

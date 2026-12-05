@@ -78,3 +78,44 @@ TEST(AndersonMixerTest, FirstCallAndStationaryStateReturnImage)
   EXPECT_EQ(mixer.Mix(x, x), x);
   EXPECT_EQ(mixer.LastDepth(), 0U);
 }
+
+TEST(AndersonMixerTest, RankDistinctStatesUseGlobalLeastSquares)
+{
+  // Each rank holds one entry, with a different state on rank 0 than on the other P - 1 ranks.
+  // With x = 0 in both calls, f = g and dF = dG = d, where d = g1 - g0 is -1 on rank 0 and +1
+  // elsewhere. The global least-squares coefficient is gamma = sum(d g1) / sum(d d)
+  // = (-1 + 3 (P - 1)) / P = (3 P - 4) / P, so the next iterate g1 - gamma d is 4 (P - 1) / P on
+  // rank 0 and 4 / P elsewhere. A rank-local solve gives gamma = -1 on rank 0 and 3 elsewhere,
+  // hence 0 on every rank, which differs from the global result for P >= 2.
+  const auto num_ranks = static_cast<double>(mpi_comm.size());
+  const bool first = mpi_comm.rank() == 0;
+  AndersonMixer mixer(1);
+  const std::vector<double> zero = {0.0};
+  const std::vector<double> g0 = {2.0};
+  const std::vector<double> g1 = {first ? 1.0 : 3.0};
+  EXPECT_EQ(mixer.Mix(zero, g0), g0);
+  // The residual norm sqrt(9 P - 8) is below twice the first one, 2 sqrt(P), so the mixer keeps
+  // its history.
+  const auto next = mixer.Mix(zero, g1);
+  ASSERT_EQ(next.size(), 1U);
+  EXPECT_EQ(mixer.LastDepth(), 1U);
+  // The values are O(1) and pass through a few roundings.
+  const double tolerance = 1.0e-13;
+  EXPECT_NEAR(mixer.LastResidualNorm(), std::sqrt(9.0 * num_ranks - 8.0), tolerance);
+  EXPECT_NEAR(mixer.LastGammaNorm(), std::fabs(3.0 * num_ranks - 4.0) / num_ranks, tolerance);
+  const double expected = first ? 4.0 * (num_ranks - 1.0) / num_ranks : 4.0 / num_ranks;
+  EXPECT_NEAR(next[0], expected, tolerance);
+}
+
+TEST(AndersonMixerTest, RankWithEmptyStateJoinsReductions)
+{
+  // With more than one rank, the last rank holds no entries. It must still enter every reduction,
+  // and the other ranks must reach the fixed point as in SolvesLinearMapInFewIterations.
+  const bool empty = mpi_comm.size() > 1 and mpi_comm.rank() == mpi_comm.size() - 1;
+  AndersonMixer mixer(3);
+  std::vector<double> x = empty ? std::vector<double>{} : std::vector<double>{0.0, 3.0, -2.0};
+  for (int k = 0; k < 6; ++k)
+    x = mixer.Mix(x, Apply(x));
+  EXPECT_EQ(x.size(), empty ? 0U : 3U);
+  EXPECT_LT(GlobalError(x), 1.0e-9);
+}

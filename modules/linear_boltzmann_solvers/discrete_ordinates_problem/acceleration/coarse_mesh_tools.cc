@@ -79,11 +79,22 @@ RestrictScalarFluxToCoarseMesh(const DiscreteOrdinatesProblem& do_problem,
   const auto& transport_views = do_problem.GetCellTransportViews();
   const auto& unit_cell_matrices = do_problem.GetUnitCellMatrices();
 
-  OpenSnInvalidArgumentIf(phi.size() != do_problem.GetPhiNewLocal().size(),
-                          "Input scalar flux vector size does not match the transport problem.");
-
-  OpenSnInvalidArgumentIf(group_aggregation_size == 0,
-                          "Coarse group aggregation size must be greater than zero.");
+  // The input is checked on every rank before the first collective, so that all ranks throw.
+  const auto num_problem_groups = do_problem.GetNumGroups();
+  int local_error = 0;
+  if (group_aggregation_size == 0)
+    local_error = 1;
+  else if (first_group > num_problem_groups or num_groups > num_problem_groups - first_group)
+    local_error = 2;
+  else if (phi.size() != do_problem.GetPhiNewLocal().size())
+    local_error = 3;
+  int error = 0;
+  opensn::mpi_comm.all_reduce(local_error, error, mpi::op::max<int>());
+  OpenSnInvalidArgumentIf(error == 1, "Coarse group aggregation size must be greater than zero.");
+  OpenSnInvalidArgumentIf(error == 2,
+                          "Coarse-mesh restriction group range exceeds the problem's groups.");
+  OpenSnInvalidArgumentIf(
+    error == 3, "Input scalar flux vector size does not match the transport problem on some rank.");
 
   const unsigned int num_coarse_groups = NumCoarseGroups(num_groups, group_aggregation_size);
   std::vector<double> coarse_phi(coarse_mesh.NumLocalCells() * num_coarse_groups, 0.0);
@@ -275,6 +286,7 @@ HomogenizeCoarseMeshXS(const DiscreteOrdinatesProblem& do_problem, const CoarseM
     }
     const double cap = exposed_area > 0.0 ? void_diffusion_factor * volume / exposed_area
                                           : MultiGroupXS::MAX_DIFFUSION_COEFFICIENT;
+    xs.transport = sigma_tr;
     for (std::size_t g = 0; g < G; ++g)
       xs.diffusion[g] = sigma_tr[g] >= MultiGroupXS::TRANSPORT_XS_TOLERANCE
                           ? std::min(1.0 / (3.0 * sigma_tr[g]), cap)
@@ -548,7 +560,8 @@ SplitThickCoarseCells(const Mesh& grid,
   const auto boxes = ComputeCoarseCellBoxes(grid, coarse_mesh);
 
   // The number of equal intervals of each local coarse cell along each axis, from its transport
-  // cross section weighted by its infinite-medium spectrum.
+  // cross section weighted by its infinite-medium spectrum. The void cap of the diffusion
+  // coefficient conditions the coarse matrix and does not change the thickness.
   std::vector<std::array<int, 3>> intervals(coarse_mesh.NumLocalCells(), {1, 1, 1});
   std::size_t local_split = 0;
   for (const auto& coarse_cell : coarse_mesh.LocalCells())
@@ -561,7 +574,14 @@ SplitThickCoarseCells(const Mesh& grid,
     {
       const double w = (not xi.empty() and xi[g] > 0.0 and std::isfinite(xi[g])) ? xi[g] : 0.0;
       weight += w;
-      weighted_sigma_tr += w / (3.0 * cell_xs.diffusion[g]);
+      weighted_sigma_tr += w * cell_xs.transport[g];
+    }
+    // A cell without a positive spectrum, such as a pure scatterer whose removal is zero, weights
+    // its groups equally, as the energy collapse does.
+    if (not(weight > 0.0))
+    {
+      weight = static_cast<double>(G);
+      weighted_sigma_tr = std::accumulate(cell_xs.transport.begin(), cell_xs.transport.end(), 0.0);
     }
     if (not(weight > 0.0))
       continue;

@@ -50,10 +50,11 @@ public:
   void PrePowerIteration() final;
   double PostPowerIteration() final;
   /**
-   * True when the last correction was applied and is below 100 times the power iteration's
-   * tolerance (fission_source_tol, or k_tol without it) relative to the coarse flux. The fixed
-   * point of a correction that does not vanish is not a transport eigenpair, even when k and the
-   * fission source no longer change. Called by the power iteration only when its own tests pass.
+   * True when the last correction was applied and is at most 100 times the power iteration's
+   * tolerance (fission_source_tol, or k_tol without it, but at least 1e-12) relative to the coarse
+   * flux. The fixed point of a correction that does not vanish is not a transport eigenpair, even
+   * when k and the fission source no longer change. Called by the power iteration only when its own
+   * tests pass.
    */
   bool AllowsPowerIterationConvergence() const final;
   /**
@@ -66,7 +67,11 @@ public:
 
   /// Global number of coarse cells. Zero before Initialize().
   std::size_t GetNumCoarseCells() const { return coarse_mesh_.NumGlobalCells(); }
-  /// Number of corrections skipped in the last Execute() because the coarse solve failed.
+  /**
+   * Number of corrections skipped in the last Execute(): the coarse solve failed, the positivity
+   * guard would have shortened the correction below 1% of its length, or the corrected flux had no
+   * positive finite fission production.
+   */
   unsigned int GetNumSkippedCorrections() const { return num_skipped_corrections_; }
   /// Number of factorizations of the coarse Newton matrix in the last Execute().
   unsigned int GetNumFactorizations() const { return num_factorizations_; }
@@ -95,7 +100,7 @@ private:
   PetscInt MapDOF(uint64_t coarse_cell_global_id, unsigned int g) const;
   /// Zeroth moments of a flux-moment vector, indexed by `(node offset + node) * G + g`.
   std::vector<double> ExtractPhi0(const std::vector<double>& phi) const;
-  /// Writes zeroth moments into a zeroed flux-moment vector of the problem's size.
+  /// Writes zeroth moments into a flux-moment vector of the problem's size. Other moments are kept.
   void SetPhi0(const std::vector<double>& phi0, std::vector<double>& phi) const;
   /**
    * Inward partial current of the lagged angular fluxes, integrated over the faces through which

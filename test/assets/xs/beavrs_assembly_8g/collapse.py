@@ -6,11 +6,11 @@ Collapse the 361-group BEAVRS assembly library to 8 groups, writing OpenSn mat<N
 
 usage: collapse.py mgxs.h5 OUTDIR
 
-`mgxs.h5` is the OpenMC multigroup library of the 3D quarter assembly of the BEAVRS CMFD
-validation package (`assembly3d_quarter/xs/mgxs.h5`, 361 groups, P3, 566 K), checked against the
-sha256 digest below. The coarse group edges are 0.1, 0.3, 0.625, 1, 4, 5530 and 821000 eV.
-Groups 4 to 7, below 4 eV, upscatter up to 21 % of what a group scatters out. Groups 0 to 3
-receive at most 2 % of it.
+`mgxs.h5` is an OpenMC multigroup library of the 3D quarter assembly (361 groups, P3, 566 K) that
+internal scripts generated from the BEAVRS model. There is no formal validation package. The library
+is checked against the sha256 digest below. The coarse group edges are 0.1, 0.3, 0.625, 1, 4, 5530
+and 821000 eV. Groups 4 to 7, below 4 eV, upscatter up to 21 % of what a group scatters out. Groups
+0 to 3 receive at most 2 % of it.
 
 Every material is collapsed with one weighting spectrum: the infinite-medium flux of the
 area-weighted mixture of the assembly midplane (z = 225 cm) in `../../mesh/beavrs_assembly`,
@@ -55,8 +55,12 @@ def midplane_fractions():
     """Area fraction of each material at the midplane, keyed by material ID."""
     fixture = json.loads((FIXTURE / "assembly_quarter.json").read_text())
     areas, blocks = polygon_areas(FIXTURE / "assembly_quarter.vtu")
+    stacks = fixture["column_stacks"]
+    # Every polygon needs one column class that the stacks list, or its area would be dropped.
+    if len(blocks) != len(areas) or blocks.min() < 0 or blocks.max() >= len(stacks):
+        raise ValueError("the fixture mesh BlockIDs do not match its column classes")
     fractions = {}
-    for c, runs in enumerate(fixture["column_stacks"]):
+    for c, runs in enumerate(stacks):
         material = [m for bottom, m in runs if bottom <= MIDPLANE_CM][-1]
         fractions[material] = fractions.get(material, 0.0) + areas[blocks == c].sum()
     total = sum(fractions.values())

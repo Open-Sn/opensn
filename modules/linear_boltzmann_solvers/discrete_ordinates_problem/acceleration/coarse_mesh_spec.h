@@ -60,8 +60,9 @@ void AddCoarseGroupsParameter(InputParameters& params);
 
 /**
  * Returns the number of transport groups per coarse group for the `coarse_groups` parameter
- * block: all groups when "auto" and G <= 16, otherwise ceil(G / target) for a target of 16 or of
- * the given integer. Throws std::invalid_argument, prefixed by `context`, on any other value.
+ * block: one when "auto" and G <= 16, which keeps every transport group as its own coarse group,
+ * otherwise ceil(G / target) for a target of 16 or of the given integer. Throws
+ * std::invalid_argument, prefixed by `context`, on any other value.
  */
 unsigned int ParseCoarseGroups(const ParameterBlock& coarse_groups,
                                unsigned int num_groups,

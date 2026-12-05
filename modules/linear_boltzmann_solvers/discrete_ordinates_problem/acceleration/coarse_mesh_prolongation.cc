@@ -13,6 +13,7 @@
 #include <limits>
 #include <set>
 #include <stdexcept>
+#include <utility>
 
 namespace opensn
 {
@@ -34,16 +35,37 @@ Component(const Vector3& v, const int axis)
   return axis == 0 ? v.x : (axis == 1 ? v.y : v.z);
 }
 
-/// Gathers variable-length vectors from all ranks. Collective.
+/// Bounding box that contains no point, {max, max, max, -max, -max, -max}.
+std::array<double, 6>
+EmptyBox()
+{
+  const double max = std::numeric_limits<double>::max();
+  return {max, max, max, -max, -max, -max};
+}
+
+/**
+ * Gathers variable-length vectors from all ranks. Collective. Every rank gathers every size at
+ * full width, so all ranks reject together a total that MPI's int counts and displacements cannot
+ * describe.
+ */
 template <typename T>
 std::vector<T>
 AllGatherVector(const std::vector<T>& local)
 {
-  OpenSnInvalidArgumentIf(local.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()),
-                          "Coarse prolongation: gathered data exceeds the MPI count limit.");
-  const int local_count = static_cast<int>(local.size());
-  std::vector<int> counts(opensn::mpi_comm.size(), 0);
-  opensn::mpi_comm.all_gather(local_count, counts);
+  std::vector<std::uint64_t> sizes;
+  opensn::mpi_comm.all_gather(static_cast<std::uint64_t>(local.size()), sizes);
+  const auto limit = static_cast<std::uint64_t>(std::numeric_limits<int>::max());
+  std::vector<int> counts;
+  counts.reserve(sizes.size());
+  std::uint64_t total = 0;
+  for (const auto size : sizes)
+  {
+    // The total bounds every displacement and the size of the gathered vector.
+    OpenSnInvalidArgumentIf(size > limit - total,
+                            "Coarse prolongation: gathered data exceeds the MPI count limit.");
+    total += size;
+    counts.push_back(static_cast<int>(size));
+  }
   std::vector<T> global;
   opensn::mpi_comm.all_gather(local, global, counts, Displacements(counts));
   return global;
@@ -55,18 +77,16 @@ std::vector<std::array<double, 6>>
 ComputeCoarseCellBoxes(const Mesh& grid, const CoarseMesh& coarse_mesh)
 {
   // The fine cells of a coarse cell can be on several ranks, so each rank sends the box of its fine
-  // cells to the coarse cell's owner.
-  std::map<int, std::vector<std::uint64_t>> pid_keys;
-  std::map<int, std::vector<double>> pid_boxes;
+  // cells in each coarse cell to the coarse cell's owner. One box per coarse cell, rather than one
+  // per fine cell, bounds the exchange by the number of coarse cells.
+  std::map<std::uint64_t, std::pair<int, std::array<double, 6>>> fragment_boxes;
   for (const auto& membership : coarse_mesh.LocalFineCellMemberships())
   {
+    auto& box =
+      fragment_boxes
+        .try_emplace(membership.coarse_cell_id, membership.coarse_cell_partition_id, EmptyBox())
+        .first->second.second;
     const auto& cell = grid.GetGlobalCell(membership.fine_cell_id);
-    std::array<double, 6> box = {std::numeric_limits<double>::max(),
-                                 std::numeric_limits<double>::max(),
-                                 std::numeric_limits<double>::max(),
-                                 -std::numeric_limits<double>::max(),
-                                 -std::numeric_limits<double>::max(),
-                                 -std::numeric_limits<double>::max()};
     for (const auto vid : cell.vertex_ids)
     {
       const auto& v = grid.GlobalVertex(vid);
@@ -76,20 +96,19 @@ ComputeCoarseCellBoxes(const Mesh& grid, const CoarseMesh& coarse_mesh)
         box[3 + a] = std::max(box[3 + a], Component(v, a));
       }
     }
-    pid_keys[membership.coarse_cell_partition_id].push_back(membership.coarse_cell_id);
-    auto& boxes = pid_boxes[membership.coarse_cell_partition_id];
+  }
+  std::map<int, std::vector<std::uint64_t>> pid_keys;
+  std::map<int, std::vector<double>> pid_boxes;
+  for (const auto& [coarse_id, fragment] : fragment_boxes)
+  {
+    const auto& [owner, box] = fragment;
+    pid_keys[owner].push_back(coarse_id);
+    auto& boxes = pid_boxes[owner];
     boxes.insert(boxes.end(), box.begin(), box.end());
   }
   const auto received_keys = MapAllToAll(pid_keys);
   const auto received_boxes = MapAllToAll(pid_boxes);
-  std::vector<std::array<double, 6>> local_boxes(coarse_mesh.NumLocalCells());
-  for (auto& box : local_boxes)
-    box = {std::numeric_limits<double>::max(),
-           std::numeric_limits<double>::max(),
-           std::numeric_limits<double>::max(),
-           -std::numeric_limits<double>::max(),
-           -std::numeric_limits<double>::max(),
-           -std::numeric_limits<double>::max()};
+  std::vector<std::array<double, 6>> local_boxes(coarse_mesh.NumLocalCells(), EmptyBox());
   for (const auto& [pid, keys] : received_keys)
   {
     const auto& boxes = received_boxes.at(pid);
@@ -117,8 +136,10 @@ CoarseMeshProlongation::CoarseMeshProlongation(
   const double radius_factor)
   : grid_(grid), coarse_mesh_(coarse_mesh), num_groups_(num_groups)
 {
-  // The input is checked on every rank before the first collective, so that all ranks throw.
-  int local_error = 0;
+  // The input is checked on every rank before the first collective, so that all ranks throw. The
+  // same reduction finds the largest and the smallest group count. They must agree because every
+  // rank decodes the gathered records with its own count.
+  std::int64_t local_error = 0;
   if (not(radius_factor > 0.0) or not std::isfinite(radius_factor))
     local_error = 1;
   else if (local_sites.size() != coarse_mesh.NumLocalCells())
@@ -128,14 +149,19 @@ CoarseMeshProlongation::CoarseMeshProlongation(
       for (const auto& site : sites)
         if (not site.factors.empty() and site.factors.size() != num_groups)
           local_error = 3;
-  int error = 0;
-  opensn::mpi_comm.all_reduce(local_error, error, mpi::op::max<int>());
+  const std::vector<std::int64_t> local_check = {
+    local_error, static_cast<std::int64_t>(num_groups), -static_cast<std::int64_t>(num_groups)};
+  std::vector<std::int64_t> check(local_check.size(), 0);
+  opensn::mpi_comm.all_reduce(local_check, check, mpi::op::max<std::int64_t>());
+  const auto error = check[0];
   OpenSnInvalidArgumentIf(error == 1,
                           "Coarse prolongation: the kernel radius factor must be positive.");
   OpenSnInvalidArgumentIf(error == 2,
                           "Coarse prolongation: one site list per local coarse cell is required.");
   OpenSnInvalidArgumentIf(error == 3,
                           "Coarse prolongation: a site needs no factors or one per group.");
+  OpenSnInvalidArgumentIf(check[1] != -check[2],
+                          "Coarse prolongation: every rank needs the same number of groups.");
   const int rank = opensn::mpi_comm.rank();
 
   const auto local_boxes = ComputeCoarseCellBoxes(grid, coarse_mesh);
@@ -178,7 +204,7 @@ CoarseMeshProlongation::CoarseMeshProlongation(
   std::vector<GlobalSite> all_sites;
   std::vector<double> all_factors;
   std::map<std::uint64_t, std::array<double, 6>> boxes_by_id;
-  Vector3 max_radius(0.0, 0.0, 0.0);
+  std::array<double, 3> mesh_extent = {0.0, 0.0, 0.0};
   {
     std::size_t k = 0;
     std::size_t v = 0;
@@ -195,21 +221,9 @@ CoarseMeshProlongation::CoarseMeshProlongation(
                 box.begin());
       v += 9;
       boxes_by_id[coarse_id] = box;
-      double largest_extent = 0.0;
       for (int a = 0; a < 3; ++a)
-        largest_extent = std::max(largest_extent, box[3 + a] - box[a]);
-      Vector3 radius;
-      for (int a = 0; a < 3; ++a)
-      {
-        const double extent = box[3 + a] - box[a];
-        // An axis along which the coarse cell has no extent is not a direction of the mesh.
-        const double r = extent > 1.0e-12 * largest_extent ? radius_factor * extent : 0.0;
-        (a == 0 ? radius.x : (a == 1 ? radius.y : radius.z)) = r;
-      }
-      max_radius = Vector3(std::max(max_radius.x, radius.x),
-                           std::max(max_radius.y, radius.y),
-                           std::max(max_radius.z, radius.z));
-      all_sites.push_back({centroid, radius, coarse_id, owner, -1});
+        mesh_extent[a] = std::max(mesh_extent[a], box[3 + a] - box[a]);
+      all_sites.push_back({centroid, Vector3(), coarse_id, owner, -1});
       for (std::size_t s = 0; s < num_sites; ++s)
       {
         const Vector3 position(global_values[v], global_values[v + 1], global_values[v + 2]);
@@ -226,11 +240,34 @@ CoarseMeshProlongation::CoarseMeshProlongation(
                              global_values.begin() + static_cast<std::ptrdiff_t>(v + num_groups));
         }
         v += num_groups;
-        all_sites.push_back({position, radius, coarse_id, owner, offset});
+        all_sites.push_back({position, Vector3(), coarse_id, owner, offset});
       }
     }
     OpenSnLogicalErrorIf(v != global_values.size(),
                          "Coarse prolongation: invalid gathered coarse-cell records.");
+  }
+
+  // An axis along which no coarse cell has extent is not a direction of the mesh, and every kernel
+  // ignores it. Along every other axis every kernel has a positive radius, so that the kernels and
+  // the candidate search below select the same sites. Every rank decides this from the same
+  // gathered records, so all ranks throw together.
+  const double largest_extent = *std::max_element(mesh_extent.begin(), mesh_extent.end());
+  Vector3 max_radius(0.0, 0.0, 0.0);
+  for (auto& site : all_sites)
+  {
+    const auto& box = boxes_by_id.at(site.coarse_id);
+    for (int a = 0; a < 3; ++a)
+    {
+      if (not(mesh_extent[a] > 1.0e-12 * largest_extent))
+        continue;
+      const double extent = box[3 + a] - box[a];
+      OpenSnLogicalErrorIf(not(extent > 0.0),
+                           "Coarse prolongation: a coarse cell has no extent along a mesh axis.");
+      (a == 0 ? site.radius.x : (a == 1 ? site.radius.y : site.radius.z)) = radius_factor * extent;
+    }
+    max_radius = Vector3(std::max(max_radius.x, site.radius.x),
+                         std::max(max_radius.y, site.radius.y),
+                         std::max(max_radius.z, site.radius.z));
   }
 
   // Bin the sites by position, with bins as wide as the largest kernel radius, so that the sites

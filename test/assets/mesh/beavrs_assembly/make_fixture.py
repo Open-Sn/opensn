@@ -2,13 +2,14 @@
 # SPDX-FileCopyrightText: 2026 The OpenSn Authors <https://open-sn.github.io/opensn/>
 # SPDX-License-Identifier: MIT
 """
-Write the quarter BEAVRS assembly fixture from the BEAVRS CMFD validation package.
+Write the quarter BEAVRS assembly fixture from a mesh that internal scripts generated.
 
-usage: make_fixture.py PACKAGE/assembly3d_quarter/mesh OUTDIR
+usage: make_fixture.py MESH_DIR OUTDIR
 
-The package's planar mesh `base.vtu` gives each polygon its own axial material column (its
-BlockID indexes the columns of `material_map.npz`, 250 axial layers by 5153 polygons). Only 13
-distinct columns occur. This script writes:
+The internal scripts generated `base.vtu`, `material_map.npz` and `mesh.json` in MESH_DIR from the
+BEAVRS model. There is no formal validation package. The planar mesh `base.vtu` gives each polygon
+its own axial material column (its BlockID indexes the columns of `material_map.npz`, 250 axial
+layers by 5153 polygons). Only 13 distinct columns occur. This script writes:
 
 * `assembly_quarter.vtu`: the planar mesh, unchanged except that BlockID is the index of the
   polygon's column class (0 to 12) and the unused PinID array is dropped.
@@ -17,7 +18,7 @@ distinct columns occur. This script writes:
   edges of the quarter.
 
 The inputs are checked against the sha256 digests below. The interfaces are rounded to 1e-4 cm,
-and the output reproduces the material of every polygon and of every package layer thicker than
+and the output reproduces the material of every polygon and of every source layer thicker than
 1e-3 cm exactly (checked here).
 """
 
@@ -31,6 +32,7 @@ import numpy as np
 
 BASE_MESH_SHA256 = "0f4b39ff78a8a7120c086f1ec90e40fdab21e31e5952825ceb1aa60b63dc5cc7"
 MATERIAL_MAP_SHA256 = "8163fc18a783a912d40f2caf350cf9eb1808791b22308e9a5eef777d843f5a01"
+MESH_JSON_SHA256 = "b23db5298e82a36c5da2e93ab3aece0aa6204aa53fddebcdd93560bd26514576"
 
 
 def digest(path):
@@ -40,9 +42,11 @@ def digest(path):
 def main(mesh_dir, out_dir):
     mesh_dir, out_dir = Path(mesh_dir), Path(out_dir)
     if digest(mesh_dir / "base.vtu") != BASE_MESH_SHA256:
-        raise ValueError("base.vtu is not the expected package mesh")
+        raise ValueError("base.vtu is not the expected source mesh")
     if digest(mesh_dir / "material_map.npz") != MATERIAL_MAP_SHA256:
-        raise ValueError("material_map.npz is not the expected package material map")
+        raise ValueError("material_map.npz is not the expected source material map")
+    if digest(mesh_dir / "mesh.json") != MESH_JSON_SHA256:
+        raise ValueError("mesh.json is not the expected source mesh description")
     meta = json.loads((mesh_dir / "mesh.json").read_text())
     with np.load(mesh_dir / "material_map.npz") as data:
         blocks, z = data["block_ids"], data["axial_edges_cm"]
@@ -58,7 +62,7 @@ def main(mesh_dir, out_dir):
     columns, inverse = np.unique(blocks.T, axis=0, return_inverse=True)
     cell_class = inverse.reshape(-1)[column]
 
-    # Interfaces are rounded to 1e-4 cm. This removes the package's layer of 4e-5 cm at 402.508 cm,
+    # Interfaces are rounded to 1e-4 cm. This removes the source's layer of 4e-5 cm at 402.508 cm,
     # where the instrument tube columns change material at 402.50804 cm and the fuel columns at
     # 402.508 cm.
     stacks = []
@@ -69,7 +73,7 @@ def main(mesh_dir, out_dir):
                 runs.append([round(float(z[layer]), 4), int(stack[layer])])
         stacks.append(runs)
 
-    # Every polygon and layer thicker than the rounding must get its package material back.
+    # Every polygon and layer thicker than the rounding must get its source material back.
     centers = 0.5 * (z[:-1] + z[1:])
     thick = np.diff(z) > 1.0e-3
     for c, runs in enumerate(stacks):

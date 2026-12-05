@@ -12,12 +12,12 @@ The first quadrant of the central assembly of the BEAVRS benchmark (universe 163
   `[z_bottom, material]` runs. The material IDs are those of the BEAVRS model and of the
   cross sections in `../../xs/beavrs_assembly_8g`: 2, 3, 5, 6, 7, 10 (fuel), 16 (borated
   water), 17 and 18.
-- `make_fixture.py`: writes both files from the 3D quarter assembly of the BEAVRS CMFD
-  validation package (`assembly3d_quarter/mesh`: `base.vtu`, `material_map.npz`, `mesh.json`),
-  whose digests it checks. It keeps the polygons and the materials and rounds the axial
-  interfaces to 1e-4 cm.
+- `make_fixture.py`: writes both files from a 3D quarter-assembly mesh (`base.vtu`,
+  `material_map.npz`, `mesh.json`) that internal scripts generated from the BEAVRS model. There
+  is no formal validation package. The script checks the digests of these inputs. It keeps the
+  polygons and the materials and rounds the axial interfaces to 1e-4 cm.
 
-The package mesh was made from the OpenMC model of the BEAVRS Python package
+That mesh was made from the OpenMC model of the BEAVRS Python package
 (<https://github.com/mit-crpg/BEAVRS>). The model is distributed under the following license.
 
 ```

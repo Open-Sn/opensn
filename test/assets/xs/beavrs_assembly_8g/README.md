@@ -1,9 +1,10 @@
 # 8-group cross sections of the quarter BEAVRS assembly
 
 `mat<N>.xs` are OpenSn cross sections of the materials of `../../mesh/beavrs_assembly`, 8 groups
-with P0 and P1 transfer moments, in cm^-1. `collapse.py` writes them from the 361-group P3
-OpenMC library of the 3D quarter assembly of the BEAVRS CMFD validation package
-(`assembly3d_quarter/xs/mgxs.h5`, 566.483 K), whose digest it checks. OpenMC tallied that
+with P0 and P1 transfer moments, in cm^-1. `collapse.py` writes them from a 361-group P3
+OpenMC library of the 3D quarter assembly (`mgxs.h5`, 566.483 K) that internal scripts generated
+from the BEAVRS model. There is no formal validation package. `collapse.py` checks the library's
+digest. OpenMC tallied that
 library in two 1D models: materials 5, 7, 10 and 16 in a pin cell, and 2, 3, 6, 17 and 18 in an
 axial slab of the assembly's structures.
 

@@ -191,7 +191,9 @@ CoarseSCDSAAcceleration::Initialize()
 {
   const auto& grid = *do_problem_.GetGrid();
   coarse_mesh_ = BuildCoarseMesh(coarse_mesh_spec_, grid, "Coarse SCDSA");
-  MergeSliverCoarseCells(grid, coarse_mesh_, GetName());
+  // The identity coarse mesh keeps one coarse cell per transport cell, so it merges no slivers.
+  if (coarse_mesh_spec_.type != "identity")
+    MergeSliverCoarseCells(grid, coarse_mesh_, GetName());
 
   node_offsets_.assign(grid.GetLocalCellCount(), 0);
   num_local_nodes_ = 0;
@@ -359,9 +361,15 @@ CoarseSCDSAAcceleration::PostPowerIteration()
   solver_->SetLBSFissionSource(phi_new_local_, false);
   RestrictToVec(q_moments_local_, f_star_);
 
-  // Scale of the coarse flux, for the Newton stopping test.
-  const auto coarse_phi =
+  // Mean coarse flux, for the scale of the Newton stopping test and the positivity guard. In 2D RZ
+  // the restriction gives the mean flux times the mean radius, so it is divided by the latter.
+  auto coarse_phi =
     RestrictScalarFluxToCoarseMesh(do_problem_, 0, num_groups_, coarse_mesh_, phi_new_local_);
+  if (do_problem_.GetGeometryType() == GeometryType::TWOD_CYLINDRICAL)
+    for (const auto& coarse_cell : coarse_mesh_.LocalCells())
+      for (unsigned int g = 0; g < num_groups_; ++g)
+        coarse_phi[coarse_cell.local_id * num_groups_ + g] *=
+          coarse_cell.volume / coarse_xs_.volumes[coarse_cell.local_id];
   double local_scale = 0.0;
   for (const double value : coarse_phi)
     local_scale = std::max(local_scale, std::fabs(value));
@@ -389,6 +397,10 @@ CoarseSCDSAAcceleration::PostPowerIteration()
   // the flux negative. Such a correction is shortened to the largest step that keeps every coarse
   // value above -positivity_tolerance times the largest one. Early corrections from a flat flux
   // need this next to vacuum, where they are large. Converged corrections are never shortened.
+  // The test applies to the coarse values, the restricted flux of each coarse cell and transport
+  // group plus its correction. The prolongation blends the corrections of neighboring coarse cells,
+  // so the corrected nodal flux and its coarse-cell averages can still fall below the floor. After
+  // the prolongation only the fission production of the corrected flux is checked.
   double local_step = 1.0;
   for (const auto& coarse_cell : coarse_mesh_.LocalCells())
     for (unsigned int g = 0; g < num_groups_; ++g)
@@ -431,6 +443,10 @@ CoarseSCDSAAcceleration::PostPowerIteration()
       eps_groups[coarse_cell.local_id * num_groups_ + g] =
         spectra_[coarse_cell.local_id][g] *
         eps[coarse_cell.local_id * num_coarse_groups_ + g / group_aggregation_size_];
+  // The prolongation changes only the zeroth moments. They are restored from this copy if the
+  // corrected flux is rejected. Subtracting the correction would restore them only to round-off,
+  // and not at all where the corrected value is not finite.
+  const auto phi0_uncorrected = ExtractPhi0(phi_new_local_);
   const auto uncovered = prolongation_->Prolong(
     eps_groups,
     [&sdm](const Cell& cell) { return sdm.GetCellMapping(cell).GetNodeLocations(); },
@@ -454,8 +470,7 @@ CoarseSCDSAAcceleration::PostPowerIteration()
   const double production_after = ComputeFissionProduction(do_problem_, phi_new_local_);
   if (not(production_after > 0.0) or not std::isfinite(production_after))
   {
-    for (std::size_t i = 0; i < work.size(); ++i)
-      phi_new_local_[i] -= work[i];
+    SetPhi0(phi0_uncorrected, phi_new_local_);
     return skip("the corrected flux has no positive fission production");
   }
   last_correction_applied_ = true;
@@ -690,7 +705,9 @@ CoarseSCDSAAcceleration::BuildBoundarySites() const
       const Vector3 to_face = face.centroid - coarse_cell.centroid;
       if (reflecting)
       {
-        // The mirror image of the centroid carries the cell's own value: zero normal gradient.
+        // The mirror image of the centroid carries the cell's own value, so the centroid kernel and
+        // its image are symmetric about the face. Other kernels without an image across the face
+        // can also reach it, and the prolonged correction then has a normal gradient there.
         const double normal_norm = face.normal.Norm();
         if (normal_norm <= 0.0)
           continue;
@@ -700,14 +717,17 @@ CoarseSCDSAAcceleration::BuildBoundarySites() const
       }
       else
       {
-        // The face value of the coarse Marshak solution: eps_f = eps_C t / (t + 1/2), t = D / d.
+        // The face value of the coarse Marshak solution: eps_f = eps_C t / (t + 1/2), t = D / d,
+        // which is eps_C D / (D + d / 2). The centroid of a nonconvex coarse cell can lie on a
+        // boundary face (d = 0), and the face value is then the cell's value.
         const double distance = to_face.Norm();
-        std::vector<double> factors(num_groups_);
-        for (unsigned int g = 0; g < num_groups_; ++g)
-        {
-          const double t = coarse_xs_.cells[coarse_cell.local_id].diffusion[g] / distance;
-          factors[g] = t / (t + 0.5);
-        }
+        std::vector<double> factors(num_groups_, 1.0);
+        if (distance > 0.0)
+          for (unsigned int g = 0; g < num_groups_; ++g)
+          {
+            const double t = coarse_xs_.cells[coarse_cell.local_id].diffusion[g] / distance;
+            factors[g] = t / (t + 0.5);
+          }
         sites[coarse_cell.local_id].push_back({face.centroid, std::move(factors)});
       }
     }
