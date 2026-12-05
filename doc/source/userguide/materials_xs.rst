@@ -235,6 +235,8 @@ For most transport materials, the most important top-level sections are:
 * ``GROUP_STRUCTURE_BEGIN`` ... ``GROUP_STRUCTURE_END`` (optional)
 * ``SIGMA_T_BEGIN`` ... ``SIGMA_T_END``
 * ``SIGMA_A_BEGIN`` ... ``SIGMA_A_END`` (optional)
+* ``PARTICLE_TYPES_BEGIN`` ... ``PARTICLE_TYPES_END`` (optional; see
+  "Particle Types and Coupled Neutron-Photon Data" below)
 * ``TRANSFER_MOMENTS_BEGIN`` ... ``TRANSFER_MOMENTS_END`` (optional)
 * ``INV_VELOCITY_BEGIN`` ... ``INV_VELOCITY_END`` or
   ``VELOCITY_BEGIN`` ... ``VELOCITY_END`` (optional)
@@ -247,7 +249,9 @@ Important details:
   Legendre order. For example, ``NUM_MOMENTS 1`` means isotropic scattering
   only.
 * If ``SIGMA_A`` is omitted, OpenSn will infer absorption from the total cross
-  section and the zeroth transfer matrix when possible.
+  section and the zeroth transfer matrix when possible. With a
+  ``PARTICLE_TYPES`` section, the inference is refused when a transfer crosses
+  particle species.
 * The transfer matrix entries use
   ``M_GFROM_GTO_VAL moment g_from g_to value``.
 * The sections with one value per group or per precursor family (``SIGMA_T``,
@@ -448,6 +452,92 @@ index, ``g`` is the destination group, and ``g'`` is the source group.
 When the native ``PRODUCTION_MATRIX`` form is used, delayed-neutron precursor
 data is currently not allowed in the same material. This avoids ambiguity over
 whether the matrix already contains delayed production.
+
+Particle Types and Coupled Neutron-Photon Data
+----------------------------------------------
+
+A native file may name the particle species of its groups with an optional
+``PARTICLE_TYPES`` section. It holds one ``group name`` entry per group, and
+the names are ``neutron``, ``photon``, ``electron``, and ``positron``
+(lowercase). Every group must be listed exactly once. The section may appear
+once, after ``NUM_GROUPS``:
+
+.. code-block:: none
+
+   PARTICLE_TYPES_BEGIN
+   0 neutron
+   1 photon
+   PARTICLE_TYPES_END
+
+The group index is written with digits only, and only whitespace or a ``#``
+comment may follow the name. An unknown name, a missing or repeated group, an
+index outside the groups, and a second section are errors. ``LoadFromOpenSn``
+stores the species in the per-group particle types of the material, as
+``LoadFromCEPXS`` does for its libraries, and ``Combine`` merges them as for
+CEPXS data. A file without the section reads as before: the group species stay
+unknown and none of the checks below applies.
+
+A coupled neutron-photon material writes the neutron-to-photon yields as
+ordinary ``TRANSFER_MOMENTS`` entries. In the file below,
+``M_GFROM_GTO_VAL 0 0 1 0.3`` is the production cross section of
+photons in group 1 from group-0 neutrons, in the units of any other transfer
+(the source multiplies it by the group-0 flux). The yield per collision is
+this entry divided by the total cross section of group 0, here 1.0, so the two
+coincide:
+
+.. code-block:: none
+
+   NUM_GROUPS 2
+   NUM_MOMENTS 1
+
+   PARTICLE_TYPES_BEGIN
+   0 neutron
+   1 photon
+   PARTICLE_TYPES_END
+
+   SIGMA_T_BEGIN
+   0 1.0
+   1 0.1
+   SIGMA_T_END
+
+   SIGMA_A_BEGIN
+   0 0.5
+   1 0.08
+   SIGMA_A_END
+
+   TRANSFER_MOMENTS_BEGIN
+   M_GFROM_GTO_VAL 0 0 0 0.5
+   M_GFROM_GTO_VAL 0 0 1 0.3
+   M_GFROM_GTO_VAL 0 1 1 0.02
+   TRANSFER_MOMENTS_END
+
+A file with the section is checked for two things:
+
+* ``SIGMA_A`` must be given when a transfer of any moment crosses particle
+  species (a nonzero entry whose groups have different species). Without it,
+  the absorption inferred from the total cross section minus the outgoing
+  transfers would subtract the photon yield from the neutron absorption. The
+  error names the first crossing in (moment, from-group, to-group) order. An
+  entry written as ``0.0`` is not a crossing.
+* Fission data must vanish outside the neutron groups: ``SIGMA_F``,
+  ``NU_SIGMA_F``, ``NU``, ``NU_PROMPT``, ``NU_DELAYED``, ``CHI``,
+  ``CHI_PROMPT``, ``CHI_DELAYED``, and the ``PRODUCTION_MATRIX`` entries whose
+  destination or source group is not a neutron group. Photofission and photons
+  born in fission are not supported. The error names the section and the group
+  or entry. ``BETA`` is not checked.
+
+The section changes nothing else. The solvers, the importers for OpenMC and
+CEPXS files, and the treatment of a file that passes the two checks above are
+unchanged.
+
+.. note::
+
+   Transfers between species are production terms, not scattering. Giving
+   ``SIGMA_A`` states the neutron absorption directly, so the neutron balance
+   is not tied to the yields. OpenSn does not test the given ``SIGMA_A``
+   against the transfers in this case, so check that it is the absorption you
+   intend. In the file above the inference would give 0.2 for the neutron group
+   (1.0 - 0.5 - 0.3), which is not its absorption of 0.5.
 
 Loading OpenMC MGXS Files
 =========================

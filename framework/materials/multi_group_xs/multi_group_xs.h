@@ -26,7 +26,8 @@ enum class ParticleType
   UNKNOWN = 0,
   PHOTON,
   ELECTRON,
-  POSITRON
+  POSITRON,
+  NEUTRON
 };
 
 class MultiGroupXS
@@ -255,7 +256,8 @@ private:
   std::vector<double> e_bounds_;
   /// Per-group upper bounds for CEPXS libraries; empty for an ordinary group structure.
   std::vector<double> e_upper_bounds_;
-  /// Per-group CEPXS particle species. Unknown entries represent blocks that could not be inferred.
+  /// Per-group particle species, from a CEPXS library or the PARTICLE_TYPES section of a native
+  /// file. Unknown entries represent CEPXS blocks that could not be inferred.
   std::vector<ParticleType> particle_types_;
   /// Total cross section
   std::vector<double> sigma_t_;
