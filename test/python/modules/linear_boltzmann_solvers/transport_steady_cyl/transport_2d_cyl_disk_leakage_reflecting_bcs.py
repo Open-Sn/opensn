@@ -13,6 +13,7 @@ Total=97.24938933424164
 The gold side and total leakage, 97.24863206086, is this RZ discretization converged to
 l_abs_tol = 1e-12; it differs from the 3D value by the RZ discretization error. The solve below
 uses l_abs_tol = 1e-8, which reproduces it to about 2e-8, well inside the check tolerance.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -60,6 +61,7 @@ if __name__ == "__main__":
 
     phys = DiscreteOrdinatesCurvilinearProblem(
         mesh=grid,
+        sweep_type=globals().get("sweep_type", "AAH"),
         num_groups=1,
         groupsets=[
             {

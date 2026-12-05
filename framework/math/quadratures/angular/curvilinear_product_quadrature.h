@@ -5,14 +5,22 @@
 
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/math/quadratures/gausslegendre_quadrature.h"
+#include <stdexcept>
 
 namespace opensn
 {
 
-/// Base class for curvilinear angular quadratures.
-///
-/// Extends product quadratures with direction-dependent parametrizing factors
-/// needed for the curvilinear streaming operator.
+/**
+ * Base class for curvilinear angular quadratures.
+ * Extends product quadratures with direction-dependent parametrizing factors needed for the
+ * curvilinear streaming operator.
+ *
+ * The direction set contains zero-weight starting and final directions that start and end the
+ * angular-derivative recursion. They are not integration points. GALERKIN_ONE inverts the
+ * moment-to-discrete operator over all directions, and thus also over these directions, so the
+ * constructor rejects it with std::invalid_argument. STANDARD and GALERKIN_THREE give zero
+ * discrete-to-moment rows for the zero-weight directions.
+ */
 class CurvilinearProductQuadrature : public ProductQuadrature
 {
 public:
@@ -28,6 +36,11 @@ protected:
                                OperatorConstructionMethod method)
     : ProductQuadrature(dimension, scattering_order, method)
   {
+    if (method == OperatorConstructionMethod::GALERKIN_ONE)
+      throw std::invalid_argument(
+        "Curvilinear product quadratures do not support the GALERKIN_ONE operator method. The "
+        "zero-weight starting and final directions are not integration points. Use STANDARD or "
+        "GALERKIN_THREE.");
   }
 
   /// Scale the weights to sum to one, the normalization used by all OpenSn quadratures.

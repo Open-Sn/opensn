@@ -4,6 +4,7 @@
 """
 transport_2d_cyl_annulus_zero_solution.py: Annulus with vacuum and zero source
 Expected: MAX=0.0 from analytic zero-source solution
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -41,6 +42,7 @@ if __name__ == "__main__":
     quad = GLCProductQuadrature2DRZ(n_polar=4, n_azimuthal=8, scattering_order=0)
     problem = DiscreteOrdinatesCurvilinearProblem(
         mesh=grid,
+        sweep_type=globals().get("sweep_type", "AAH"),
         num_groups=1,
         groupsets=[
             {

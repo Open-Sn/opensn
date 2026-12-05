@@ -4,6 +4,7 @@
 """
 transport_2d_cyl_disk_source_vacuum_hdpe_struct.py: Disk with HDPE OpenMC cross sections
 Expected: PHI_MAX=1.224546944901e-01 from 3D Cartesian reference problem
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -48,6 +49,7 @@ if __name__ == "__main__":
     quad = GLCProductQuadrature2DRZ(n_polar=8, n_azimuthal=16, scattering_order=0)
     problem = DiscreteOrdinatesCurvilinearProblem(
         mesh=grid,
+        sweep_type=globals().get("sweep_type", "AAH"),
         num_groups=num_groups,
         groupsets=[
             {

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The OpenSn Authors <https://open-sn.github.io/opensn/>
 // SPDX-License-Identifier: MIT
 
+#include "framework/math/quadratures/angular/curvilinear_product_quadrature.h"
 #include "framework/math/quadratures/angular/lebedev_quadrature.h"
 #include "framework/math/quadratures/angular/sldfe_sq_quadrature.h"
 #include "framework/data_types/vector3.h"
@@ -390,4 +391,44 @@ TEST(GalerkinOneQuadratureTest, SetsWithoutRuleBuildWithGalerkinThree)
     },
     3,
     L));
+}
+
+// Curvilinear product quadratures contain zero-weight starting and final directions. They are not
+// integration points, so GALERKIN_ONE, which inverts the moment-to-discrete operator over all
+// directions, is rejected. GALERKIN_THREE gives zero discrete-to-moment rows for them.
+TEST(GalerkinOneQuadratureTest, CurvilinearQuadraturesRejectGalerkinOne)
+{
+  EXPECT_THROW(GLCProductQuadrature2DRZ(4, 8, 2, false, OperatorConstructionMethod::GALERKIN_ONE),
+               std::invalid_argument);
+  EXPECT_THROW(
+    GLProductQuadrature1DSpherical(8, 2, false, OperatorConstructionMethod::GALERKIN_ONE),
+    std::invalid_argument);
+}
+
+TEST(GalerkinOneQuadratureTest, CurvilinearQuadraturesBuildWithGalerkinThree)
+{
+  const GLCProductQuadrature2DRZ quadrature(
+    4, 8, 2, false, OperatorConstructionMethod::GALERKIN_THREE);
+  const auto& d2m = quadrature.GetDiscreteToMomentOperator();
+  const auto num_moments = quadrature.GetNumMoments();
+  const auto& direction_map = quadrature.GetDirectionMap();
+  ASSERT_EQ(direction_map.size(), 4U);
+  for (const auto& [polar_level, directions] : direction_map)
+  {
+    ASSERT_GE(directions.size(), 3U) << "polar level " << polar_level;
+    // The first and last directions of each polar level are the zero-weight starting and final
+    // directions. Their discrete-to-moment rows are zero.
+    for (const auto n : {directions.front(), directions.back()})
+    {
+      EXPECT_EQ(quadrature.GetWeight(n), 0.0)
+        << "polar level " << polar_level << ", direction " << n;
+      for (std::size_t m = 0; m < num_moments; ++m)
+        EXPECT_EQ(d2m.data()[static_cast<std::size_t>(n) * num_moments + m], 0.0)
+          << "polar level " << polar_level << ", direction " << n << ", moment " << m;
+    }
+    // All other directions of the polar level are integration points.
+    for (std::size_t q = 1; q + 1 < directions.size(); ++q)
+      EXPECT_GT(quadrature.GetWeight(directions[q]), 0.0)
+        << "polar level " << polar_level << ", direction " << directions[q];
+  }
 }

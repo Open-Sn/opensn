@@ -16,6 +16,7 @@ when phi = X. OpenSn normalizes quadrature weights to sum to one, so phi = X eve
 result depends on the boundary input, the scattering source, and the curvilinear redistribution
 term using the same normalization; with the former 2 pi weight sum, phi would be 2 pi X.
 Expected: PHI_MIN = PHI_MAX = 1.75.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -74,6 +75,7 @@ if __name__ == "__main__":
     quad = GLCProductQuadrature2DRZ(n_polar=4, n_azimuthal=8, scattering_order=1)
     problem = DiscreteOrdinatesCurvilinearProblem(
         mesh=grid,
+        sweep_type=globals().get("sweep_type", "AAH"),
         num_groups=1,
         groupsets=[
             {

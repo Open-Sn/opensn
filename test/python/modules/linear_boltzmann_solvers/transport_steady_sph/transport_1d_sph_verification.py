@@ -24,6 +24,7 @@ Solid sphere of radius R = 1 unless noted (the center needs no boundary conditio
   G. A point source at radius r represents a shell: the production rate equals its strength.
 
 Checks: SPH_* values printed below.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import math
@@ -69,6 +70,7 @@ def make_problem(grid, xs, num_groups, bcs, sources=None, n_polar=16, scattering
     quad = GLProductQuadrature1DSpherical(n_polar=n_polar, scattering_order=scattering_order)
     return DiscreteOrdinatesCurvilinearProblem(
         mesh=grid,
+        sweep_type=globals().get("sweep_type", "AAH"),
         num_groups=num_groups,
         groupsets=[
             {

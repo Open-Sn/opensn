@@ -4,6 +4,7 @@
 """
 transport_2d_cyl_2g_scatter_vacuum.py: 2-group scatter with vacuum boundaries
 Expected: G0_MAX=0.8429208738494, G1_MAX=0.3655486193072 from 3D Cartesian calculation
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -45,6 +46,7 @@ if __name__ == "__main__":
     quad = GLCProductQuadrature2DRZ(n_polar=4, n_azimuthal=8, scattering_order=0)
     problem = DiscreteOrdinatesCurvilinearProblem(
         mesh=grid,
+        sweep_type=globals().get("sweep_type", "AAH"),
         num_groups=2,
         groupsets=[
             {
@@ -52,7 +54,7 @@ if __name__ == "__main__":
                 "angular_quadrature": quad,
                 "angle_aggregation_type": "azimuthal",
                 "inner_linear_method": "classic_richardson",
-                "l_abs_tol": 1.0e-7,
+                "l_abs_tol": 1.0e-11,
                 "l_max_its": 5000,
             }
         ],

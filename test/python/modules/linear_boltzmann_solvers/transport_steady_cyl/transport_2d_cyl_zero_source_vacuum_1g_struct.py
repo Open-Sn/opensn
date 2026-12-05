@@ -4,6 +4,7 @@
 """
 transport_2d_cyl_zero_source_vacuum_1g_struct.py: Zero source, vacuum boundaries
 Expected: PHI_MAX=0.0 from analytic zero-source solution
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -47,6 +48,7 @@ if __name__ == "__main__":
 
     problem = DiscreteOrdinatesCurvilinearProblem(
         mesh=grid,
+        sweep_type=globals().get("sweep_type", "AAH"),
         num_groups=1,
         groupsets=[
             {
