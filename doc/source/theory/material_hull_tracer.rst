@@ -286,6 +286,12 @@ start of a piece is the material at the end of the piece before it. A folded
 path touches the reflecting boundaries without crossing them, so their triangles
 are excluded for image sources.
 
+A source on reflecting planes has no image across them
+(``SourcePoint::on_plane_mask``), so sources can have different numbers of
+images. Each image records the index of its physical source
+(``physical_source_index``), from which ``BuildMaterialHull`` takes its end
+material and its excluded triangles.
+
 The cell walk (``ray_tracer="cell_walk"``) does not use the hull. It follows a
 path from cell to cell with ``MeshSegmentTracer``
 (``framework/mesh/raytrace/mesh_segment_tracer.h``), which computes the exact
