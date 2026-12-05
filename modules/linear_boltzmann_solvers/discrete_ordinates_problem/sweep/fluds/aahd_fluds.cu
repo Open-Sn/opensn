@@ -295,52 +295,14 @@ template <typename Fn>
 void
 AAHD_FLUDS::ForEachDelayedIncomingNode(const Fn& fn) const
 {
-  const auto& grid = *spds_.GetGrid();
-  const auto& face_orientations = spds_.GetCellFaceOrientations();
-  const auto& node_tracker = common_data_.GetNodeTracker();
-  const auto& nonlocal_offsets = common_data_.GetNonLocalDelayedIncomingNodeOffsets();
-
-  // An incoming face node of the reading (downwind) cell maps to its delayed storage slot; each
+  // An incoming face node of the reading (downwind) cell maps to its delayed storage slot. Each
   // slot holds every direction and group of the angle set, direction-major.
-  for (const auto& cell : grid.GetLocalCells())
-  {
-    for (unsigned int f = 0; f < cell->faces.size(); ++f)
-    {
-      if (face_orientations[cell->local_id][f] != FaceOrientation::INCOMING or
-          not cell->faces[f].has_neighbor)
-        continue;
-      const auto num_face_nodes =
-        common_data_.GetFaceNodalMapping(cell->local_id, f).face_node_mapping_.size();
-      for (unsigned int fnode = 0; fnode < num_face_nodes; ++fnode)
-      {
-        const auto it = node_tracker.find(FaceNode(cell->local_id, f, fnode));
-        if (it == node_tracker.end())
-          continue;
-        const AAHD_NodeIndex& node_index = it->second;
-        if (node_index.IsBoundary() or node_index.IsOutgoing() or not node_index.IsDelayed())
-          continue;
-
-        if (node_index.IsLocal())
-          fn(static_cast<std::uint32_t>(cell->local_id),
-             f,
-             fnode,
-             -1,
-             node_index.GetIndex() * num_groups_and_angles_);
-        else
-        {
-          const auto loc = static_cast<std::size_t>(std::upper_bound(nonlocal_offsets.begin(),
-                                                                     nonlocal_offsets.end(),
-                                                                     node_index.GetIndex()) -
-                                                    nonlocal_offsets.begin() - 1);
-          fn(static_cast<std::uint32_t>(cell->local_id),
-             f,
-             fnode,
-             static_cast<int>(loc),
-             (node_index.GetIndex() - nonlocal_offsets[loc]) * num_groups_and_angles_);
-        }
-      }
-    }
-  }
+  for (const auto& node : common_data_.GetDelayedIncomingNodes())
+    fn(node.cell_local_id,
+       node.face,
+       node.face_node,
+       node.location,
+       static_cast<std::size_t>(node.node) * num_groups_and_angles_);
 }
 
 void
