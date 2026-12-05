@@ -46,6 +46,13 @@ Formating
   `\.flake8 <https://github.com/Open-Sn/opensn/blob/main/.flake8>`_
   at the repository root.
 
+* **Terminal output** from C++ goes through the logger, ``opensn::log``, which
+  starts every line with the rank and the elapsed time. A single-sentence log
+  message does not end with a period, and a message with more than one sentence
+  ends every sentence with a period. ``tools/developer/check-terminal-output.py``
+  checks these rules in CI. A comment containing ``terminal-output-ok: <reason>``
+  on the reported line, or on the line before it, allows one finding.
+
 Create a Branch
 ---------------
 

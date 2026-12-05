@@ -58,3 +58,18 @@ jobs:
       - name: Lint with flake8
         run: |
           flake8 . --count --show-source --statistics
+
+  check-terminal-output:
+    name: Check terminal output
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.10'
+
+      - name: Check that terminal output goes through the logger
+        run: |
+          python3 tools/developer/check-terminal-output.py
