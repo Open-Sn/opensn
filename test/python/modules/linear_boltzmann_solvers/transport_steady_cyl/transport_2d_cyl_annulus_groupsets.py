@@ -15,6 +15,7 @@ B. Two-group cylinder with downscattering and leakage: one groupset and one grou
 Checks:
   RZ_ANNULUS_DEV_AZIMUTHAL, RZ_ANNULUS_DEV_SINGLE: max |phi / 2 - 1|.
   RZ_GROUPSET_DIFF: max relative difference between the groupset structures.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -50,6 +51,7 @@ def solve(grid, xs, num_groups, bcs, agg, group_ranges, sources=None):
     quad = GLCProductQuadrature2DRZ(n_polar=4, n_azimuthal=8, scattering_order=0)
     problem = DiscreteOrdinatesCurvilinearProblem(
         mesh=grid,
+        sweep_type=globals().get("sweep_type", "AAH"),
         num_groups=num_groups,
         groupsets=[
             {

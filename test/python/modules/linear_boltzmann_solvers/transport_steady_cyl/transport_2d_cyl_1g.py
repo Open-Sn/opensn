@@ -4,6 +4,7 @@
 """
 transport_2d_cyl_1_monoenergetic.py: 1-group fixed-source with leakage
 Expected: Max-value=1.0
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -69,6 +70,7 @@ if __name__ == "__main__":
     # Create the curvilinear solver (for cylindrical geometry)
     phys = DiscreteOrdinatesCurvilinearProblem(
         mesh=grid,
+        sweep_type=globals().get("sweep_type", "AAH"),
         num_groups=ngrp,
         groupsets=[
             {

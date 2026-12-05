@@ -6,6 +6,7 @@ transport_2d_cyl_2g_scatter_vacuum_ucoarse.py: 2-group scatter on gmsh coarse
 mesh with vacuum boundaries.
 Expected: PASS=1 on comparison with orthogonal reference solution computed in
 this input.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -42,6 +43,7 @@ if __name__ == "__main__":
     ):
         problem = DiscreteOrdinatesCurvilinearProblem(
             mesh=grid,
+            sweep_type=globals().get("sweep_type", "AAH"),
             num_groups=2,
             groupsets=[
                 {

@@ -4,6 +4,7 @@
 """
 transport_2d_cyl_reflective_uniform_2g.py: Uniform 2-group with rmin reflecting.
 Expected: G0_MAX=0.8437473489224, G1_MAX=0.3658623519312 from 3D Cartesian reference problem
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -47,6 +48,7 @@ if __name__ == "__main__":
     quad = GLCProductQuadrature2DRZ(n_polar=4, n_azimuthal=8, scattering_order=0)
     problem = DiscreteOrdinatesCurvilinearProblem(
         mesh=grid,
+        sweep_type=globals().get("sweep_type", "AAH"),
         num_groups=2,
         groupsets=[
             {

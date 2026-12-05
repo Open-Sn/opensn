@@ -539,10 +539,11 @@ WrapCurvilinearProductQuadrature(py::module& aquad)
         Number of azimuthal angles.
     scattering_order: int
         Maximum scattering order supported by the angular quadrature.
-        Optional when ``operator_method='galerkin_one'``, in which case the scattering order
-        is automatically determined so that the number of moments equals the number of angles.
-    operator_method: {'standard', 'galerkin_one', 'galerkin_three'}, default='standard'
+    operator_method: {'standard', 'galerkin_three'}, default='standard'
         Method used to construct the discrete-to-moment and moment-to-discrete operators.
+        ``'galerkin_one'`` is rejected: it inverts the moment-to-discrete operator over all
+        directions, which include the zero-weight starting and final directions of each polar
+        level. These directions are not integration points.
     verbose: bool, default=False
         Verbosity.
     )"

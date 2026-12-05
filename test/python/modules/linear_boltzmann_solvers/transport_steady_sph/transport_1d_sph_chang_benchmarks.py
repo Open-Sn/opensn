@@ -39,6 +39,7 @@ SPH_CHANG_P<k>_ERR_S256 is the maximum relative shell-average error for problem 
 the recorded value to within 1%: the result is bitwise identical on 1 to 4 ranks, and round-off
 changes it by about 1e-8 of its value, so the margin admits platform variation while a change
 in the discretization, quadrature, or source normalization fails.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import math
@@ -151,6 +152,7 @@ def solve_shell_averages(edges, sigma_t, q, psi_in, n_polar, shell_edges):
 
     problem = DiscreteOrdinatesCurvilinearProblem(
         mesh=grid,
+        sweep_type=globals().get("sweep_type", "AAH"),
         num_groups=1,
         groupsets=[
             {

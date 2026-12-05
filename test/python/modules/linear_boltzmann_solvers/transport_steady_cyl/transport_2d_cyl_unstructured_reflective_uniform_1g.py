@@ -4,6 +4,7 @@
 """
 transport_2d_cyl_unstructured_reflective_uniform_1g.py: Unstructured 1-group with vacuum boundaries
 Expected: MAX=0.9065113759285 from 3D Cartesian reference problem
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -49,6 +50,7 @@ if __name__ == "__main__":
     quad = GLCProductQuadrature2DRZ(n_polar=6, n_azimuthal=12, scattering_order=0)
     problem = DiscreteOrdinatesCurvilinearProblem(
         mesh=grid,
+        sweep_type=globals().get("sweep_type", "AAH"),
         num_groups=1,
         groupsets=[
             {

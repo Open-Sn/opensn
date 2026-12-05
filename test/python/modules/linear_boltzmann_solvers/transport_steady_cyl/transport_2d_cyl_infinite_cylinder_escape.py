@@ -34,6 +34,7 @@ Checks:
     angles (tolerance 4e-3; the largest error is at r = 0.9).
   RZ_ESCAPE_ANGULAR_CONVERGENCE: 1 when the tau = 1 escape error with 16 x 32 angles is at
     least 4 times smaller than with 8 x 16 angles (it is about 9 times smaller).
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -114,6 +115,7 @@ def solve(tau, n_polar, n_azimuthal):
             {"name": "rmax", "type": "vacuum"},
         ],
         options={"verbose_inner_iterations": False},
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
     solver = SteadyStateSourceSolver(problem=problem)
     solver.Initialize()

@@ -204,8 +204,9 @@ Parameters:
 
 - ``n_polar``: required, must be even.
 - ``n_azimuthal``: required, must be a multiple of 4.
-- ``scattering_order``: required unless ``operator_method='galerkin_one'``.
-- ``operator_method``: optional.
+- ``scattering_order``: required.
+- ``operator_method``: optional, one of ``'standard'`` or ``'galerkin_three'``.
+  The quadrature rejects ``'galerkin_one'``.
 - ``verbose``: optional.
 
 Example:
@@ -574,6 +575,9 @@ Important consequence:
 
 This is useful when the intent is to build a square angular-moment system from
 the chosen quadrature.
+
+``GLCProductQuadrature2DRZ`` rejects ``galerkin_one``, and
+``GLProductQuadrature1DSpherical`` does not accept ``operator_method``.
 
 ``galerkin_three``
 ^^^^^^^^^^^^^^^^^^
