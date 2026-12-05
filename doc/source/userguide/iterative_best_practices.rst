@@ -248,16 +248,6 @@ Practical guidance:
 * if multigroup scattering structure is making convergence difficult across
   energy, TGDSA may also be worth enabling (see :ref:`groupsets_choosing_dsa`
   for when to use each and how to lay out groupsets for TGDSA)
-* with TGDSA, use a Krylov ``inner_linear_method`` instead of the Richardson
-  methods when neighboring groups dominate the coupling between the groups of
-  the groupset (two groups coupled by down- and upscatter, or a thermal range
-  such as the C5G7 moderator's). The groupset's Jacobi energy iteration then has
-  an error mode that changes sign every iteration. TGDSA does not remove it, so
-  Richardson with TGDSA converges slowly or stalls (see
-  :ref:`theory_two_grid`). Use ``petsc_fgmres`` when the TGDSA diffusion system
-  is solved iteratively to a loose tolerance, because the preconditioner then
-  changes between applications. ``petsc_gmres`` is enough when the diffusion
-  system is solved directly or to a tight tolerance.
 
 At the same time:
 
