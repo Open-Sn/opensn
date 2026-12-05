@@ -6,10 +6,12 @@ Repeated power-iteration solves with an acceleration method use the problem's cu
 leave the problem's within-group solve settings unchanged.
 
 A 2D XY quarter core (reflecting xmin/ymin, vacuum elsewhere, 8x8 cells) is solved with
-PowerIterationKEigenSolver and each of SCDSA (pwld), SMM (pwlc), and CMFD (identity coarse mesh):
+PowerIterationKEigenSolver and each of coarse-mesh SCDSA, SMM (pwlc), and CMFD (identity coarse
+mesh):
 
 1. Execute() twice: the second solve starts from the converged flux and must return the same k.
-   SCDSA uses an AAH sweep with l_max_its=2, which must still be accepted the second time.
+   SMM uses an AAH sweep with l_max_its=2, which must still be accepted the second time. Coarse
+   SCDSA uses the classic Richardson inner solver that it requires.
 2. SetXSMap() to a material with different scattering and fission, then Execute() again: the
    acceleration operators must be rebuilt from the new cross sections, so k must equal the k of a
    newly built problem, accelerator, and solver with that material.
@@ -19,7 +21,7 @@ PowerIterationKEigenSolver and each of SCDSA (pwld), SMM (pwlc), and CMFD (ident
 
 All solves use k_tol = 1e-10. A repeated solve reproduces k to ~1e-10. After SetXSMap(), a
 rebuilt accelerator matches a new one to better than 1e-7 (CMFD's stopping test can end a new
-solve ~6e-8 early); a stale SCDSA or SMM operator gives an O(1) error or fails (verified by
+solve ~6e-8 early); a stale coarse SCDSA or SMM operator gives an O(1) error or fails (verified by
 building the acceleration only once).
 
 Checks:
@@ -51,7 +53,7 @@ if "opensn_console" not in globals():
         CMFDAcceleration,
         DiscreteOrdinatesProblem,
         PowerIterationKEigenSolver,
-        SCDSAAcceleration,
+        CoarseSCDSAAcceleration,
         SMMAcceleration,
     )
     from pyopensn.xs import MultiGroupXS
@@ -73,7 +75,7 @@ def write_xs(fname, sigma_t, sigma_s, sigma_f, nu):
     return xs
 
 
-def make_problem(grid, xs):
+def make_problem(grid, xs, inner_linear_method="petsc_richardson"):
     return DiscreteOrdinatesProblem(
         mesh=grid,
         num_groups=1,
@@ -83,8 +85,8 @@ def make_problem(grid, xs):
                 "angular_quadrature": GLCProductQuadrature2DXY(
                     n_polar=2, n_azimuthal=4, scattering_order=0
                 ),
-                "inner_linear_method": "petsc_richardson",
-                "l_max_its": 2,
+                "inner_linear_method": inner_linear_method,
+                "l_max_its": 2 if inner_linear_method == "petsc_richardson" else 1,
                 "l_abs_tol": 1.0e-10,
             }
         ],
@@ -98,10 +100,15 @@ def make_problem(grid, xs):
     )
 
 
+# Each accelerator with the inner solver of its problem.
 ACCELERATORS = {
-    "scdsa": lambda problem: SCDSAAcceleration(problem=problem, sdm="pwld"),
-    "smm": lambda problem: SMMAcceleration(problem=problem, sdm="pwlc"),
-    "cmfd": lambda problem: CMFDAcceleration(problem=problem, coarse_mesh="identity"),
+    "coarse_scdsa": (
+        lambda problem: CoarseSCDSAAcceleration(problem=problem, coarse_mesh="identity"),
+        "classic_richardson",
+    ),
+    "smm": (lambda problem: SMMAcceleration(problem=problem, sdm="pwlc"), "petsc_richardson"),
+    "cmfd": (lambda problem: CMFDAcceleration(problem=problem, coarse_mesh="identity"),
+             "petsc_richardson"),
 }
 
 
@@ -132,8 +139,8 @@ if __name__ == "__main__":
     repeat_dk = 0.0
     setxs_dk = 0.0
     cmfd_problem = None
-    for name, make_acceleration in ACCELERATORS.items():
-        problem = make_problem(grid, xs_a)
+    for name, (make_acceleration, inner_linear_method) in ACCELERATORS.items():
+        problem = make_problem(grid, xs_a, inner_linear_method)
         solver = make_solver(problem, make_acceleration(problem))
         solver.Initialize()
         solver.Execute()
@@ -145,7 +152,7 @@ if __name__ == "__main__":
         solver.Execute()
         k_after = solver.GetEigenvalue()
 
-        fresh = make_problem(grid, xs_b)
+        fresh = make_problem(grid, xs_b, inner_linear_method)
         fresh_solver = make_solver(fresh, make_acceleration(fresh))
         fresh_solver.Initialize()
         fresh_solver.Execute()

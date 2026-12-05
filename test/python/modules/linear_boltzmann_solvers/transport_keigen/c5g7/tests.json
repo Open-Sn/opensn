@@ -90,7 +90,7 @@
   {
     "file": "c5g7.py",
     "outfileprefix": "c5g7_pi_scdsa",
-    "comment": "2D C5G7 with PI and SCDSA acceleration",
+    "comment": "2D C5G7 with PI and coarse-mesh SCDSA acceleration",
     "num_procs": 32,
     "args": [
       "k_method=\"pi_scdsa\"",

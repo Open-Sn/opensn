@@ -1,4 +1,4 @@
-#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_coarse_mesh.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/coarse_mesh.h"
 #include "framework/mesh/logical_volume/logical_volume.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/mpi/mpi_utils.h"
@@ -8,6 +8,7 @@
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/parameters/parameter_block.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_acceleration.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/coarse_scdsa_acceleration.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/pi_keigen_solver.h"
 #include "gtest/gtest.h"
@@ -17,7 +18,9 @@
 #include <cmath>
 #include <functional>
 #include <limits>
+#include <memory>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 using namespace opensn;
@@ -41,12 +44,12 @@ private:
 
 } // namespace
 
-TEST(CMFDCoarseMesh, IdentityPreservesLocalCellGeometry)
+TEST(CoarseMesh, IdentityPreservesLocalCellGeometry)
 {
   const unsigned int num_fine_cells =
     opensn::mpi_comm.size() > 2 ? static_cast<unsigned int>(opensn::mpi_comm.size()) : 2;
   auto grid = BuildLineMesh(static_cast<double>(num_fine_cells), num_fine_cells, 0.0);
-  const auto coarse_mesh = CMFDCoarseMesh::BuildIdentity(*grid);
+  const auto coarse_mesh = CoarseMesh::BuildIdentity(*grid);
 
   ASSERT_EQ(coarse_mesh.NumLocalCells(), grid->GetLocalCellCount());
   ASSERT_EQ(coarse_mesh.LocalFineCellMemberships().size(), grid->GetLocalCellCount());
@@ -84,14 +87,14 @@ TEST(CMFDCoarseMesh, IdentityPreservesLocalCellGeometry)
   }
 }
 
-TEST(CMFDCoarseMesh, LocalAggregationBuildsConnectedCoarseCells)
+TEST(CoarseMesh, LocalAggregationBuildsConnectedCoarseCells)
 {
   const std::size_t target_fine_cells_per_coarse_cell = 2;
   const unsigned int num_fine_cells =
     opensn::mpi_comm.size() > 2 ? 2 * static_cast<unsigned int>(opensn::mpi_comm.size()) : 4;
   auto grid = BuildLineMesh(static_cast<double>(num_fine_cells), num_fine_cells, 0.0);
   const auto coarse_mesh =
-    CMFDCoarseMesh::BuildLocalAggregation(*grid, target_fine_cells_per_coarse_cell);
+    CoarseMesh::BuildLocalAggregation(*grid, target_fine_cells_per_coarse_cell);
 
   const std::size_t expected_local_cells =
     (grid->GetLocalCellCount() + target_fine_cells_per_coarse_cell - 1) /
@@ -168,14 +171,14 @@ TEST(CMFDCoarseMesh, LocalAggregationBuildsConnectedCoarseCells)
   EXPECT_TRUE(second_has_first);
 }
 
-TEST(CMFDCoarseMesh, LocalAggregationMergesFineFacesOnSameCoarseInterface)
+TEST(CoarseMesh, LocalAggregationMergesFineFacesOnSameCoarseInterface)
 {
   const std::size_t target_fine_cells_per_coarse_cell = 2;
   const unsigned int num_cells_per_dimension = opensn::mpi_comm.size() > 1 ? 4 : 2;
   auto grid =
     BuildSquareMesh(static_cast<double>(num_cells_per_dimension), num_cells_per_dimension, 0.0);
   const auto coarse_mesh =
-    CMFDCoarseMesh::BuildLocalAggregation(*grid, target_fine_cells_per_coarse_cell);
+    CoarseMesh::BuildLocalAggregation(*grid, target_fine_cells_per_coarse_cell);
 
   const std::size_t expected_local_cells =
     (grid->GetLocalCellCount() + target_fine_cells_per_coarse_cell - 1) /
@@ -210,7 +213,7 @@ TEST(CMFDCoarseMesh, LocalAggregationMergesFineFacesOnSameCoarseInterface)
   EXPECT_TRUE(global_found_merged_face != 0);
 }
 
-TEST(CMFDCoarseMesh, MixedMaterialLocalAggregationCrossesBlockBoundaries)
+TEST(CoarseMesh, MixedMaterialLocalAggregationCrossesBlockBoundaries)
 {
   const auto num_fine_cells = 4U * static_cast<unsigned int>(opensn::mpi_comm.size());
   auto grid = BuildLineMesh(static_cast<double>(num_fine_cells), num_fine_cells, 0.0);
@@ -222,8 +225,8 @@ TEST(CMFDCoarseMesh, MixedMaterialLocalAggregationCrossesBlockBoundaries)
     cell.block_id = static_cast<unsigned int>(cell.global_id % 2);
   }
 
-  const auto material_pure = CMFDCoarseMesh::BuildLocalAggregation(*grid, 4, false);
-  const auto mixed = CMFDCoarseMesh::BuildLocalAggregation(*grid, 4, true);
+  const auto material_pure = CoarseMesh::BuildLocalAggregation(*grid, 4, false);
+  const auto mixed = CoarseMesh::BuildLocalAggregation(*grid, 4, true);
 
   EXPECT_EQ(material_pure.NumLocalCells(), 4);
   ASSERT_EQ(mixed.NumLocalCells(), 1);
@@ -231,14 +234,14 @@ TEST(CMFDCoarseMesh, MixedMaterialLocalAggregationCrossesBlockBoundaries)
   EXPECT_EQ(mixed.LocalFineCellMemberships().size(), 4);
 }
 
-TEST(CMFDCoarseMesh, GlobalAggregationBuildsConnectedCoarseCells)
+TEST(CoarseMesh, GlobalAggregationBuildsConnectedCoarseCells)
 {
   const std::size_t target_fine_cells_per_coarse_cell = 2;
   const unsigned int num_fine_cells =
     opensn::mpi_comm.size() > 2 ? 2 * static_cast<unsigned int>(opensn::mpi_comm.size()) : 4;
   auto grid = BuildLineMesh(static_cast<double>(num_fine_cells), num_fine_cells, 0.0);
   const auto coarse_mesh =
-    CMFDCoarseMesh::BuildGlobalAggregation(*grid, target_fine_cells_per_coarse_cell);
+    CoarseMesh::BuildGlobalAggregation(*grid, target_fine_cells_per_coarse_cell);
 
   const std::size_t expected_global_cells =
     (grid->GetGlobalNumberOfCells() + target_fine_cells_per_coarse_cell - 1) /
@@ -270,7 +273,7 @@ TEST(CMFDCoarseMesh, GlobalAggregationBuildsConnectedCoarseCells)
   EXPECT_EQ(global_owned_fine_cells, grid->GetGlobalNumberOfCells());
 }
 
-TEST(CMFDCoarseMesh, MixedMaterialGlobalAggregationCanMergeAcrossRanks)
+TEST(CoarseMesh, MixedMaterialGlobalAggregationCanMergeAcrossRanks)
 {
   if (opensn::mpi_comm.size() < 2)
     GTEST_SKIP() << "Cross-rank aggregation requires at least two MPI ranks.";
@@ -285,14 +288,14 @@ TEST(CMFDCoarseMesh, MixedMaterialGlobalAggregationCanMergeAcrossRanks)
     cell.block_id = static_cast<unsigned int>(cell.global_id % 2);
   }
 
-  const auto material_pure = CMFDCoarseMesh::BuildGlobalAggregation(*grid, 8, false);
-  const auto mixed = CMFDCoarseMesh::BuildGlobalAggregation(*grid, 8, true);
+  const auto material_pure = CoarseMesh::BuildGlobalAggregation(*grid, 8, false);
+  const auto mixed = CoarseMesh::BuildGlobalAggregation(*grid, 8, true);
 
   EXPECT_EQ(material_pure.NumGlobalCells(), num_fine_cells);
   EXPECT_EQ(mixed.NumGlobalCells(), (static_cast<std::size_t>(opensn::mpi_comm.size()) + 1) / 2);
 }
 
-TEST(CMFDCoarseMesh, LogicalVolumeOverlayMergesMaterialsAndIsDistributed)
+TEST(CoarseMesh, LogicalVolumeOverlayMergesMaterialsAndIsDistributed)
 {
   const auto num_fine_cells = 4U * static_cast<unsigned int>(opensn::mpi_comm.size());
   const auto length = static_cast<double>(num_fine_cells);
@@ -311,7 +314,7 @@ TEST(CMFDCoarseMesh, LogicalVolumeOverlayMergesMaterialsAndIsDistributed)
   regions.push_back(std::make_shared<PredicateLogicalVolume>([length](const Vector3& point)
                                                              { return point.z >= 0.5 * length; }));
 
-  const auto coarse_mesh = CMFDCoarseMesh::BuildLogicalVolumeOverlay(*grid, regions);
+  const auto coarse_mesh = CoarseMesh::BuildLogicalVolumeOverlay(*grid, regions);
   ASSERT_EQ(coarse_mesh.NumGlobalCells(), 2);
   // The reductions below are collective, so a rank-local failure must not return early.
   EXPECT_EQ(coarse_mesh.LocalFineCellMemberships().size(), grid->GetLocalCellCount());
@@ -349,18 +352,18 @@ TEST(CMFDCoarseMesh, LogicalVolumeOverlayMergesMaterialsAndIsDistributed)
   EXPECT_EQ(global_internal_faces, 2);
 }
 
-TEST(CMFDCoarseMesh, LogicalVolumeOverlayRejectsHolesAndOverlaps)
+TEST(CoarseMesh, LogicalVolumeOverlayRejectsHolesAndOverlaps)
 {
   auto grid = BuildLineMesh(4.0, 4, 0.0);
   const auto all = std::make_shared<PredicateLogicalVolume>([](const Vector3&) { return true; });
   const auto left =
     std::make_shared<PredicateLogicalVolume>([](const Vector3& point) { return point.z < 2.0; });
 
-  EXPECT_THROW(CMFDCoarseMesh::BuildLogicalVolumeOverlay(*grid, {all, all}), std::logic_error);
-  EXPECT_THROW(CMFDCoarseMesh::BuildLogicalVolumeOverlay(*grid, {left}), std::logic_error);
+  EXPECT_THROW(CoarseMesh::BuildLogicalVolumeOverlay(*grid, {all, all}), std::invalid_argument);
+  EXPECT_THROW(CoarseMesh::BuildLogicalVolumeOverlay(*grid, {left}), std::invalid_argument);
 }
 
-TEST(CMFDCoarseMesh, LogicalVolumeOverlaySplitsDisconnectedRegion)
+TEST(CoarseMesh, LogicalVolumeOverlaySplitsDisconnectedRegion)
 {
   auto grid = BuildLineMesh(4.0, 4, 0.0);
   const auto ends = std::make_shared<PredicateLogicalVolume>(
@@ -368,7 +371,7 @@ TEST(CMFDCoarseMesh, LogicalVolumeOverlaySplitsDisconnectedRegion)
   const auto middle = std::make_shared<PredicateLogicalVolume>(
     [](const Vector3& point) { return point.z >= 1.0 and point.z < 3.0; });
 
-  const auto coarse_mesh = CMFDCoarseMesh::BuildLogicalVolumeOverlay(*grid, {ends, middle});
+  const auto coarse_mesh = CoarseMesh::BuildLogicalVolumeOverlay(*grid, {ends, middle});
   EXPECT_EQ(coarse_mesh.NumGlobalCells(), 3);
   for (const auto& cell : grid->GetLocalCells())
   {
@@ -435,17 +438,25 @@ BuildTwoCentroidsOnFaceGeometry()
 
 } // namespace
 
-TEST(CMFDCoarseMesh, CountsFacesWithBothCentroidsOnFace)
+TEST(CoarseMesh, CountsFacesWithBothCentroidsOnFace)
 {
   const auto [grid, regions] = BuildTwoCentroidsOnFaceGeometry();
-  const auto coarse_mesh = CMFDCoarseMesh::BuildLogicalVolumeOverlay(*grid, regions);
+  const auto coarse_mesh = CoarseMesh::BuildLogicalVolumeOverlay(*grid, regions);
   EXPECT_EQ(coarse_mesh.CountFacesWithBothCentroidsOnFace(), 2);
 }
 
-TEST(CMFDCoarseMesh, AccelerationRejectsFacesWithBothCentroidsOnEveryRank)
+namespace
 {
-  // CMFD rejects the geometry before its collective operator assembly. Every rank must throw, so
-  // on several ranks this test also checks that no rank is left waiting in a collective.
+
+/**
+ * Builds a power iteration on the geometry of BuildTwoCentroidsOnFaceGeometry with the
+ * accelerator that make_acceleration creates from the problem and the logical-volume coarse mesh.
+ */
+std::shared_ptr<PowerIterationKEigenSolver>
+BuildTwoCentroidsOnFaceSolver(
+  const std::function<std::shared_ptr<DiscreteOrdinatesKEigenAcceleration>(
+    const std::shared_ptr<Problem>&, const ParameterBlock&)>& make_acceleration)
+{
   const auto [grid, regions] = BuildTwoCentroidsOnFaceGeometry();
   grid->SetUniformBlockID(0);
   ParameterBlock groupset("0");
@@ -453,6 +464,8 @@ TEST(CMFDCoarseMesh, AccelerationRejectsFacesWithBothCentroidsOnEveryRank)
   groupset.AddParameter(
     "angular_quadrature",
     std::shared_ptr<AngularQuadrature>(std::make_shared<GLCProductQuadrature2DXY>(2, 4, 0)));
+  groupset.AddParameter("inner_linear_method", std::string("classic_richardson"));
+  groupset.AddParameter("l_max_its", 1);
   ParameterBlock groupsets("groupsets");
   groupsets.AddParameter(groupset);
   groupsets.ChangeToArray();
@@ -469,7 +482,7 @@ TEST(CMFDCoarseMesh, AccelerationRejectsFacesWithBothCentroidsOnEveryRank)
   problem_params.AddParameter("num_groups", 1);
   problem_params.AddParameter(groupsets);
   problem_params.AddParameter(xs_map);
-  auto problem = DiscreteOrdinatesProblem::Create(problem_params);
+  auto problem = std::shared_ptr<Problem>(DiscreteOrdinatesProblem::Create(problem_params));
 
   ParameterBlock volumes("volumes");
   for (std::size_t i = 0; i < regions.size(); ++i)
@@ -478,24 +491,53 @@ TEST(CMFDCoarseMesh, AccelerationRejectsFacesWithBothCentroidsOnEveryRank)
   ParameterBlock coarse_mesh("coarse_mesh");
   coarse_mesh.AddParameter("type", std::string("logical_volumes"));
   coarse_mesh.AddParameter(volumes);
-  ParameterBlock cmfd_params;
-  cmfd_params.AddParameter("problem", std::shared_ptr<Problem>(problem));
-  cmfd_params.AddParameter(coarse_mesh);
-  auto cmfd = CMFDAcceleration::Create(cmfd_params);
   ParameterBlock solver_params;
-  solver_params.AddParameter("problem", std::shared_ptr<Problem>(problem));
-  solver_params.AddParameter("acceleration",
-                             std::shared_ptr<DiscreteOrdinatesKEigenAcceleration>(cmfd));
-  auto solver = PowerIterationKEigenSolver::Create(solver_params);
+  solver_params.AddParameter("problem", problem);
+  solver_params.AddParameter("acceleration", make_acceleration(problem, coarse_mesh));
+  return PowerIterationKEigenSolver::Create(solver_params);
+}
+
+} // namespace
+
+TEST(CoarseMesh, AccelerationRejectsFacesWithBothCentroidsOnEveryRank)
+{
+  // CMFD rejects the geometry before its collective operator assembly. Every rank must throw, so
+  // on several ranks this test also checks that no rank is left waiting in a collective.
+  auto solver = BuildTwoCentroidsOnFaceSolver(
+    [](const std::shared_ptr<Problem>& problem, const ParameterBlock& coarse_mesh)
+    {
+      ParameterBlock params;
+      params.AddParameter("problem", problem);
+      params.AddParameter(coarse_mesh);
+      return std::shared_ptr<DiscreteOrdinatesKEigenAcceleration>(CMFDAcceleration::Create(params));
+    });
   solver->Initialize();
   // The solver initializes its accelerator when Execute starts.
   EXPECT_THROW(solver->Execute(), std::invalid_argument);
 }
 
-TEST(CMFDCoarseMesh, CartesianOverlayUsesHalfOpenIntervalsAndValidatesCoverage)
+TEST(CoarseMesh, CoarseSCDSARejectsFacesWithBothCentroidsOnEveryRank)
+{
+  // Coarse SCDSA checks the coarse cells after its sliver merge and thick-cell split, which are
+  // disabled or inactive here, and before its collective operator assembly.
+  auto solver = BuildTwoCentroidsOnFaceSolver(
+    [](const std::shared_ptr<Problem>& problem, const ParameterBlock& coarse_mesh)
+    {
+      ParameterBlock params;
+      params.AddParameter("problem", problem);
+      params.AddParameter(coarse_mesh);
+      params.AddParameter("max_coarse_cell_mfp", 0.0);
+      return std::shared_ptr<DiscreteOrdinatesKEigenAcceleration>(
+        CoarseSCDSAAcceleration::Create(params));
+    });
+  solver->Initialize();
+  EXPECT_THROW(solver->Execute(), std::invalid_argument);
+}
+
+TEST(CoarseMesh, CartesianOverlayUsesHalfOpenIntervalsAndValidatesCoverage)
 {
   auto grid = BuildLineMesh(4.0, 4, 0.0);
-  const auto coarse_mesh = CMFDCoarseMesh::BuildCartesianOverlay(*grid, {}, {}, {0.0, 1.5, 4.0});
+  const auto coarse_mesh = CoarseMesh::BuildCartesianOverlay(*grid, {}, {}, {0.0, 1.5, 4.0});
   EXPECT_EQ(coarse_mesh.NumGlobalCells(), 2);
   for (const auto& cell : grid->GetLocalCells())
   {
@@ -508,23 +550,23 @@ TEST(CMFDCoarseMesh, CartesianOverlayUsesHalfOpenIntervalsAndValidatesCoverage)
     EXPECT_EQ(coarse_mesh.MapFineCell(cell->global_id), expected_id);
   }
 
-  EXPECT_THROW(CMFDCoarseMesh::BuildCartesianOverlay(*grid, {}, {}, {}), std::invalid_argument);
-  EXPECT_THROW(CMFDCoarseMesh::BuildCartesianOverlay(*grid, {}, {}, {0.0, 1.0, 1.0}),
+  EXPECT_THROW(CoarseMesh::BuildCartesianOverlay(*grid, {}, {}, {}), std::invalid_argument);
+  EXPECT_THROW(CoarseMesh::BuildCartesianOverlay(*grid, {}, {}, {0.0, 1.0, 1.0}),
                std::invalid_argument);
-  EXPECT_THROW(CMFDCoarseMesh::BuildCartesianOverlay(*grid, {}, {}, {0.0, 3.0}), std::logic_error);
+  EXPECT_THROW(CoarseMesh::BuildCartesianOverlay(*grid, {}, {}, {0.0, 3.0}), std::invalid_argument);
 }
 
-TEST(CMFDCoarseMesh, CartesianOverlayReportsConformingInterfaces)
+TEST(CoarseMesh, CartesianOverlayReportsConformingInterfaces)
 {
   // A 4x4 mesh of unit squares split into 2x2 overlay regions along x = 2 and y = 2. Each plane
   // carries four unit-length fine faces, and every one of them lies on the plane.
   auto grid = BuildSquareMesh(4.0, 4, 0.0);
   const auto coarse_mesh =
-    CMFDCoarseMesh::BuildCartesianOverlay(*grid, {0.0, 2.0, 4.0}, {0.0, 2.0, 4.0}, {});
+    CoarseMesh::BuildCartesianOverlay(*grid, {0.0, 2.0, 4.0}, {0.0, 2.0, 4.0}, {});
   EXPECT_EQ(coarse_mesh.NumGlobalCells(), 4);
   const auto& overlay_diagnostics = coarse_mesh.OverlayDiagnostics();
   ASSERT_TRUE(overlay_diagnostics.has_value());
-  const auto diagnostics = overlay_diagnostics.value_or(CMFDOverlayDiagnostics{});
+  const auto diagnostics = overlay_diagnostics.value_or(CoarseMeshOverlayDiagnostics{});
   EXPECT_EQ(diagnostics.num_interface_faces, 8);
   EXPECT_EQ(diagnostics.num_nonconforming_faces, 0);
   EXPECT_DOUBLE_EQ(diagnostics.interface_area, 8.0);
@@ -533,44 +575,43 @@ TEST(CMFDCoarseMesh, CartesianOverlayReportsConformingInterfaces)
   EXPECT_DOUBLE_EQ(diagnostics.min_interval_width_ratio, 1.0);
 }
 
-TEST(CMFDCoarseMesh, CartesianOverlayReportsNonconformingInterfaces)
+TEST(CoarseMesh, CartesianOverlayReportsNonconformingInterfaces)
 {
   // The plane x = 1.5 passes through the second column of cells. Cells are assigned by centroid,
   // so the region interface follows the fine faces at x = 1, which do not lie on the plane.
   auto grid = BuildSquareMesh(4.0, 4, 0.0);
-  const auto coarse_mesh = CMFDCoarseMesh::BuildCartesianOverlay(*grid, {0.0, 1.5, 4.0}, {}, {});
+  const auto coarse_mesh = CoarseMesh::BuildCartesianOverlay(*grid, {0.0, 1.5, 4.0}, {}, {});
   EXPECT_EQ(coarse_mesh.NumGlobalCells(), 2);
   const auto& overlay_diagnostics = coarse_mesh.OverlayDiagnostics();
   ASSERT_TRUE(overlay_diagnostics.has_value());
-  const auto diagnostics = overlay_diagnostics.value_or(CMFDOverlayDiagnostics{});
+  const auto diagnostics = overlay_diagnostics.value_or(CoarseMeshOverlayDiagnostics{});
   EXPECT_EQ(diagnostics.num_interface_faces, 4);
   EXPECT_EQ(diagnostics.num_nonconforming_faces, 4);
   EXPECT_DOUBLE_EQ(diagnostics.nonconforming_area, 4.0);
   EXPECT_EQ(diagnostics.num_thin_intervals, 0);
 }
 
-TEST(CMFDCoarseMesh, CartesianOverlayReportsThinOccupiedIntervals)
+TEST(CoarseMesh, CartesianOverlayReportsThinOccupiedIntervals)
 {
   // The interval [0.45, 0.55) holds the centroid of the first cell and is 0.1 wide, against an
   // upper-median occupied width of 3.45. The empty interval [0, 0.45) is not counted.
   auto grid = BuildLineMesh(4.0, 4, 0.0);
-  const auto coarse_mesh =
-    CMFDCoarseMesh::BuildCartesianOverlay(*grid, {}, {}, {0.0, 0.45, 0.55, 4.0});
+  const auto coarse_mesh = CoarseMesh::BuildCartesianOverlay(*grid, {}, {}, {0.0, 0.45, 0.55, 4.0});
   EXPECT_EQ(coarse_mesh.NumGlobalCells(), 2);
   const auto& overlay_diagnostics = coarse_mesh.OverlayDiagnostics();
   ASSERT_TRUE(overlay_diagnostics.has_value());
-  const auto diagnostics = overlay_diagnostics.value_or(CMFDOverlayDiagnostics{});
+  const auto diagnostics = overlay_diagnostics.value_or(CoarseMeshOverlayDiagnostics{});
   EXPECT_EQ(diagnostics.num_thin_intervals, 1);
   EXPECT_NEAR(diagnostics.min_interval_width_ratio, 0.1 / 3.45, 1.0e-12);
   EXPECT_EQ(diagnostics.num_interface_faces, 1);
   EXPECT_EQ(diagnostics.num_nonconforming_faces, 1);
 }
 
-TEST(CMFDCoarseMesh, LogicalVolumeOverlayHasNoCartesianDiagnostics)
+TEST(CoarseMesh, LogicalVolumeOverlayHasNoCartesianDiagnostics)
 {
   auto grid = BuildLineMesh(4.0, 4, 0.0);
   const auto all = std::make_shared<PredicateLogicalVolume>([](const Vector3&) { return true; });
-  const auto coarse_mesh = CMFDCoarseMesh::BuildLogicalVolumeOverlay(*grid, {all});
+  const auto coarse_mesh = CoarseMesh::BuildLogicalVolumeOverlay(*grid, {all});
   EXPECT_EQ(coarse_mesh.NumGlobalCells(), 1);
   EXPECT_FALSE(coarse_mesh.OverlayDiagnostics().has_value());
 }

@@ -189,7 +189,7 @@
   },
   {
     "file": "scdsa.py",
-    "comment": "Two-group fuel-water eigenvalue comparison with and without SCDSA",
+    "comment": "Two-group fuel-water eigenvalue comparison with and without coarse-mesh SCDSA",
     "num_procs": 4,
     "checks": [
       {
@@ -199,13 +199,13 @@
       {
         "type": "KeyValuePair",
         "key": "Unaccelerated k-effective=",
-        "goldvalue": 5.963819047666e-01,
+        "goldvalue": 5.963819348635e-01,
         "rel_tol": 1.0e-6
       },
       {
         "type": "KeyValuePair",
         "key": "SCDSA k-effective=",
-        "goldvalue": 5.963819423725e-01,
+        "goldvalue": 5.963819394119e-01,
         "rel_tol": 1.0e-6
       },
       {
