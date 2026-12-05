@@ -259,22 +259,6 @@ ignore and the material at the source is that of its cell.
 else, the quadrature points, the projection, the exact integration next to the
 source and the conservation correction, is shared by the two tracers.
 
-The near-source cells are processed in batches of at most 16384 cells, taken in
-sweep order, and each batch in two passes. ``TraceNearSourceCell`` computes what
-a cell needs from ray tracing: the leakage through its outgoing faces, its
-projected flux, and the exact integrals of the cells next to the source. It
-reads nothing that another cell writes, so the cells of a batch are traced on
-``OPENSN_NUM_THREADS`` threads. ``CorrectCellBalance`` then applies the
-conservation correction to one cell of the batch at a time, in sweep order. Its
-inputs are the corrected leakage of the cells upwind and a few numbers of the
-cell itself: its raw leakages, the integral of its projected flux, its total
-cross section and the part of the source emitted into it. The ray-traced data of
-a batch is released once the batch is corrected; only the corrected leakage of a
-cell is kept, until the last cell downwind of it has read it. The memory of the
-ray-traced data is therefore that of one batch, whatever the size of the
-near-source region, and the result does not depend on the batch size: the cells
-are corrected in the same order and with the same arithmetic.
-
 ``ComputeHullOpticalDepth`` checks every path:
 
 - The start material returned by ``ComputeMaterialLengths`` must be the material
@@ -318,6 +302,69 @@ outside the mesh. A vacuum gap that a path crosses over less than 1e-9 of its
 length is therefore taken for a touch, and the path is attenuated as if the gap
 were not there.
 
+Ray tracing every cell on several ranks
+---------------------------------------
+
+With ``method="ray_trace"`` every cell is traced and corrected, and with the
+material-hull tracer this runs on several ranks. The work is split in two.
+
+``TraceNearSourceCell`` computes what a cell needs from ray tracing: the leakage
+through its outgoing faces, its projected flux, and the exact integrals of the
+cells next to the source. It reads nothing that another cell writes. Each rank
+runs it for its own cells, on ``OPENSN_NUM_THREADS`` threads, against its copy
+of the hull.
+
+``CorrectCellBalance`` applies the conservation correction to one cell. Its
+inputs are the corrected leakage of the cells upwind and a few numbers of the
+cell itself: its raw leakages, the integral of its projected flux, its total
+cross section and the part of the source emitted into it.
+``CorrectRayTracedCells`` gathers these numbers from all ranks on rank 0, where
+the cells of the whole mesh are corrected from the source outward: a cell is
+ready when the cells upwind of it are done, and among the ready cells the lowest
+global id goes first. The scale factors are then sent back to the ranks, which
+scale their fluxes. The order depends only on the mesh, so the fluxes, and the
+round-off of the totals, do not depend on the partitioning. Rank 0 holds
+:math:`O(\text{faces} \times \text{groups})` numbers during the correction,
+which is less than the flux moments it gathers to write the output file.
+
+Two more things make the run collective:
+
+- The orientation of a face is decided by the cell with the lower global id. On
+  a partition boundary that cell can be a ghost; the rank then decides from the
+  ghost's copy of the face, which has the same vertices and therefore the same
+  centroid and normal as on the rank that owns it.
+- Rank 0 creates and writes the output file. A failure there is rethrown on
+  every rank, so that no rank waits for a rank that has stopped.
+
+The default method keeps its own correction loop, because the corrected leakage
+of a near-source cell also feeds the sweep of the bulk cells next to it; it
+calls the same ``CorrectCellBalance``.
+
+With ``conservation_correction=False`` the second half is left out.
+``KeepRayTracedCells`` replaces ``CorrectRayTracedCells``: each rank stores the
+projected flux of its own cells as it is and adds the ray-traced leakage
+through the vacuum boundary faces of these cells to the outflow. Nothing is
+gathered on rank 0 and no scale factor is sent back. The ranks exchange four
+totals only: the fraction of the source emitted into the cells of the source,
+which gives the part emitted out of the domain, the two counts of the cells
+integrated exactly, and the number of cells. The flux of a cell is computed
+from that cell alone, so it does not depend on the partitioning or on the
+number of threads.
+
+What is lost is the balance of each cell and, with it, the global balance to
+round-off. ``FinalizeBalance`` then reports the source against the removal of
+the projected flux and the uncorrected leakage through the boundary, states
+that this balance is not expected to close, and does not treat a removal above
+the source as an error. What is gained is that the leakage error of a cell is
+no longer handed to the cells downwind of it as inflow, where it changes the
+scale factor of cells whose projected flux was accurate, and that the pass on
+rank 0 over all cells is gone. The switch requires ``method="ray_trace"``:
+with the default method the corrected leakage of the near-source cells is the
+inflow of the swept cells, and ``CheckConfigurationErrors`` rejects it. The
+diagnostics file then has no scale factors and no balance residuals. A
+residual of the uncorrected flux would need, for each cell, the leakage of the
+cells upwind of it, which on a partition boundary belong to another rank.
+
 Verification
 ------------
 
@@ -336,4 +383,13 @@ placed so that some paths pass exactly through mesh edges.
 The regression tests in
 ``test/python/modules/linear_boltzmann_solvers/transport_uncollided`` run the
 analytic uncollided problems with both tracers against the same reference
-values, and compare the two tracers and the two tracer backends directly.
+values, compare the two tracers and the two tracer backends directly, and run
+``method="ray_trace"`` on one, two and four ranks with the same reference
+values.
+
+The variants with ``conservation_correction=False`` check the uncorrected flux
+against the analytic references on one, two and four ranks and the balance
+that is reported for it; those with ``compare_correction`` also solve with the
+correction and require the ratio of the two fluxes to be the same at all nodes
+of a cell, to round-off, and its extremes to be the smallest and the largest
+scale factor of the corrected solve.

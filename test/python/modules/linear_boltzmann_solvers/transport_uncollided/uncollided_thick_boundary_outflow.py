@@ -20,8 +20,11 @@ Checks:
   UncollidedThickBoundaryOutflowError: |(1 - removal) - exact escape fraction| (below 1e-4).
 
 The optional argument ray_tracer="material_hull" traces the paths against the material hull instead
-of walking them through the cells. The sweep from the near-source region gives the same flux with
-either tracer.
+of walking them through the cells, and method="ray_trace" ray traces every cell without a near-
+source region, on any number of ranks with the material hull. The sweep from the near-source region
+gives the same flux with either tracer. With method="ray_trace" the thick boundary cells are ray
+traced and corrected for conservation instead of swept: the outflow is positive and within 1e-8 of
+the exact escape fraction, and there is no warning.
 """
 
 import importlib
@@ -48,14 +51,17 @@ remove_file = uncollided_utils.remove_file
 uncollided_escape_3d_box = uncollided_utils.uncollided_escape_3d_box
 volume_integral = uncollided_utils.volume_integral
 
-# Optional argument. ray_tracer="material_hull" traces the paths against the material hull
-# instead of walking them through the cells.
+# Optional arguments. ray_tracer="material_hull" traces the paths against the material hull
+# instead of walking them through the cells. method="ray_trace" ray traces every cell, without a
+# near-source region; with the material hull it runs on any number of ranks.
 if "ray_tracer" not in globals():
     ray_tracer = "cell_walk"
+if "method" not in globals():
+    method = "sweep"
 
 
 if __name__ == "__main__":
-    if size != 1:
+    if size != 1 and not (ray_tracer == "material_hull" and method == "ray_trace"):
         sys.exit(f"Expected one process, got {size}.")
 
     nodes = [-6.0, -3.0, -1.0, 0.0, 1.0] + [2.0 + 0.4 * i for i in range(11)]
@@ -84,9 +90,9 @@ if __name__ == "__main__":
         groupsets=[{"groups_from_to": [0, 0]}],
         xs_map=[{"block_ids": [0], "xs": xs}],
         point_sources=[PointSource(location=list(source), strength=[1.0])],
-        near_source=[near_source],
         scattering_order=0,
         ray_tracer=ray_tracer,
+        **({"method": "ray_trace"} if method == "ray_trace" else {"near_source": [near_source]}),
     )
     solver = UncollidedSolver(problem=problem, file_name=file_name)
     solver.Initialize()

@@ -14,8 +14,9 @@ The test checks that the near-source ray tracing, with and without the exact nea
 leakage, completes, and that the outflow agrees with the exact escape fraction of the box.
 
 The optional argument ray_tracer="material_hull" traces the paths against the material hull instead
-of walking them through the cells. Every cell is ray traced, so it gives the outflow of the cell
-walk.
+of walking them through the cells, and method="ray_trace" ray traces every cell without a near-
+source region, on any number of ranks with the material hull. Every cell is ray traced in all
+cases, so both give the outflow of the cell walk.
 """
 
 import importlib
@@ -43,10 +44,17 @@ remove_file = uncollided_utils.remove_file
 uncollided_escape_3d_box = uncollided_utils.uncollided_escape_3d_box
 volume_integral = uncollided_utils.volume_integral
 
-# Optional argument. ray_tracer="material_hull" traces the paths against the material hull
-# instead of walking them through the cells.
+# Optional arguments. ray_tracer="material_hull" traces the paths against the material hull
+# instead of walking them through the cells. method="ray_trace" ray traces every cell, without a
+# near-source region; with the material hull it runs on any number of ranks.
 if "ray_tracer" not in globals():
     ray_tracer = "cell_walk"
+if "method" not in globals():
+    method = "sweep"
+
+
+def near_source_or_method(near_source):
+    return {"method": "ray_trace"} if method == "ray_trace" else {"near_source": near_source}
 
 
 def outflow_error(exact_near_source_leakage):
@@ -74,10 +82,10 @@ def outflow_error(exact_near_source_leakage):
         groupsets=[{"groups_from_to": [0, 0]}],
         xs_map=[{"block_ids": [0], "xs": xs}],
         point_sources=[PointSource(location=[0.0, 0.0, 0.0], strength=[1.0])],
-        near_source=[whole_domain],
         exact_near_source_leakage=exact_near_source_leakage,
         scattering_order=0,
         ray_tracer=ray_tracer,
+        **near_source_or_method([whole_domain]),
     )
     solver = UncollidedSolver(problem=problem, file_name=file_name, progress_interval=0)
     solver.Initialize()
@@ -92,7 +100,7 @@ def outflow_error(exact_near_source_leakage):
 
 
 if __name__ == "__main__":
-    if size != 1:
+    if size != 1 and not (ray_tracer == "material_hull" and method == "ray_trace"):
         sys.exit(f"Expected one process, got {size}.")
 
     quadrature_error = outflow_error(False)

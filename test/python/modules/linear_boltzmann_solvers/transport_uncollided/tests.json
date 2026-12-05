@@ -1,7 +1,7 @@
 [
   {
     "file": "uncollided_input_rejections.py",
-    "comment": "Uncollided generation rejects missing point sources, near-source mismatches, and boundary-aligned point sources",
+    "comment": "Uncollided generation rejects missing point sources, near-source mismatches, and boundary-aligned point sources, and conservation_correction=False with a bulk sweep",
     "num_procs": 1,
     "checks": [
       {
@@ -27,6 +27,12 @@
         "key": "UncollidedTwoDimensionalMeshRejected=",
         "goldvalue": 1.0,
         "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedUncorrectedSweepRejected=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
       }
     ]
   },
@@ -38,6 +44,12 @@
       {
         "type": "KeyValuePair",
         "key": "UncollidedParallelGenerationRejected=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedParallelOtherCombinationsRejected=",
         "goldvalue": 1.0,
         "abs_tol": 0.0
       }
@@ -666,6 +678,18 @@
         "key": "Conservation error          =",
         "goldvalue": 0.0,
         "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedVoidLayersDiagnosticsWritten=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
       }
     ]
   },
@@ -689,6 +713,18 @@
         "key": "Conservation error          =",
         "goldvalue": 0.0,
         "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedVoidLayersDiagnosticsWritten=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
       }
     ]
   },
@@ -714,6 +750,858 @@
         "key": "RayTracerEquivalenceFluxNonzero=",
         "goldvalue": 1.0,
         "abs_tol": 0.0
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_method.py",
+    "comment": "method=\"ray_trace\" gives the same flux, bit for bit, as a near-source region that covers the mesh, with both ray tracers, and rejects a near-source region",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceMethodCellWalkIdentical=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceMethodMaterialHullIdentical=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceMethodFluxNonzero=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceMethodRegionRejected=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 1 rank, hexahedra: analytic reference, partition-independent flux, balance to round-off",
+    "num_procs": 1,
+    "args": [
+      "mesh_type=\"hexahedra\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_hexahedra_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.011072804,
+        "abs_tol": 0.004
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.475209130094247,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 2 ranks, hexahedra: analytic reference, partition-independent flux, balance to round-off",
+    "num_procs": 2,
+    "args": [
+      "mesh_type=\"hexahedra\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_hexahedra_np2",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.011072804,
+        "abs_tol": 0.004
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.475209130094247,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 4 ranks, hexahedra: analytic reference, partition-independent flux, balance to round-off",
+    "num_procs": 4,
+    "args": [
+      "mesh_type=\"hexahedra\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_hexahedra_np4",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.011072804,
+        "abs_tol": 0.004
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.475209130094247,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 1 rank, prisms: analytic reference, partition-independent flux, balance to round-off",
+    "num_procs": 1,
+    "args": [
+      "mesh_type=\"prisms\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_prisms_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0179858083,
+        "abs_tol": 0.006
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.456987476966714,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxP1ScaledError=",
+        "goldvalue": 0.0168461752,
+        "abs_tol": 0.006
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 2 ranks, prisms: analytic reference, partition-independent flux, balance to round-off",
+    "num_procs": 2,
+    "args": [
+      "mesh_type=\"prisms\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_prisms_np2",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0179858083,
+        "abs_tol": 0.006
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.456987476966714,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxP1ScaledError=",
+        "goldvalue": 0.0168461752,
+        "abs_tol": 0.006
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 4 ranks, prisms: analytic reference, partition-independent flux, balance to round-off",
+    "num_procs": 4,
+    "args": [
+      "mesh_type=\"prisms\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_prisms_np4",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0179858083,
+        "abs_tol": 0.006
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.456987476966714,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxP1ScaledError=",
+        "goldvalue": 0.0168461752,
+        "abs_tol": 0.006
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 1 rank, tetrahedra: analytic reference, partition-independent flux, balance to round-off",
+    "num_procs": 1,
+    "args": [
+      "mesh_type=\"tetrahedra\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_tetrahedra_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0494604883,
+        "abs_tol": 0.015
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 740.928475789106,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 2 ranks, tetrahedra: analytic reference, partition-independent flux, balance to round-off",
+    "num_procs": 2,
+    "args": [
+      "mesh_type=\"tetrahedra\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_tetrahedra_np2",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0494604883,
+        "abs_tol": 0.015
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 740.928475789106,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 4 ranks, tetrahedra: analytic reference, partition-independent flux, balance to round-off",
+    "num_procs": 4,
+    "args": [
+      "mesh_type=\"tetrahedra\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_tetrahedra_np4",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0494604883,
+        "abs_tol": 0.015
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 740.928475789106,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 1 rank, reflecting: analytic reference, partition-independent flux",
+    "num_procs": 1,
+    "args": [
+      "mesh_type=\"reflecting\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_reflecting_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0120876727,
+        "abs_tol": 0.004
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.589971523733287,
+        "rel_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 2 ranks, reflecting: analytic reference, partition-independent flux",
+    "num_procs": 2,
+    "args": [
+      "mesh_type=\"reflecting\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_reflecting_np2",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0120876727,
+        "abs_tol": 0.004
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.589971523733287,
+        "rel_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 4 ranks, reflecting: analytic reference, partition-independent flux",
+    "num_procs": 4,
+    "args": [
+      "mesh_type=\"reflecting\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_reflecting_np4",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0120876727,
+        "abs_tol": 0.004
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.589971523733287,
+        "rel_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 4 ranks, polyhedra: analytic reference, partition-independent flux, balance to round-off",
+    "num_procs": 4,
+    "weight_class": "intermediate",
+    "args": [
+      "mesh_type=\"polyhedra\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_polyhedra_np4",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.00540076773,
+        "abs_tol": 0.002
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 8.09520082109159e-05,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 1 rank, hexahedra, without the conservation correction (conservation_correction=False): analytic reference, with the tolerance of the corrected variants, since the error at the sample points is that of the projection and the correction changes the flux by less than 0.1% here; partition-independent flux; a reported balance that is the one of the uncorrected flux and does not close",
+    "num_procs": 1,
+    "args": [
+      "mesh_type=\"hexahedra\"",
+      "conservation_correction=False"
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_hexahedra_np1_uncorrected",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0110712299,
+        "abs_tol": 0.004
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.475209303828115,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": -1.937717e-06,
+        "rel_tol": 1e-05
+      },
+      {
+        "type": "StrCompare",
+        "key": "Conservation correction: off."
+      },
+      {
+        "type": "StrCompare",
+        "key": "is not expected to close"
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 2 ranks, hexahedra, without the conservation correction (conservation_correction=False): analytic reference, with the tolerance of the corrected variants, since the error at the sample points is that of the projection and the correction changes the flux by less than 0.1% here; partition-independent flux; a reported balance that is the one of the uncorrected flux and does not close; solved again with the correction: the corrected flux of a cell is the uncorrected one times one factor, to round-off, and the smallest and largest factors are the scale factors alpha that the corrected solve reports with seven digits",
+    "num_procs": 2,
+    "args": [
+      "mesh_type=\"hexahedra\"",
+      "conservation_correction=False",
+      "compare_correction=True"
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_hexahedra_np2_uncorrected_compare",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0110712299,
+        "abs_tol": 0.004
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.475209303828115,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": -1.937717e-06,
+        "rel_tol": 1e-05
+      },
+      {
+        "type": "StrCompare",
+        "key": "Conservation correction: off."
+      },
+      {
+        "type": "StrCompare",
+        "key": "is not expected to close"
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelLargestRatioSpreadInACell=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-13
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelSmallestCorrectionRatio=",
+        "goldvalue": 0.999955957,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Smallest scale factor alpha            =",
+        "goldvalue": 0.999955957,
+        "abs_tol": 6e-07
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelLargestCorrectionRatio=",
+        "goldvalue": 1.00002055,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest scale factor alpha             =",
+        "goldvalue": 1.00002055,
+        "abs_tol": 6e-07
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 4 ranks, hexahedra, without the conservation correction (conservation_correction=False): analytic reference, with the tolerance of the corrected variants, since the error at the sample points is that of the projection and the correction changes the flux by less than 0.1% here; partition-independent flux; a reported balance that is the one of the uncorrected flux and does not close",
+    "num_procs": 4,
+    "args": [
+      "mesh_type=\"hexahedra\"",
+      "conservation_correction=False"
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_hexahedra_np4_uncorrected",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0110712299,
+        "abs_tol": 0.004
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.475209303828115,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": -1.937717e-06,
+        "rel_tol": 1e-05
+      },
+      {
+        "type": "StrCompare",
+        "key": "Conservation correction: off."
+      },
+      {
+        "type": "StrCompare",
+        "key": "is not expected to close"
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 2 ranks, prisms, without the conservation correction (conservation_correction=False): analytic reference, with the tolerance of the corrected variants, since the error at the sample points is that of the projection and the correction changes the flux by less than 0.1% here; partition-independent flux; a reported balance that is the one of the uncorrected flux and does not close; solved again with the correction: the corrected flux of a cell is the uncorrected one times one factor, to round-off, and the smallest and largest factors are the scale factors alpha that the corrected solve reports with seven digits",
+    "num_procs": 2,
+    "args": [
+      "mesh_type=\"prisms\"",
+      "conservation_correction=False",
+      "compare_correction=True"
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_prisms_np2_uncorrected_compare",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0179837113,
+        "abs_tol": 0.004
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.456987368309532,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxP1ScaledError=",
+        "goldvalue": 0.0168444638,
+        "abs_tol": 0.004
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 2.255137e-06,
+        "rel_tol": 1e-05
+      },
+      {
+        "type": "StrCompare",
+        "key": "Conservation correction: off."
+      },
+      {
+        "type": "StrCompare",
+        "key": "is not expected to close"
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelLargestRatioSpreadInACell=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-13
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelSmallestCorrectionRatio=",
+        "goldvalue": 0.999904699,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Smallest scale factor alpha            =",
+        "goldvalue": 0.999904699,
+        "abs_tol": 6e-07
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelLargestCorrectionRatio=",
+        "goldvalue": 1.0000864,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest scale factor alpha             =",
+        "goldvalue": 1.0000864,
+        "abs_tol": 6e-07
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 1 rank, tetrahedra, without the conservation correction (conservation_correction=False): analytic reference, with the tolerance of the corrected variants, since the error at the sample points is that of the projection and the correction changes the flux by less than 0.1% here; partition-independent flux; a reported balance that is the one of the uncorrected flux and does not close",
+    "num_procs": 1,
+    "args": [
+      "mesh_type=\"tetrahedra\"",
+      "conservation_correction=False"
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_tetrahedra_np1_uncorrected",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.049406926,
+        "abs_tol": 0.004
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 740.937298421285,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": -1.200962e-05,
+        "rel_tol": 1e-05
+      },
+      {
+        "type": "StrCompare",
+        "key": "Conservation correction: off."
+      },
+      {
+        "type": "StrCompare",
+        "key": "is not expected to close"
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 4 ranks, tetrahedra, without the conservation correction (conservation_correction=False): analytic reference, with the tolerance of the corrected variants, since the error at the sample points is that of the projection and the correction changes the flux by less than 0.1% here; partition-independent flux; a reported balance that is the one of the uncorrected flux and does not close; solved again with the correction: the corrected flux of a cell is the uncorrected one times one factor, to round-off, and the smallest and largest factors are the scale factors alpha that the corrected solve reports with seven digits",
+    "num_procs": 4,
+    "args": [
+      "mesh_type=\"tetrahedra\"",
+      "conservation_correction=False",
+      "compare_correction=True"
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_tetrahedra_np4_uncorrected_compare",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.049406926,
+        "abs_tol": 0.004
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 740.937298421285,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": -1.200962e-05,
+        "rel_tol": 1e-05
+      },
+      {
+        "type": "StrCompare",
+        "key": "Conservation correction: off."
+      },
+      {
+        "type": "StrCompare",
+        "key": "is not expected to close"
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelLargestRatioSpreadInACell=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-13
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelSmallestCorrectionRatio=",
+        "goldvalue": 0.999684724,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Smallest scale factor alpha            =",
+        "goldvalue": 0.999684724,
+        "abs_tol": 6e-07
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelLargestCorrectionRatio=",
+        "goldvalue": 1.00029294,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest scale factor alpha             =",
+        "goldvalue": 1.00029294,
+        "abs_tol": 6e-07
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 2 ranks, reflecting, without the conservation correction (conservation_correction=False): analytic reference, with the tolerance of the corrected variants, since the error at the sample points is that of the projection and the correction changes the flux by less than 0.1% here; partition-independent flux; a reported balance that is the one of the uncorrected flux and does not close",
+    "num_procs": 2,
+    "args": [
+      "mesh_type=\"reflecting\"",
+      "conservation_correction=False"
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_reflecting_np2_uncorrected",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.012061738,
+        "abs_tol": 0.004
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.589982290569492,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": -6.594835e-06,
+        "rel_tol": 1e-05
+      },
+      {
+        "type": "StrCompare",
+        "key": "Conservation correction: off."
+      },
+      {
+        "type": "StrCompare",
+        "key": "is not expected to close"
       }
     ]
   },
@@ -1576,7 +2464,7 @@
   },
   {
     "file": "uncollided_non_convex_vacuum.py",
-    "comment": "Every cell of an L-shaped domain with vacuum boundaries ray traced against the material hull on 1 rank, with a near-source region that covers the mesh: zero flux where the path to the source leaves the mesh, the number of such paths, point kernel where the source is seen, same flux for both tracers, balance to round-off",
+    "comment": "Every cell of an L-shaped domain with vacuum boundaries ray traced against the material hull on 1 rank: zero flux where the path to the source leaves the mesh, the number of such paths summed over the ranks, point kernel where the source is seen, same flux for both tracers and any partition, balance to round-off",
     "num_procs": 1,
     "args": [
       "ray_tracer=\"material_hull\""
@@ -1612,12 +2500,65 @@
         "key": "Conservation error          =",
         "goldvalue": 0.0,
         "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
       }
     ]
   },
   {
     "file": "uncollided_non_convex_vacuum.py",
-    "comment": "Every cell of an L-shaped domain with vacuum boundaries ray traced with the cell walk on 1 rank, with a near-source region that covers the mesh: zero flux where the path to the source leaves the mesh, the number of such paths, point kernel where the source is seen, same flux for both tracers, balance to round-off",
+    "comment": "Every cell of an L-shaped domain with vacuum boundaries ray traced against the material hull on 4 ranks: zero flux where the path to the source leaves the mesh, the number of such paths summed over the ranks, point kernel where the source is seen, same flux for both tracers and any partition, balance to round-off",
+    "num_procs": 4,
+    "args": [
+      "ray_tracer=\"material_hull\""
+    ],
+    "outfileprefix": "uncollided_non_convex_vacuum_hull_np4",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexHiddenMaxFlux=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexVisibleMaxRelativeError=",
+        "goldvalue": 0.0658559105,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexFluxSum=",
+        "goldvalue": 0.0688998388553468,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "IntCompareCheck",
+        "key": "rays from quadrature points to point sources left the mesh",
+        "wordnum": 6,
+        "gold": 12103
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_non_convex_vacuum.py",
+    "comment": "Every cell of an L-shaped domain with vacuum boundaries ray traced with the cell walk on 1 rank: zero flux where the path to the source leaves the mesh, the number of such paths summed over the ranks, point kernel where the source is seen, same flux for both tracers and any partition, balance to round-off",
     "num_procs": 1,
     "args": [
       "ray_tracer=\"cell_walk\""
@@ -1651,6 +2592,12 @@
       {
         "type": "KeyValuePair",
         "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
         "goldvalue": 0.0,
         "abs_tol": 1e-12
       }
@@ -1736,6 +2683,48 @@
   },
   {
     "file": "uncollided_non_convex_vacuum.py",
+    "comment": "Every cell of an L-shaped domain with vacuum boundaries ray traced against the material hull on 4 ranks, with the source on the vacuum face that faces the missing corner: the same flux and number of paths that reach the source from outside the mesh as on 1 rank",
+    "num_procs": 4,
+    "args": [
+      "ray_tracer=\"material_hull\"",
+      "boundary_source=True"
+    ],
+    "outfileprefix": "uncollided_non_convex_vacuum_boundary_hull_np4",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexHiddenMaxFlux=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexVisibleMaxRelativeError=",
+        "goldvalue": 0.049268379,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexFluxSum=",
+        "goldvalue": 0.0302073499390541,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "IntCompareCheck",
+        "key": "rays from quadrature points to point sources left the mesh",
+        "wordnum": 6,
+        "gold": 21888
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_non_convex_vacuum.py",
     "comment": "Every cell of an L-shaped domain with vacuum boundaries ray traced with the cell walk on 1 rank, with the source on the vacuum face that faces the missing corner: paths from the far arm reach the source from outside the mesh and give zero flux, the number of such paths, point kernel where the source is reached from inside, same flux as the material hull, balance to round-off",
     "num_procs": 1,
     "args": [
@@ -1777,6 +2766,44 @@
     ]
   },
   {
+    "file": "uncollided_adjoint_ray_trace.py",
+    "comment": "Every cell ray traced against the material hull on 2 ranks in forward and in adjoint mode: the file written by rank 0 records the mode, so a forward problem rejects the adjoint file, an adjoint problem rejects the forward file and accepts the adjoint one; with one group and isotropic scattering the adjoint and forward scalar fluxes agree, and the adjoint balance closes",
+    "num_procs": 2,
+    "outfileprefix": "uncollided_adjoint_ray_trace_np2",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "AdjointRayTraceAdjointFileInForwardRejected=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "AdjointRayTraceForwardFileInAdjointRejected=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "AdjointRayTraceAdjointFileAccepted=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "AdjointRayTraceMaxRelDiff=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "AdjointRayTraceBalanceResidual=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
     "file": "uncollided_edge_grazing_rays.py",
     "comment": "Near-source ray tracing through rays that pass within roundoff of tetrahedron edges, against the exact escape fraction, with the material-hull tracer on 1 rank",
     "num_procs": 1,
@@ -1800,6 +2827,30 @@
     ]
   },
   {
+    "file": "uncollided_edge_grazing_rays.py",
+    "comment": "Near-source ray tracing through rays that pass within roundoff of tetrahedron edges, against the exact escape fraction, every cell ray traced against the material hull on 2 ranks",
+    "num_procs": 2,
+    "args": [
+      "ray_tracer=\"material_hull\"",
+      "method=\"ray_trace\""
+    ],
+    "outfileprefix": "uncollided_edge_grazing_rays_ray_trace_np2",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedEdgeGrazingOutflowError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.002
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedEdgeGrazingExactOutflowError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0002
+      }
+    ]
+  },
+  {
     "file": "uncollided_orthogonal_layered_rays.py",
     "comment": "Uncollided ray tracing on an orthogonal grid, with rays through cell edges and vertices, across two materials, against the exact escape fraction, with the material-hull tracer on 1 rank",
     "num_procs": 1,
@@ -1807,6 +2858,24 @@
       "ray_tracer=\"material_hull\""
     ],
     "outfileprefix": "uncollided_orthogonal_layered_rays_hull",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedOrthogonalLayeredOutflowError=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-05
+      }
+    ]
+  },
+  {
+    "file": "uncollided_orthogonal_layered_rays.py",
+    "comment": "Uncollided ray tracing on an orthogonal grid, with rays through cell edges and vertices, across two materials, against the exact escape fraction, every cell ray traced against the material hull on 2 ranks",
+    "num_procs": 2,
+    "args": [
+      "ray_tracer=\"material_hull\"",
+      "method=\"ray_trace\""
+    ],
+    "outfileprefix": "uncollided_orthogonal_layered_rays_ray_trace_np2",
     "checks": [
       {
         "type": "KeyValuePair",
@@ -1843,6 +2912,33 @@
         "key": "UncollidedThickBoundaryOutflowError=",
         "goldvalue": 0.0,
         "abs_tol": 0.0001
+      }
+    ]
+  },
+  {
+    "file": "uncollided_thick_boundary_outflow.py",
+    "comment": "Generation completes when optically thick vacuum-boundary cells make the net PWLD outflow negative. The generator warns about its own negative outflow. The outflow matches the exact escape fraction of the box. Here every cell is ray traced against the material hull on 2 ranks and corrected for conservation, without a sweep: the outflow is positive and within 1e-8 of the exact escape fraction",
+    "num_procs": 2,
+    "args": [
+      "ray_tracer=\"material_hull\"",
+      "method=\"ray_trace\""
+    ],
+    "outfileprefix": "uncollided_thick_boundary_outflow_ray_trace_np2",
+    "env": {
+      "OPENSN_NUM_THREADS": 4
+    },
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedThickBoundaryNegativeOutflow=",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedThickBoundaryOutflowError=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
       }
     ]
   },

@@ -15,6 +15,7 @@
 #include "framework/data_types/vector.h"
 #include "framework/data_types/vector3.h"
 #include "hdf5.h"
+#include <array>
 #include <atomic>
 #include <memory>
 #include <mutex>
@@ -45,7 +46,14 @@ public:
   /// reflecting planes, and compute and write the uncollided flux moments.
   void BuildSourcePoints();
   void AddReflectedSourcePoints();
-  void Execute(const std::string& file_name, unsigned int progress_interval);
+  /// @p diagnostics_file_name, when not empty, names a second HDF5 file that receives, for each
+  /// physical source s, the global ids of the ray-traced cells ("cell ids s"), their scale
+  /// factors and relative balance residuals after the conservation correction ("alpha s" and
+  /// "balance residual s", indexed [cell * num_groups + group] in the order of the cell ids),
+  /// and the same residuals for the swept cells ("bulk cell ids s", "bulk balance residual s").
+  void Execute(const std::string& file_name,
+               unsigned int progress_interval,
+               const std::string& diagnostics_file_name = "");
 
 protected:
   /// Factory-only constructor.
@@ -154,7 +162,61 @@ protected:
     double original_outgoing_sum = 0.0;
     double outgoing_change_sum = 0.0;
     double max_relative_outgoing_change = 0.0;
+
+    /// Number of cells corrected.
+    size_t num_cells = 0;
+    /// Smallest and largest scale factor over the cells and groups.
+    double min_alpha = std::numeric_limits<double>::max();
+    double max_alpha = 0.0;
+    /// Upper bounds of the bands of |alpha - 1| in which the cell-group pairs are counted. A
+    /// factor far from one marks a cell whose flux the quadratures do not resolve, such as a cell
+    /// cut by the shadow of a material edge.
+    static constexpr std::array<double, 4> alpha_bands = {1.0e-3, 1.0e-2, 1.0e-1, 0.5};
+    /// Number of cell-group pairs in each band; the last entry counts the pairs above all bands.
+    std::array<size_t, 5> alpha_histogram = {0, 0, 0, 0, 0};
+    /// Number of cell-group pairs whose outgoing faces share the source equally.
+    size_t leakage_fallback_count = 0;
+    /// Largest |inflow + source - outflow - removal| after the correction, relative to
+    /// inflow + source.
+    double max_balance_residual = 0.0;
+    /// The pair with the largest |alpha - 1|.
+    double largest_change = 0.0;
+    std::uint64_t largest_change_cell = 0;
+    size_t largest_change_group = 0;
+    double largest_change_alpha = 1.0;
+    /// When set, the global id of every cell and the scale factor and relative balance residual
+    /// of every cell and group are kept, in the order in which the cells are corrected.
+    bool keep_cells = false;
+    std::vector<std::uint64_t> cell_ids;
+    std::vector<double> cell_alphas;
+    std::vector<double> cell_residuals;
   };
+
+  /// Per-cell results of one physical source for the diagnostics file.
+  struct SourceDiagnostics
+  {
+    std::vector<std::uint64_t> cell_ids;
+    std::vector<double> alphas;
+    std::vector<double> residuals;
+    std::vector<std::uint64_t> bulk_cell_ids;
+    std::vector<double> bulk_residuals;
+  };
+
+  /// Wall time of rank 0 in each phase of Execute, in seconds.
+  struct PhaseTimings
+  {
+    double material_hull = 0.0;
+    double sweep_ordering = 0.0;
+    double ray_tracing = 0.0;
+    double conservation = 0.0;
+    double bulk_sweep = 0.0;
+    double image_sources = 0.0;
+    double moments = 0.0;
+    double output = 0.0;
+  };
+
+  /// Writes the diagnostics file from rank 0. Collective.
+  void WriteDiagnostics(const std::string& file_name) const;
 
   /**
    * Conservation correction of one ray-traced cell, Eqs. (24)-(25) of Woodsford et al. (2026).
@@ -199,6 +261,41 @@ protected:
    * one after the other in sweep order. The result does not depend on the number of threads.
    */
   void RaytraceNearSourceRegion(const SourcePoint& source_point);
+
+  /**
+   * Conservation correction of the ray-traced cells of all ranks, for method = "ray_trace".
+   *
+   * The correction of a cell needs the corrected leakage of the cells upwind of it, which can be
+   * on other ranks. What each cell contributes, a few numbers per face and group, is gathered on
+   * rank 0, which corrects the cells of the whole mesh from the source outward with
+   * CorrectCellBalance and sends each rank the scale factors of its cells. The order depends
+   * only on the mesh, so the result does not depend on the partitioning. Collective.
+   *
+   * Rank 0 adds the totals of all cells to @p summary, @p source_angle_fraction and the two
+   * counts, sets @p num_cells to the number of cells of all ranks, and adds the corrected
+   * leakage through the vacuum boundary to out_flow_.
+   */
+  void CorrectRayTracedCells(const SourcePoint& source_point,
+                             std::vector<RawNearSourceCell>& raw_cells,
+                             ConservationSummary& summary,
+                             double& source_angle_fraction,
+                             size_t& exact_neighbor_count,
+                             size_t& exact_neighbor_fallback_count,
+                             size_t& num_cells);
+
+  /**
+   * Stores the flux of the ray-traced cells of this rank as it was projected, without the
+   * conservation correction, and adds the ray-traced leakage through the boundary to the
+   * outflow. Only totals are exchanged between the ranks: on return every rank holds the
+   * fraction of the source emitted into the cells, the numbers of exact neighbor cells and the
+   * number of cells, summed over the ranks. Collective.
+   */
+  void KeepRayTracedCells(const SourcePoint& source_point,
+                          const std::vector<RawNearSourceCell>& raw_cells,
+                          double& source_angle_fraction,
+                          size_t& exact_neighbor_count,
+                          size_t& exact_neighbor_fallback_count,
+                          size_t& num_cells);
 
   /**
    * Ray traces one near-source cell: the leakage through its outgoing faces, its flux projected
@@ -399,6 +496,9 @@ protected:
   RayTracerType ray_tracer_type_ = RayTracerType::CELL_WALK;
   /// Name of the HullSegmentTracer implementation used by the material-hull ray tracer.
   std::string hull_tracer_backend_;
+  /// True when every cell is ray traced and corrected for conservation and no cell is swept
+  /// (method = "ray_trace").
+  bool ray_trace_all_cells_ = false;
   std::shared_ptr<const MaterialHull> hull_;
   std::unique_ptr<HullSegmentTracer> hull_tracer_;
   /// Total cross section of each hull material, indexed [material][group]. The last material is
@@ -409,10 +509,17 @@ protected:
   /// Number of paths of this rank traced again from a displaced start point.
   std::atomic<size_t> hull_retraced_segments_ = 0;
 
+  PhaseTimings timings_;
+  /// True while Execute collects the data of the diagnostics file.
+  bool write_diagnostics_ = false;
+  std::vector<SourceDiagnostics> source_diagnostics_;
+
   unsigned int ell_max_ = 0;
   /// Integrate the leakages and volume integrals of the cells that share a vertex with a point
   /// source's cell exactly over direction instead of with spatial quadrature.
   bool exact_near_source_leakage_ = false;
+  /// False when the ray-traced cells keep their projected flux and no cell balance is enforced.
+  bool conservation_correction_ = true;
   std::vector<Moment> moments_;
   std::vector<std::string> moment_names_;
   std::vector<std::vector<double>> accumulated_moments_;
