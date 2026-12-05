@@ -36,8 +36,9 @@ production geometry: an unstructured polygon mesh, a pin-cell coarse mesh that c
 pin boundaries, thermal upscatter and, in 3D, a tall assembly with vacuum ends.
 
 Options: dimension (2 or 3), max_layer_cm (3D, default 2), polar and azimuthal (quadrature,
-default 2 and 16), anderson_depth (default 5), anderson_start (default 10) and
-sweeps_per_update (default 0, the automatic choice of the solver).
+default 2 and 16), anderson_depth (default 5), anderson_start (default 10), sweeps_per_update
+(default 0, the automatic choice of the solver), use_gpus (True to sweep on the GPU) and
+fused_aao_sweep (True for the fused GPU sweep scheduler).
 """
 
 import json
@@ -73,6 +74,8 @@ if __name__ == "__main__":
     anderson_depth = int(get_option("anderson_depth", 5))
     sweeps_per_update = int(get_option("sweeps_per_update", 0))
     anderson_start = int(get_option("anderson_start", 10))
+    use_gpus = bool(get_option("use_gpus", False))
+    fused_aao_sweep = bool(get_option("fused_aao_sweep", False))
 
     mesh_dir = "../../../../assets/mesh/beavrs_assembly"
     xs_dir = "../../../../assets/xs/beavrs_assembly_8g"
@@ -138,10 +141,12 @@ if __name__ == "__main__":
                 for groups in groupsets
             ],
             xs_map=cross_sections,
+            use_gpus=use_gpus,
             boundary_conditions=[
                 {"name": name, "type": "reflecting"} for name in ["xmin", "xmax", "ymin", "ymax"]
             ],
-            options={"verbose_inner_iterations": False, "verbose_outer_iterations": False},
+            options={"verbose_inner_iterations": False, "verbose_outer_iterations": False,
+                     "fused_aao_sweep": fused_aao_sweep},
         )
 
     coarse_mesh = {"type": "cartesian", "x_edges": pin_edges, "y_edges": pin_edges}

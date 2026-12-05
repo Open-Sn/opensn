@@ -14,7 +14,9 @@ coarse cells are 2 to 6 mean free paths thick, and the accelerator would split t
 The test keeps them (max_coarse_cell_mfp 0), so that the sweep-ratio bound below still tells a
 correction with the surface residual from one without it.
 
-Options: sweeps (sweeps per update, 1 or 2), adjoint (True or False) and delayed (True or False).
+Options: sweeps (sweeps per update, 1 or 2), adjoint (True or False), delayed (True or False),
+use_gpus (True to sweep on the GPU) and fused_aao_sweep (True for the fused GPU sweep
+scheduler).
 The adjoint problem has the same k_inf. With delayed=True the material has the same total and
 transfer cross sections, with 1.8 prompt and 0.2 delayed neutrons per fission, and one precursor
 group whose neutrons are all born in the thermal group. Its k_inf is that of the production
@@ -55,6 +57,8 @@ if __name__ == "__main__":
     sweeps = int(get_option("sweeps", 1))
     adjoint = bool(get_option("adjoint", False))
     delayed = bool(get_option("delayed", False))
+    use_gpus = bool(get_option("use_gpus", False))
+    fused_aao_sweep = bool(get_option("fused_aao_sweep", False))
 
     # The cross sections of the asset. S[g, gp] is the transfer from gp to g.
     sigma_t = np.array([1.0, 2.0])
@@ -122,6 +126,7 @@ if __name__ == "__main__":
                 }
             ],
             xs_map=[{"block_ids": [0], "xs": xs}],
+            use_gpus=use_gpus,
             boundary_conditions=[
                 {"name": name, "type": "reflecting"} for name in ["xmin", "xmax", "ymin", "ymax"]
             ],
@@ -129,6 +134,7 @@ if __name__ == "__main__":
                 "verbose_inner_iterations": False,
                 "verbose_outer_iterations": False,
                 "adjoint": adjoint,
+                "fused_aao_sweep": fused_aao_sweep,
             },
         )
 

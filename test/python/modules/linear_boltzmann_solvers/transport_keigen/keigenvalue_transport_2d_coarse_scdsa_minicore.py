@@ -17,11 +17,12 @@ of the two solves.
 
 Options: coarse_mesh ("pin", "pin2", "lattice2", "local_aggregation" or "global_aggregation"),
 sweeps (sweeps per update), adjoint (True or False), groupsets (1, or 2 to split the groups 0-2 and
-3-6), coarse_groups (7 or fewer, for energy collapse) and metis (True to partition the mesh with
-METIS). "pin2" gives Cartesian boxes of 2 x 2 pins and of the last row and column. "lattice2" is a
-reactor lattice of pitch 2.52 cm and shape 4 x 4, whose last row and column extend past the
-domain. METIS partitions do not follow the sweep directions, so the sweep lags the angular fluxes
-of the cycles between ranks, and the residual includes their change.
+3-6), coarse_groups (7 or fewer, for energy collapse), metis (True to partition the mesh with
+METIS), use_gpus (True to sweep on the GPU) and fused_aao_sweep (True for the fused GPU sweep
+scheduler). "pin2" gives Cartesian boxes of 2 x 2 pins and of the last row and column. "lattice2" is
+a reactor lattice of pitch 2.52 cm and shape 4 x 4, whose last row and column extend past the
+domain. METIS partitions do not follow the sweep directions, so the sweep lags the angular fluxes of
+the cycles between ranks, and the residual includes their change.
 """
 
 import os
@@ -54,6 +55,8 @@ if __name__ == "__main__":
     num_groupsets = int(get_option("groupsets", 1))
     coarse_groups = int(get_option("coarse_groups", 7))
     metis = bool(get_option("metis", False))
+    use_gpus = bool(get_option("use_gpus", False))
+    fused_aao_sweep = bool(get_option("fused_aao_sweep", False))
 
     pitch = 1.26
     num_pins = 7
@@ -115,6 +118,7 @@ if __name__ == "__main__":
                 {"block_ids": [1], "xs": xs_uo2},
                 {"block_ids": [2], "xs": xs_mox},
             ],
+            use_gpus=use_gpus,
             boundary_conditions=[
                 {"name": "xmin", "type": "reflecting"},
                 {"name": "ymin", "type": "reflecting"},
@@ -123,6 +127,7 @@ if __name__ == "__main__":
                 "verbose_inner_iterations": False,
                 "verbose_outer_iterations": False,
                 "adjoint": adjoint,
+                "fused_aao_sweep": fused_aao_sweep,
             },
         )
 

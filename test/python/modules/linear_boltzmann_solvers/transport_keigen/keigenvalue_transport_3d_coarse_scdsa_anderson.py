@@ -22,6 +22,9 @@ and its defaults (4 sweeps per update, mixing after 3 plain updates) it takes 19
 1 to 3 ranks, without the cycles between ranks, the counts are 141 and 18. Without the lagged
 angular fluxes in the Anderson state, mixing takes 27 updates on 4 ranks. The bound of 23 updates
 fails that defect.
+
+Options: use_gpus (True to sweep on the GPU) and fused_aao_sweep (True for the fused GPU sweep
+scheduler).
 """
 
 import os
@@ -42,7 +45,13 @@ if "opensn_console" not in globals():
     from pyopensn.xs import MultiGroupXS
 
 
+def get_option(name, default):
+    return globals().get(name, default)
+
+
 if __name__ == "__main__":
+    use_gpus = bool(get_option("use_gpus", False))
+    fused_aao_sweep = bool(get_option("fused_aao_sweep", False))
 
     pitch = 1.26
     cells = 2
@@ -81,10 +90,12 @@ if __name__ == "__main__":
                 for groups in [(0, 3), (4, 6)]
             ],
             xs_map=[{"block_ids": [0], "xs": xs_uo2}],
+            use_gpus=use_gpus,
             boundary_conditions=[
                 {"name": name, "type": "reflecting"} for name in ["xmin", "xmax", "ymin", "ymax"]
             ],
-            options={"verbose_inner_iterations": False, "verbose_outer_iterations": False},
+            options={"verbose_inner_iterations": False, "verbose_outer_iterations": False,
+                     "fused_aao_sweep": fused_aao_sweep},
         )
 
     reference = PowerIterationKEigenSolver(
