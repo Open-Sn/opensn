@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Uncollided flux in a non-convex domain with vacuum boundaries, ray tracing every cell.
+
+The domain is an L-shaped prism: the square [0, 4] x [0, 4] without its corner [2, 4] x [2, 4],
+extruded over z in [0, 2], of 0.5 cm hexahedra, filled with a pure absorber. A point source in
+the upper arm sees part of the right arm only through the missing corner. The path from a
+quadrature point there to the source leaves the mesh through a vacuum boundary, so the source
+contributes no uncollided flux at that point. Both ray tracers give zero flux there, count such
+paths, and warn with their number. Elsewhere the flux is the point kernel. The near-source region
+covers the whole domain, so every cell is ray traced and none is swept.
+
+The argument ray_tracer selects "material_hull" (the default) or "cell_walk". With
+reflecting=True the plane z = 0 is reflecting. The path to the image source of a hidden point
+then leaves the mesh too, which is an error for both tracers; the script prints whether the error
+was raised.
+
+Prints:
+  NonConvexHiddenMaxFlux: the largest scalar flux at points of cells that the source cannot see
+    at all, which must be exactly zero.
+  NonConvexVisibleMaxRelativeError: the largest relative error against the point kernel at
+    points of cells that the source sees entirely.
+  NonConvexFluxSum: the sum of the scalar flux at all the sample points. The flux of a cell does
+    not depend, to round-off, on the tracer.
+  NonConvexImagePathRejected (reflecting=True only): 1 if generation failed with the error for a
+    path to an image source that leaves the mesh.
+"""
+
+import importlib
+import os
+import sys
+
+from mpi4py import MPI
+
+rank = MPI.COMM_WORLD.rank
+size = MPI.COMM_WORLD.size
+
+if "opensn_console" not in globals():
+    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+    from pyopensn.fieldfunc import FieldFunctionInterpolationPoint
+    from pyopensn.logvol import RPPLogicalVolume
+    from pyopensn.math import Vector3
+    from pyopensn.mesh import ExtruderMeshGenerator, FromFileMeshGenerator
+    from pyopensn.solver import UncollidedProblem, UncollidedSolver
+    from pyopensn.source import PointSource
+    from pyopensn.xs import MultiGroupXS
+
+sys.path.append(os.path.dirname(__file__))
+uncollided_utils = importlib.import_module("uncollided_unstructured_utils")
+extruded_mesh = uncollided_utils.extruded_mesh
+point_value = uncollided_utils.point_value
+relative_error = uncollided_utils.relative_error
+uncollided_3d = uncollided_utils.uncollided_3d
+
+# Optional arguments.
+if "ray_tracer" not in globals():
+    ray_tracer = "material_hull"
+if "reflecting" not in globals():
+    reflecting = False
+
+
+if __name__ == "__main__":
+    if size != 1:
+        raise RuntimeError(f"Expected one process, got {size}.")
+
+    grid = extruded_mesh(
+        ExtruderMeshGenerator, FromFileMeshGenerator, "l_shaped_quads.obj", num_layers=4
+    )
+    grid.SetUniformBlockID(0)
+    grid.SetUniformBoundaryID("vacuum")
+    boundary_conditions = []
+    if reflecting:
+        bottom = RPPLogicalVolume(infx=True, infy=True, zmin=-0.01, zmax=0.01)
+        grid.SetBoundaryIDFromLogicalVolume(bottom, "zmin", True)
+        boundary_conditions = [{"name": "zmin", "type": "reflecting"}]
+
+    sigma_t = 0.5
+    xs = MultiGroupXS()
+    xs.CreateSimpleOneGroup(sigma_t=sigma_t, c=0.0)
+
+    # The source is in the upper arm. A point (x, y) of the right arm is hidden when it lies
+    # above the line through the source and the corner (2, 2) of the missing square.
+    source = (0.73, 3.41, 1.13)
+    # Points of cells that are entirely hidden from the source.
+    hidden_points = [(3.75, 1.25, 0.6), (3.6, 1.8, 1.7), (3.25, 1.6, 0.3), (3.9, 0.7, 1.2)]
+    # Points of cells that the source sees entirely.
+    visible_points = [(1.1, 0.9, 0.5), (2.6, 0.3, 1.4), (0.4, 3.8, 1.9), (1.7, 2.2, 0.2)]
+
+    file_name = f"uncollided_non_convex_vacuum_{ray_tracer}_np{size}.h5"
+    if rank == 0 and os.path.exists(file_name):
+        os.remove(file_name)
+    problem = UncollidedProblem(
+        mesh=grid,
+        num_groups=1,
+        groupsets=[{"groups_from_to": [0, 0]}],
+        xs_map=[{"block_ids": [0], "xs": xs}],
+        point_sources=[PointSource(location=list(source), strength=[1.0])],
+        boundary_conditions=boundary_conditions,
+        near_source=[RPPLogicalVolume(infx=True, infy=True, infz=True)],
+        exact_near_source_leakage=True,
+        scattering_order=0,
+        ray_tracer=ray_tracer,
+    )
+    solver = UncollidedSolver(problem=problem, file_name=file_name)
+    solver.Initialize()
+
+    if reflecting:
+        rejected = False
+        try:
+            solver.Execute()
+        except Exception as error:
+            rejected = "leaves the mesh" in str(error) or "left the mesh" in str(error)
+        if rank == 0:
+            print(f"NonConvexImagePathRejected={int(rejected)}")
+            sys.stdout.flush()
+            if os.path.exists(file_name):
+                os.remove(file_name)
+        if not rejected:
+            raise RuntimeError("A path to an image source that leaves the mesh was accepted.")
+    else:
+        solver.Execute()
+
+        scalar_flux = problem.GetScalarFluxFieldFunction()[0]
+        hidden_max = 0.0
+        visible_max_error = 0.0
+        flux_sum = 0.0
+        for point in hidden_points:
+            value = point_value(scalar_flux, point, FieldFunctionInterpolationPoint, Vector3)
+            hidden_max = max(hidden_max, abs(value))
+            flux_sum += value
+        for point in visible_points:
+            value = point_value(scalar_flux, point, FieldFunctionInterpolationPoint, Vector3)
+            exact = uncollided_3d(1.0, sigma_t, source, point)
+            visible_max_error = max(visible_max_error, relative_error(value, exact))
+            flux_sum += value
+
+        if rank == 0:
+            print(f"NonConvexHiddenMaxFlux={hidden_max:.8e}")
+            print(f"NonConvexVisibleMaxRelativeError={visible_max_error:.8e}")
+            print(f"NonConvexFluxSum={flux_sum:.14e}")
+            sys.stdout.flush()
+            if os.path.exists(file_name):
+                os.remove(file_name)
+
+        if hidden_max != 0.0:
+            raise RuntimeError(f"Hidden cells have a nonzero flux: {hidden_max}")
+        if visible_max_error > 0.1:
+            raise RuntimeError(f"Scalar-flux error is too large: {visible_max_error}")

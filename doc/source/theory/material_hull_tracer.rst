@@ -245,6 +245,61 @@ triangle test, so their crossings are identical.
 tracer built on a third-party library would be a third implementation of the
 interface, enabled by its own CMake option.
 
+Use in the uncollided problem
+-----------------------------
+
+``UncollidedProblem`` uses the tracer when ``ray_tracer="material_hull"``. The
+hull, the tracer, the total cross section of each hull material and the hull
+material of each cell are built at the start of ``Execute``, once for all
+sources. For each source, ``FindEndPointExclusions`` gives the triangles to
+ignore and the material at the source is that of its cell.
+
+``RaytraceLineInto`` computes the optical depth of one path either with
+``ComputeCellWalkOpticalDepth`` or with ``ComputeHullOpticalDepth``. Everything
+else, the quadrature points, the projection, the exact integration next to the
+source and the conservation correction, is shared by the two tracers.
+
+The near-source cells are processed in two passes. ``TraceNearSourceCell``
+computes what a cell needs from ray tracing: the leakage through its outgoing
+faces, its projected flux, and the exact integrals of the cells next to the
+source. It reads nothing that another cell writes, so the cells are traced on
+``OPENSN_NUM_THREADS`` threads. ``CorrectCellBalance`` then applies the
+conservation correction to one cell at a time, in sweep order. Its inputs are
+the corrected leakage of the cells upwind and a few numbers of the cell itself:
+its raw leakages, the integral of its projected flux, its total cross section
+and the part of the source emitted into it.
+
+``ComputeHullOpticalDepth`` checks every path:
+
+- The start material returned by ``ComputeMaterialLengths`` must be the material
+  of the cell the point belongs to. For a point on a face of the cell, the
+  material beyond that face is accepted too.
+- If the check fails, the start point is displaced into the cell by about
+  :math:`10^{-10}` of its distance to the cell centroid, slightly sideways so
+  that it also leaves any plane of symmetry, and the path is traced again, up
+  to four times. The number of retraced paths is logged. A path that still
+  fails is an error.
+- A path with a nonzero length in the exterior is an error: a point source must
+  see every cell through the mesh.
+
+The path to an image source is folded at the reflecting planes. Its pieces are
+traced together and processed from the source end backwards: the material at the
+start of a piece is the material at the end of the piece before it. A folded
+path touches the reflecting boundaries without crossing them, so their triangles
+are excluded for image sources.
+
+The cell walk (``ray_tracer="cell_walk"``) does not use the hull. It follows a
+path from cell to cell with ``MeshSegmentTracer``
+(``framework/mesh/raytrace/mesh_segment_tracer.h``), which computes the exact
+interval of the fixed path in each cell and resolves paths through mesh edges
+and vertices without moving them. It is built only in that mode, so a
+material-hull run neither pays for it nor depends on the cells it accepts. A
+path to a physical source that leaves a non-convex domain through a vacuum
+boundary gives zero flux there and is counted in a warning. The material-hull
+tracer does the same when a path to a physical source has a length in the
+exterior material, more than 1e-9 of the path; the count is summed over the
+ranks before the warning.
+
 Verification
 ------------
 
@@ -259,3 +314,8 @@ the domain, a start point far from the origin, a segment in the plane of a
 triangle, tracing against every cell face, the cell-by-cell walk of
 ``RayTracer``, and every quadrature point of a regular mesh whose source is
 placed so that some paths pass exactly through mesh edges.
+
+The regression tests in
+``test/python/modules/linear_boltzmann_solvers/transport_uncollided`` run the
+analytic uncollided problems with both tracers against the same reference
+values, and compare the two tracers and the two tracer backends directly.

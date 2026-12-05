@@ -24,6 +24,9 @@ Checks:
   UncollidedReciprocityForwardError, UncollidedReciprocityAdjointError: relative errors with
     respect to the reference (below 0.03).
   UncollidedReciprocityDifference: |adjoint / forward - 1| (below 0.01).
+
+The optional argument ray_tracer="material_hull" traces the paths against the material hull instead
+of walking them through the cells.
 """
 
 import importlib
@@ -58,6 +61,11 @@ relative_error = uncollided_utils.relative_error
 remove_file = uncollided_utils.remove_file
 single_scatter_point_response = uncollided_utils.single_scatter_point_response
 
+# Optional argument. ray_tracer="material_hull" traces the paths against the material hull
+# instead of walking them through the cells.
+if "ray_tracer" not in globals():
+    ray_tracer = "cell_walk"
+
 SOURCE = (3.03, 4.11, 3.93)
 DETECTOR = (5.03, 4.11, 3.93)
 
@@ -88,6 +96,7 @@ def solve(grid, xs, adjoint):
         near_source=[near_source(location)],
         scattering_order=0,
         options={"adjoint": adjoint},
+        ray_tracer=ray_tracer,
     )
     generation = UncollidedSolver(problem=generator, file_name=file_name)
     generation.Initialize()
