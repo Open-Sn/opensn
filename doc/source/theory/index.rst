@@ -13,5 +13,6 @@ Theory Manual
     outcome
     iterative
     parallelization
+    material_hull_tracer
     adjoint
     csda
