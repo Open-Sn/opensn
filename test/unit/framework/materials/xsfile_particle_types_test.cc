@@ -475,7 +475,7 @@ TEST(XSFileParticleTypesTest, WithoutTheSectionAbsorptionIsInferredAsBefore)
   EXPECT_TRUE(xs.GetParticleTypes().empty());
   if (mpi_comm.rank() == 0)
   {
-    EXPECT_TRUE(Contains(output, "Estimating absorption from the transfer matrices.")) << output;
+    EXPECT_TRUE(Contains(output, "Estimating absorption from the transfer matrices")) << output;
   }
 
   const auto xs1 = Load(header2 + kMomentOneCrossing);
