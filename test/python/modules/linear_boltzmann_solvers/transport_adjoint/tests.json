@@ -1583,7 +1583,7 @@
   },
   {
     "file": "adjoint_keigen_equivalence.py",
-    "comment": "The adjoint k-eigenvalue equals the forward one with a lagged reflecting boundary, broken cycles, WGDSA, and TGDSA, for power iteration with and without SCDSA or CMFD and for the nonlinear solver, also after a second Execute and after a forward-to-adjoint mode switch.",
+    "comment": "The adjoint k-eigenvalue equals the forward one with a lagged reflecting boundary, broken cycles, WGDSA, and TGDSA, for power iteration with and without CMFD and for the nonlinear solver, also after a second Execute and after a forward-to-adjoint mode switch.",
     "num_procs": 2,
     "weight_class": "intermediate",
     "checks": [

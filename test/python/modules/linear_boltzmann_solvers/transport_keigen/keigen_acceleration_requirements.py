@@ -9,30 +9,34 @@ accepted.
 Each pair below is a configuration that violates a requirement and, where useful, the closest
 configuration that satisfies it:
 
-1. SCDSA with two groupsets (rejected).
+1. Coarse-mesh SCDSA with a PETSc Richardson inner solver (rejected: it needs classic Richardson).
 2. SMM with P1 scattering and without stored angular fluxes (rejected; both errors are reported).
 3. SMM with a zero-strength isotropic boundary (rejected: the SMM boundary closure covers only
    vacuum and reflecting boundaries), and
 4. power iteration without acceleration on the same problem (accepted: a zero-strength isotropic
    boundary is not an external source).
-5. SCDSA with an AAH sweep and l_max_its=1 (rejected: unstable with lagged angular fluxes), and
-6. the same with l_max_its=2 (accepted).
+5. Coarse-mesh SCDSA with WGDSA (rejected: the residual must be that of the plain sweep), and
+6. the same with classic Richardson and no WGDSA (accepted).
 7. An acceleration object created for a different problem than the solver's (rejected).
 8. NonLinearKEigenSolver with WGDSA on two groupsets (rejected), and
 9. the same groups in one groupset (accepted).
 10. CMFD in 1D spherical geometry (rejected: the coarse balance mixes spherical face areas with
     slab-length volumes), and
 11. CMFD in RZ geometry (accepted).
-12. SCDSA with sdm="pwlc" in 1D spherical geometry (rejected: the correction diverges), and
-13. SCDSA with sdm="pwld" in 1D spherical geometry (accepted).
+12. Coarse-mesh SCDSA in 1D spherical geometry (rejected, as for CMFD), and
+13. coarse-mesh SCDSA in RZ geometry (accepted).
 14. A reactor-lattice CMFD mesh with one origin value and one shape value (rejected).
 15. A reactor-lattice CMFD mesh with a negative pitch (rejected).
 16. A Cartesian CMFD mesh with decreasing edges (rejected).
 17. A valid 2-by-2 reactor-lattice CMFD mesh (accepted and creates four coarse cells).
-18. sweeps_per_update with SCDSA acceleration (rejected: it applies only with CMFD).
+18. sweeps_per_update with SMM acceleration (rejected: it applies only with CMFD and coarse SCDSA).
+19. anderson_depth with CMFD (rejected: it applies only with coarse SCDSA).
+20. anderson_depth with coarse SCDSA and fission_source_tol=0 (rejected: mixing needs the
+    fission-source test), and
+21. anderson_depth with coarse SCDSA and the default fission_source_tol (accepted).
 
 Checks:
-  KEIGEN_ACCELERATION_REQUIREMENTS_PASSED: number of cases (of 18) that behave as described.
+  KEIGEN_ACCELERATION_REQUIREMENTS_PASSED: number of cases (of 21) that behave as described.
 """
 
 import os
@@ -64,7 +68,7 @@ if "opensn_console" not in globals():
         DiscreteOrdinatesProblem,
         NonLinearKEigenSolver,
         PowerIterationKEigenSolver,
-        SCDSAAcceleration,
+        CoarseSCDSAAcceleration,
         SMMAcceleration,
     )
     from pyopensn.xs import MultiGroupXS
@@ -94,11 +98,12 @@ def xy_problem(grid, xs, num_groups, groupsets, boundary_conditions=None, option
     )
 
 
-def curvilinear_problem(grid, xs, quadrature):
+def curvilinear_problem(grid, xs, quadrature, **groupset_extra):
     return DiscreteOrdinatesCurvilinearProblem(
         mesh=grid,
         num_groups=1,
-        groupsets=[groupset((0, 0), quadrature, angle_aggregation_type="azimuthal")],
+        groupsets=[groupset((0, 0), quadrature, angle_aggregation_type="azimuthal",
+                            **groupset_extra)],
         xs_map=[{"block_ids": [0], "xs": xs}],
         options={"verbose_inner_iterations": False, "verbose_outer_iterations": False},
     )
@@ -168,10 +173,11 @@ if __name__ == "__main__":
     passed = 0
 
     # Case 1
-    problem = xy_problem(xy_grid, fissile2, 2,
-                         [groupset((0, 0), xy_quad()), groupset((1, 1), xy_quad())])
+    classic = {"inner_linear_method": "classic_richardson", "l_max_its": 1}
+    problem = xy_problem(xy_grid, fissile, 1, [groupset((0, 0), xy_quad())])
     passed += on_all_ranks(
-        outcome(pi(problem, SCDSAAcceleration(problem=problem)), "single groupset") == "rejected"
+        outcome(pi(problem, CoarseSCDSAAcceleration(problem=problem)),
+                "requires the classic_richardson inner solver") == "rejected"
     )
 
     # Case 2
@@ -193,21 +199,23 @@ if __name__ == "__main__":
     passed += on_all_ranks(outcome(pi(problem)) == "accepted")
 
     # Cases 5 and 6
-    problem = xy_problem(xy_grid, fissile, 1, [groupset((0, 0), xy_quad(), l_max_its=1)])
+    problem = xy_problem(xy_grid, fissile, 1,
+                         [groupset((0, 0), xy_quad(), apply_wgdsa=True, **classic)])
     passed += on_all_ranks(
-        outcome(pi(problem, SCDSAAcceleration(problem=problem)),
-                "one sweep per iteration") == "rejected"
+        outcome(pi(problem, CoarseSCDSAAcceleration(problem=problem)),
+                "cannot be combined with WGDSA or TGDSA") == "rejected"
     )
-    problem = xy_problem(xy_grid, fissile, 1, [groupset((0, 0), xy_quad())])
+    problem = xy_problem(xy_grid, fissile, 1, [groupset((0, 0), xy_quad(), **classic)])
     passed += on_all_ranks(
-        outcome(pi(problem, SCDSAAcceleration(problem=problem))) == "accepted"
+        outcome(pi(problem, CoarseSCDSAAcceleration(problem=problem))) == "accepted"
     )
 
     # Case 7
     other = xy_problem(xy_grid, fissile, 1, [groupset((0, 0), xy_quad())])
     problem = xy_problem(xy_grid, fissile, 1, [groupset((0, 0), xy_quad())])
     passed += on_all_ranks(
-        outcome(pi(problem, SCDSAAcceleration(problem=other)), "different problem") == "rejected"
+        outcome(pi(problem, CoarseSCDSAAcceleration(problem=other)), "different problem")
+        == "rejected"
     )
 
     # Cases 8 and 9
@@ -231,14 +239,14 @@ if __name__ == "__main__":
     passed += on_all_ranks(outcome(pi(problem, CMFDAcceleration(problem=problem))) == "accepted")
 
     # Cases 12 and 13
-    problem = curvilinear_problem(sph_grid, fissile, sph_quad())
+    problem = curvilinear_problem(sph_grid, fissile, sph_quad(), **classic)
     passed += on_all_ranks(
-        outcome(pi(problem, SCDSAAcceleration(problem=problem, sdm="pwlc")),
-                'sdm="pwlc" is not supported in 1D spherical geometry') == "rejected"
+        outcome(pi(problem, CoarseSCDSAAcceleration(problem=problem)),
+                "not supported in 1D spherical geometry") == "rejected"
     )
-    problem = curvilinear_problem(sph_grid, fissile, sph_quad())
+    problem = curvilinear_problem(rz_grid, fissile, rz_quad(), **classic)
     passed += on_all_ranks(
-        outcome(pi(problem, SCDSAAcceleration(problem=problem, sdm="pwld"))) == "accepted"
+        outcome(pi(problem, CoarseSCDSAAcceleration(problem=problem))) == "accepted"
     )
 
     # Cases 14--17
@@ -286,11 +294,40 @@ if __name__ == "__main__":
     passed += on_all_ranks(
         outcome(
             PowerIterationKEigenSolver(problem=problem,
-                                       acceleration=SCDSAAcceleration(problem=problem),
+                                       acceleration=SMMAcceleration(problem=problem),
                                        sweeps_per_update=2),
-            "sweeps_per_update applies only with CMFD acceleration",
+            "sweeps_per_update applies only with CMFD or coarse SCDSA acceleration",
         )
         == "rejected"
+    )
+
+    # Cases 19, 20 and 21
+    problem = xy_problem(xy_grid, fissile, 1, [groupset((0, 0), xy_quad(), **classic)])
+    passed += on_all_ranks(
+        outcome(
+            PowerIterationKEigenSolver(problem=problem,
+                                       acceleration=CMFDAcceleration(problem=problem),
+                                       anderson_depth=2),
+            "anderson_depth applies only with coarse SCDSA acceleration",
+        )
+        == "rejected"
+    )
+    passed += on_all_ranks(
+        outcome(
+            PowerIterationKEigenSolver(problem=problem,
+                                       acceleration=CoarseSCDSAAcceleration(problem=problem),
+                                       anderson_depth=2, fission_source_tol=0.0),
+            "anderson_depth > 0 requires fission_source_tol > 0",
+        )
+        == "rejected"
+    )
+    passed += on_all_ranks(
+        outcome(
+            PowerIterationKEigenSolver(problem=problem,
+                                       acceleration=CoarseSCDSAAcceleration(problem=problem),
+                                       anderson_depth=2)
+        )
+        == "accepted"
     )
 
     MPIAllReduce(0)

@@ -13,23 +13,8 @@ namespace opensn
 /// An absent source or nonfinite balance is not converged and returns infinity.
 double CMFDRelativeBalanceResidual(const std::vector<std::pair<double, double>>& residual_rhs);
 
-class CMFDCoarseMesh;
+class CoarseMesh;
 class DiscreteOrdinatesProblem;
-
-/**
- * Restrict the scalar flux moments from the transport grid to coarse-cell volume averages.
- */
-std::vector<double> CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem& do_problem,
-                                           unsigned int first_group,
-                                           unsigned int num_groups,
-                                           unsigned int group_aggregation_size,
-                                           const CMFDCoarseMesh& coarse_mesh,
-                                           const std::vector<double>& phi);
-std::vector<double> CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem& do_problem,
-                                           unsigned int first_group,
-                                           unsigned int num_groups,
-                                           const CMFDCoarseMesh& coarse_mesh,
-                                           const std::vector<double>& phi);
 
 /**
  * Return whether the prolongation ratio `coarse_phi_new / coarse_phi_old` of one coarse value is
@@ -73,7 +58,7 @@ std::size_t CMFDCountSignChangingRatios(const std::vector<double>& coarse_phi_ol
 std::vector<double> CMFDComputeFineCellRatios(const DiscreteOrdinatesProblem& do_problem,
                                               unsigned int num_groups,
                                               unsigned int group_aggregation_size,
-                                              const CMFDCoarseMesh& coarse_mesh,
+                                              const CoarseMesh& coarse_mesh,
                                               const std::vector<double>& coarse_phi_old,
                                               const std::vector<double>& coarse_phi_new);
 

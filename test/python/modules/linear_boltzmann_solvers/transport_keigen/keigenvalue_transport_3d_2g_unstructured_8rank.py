@@ -11,7 +11,8 @@ Environment overrides:
   OPENSN_UNSTRUCT_AZIMUTH   azimuthal angles, default 12
   OPENSN_UNSTRUCT_WGS_ATOL   within-group solver absolute tolerance, default 1.0e-8
   OPENSN_UNSTRUCT_WGS_MAXITS within-group solver maximum iterations, default 100
-  OPENSN_UNSTRUCT_SOLVER    eigensolver/accelerator, pi, nlke, scdsa, or smm, default pi
+  OPENSN_UNSTRUCT_SOLVER    eigensolver/accelerator, pi, nlke, scdsa (coarse-mesh SCDSA), or smm,
+                            default pi
   OPENSN_UNSTRUCT_SCATTERING_ORDER scattering order, default 1
   OPENSN_UNSTRUCT_NL_ATOL   NLKE nonlinear absolute tolerance, default 1.0e-8
   OPENSN_UNSTRUCT_NL_MAXITS NLKE nonlinear maximum iterations, default 400
@@ -36,7 +37,7 @@ if "opensn_console" not in globals():
         DiscreteOrdinatesProblem,
         NonLinearKEigenSolver,
         PowerIterationKEigenSolver,
-        SCDSAAcceleration,
+        CoarseSCDSAAcceleration,
         SMMAcceleration,
     )
     from pyopensn.logvol import RPPLogicalVolume
@@ -121,9 +122,12 @@ if __name__ == "__main__":
                     n_polar=n_polar, n_azimuthal=n_azimuthal, scattering_order=scattering_order
                 ),
                 "angle_aggregation_type": "single",
-                "inner_linear_method": "petsc_gmres",
+                # Coarse SCDSA needs one classic Richardson sweep per groupset solve.
+                "inner_linear_method": (
+                    "classic_richardson" if solver_name in ("scdsa", "pi_scdsa") else "petsc_gmres"
+                ),
                 "l_abs_tol": wgs_atol,
-                "l_max_its": wgs_maxits,
+                "l_max_its": 1 if solver_name in ("scdsa", "pi_scdsa") else wgs_maxits,
                 "gmres_restart_interval": 30,
             },
         ],
@@ -165,17 +169,14 @@ if __name__ == "__main__":
         )
         solver_label = "NonLinearKEigen"
     elif solver_name in ("scdsa", "pi_scdsa"):
-        scdsa = SCDSAAcceleration(
-            problem=phys,
-            sdm=accel_sdm,
-        )
+        scdsa = CoarseSCDSAAcceleration(problem=phys)
         k_solver = PowerIterationKEigenSolver(
             problem=phys,
             acceleration=scdsa,
             max_iters=400,
             k_tol=1.0e-7,
         )
-        solver_label = "PowerIterationSCDSA"
+        solver_label = "PowerIterationCoarseSCDSA"
     elif solver_name in ("smm", "pi_smm"):
         smm = SMMAcceleration(
             problem=phys,

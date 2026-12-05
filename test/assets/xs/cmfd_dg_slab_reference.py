@@ -43,6 +43,16 @@ CASES = {
         scatter=[[[0.8, 0.0], [0.0, 1.8]], [[0.0, 0.0], [0.0, 0.0]]],
         nu_sigma_f=[[0.4, 0.4], [0.0, 0.0]],
         chi=[[1.0 / 101.0, 100.0 / 101.0], [0.0, 0.0]]),
+    # A thick, highly scattering slab: 40 cells of 5 and 10 mean free paths in the two groups,
+    # with upscattering. Coarse-mesh acceleration converges slowly on these cells, which Anderson
+    # mixing removes.
+    "cmfd_thick_slab_dg_reference.txt": dict(
+        cell_materials=[0] * 40,
+        xs_files=["cmfd_thick_fuel_2g.xs"],
+        totals=[[10.0, 20.0]],
+        scatter=[[[9.6, 0.05], [0.3, 19.6]]],
+        nu_sigma_f=[[0.05, 0.4]],
+        chi=[[1.0, 0.0]]),
 }
 
 

@@ -98,6 +98,20 @@ public:
    */
   virtual bool UsesSweepsPerUpdate() const { return false; }
 
+  /**
+   * Return whether the owning power iteration may apply Anderson mixing (anderson_depth) around
+   * this method. A method that returns true must also report skipped corrections through
+   * LastCorrectionSkipped().
+   */
+  virtual bool SupportsAndersonMixing() const { return false; }
+
+  /**
+   * Return whether the most recent update skipped its correction. Such an update evaluates a
+   * different map, so the owning power iteration starts its Anderson mixing history anew after
+   * it. Called only when SupportsAndersonMixing() is true.
+   */
+  virtual bool LastCorrectionSkipped() const { return false; }
+
   const std::string& GetName() const { return name_; }
 
 protected:

@@ -6,18 +6,19 @@ The adjoint k-eigenvalue equals the forward one with lagged angular fluxes, WGDS
 k-eigenvalue accelerators, also after a mode switch (2 ranks).
 
 The adjoint of the discrete operator has the forward eigenvalue. Acceleration and lag state (the
-WGDSA residual of a lagged reflecting boundary and of broken cycles, the TGDSA spectrum, SCDSA, and
-CMFD) change only the iteration, so k_adj equals k_fwd to the iteration tolerance (k_tol 1e-10).
+WGDSA residual of a lagged reflecting boundary and of broken cycles, the TGDSA spectrum, and CMFD)
+change only the iteration, so k_adj equals k_fwd to the iteration tolerance (k_tol 1e-10).
 
 The problem has 2 groups with upscatter, fission in both groups, and chi = (1, 0), on a 4 cm square
 with 10x9 cells split by LinearGraphPartitioner (cycles between the partitions on 2 ranks), a fuel
 block and a moderator, reflecting xmin and xmax (xmin lags), and vacuum ymin and ymax. Variants:
-classic Richardson and GMRES inners, each with no accelerator, SCDSA (pwld), and CMFD (identity),
-and NonLinearKEigenSolver. SMM is omitted because its known O(h^2) low-order bias need not be the
-same in both modes. For each variant, k is computed by a forward problem, a fresh adjoint problem,
-a second Execute of the adjoint solver, and the forward problem after SetAdjoint(True), both by
-another Execute of its forward solver and by a new solver. SetAdjoint zeroes the flux, so the
-Execute of the forward solver must start again from a flat flux.
+classic Richardson and GMRES inners, each with no accelerator and CMFD (identity), and
+NonLinearKEigenSolver. Coarse-mesh SCDSA, which excludes WGDSA and TGDSA, has its own adjoint
+tests. SMM is omitted because its known O(h^2) low-order bias need not be the same in both modes.
+For each variant, k is computed by a forward problem, a fresh adjoint problem, a second Execute of
+the adjoint solver, and the forward problem after SetAdjoint(True), both by another Execute of its
+forward solver and by a new solver. SetAdjoint zeroes the flux, so the Execute of the forward solver
+must start again from a flat flux.
   KEIGEN_ADJ_MAX_REL_DK: the largest |k / k_fwd - 1| (0 to about 1e-9).
   KEIGEN_ADJ_K_FWD: the forward k of the GMRES variant without an accelerator.
 With use_gpus=True the sweeps run on the GPU.
@@ -42,7 +43,6 @@ if "opensn_console" not in globals():
         DiscreteOrdinatesProblem,
         NonLinearKEigenSolver,
         PowerIterationKEigenSolver,
-        SCDSAAcceleration,
     )
     from pyopensn.xs import MultiGroupXS
 
@@ -124,7 +124,6 @@ if __name__ == "__main__":
 
     accelerators = {
         "none": None,
-        "scdsa": lambda p: SCDSAAcceleration(problem=p, sdm="pwld"),
         "cmfd": lambda p: CMFDAcceleration(problem=p, coarse_mesh="identity"),
     }
 

@@ -16,7 +16,7 @@ namespace opensn
 class Mesh;
 class LogicalVolume;
 
-struct CMFDFineFace
+struct CoarseMeshFineFace
 {
   uint64_t cell_id = 0;
   int cell_partition_id = 0;
@@ -25,7 +25,7 @@ struct CMFDFineFace
   int neighbor_partition_id = 0;
 };
 
-struct CMFDCoarseFace
+struct CoarseFace
 {
   bool has_neighbor = false;
   uint64_t neighbor_id = 0;
@@ -35,10 +35,10 @@ struct CMFDCoarseFace
   Vector3 normal;
   Vector3 centroid;
   double area = 0.0;
-  std::vector<CMFDFineFace> fine_faces;
+  std::vector<CoarseMeshFineFace> fine_faces;
 };
 
-struct CMFDCoarseCell
+struct CoarseCell
 {
   uint64_t global_id = 0;
   uint32_t local_id = 0;
@@ -47,10 +47,10 @@ struct CMFDCoarseCell
   Vector3 centroid;
   double volume = 0.0;
   std::vector<uint64_t> fine_cell_ids;
-  std::vector<CMFDCoarseFace> faces;
+  std::vector<CoarseFace> faces;
 };
 
-struct CMFDLocalFineCellMembership
+struct CoarseMeshFineCellMembership
 {
   uint64_t fine_cell_id = 0;
   uint64_t coarse_cell_id = 0;
@@ -64,7 +64,7 @@ struct CMFDLocalFineCellMembership
  * different overlay regions. It conforms when the two regions differ by one interval along one axis
  * and every face vertex lies on the overlay plane between them.
  */
-struct CMFDOverlayDiagnostics
+struct CoarseMeshOverlayDiagnostics
 {
   /// Fine faces that separate two different overlay regions.
   std::size_t num_interface_faces = 0;
@@ -80,17 +80,17 @@ struct CMFDOverlayDiagnostics
   double min_interval_width_ratio = 1.0;
 };
 
-class CMFDCoarseMesh
+class CoarseMesh
 {
 public:
-  const std::vector<CMFDCoarseCell>& LocalCells() const { return local_cells_; }
-  const std::vector<CMFDLocalFineCellMembership>& LocalFineCellMemberships() const
+  const std::vector<CoarseCell>& LocalCells() const { return local_cells_; }
+  const std::vector<CoarseMeshFineCellMembership>& LocalFineCellMemberships() const
   {
     return local_fine_cell_memberships_;
   }
   const std::map<uint64_t, uint64_t>& FineToCoarseCellMap() const { return fine_to_coarse_cell_; }
-  const CMFDCoarseCell& LocalCell(uint32_t local_id) const { return local_cells_.at(local_id); }
-  const CMFDCoarseCell& LocalCellFromGlobalID(uint64_t coarse_cell_global_id) const;
+  const CoarseCell& LocalCell(uint32_t local_id) const { return local_cells_.at(local_id); }
+  const CoarseCell& LocalCellFromGlobalID(uint64_t coarse_cell_global_id) const;
 
   bool HasCoarseCell(uint64_t fine_cell_global_id) const;
   bool HasLocalCoarseCell(uint64_t coarse_cell_global_id) const;
@@ -105,7 +105,7 @@ public:
    */
   size_t CountFacesWithBothCentroidsOnFace() const;
   /// Geometry diagnostics of a Cartesian or reactor-lattice overlay. Empty for other coarse meshes.
-  const std::optional<CMFDOverlayDiagnostics>& OverlayDiagnostics() const
+  const std::optional<CoarseMeshOverlayDiagnostics>& OverlayDiagnostics() const
   {
     return overlay_diagnostics_;
   }
@@ -114,23 +114,33 @@ public:
   static constexpr double overlay_sliver_fraction = 0.1;
 
 private:
-  void AddLocalCell(CMFDCoarseCell&& coarse_cell);
+  void AddLocalCell(CoarseCell&& coarse_cell);
   void AddLocalFineCellMembership(uint64_t fine_cell_id,
                                   uint64_t coarse_cell_id,
                                   int coarse_cell_partition_id);
   void BuildExteriorFaces(const Mesh& grid);
-  static CMFDCoarseMesh BuildOverlay(const Mesh& grid,
-                                     const std::map<uint64_t, uint64_t>& local_cell_keys);
+  static CoarseMesh BuildOverlay(const Mesh& grid,
+                                 const std::map<uint64_t, uint64_t>& local_cell_keys);
 
-  std::vector<CMFDCoarseCell> local_cells_;
-  std::vector<CMFDLocalFineCellMembership> local_fine_cell_memberships_;
+  std::vector<CoarseCell> local_cells_;
+  std::vector<CoarseMeshFineCellMembership> local_fine_cell_memberships_;
   std::map<uint64_t, uint64_t> fine_to_coarse_cell_;
   std::map<uint64_t, uint32_t> coarse_to_local_cell_;
   std::size_t num_global_cells_ = 0;
-  std::optional<CMFDOverlayDiagnostics> overlay_diagnostics_;
+  std::optional<CoarseMeshOverlayDiagnostics> overlay_diagnostics_;
 
 public:
-  static CMFDCoarseMesh BuildIdentity(const Mesh& grid);
+  /**
+   * Builds decomposition-independent coarse regions from a region key of every local fine cell,
+   * by global fine-cell ID. The fine cells of one key form one region, split only by
+   * face-connected component. Collective.
+   *
+   * \throw std::invalid_argument On every rank, if the keys of any rank do not name exactly its
+   *        local fine cells.
+   */
+  static CoarseMesh BuildFromRegionKeys(const Mesh& grid,
+                                        const std::map<uint64_t, uint64_t>& local_cell_keys);
+  static CoarseMesh BuildIdentity(const Mesh& grid);
   /**
    * Build connected aggregates of local fine cells that do not cross MPI rank boundaries.
    *
@@ -142,9 +152,9 @@ public:
    * \return The coarse mesh.
    * \throw std::invalid_argument If target_fine_cells_per_coarse_cell is zero.
    */
-  static CMFDCoarseMesh BuildLocalAggregation(const Mesh& grid,
-                                              std::size_t target_fine_cells_per_coarse_cell,
-                                              bool allow_mixed_materials = false);
+  static CoarseMesh BuildLocalAggregation(const Mesh& grid,
+                                          std::size_t target_fine_cells_per_coarse_cell,
+                                          bool allow_mixed_materials = false);
   /**
    * Build connected aggregates of fine cells that may span MPI ranks.
    *
@@ -158,21 +168,21 @@ public:
    * \return The coarse mesh.
    * \throw std::invalid_argument If target_fine_cells_per_coarse_cell is zero.
    */
-  static CMFDCoarseMesh BuildGlobalAggregation(const Mesh& grid,
-                                               std::size_t target_fine_cells_per_coarse_cell,
-                                               bool allow_mixed_materials = false);
+  static CoarseMesh BuildGlobalAggregation(const Mesh& grid,
+                                           std::size_t target_fine_cells_per_coarse_cell,
+                                           bool allow_mixed_materials = false);
   /**
    * Builds decomposition-independent coarse regions from logical volumes.
    *
    * Fine cells are classified by centroid and must match exactly one volume. Each logical-volume
    * region is split only by face-connected component. A region may contain several material block
-   * IDs, whose coefficients CMFDAcceleration homogenizes. Collective.
+   * IDs, whose coefficients the accelerators homogenize. Collective.
    *
    * \throw std::invalid_argument If no logical volume is given or one is null.
    * \throw std::logic_error On every rank, if a fine-cell centroid lies in no volume or in more
    *        than one.
    */
-  static CMFDCoarseMesh
+  static CoarseMesh
   BuildLogicalVolumeOverlay(const Mesh& grid,
                             const std::vector<std::shared_ptr<LogicalVolume>>& logical_volumes);
   /**
@@ -186,10 +196,10 @@ public:
    * \throw std::invalid_argument If no edge array is given or an edge array is invalid.
    * \throw std::logic_error On every rank, if a fine-cell centroid lies outside the given edges.
    */
-  static CMFDCoarseMesh BuildCartesianOverlay(const Mesh& grid,
-                                              const std::vector<double>& x_edges,
-                                              const std::vector<double>& y_edges,
-                                              const std::vector<double>& z_edges);
+  static CoarseMesh BuildCartesianOverlay(const Mesh& grid,
+                                          const std::vector<double>& x_edges,
+                                          const std::vector<double>& y_edges,
+                                          const std::vector<double>& z_edges);
 };
 
 } // namespace opensn

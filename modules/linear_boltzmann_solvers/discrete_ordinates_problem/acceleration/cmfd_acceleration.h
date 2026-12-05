@@ -4,7 +4,8 @@
 #pragma once
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/discrete_ordinates_keigen_acceleration.h"
-#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_coarse_mesh.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/coarse_mesh.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/coarse_mesh_spec.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h"
 #include "framework/math/petsc_utils/petsc_utils.h"
 #include <petscksp.h>
@@ -36,7 +37,7 @@ public:
   std::string GetPowerIterationConvergenceInfo() const final;
   bool UsesSweepsPerUpdate() const final { return true; }
 
-  const CMFDCoarseMesh& GetCoarseMesh() const { return coarse_mesh_; }
+  const CoarseMesh& GetCoarseMesh() const { return coarse_mesh_; }
   /// Global number of CMFD coarse cells; zero before Initialize().
   std::size_t GetNumCoarseCells() const { return coarse_mesh_.NumGlobalCells(); }
   /**
@@ -150,26 +151,6 @@ private:
     std::vector<double> diffusion;
   };
 
-  /// The coarse mesh selected by the coarse_mesh parameter.
-  struct CoarseMeshSpec
-  {
-    /**
-     * One of identity, local_aggregation, global_aggregation, reactor_lattice, cartesian, or
-     * logical_volumes.
-     */
-    std::string type;
-    /// Target fine cells per coarse cell of an aggregation.
-    int size = 32;
-    std::vector<double> x_edges;
-    std::vector<double> y_edges;
-    std::vector<double> z_edges;
-    std::vector<std::shared_ptr<LogicalVolume>> logical_volumes;
-    std::vector<double> lattice_origin;
-    std::vector<double> lattice_pitch;
-    std::vector<int> lattice_shape;
-    std::vector<double> lattice_axial_edges;
-  };
-
   /**
    * Parses the coarse_mesh parameter and the deprecated aggregation_size. Throws on input that
    * does not match the schema of the selected type.
@@ -236,10 +217,10 @@ private:
   std::size_t LocalUnknownCount() const;
   std::size_t GlobalUnknownCount() const;
   PetscInt MapDOF(uint64_t coarse_cell_global_id, unsigned int coarse_group) const;
-  double ComputeOutwardCurrent(const CMFDCoarseCell& coarse_cell,
+  double ComputeOutwardCurrent(const CoarseCell& coarse_cell,
                                std::size_t face_index,
                                unsigned int coarse_group) const;
-  std::pair<double, double> ComputePartialOutwardCurrents(const CMFDCoarseCell& coarse_cell,
+  std::pair<double, double> ComputePartialOutwardCurrents(const CoarseCell& coarse_cell,
                                                           std::size_t face_index,
                                                           unsigned int coarse_group) const;
   unsigned int FineGroupBegin(unsigned int coarse_group) const;
@@ -314,7 +295,7 @@ private:
   double linear_abs_tol_ = 0.0;
   /// Whether petsc_options configure the coarse linear solver instead of the automatic choice.
   bool coarse_solver_from_options_ = false;
-  CMFDCoarseMesh coarse_mesh_;
+  CoarseMesh coarse_mesh_;
   std::vector<double> coarse_phi_old_;
   std::vector<double> coarse_phi_new_;
   std::map<std::tuple<uint64_t, unsigned int>, double> coarse_phi_cache_;
