@@ -43,10 +43,9 @@ import math
 import os
 import sys
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../")))
-    from pyopensn.aquad import GLCProductQuadrature3DXYZ
-    from pyopensn.math import Ylm
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../")))
+from pyopensn.aquad import GLCProductQuadrature3DXYZ
+from pyopensn.math import Ylm
 
 
 def closed_form(ell, m, theta, varphi):

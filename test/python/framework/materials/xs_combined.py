@@ -3,8 +3,7 @@
 
 from mpi4py import MPI
 
-if "opensn_console" not in globals():
-    from pyopensn.xs import MultiGroupXS
+from pyopensn.xs import MultiGroupXS
 
 
 if __name__ == "__main__":

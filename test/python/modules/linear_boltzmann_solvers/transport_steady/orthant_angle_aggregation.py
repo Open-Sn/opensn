@@ -36,19 +36,18 @@ def MPIAllReduce(value, op="max"):
     return MPI.COMM_WORLD.allreduce(value, op=operations[op])
 
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.aquad import (
-        GLCProductQuadrature2DXY,
-        GLCProductQuadrature3DXYZ,
-        LebedevQuadrature2DXY,
-        LebedevQuadrature3DXYZ,
-    )
-    from pyopensn.logvol import RPPLogicalVolume
-    from pyopensn.mesh import KBAGraphPartitioner, OrthogonalMeshGenerator
-    from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
-    from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.aquad import (
+    GLCProductQuadrature2DXY,
+    GLCProductQuadrature3DXYZ,
+    LebedevQuadrature2DXY,
+    LebedevQuadrature3DXYZ,
+)
+from pyopensn.logvol import RPPLogicalVolume
+from pyopensn.mesh import KBAGraphPartitioner, OrthogonalMeshGenerator
+from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
+from pyopensn.source import VolumetricSource
+from pyopensn.xs import MultiGroupXS
 
 
 def solve(grid, dimension, aggregation, xs_map, source_blocks, boundary_conditions,

@@ -49,15 +49,14 @@ def MPIBarrier():
     MPI.COMM_WORLD.Barrier()
 
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
-    from pyopensn.source import VolumetricSource, PointSource
-    from pyopensn.math import AngularFluxFunction
-    from pyopensn.aquad import (GLProductQuadrature1DSlab, GLCProductQuadrature2DXY,
-                                GLCProductQuadrature3DXYZ)
-    from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.xs import MultiGroupXS
+from pyopensn.source import VolumetricSource, PointSource
+from pyopensn.math import AngularFluxFunction
+from pyopensn.aquad import (GLProductQuadrature1DSlab, GLCProductQuadrature2DXY,
+                            GLCProductQuadrature3DXYZ)
+from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
 
 
 def get_option(name, default):
