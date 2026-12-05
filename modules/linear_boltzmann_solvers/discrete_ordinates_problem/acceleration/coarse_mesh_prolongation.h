@@ -62,7 +62,8 @@ public:
    *
    * \param grid Transport mesh.
    * \param coarse_mesh Coarse mesh of `grid`.
-   * \param num_groups Number of values per coarse cell. It must be the same on every rank.
+   * \param num_groups Number of values per coarse cell. It must be positive and the same on every
+   *        rank.
    * \param local_sites Extra sites of each local coarse cell, indexed by local id. A site's
    *        factors are empty or have `num_groups` entries.
    * \param radius_factor Kernel radius in coarse-cell extents. Must be positive.

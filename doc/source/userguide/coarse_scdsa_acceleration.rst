@@ -200,11 +200,11 @@ unity of compactly supported kernels centered on the coarse-cell centroids, with
 ``prolongation_radius`` (default 1.5) times the extent of each coarse cell along each axis. Where a
 kernel reaches, the value at a node depends only on its position, so the correction is continuous
 across coarse-cell faces on any coarse mesh. A node that no kernel reaches takes the correction of
-its own coarse cell, which can jump between coarse cells. The first update of a solve that applies a
-correction warns with the number of such nodes, and a larger ``prolongation_radius`` removes them. A
-correction that is constant in each coarse cell, or that jumps at coarse faces, is unstable on
-coarse cells thicker than one to a few mean free paths. Kernel radii below about 1.5 have the same
-problem.
+its own coarse cell, which can jump between coarse cells. The first update of a solve that reaches
+the prolongation warns with the number of such nodes, whether or not it keeps the correction, and a
+larger ``prolongation_radius`` removes them. A correction that is constant in each coarse cell, or
+that jumps at coarse faces, is unstable on coarse cells thicker than one to a few mean free paths.
+Kernel radii below about 1.5 have the same problem.
 
 Boundaries enter through extra kernels at the boundary faces. On a vacuum face the kernel carries
 the face value of the coarse Marshak solution, so the correction falls toward the boundary as the

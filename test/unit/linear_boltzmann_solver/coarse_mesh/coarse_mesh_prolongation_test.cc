@@ -169,6 +169,11 @@ TEST(CoarseMeshProlongation, RejectsInvalidInput)
   const std::vector<std::vector<CoarseProlongationSite>> no_sites(coarse_mesh.NumLocalCells());
   EXPECT_THROW(CoarseMeshProlongation(*grid, coarse_mesh, 1, no_sites, 0.0), std::invalid_argument);
   EXPECT_THROW(CoarseMeshProlongation(*grid, coarse_mesh, 1, {}, 1.5), std::invalid_argument);
+  // Zero groups are rejected on every rank, also when only one rank passes zero.
+  EXPECT_THROW(CoarseMeshProlongation(*grid, coarse_mesh, 0, no_sites, 1.5), std::invalid_argument);
+  const unsigned int groups_on_rank = opensn::mpi_comm.rank() == 0 ? 0 : 1;
+  EXPECT_THROW(CoarseMeshProlongation(*grid, coarse_mesh, groups_on_rank, no_sites, 1.5),
+               std::invalid_argument);
   std::vector<std::vector<CoarseProlongationSite>> bad_sites(coarse_mesh.NumLocalCells());
   for (auto& sites : bad_sites)
     sites.push_back({Vector3(0.0, 0.0, 0.0), {1.0, 2.0}});
