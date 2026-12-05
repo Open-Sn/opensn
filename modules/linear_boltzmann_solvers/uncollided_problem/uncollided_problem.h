@@ -12,6 +12,7 @@
 #include "framework/data_types/dense_matrix.h"
 #include "framework/data_types/vector.h"
 #include "framework/data_types/vector3.h"
+#include "framework/math/spatial_discretization/finite_element/finite_element_data.h"
 #include "hdf5.h"
 #include <atomic>
 #include <memory>
@@ -172,9 +173,15 @@ protected:
   /// True when every vertex of the cell lies on the inner side of the plane of every face.
   bool IsConvex(const Cell& cell) const;
 
+  /// Sweeps the bulk region of a source point, in chunks of cells in sweep order.
   void SweepBulkRegion(const SourcePoint& source_point);
 
-  UncollidedMatrices ComputeUncollidedIntegrals(const Cell& cell, const Vector3& pt_loc);
+  /// Volume and surface integrals of the uncollided operator of a cell for a source point.
+  UncollidedMatrices
+  ComputeUncollidedIntegrals(const Cell& cell,
+                             const VolumetricFiniteElementData& fe_vol_data,
+                             const std::vector<SurfaceFiniteElementData>& fe_srf_data_by_face,
+                             const Vector3& pt_loc) const;
 
   void UpdateBalance(const SourcePoint& source_point);
 
