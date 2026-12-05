@@ -95,13 +95,10 @@ if __name__ == "__main__":
             {"name": "zmin", "type": "isotropic", "group_strength": bsrc},
         ],
         volumetric_sources=[mg_src],
-        options={
-            "max_ags_iterations": 1
-        },
         sweep_type="CBC"
     )
 
-    ss_solver = SteadyStateSourceSolver(problem=phys)
+    ss_solver = SteadyStateSourceSolver(problem=phys, max_ags_iterations=1)
     ss_solver.Initialize()
     ss_solver.Execute()
 

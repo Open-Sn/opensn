@@ -303,11 +303,13 @@ def solve(grid, materials, adjoint, groupsets=1, cmfd=False, use_precursors=True
         "verbose_inner_iterations": False,
         "verbose_outer_iterations": False,
     }
+    # Across-groupset settings of the solver
+    ags = {}
     if groupsets > 1:
-        options["ags_tolerance"] = 1.0e-12
+        ags["ags_tolerance"] = 1.0e-12
     problem_settings = {}
     if source is not None:
-        options["max_ags_iterations"] = 1000
+        ags["max_ags_iterations"] = 1000
         problem_settings["volumetric_sources"] = [
             VolumetricSource(block_ids=list(range(len(materials))), group_strength=source)
         ]
@@ -333,7 +335,7 @@ def solve(grid, materials, adjoint, groupsets=1, cmfd=False, use_precursors=True
         **problem_settings,
     )
     if source is not None:
-        solver = SteadyStateSourceSolver(problem=phys)
+        solver = SteadyStateSourceSolver(problem=phys, **ags)
     elif cmfd:
         # Two-cell aggregates. With two materials, four-cell aggregates that straddle the material
         # interface and one coarse group.
@@ -345,10 +347,10 @@ def solve(grid, materials, adjoint, groupsets=1, cmfd=False, use_precursors=True
             petsc_options="-CMFDAccelerationksp_type gmres -CMFDAccelerationpc_type jacobi",
         )
         solver = PowerIterationKEigenSolver(
-            problem=phys, acceleration=acceleration, max_iters=2000, k_tol=1.0e-10
+            problem=phys, acceleration=acceleration, max_iters=2000, k_tol=1.0e-10, **ags
         )
     else:
-        solver = PowerIterationKEigenSolver(problem=phys, k_tol=1.0e-12)
+        solver = PowerIterationKEigenSolver(problem=phys, k_tol=1.0e-12, **ags)
     solver.Initialize()
     solver.Execute()
     if cmfd and source is None:

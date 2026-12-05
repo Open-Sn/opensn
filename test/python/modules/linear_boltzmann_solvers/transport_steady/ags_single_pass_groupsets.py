@@ -89,11 +89,12 @@ NUM_GROUPS = 168
 SOURCE_SCALE = 2.0**-40
 
 
-def solve(splits, scale=1.0, l_abs_tol=1.0e-12, options=None, num_groups=NUM_GROUPS,
+def solve(splits, scale=1.0, l_abs_tol=1.0e-12, options=None, ags=None, num_groups=NUM_GROUPS,
           balance=False, source_group=0):
     """Return the group fluxes integrated over the slab, whether the solve converged, and, with
     balance=True, the particle balance relative to the source (otherwise None). The source, or the
-    adjoint source with options {"adjoint": True}, is uniform in source_group."""
+    adjoint source with options {"adjoint": True}, is uniform in source_group. The solver gets the
+    across-groupset settings in ags."""
     nodes = [30.0 * i / 60 for i in range(61)]
     grid = OrthogonalMeshGenerator(node_sets=[nodes]).Execute()
     grid.SetUniformBlockID(0)
@@ -109,7 +110,7 @@ def solve(splits, scale=1.0, l_abs_tol=1.0e-12, options=None, num_groups=NUM_GRO
     problem = DiscreteOrdinatesProblem(mesh=grid, num_groups=num_groups, groupsets=groupsets,
                                        xs_map=[{"block_ids": [0], "xs": xs}],
                                        volumetric_sources=[source], options=options or {})
-    solver = SteadyStateSourceSolver(problem=problem, compute_balance=balance)
+    solver = SteadyStateSourceSolver(problem=problem, compute_balance=balance, **(ags or {}))
     solver.Initialize()
     solver.Execute()
     post = VolumePostprocessor(problem=problem, value_type="integral")
@@ -135,34 +136,33 @@ if __name__ == "__main__":
     split_a = [(0, 62), (63, NUM_GROUPS - 1)]
     split_b = [(0, 99), (100, NUM_GROUPS - 1)]
     reference, _, reference_balance = solve([(0, NUM_GROUPS - 1)], balance=True)
-    a_one_pass, a_converged, _ = solve(split_a, options={"max_ags_iterations": 1})
-    _, b_one_pass_converged, _ = solve(split_b, options={"max_ags_iterations": 1})
+    one_pass = {"max_ags_iterations": 1}
+    a_one_pass, a_converged, _ = solve(split_a, ags=one_pass)
+    _, b_one_pass_converged, _ = solve(split_b, ags=one_pass)
     pointwise = {"ags_convergence_check": "pointwise", "ags_tolerance": 1.0e-12}
-    b_converged_flux, b_converged, _ = solve(split_b, options=pointwise)
+    b_converged_flux, b_converged, _ = solve(split_b, ags=pointwise)
     loose = {"ags_convergence_check": "pointwise", "ags_tolerance": 1.0e-6}
-    b_unit, _, _ = solve(split_b, l_abs_tol=1.0e-6, options=loose)
-    b_scaled, _, _ = solve(split_b, scale=SOURCE_SCALE, l_abs_tol=1.0e-6, options=loose)
+    b_unit, _, _ = solve(split_b, l_abs_tol=1.0e-6, ags=loose)
+    b_scaled, _, _ = solve(split_b, scale=SOURCE_SCALE, l_abs_tol=1.0e-6, ags=loose)
     b_default, _, _ = solve(split_b, scale=1.0e-6)
-    truncated, truncated_converged, _ = solve([(0, 30), (31, 62)], num_groups=63,
-                                              options={"max_ags_iterations": 1})
+    truncated, truncated_converged, _ = solve([(0, 30), (31, 62)], num_groups=63, ags=one_pass)
 
     response_group = 100
     adjoint_reference, _, _ = solve([(0, NUM_GROUPS - 1)], options={"adjoint": True},
                                     source_group=response_group)
     adjoint_auto, adjoint_auto_converged, _ = solve(
-        split_a, source_group=response_group,
-        options={"adjoint": True, "max_ags_iterations": 1, "ags_groupset_order": "auto"})
+        split_a, source_group=response_group, options={"adjoint": True},
+        ags={"max_ags_iterations": 1, "ags_groupset_order": "auto"})
     _, adjoint_ascending_converged, _ = solve(
-        split_a, source_group=response_group,
-        options={"adjoint": True, "max_ags_iterations": 1, "ags_groupset_order": "ascending"})
+        split_a, source_group=response_group, options={"adjoint": True},
+        ags={"max_ags_iterations": 1, "ags_groupset_order": "ascending"})
     _, forward_auto_converged, _ = solve(
-        split_a, options={"max_ags_iterations": 1, "ags_groupset_order": "auto"})
+        split_a, ags={"max_ags_iterations": 1, "ags_groupset_order": "auto"})
     _, forward_descending_converged, _ = solve(
-        split_a, options={"max_ags_iterations": 1, "ags_groupset_order": "descending"})
-    one_pass = {"max_ags_iterations": 1}
-    _, suggested_converged, _ = solve([(0, 68), (69, 166), (167, 167)], options=one_pass)
-    _, low_end_converged, _ = solve([(0, 69), (70, NUM_GROUPS - 1)], options=one_pass)
-    _, high_end_converged, _ = solve([(0, 68), (69, 165), (166, NUM_GROUPS - 1)], options=one_pass)
+        split_a, ags={"max_ags_iterations": 1, "ags_groupset_order": "descending"})
+    _, suggested_converged, _ = solve([(0, 68), (69, 166), (167, 167)], ags=one_pass)
+    _, low_end_converged, _ = solve([(0, 69), (70, NUM_GROUPS - 1)], ags=one_pass)
+    _, high_end_converged, _ = solve([(0, 68), (69, 165), (166, NUM_GROUPS - 1)], ags=one_pass)
 
     if rank == 0:
         print(f"AGS_SPLIT_A_ONE_PASS_CONVERGED={int(a_converged)}")

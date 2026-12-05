@@ -55,11 +55,11 @@ def solve(sweep_type, use_gpus, fused_aao_sweep=False):
             {"name": "xmin", "type": "isotropic", "group_strength": [0.25]},
             {"name": "ymin", "type": "reflecting"},
         ],
-        options={"max_ags_iterations": 1, "fused_aao_sweep": fused_aao_sweep},
+        options={"fused_aao_sweep": fused_aao_sweep},
         sweep_type=sweep_type,
         use_gpus=use_gpus,
     )
-    solver = SteadyStateSourceSolver(problem=problem, compute_balance=True)
+    solver = SteadyStateSourceSolver(problem=problem, compute_balance=True, max_ags_iterations=1)
     solver.Initialize()
     solver.Execute()
     return list(problem.GetPhiNewLocal()), solver.ComputeBalanceTable()["balance"]

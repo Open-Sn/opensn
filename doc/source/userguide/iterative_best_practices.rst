@@ -142,11 +142,10 @@ In practical terms:
 * the groupset solves alone are not enough,
 * stopping after one pass through the groupsets is not a converged solve.
 
-The power iteration k-eigen solver is the exception: unless the problem sets
-``max_ags_iterations``, it does one pass through the groupsets per power
-iteration, and the power iteration converges the coupling between groupsets
-together with the fission source. A ``max_ags_iterations`` set in the problem
-options applies to every power iteration as well.
+The power iteration k-eigen solver is the exception: by default it does one
+pass through the groupsets per power iteration (its ``max_ags_iterations``
+defaults to 1), and the power iteration converges the coupling between groupsets
+together with the fission source.
 
 This is one of the most important best-practice points in multi-groupset
 transport problems.
@@ -163,8 +162,8 @@ Practical guidance:
 
 * if there is significant upscatter and you are free to choose the groupset
   split, strongly consider keeping the coupled groups in the same groupset
-* if you do split them across groupsets, set ``max_ags_iterations`` and
-  ``ags_tolerance`` deliberately and monitor convergence behavior
+* if you do split them across groupsets, set the solver's ``max_ags_iterations``
+  and ``ags_tolerance`` deliberately and monitor convergence behavior
 
 .. note::
 

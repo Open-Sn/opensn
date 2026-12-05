@@ -425,6 +425,7 @@ TransientSolver::AdvanceSolver()
 
   auto ags_solver = do_problem_->GetAGSSolver();
   OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
+  const auto ags_settings = ApplyAGSSettings();
 
   try
   {

@@ -683,27 +683,6 @@ LBSProblem::GetOptionsBlock()
     "Flag to control verbosity of inner iterations, including WGS and AGS iterations.");
   params.AddOptionalParameter(
     "verbose_outer_iterations", true, "Flag to control verbosity of outer iterations.");
-  params.AddOptionalParameter(
-    "max_ags_iterations",
-    100,
-    "Maximum number of across-groupset iterations per transport solve. A value set here is used "
-    "by every solver. If it is not set, each solver uses its own default: 100 for the "
-    "steady-state and transient solvers, and 1 in each power iteration of the power iteration "
-    "k-eigenvalue solver.");
-  params.AddOptionalParameter("ags_tolerance", 1.0e-6, "Across-groupset iterations tolerance.");
-  params.AddOptionalParameter("ags_convergence_check",
-                              "pointwise",
-                              "Type of convergence check for AGS iterations: `\"pointwise\"`, the "
-                              "largest change of any flux moment relative to the local flux, or "
-                              "`\"l2\"`, the absolute L2 norm of the change of all flux moments.");
-  params.AddOptionalParameter(
-    "ags_groupset_order",
-    "ascending",
-    "Order in which the across-groupset iteration solves the groupsets: `\"ascending\"`, groupset "
-    "0 first, from high to low energy, `\"descending\"`, the last groupset first, from low to high "
-    "energy, or `\"auto\"`, ascending in forward mode and descending in adjoint mode. One pass is "
-    "exact when no groupset receives a source from one solved after it. Scattering that only "
-    "lowers the energy gives that in ascending order forward and in descending order adjoint.");
   params.AddOptionalParameter("power_default_kappa",
                               3.20435e-11,
                               "Default `kappa` value (Energy released per fission) to use for "
@@ -736,10 +715,6 @@ LBSProblem::GetOptionsBlock()
                               "as `prefix_phi_gXXX_mYYY` where `XXX` is the zero padded 3 digit "
                               "group number and `YYY` is the zero padded 3 digit moment. The "
                               "underscore after \"prefix\" is added automatically.");
-  params.ConstrainParameterRange("ags_convergence_check",
-                                 AllowableRangeList::New({"l2", "pointwise"}));
-  params.ConstrainParameterRange("ags_groupset_order",
-                                 AllowableRangeList::New({"ascending", "descending", "auto"}));
   params.ConstrainParameterRange("field_function_prefix_option",
                                  AllowableRangeList::New({"prefix", "solver_name"}));
   params.AddOptionalParameter(
@@ -760,9 +735,6 @@ LBSProblem::GetOptionsBlock()
   params.ConstrainParameterRange("max_mpi_outstanding_sends", AllowableRangeLowLimit::New(0));
   params.ConstrainParameterRange("fused_aao_lanes", AllowableRangeLowLimit::New(1));
   params.ConstrainParameterRange("write_restart_time_interval", AllowableRangeLowLimit::New(0));
-  params.ConstrainParameterRange("max_ags_iterations", AllowableRangeLowLimit::New(0));
-  params.ConstrainParameterRange(
-    "ags_tolerance", AllowableRangeLowHighLimit::New(1.0e-18, std::numeric_limits<double>::max()));
   params.ConstrainParameterRange(
     "power_default_kappa",
     AllowableRangeLowHighLimit::New(0.0, std::numeric_limits<double>::max(), false));
@@ -842,22 +814,6 @@ LBSProblem::ParseOptions(const InputParameters& input)
     {"verbose_inner_iterations",
      [this](const ParameterBlock& spec)
      { options_.verbose_inner_iterations = spec.GetValue<bool>(); }},
-    {"max_ags_iterations",
-     [this](const ParameterBlock& spec)
-     { options_.max_ags_iterations = static_cast<unsigned int>(spec.GetValue<int>()); }},
-    {"ags_tolerance",
-     [this](const ParameterBlock& spec) { options_.ags_tolerance = spec.GetValue<double>(); }},
-    {"ags_convergence_check",
-     [this](const ParameterBlock& spec)
-     { options_.ags_pointwise_convergence = (spec.GetValue<std::string>() == "pointwise"); }},
-    {"ags_groupset_order",
-     [this](const ParameterBlock& spec)
-     {
-       const auto order = spec.GetValue<std::string>();
-       options_.ags_groupset_order = order == "descending" ? AGSGroupsetOrder::DESCENDING
-                                     : order == "auto"     ? AGSGroupsetOrder::AUTO
-                                                           : AGSGroupsetOrder::ASCENDING;
-     }},
     {"verbose_outer_iterations",
      [this](const ParameterBlock& spec)
      { options_.verbose_outer_iterations = spec.GetValue<bool>(); }},

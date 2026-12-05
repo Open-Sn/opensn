@@ -116,10 +116,9 @@ def solve_wgdsa(xs, max_iterations, first_groupset_options=None):
         volumetric_sources=[VolumetricSource(block_ids=[0], group_strength=list(SOURCE))],
         boundary_conditions=[{"name": "zmin", "type": "reflecting"},
                              {"name": "zmax", "type": "reflecting"}],
-        options={"verbose_inner_iterations": False, "max_ags_iterations": 1,
-                 "deterministic_sweeps": True},
+        options={"verbose_inner_iterations": False, "deterministic_sweeps": True},
     )
-    solver = SteadyStateSourceSolver(problem=problem)
+    solver = SteadyStateSourceSolver(problem=problem, max_ags_iterations=1)
     solver.Initialize()
     solver.Execute()
     return np.array(problem.GetPhiNewLocal()).reshape(-1, 2)

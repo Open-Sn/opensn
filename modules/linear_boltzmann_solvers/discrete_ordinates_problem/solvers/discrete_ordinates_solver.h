@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h"
 #include "modules/solver.h"
 #include <memory>
 #include <string>
@@ -12,6 +13,7 @@ namespace opensn
 {
 
 class DiscreteOrdinatesProblem;
+class ScopedRestore;
 
 /**
  * Base class for solvers that drive a DiscreteOrdinatesProblem.
@@ -60,7 +62,19 @@ protected:
    */
   bool CheckTransportSolveConverged(const std::string& what) const;
 
+  /**
+   * Applies this solver's across-groupset settings to the problem's AGS solver and returns a guard
+   * that restores the previous settings. With one groupset the AGS solver keeps its single pass.
+   */
+  [[nodiscard]] ScopedRestore ApplyAGSSettings() const;
+
   std::shared_ptr<DiscreteOrdinatesProblem> do_problem_;
+
+private:
+  unsigned int max_ags_iterations_;
+  double ags_tolerance_;
+  bool ags_pointwise_convergence_;
+  AGSGroupsetOrder ags_groupset_order_;
 
 public:
   static InputParameters GetInputParameters();

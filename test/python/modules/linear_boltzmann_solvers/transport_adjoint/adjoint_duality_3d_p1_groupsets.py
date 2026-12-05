@@ -100,8 +100,6 @@ if __name__ == "__main__":
             sweep_type=SWEEP_TYPE,
             options={
                 "adjoint": adjoint,
-                "max_ags_iterations": 500,
-                "ags_tolerance": 1.0e-12,
                 "verbose_inner_iterations": False,
                 "verbose_outer_iterations": False,
             },
@@ -110,7 +108,9 @@ if __name__ == "__main__":
 
     def response(adjoint, source_block, source_strength, detector_block, detector_strength):
         problem = make_problem(adjoint, source_block, source_strength)
-        solver = SteadyStateSourceSolver(problem=problem)
+        solver = SteadyStateSourceSolver(
+            problem=problem, max_ags_iterations=500, ags_tolerance=1.0e-12
+        )
         solver.Initialize()
         solver.Execute()
         prefix = f"adjoint_duality_3d_p1_groupsets_{'adj' if adjoint else 'fwd'}"

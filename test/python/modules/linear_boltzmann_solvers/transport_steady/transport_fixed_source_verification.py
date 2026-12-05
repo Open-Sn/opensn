@@ -88,12 +88,11 @@ def solve(grid, quad, xs_map, num_groups, bcs, vol_srcs=None, pt_srcs=None,
         volumetric_sources=vol_srcs or [],
         point_sources=pt_srcs or [],
         boundary_conditions=bcs,
-        options={"verbose_inner_iterations": False, "max_ags_iterations": 500,
-                 "ags_tolerance": 1.0e-12},
+        options={"verbose_inner_iterations": False},
         sweep_type=get_option("sweep_type", "AAH"),
         use_gpus=get_bool(get_option("use_gpus", False)),
     )
-    solver = SteadyStateSourceSolver(problem=problem)
+    solver = SteadyStateSourceSolver(problem=problem, max_ags_iterations=500, ags_tolerance=1.0e-12)
     solver.Initialize()
     solver.Execute()
     return problem, solver.ComputeBalanceTable()

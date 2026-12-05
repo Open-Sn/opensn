@@ -80,13 +80,12 @@ def make_problem(xs, splits):
         volumetric_sources=[VolumetricSource(block_ids=[0], group_strength=SOURCE)],
         boundary_conditions=[{"name": "zmin", "type": "reflecting"},
                              {"name": "zmax", "type": "reflecting"}],
-        options={"max_ags_iterations": 500, "ags_tolerance": 1.0e-12,
-                 "ags_convergence_check": "pointwise",
-                 "verbose_inner_iterations": False, "verbose_outer_iterations": False})
+        options={"verbose_inner_iterations": False, "verbose_outer_iterations": False})
 
 
 def solve(problem):
-    solver = SteadyStateSourceSolver(problem=problem)
+    solver = SteadyStateSourceSolver(problem=problem, max_ags_iterations=500,
+                                     ags_tolerance=1.0e-12, ags_convergence_check="pointwise")
     solver.Initialize()
     solver.Execute()
 

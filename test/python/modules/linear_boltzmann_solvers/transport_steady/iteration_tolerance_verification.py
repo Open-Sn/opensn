@@ -122,7 +122,7 @@ def global_l2_error(problem, exact):
     return MPIAllReduce(local) ** 0.5
 
 
-def solve(grid, num_groups, groupsets, xs, q, faces, options):
+def solve(grid, num_groups, groupsets, xs, q, faces, options, ags=None):
     problem = DiscreteOrdinatesProblem(
         mesh=grid,
         num_groups=num_groups,
@@ -133,7 +133,7 @@ def solve(grid, num_groups, groupsets, xs, q, faces, options):
         options=options,
         sweep_type=get_option("sweep_type", "AAH"),
     )
-    solver = SteadyStateSourceSolver(problem=problem)
+    solver = SteadyStateSourceSolver(problem=problem, **(ags or {}))
     solver.Initialize()
     solver.Execute()
     return problem
@@ -168,8 +168,9 @@ if __name__ == "__main__":
           "inner_linear_method": "petsc_gmres", "l_abs_tol": 1.0e-13, "l_max_its": 200}
          for g in range(3)],
         three_group, Q, ("xmin", "xmax", "ymin", "ymax"),
-        {"verbose_inner_iterations": False, "max_ags_iterations": 2000,
-         "ags_tolerance": 1.0e-12, "ags_convergence_check": "pointwise"})
+        {"verbose_inner_iterations": False},
+        {"max_ags_iterations": 2000, "ags_tolerance": 1.0e-12,
+         "ags_convergence_check": "pointwise"})
     err_b = max_relative_error(problem_b, exact_flux(SIGMA_T, TRANSFER, Q))
 
     # C. L2 across-groupset iteration
@@ -180,8 +181,8 @@ if __name__ == "__main__":
           "inner_linear_method": "petsc_gmres", "l_abs_tol": 1.0e-13, "l_max_its": 200}
          for g in range(2)],
         two_group, Q_C, ("xmin", "xmax", "ymin", "ymax"),
-        {"verbose_inner_iterations": False, "max_ags_iterations": 2000,
-         "ags_tolerance": AGS_TOL_C, "ags_convergence_check": "l2"})
+        {"verbose_inner_iterations": False},
+        {"max_ags_iterations": 2000, "ags_tolerance": AGS_TOL_C, "ags_convergence_check": "l2"})
     err_c = global_l2_error(problem_c, exact_flux(SIGMA_T_C, TRANSFER_C, Q_C)) / AGS_TOL_C
 
     if rank == 0:

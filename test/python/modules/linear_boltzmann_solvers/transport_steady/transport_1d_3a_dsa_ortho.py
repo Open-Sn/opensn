@@ -94,12 +94,9 @@ if __name__ == "__main__":
             {"block_ids": [1], "xs": xs_air},
         ],
         volumetric_sources=[mg_src],
-        options={
-            "max_ags_iterations": 1,
-        },
     )
 
     # Initialize and Execute Solver
-    ss_solver = SteadyStateSourceSolver(problem=phys)
+    ss_solver = SteadyStateSourceSolver(problem=phys, max_ags_iterations=1)
     ss_solver.Initialize()
     ss_solver.Execute()

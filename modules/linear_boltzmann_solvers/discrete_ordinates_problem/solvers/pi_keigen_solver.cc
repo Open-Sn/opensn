@@ -92,6 +92,11 @@ PowerIterationKEigenSolver::GetInputParameters()
     "Applies only with CMFD acceleration.");
   params.ConstrainParameterRange("sweeps_per_update", AllowableRangeLowLimit::New(0));
   params.AddOptionalParameter("reset_phi0", true, "If true, reinitializes scalar fluxes to 1.0");
+  params.ChangeExistingParamToOptional("max_ags_iterations",
+                                       1,
+                                       "Maximum number of across-groupset iterations per power "
+                                       "iteration. Used only when the problem has more than one "
+                                       "groupset.");
   return params;
 }
 
@@ -188,17 +193,12 @@ PowerIterationKEigenSolver::ExecuteSolver()
   const auto scopes = PrepareProblem();
 
   // This solver and its acceleration method change the within-group and across-groupset solve
-  // settings of the problem; restore them when this solve returns or throws.
+  // settings of the problem. The guards restore them when this solve returns or throws.
   auto transport_settings = do_problem_->PreserveTransportSolveSettings();
-  {
-    // Unless the problem sets max_ags_iterations, each power iteration makes one pass over the
-    // groupsets: the fission source is lagged anyway, so the power iteration converges the
-    // coupling between groupsets together with the fission source.
-    auto ags_solver = do_problem_->GetAGSSolver();
-    OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
-    if (do_problem_->GetNumGroupsets() > 1)
-      ags_solver->SetMaxIterations(do_problem_->GetOptions().max_ags_iterations.value_or(1));
-  }
+  // By default each power iteration makes one pass over the groupsets. The fission source is lagged
+  // anyway, so the power iteration converges the coupling between groupsets together with the
+  // fission source.
+  const auto ags_settings = ApplyAGSSettings();
 
   // A problem setter after Initialize() can change the flux or the fission operator. SetAdjoint
   // zeroes the flux, and SetXSMap changes the fission production of the same flux. The first

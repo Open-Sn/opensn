@@ -90,9 +90,8 @@ if __name__ == "__main__":
         boundary_conditions=[
             {"name": "zmin", "type": "isotropic", "group_strength": bsrc},
         ],
-        options={"max_ags_iterations": 1},
     )
-    ss_solver = SteadyStateSourceSolver(problem=phys)
+    ss_solver = SteadyStateSourceSolver(problem=phys, max_ags_iterations=1)
     ss_solver.Initialize()
     ss_solver.Execute()
 

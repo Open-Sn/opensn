@@ -92,14 +92,13 @@ def solve(mode):
             VolumetricSource(block_ids=[1], group_strength=air_source),
         ],
         options={
-            # The graphite data downscatter from the first groupset into the second, so one
-            # ordered groupset pass is the complete block solve.
-            "max_ags_iterations": 1,
             "verbose_inner_iterations": False,
         },
     )
 
-    solver = SteadyStateSourceSolver(problem=problem)
+    # The graphite data downscatter from the first groupset into the second, so one ordered
+    # groupset pass is the complete block solve.
+    solver = SteadyStateSourceSolver(problem=problem, max_ags_iterations=1)
     solver.Initialize()
     solver.Execute()
 

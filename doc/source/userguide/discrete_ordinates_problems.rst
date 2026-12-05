@@ -261,9 +261,6 @@ The most important options for everyday use are:
 * ``deterministic_sweeps``
 * ``verbose_inner_iterations``
 * ``verbose_outer_iterations``
-* ``max_ags_iterations``
-* ``ags_tolerance``
-* ``ags_convergence_check``
 * ``verbose_ags_iterations``
 * ``csda_enabled``
 * ``field_function_prefix_option``

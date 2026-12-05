@@ -73,21 +73,16 @@ std::shared_ptr<AGSLinearSolver>
 MakeAGSSolver(DiscreteOrdinatesProblem& problem,
               const std::vector<std::shared_ptr<LinearSolver>>& wgs_solvers)
 {
-  const auto& options = problem.GetOptions();
   auto ags_solver = std::make_shared<AGSLinearSolver>(problem, wgs_solvers);
+  // A solver applies its across-groupset settings while it executes. One groupset needs exactly one
+  // pass.
   if (problem.GetNumGroupsets() == 1)
   {
     ags_solver->SetMaxIterations(1);
     ags_solver->SetVerbosity(false);
   }
   else
-  {
-    // The default for fixed-source and time-dependent solves; the power iteration solver applies
-    // its own default while it executes.
-    ags_solver->SetMaxIterations(options.max_ags_iterations.value_or(100));
-    ags_solver->SetVerbosity(options.verbose_inner_iterations);
-  }
-  ags_solver->SetTolerance(options.ags_tolerance);
+    ags_solver->SetVerbosity(problem.GetOptions().verbose_inner_iterations);
 
   return ags_solver;
 }

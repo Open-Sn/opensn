@@ -65,10 +65,9 @@ def solve(grid, xs, num_groups, bcs, agg, group_ranges, sources=None):
         xs_map=[{"block_ids": [0], "xs": xs}],
         volumetric_sources=sources or [],
         boundary_conditions=bcs,
-        options={"verbose_inner_iterations": False, "max_ags_iterations": 100,
-                 "ags_tolerance": 1.0e-12},
+        options={"verbose_inner_iterations": False},
     )
-    solver = SteadyStateSourceSolver(problem=problem)
+    solver = SteadyStateSourceSolver(problem=problem, max_ags_iterations=100, ags_tolerance=1.0e-12)
     solver.Initialize()
     solver.Execute()
     return np.array(problem.GetPhiNewLocal())
