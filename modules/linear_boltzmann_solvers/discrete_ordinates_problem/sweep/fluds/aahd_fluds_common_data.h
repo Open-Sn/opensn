@@ -28,6 +28,21 @@ struct FaceNodeHash
   }
 };
 
+/// An incoming face node of a local cell that reads delayed angular fluxes.
+struct AAHD_DelayedIncomingNode
+{
+  /// Local ID of the reading (downwind) cell.
+  std::uint32_t cell_local_id = 0;
+  /// Face index in the reading cell.
+  std::uint32_t face = 0;
+  /// Face node index on that face.
+  std::uint32_t face_node = 0;
+  /// Index of the delayed predecessor location, or -1 for a cycle within this location.
+  int location = -1;
+  /// Index of the node in the delayed storage of its location.
+  std::uint64_t node = 0;
+};
+
 /**
  * Random-access stack based FLUDS.
  */
@@ -74,6 +89,14 @@ public:
   const std::vector<std::size_t>& GetNonLocalDelayedIncomingNodeOffsets() const
   {
     return nonlocal_delayed_incoming_node_offsets_;
+  }
+  /**
+   * Get the incoming face nodes of local cells that read delayed angular fluxes, ordered by local
+   * cell, face and face node.
+   */
+  const std::vector<AAHD_DelayedIncomingNode>& GetDelayedIncomingNodes() const
+  {
+    return delayed_incoming_nodes_;
   }
   /// Get sizes of the outgoing non-local face node banks.
   const std::vector<std::size_t>& GetNumNonLocalOutgoingNodes() const
@@ -127,6 +150,9 @@ protected:
   std::vector<std::size_t> nonlocal_outgoing_node_offsets_;
   /// \}
 
+  /// Incoming face nodes of local cells that read delayed angular fluxes.
+  std::vector<AAHD_DelayedIncomingNode> delayed_incoming_nodes_;
+
   /// \name Device storage for node indexes
   /// \{
   /// Device storage for node indexes.
@@ -145,6 +171,8 @@ protected:
   void ComputeNodeIndexForNonLocalFaces(const SpatialDiscretization& sdm);
   /// Compute the index for parallel faces.
   void ComputeNodeIndexForParallelFaces(const SpatialDiscretization& sdm);
+  /// List the incoming face nodes of local cells that read delayed angular fluxes.
+  void ComputeDelayedIncomingNodes();
   /// Compute the indexes for boundary face nodes.
   void ComputeNodeIndexForBoundaryFaces(
     const SpatialDiscretization& sdm,
