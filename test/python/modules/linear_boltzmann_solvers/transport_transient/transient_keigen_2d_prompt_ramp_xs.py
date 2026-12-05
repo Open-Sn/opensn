@@ -9,6 +9,7 @@ With reflecting BCs and no delayed neutrons, the fission production should be
 increasing in time.
 
 TRANSIENT_OK checks finite response and increasing FP over the ramp.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -73,6 +74,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     keigen = PowerIterationKEigenSolver(problem=phys)

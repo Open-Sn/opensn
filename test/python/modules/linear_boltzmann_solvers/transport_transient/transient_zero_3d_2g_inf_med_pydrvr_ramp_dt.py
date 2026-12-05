@@ -18,6 +18,7 @@
 # phi0(2s) ~= 3.672,  phi1(2s) ~= 1.036
 # Applying the independent Crank-Nicolson matrix recurrence to the ramped step
 # sequence below gives [phi0(2s), phi1(2s)] = [3.67500600, 1.03554588].
+# The option sweep_type selects "AAH" (default) or "CBC".
 
 import os
 import sys
@@ -96,6 +97,7 @@ if __name__ == "__main__":
             "save_angular_flux": True,
             "verbose_inner_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     # Create the time-dependent solver without stop_time, we will loop in Python

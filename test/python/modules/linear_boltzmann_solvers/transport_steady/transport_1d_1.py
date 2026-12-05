@@ -4,6 +4,7 @@
 """
 1D PWLD transport test with vacuum and incident-isotropic boundary conditions
 Test: Max-value=0.49903 and 7.18243e-4
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import math
@@ -92,6 +93,7 @@ if __name__ == "__main__":
             {"name": "zmin", "type": "isotropic", "group_strength": bsrc},
         ],
         options={"max_ags_iterations": 1},
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
     ss_solver = SteadyStateSourceSolver(problem=phys)
     ss_solver.Initialize()
