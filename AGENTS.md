@@ -158,8 +158,13 @@ Direct console run:
 build/python/opensn -i path/to/input.py
 ```
 
-The console and `pyopensn` module are separate modes; do not import `pyopensn`
-inside the console. Exercise module-visible changes in module mode:
+The console and the `pyopensn` module are separate programs that bind the same
+classes and functions in the same `pyopensn` submodules. The console compiles
+the bindings in and provides `pyopensn` as a built-in module. It never loads the
+Python module. Inputs import from `pyopensn` in both. The console still defines
+`opensn_console` and the old unimported names, and warns when an input uses
+them. Do not use them in new inputs. Exercise module-visible changes in module
+mode too:
 
 ```sh
 export PYTHONPATH="$PWD/build${PYTHONPATH:+:$PYTHONPATH}"
@@ -202,7 +207,9 @@ third-party false positive, and scope the suppression narrowly.
   communicators derived from it inherit that handler, so an unchecked call
   continues after an error. Do not change error handlers. The console sets
   `mpi4py.rc.errors = "default"` so that mpi4py does not set them either.
-- The console (`python/main.cc`) starts up in this order:
+- The console starts up in this order, in `RunConsole`
+  (`python/lib/run_console.cc`), which `opensn` and applications built on the
+  console call from `main`:
   1. It starts the Python interpreter.
   2. `CheckMPI4Py` imports mpi4py, with `rc.initialize`, `rc.finalize`, and
      `rc.errors` set, and the `MPI4PY_RC_*` variables that would override them

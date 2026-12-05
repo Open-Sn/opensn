@@ -48,12 +48,11 @@ from mpi4py import MPI
 size = MPI.COMM_WORLD.size
 rank = MPI.COMM_WORLD.rank
 
-if "opensn_console" not in globals():
-    from pyopensn.mesh import FromFileMeshGenerator
-    from pyopensn.xs import MultiGroupXS
-    from pyopensn.aquad import GLCProductQuadrature2DXY
-    from pyopensn.solver import DiscreteOrdinatesProblem, PowerIterationKEigenSolver
-    from pyopensn.solver import CMFDAcceleration
+from pyopensn.mesh import FromFileMeshGenerator
+from pyopensn.xs import MultiGroupXS
+from pyopensn.aquad import GLCProductQuadrature2DXY
+from pyopensn.solver import DiscreteOrdinatesProblem, PowerIterationKEigenSolver
+from pyopensn.solver import CMFDAcceleration
 
 
 def get_option(name, default):

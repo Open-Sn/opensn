@@ -83,16 +83,15 @@ def MPIAllReduce(value, op="max"):
     return MPI.COMM_WORLD.allreduce(value, op=_mpi_ops[op])
 
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
-    from pyopensn.aquad import GLProductQuadrature1DSlab
-    from pyopensn.solver import DiscreteOrdinatesProblem, PowerIterationKEigenSolver
-    from pyopensn.solver import CMFDAcceleration, SteadyStateSourceSolver
-    from pyopensn.source import VolumetricSource
-    from pyopensn.fieldfunc import FieldFunctionInterpolationVolume
-    from pyopensn.logvol import RPPLogicalVolume
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.xs import MultiGroupXS
+from pyopensn.aquad import GLProductQuadrature1DSlab
+from pyopensn.solver import DiscreteOrdinatesProblem, PowerIterationKEigenSolver
+from pyopensn.solver import CMFDAcceleration, SteadyStateSourceSolver
+from pyopensn.source import VolumetricSource
+from pyopensn.fieldfunc import FieldFunctionInterpolationVolume
+from pyopensn.logvol import RPPLogicalVolume
 
 # (from-group, to-group, value)
 transfers = [(0, 0, 0.5), (0, 1, 0.3), (1, 1, 1.5)]

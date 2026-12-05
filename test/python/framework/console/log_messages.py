@@ -11,8 +11,7 @@ prefix. An error goes to standard error, which the checks do not read, so the te
 LogError returns. A verbosity above 2 is rejected with ValueError.
 """
 
-if "opensn_console" not in globals():
-    from pyopensn.context import Log, LogWarning, LogError
+from pyopensn.context import Log, LogWarning, LogError
 
 if __name__ == "__main__":
     Log("PY_LOG_ROOT 1")

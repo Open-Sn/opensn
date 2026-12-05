@@ -10,9 +10,8 @@ and verifies that combining two cross sections preserves and density-weights the
 import os
 import sys
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.xs import MultiGroupXS
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.xs import MultiGroupXS
 
 xs_file = "../../../assets/xs/HDPE.h5"
 dataset = "set1"

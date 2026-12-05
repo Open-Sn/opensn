@@ -44,20 +44,19 @@ def MPIAllReduce(value, op="sum"):
     return comm.allreduce(value, op=_mpi_ops[op])
 
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.logvol import RPPLogicalVolume
-    from pyopensn.xs import MultiGroupXS
-    from pyopensn.aquad import GLCProductQuadrature2DXY, GLProductQuadrature1DSlab
-    from pyopensn.source import VolumetricSource
-    from pyopensn.solver import (
-        DiscreteOrdinatesProblem,
-        NonLinearKEigenSolver,
-        PowerIterationKEigenSolver,
-        SteadyStateSourceSolver,
-        TransientSolver,
-    )
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.logvol import RPPLogicalVolume
+from pyopensn.xs import MultiGroupXS
+from pyopensn.aquad import GLCProductQuadrature2DXY, GLProductQuadrature1DSlab
+from pyopensn.source import VolumetricSource
+from pyopensn.solver import (
+    DiscreteOrdinatesProblem,
+    NonLinearKEigenSolver,
+    PowerIterationKEigenSolver,
+    SteadyStateSourceSolver,
+    TransientSolver,
+)
 
 FUEL = {
     "sigma_t": [1.0, 2.0],
