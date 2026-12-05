@@ -51,7 +51,7 @@ if (TARGET mpicpp-lite::mpicpp-lite)
 else()
   message(STATUS "No")
   ExternalProject_Add(mpicpp-lite
-    URL https://github.com/andrsd/mpicpp-lite/archive/refs/tags/v3.1.0.tar.gz
+    URL https://github.com/andrsd/mpicpp-lite/archive/refs/tags/v3.1.2.tar.gz
     CONFIGURE_COMMAND ${CMAKE_COMMAND}
       -S <SOURCE_DIR>
       -B <BINARY_DIR>
