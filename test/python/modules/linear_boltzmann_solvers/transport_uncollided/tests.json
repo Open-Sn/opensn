@@ -1471,6 +1471,774 @@
   },
   {
     "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 1 rank, hexahedra, one hull search per cell: same flux, and the numbers of paths, segments and crossings, in all and by cell, of a run that tests every triangle against every path (hull_tracer_backend=\"brute_force\")",
+    "num_procs": 1,
+    "args": [
+      "mesh_type=\"hexahedra\"",
+      "hull_tracer_search=\"cell_shaft\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_hexahedra_np1_cell_shaft",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.011072804,
+        "abs_tol": 0.004
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.475209130094247,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Paths                    =",
+        "goldvalue": 1486160.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Segments                 =",
+        "goldvalue": 1486160.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Crossings                =",
+        "goldvalue": 1785095.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Candidate sets           =",
+        "goldvalue": 4096.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Cells with paths         =",
+        "goldvalue": 4096.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Paths of the cells       =",
+        "goldvalue": 1486160.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Most crossings in a cell =",
+        "goldvalue": 1176.0,
+        "abs_tol": 0.0
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 4 ranks, hexahedra, hull triangles binned by direction from the source: same flux, and the numbers of paths, segments and crossings, in all and by cell, of a run that tests every triangle against every path (hull_tracer_backend=\"brute_force\")",
+    "num_procs": 4,
+    "args": [
+      "mesh_type=\"hexahedra\"",
+      "hull_tracer_search=\"source_directions\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_hexahedra_np4_source_directions",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.011072804,
+        "abs_tol": 0.004
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.475209130094247,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Paths                    =",
+        "goldvalue": 1486160.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Segments                 =",
+        "goldvalue": 1486160.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Crossings                =",
+        "goldvalue": 1785095.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Candidate sets           =",
+        "goldvalue": 4.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Cells with paths         =",
+        "goldvalue": 4096.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Paths of the cells       =",
+        "goldvalue": 1486160.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Most crossings in a cell =",
+        "goldvalue": 1176.0,
+        "abs_tol": 0.0
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 2 ranks, prisms, one hull search per cell: same flux, and the numbers of paths, segments and crossings, in all and by cell, of a run that tests every triangle against every path (hull_tracer_backend=\"brute_force\")",
+    "num_procs": 2,
+    "args": [
+      "mesh_type=\"prisms\"",
+      "hull_tracer_search=\"cell_shaft\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_prisms_np2_cell_shaft",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0179858083,
+        "abs_tol": 0.006
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.456987476966714,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxP1ScaledError=",
+        "goldvalue": 0.0168461752,
+        "abs_tol": 0.006
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Paths                    =",
+        "goldvalue": 2645202.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Segments                 =",
+        "goldvalue": 2645202.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Crossings                =",
+        "goldvalue": 2565368.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Candidate sets           =",
+        "goldvalue": 9920.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Cells with paths         =",
+        "goldvalue": 9920.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Paths of the cells       =",
+        "goldvalue": 2645202.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Most crossings in a cell =",
+        "goldvalue": 594.0,
+        "abs_tol": 0.0
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 1 rank, prisms, hull triangles binned by direction from the source: same flux, and the numbers of paths, segments and crossings, in all and by cell, of a run that tests every triangle against every path (hull_tracer_backend=\"brute_force\")",
+    "num_procs": 1,
+    "args": [
+      "mesh_type=\"prisms\"",
+      "hull_tracer_search=\"source_directions\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_prisms_np1_source_directions",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0179858083,
+        "abs_tol": 0.006
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.456987476966714,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxP1ScaledError=",
+        "goldvalue": 0.0168461752,
+        "abs_tol": 0.006
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Paths                    =",
+        "goldvalue": 2645202.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Segments                 =",
+        "goldvalue": 2645202.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Crossings                =",
+        "goldvalue": 2565368.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Candidate sets           =",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Cells with paths         =",
+        "goldvalue": 9920.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Paths of the cells       =",
+        "goldvalue": 2645202.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Most crossings in a cell =",
+        "goldvalue": 594.0,
+        "abs_tol": 0.0
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 2 ranks, tetrahedra, hull triangles binned by direction from the source: same flux, and the numbers of paths, segments and crossings, in all and by cell, of a run that tests every triangle against every path (hull_tracer_backend=\"brute_force\")",
+    "num_procs": 2,
+    "args": [
+      "mesh_type=\"tetrahedra\"",
+      "hull_tracer_search=\"source_directions\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_tetrahedra_np2_source_directions",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0494604883,
+        "abs_tol": 0.015
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 740.928475789106,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Paths                    =",
+        "goldvalue": 324476.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Segments                 =",
+        "goldvalue": 324476.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Crossings                =",
+        "goldvalue": 19144.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Candidate sets           =",
+        "goldvalue": 2.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Cells with paths         =",
+        "goldvalue": 735.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Paths of the cells       =",
+        "goldvalue": 324476.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Most crossings in a cell =",
+        "goldvalue": 1490.0,
+        "abs_tol": 0.0
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 4 ranks, tetrahedra, one hull search per cell: same flux, and the numbers of paths, segments and crossings, in all and by cell, of a run that tests every triangle against every path (hull_tracer_backend=\"brute_force\")",
+    "num_procs": 4,
+    "args": [
+      "mesh_type=\"tetrahedra\"",
+      "hull_tracer_search=\"cell_shaft\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_tetrahedra_np4_cell_shaft",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0494604883,
+        "abs_tol": 0.015
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 740.928475789106,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Paths                    =",
+        "goldvalue": 324476.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Segments                 =",
+        "goldvalue": 324476.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Crossings                =",
+        "goldvalue": 19144.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Candidate sets           =",
+        "goldvalue": 735.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Cells with paths         =",
+        "goldvalue": 735.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Paths of the cells       =",
+        "goldvalue": 324476.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Most crossings in a cell =",
+        "goldvalue": 1490.0,
+        "abs_tol": 0.0
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 1 rank, reflecting, one hull search per cell: same flux, and the numbers of paths, segments and crossings, in all and by cell, of a run that tests every triangle against every path (hull_tracer_backend=\"brute_force\")",
+    "num_procs": 1,
+    "args": [
+      "mesh_type=\"reflecting\"",
+      "hull_tracer_search=\"cell_shaft\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_reflecting_np1_cell_shaft",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0120876727,
+        "abs_tol": 0.004
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.589971523733287,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Paths                    =",
+        "goldvalue": 2095776.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Segments                 =",
+        "goldvalue": 3975840.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Crossings                =",
+        "goldvalue": 51827.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Candidate sets           =",
+        "goldvalue": 1728.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Cells with paths         =",
+        "goldvalue": 1728.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Paths of the cells       =",
+        "goldvalue": 2095776.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Most crossings in a cell =",
+        "goldvalue": 227.0,
+        "abs_tol": 0.0
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 2 ranks, reflecting, hull triangles binned by direction from the source: same flux, and the numbers of paths, segments and crossings, in all and by cell, of a run that tests every triangle against every path (hull_tracer_backend=\"brute_force\")",
+    "num_procs": 2,
+    "args": [
+      "mesh_type=\"reflecting\"",
+      "hull_tracer_search=\"source_directions\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_reflecting_np2_source_directions",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0120876727,
+        "abs_tol": 0.004
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.589971523733287,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Paths                    =",
+        "goldvalue": 2095776.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Segments                 =",
+        "goldvalue": 3975840.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Crossings                =",
+        "goldvalue": 51827.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Candidate sets           =",
+        "goldvalue": 2.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Cells with paths         =",
+        "goldvalue": 1728.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Paths of the cells       =",
+        "goldvalue": 2095776.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Most crossings in a cell =",
+        "goldvalue": 227.0,
+        "abs_tol": 0.0
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 2 ranks, hexahedra, solved with the default search of the hull, which bins the triangles by direction from the source, and again with a search for every path (hull_tracer_search=\"segment\"): every value of the flux of every rank is the same, bit for bit",
+    "num_procs": 2,
+    "args": [
+      "mesh_type=\"hexahedra\"",
+      "compare_search=\"segment\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_hexahedra_np2_compare_segment",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.011072804,
+        "abs_tol": 0.004
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.475209130094247,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelComparedValues=",
+        "goldvalue": 32768.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelDifferentValues=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "StrCompare",
+        "key": "Material hull: search \"source_directions\" with 128 bins"
+      },
+      {
+        "type": "StrCompare",
+        "key": "Material hull: search \"segment\""
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 4 ranks, tetrahedra, solved with the default search of the hull, which bins the triangles by direction from the source, and again with a search for every path (hull_tracer_search=\"segment\"): every value of the flux of every rank is the same, bit for bit",
+    "num_procs": 4,
+    "args": [
+      "mesh_type=\"tetrahedra\"",
+      "compare_search=\"segment\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_tetrahedra_np4_compare_segment",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0494604883,
+        "abs_tol": 0.015
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 740.928475789106,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelComparedValues=",
+        "goldvalue": 2940.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelDifferentValues=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "StrCompare",
+        "key": "Material hull: search \"source_directions\" with 128 bins"
+      },
+      {
+        "type": "StrCompare",
+        "key": "Material hull: search \"segment\""
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull on 2 ranks, reflecting, solved with the default search of the hull, which bins the triangles by direction from the source, and again with a search for every path (hull_tracer_search=\"segment\"): every value of the flux of every rank is the same, bit for bit",
+    "num_procs": 2,
+    "args": [
+      "mesh_type=\"reflecting\"",
+      "compare_search=\"segment\""
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_reflecting_np2_compare_segment",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0120876727,
+        "abs_tol": 0.004
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.589971523733287,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelComparedValues=",
+        "goldvalue": 13824.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelDifferentValues=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "StrCompare",
+        "key": "Material hull: search \"source_directions\" with 128 bins"
+      },
+      {
+        "type": "StrCompare",
+        "key": "Material hull: search \"segment\""
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
     "comment": "Every cell ray traced against the material hull on 1 rank, hexahedra, without the conservation correction (conservation_correction=False): analytic reference, with the tolerance of the corrected variants, since the error at the sample points is that of the projection and the correction changes the flux by less than 0.1% here; partition-independent flux; a reported balance that is the one of the uncorrected flux and does not close",
     "num_procs": 1,
     "args": [

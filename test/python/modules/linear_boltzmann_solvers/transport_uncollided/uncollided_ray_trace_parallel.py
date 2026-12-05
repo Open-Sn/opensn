@@ -26,6 +26,22 @@ sum has the same reference value on 1, 2 and 4 ranks, to round-off. tests.json a
 the balance the solver reports, production = removal + outflow, closes to round-off in the
 problems without reflecting planes, whose image sources are not corrected for conservation.
 
+The optional arguments hull_tracer_search ("segment", "cell_shaft" or "source_directions"),
+hull_tracer_backend and hull_tracer_direction_bins select how the tracer searches the hull, and
+turn on the statistics of the tracer. The search does not change which triangles a path crosses,
+so the flux sum and the number of crossings that the solver reports do not depend on it.
+tests.json takes the number of crossings from a run with hull_tracer_backend="brute_force",
+which tests every triangle against every path. These runs also write a diagnostics file, for
+which the solver gathers the statistics of each cell: the number of cells with paths, the sum
+of their paths and the largest number of crossings in a cell must not depend on the search, on
+the number of ranks or on the number of threads either.
+
+The optional argument compare_search names a search of the hull. The problem is then solved a
+second time with it, and the script prints how many values of the scalar flux, over all ranks,
+were compared and how many differ by at least one bit from those of the first solve, which
+uses the default search unless hull_tracer_search is given. tests.json requires none to differ
+and checks, in the log of the solver, that the two solves used different searches.
+
 With the optional argument conservation_correction=False, the cells keep the flux projected
 from their ray-traced values, without the conservation correction. The analytic reference and
 the flux sum are checked as before; the balance the solver reports is that of the uncorrected
@@ -219,8 +235,21 @@ if __name__ == "__main__":
         raise ValueError(f"Unknown mesh_type {mesh_type}")
 
     file_name = f"uncollided_ray_trace_parallel_{mesh_type}.h5"
-    if rank == 0 and os.path.exists(file_name):
-        os.remove(file_name)
+    # Options of the material-hull ray tracer given as arguments; any of them turns on the
+    # statistics of the tracer.
+    tracer_options = {
+        name: globals()[name]
+        for name in ("hull_tracer_search", "hull_tracer_backend", "hull_tracer_direction_bins")
+        if name in globals()
+    }
+    solver_options = {}
+    if tracer_options:
+        tracer_options["hull_tracer_statistics"] = True
+        solver_options["diagnostics_file"] = file_name.replace(".h5", "_diagnostics.h5")
+    if rank == 0:
+        for name in (file_name, *solver_options.values()):
+            if os.path.exists(name):
+                os.remove(name)
     problem_options = dict(
         mesh=grid,
         num_groups=1,
@@ -235,10 +264,30 @@ if __name__ == "__main__":
     )
     if "conservation_correction" in globals():
         problem_options["conservation_correction"] = conservation_correction
-    problem = UncollidedProblem(**problem_options)
-    solver = UncollidedSolver(problem=problem, file_name=file_name)
+    problem = UncollidedProblem(**problem_options, **tracer_options)
+    solver = UncollidedSolver(problem=problem, file_name=file_name, **solver_options)
     solver.Initialize()
     solver.Execute()
+
+    num_compared_values = 0
+    num_different_values = 0
+    if "compare_search" in globals():
+        other_file_name = file_name.replace(".h5", "_compare.h5")
+        other_problem = UncollidedProblem(**problem_options, hull_tracer_search=compare_search)
+        other_solver = UncollidedSolver(problem=other_problem, file_name=other_file_name)
+        other_solver.Initialize()
+        other_solver.Execute()
+        if rank == 0 and os.path.exists(other_file_name):
+            os.remove(other_file_name)
+        # The local flux vectors as bytes, eight for each value.
+        flux = bytes(problem.GetPhiNewLocal())
+        other_flux = bytes(other_problem.GetPhiNewLocal())
+        if len(flux) != len(other_flux):
+            raise RuntimeError("The two solves have flux vectors of different sizes.")
+        num_compared_values = MPI.COMM_WORLD.allreduce(len(flux) // 8)
+        num_different_values = MPI.COMM_WORLD.allreduce(
+            sum(flux[i:i + 8] != other_flux[i:i + 8] for i in range(0, len(flux), 8))
+        )
 
     smallest_ratio = math.inf
     largest_ratio = 0.0
@@ -248,7 +297,7 @@ if __name__ == "__main__":
         corrected_first = problem_options.get("conservation_correction", True)
         other_file_name = file_name.replace(".h5", "_compare.h5")
         other_options = dict(problem_options, conservation_correction=not corrected_first)
-        other_problem = UncollidedProblem(**other_options)
+        other_problem = UncollidedProblem(**other_options, **tracer_options)
         other_solver = UncollidedSolver(problem=other_problem, file_name=other_file_name)
         other_solver.Initialize()
         other_solver.Execute()
@@ -308,6 +357,9 @@ if __name__ == "__main__":
     if rank == 0:
         print(f"RayTraceParallelMaxRelativeError={max_error:.8e}")
         print(f"RayTraceParallelFluxSum={flux_sum:.14e}")
+        if "compare_search" in globals():
+            print(f"RayTraceParallelComparedValues={num_compared_values}")
+            print(f"RayTraceParallelDifferentValues={num_different_values}")
         if "compare_correction" in globals() and compare_correction:
             print(f"RayTraceParallelSmallestCorrectionRatio={smallest_ratio:.8e}")
             print(f"RayTraceParallelLargestCorrectionRatio={largest_ratio:.8e}")
@@ -315,8 +367,9 @@ if __name__ == "__main__":
         if scattering_order > 0:
             print(f"RayTraceParallelMaxP1ScaledError={max_p1_error:.8e}")
         sys.stdout.flush()
-        if os.path.exists(file_name):
-            os.remove(file_name)
+        for name in (file_name, *solver_options.values()):
+            if os.path.exists(name):
+                os.remove(name)
 
     if max_error > 0.1:
         raise RuntimeError(f"Scalar-flux error is too large: {max_error}")

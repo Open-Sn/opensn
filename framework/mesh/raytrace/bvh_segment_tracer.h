@@ -16,15 +16,35 @@ namespace opensn
  * logarithm of the number of triangles plus the number of triangles it crosses. The boxes are
  * padded so that a triangle the segment-triangle test would report is never skipped: the
  * crossings are identical to those of BruteForceSegmentTracer.
+ *
+ * CollectCandidates searches the hierarchy for a group of segments at once; see HullSegmentTracer.
  */
 class BVHSegmentTracer : public HullSegmentTracer
 {
 public:
-  explicit BVHSegmentTracer(std::shared_ptr<const MaterialHull> hull);
+  /// Largest number of triangles in a leaf of the hierarchy, by default.
+  static constexpr unsigned int default_max_leaf_size = 4;
+
+  /// Builds the hierarchy of the hull, with at most max_leaf_size triangles in a leaf.
+  explicit BVHSegmentTracer(std::shared_ptr<const MaterialHull> hull,
+                            unsigned int max_leaf_size = default_max_leaf_size);
 
   void Trace(const std::vector<HullSegment>& segments,
              const std::vector<std::uint32_t>& excluded_triangles,
-             HullCrossings& crossings) const override;
+             HullCrossings& crossings,
+             HullTraceCounters& counters) const override;
+  using HullSegmentTracer::Trace;
+
+  /**
+   * Searches the hierarchy once with the shaft of the box and the apex, the convex hull of the
+   * two: a box of the hierarchy that the shaft misses holds no candidate.
+   */
+  void CollectCandidates(const Vector3& lower,
+                         const Vector3& upper,
+                         const Vector3& apex,
+                         const std::vector<std::uint32_t>& excluded_triangles,
+                         std::vector<std::uint32_t>& candidates,
+                         HullTraceCounters& counters) const override;
 
   /// Number of boxes in the hierarchy.
   std::size_t GetNumNodes() const { return nodes_.size(); }
@@ -42,6 +62,9 @@ private:
 
   void Build();
 
+  const std::uint32_t max_leaf_size_;
+  /// Padding of the boxes of the hierarchy.
+  double margin_ = 0.0;
   std::vector<Node> nodes_;
   /// Triangle indices, ordered so that each leaf holds a contiguous range.
   std::vector<std::uint32_t> triangle_ids_;
