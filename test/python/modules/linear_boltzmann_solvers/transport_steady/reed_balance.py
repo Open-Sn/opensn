@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 # Standard Reed 1D 1-group problem
+# The option sweep_type selects "AAH" (default) or "CBC".
 
 import os
 import sys
@@ -83,6 +84,7 @@ if __name__ == "__main__":
             {"name": "zmin", "type": "vacuum"},
             {"name": "zmax", "type": "vacuum"}
         ],
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     # Initialize and execute solver

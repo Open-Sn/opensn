@@ -17,6 +17,7 @@ close to linearly with eff_dt=theta*dt). For this test's parameters
 (lambda=0.08, beta=0.0065, dt=1e-2), contribution (a) is roughly three orders
 of magnitude larger than (b), so the theta-dependence of the newly-born term
 is swamped and the ratio of deltas is expected to be very close to 1.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -70,6 +71,7 @@ def run_case(theta, use_precursors, xs):
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     keigen = PowerIterationKEigenSolver(problem=phys)

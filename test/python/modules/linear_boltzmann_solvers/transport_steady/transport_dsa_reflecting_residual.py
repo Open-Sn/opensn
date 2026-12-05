@@ -24,6 +24,9 @@ The option case_set selects the domains.
     1 cm square of non-convex quadrilaterals (shestakov_quad_a0.05_n8.vtu) has
     cycles between the cells of one partition.
 
+The option sweep_type selects "AAH" (default) or "CBC". The curvilinear sphere
+problem accepts only "AAH", so case_set="1d2d" requires the default.
+
 The sweep lags an incoming angular flux by one sweep in two places: on one
 boundary of each pair of opposing reflecting boundaries (and on the reflecting
 surface of the sphere), and on the faces where it breaks a cyclic dependency,
@@ -190,6 +193,7 @@ if __name__ == "__main__":
         for method in ("classic_richardson", "petsc_richardson", "petsc_gmres"):
             problem = problem_type(
                 mesh=grid,
+                sweep_type=get_option("sweep_type", "AAH"),
                 num_groups=1,
                 groupsets=[
                     {

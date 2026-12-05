@@ -7,6 +7,7 @@ Leakage sanity: 1D vacuum boundaries with source removal.
 Initialize from a steady-state source solve, then remove the source and
 advance one transient step. The scalar flux should decrease with leakage.
 LEAKAGE_DECAY_PASS is 1 if phi decreases and remains non-negative.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -79,6 +80,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     steady = SteadyStateSourceSolver(problem=phys)

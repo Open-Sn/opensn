@@ -1242,7 +1242,10 @@ WrapLBS(py::module& slv)
           - gmres_restart_interval: int, default=30
               GMRES restart interval, if GMRES is used.
           - allow_cycles: bool, default=True
-              Whether cyclic dependencies are allowed in sweeps.
+              Enable cycle breaking in host AAH and CBC sweeps. Host CBC lags selected faces in
+              cell cycles. An acyclic cell graph needs no cuts if the rank graph has cycles.
+              With False, CBC rejects a cell cycle on every rank during setup.
+              GPU CBC cannot break cycles.
           - apply_wgdsa: bool, default=False
               Enable within-group DSA for this groupset. After each groupset iteration, one
               diffusion solve corrects the scalar flux of every group of the groupset. The
@@ -1375,8 +1378,10 @@ WrapLBS(py::module& slv)
     options : Dict, default={}
         A block of optional configuration parameters, including:
           - max_mpi_message_size: int, default=4194304
-              Maximum size in bytes of one sweep MPI message. Larger angular-flux transfers
-              are split into messages of at most this size.
+              Maximum size in bytes of one sweep MPI message. The sweep splits larger angular
+              flux transfers into messages that meet the limit.
+              Ordinary host CBC messages use the limit of the sending rank.
+              Delayed host CBC chunks use the minimum limit across all ranks.
           - max_mpi_outstanding_sends: int, default=0
               Maximum number of sweep MPI sends that each rank may have posted and not yet
               completed. Further messages wait until earlier ones complete, and an angle set
@@ -1386,8 +1391,8 @@ WrapLBS(py::module& slv)
               transmit queue size when MPI runs out of transmit resources, for example below
               ``FI_CXI_DEFAULT_TX_SIZE`` on Slingshot when MPICH warns about rendezvous message
               resource exhaustion. The solution does not depend on it. 0 means no limit. Must
-              be at least 0. Requires ``sweep_type="AAH"`` and ``use_gpus=False`` when
-              positive.
+              be at least 0. This option applies to CPU AAH and CBC sweeps. A positive value
+              requires ``use_gpus=False``.
           - restart_writes_enabled: bool, default=False
               Enable restart dump writes for solvers that support restart output.
           - write_delayed_psi_to_restart: bool, default=True
@@ -1927,7 +1932,7 @@ WrapLBS(py::module& slv)
           - gmres_restart_interval: int, default=30
               GMRES restart interval, if GMRES is used.
           - allow_cycles: bool, default=True
-              Whether cyclic dependencies are allowed in sweeps.
+              Enable cycle breaking when the selected sweep type permits it.
           - apply_wgdsa: bool, default=False
               Enable within-group DSA for this groupset. After each groupset iteration, one
               diffusion solve corrects the scalar flux of every group of the groupset. The
@@ -2066,8 +2071,8 @@ WrapLBS(py::module& slv)
               transmit queue size when MPI runs out of transmit resources, for example below
               ``FI_CXI_DEFAULT_TX_SIZE`` on Slingshot when MPICH warns about rendezvous message
               resource exhaustion. The solution does not depend on it. 0 means no limit. Must
-              be at least 0. Requires ``sweep_type="AAH"`` and ``use_gpus=False`` when
-              positive.
+              be at least 0. This option applies to CPU AAH and CBC sweeps. A positive value
+              requires ``use_gpus=False``.
           - restart_writes_enabled: bool, default=False
               Enable restart dump writes for solvers that support restart output.
           - write_delayed_psi_to_restart: bool, default=True
@@ -2923,11 +2928,13 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
 
     Wrapper of :cpp:class:`opensn::SCDSAAcceleration`.
 
-    Requires a single groupset and, with the AAH sweep, ``l_max_its`` greater than one.
-    ``sdm='pwlc'`` is not supported in 1D spherical geometry. The owning solver checks these
-    requirements in ``Initialize()``. With ``l_max_its`` greater than one, each power iteration
-    performs one sweep after the groupset solve to form the scalar-flux change, i.e. one sweep more
-    than ``l_max_its``.
+    This method requires one groupset. AAH requires ``l_max_its`` greater than one.
+    CBC has the same requirement if any rank has delayed angular DOFs. Otherwise, CBC permits ``l_max_its=1``.
+    This method does not support ``sdm='pwlc'`` in 1D spherical geometry.
+    The owning solver checks these requirements collectively in ``Initialize()``.
+    The solver raises a ``ValueError`` on every rank if the configuration is invalid.
+    With ``l_max_its`` greater than one, each power iteration sweeps once after the groupset solve to compute
+    the scalar-flux change. The iteration uses one more sweep than ``l_max_its``.
     )"
   );
   scdsa_acceleration.def(
@@ -2976,8 +2983,10 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
 
     Requires a single groupset, isotropic (P0) scattering, ``options.save_angular_flux=True``,
     only vacuum and reflecting boundaries (an isotropic boundary is rejected even with zero
-    strength), and, with the AAH sweep, ``l_max_its`` greater than one. The owning solver checks
-    these requirements in ``Initialize()``.
+    strength). AAH requires ``l_max_its`` greater than one.
+    CBC has the same requirement if any rank has delayed angular DOFs. Otherwise, CBC permits ``l_max_its=1``.
+    The owning solver checks these requirements collectively in ``Initialize()``.
+    The solver raises a ``ValueError`` on every rank if the configuration is invalid.
     )"
   );
   smm_acceleration.def(

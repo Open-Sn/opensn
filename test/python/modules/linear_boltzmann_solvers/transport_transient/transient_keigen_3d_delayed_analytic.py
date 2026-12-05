@@ -18,6 +18,7 @@ t=0.2. Parameters: beta=0.0065, lambda=0.08, k=1.2 => rho=(k-1)/k=0.166666...,
 nu_total=2.0, sigma_f=0.18, Lambda = 1/(v*nu*sigma_f) = 1/0.36 ≈ 2.7778. These
 are the inputs to delayed_phi_ratio. ANALYTIC_PASS validates delayed source and
 precursor updates against the semi-analytic solution.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import math
@@ -107,6 +108,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     keigen = PowerIterationKEigenSolver(problem=phys, max_iters=200, k_tol=1.0e-10)
