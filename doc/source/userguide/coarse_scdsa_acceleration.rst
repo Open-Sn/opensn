@@ -166,9 +166,9 @@ scattering source of that sweep is known. The total number of sweeps per update 
 ``sweeps_per_update`` in both cases. The default is one. More sweeps per update make each
 correction more effective, but they do not reduce the total number of sweeps by themselves, and
 with or without Anderson mixing one sweep per update usually takes the fewest. Some problems
-converge in fewer sweeps with more per update. More sweeps per update also mean fewer coarse
-solves, which can matter where the coarse solve is costly. The total number of sweeps, not the
-number of updates, is the measure of cost to compare.
+converge in fewer sweeps with more per update. More sweeps per update also mean fewer
+corrections, which can matter where a correction costs a sizable fraction of a sweep. The total
+number of sweeps, not the number of updates, is the measure of cost to compare.
 
 Anderson Mixing
 ===============
