@@ -3496,25 +3496,27 @@ UncollidedProblem::WriteFluxMoments(hid_t file)
 {
   CALI_CXX_MARK_SCOPE("WriteFluxMoments");
 
-  // One dataset at a time, so that rank 0 holds one gathered moment at a time.
-  const auto scalar_flux = GatherOnRoot(phi_new_local_);
-  RunOnRoot(
-    [this, file, &scalar_flux]()
-    {
-      OpenSnLogicalErrorIf(not H5WriteDataset1D<double>(file, "0,0", scalar_flux),
-                           GetName() + ": failed to write uncollided scalar flux.");
-    });
-  for (size_t i = 0; i < moment_names_.size(); ++i)
+  // On one rank the local vectors are written as they are, without a copy. On several ranks,
+  // rank 0 gathers one dataset at a time and releases it before gathering the next.
+  const auto write = [file](const std::string& name,
+                            const std::vector<double>& local_values,
+                            const std::string& message)
   {
-    const auto moment = GatherOnRoot(accumulated_moments_[i]);
+    if (opensn::mpi_comm.size() == 1)
+    {
+      OpenSnLogicalErrorIf(not H5WriteDataset1D<double>(file, name, local_values), message);
+      return;
+    }
+    const auto gathered = GatherOnRoot(local_values);
     RunOnRoot(
-      [this, file, i, &moment]()
-      {
-        OpenSnLogicalErrorIf(not H5WriteDataset1D<double>(file, moment_names_[i], moment),
-                             GetName() + ": failed to write uncollided moment \"" +
-                               moment_names_[i] + "\".");
-      });
-  }
+      [file, &name, &gathered, &message]()
+      { OpenSnLogicalErrorIf(not H5WriteDataset1D<double>(file, name, gathered), message); });
+  };
+  write("0,0", phi_new_local_, GetName() + ": failed to write uncollided scalar flux.");
+  for (size_t i = 0; i < moment_names_.size(); ++i)
+    write(moment_names_[i],
+          accumulated_moments_[i],
+          GetName() + ": failed to write uncollided moment \"" + moment_names_[i] + "\".");
 }
 
 void
