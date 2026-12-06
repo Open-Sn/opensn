@@ -247,6 +247,32 @@ TEST(HullSegmentTracerTest, SegmentInThePlaneOfATriangleDoesNotCrossIt)
   EXPECT_FALSE(IntersectSegmentTriangle(frame, triangle, fraction, forward));
 }
 
+TEST(HullSegmentTracerTest, DistantStartPointKeepsTheCrossing)
+{
+  // A segment from far away that crosses a triangle within round-off of its end point. Relative
+  // to the start point, the box test of the hierarchy and the triangle test both work at a
+  // round-off far above the padding of the boxes, which must not reject what the triangle test
+  // accepts.
+  HullTriangle triangle;
+  triangle.vertices = {Vector3(0.5111034592017734, 0.4114364045561718, 0.4916506512456006),
+                       Vector3(0.1279009069917657, 0.7945969138402078, 0.5309811532182183),
+                       Vector3(0.3686242214017931, 0.5068352470307780, 0.3317904536539148)};
+  triangle.back_material = 0;
+  triangle.front_material = 1;
+  const auto hull = std::make_shared<const MaterialHull>(std::vector<HullTriangle>{triangle},
+                                                         std::vector<unsigned int>{0});
+  const HullSegment segment = {
+    Vector3(-904480244.0616072, -221725696.22271416, -364353128.53263843),
+    Vector3(0.5111034590410644, 0.4114364048242622, 0.49165065128111846)};
+
+  HullCrossings brute_force;
+  HullSegmentTracer::Create("brute_force", hull)->Trace({segment}, {}, brute_force);
+  HullCrossings bvh;
+  HullSegmentTracer::Create("bvh", hull)->Trace({segment}, {}, bvh);
+  EXPECT_EQ(brute_force.crossings.size(), 1U);
+  ExpectSameCrossings(brute_force.crossings, bvh.crossings);
+}
+
 TEST(HullSegmentTracerTest, SlabsMatchAnalyticLengths)
 {
   // Three slabs of thickness 1, 1 and 1 along z, in a 1 x 1 x 3 box.

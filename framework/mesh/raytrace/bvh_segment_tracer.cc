@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/mesh/raytrace/bvh_segment_tracer.h"
+#include "framework/utils/error.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -73,6 +74,9 @@ void
 BVHSegmentTracer::Build()
 {
   const auto& triangles = hull_->GetTriangles();
+  // A tree over N triangles has at most 2 N - 1 nodes, whose indices must fit in 32 bits.
+  OpenSnInvalidArgumentIf(triangles.size() > (std::size_t{1} << 31),
+                          "A bounding volume hierarchy supports at most 2^31 hull triangles.");
   const auto num_triangles = static_cast<std::uint32_t>(triangles.size());
   nodes_.clear();
   triangle_ids_.resize(num_triangles);
@@ -240,6 +244,18 @@ BVHSegmentTracer::Trace(const std::vector<HullSegment>& segments,
       for (int d = 0; d < 3; ++d)
         inverse[d] = frame.direction[d] != 0.0 ? 1.0 / frame.direction[d] : 0.0;
 
+      // The triangle test works with the vertices relative to the start point, so its round-off
+      // grows with the distance of the start point from the origin, which the margin of the
+      // boxes does not cover. The boxes are enlarged by this round-off too, and the part of the
+      // segment in a box is computed with a tolerance for the rounding of the fractions. A box
+      // is then rejected only when the triangle test cannot accept any of its triangles; the
+      // extra boxes only add triangles to test, so the crossings do not change.
+      constexpr double epsilon = std::numeric_limits<double>::epsilon();
+      const double origin_scale =
+        std::max({std::abs(frame.origin[0]), std::abs(frame.origin[1]), std::abs(frame.origin[2])});
+      const double segment_margin = 16.0 * epsilon * origin_scale;
+      constexpr double fraction_tolerance = 16.0 * epsilon;
+
       stack.assign(1, 0);
       while (not stack.empty())
       {
@@ -252,18 +268,20 @@ BVHSegmentTracer::Trace(const std::vector<HullSegment>& segments,
         bool hit = true;
         for (int d = 0; d < 3 and hit; ++d)
         {
+          const double lower = node.lower[d] - segment_margin;
+          const double upper = node.upper[d] + segment_margin;
           if (frame.direction[d] == 0.0)
           {
-            hit = frame.origin[d] >= node.lower[d] and frame.origin[d] <= node.upper[d];
+            hit = frame.origin[d] >= lower and frame.origin[d] <= upper;
             continue;
           }
-          double t0 = (node.lower[d] - frame.origin[d]) * inverse[d];
-          double t1 = (node.upper[d] - frame.origin[d]) * inverse[d];
+          double t0 = (lower - frame.origin[d]) * inverse[d];
+          double t1 = (upper - frame.origin[d]) * inverse[d];
           if (t0 > t1)
             std::swap(t0, t1);
           enter = std::max(enter, t0);
           leave = std::min(leave, t1);
-          hit = enter <= leave;
+          hit = enter <= leave + fraction_tolerance;
         }
         if (not hit)
           continue;
