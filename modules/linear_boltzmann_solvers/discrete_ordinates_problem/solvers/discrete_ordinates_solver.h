@@ -60,6 +60,20 @@ protected:
    */
   bool CheckTransportSolveConverged(const std::string& what) const;
 
+  /**
+   * Returns whether `phi` can be the fundamental k-eigenvalue mode: the fraction of the cell
+   * fission productions with the less common sign is at most kFundamentalModeTolerance. Otherwise
+   * warns on rank 0 that the solution is a higher mode. Collective.
+   */
+  bool CheckFundamentalMode(const std::vector<double>& phi) const;
+
+  /**
+   * Largest fraction of the cell fission production that may have the less common sign in a
+   * fundamental mode. The spatial discretization can leave small negative cell fluxes in optically
+   * thick cells; a higher mode puts a sizable fraction of the production on each side.
+   */
+  static constexpr double kFundamentalModeTolerance = 1.0e-3;
+
   std::shared_ptr<DiscreteOrdinatesProblem> do_problem_;
 
 public:

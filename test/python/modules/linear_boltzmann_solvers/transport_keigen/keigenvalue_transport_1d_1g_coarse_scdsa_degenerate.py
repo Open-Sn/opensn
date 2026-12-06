@@ -15,6 +15,9 @@ The reference is the largest eigenvalue of the same discretization solved withou
 discontinuous cells with the exact mass matrix, upwind traces, Gauss-Legendre directions, and
 isotropic scattering. Coarse SCDSA changes only the iterative path, so its eigenvalue must agree
 with the reference to within the solve tolerance.
+
+With plain=True, the power iteration runs without acceleration and with converged inner solves,
+and its convergence-rate estimate must approach the reference dominance ratio.
 """
 
 import os
@@ -63,6 +66,7 @@ def reference_spectrum(sigma_t, sigma_s, nu_sigma_f, width, n_angles):
 
 
 if __name__ == "__main__":
+    plain = bool(globals().get("plain", False))
     dx = 0.5
     n_angles = 16
     widths = [float(globals().get(name, default))
@@ -101,9 +105,12 @@ if __name__ == "__main__":
                 "angular_quadrature": GLProductQuadrature1DSlab(
                     n_polar=n_angles, scattering_order=0
                 ),
-                "inner_linear_method": "classic_richardson",
-                "l_max_its": 1,
-                "l_abs_tol": 1.0e-11,
+                # Coarse SCDSA needs one Richardson sweep per update. Without acceleration the
+                # inner solves converge, so that the power iteration converges at the dominance
+                # ratio.
+                "inner_linear_method": "petsc_gmres" if plain else "classic_richardson",
+                "l_max_its": 500 if plain else 1,
+                "l_abs_tol": 1.0e-12 if plain else 1.0e-11,
             }
         ],
         xs_map=[{"block_ids": [0], "xs": xs_fuel}, {"block_ids": [1], "xs": xs_scatterer}],
@@ -114,27 +121,38 @@ if __name__ == "__main__":
         },
     )
     dominance_ratio = abs(spectrum[1]) / abs(spectrum[0])
-    total = sum(widths)
-    edges = [min(2.0 * i, total) for i in range(int(np.ceil(total / 2.0)) + 1)]
-    acceleration = CoarseSCDSAAcceleration(
-        problem=problem, coarse_mesh={"type": "cartesian", "z_edges": edges}
-    )
-    solver = PowerIterationKEigenSolver(
-        problem=problem,
-        acceleration=acceleration,
-        anderson_depth=5,
-        max_iters=1000,
-        k_tol=1.0e-10,
-    )
-    solver.Initialize()
-    solver.Execute()
-    k = solver.GetEigenvalue()
+    if plain:
+        solver = PowerIterationKEigenSolver(problem=problem, max_iters=100000, k_tol=1.0e-10)
+        solver.Initialize()
+        solver.Execute()
+        k = solver.GetEigenvalue()
+        if rank == 0:
+            print(f"Python reference dominance ratio: {dominance_ratio:.6f}")
+            print(f"Python PI dominance ratio estimate: {solver.GetConvergenceRate():.6f}")
+            print(f"Python PI-reference k-difference: {abs(k - k_reference):.3e}")
+            print(f"Python PI converged: {int(solver.IsConverged())}")
+    else:
+        total = sum(widths)
+        edges = [min(2.0 * i, total) for i in range(int(np.ceil(total / 2.0)) + 1)]
+        acceleration = CoarseSCDSAAcceleration(
+            problem=problem, coarse_mesh={"type": "cartesian", "z_edges": edges}
+        )
+        solver = PowerIterationKEigenSolver(
+            problem=problem,
+            acceleration=acceleration,
+            anderson_depth=5,
+            max_iters=1000,
+            k_tol=1.0e-10,
+        )
+        solver.Initialize()
+        solver.Execute()
+        k = solver.GetEigenvalue()
 
-    if rank == 0:
-        print(f"Python reference dominance ratio: {dominance_ratio:.6f}")
-        print(f"Python coarse SCDSA k-eigenvalue: {k:.10f}")
-        print(f"Python coarse SCDSA-reference k-difference: {abs(k - k_reference):.3e}")
-        print(f"Python coarse SCDSA converged: {int(solver.IsConverged())}")
-        print(f"Python coarse SCDSA sweeps: {solver.GetNumSweeps()}")
-        # The unaccelerated power iteration needs tens of thousands of sweeps.
-        print(f"Python coarse SCDSA accelerates: {int(solver.GetNumSweeps() < 500)}")
+        if rank == 0:
+            print(f"Python reference dominance ratio: {dominance_ratio:.6f}")
+            print(f"Python coarse SCDSA k-eigenvalue: {k:.10f}")
+            print(f"Python coarse SCDSA-reference k-difference: {abs(k - k_reference):.3e}")
+            print(f"Python coarse SCDSA converged: {int(solver.IsConverged())}")
+            print(f"Python coarse SCDSA sweeps: {solver.GetNumSweeps()}")
+            # The unaccelerated power iteration needs tens of thousands of sweeps.
+            print(f"Python coarse SCDSA accelerates: {int(solver.GetNumSweeps() < 500)}")

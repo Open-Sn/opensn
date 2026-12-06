@@ -848,7 +848,8 @@ At a high level, the solver:
    fission source still changes, which the fission-source test detects. That
    test sees only the fission production of fissionable cells, so it does not
    detect a change of the flux in cells that do not fission
-6. in adjoint mode, reorients the solution: each direction's angular flux is
+6. checks a converged solution (see :ref:`keigen-solution-checks`)
+7. in adjoint mode, reorients the solution: each direction's angular flux is
    swapped with that of its opposite direction and each flux moment of degree
    :math:`\ell` is multiplied by :math:`(-1)^\ell` (see :doc:`../theory/adjoint`). This happens after the final restart dump, so
    restart data holds the unreoriented iterate.
@@ -898,6 +899,49 @@ function that call returns; it does not change the problem's flux or any other
 output. To normalize other quantities, obtain the factor from
 :py:meth:`pyopensn.solver.LBSProblem.ComputeFieldFunctionPowerScaleFactor` and
 multiply each output you want normalized by it.
+
+.. _keigen-solution-checks:
+
+Checks of a k-Eigenvalue Solution
+---------------------------------
+
+A solve that meets its convergence criteria is checked before it is reported as
+converged:
+
+* **Fundamental mode.** The fundamental mode is the only one whose fission
+  source has one sign everywhere. If more than 0.1% of the fission production
+  has the opposite sign of the rest, the solution is a higher mode. Power
+  iteration rarely converges to one, but an acceleration method or the
+  nonlinear solver can, because their coarse or Newton solves converge to an
+  eigenpair near their starting point. Both solvers make this check.
+* **Transport eigenpair.** When an accelerated power iteration meets its
+  criteria, one power iteration without acceleration must change ``k_eff`` and
+  the fission source by at most 100 times ``k_tol`` and ``fission_source_tol``.
+  The criteria of an accelerated iteration can pass before it reaches the
+  tolerances, for example when its ``k_eff`` comes from the acceleration and
+  stops changing first. After a larger change the iteration continues from the
+  updated iterate, with its tolerances divided by the ratio of the change to its
+  limit. If the next check has not halved that ratio, the accelerated iteration
+  converges to a state that is not a transport eigenpair, and it stops without
+  convergence. SMM does this: it returns the eigenvalue of its low-order
+  problem, which differs from the transport eigenvalue by the error of the
+  low-order discretization. Each check costs one transport pass. If it passes,
+  the accelerated solution is the result, unchanged.
+
+A failed check warns and leaves
+:py:meth:`pyopensn.solver.PowerIterationKEigenSolver.IsConverged` (or
+:py:meth:`pyopensn.solver.NonLinearKEigenSolver.IsConverged`) False.
+
+Power iteration also reports its estimated convergence rate :math:`\rho`, which
+:py:meth:`pyopensn.solver.PowerIterationKEigenSolver.GetConvergenceRate`
+returns, and the estimated errors of ``k_eff`` and of the fission source, the
+last changes divided by :math:`1-\rho`. Without acceleration, and with inner
+solves that converge in every power iteration, :math:`\rho` estimates the
+dominance ratio :math:`k_2/k_1`. With fewer inner iterations it also includes
+the convergence of the scattering source, and with acceleration it is the rate
+of the accelerated iteration. A dominance ratio close to one means a problem
+whose fission source converges slowly and whose second mode is close to the
+fundamental.
 
 Nonlinear k-Eigen Solver
 ========================
@@ -950,6 +994,10 @@ Example:
 
 As with power iteration, the flux scale is arbitrary; see
 :ref:`keigen-flux-normalization`.
+
+Newton's method converges to an eigenpair near its starting flux, which need
+not be the fundamental mode. A converged solve is checked for a higher mode as
+described in :ref:`keigen-solution-checks`.
 
 Groupsets and DSA
 -----------------

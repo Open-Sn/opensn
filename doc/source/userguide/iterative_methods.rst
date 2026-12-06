@@ -1056,6 +1056,8 @@ What it does:
   allows convergence, or until ``max_iters`` is reached. A change below
   :math:`100\epsilon`, about ``2.2e-14``, also passes its test, because
   round-off cannot resolve smaller changes
+- checks a converged solution for a higher mode and, with acceleration, with
+  one power iteration without acceleration (see :ref:`keigen-solution-checks`)
 
 ``k_tol`` is the tolerance on the estimated relative error of the eigenvalue.
 A power iteration converging at rate :math:`\rho` changes :math:`k` by only

@@ -6,6 +6,8 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/discrete_ordinates_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/compute/discrete_ordinates_compute.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h"
+#include <utility>
+#include <vector>
 
 namespace opensn
 {
@@ -32,6 +34,12 @@ public:
    * last power iteration. Zero when the fission-source test is disabled.
    */
   double GetFissionSourceChange() const { return fission_source_change_; }
+  /**
+   * Return the convergence rate estimated in the last power iteration of Execute(), from the change
+   * of the production-normalized flux. Without acceleration and with inner solves that converge in
+   * every power iteration, it estimates the dominance ratio.
+   */
+  double GetConvergenceRate() const { return convergence_rate_; }
   /**
    * Return sweeps_per_update when it is set, otherwise 4 with Anderson mixing and 1 without.
    * CMFD uses this value as the limit on the within-group iterations of each groupset in each AGS
@@ -86,6 +94,7 @@ protected:
   bool reset_phi0_;
   unsigned int num_power_iterations_ = 0;
   bool converged_ = false;
+  double convergence_rate_ = 0.0;
 
   std::vector<double>& q_moments_local_;
   std::vector<double>& phi_old_local_;
@@ -98,6 +107,23 @@ private:
   /// Refreshes the problem objects the solver uses and removes fission from the WGS operators
   /// until the returned guard is destroyed.
   [[nodiscard]] ScopedRestore PrepareProblem();
+
+  /**
+   * After an accelerated iteration meets the convergence criteria, applies one power iteration
+   * without acceleration, with the within-group settings `plain_wgs_settings` (maximum iterations
+   * and tolerance of each groupset). Returns the larger of its changes of k and of the fission
+   * source, each divided by kVerificationFactor times its tolerance, so that a value above one
+   * means the accelerated iterate is not yet a transport eigenpair to the tolerances. If the check
+   * passes, restores the accelerated iterate, its lagged and saved angular fluxes, and k, which
+   * are the result. Otherwise keeps the updated iterate, from which the iteration continues. The
+   * saved state takes the memory of the scalar flux and of the lagged and saved angular fluxes
+   * while the update runs. Collective.
+   */
+  double VerifyWithPlainPowerIteration(
+    const std::vector<std::pair<unsigned int, double>>& plain_wgs_settings);
+
+  /// Factor on the tolerances of the change of the verification update.
+  static constexpr double kVerificationFactor = 100.0;
 
   bool WriteRestartData();
 

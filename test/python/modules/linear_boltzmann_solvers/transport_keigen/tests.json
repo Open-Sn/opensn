@@ -1378,6 +1378,20 @@
   },
   {
     "file": "keigenvalue_transport_1d_1g_coarse_scdsa_degenerate.py",
+    "comment": "Unaccelerated power iteration with converged inner solves on two fuel slabs coupled through a scatterer: its convergence-rate estimate must match the dominance ratio k2/k1 = 0.984407 of an independent dense LD solve, and k the dense k1",
+    "outfileprefix": "keigenvalue_transport_1d_1g_pi_dominance_ratio",
+    "num_procs": 2,
+    "args": ["plain=True", "left=10", "gap=1", "right=11"],
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "Python reference dominance ratio:", "goldvalue": 0.984407, "abs_tol": 1e-06},
+      {"type": "KeyValuePair", "key": "Python PI dominance ratio estimate:", "goldvalue": 0.984407, "abs_tol": 1e-04},
+      {"type": "KeyValuePair", "key": "Python PI-reference k-difference:", "goldvalue": 0.0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "Python PI converged:", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "keigenvalue_transport_1d_1g_coarse_scdsa_degenerate.py",
     "comment": "The nearly degenerate coarse SCDSA slab pair on two ranks",
     "outfileprefix": "keigenvalue_transport_1d_1g_coarse_scdsa_degenerate_mpi2",
     "num_procs": 2,

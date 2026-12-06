@@ -2674,7 +2674,9 @@ WrapNLKEigen(py::module& slv)
     Return True if the nonlinear solve of the last :meth:`Execute` converged.
 
     Returns False if the nonlinear solver stopped on its iteration limit or another
-    divergence reason, and before the first :meth:`Execute`.
+    divergence reason, and before the first :meth:`Execute`. Also returns False, with a warning,
+    if more than 0.1% of the fission production has the opposite sign of the rest: Newton's
+    method can converge to a higher mode, and the fundamental mode has one sign everywhere.
     )"
   );
   non_linear_k_eigen_solver.def(
@@ -2861,9 +2863,31 @@ WrapPIteration(py::module& slv)
     Return True if the last :meth:`Execute` met the convergence criteria.
 
     Convergence requires the k-eigenvalue test on ``k_tol`` and, unless ``fission_source_tol``
-    is ``0``, the fission-source test on ``fission_source_tol`` to pass and, when an acceleration method is attached, its own
-    convergence check (CMFD requires that the last correction was not skipped) to pass. Returns
-    False if ``max_iters`` was reached first.
+    is ``0``, the fission-source test on ``fission_source_tol`` to pass and, when an acceleration
+    method is attached, its own convergence check (CMFD requires that the last correction was not
+    skipped) to pass. Returns False if ``max_iters`` was reached first.
+
+    With acceleration, one power iteration without acceleration must then change ``k_eff`` and
+    the fission source by at most 100 times ``k_tol`` and ``fission_source_tol``. Otherwise the
+    iteration continues with tighter tolerances, and it stops without convergence if the next
+    such check has not halved the excess, because the accelerated iteration then converges to a
+    state that is not a transport eigenpair. Finally, the fission production of every cell must
+    have one sign, apart from 0.1% of the total, otherwise the solution is a higher mode. A
+    failed check warns and returns False.
+    )"
+  );
+  pi_k_eigen_solver.def(
+    "GetConvergenceRate",
+    &PowerIterationKEigenSolver::GetConvergenceRate,
+    R"(
+    Return the convergence rate estimated in the last power iteration of :meth:`Execute`, from
+    the change of the production-normalized flux between iterations.
+
+    The errors of ``k_eff`` and of the fission source are about their last changes divided by
+    ``1 - rate``, which :meth:`Execute` reports. Without acceleration, and with inner solves that
+    converge in every power iteration, the rate estimates the dominance ratio ``k_2 / k_1``.
+    With fewer inner iterations it also includes the convergence of the scattering source, and
+    with acceleration it is the rate of the accelerated iteration.
     )"
   );
   pi_k_eigen_solver.def(
@@ -2951,6 +2975,11 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     only vacuum and reflecting boundaries (an isotropic boundary is rejected even with zero
     strength), and, with the AAH sweep, ``l_max_its`` greater than one. The owning solver checks
     these requirements in ``Initialize()``.
+
+    SMM returns the eigenvalue of its low-order problem, which differs from the transport
+    eigenvalue by the error of the low-order discretization. A power iteration with SMM therefore
+    fails the check without acceleration and reports
+    :py:meth:`PowerIterationKEigenSolver.IsConverged` False.
     )"
   );
   smm_acceleration.def(

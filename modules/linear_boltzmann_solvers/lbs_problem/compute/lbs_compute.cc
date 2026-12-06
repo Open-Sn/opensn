@@ -7,6 +7,7 @@
 #include "framework/math/spatial_weight_function.h"
 #include "framework/runtime.h"
 #include "framework/utils/error.h"
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <cstdint>
@@ -159,6 +160,22 @@ ComputeNormalizedCellFissionSources(const LBSProblem& lbs_problem, const std::ve
   for (auto& value : sources)
     value /= global_sum;
   return sources;
+}
+
+double
+ComputeMinoritySignFissionFraction(const LBSProblem& lbs_problem, const std::vector<double>& phi)
+{
+  OpenSnLogicalErrorIf(phi.size() != lbs_problem.GetPhiNewLocal().size(),
+                       "Fission-source flux vector size does not match the problem.");
+  std::vector<double> sources;
+  ComputeFissionProductionImpl(lbs_problem, phi, &sources);
+  double local_sums[2] = {0.0, 0.0};
+  for (const auto value : sources)
+    local_sums[value < 0.0 ? 1 : 0] += std::fabs(value);
+  double global_sums[2] = {0.0, 0.0};
+  mpi_comm.all_reduce(local_sums, 2, global_sums, mpi::op::sum<double>());
+  const double total = global_sums[0] + global_sums[1];
+  return total > 0.0 ? std::min(global_sums[0], global_sums[1]) / total : 0.0;
 }
 
 double

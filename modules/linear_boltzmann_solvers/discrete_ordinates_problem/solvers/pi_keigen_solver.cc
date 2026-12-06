@@ -22,7 +22,9 @@
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
+#include <limits>
 #include <memory>
+#include <sstream>
 
 namespace opensn
 {
@@ -224,6 +226,17 @@ PowerIterationKEigenSolver::ExecuteSolver()
     if (do_problem_->GetNumGroupsets() > 1)
       ags_solver->SetMaxIterations(do_problem_->GetOptions().max_ags_iterations.value_or(1));
   }
+  // The within-group settings of an unaccelerated power iteration, for the verification updates.
+  std::vector<std::pair<unsigned int, double>> plain_wgs_settings;
+  plain_wgs_settings.reserve(groupsets_.size());
+  for (const auto& groupset : groupsets_)
+    plain_wgs_settings.emplace_back(groupset.max_iterations, groupset.residual_tolerance);
+  unsigned int num_failed_verifications = 0;
+  double previous_verification_excess = std::numeric_limits<double>::infinity();
+  bool verification_stagnated = false;
+  // After a failed verification, the convergence tests use tolerances divided by this factor, so
+  // that the next verification follows further convergence of the accelerated iteration.
+  double tolerance_scale = 1.0;
 
   // A problem setter after Initialize() can change the flux or the fission operator. SetAdjoint
   // zeroes the flux, and SetXSMap changes the fission production of the same flux. The first
@@ -348,7 +361,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
                            phi_new_local_,
                            ComputeFissionProduction(*do_problem_, phi_new_local_)));
     const bool k_change_converged =
-      rate_estimator.Passes(k_eff_change, std::max(k_tolerance_, 1.0e-12));
+      rate_estimator.Passes(k_eff_change, std::max(k_tolerance_, 1.0e-12) / tolerance_scale);
     // The k-eigenvalue can settle before the flux shape: in a large, loosely coupled core a
     // shape error can leave k nearly unchanged. The fission-source test checks the shape directly.
     bool fission_source_converged = true;
@@ -359,7 +372,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
         ComputeFissionSourceRMSChange(fission_source_previous, fission_source);
       fission_source_previous = std::move(fission_source);
       fission_source_converged =
-        rate_estimator.Passes(fission_source_change_, fission_source_tolerance_);
+        rate_estimator.Passes(fission_source_change_, fission_source_tolerance_ / tolerance_scale);
     }
     converged = k_change_converged and previous_k_change_converged and fission_source_converged and
                 (not acceleration_ or acceleration_->AllowsPowerIterationConvergence());
@@ -396,6 +409,31 @@ PowerIterationKEigenSolver::ExecuteSolver()
         log.Log() << "Anderson mixing depth = " << anderson->LastDepth()
                   << ", residual = " << anderson->LastResidualNorm()
                   << ", gamma = " << anderson->LastGammaNorm();
+    }
+
+    // An accelerated iteration can meet the criteria at a state that is not a transport eigenpair
+    // to the tolerances: its k can come from the acceleration and stop changing first, or it can
+    // stop at a fixed point of the acceleration only. One power iteration without acceleration
+    // checks this. If it changes the iterate too much, the iteration continues from its result,
+    // with its convergence tolerances divided by the excess of the change over its limit. If the
+    // next check, after that further convergence, has not halved the excess, the accelerated
+    // iteration converges to a state that is not a transport eigenpair, and it stops.
+    double verification_excess = 0.0;
+    if (converged and acceleration_)
+      verification_excess = VerifyWithPlainPowerIteration(plain_wgs_settings);
+    if (verification_excess > 1.0)
+    {
+      converged = false;
+      previous_k_change_converged = false;
+      ++num_failed_verifications;
+      verification_stagnated = verification_excess > 0.5 * previous_verification_excess;
+      previous_verification_excess = verification_excess;
+      tolerance_scale *= verification_excess;
+      k_eff_prev = k_eff_;
+      if (test_fission_source)
+        fission_source_previous = ComputeNormalizedCellFissionSources(*do_problem_, phi_old_local_);
+      if (anderson)
+        anderson->Reset();
     }
 
     // Print iteration summary
@@ -440,14 +478,31 @@ PowerIterationKEigenSolver::ExecuteSolver()
     if (options.restart.writes_enabled and do_problem_->TriggerRestartDump())
       WriteRestartData();
 
-    if (converged)
+    if (converged or verification_stagnated)
       break;
   } // for k iterations
   CALI_CXX_MARK_LOOP_END(pi_iteration);
-  converged_ = converged;
+  convergence_rate_ = rate_estimator.GetRate();
 
   // Restore here so that a failure propagates; the guard only logs one during unwinding.
   transport_settings.Restore();
+
+  if (not converged and num_failed_verifications > 0)
+    log.Log0Warning() << GetName() << ": the accelerated iteration met the convergence criteria "
+                      << num_failed_verifications
+                      << " time(s), but one power iteration without acceleration changed k_eff or "
+                         "the fission source by more than "
+                      << kVerificationFactor << " times their tolerances each time"
+                      << (verification_stagnated ? ", without converging further" : "")
+                      << ". The solution is not a transport eigenpair to the tolerances.";
+  // A power iteration can converge to a higher mode, whose fission source changes sign.
+  IterationStatus final_status = IterationStatusFromSolve(converged, true);
+  if (converged and not CheckFundamentalMode(phi_new_local_))
+  {
+    converged = false;
+    final_status = IterationStatus::FAILED;
+  }
+  converged_ = converged;
 
   // If restarts are enabled, always write a restart dump upon convergence or
   // when we reach the iteration limit
@@ -465,12 +520,24 @@ PowerIterationKEigenSolver::ExecuteSolver()
   const auto total_num_sweeps = GetNumSweeps();
 
   log.Log() << no_wrap
-            << FormatKEigenFinalSummary("PI",
-                                        k_eff_,
-                                        k_eff_change,
-                                        total_num_sweeps,
-                                        "sweeps",
-                                        IterationStatusFromSolve(converged, true));
+            << FormatKEigenFinalSummary(
+                 "PI", k_eff_, k_eff_change, total_num_sweeps, "sweeps", final_status);
+  // The error of an iteration converging at rate rho is about its last change / (1 - rho). Without
+  // acceleration and with inner solves that converge in every power iteration, the rate is the
+  // dominance ratio.
+  {
+    std::ostringstream rate_info;
+    rate_info << "PI convergence rate = " << std::setprecision(6) << convergence_rate_;
+    if (convergence_rate_ < 1.0)
+    {
+      rate_info << std::scientific << std::setprecision(2)
+                << ", estimated k_eff error = " << k_eff_change / (1.0 - convergence_rate_);
+      if (test_fission_source)
+        rate_info << ", estimated fission source error = "
+                  << fission_source_change_ / (1.0 - convergence_rate_);
+    }
+    log.Log() << no_wrap << rate_info.str();
+  }
 
   if (options.use_precursors)
   {
@@ -485,6 +552,95 @@ PowerIterationKEigenSolver::ExecuteSolver()
   }
 
   log.Log() << "Finished solver execution " << GetName();
+}
+
+double
+PowerIterationKEigenSolver::VerifyWithPlainPowerIteration(
+  const std::vector<std::pair<unsigned int, double>>& plain_wgs_settings)
+{
+  // The update uses the within-group settings of an unaccelerated iteration, then the
+  // acceleration's are restored. The across-groupset settings are the same for both.
+  auto accelerated_settings = do_problem_->PreserveTransportSolveSettings();
+  for (std::size_t gsid = 0; gsid < plain_wgs_settings.size(); ++gsid)
+    do_problem_->SetWGSSolveSettings(
+      gsid, plain_wgs_settings[gsid].first, plain_wgs_settings[gsid].second);
+  auto ags_solver = do_problem_->GetAGSSolver();
+  OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
+
+  // The accelerated iterate is in phi_new. If the check passes it is the result, so the state that
+  // the update overwrites is saved: the scalar flux, the lagged angular fluxes, and the saved
+  // angular fluxes.
+  phi_old_local_ = phi_new_local_;
+  const auto accelerated_phi = phi_new_local_;
+  const auto accelerated_psi = do_problem_->GetPsiNewLocal();
+  std::vector<std::pair<std::vector<double>, std::vector<double>>> accelerated_delayed_psi;
+  accelerated_delayed_psi.reserve(groupsets_.size());
+  for (const auto& groupset : groupsets_)
+    if (groupset.angle_agg)
+      accelerated_delayed_psi.emplace_back(
+        groupset.angle_agg->GetOldDelayedAngularDOFsAsSTLVector(),
+        groupset.angle_agg->GetNewDelayedAngularDOFsAsSTLVector());
+    else
+      accelerated_delayed_psi.emplace_back();
+  const double production_old = ComputeFissionProduction(*do_problem_, phi_old_local_);
+  const bool test_fission_source = fission_source_tolerance_ > 0.0;
+  std::vector<double> fission_source_old;
+  if (test_fission_source)
+    fission_source_old = ComputeNormalizedCellFissionSources(*do_problem_, phi_old_local_);
+
+  SetLBSFissionSource(phi_old_local_, false);
+  do_problem_->ScaleQMoments(1.0 / k_eff_);
+  ags_solver->Solve();
+  accelerated_settings.Restore();
+
+  const double production_new = ComputeFissionProduction(*do_problem_, phi_new_local_);
+  const double k_new = k_eff_ * production_new / production_old;
+  OpenSnLogicalErrorIf(not(k_new > 0.0) or not std::isfinite(k_new),
+                       GetName() +
+                         ": invalid k_eff in the verification update: " + std::to_string(k_new));
+  const double k_change = std::fabs(k_new - k_eff_) / k_new;
+  double fission_source_change = 0.0;
+  if (test_fission_source)
+    fission_source_change = ComputeFissionSourceRMSChange(
+      fission_source_old, ComputeNormalizedCellFissionSources(*do_problem_, phi_new_local_));
+
+  const double roundoff = ConvergenceRateEstimator::kRoundoffRelativeChange;
+  const double k_limit = std::max(kVerificationFactor * std::max(k_tolerance_, 1.0e-12), roundoff);
+  double excess = k_change / k_limit;
+  if (test_fission_source)
+    excess = std::max(excess,
+                      fission_source_change /
+                        std::max(kVerificationFactor * fission_source_tolerance_, roundoff));
+  if (do_problem_->GetOptions().verbose_outer_iterations)
+    log.Log() << no_wrap
+              << "PI verification without acceleration, k_eff_change = " << std::scientific
+              << std::setprecision(5) << k_change
+              << ", fission_source_change = " << fission_source_change
+              << (excess <= 1.0 ? ", passed" : ", failed");
+
+  if (excess <= 1.0)
+  {
+    // The accelerated iterate is the result.
+    phi_old_local_ = accelerated_phi;
+    phi_new_local_ = accelerated_phi;
+    do_problem_->GetPsiNewLocal() = accelerated_psi;
+    for (std::size_t gsid = 0; gsid < groupsets_.size(); ++gsid)
+      if (groupsets_[gsid].angle_agg)
+      {
+        groupsets_[gsid].angle_agg->SetOldDelayedAngularDOFsFromSTLVector(
+          accelerated_delayed_psi[gsid].first);
+        groupsets_[gsid].angle_agg->SetNewDelayedAngularDOFsFromSTLVector(
+          accelerated_delayed_psi[gsid].second);
+      }
+  }
+  else
+  {
+    // The updated iterate is the next one of the power iteration.
+    phi_old_local_ = phi_new_local_;
+    k_eff_ = k_new;
+    F_prev_ = production_new;
+  }
+  return excess;
 }
 
 BalanceTable
