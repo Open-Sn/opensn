@@ -95,6 +95,8 @@ _add_cxx_cfg(Native "-mtune=native")
 _add_cxx_cfg(Native "-fno-math-errno")
 _add_cxx_cfg(Native "-fno-trapping-math")
 _add_cxx_cfg(Native "-ffp-contract=fast")
+# Native is an optimized production build, so assertions are off as in Release.
+add_compile_definitions($<$<CONFIG:Native>:NDEBUG>)
 
 # GPU acceleration
 set(OPENSN_ACCELERATOR_COUNT 0)
