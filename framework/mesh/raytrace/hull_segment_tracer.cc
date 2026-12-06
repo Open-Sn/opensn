@@ -11,7 +11,11 @@
 
 // The functions below must each compile to one body: the triangles that share a vertex or an
 // edge rely on obtaining bitwise-identical values from them, which inlining into different
-// contexts with different floating-point contraction would not guarantee.
+// contexts with different floating-point contraction would not guarantee. This file is also
+// compiled without floating-point contraction (see the root CMakeLists.txt): a fused
+// multiply-add in EdgeFunction would round one of its two products only, so an edge function
+// that is exactly zero, such as those of a triangle seen edge-on, could become nonzero and
+// escape the tie-break of EdgeSide.
 #if defined(__GNUC__) || defined(__clang__)
 #define OPENSN_HULL_NOINLINE __attribute__((noinline))
 #else
