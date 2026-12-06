@@ -232,11 +232,18 @@ ComputeMaterialLengths(const HullCrossing* begin,
   thread_local std::vector<int> net;
   net.assign(num_materials, 0);
   std::fill(lengths, lengths + num_materials, 0.0);
+  if (end_material >= num_materials)
+    return HullSegmentTracer::INVALID_MATERIAL;
 
   lengths[end_material] = segment_length;
   net[end_material] = 1;
   for (const HullCrossing* crossing = begin; crossing != end; ++crossing)
   {
+    if (crossing->before >= num_materials or crossing->after >= num_materials)
+    {
+      std::fill(lengths, lengths + num_materials, 0.0);
+      return HullSegmentTracer::INVALID_MATERIAL;
+    }
     const double distance = crossing->fraction * segment_length;
     lengths[crossing->before] += distance;
     lengths[crossing->after] -= distance;
@@ -244,9 +251,16 @@ ComputeMaterialLengths(const HullCrossing* begin,
     --net[crossing->after];
   }
 
+  // A length below -negative_length_tolerance means that crossings were missed in pairs, which
+  // the net counts below cannot detect. The positions of two crossings close to each other can
+  // come out in the wrong order by much more than the round-off of a product when a segment
+  // grazes a triangle, so the tolerance is set far above that round-off.
+  const double negative_length_tolerance = 1.0e-9 * segment_length;
   std::uint32_t start_material = HullSegmentTracer::INVALID_MATERIAL;
   for (std::uint32_t m = 0; m < num_materials; ++m)
   {
+    if (lengths[m] < -negative_length_tolerance)
+      return HullSegmentTracer::INVALID_MATERIAL;
     if (net[m] == 0)
       continue;
     if (net[m] != 1 or start_material != HullSegmentTracer::INVALID_MATERIAL)
