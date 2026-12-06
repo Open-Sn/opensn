@@ -660,19 +660,27 @@ the same projection and the same conservation correction.
    or when the mesh is fine compared with the material regions.
 
    A point source may lie on the domain boundary but not on a face between two
-   block ids. The output reports the size of the hull and the number of paths
-   that had to be traced again from a displaced start point, which is zero
-   unless a path passes within round-off of a hull edge.
+   block ids. The output reports the size of the hull and the number of retries
+   of paths traced again from a displaced start point; a path traced again
+   twice counts twice. The count is zero unless a path passes within round-off
+   of a hull edge, or reaches a source on the boundary from outside the mesh,
+   which takes four retries before the path is recognized.
 
 The two tracers agree to round-off. This includes paths that pass exactly
 through an edge or a vertex of the mesh, which occur on regular meshes when the
 source sits at simple coordinates: the cell walk computes the exact interval of
 the path in each cell, and the material-hull tracer resolves such paths with a
-consistent rule, so neither moves the path. In a non-convex domain, a path from
-a quadrature point to a physical source can leave the mesh through a vacuum
-boundary. Both tracers then give zero uncollided flux at that point, and the
-output warns about the number of such paths, summed over the ranks. A path to an
-image source of a reflecting plane that leaves the mesh is an error.
+consistent rule. Both tracers move a path in a few cases. The cell walk traces a
+path that runs exactly through an edge or a vertex, or along a face, with its
+ends displaced by a few units in the last place of the coordinates, as described
+above. The material-hull tracer traces a path whose crossings are not consistent
+again from a start point displaced by about :math:`10^{-10}` of its distance to
+the cell centroid. In a non-convex domain, a path from a quadrature point to a
+physical source can leave the mesh through a vacuum boundary, or reach a source
+on the boundary from outside the mesh. Both tracers then give zero uncollided
+flux at that point, and the output warns about the number of such paths, summed
+over the ranks. A path to an image source of a reflecting plane that leaves the
+mesh is an error.
 
 ``hull_tracer_backend`` selects the implementation of the material-hull tracer:
 ``"bvh"`` (default) or ``"brute_force"``, which tests every hull triangle and is

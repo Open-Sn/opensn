@@ -283,10 +283,18 @@ are corrected in the same order and with the same arithmetic.
 - If the check fails, the start point is displaced into the cell by about
   :math:`10^{-10}` of its distance to the cell centroid, slightly sideways so
   that it also leaves any plane of symmetry, and the path is traced again, up
-  to four times. The number of retraced paths is logged. A path that still
-  fails is an error.
-- A path with a nonzero length in the exterior is an error: a point source must
-  see every cell through the mesh.
+  to four times. The number of retries is logged: a path traced again twice
+  counts twice.
+- A path to a physical source on a vacuum boundary can reach the source from the
+  exterior, through a vacuum region of a non-convex domain. It crosses one of
+  the excluded triangles at the source, so the material just before the source
+  is the exterior, and every attempt above fails. Its crossings are then
+  evaluated with the exterior as end material; when they are consistent the
+  path has a length in the exterior and gives zero flux, as below.
+- A path that still fails is an error.
+- A path to an image source with more than :math:`10^{-9}` of its length in the
+  exterior is an error: an image source must see every cell through the mesh.
+  A path to a physical source in that case gives zero flux, as described below.
 
 The path to an image source is folded at the reflecting planes. Its pieces are
 traced together and processed from the source end backwards: the material at the
@@ -304,7 +312,11 @@ path to a physical source that leaves a non-convex domain through a vacuum
 boundary gives zero flux there and is counted in a warning. The material-hull
 tracer does the same when a path to a physical source has a length in the
 exterior material, more than 1e-9 of the path; the count is summed over the
-ranks before the warning.
+ranks before the warning. The threshold separates a path that only touches the
+boundary, whose length in the exterior is round-off, from a path that runs
+outside the mesh. A vacuum gap that a path crosses over less than 1e-9 of its
+length is therefore taken for a touch, and the path is attenuated as if the gap
+were not there.
 
 Verification
 ------------

@@ -1036,6 +1036,21 @@ UncollidedProblem::ComputeHullOpticalDepth(const Cell& cell,
   const Vector3 to_centroid = cell.centroid - qp_xyz;
   const Vector3 unfolded_direction = source_point.location - qp_xyz;
 
+  // The path must start in the material of the cell. A point on a face of the cell may also be
+  // found on the far side of that face.
+  const auto StartsInCell = [&](const std::uint32_t material)
+  {
+    if (material == cell_material)
+      return true;
+    if (material == HullSegmentTracer::INVALID_MATERIAL or face_index < 0)
+      return false;
+    const auto& face = cell.faces[face_index];
+    const std::uint32_t far_material =
+      face.has_neighbor ? hull_->GetMaterialIndex(grid_->GetGlobalCell(face.neighbor_id).block_id)
+                        : exterior;
+    return material == far_material;
+  };
+
   bool consistent = false;
   double total_length = 0.0;
   for (size_t attempt = 0; attempt <= num_start_displacements and not consistent; ++attempt)
@@ -1081,17 +1096,19 @@ UncollidedProblem::ComputeHullOpticalDepth(const Cell& cell,
       total_length += length;
     }
 
-    // The path must start in the material of the cell. A point on a face of the cell may also
-    // be found on the far side of that face.
-    consistent = material == cell_material;
-    if (not consistent and material != HullSegmentTracer::INVALID_MATERIAL and face_index >= 0)
-    {
-      const auto& face = cell.faces[face_index];
-      const std::uint32_t far_material =
-        face.has_neighbor ? hull_->GetMaterialIndex(grid_->GetGlobalCell(face.neighbor_id).block_id)
-                          : exterior;
-      consistent = material == far_material;
-    }
+    consistent = StartsInCell(material);
+  }
+  // In a non-convex domain, a path can reach a source on a vacuum boundary from the exterior. It
+  // crosses an excluded boundary triangle at the source, so the material just before the source
+  // is the exterior, not the material of the source, and every attempt above fails. Its
+  // crossings are consistent with the exterior as end material, and its length in the exterior
+  // then gives zero flux below.
+  if (not consistent and source_point.reflection_planes.empty() and pieces.size() == 1 and
+      not source_point.hull_excluded_triangles.empty())
+  {
+    total_length = (pieces.front().end - pieces.front().start).Norm();
+    consistent = StartsInCell(ComputeMaterialLengths(
+      crossings.Begin(0), crossings.End(0), total_length, exterior, num_materials, lengths.data()));
   }
   OpenSnLogicalErrorIf(not consistent,
                        GetName() +
@@ -1761,10 +1778,8 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
         try
         {
           for (size_t n = next_cell.fetch_add(1); n < end; n = next_cell.fetch_add(1))
-            TraceNearSourceCell(source_point,
-                                near_spls_[n],
-                                is_exact_neighbor[near_spls_[n]],
-                                raw_cells[n - begin]);
+            TraceNearSourceCell(
+              source_point, near_spls_[n], is_exact_neighbor[near_spls_[n]], raw_cells[n - begin]);
         }
         catch (...)
         {

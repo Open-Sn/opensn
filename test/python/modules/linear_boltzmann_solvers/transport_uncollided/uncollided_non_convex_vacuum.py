@@ -10,9 +10,12 @@ paths, and warn with their number. Elsewhere the flux is the point kernel. The n
 covers the whole domain, so every cell is ray traced and none is swept.
 
 The argument ray_tracer selects "material_hull" (the default) or "cell_walk". With
-reflecting=True the plane z = 0 is reflecting. The path to the image source of a hidden point
-then leaves the mesh too, which is an error for both tracers; the script prints whether the error
-was raised.
+boundary_source=True the source lies on the vacuum face x = 2 of the upper arm, which faces the
+missing corner. Every point of the right arm then reaches the source from outside the mesh,
+through the missing corner, and has zero flux, while the points with x < 2 reach it from inside
+and have the point kernel. With reflecting=True the plane z = 0 is reflecting. The path to the
+image source of a hidden point then leaves the mesh too, which is an error for both tracers; the
+script prints whether the error was raised.
 
 Prints:
   NonConvexHiddenMaxFlux: the largest scalar flux at points of cells that the source cannot see
@@ -56,6 +59,8 @@ if "ray_tracer" not in globals():
     ray_tracer = "material_hull"
 if "reflecting" not in globals():
     reflecting = False
+if "boundary_source" not in globals():
+    boundary_source = False
 
 
 if __name__ == "__main__":
@@ -84,8 +89,15 @@ if __name__ == "__main__":
     hidden_points = [(3.75, 1.25, 0.6), (3.6, 1.8, 1.7), (3.25, 1.6, 0.3), (3.9, 0.7, 1.2)]
     # Points of cells that the source sees entirely.
     visible_points = [(1.1, 0.9, 0.5), (2.6, 0.3, 1.4), (0.4, 3.8, 1.9), (1.7, 2.2, 0.2)]
+    if boundary_source:
+        # On the face x = 2 of the upper arm, inside one of its faces. The path from a point with
+        # x > 2 keeps x > 2 up to the source, so it ends in the missing corner.
+        source = (2.0, 3.37, 1.13)
+        hidden_points = [(3.75, 1.25, 0.6), (2.6, 0.3, 1.4), (2.1, 1.9, 1.1), (3.9, 0.7, 1.2)]
+        visible_points = [(1.1, 0.9, 0.5), (0.4, 3.8, 1.9), (1.7, 2.2, 0.2), (0.3, 0.4, 1.6)]
 
-    file_name = f"uncollided_non_convex_vacuum_{ray_tracer}_np{size}.h5"
+    variant = "_boundary" if boundary_source else ""
+    file_name = f"uncollided_non_convex_vacuum{variant}_{ray_tracer}_np{size}.h5"
     if rank == 0 and os.path.exists(file_name):
         os.remove(file_name)
     problem = UncollidedProblem(

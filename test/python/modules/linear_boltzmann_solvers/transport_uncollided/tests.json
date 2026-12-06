@@ -1693,6 +1693,90 @@
     ]
   },
   {
+    "file": "uncollided_non_convex_vacuum.py",
+    "comment": "Every cell of an L-shaped domain with vacuum boundaries ray traced against the material hull on 1 rank, with the source on the vacuum face that faces the missing corner: paths from the far arm reach the source from outside the mesh and give zero flux, the number of such paths, point kernel where the source is reached from inside, same flux as the cell walk, balance to round-off",
+    "num_procs": 1,
+    "args": [
+      "ray_tracer=\"material_hull\"",
+      "boundary_source=True"
+    ],
+    "outfileprefix": "uncollided_non_convex_vacuum_boundary_hull_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexHiddenMaxFlux=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexVisibleMaxRelativeError=",
+        "goldvalue": 0.049268379,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexFluxSum=",
+        "goldvalue": 0.0302073499390541,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "IntCompareCheck",
+        "key": "rays from quadrature points to point sources left the mesh",
+        "wordnum": 6,
+        "gold": 21888
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_non_convex_vacuum.py",
+    "comment": "Every cell of an L-shaped domain with vacuum boundaries ray traced with the cell walk on 1 rank, with the source on the vacuum face that faces the missing corner: paths from the far arm reach the source from outside the mesh and give zero flux, the number of such paths, point kernel where the source is reached from inside, same flux as the material hull, balance to round-off",
+    "num_procs": 1,
+    "args": [
+      "ray_tracer=\"cell_walk\"",
+      "boundary_source=True"
+    ],
+    "outfileprefix": "uncollided_non_convex_vacuum_boundary_cell_walk_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexHiddenMaxFlux=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexVisibleMaxRelativeError=",
+        "goldvalue": 0.049268379,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexFluxSum=",
+        "goldvalue": 0.0302073499390541,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "IntCompareCheck",
+        "key": "rays from quadrature points to point sources left the mesh",
+        "wordnum": 6,
+        "gold": 21888
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
     "file": "uncollided_edge_grazing_rays.py",
     "comment": "Near-source ray tracing through rays that pass within roundoff of tetrahedron edges, against the exact escape fraction, with the material-hull tracer on 1 rank",
     "num_procs": 1,
