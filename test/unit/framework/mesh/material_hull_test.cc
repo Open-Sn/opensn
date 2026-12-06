@@ -134,7 +134,8 @@ TEST(MaterialHullTest, TriangularFacesAreSplitAroundTheirCentroid)
     for (const auto& face : cell->faces)
       if (not face.has_neighbor)
       {
-        ASSERT_EQ(face.vertex_ids.size(), 3U);
+        // Not ASSERT_EQ: every rank must reach the reduction below.
+        EXPECT_EQ(face.vertex_ids.size(), 3U);
         ++local_boundary_faces;
       }
   std::size_t boundary_faces = 0;

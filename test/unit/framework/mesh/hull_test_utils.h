@@ -152,8 +152,10 @@ struct VoxelModel
   }
 
   /**
-   * Length of a segment in each material; the last entry is the length outside the domain. The
-   * result is ambiguous for a segment that runs within a voxel face between two materials.
+   * Length of a segment in each material; the last entry is the length outside the domain. A
+   * segment that runs within a voxel face is counted once, in the voxel on the upper side of the
+   * face (on the lower side for the upper face of the grid). This is right when the two voxels
+   * have the same material; between two materials the result is ambiguous.
    */
   std::vector<double> Lengths(const opensn::Vector3& start, const opensn::Vector3& end) const
   {
@@ -179,7 +181,10 @@ struct VoxelModel
             const double upper = lower + h[axis];
             if (d[axis] == 0.0)
             {
-              if (a[axis] < lower or a[axis] > upper)
+              // A face belongs to the voxel above it, so that a segment within a face is counted
+              // once. The upper face of the grid belongs to the last voxel.
+              const bool last = ijk[axis] == n[axis] - 1;
+              if (a[axis] < lower or a[axis] > upper or (a[axis] == upper and not last))
                 leave = enter;
               continue;
             }
