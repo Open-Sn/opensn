@@ -2797,8 +2797,8 @@ WrapPIteration(py::module& slv)
         overshoots. It needs ``fission_source_tol > 0`` and applies only with
         :class:`pyopensn.solver.CoarseSCDSAAcceleration`. An update whose correction was skipped
         does not enter the mixing history, which starts anew after it. The mixer stores
-        ``2 * anderson_depth + 2`` copies of the state. Depths of 5 to 8 with 4 sweeps per update
-        are the tested settings.
+        ``2 * anderson_depth + 2`` copies of the state. Depths of 5 to 8 are the tested
+        settings.
     anderson_start: int, default = 3
         Number of plain power iterations of each :meth:`Execute` before Anderson mixing starts.
         Applies only with ``anderson_depth > 0``. The plain iterations let the large changes of k
@@ -2813,9 +2813,10 @@ WrapPIteration(py::module& slv)
         ``max_ags_iterations`` is set. The number of sweeps depends on the within-group method:
         an iteration is one sweep with ``classic_richardson``, and the PETSc methods make
         additional sweeps, for the right-hand side and to rebuild the angular flux. ``0``
-        selects 4 with Anderson mixing and otherwise 1, or the deprecated ``update_wgs_max_its``
-        of :class:`pyopensn.solver.CMFDAcceleration` when that is given. Anderson mixing needs the
-        smoother map of several sweeps. With CMFD, use 2: it changes
+        selects 1, or the deprecated ``update_wgs_max_its`` of
+        :class:`pyopensn.solver.CMFDAcceleration` when that is given. With coarse SCDSA, one sweep
+        per update usually takes the fewest sweeps, with or without Anderson mixing, but some
+        problems converge in fewer sweeps with more per update. With CMFD, use 2: it changes
         the total sweeps little and can make the power iteration converge where one iteration
         oscillates. Applies only with :class:`pyopensn.solver.CMFDAcceleration` and
         :class:`pyopensn.solver.CoarseSCDSAAcceleration`. Other acceleration methods reject it.
@@ -3044,9 +3045,8 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     R"(
     Source-corrected diffusion synthetic acceleration on a coarse mesh.
 
-    Each power iteration runs the solver's ``sweeps_per_update`` transport sweeps (four by
-    default, because the power iteration uses Anderson mixing with coarse SCDSA by default, and
-    one with ``anderson_depth=0``). The scattering residual of the last sweep and the fission source of the update are
+    Each power iteration runs the solver's ``sweeps_per_update`` transport sweeps (one by
+    default). The scattering residual of the last sweep and the fission source of the update are
     restricted to a coarse mesh, where a diffusion problem for the error and for ``k`` is solved
     directly. The solution is added to the transport scalar flux through a continuous
     prolongation. The correction is additive: it never divides by a coarse flux, the coarse

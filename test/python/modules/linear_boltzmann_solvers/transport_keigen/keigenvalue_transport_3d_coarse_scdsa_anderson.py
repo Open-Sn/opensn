@@ -17,11 +17,10 @@ SCDSA and Anderson mixing change only the iterative path, so both eigenvalues mu
 reference to within the eigenvalue tolerances of the solves (1e-10 each). The acceptance
 tolerance is 1e-8.
 
-On 4 ranks coarse SCDSA alone takes 214 updates (428 sweeps), and with Anderson mixing of depth 5
-and its defaults (4 sweeps per update, mixing after 3 plain updates) it takes 19 (152 sweeps). On
-1 to 3 ranks, without the cycles between ranks, the counts are 141 and 18. Without the lagged
-angular fluxes in the Anderson state, mixing takes 27 updates on 4 ranks. The bound of 23 updates
-fails that defect.
+With one sweep per update, coarse SCDSA alone takes 430 sweeps on 4 ranks and 284 on 1 or 2, and
+with Anderson mixing of depth 5 (mixing after 3 plain updates) it takes 120 and 118, 0.28 to 0.42
+times as many. Without the lagged angular fluxes in the Anderson state, mixing takes 0.98 to 1.16
+times as many sweeps as coarse SCDSA alone. The bound of 0.6 fails that defect.
 
 Options: use_gpus (True to sweep on the GPU) and fused_aao_sweep (True for the fused GPU sweep
 scheduler).
@@ -144,5 +143,5 @@ if __name__ == "__main__":
             print(f"Python {name} coarse SCDSA updates: {solver.GetNumPowerIterations()}")
             print(f"Python {name} coarse SCDSA sweeps: {solver.GetNumSweeps()}")
         print(f"Python coarse cells: {mixed_acceleration.GetNumCoarseCells()}")
-        fast = mixed.GetNumPowerIterations() <= 23 and mixed.GetNumSweeps() < plain.GetNumSweeps()
+        fast = mixed.GetNumSweeps() <= 0.6 * plain.GetNumSweeps()
         print(f"Python Anderson accelerates: {int(fast)}")

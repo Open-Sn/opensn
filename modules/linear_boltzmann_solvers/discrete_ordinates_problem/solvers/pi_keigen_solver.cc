@@ -122,7 +122,7 @@ PowerIterationKEigenSolver::GetInputParameters()
     "Maximum number of within-group iterations of each groupset in each AGS pass of a power "
     "iteration with CMFD or coarse SCDSA acceleration. An iteration is one sweep with classic "
     "Richardson iteration, and the PETSc methods make additional sweeps. Zero, the default, "
-    "selects 4 with Anderson mixing and otherwise 1, or the deprecated update_wgs_max_its of CMFD "
+    "selects 1, or the deprecated update_wgs_max_its of CMFD "
     "when that is given. Applies only with CMFD and coarse SCDSA acceleration.");
   params.ConstrainParameterRange("sweeps_per_update", AllowableRangeLowLimit::New(0));
   params.AddOptionalParameter("reset_phi0", true, "If true, reinitializes scalar fluxes to 1.0");
@@ -163,8 +163,7 @@ PowerIterationKEigenSolver::CheckRequirements(std::vector<std::string>& errors) 
   // not certify convergence of the mixed iteration.
   if (anderson_depth_ > 0 and fission_source_tolerance_ <= 0.0)
     errors.emplace_back(GetName() + ": anderson_depth > 0 requires fission_source_tol > 0.");
-  // Mixing is tested only as an outer iteration around coarse SCDSA, whose default of 4 sweeps per
-  // update gives the smooth map it needs.
+  // Mixing is tested only as an outer iteration around coarse SCDSA.
   if (anderson_depth_ > 0 and (not acceleration_ or not acceleration_->SupportsAndersonMixing()))
     errors.emplace_back(GetName() +
                         ": anderson_depth applies only with coarse SCDSA acceleration.");

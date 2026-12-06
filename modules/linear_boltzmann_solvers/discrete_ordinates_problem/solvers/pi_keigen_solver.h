@@ -41,14 +41,14 @@ public:
    */
   double GetConvergenceRate() const { return convergence_rate_; }
   /**
-   * Return sweeps_per_update when it is set, otherwise 4 with Anderson mixing and 1 without.
+   * Return sweeps_per_update when it is set, otherwise 1.
    * CMFD uses this value as the limit on the within-group iterations of each groupset in each AGS
    * pass, unless sweeps_per_update is not set and the deprecated CMFD option update_wgs_max_its is
    * given.
    */
   unsigned int GetSweepsPerUpdate() const
   {
-    return sweeps_per_update_ > 0 ? sweeps_per_update_ : (anderson_depth_ > 0 ? 4 : 1);
+    return sweeps_per_update_ > 0 ? sweeps_per_update_ : 1;
   }
   /// Return true if sweeps_per_update was left to the automatic choice.
   bool IsSweepsPerUpdateAutomatic() const { return sweeps_per_update_ == 0; }

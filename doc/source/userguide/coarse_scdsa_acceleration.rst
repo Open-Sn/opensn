@@ -163,8 +163,12 @@ Sweeps Per Update
 between corrections. With more than one, the solver's transport pass does all but the last sweep,
 and the accelerator runs the last one itself, one sweep per groupset in order, so that the
 scattering source of that sweep is known. The total number of sweeps per update is
-``sweeps_per_update`` in both cases. More sweeps per update make each correction more effective,
-but they do not reduce the total number of sweeps by themselves.
+``sweeps_per_update`` in both cases. The default is one. More sweeps per update make each
+correction more effective, but they do not reduce the total number of sweeps by themselves, and
+with or without Anderson mixing one sweep per update usually takes the fewest. Some problems
+converge in fewer sweeps with more per update. More sweeps per update also mean fewer coarse
+solves, which can matter where the coarse solve is costly. The total number of sweeps, not the
+number of updates, is the measure of cost to compare.
 
 Anderson Mixing
 ===============
@@ -175,9 +179,7 @@ Anderson Mixing
 ``anderson_depth=0`` turns it off. The mixed
 state is the scalar flux, the lagged angular fluxes of every groupset and k. The lagged fluxes
 are the incoming fluxes of reflecting boundaries and of broken sweep cycles. Without them in the
-state, mixing gains only for the first few iterations. Mixing needs a smooth fixed-point map, so
-it uses 4 sweeps per update unless ``sweeps_per_update`` is set, and it needs
-``fission_source_tol > 0``. An update whose correction was skipped does not enter the mixing
+state, mixing gains only for the first few iterations. Mixing needs ``fission_source_tol > 0``. An update whose correction was skipped does not enter the mixing
 history, which starts anew after it. Mixing changes the path of the iteration, not its converged
 solution.
 

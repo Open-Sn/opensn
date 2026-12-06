@@ -1500,7 +1500,7 @@
   },
   {
     "file": "keigenvalue_transport_3d_coarse_scdsa_anderson.py",
-    "comment": "3D 7-group 60 cm UO2 column with vacuum ends, two groupsets, and a METIS partition on 4 ranks whose sweep lags the angular fluxes of cycles between ranks: coarse SCDSA with and without Anderson mixing (depth 5) agrees with unaccelerated PI, and mixing takes at most 23 updates against 214 without it (27 without the lagged angular fluxes in the Anderson state)",
+    "comment": "3D 7-group 60 cm UO2 column with vacuum ends, two groupsets, and a METIS partition on 4 ranks whose sweep lags the angular fluxes of cycles between ranks: coarse SCDSA with and without Anderson mixing (depth 5) agrees with unaccelerated PI, and mixing takes at most 0.6 times the sweeps of coarse SCDSA alone (0.28 with them, 0.98 to 1.16 without the lagged angular fluxes in the Anderson state)",
     "num_procs": 4,
     "weight_class": "short",
     "checks": [
@@ -1563,7 +1563,7 @@
   },
   {
     "file": "keigenvalue_transport_3d_coarse_scdsa_anderson.py",
-    "comment": "3D 7-group 60 cm UO2 column with vacuum ends, two groupsets, and a METIS partition on 4 ranks whose sweep lags the angular fluxes of cycles between ranks: coarse SCDSA with and without Anderson mixing (depth 5) agrees with unaccelerated PI, and mixing takes at most 23 updates against 214 without it (27 without the lagged angular fluxes in the Anderson state), with GPU sweeps",
+    "comment": "3D 7-group 60 cm UO2 column with vacuum ends, two groupsets, and a METIS partition on 4 ranks whose sweep lags the angular fluxes of cycles between ranks: coarse SCDSA with and without Anderson mixing (depth 5) agrees with unaccelerated PI, and mixing takes at most 0.6 times the sweeps of coarse SCDSA alone (0.28 with them, 0.98 to 1.16 without the lagged angular fluxes in the Anderson state), with GPU sweeps",
     "num_procs": 4,
     "requires_gpu": true,
     "args": [
