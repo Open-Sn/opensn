@@ -11,6 +11,7 @@
 #include "framework/math/quadratures/angular/legendre_poly/legendrepoly.h"
 #include "framework/data_types/allowable_range.h"
 #include "framework/logging/log.h"
+#include "framework/utils/collective_error.h"
 #include "framework/utils/error.h"
 #include "framework/utils/timer.h"
 #include "framework/utils/utils.h"
@@ -116,6 +117,21 @@ RunOnRoot(const Work& work)
   if (failure)
     std::rethrow_exception(failure);
   OpenSnLogicalErrorIf(failed != 0, "Uncollided generation failed on rank 0.");
+}
+
+/**
+ * Runs rank-local work, which makes no MPI call. On several ranks, a failure on one rank is raised
+ * on every rank (see RunWithCollectiveErrors), so that no rank waits for it in the next
+ * collective. On one rank the work runs as it is and its exception keeps its type. Collective.
+ */
+template <typename Work>
+void
+RunOnEveryRank(const Work& work)
+{
+  if (opensn::mpi_comm.size() == 1)
+    work();
+  else
+    RunWithCollectiveErrors(work);
 }
 
 /**
@@ -923,7 +939,8 @@ UncollidedProblem::Execute(const std::string& file_name,
     phase_timer.Reset();
     UpdateBalance(source_point);
 
-    AccumulateMoments(pt_loc);
+    // A source at a volume quadrature point of a cell stops generation on every rank.
+    RunOnEveryRank([this, &pt_loc]() { AccumulateMoments(pt_loc); });
     timings_.moments += phase_timer.GetTime() / 1000.0;
 
     if (progress_interval > 0)
@@ -950,7 +967,10 @@ UncollidedProblem::Execute(const std::string& file_name,
 
   phase_timer.Reset();
   if (not reflected_source_points_.empty())
-    ProjectReflectedImageSources(progress_interval);
+    // A path that leaves the mesh stops generation on every rank, not only on the rank that
+    // traces it.
+    RunOnEveryRank([this, progress_interval]()
+                   { ProjectReflectedImageSources(progress_interval); });
   timings_.image_sources = phase_timer.GetTime() / 1000.0;
 
   if (ray_tracer_type_ == RayTracerType::MATERIAL_HULL)
