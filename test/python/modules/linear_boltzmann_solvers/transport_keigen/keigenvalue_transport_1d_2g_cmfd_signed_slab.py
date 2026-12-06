@@ -39,15 +39,14 @@ def MPIAllReduce(value, operation):
     return MPI.COMM_WORLD.allreduce(value, op=operations[operation])
 
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.aquad import GLProductQuadrature1DSlab
-    from pyopensn.fieldfunc import FieldFunctionInterpolationVolume
-    from pyopensn.logvol import RPPLogicalVolume
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.solver import CMFDAcceleration, DiscreteOrdinatesProblem
-    from pyopensn.solver import PowerIterationKEigenSolver
-    from pyopensn.xs import MultiGroupXS
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.aquad import GLProductQuadrature1DSlab
+from pyopensn.fieldfunc import FieldFunctionInterpolationVolume
+from pyopensn.logvol import RPPLogicalVolume
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.solver import CMFDAcceleration, DiscreteOrdinatesProblem
+from pyopensn.solver import PowerIterationKEigenSolver
+from pyopensn.xs import MultiGroupXS
 
 
 ASSETS = "../../../../assets/xs/"

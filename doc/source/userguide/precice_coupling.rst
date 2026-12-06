@@ -402,14 +402,13 @@ CSDA data and energies in MeV; ``num_groups`` is its group count.
 
    rank = MPI.COMM_WORLD.rank
 
-   if "opensn_console" not in globals():
-       from pyopensn.mesh import OrthogonalMeshGenerator
-       from pyopensn.logvol import RPPLogicalVolume
-       from pyopensn.xs import MultiGroupXS
-       from pyopensn.source import VolumetricSource
-       from pyopensn.aquad import GLCProductQuadrature2DXY
-       from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
-       from pyopensn.coupling import PreciceAdapter
+   from pyopensn.mesh import OrthogonalMeshGenerator
+   from pyopensn.logvol import RPPLogicalVolume
+   from pyopensn.xs import MultiGroupXS
+   from pyopensn.source import VolumetricSource
+   from pyopensn.aquad import GLCProductQuadrature2DXY
+   from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
+   from pyopensn.coupling import PreciceAdapter
 
    xs_file = "electrons.bxslib"           # CEPXS library with CSDA data, energies in MeV
    num_groups = 3                         # groups in xs_file
@@ -511,13 +510,12 @@ as the target and omit ``transverse_measure``.
 
    rank = MPI.COMM_WORLD.rank
 
-   if "opensn_console" not in globals():
-       from pyopensn.mesh import OrthogonalMeshGenerator
-       from pyopensn.logvol import RCCLogicalVolume
-       from pyopensn.xs import MultiGroupXS
-       from pyopensn.aquad import GLCProductQuadrature2DXY
-       from pyopensn.solver import DiscreteOrdinatesProblem, PowerIterationKEigenSolver
-       from pyopensn.coupling import PreciceAdapter
+   from pyopensn.mesh import OrthogonalMeshGenerator
+   from pyopensn.logvol import RCCLogicalVolume
+   from pyopensn.xs import MultiGroupXS
+   from pyopensn.aquad import GLCProductQuadrature2DXY
+   from pyopensn.solver import DiscreteOrdinatesProblem, PowerIterationKEigenSolver
+   from pyopensn.coupling import PreciceAdapter
 
    fuel_xs_file = "XS_UO2.xs"             # fissile material, OpenSn format
    water_xs_file = "XS_water.xs"          # moderator, OpenSn format

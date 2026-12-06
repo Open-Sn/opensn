@@ -47,15 +47,14 @@ from mpi4py import MPI
 size = MPI.COMM_WORLD.size
 rank = MPI.COMM_WORLD.rank
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.aquad import GLCProductQuadrature2DRZ
-    from pyopensn.fieldfunc import FieldFunctionInterpolationPoint
-    from pyopensn.math import Vector3
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.solver import DiscreteOrdinatesCurvilinearProblem, SteadyStateSourceSolver
-    from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.aquad import GLCProductQuadrature2DRZ
+from pyopensn.fieldfunc import FieldFunctionInterpolationPoint
+from pyopensn.math import Vector3
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.solver import DiscreteOrdinatesCurvilinearProblem, SteadyStateSourceSolver
+from pyopensn.source import VolumetricSource
+from pyopensn.xs import MultiGroupXS
 
 NUM_RADIAL_CELLS = 40
 SAMPLE_RADII = (0.0, 0.25, 0.5, 0.75, 0.9)

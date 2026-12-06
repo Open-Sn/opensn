@@ -29,15 +29,14 @@ def MPIAllReduce(value, op="sum"):
     return MPI.COMM_WORLD.allreduce(value, op={"sum": MPI.SUM, "max": MPI.MAX}[op])
 
 
-if "opensn_console" not in globals():
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
-    from pyopensn.aquad import GLProductQuadrature1DSlab
-    from pyopensn.source import VolumetricSource
-    from pyopensn.solver import (
-        DiscreteOrdinatesProblem, PowerIterationKEigenSolver,
-        SteadyStateSourceSolver, TransientSolver,
-    )
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.xs import MultiGroupXS
+from pyopensn.aquad import GLProductQuadrature1DSlab
+from pyopensn.source import VolumetricSource
+from pyopensn.solver import (
+    DiscreteOrdinatesProblem, PowerIterationKEigenSolver,
+    SteadyStateSourceSolver, TransientSolver,
+)
 
 
 def make_problem(grid, xs, quad, sweep, vacuum, options, source=False):

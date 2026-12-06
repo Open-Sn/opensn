@@ -28,14 +28,13 @@ size = MPI.COMM_WORLD.size
 rank = MPI.COMM_WORLD.rank
 barrier = MPI.COMM_WORLD.Barrier
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.logvol import RPPLogicalVolume
-    from pyopensn.xs import MultiGroupXS
-    from pyopensn.aquad import GLCProductQuadrature2DRZ
-    from pyopensn.solver import DiscreteOrdinatesCurvilinearProblem, SteadyStateSourceSolver
-    from pyopensn.fieldfunc import FieldFunctionInterpolationVolume
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.logvol import RPPLogicalVolume
+from pyopensn.xs import MultiGroupXS
+from pyopensn.aquad import GLCProductQuadrature2DRZ
+from pyopensn.solver import DiscreteOrdinatesCurvilinearProblem, SteadyStateSourceSolver
+from pyopensn.fieldfunc import FieldFunctionInterpolationVolume
 
 
 def write_pure_scatterer_xs(path, sigma_t):

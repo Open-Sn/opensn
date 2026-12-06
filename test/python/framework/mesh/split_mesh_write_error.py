@@ -20,9 +20,8 @@ from mpi4py import MPI
 
 size = MPI.COMM_WORLD.size
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../")))
-    from pyopensn.mesh import OrthogonalMeshGenerator, SplitFileMeshGenerator
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../")))
+from pyopensn.mesh import OrthogonalMeshGenerator, SplitFileMeshGenerator
 
 if __name__ == "__main__":
     if size != 1:

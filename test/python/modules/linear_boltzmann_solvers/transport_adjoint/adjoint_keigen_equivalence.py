@@ -32,19 +32,18 @@ from mpi4py import MPI
 rank = MPI.COMM_WORLD.rank
 barrier = MPI.COMM_WORLD.Barrier
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.aquad import GLCProductQuadrature2DXY
-    from pyopensn.logvol import RPPLogicalVolume
-    from pyopensn.mesh import LinearGraphPartitioner, OrthogonalMeshGenerator
-    from pyopensn.solver import (
-        CMFDAcceleration,
-        DiscreteOrdinatesProblem,
-        NonLinearKEigenSolver,
-        PowerIterationKEigenSolver,
-        SCDSAAcceleration,
-    )
-    from pyopensn.xs import MultiGroupXS
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.aquad import GLCProductQuadrature2DXY
+from pyopensn.logvol import RPPLogicalVolume
+from pyopensn.mesh import LinearGraphPartitioner, OrthogonalMeshGenerator
+from pyopensn.solver import (
+    CMFDAcceleration,
+    DiscreteOrdinatesProblem,
+    NonLinearKEigenSolver,
+    PowerIterationKEigenSolver,
+    SCDSAAcceleration,
+)
+from pyopensn.xs import MultiGroupXS
 
 
 def get_option(name, default):
