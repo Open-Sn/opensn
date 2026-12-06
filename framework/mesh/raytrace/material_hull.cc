@@ -4,6 +4,7 @@
 #include "framework/mesh/raytrace/material_hull.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/mesh/mesh/cell.h"
+#include "framework/utils/collective_error.h"
 #include "framework/utils/error.h"
 #include "framework/runtime.h"
 #include <algorithm>
@@ -21,14 +22,12 @@ namespace
 constexpr std::size_t coords_per_triangle = 9;
 constexpr std::size_t keys_per_triangle = 6;
 
-/// Gathers the values of every rank, in rank order, on every rank.
+/// Gathers the values of every rank, in rank order, on every rank. The local size must fit in an
+/// int on every rank.
 template <typename T>
 std::vector<T>
 GatherFromAllRanks(const std::vector<T>& local_values)
 {
-  OpenSnLogicalErrorIf(local_values.size() >
-                         static_cast<std::size_t>(std::numeric_limits<int>::max()),
-                       "The local material hull is too large to gather.");
   const auto local_size = static_cast<int>(local_values.size());
   std::vector<int> sizes(mpi_comm.size(), 0);
   mpi_comm.all_gather(local_size, sizes);
@@ -95,46 +94,57 @@ MaterialHull::Extract(const Mesh& grid, const FaceSelection selection)
                       {back_block, front_block, boundary_id, owner_cell, face, side});
   };
 
-  for (const auto& cell : grid.GetLocalCells())
-    for (std::size_t f = 0; f < cell->faces.size(); ++f)
+  // The local faces are checked before any rank enters the gathers below, and a failure on one
+  // rank is raised on every rank.
+  RunWithCollectiveErrors(
+    [&]()
     {
-      const auto& face = cell->faces[f];
-      std::uint64_t front_block = exterior_block;
-      std::uint64_t boundary_id = NO_BOUNDARY;
-      if (face.has_neighbor)
-      {
-        // A face between two cells is emitted by the cell with the lower global id, which is a
-        // local cell on exactly one rank.
-        if (cell->global_id > face.neighbor_id)
-          continue;
-        const auto& neighbor = grid.GetGlobalCell(face.neighbor_id);
-        if (selection == FaceSelection::MATERIAL_INTERFACES and neighbor.block_id == cell->block_id)
-          continue;
-        front_block = neighbor.block_id;
-      }
-      else
-        boundary_id = face.neighbor_id;
+      for (const auto& cell : grid.GetLocalCells())
+        for (std::size_t f = 0; f < cell->faces.size(); ++f)
+        {
+          const auto& face = cell->faces[f];
+          std::uint64_t front_block = exterior_block;
+          std::uint64_t boundary_id = NO_BOUNDARY;
+          if (face.has_neighbor)
+          {
+            // A face between two cells is emitted by the cell with the lower global id, which is a
+            // local cell on exactly one rank.
+            if (cell->global_id > face.neighbor_id)
+              continue;
+            const auto& neighbor = grid.GetGlobalCell(face.neighbor_id);
+            if (selection == FaceSelection::MATERIAL_INTERFACES and
+                neighbor.block_id == cell->block_id)
+              continue;
+            front_block = neighbor.block_id;
+          }
+          else
+            boundary_id = face.neighbor_id;
 
-      // The face vertices are ordered counter-clockwise seen from outside the cell, so the
-      // triangles below have the outward normal of the owner cell.
-      const auto& vertex_ids = face.vertex_ids;
-      const std::size_t num_vertices = vertex_ids.size();
-      OpenSnLogicalErrorIf(num_vertices < 3,
-                           "Cell " + std::to_string(cell->global_id) + " face " +
-                             std::to_string(f) + " has fewer than three vertices.");
-      // One triangle per edge of the face around the face centroid: the side triangles of the
-      // piecewise-linear discretization, for a face with three vertices too.
-      for (std::size_t side = 0; side < num_vertices; ++side)
-        emit(grid.GlobalVertex(vertex_ids[side]),
-             grid.GlobalVertex(vertex_ids[(side + 1) % num_vertices]),
-             face.centroid,
-             cell->block_id,
-             front_block,
-             boundary_id,
-             cell->global_id,
-             f,
-             side);
-    }
+          // The face vertices are ordered counter-clockwise seen from outside the cell, so the
+          // triangles below have the outward normal of the owner cell.
+          const auto& vertex_ids = face.vertex_ids;
+          const std::size_t num_vertices = vertex_ids.size();
+          OpenSnLogicalErrorIf(num_vertices < 3,
+                               "Cell " + std::to_string(cell->global_id) + " face " +
+                                 std::to_string(f) + " has fewer than three vertices.");
+          // One triangle per edge of the face around the face centroid: the side triangles of the
+          // piecewise-linear discretization, for a face with three vertices too.
+          for (std::size_t side = 0; side < num_vertices; ++side)
+            emit(grid.GlobalVertex(vertex_ids[side]),
+                 grid.GlobalVertex(vertex_ids[(side + 1) % num_vertices]),
+                 face.centroid,
+                 cell->block_id,
+                 front_block,
+                 boundary_id,
+                 cell->global_id,
+                 f,
+                 side);
+        }
+
+      constexpr auto max_count = static_cast<std::size_t>(std::numeric_limits<int>::max());
+      OpenSnLogicalErrorIf(local_coords.size() > max_count or local_keys.size() > max_count,
+                           "The local material hull is too large to gather.");
+    });
 
   const auto coords = GatherFromAllRanks(local_coords);
   const auto keys = GatherFromAllRanks(local_keys);
