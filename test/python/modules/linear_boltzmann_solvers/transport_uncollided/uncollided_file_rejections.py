@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Verify uncollided-file compatibility checks, including a later adjoint switch."""
+"""Verify uncollided-file compatibility checks, including a later adjoint switch.
+
+Also checks that generation rejects a diagnostics file that is the flux file, under the same
+name or under another spelling of its path, before it writes either file.
+"""
 
 import importlib
 import os
@@ -25,7 +29,7 @@ extruded_mesh = uncollided_utils.extruded_mesh
 remove_file = uncollided_utils.remove_file
 
 
-def make_uncollided_file(grid, xs, scattering_order, file_name):
+def make_uncollided_file(grid, xs, scattering_order, file_name, diagnostics_file=""):
     whole_domain = RPPLogicalVolume(
         xmin=-1.01,
         xmax=1.01,
@@ -42,7 +46,9 @@ def make_uncollided_file(grid, xs, scattering_order, file_name):
         near_source=[whole_domain],
         scattering_order=scattering_order,
     )
-    solver = UncollidedSolver(problem=problem, file_name=file_name)
+    solver = UncollidedSolver(
+        problem=problem, file_name=file_name, diagnostics_file=diagnostics_file
+    )
     solver.Initialize()
     solver.Execute()
 
@@ -118,15 +124,35 @@ if __name__ == "__main__":
     remove_file(moment_file)
     remove_file(xs_file)
 
+    # A diagnostics file that is the flux file, under the same name and under another spelling.
+    same_file = "uncollided_file_reject_same.h5"
+    same_file_rejected = False
+    aliased_file_rejected = False
+    for diagnostics_file in (same_file, os.path.join(".", "", same_file)):
+        rejected = False
+        try:
+            make_uncollided_file(grid, xs_reference, 0, same_file, diagnostics_file)
+        except Exception as error:
+            rejected = "is the uncollided flux file" in str(error) and not os.path.exists(same_file)
+        if diagnostics_file == same_file:
+            same_file_rejected = rejected
+        else:
+            aliased_file_rejected = rejected
+        remove_file(same_file)
+
     if rank == 0:
         print(f"UncollidedMomentOrderRejected={int(moment_order_rejected)}")
         print(f"UncollidedXSMismatchRejected={int(xs_mismatch_rejected)}")
         print(f"UncollidedAdjointSwitchRejected={int(adjoint_switch_rejected)}")
+        print(f"UncollidedSameOutputFileRejected={int(same_file_rejected)}")
+        print(f"UncollidedAliasedOutputFileRejected={int(aliased_file_rejected)}")
         sys.stdout.flush()
 
     if not moment_order_rejected:
         raise RuntimeError("Uncollided file with insufficient moment order was accepted.")
     if not xs_mismatch_rejected:
         raise RuntimeError("Uncollided file with mismatched total cross section was accepted.")
+    if not (same_file_rejected and aliased_file_rejected):
+        raise RuntimeError("A diagnostics file that is the flux file was accepted.")
     if not adjoint_switch_rejected:
         raise RuntimeError("Adjoint switch on a problem with an uncollided file was accepted.")

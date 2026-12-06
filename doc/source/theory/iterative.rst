@@ -1355,6 +1355,33 @@ Notes:
 #. The inversion of the :math:`L` operator in the uncollided problem can
    be done using ray tracing, thus mitigating ray effects.
 
+#. Ray tracing evaluates the optical depth
+   :math:`\tau_g = \int_0^L \sigma_{t,g}\,ds` of the straight path between a
+   point and the source. OpenSn has two ways of doing so, selected with
+   ``ray_tracer``. The cell walk sums :math:`\sigma_{t,g}` times the chord over
+   the cells along the path. The material-hull tracer uses the fact that the
+   cross sections are constant in a material: it computes the length
+   :math:`\ell_m` of the path in each material from its crossings with the
+   faces between materials and with the domain boundary, and sets
+   :math:`\tau_g = \sum_m \sigma_{t,g,m}\,\ell_m`. The lengths do not depend
+   on the group. Both are the same integral, evaluated at the same quadrature
+   points; see :ref:`material-hull-tracer`.
+
+#. The near-source treatment described next can be applied to every cell
+   (``method="ray_trace"``): all cells are then ray traced and no cell is
+   swept. The ray-traced data of a cell, its projected flux and the leakage
+   through its faces, do not depend on the other cells. By default the cells
+   are then corrected for conservation from the source outward; the correction
+   of a cell needs only the corrected leakage of the cells upwind of it, a few
+   numbers per face and group. With ``conservation_correction=False`` the
+   projected flux of every cell is kept as it is, no leakage is exchanged and
+   no cell order is needed. Only this mode runs on several MPI ranks, and only
+   with the material-hull tracer (``ray_tracer="material_hull"``); with the
+   cell walk it requires one rank too. Each rank then traces its own cells
+   without communication, and the correction, when it is enabled, is done for
+   the cells of all ranks on one rank, in an order that depends only on the
+   mesh, so the result does not depend on the partitioning.
+
 #. Near a localized source the uncollided flux varies too steeply for the
    far-field treatment, and the cells that contain the source need a
    treatment of their own. The flux of a point source is singular at the
@@ -1429,12 +1456,18 @@ Notes:
    The point source enters the balance of the source cell as
    :math:`S\,\Omega_c/(4\pi)`, where :math:`\Omega_c` is the solid angle the
    cell subtends at the source, computed exactly from the cell's faces. It
-   equals :math:`S` for a source inside the cell. A source must belong to
-   exactly one cell, so a source on a vacuum boundary lies inside a boundary
-   face of its cell, or on a boundary edge or vertex that no other cell
-   shares. The remaining fraction then leaves the domain directly and is
-   counted as outflow. Sources on a reflecting boundary are rejected, because
-   such a source coincides with its own image.
+   equals :math:`S` for a source inside the cell, which must then be the only
+   cell that contains it. A source on a vacuum boundary may belong to several
+   cells, for example at a corner of the domain where several cells meet. Each
+   of them receives :math:`S\,\Omega_c/(4\pi)`, and the faces between them,
+   whose planes contain the source, carry no current. The remaining fraction
+   leaves the domain directly and is counted as outflow. A source may also
+   lie on :math:`k` reflecting planes. Its image across such a plane coincides
+   with it, so none is made: the source has the strength :math:`S` of the whole
+   source, of which :math:`2^{-k} S` is emitted into the domain and is its
+   production rate. The fraction :math:`2^{-k} - \sum_c \Omega_c/(4\pi)`
+   leaves through vacuum boundaries that contain the source, and is zero at the
+   corner of three reflecting planes.
 
    When the source is close to an edge or vertex of its cell, it is also close
    to the cells that share that edge or vertex. Their quadrature leakages are
@@ -1483,17 +1516,21 @@ Notes:
    and the spatial mesh should be selected together so the point sources do
    not lie close to cell boundaries. Convergence must be checked with respect
    to both discretizations. The uncollided problem uses explicit point sources
-   and must run with exactly one MPI rank. On that rank, physical sources are
-   processed sequentially. ``OPENSN_NUM_THREADS`` parallelizes the bulk sweep
-   over energy groups, and the ray tracing of the near-source region and
-   reflected-image projection over cells. The conservation correction of the
-   near-source cells, which depends on the corrected leakages of their upstream
-   cells, and moment accumulation remain single-threaded. The resulting
+   and must run with exactly one MPI rank, except when every cell is ray traced
+   with the material-hull tracer (``method="ray_trace"`` and
+   ``ray_tracer="material_hull"``), as described above. On that rank, physical sources are processed
+   sequentially. ``OPENSN_NUM_THREADS`` parallelizes the bulk sweep over energy
+   groups, and the ray tracing of the near-source region and reflected-image
+   projection over cells. The conservation correction of the near-source cells,
+   which depends on the corrected leakages of their upstream cells and so
+   follows the cells from the source outward, and moment accumulation remain
+   single-threaded. The resulting
    HDF5 file can be used by a subsequent collided calculation on the same mesh
    with one or more MPI ranks.
 
 #. Planar, mutually orthogonal reflecting symmetry boundaries are represented
-   by image sources. To compute attenuation from an image source, OpenSn
+   by image sources; no image is made across a plane that contains the source.
+   To compute attenuation from an image source, OpenSn
    reflects any portion of the ray outside the physical domain back into the
    domain, then performs the standard attenuation calculation along the
    resulting physical path. Each image copies the group-dependent strength of

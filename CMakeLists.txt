@@ -349,6 +349,11 @@ endif()
 
 add_library(libopensn SHARED ${LIBOPENSN_SRCS})
 
+# The segment-triangle test of the material-hull tracers relies on edge functions that are exactly
+# zero for a triangle seen edge-on; a fused multiply-add would round one of their products only.
+set_source_files_properties(framework/mesh/raytrace/hull_segment_tracer.cc PROPERTIES
+  COMPILE_OPTIONS "$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang,IntelLLVM>:-ffp-contract=off>")
+
 if (OPENSN_WITH_GPU)
   if (OPENSN_WITH_CUDA)
     target_compile_features(libopensngpu PUBLIC cuda_std_20)
