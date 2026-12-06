@@ -415,9 +415,10 @@ PowerIterationKEigenSolver::ExecuteSolver()
     // to the tolerances: its k can come from the acceleration and stop changing first, or it can
     // stop at a fixed point of the acceleration only. One power iteration without acceleration
     // checks this. If it changes the iterate too much, the iteration continues from its result,
-    // with its convergence tolerances divided by the excess of the change over its limit. If the
-    // next check, after that further convergence, has not halved the excess, the accelerated
-    // iteration converges to a state that is not a transport eigenpair, and it stops.
+    // with its convergence tolerances divided by the excess of the change over its limit, and at
+    // least by 10. If the next check, after that further convergence, has not halved the excess,
+    // the accelerated iteration converges to a state that is not a transport eigenpair, and it
+    // stops.
     double verification_excess = 0.0;
     if (converged and acceleration_)
       verification_excess = VerifyWithPlainPowerIteration(plain_wgs_settings);
@@ -428,7 +429,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
       ++num_failed_verifications;
       verification_stagnated = verification_excess > 0.5 * previous_verification_excess;
       previous_verification_excess = verification_excess;
-      tolerance_scale *= verification_excess;
+      tolerance_scale *= std::max(verification_excess, 10.0);
       k_eff_prev = k_eff_;
       if (test_fission_source)
         fission_source_previous = ComputeNormalizedCellFissionSources(*do_problem_, phi_old_local_);

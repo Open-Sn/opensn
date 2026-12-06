@@ -921,7 +921,7 @@ converged:
   tolerances, for example when its ``k_eff`` comes from the acceleration and
   stops changing first. After a larger change the iteration continues from the
   updated iterate, with its tolerances divided by the ratio of the change to its
-  limit. If the next check has not halved that ratio, the accelerated iteration
+  limit, and at least by 10. If the next check has not halved that ratio, the accelerated iteration
   converges to a state that is not a transport eigenpair, and it stops without
   convergence. SMM does this: it returns the eigenvalue of its low-order
   problem, which differs from the transport eigenvalue by the error of the
