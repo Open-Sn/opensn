@@ -234,6 +234,19 @@ TEST(HullSegmentTracerTest, TriangleCrossingDirectionAndFraction)
   EXPECT_FALSE(IntersectSegmentTriangle(point, triangle, fraction, forward));
 }
 
+TEST(HullSegmentTracerTest, SegmentInThePlaneOfATriangleDoesNotCrossIt)
+{
+  // The triangle lies in the plane x = y, which contains the segment. Its sheared vertices are
+  // collinear with the segment, and its edge functions are zero only if no product is fused
+  // with the subtraction: 0.1 * 0.7 is not exact in binary64.
+  const std::array<Vector3, 3> triangle = {
+    Vector3(0.1, 0.1, 0.2), Vector3(0.7, 0.7, 0.4), Vector3(-0.3, -0.3, 0.9)};
+  const HullSegmentFrame frame({Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0)});
+  double fraction = -1.0;
+  bool forward = false;
+  EXPECT_FALSE(IntersectSegmentTriangle(frame, triangle, fraction, forward));
+}
+
 TEST(HullSegmentTracerTest, SlabsMatchAnalyticLengths)
 {
   // Three slabs of thickness 1, 1 and 1 along z, in a 1 x 1 x 3 box.
