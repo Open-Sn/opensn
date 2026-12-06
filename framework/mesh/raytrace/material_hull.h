@@ -84,6 +84,13 @@ public:
    */
   MaterialHull(std::vector<HullTriangle> triangles, std::vector<unsigned int> block_ids);
 
+  /// A tracer indexes the triangles of its hull, so a hull is never reassigned once built.
+  MaterialHull(const MaterialHull&) = default;
+  MaterialHull(MaterialHull&&) = default;
+  MaterialHull& operator=(const MaterialHull&) = delete;
+  MaterialHull& operator=(MaterialHull&&) = delete;
+  ~MaterialHull() = default;
+
   const std::vector<HullTriangle>& GetTriangles() const { return triangles_; }
 
   /// Sorted block ids of the materials. The material index is the position in this list.
@@ -123,7 +130,11 @@ private:
   double size_ = 0.0;
 };
 
-/// Returns the point of triangle ABC closest to P (Ericson, Real-Time Collision Detection, 5.1.5).
+/**
+ * Returns the point of triangle ABC closest to P (Ericson, Real-Time Collision Detection, 5.1.5).
+ * A triangle of zero area, with repeated or collinear vertices, is the union of its edges, and the
+ * closest point of these edges is returned.
+ */
 Vector3
 ClosestPointOnTriangle(const Vector3& P, const Vector3& A, const Vector3& B, const Vector3& C);
 

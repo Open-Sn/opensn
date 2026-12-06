@@ -198,6 +198,27 @@ TEST(MaterialHullTest, RejectsInvalidInput)
   EXPECT_EQ(empty.GetSize(), 0.0);
 }
 
+TEST(MaterialHullTest, DegenerateTriangleIsFoundAtItsPoints)
+{
+  // A triangle with two equal vertices is the segment from (0, 0, 0) to (0, 1, 0).
+  const Vector3 a(0.0, 0.0, 0.0);
+  const Vector3 c(0.0, 1.0, 0.0);
+  const Vector3 point(0.0, 0.5, 0.0);
+  EXPECT_EQ((ClosestPointOnTriangle(point, a, a, c) - point).Norm(), 0.0);
+  EXPECT_EQ((ClosestPointOnTriangle(Vector3(1.0, 0.5, 0.0), a, a, c) - point).Norm(), 0.0);
+  // Three collinear vertices.
+  EXPECT_EQ(
+    (ClosestPointOnTriangle(Vector3(0.0, 2.0, 0.0), a, Vector3(0.0, 0.5, 0.0), c) - c).Norm(), 0.0);
+
+  HullTriangle triangle;
+  triangle.vertices = {a, a, c};
+  triangle.back_material = 0;
+  triangle.front_material = 1;
+  const MaterialHull hull({triangle}, {0});
+  EXPECT_EQ(hull.FindTrianglesAt(point), std::vector<std::uint32_t>{0});
+  EXPECT_TRUE(hull.FindTrianglesAt(Vector3(0.0, 1.5, 0.0)).empty());
+}
+
 TEST(MaterialHullTest, EndPointExclusions)
 {
   const auto model = hull_test::MakeDoglegVoxelModel();
