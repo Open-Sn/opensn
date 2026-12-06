@@ -4,6 +4,7 @@
 #include "framework/mesh/raytrace/hull_segment_tracer.h"
 #include "framework/mesh/raytrace/brute_force_segment_tracer.h"
 #include "framework/mesh/raytrace/bvh_segment_tracer.h"
+#include "framework/math/exact_predicates.h"
 #include "framework/utils/error.h"
 #include <algorithm>
 #include <cmath>
@@ -93,7 +94,9 @@ HullSegmentFrame::HullSegmentFrame(const HullSegment& segment)
   : origin{segment.start.x, segment.start.y, segment.start.z},
     direction{segment.end.x - segment.start.x,
               segment.end.y - segment.start.y,
-              segment.end.z - segment.start.z}
+              segment.end.z - segment.start.z},
+    start(segment.start),
+    end(segment.end)
 {
   int largest = 0;
   for (int axis = 1; axis < 3; ++axis)
@@ -141,6 +144,13 @@ IntersectSegmentTriangle(const HullSegmentFrame& frame,
 
   fraction = (e_bc * a.z + e_ca * b.z + e_ab * c.z) / area;
   if (std::isnan(fraction) or fraction < 0.0 or fraction > 1.0)
+    return false;
+
+  // The sheared coordinates are rounded, so a segment in the plane of the triangle can still give
+  // a nonzero area and a fraction inside the segment. Such a segment crosses nothing: a crossing
+  // that is found is checked exactly, which costs per crossing, not per test.
+  if (Orient3D(triangle[0], triangle[1], triangle[2], frame.start) == 0 and
+      Orient3D(triangle[0], triangle[1], triangle[2], frame.end) == 0)
     return false;
 
   // Counter-clockwise in the sheared frame means the normal points along the segment.
@@ -257,15 +267,22 @@ ComputeMaterialLengths(const HullCrossing* begin,
   // grazes a triangle, so the tolerance is set far above that round-off.
   const double negative_length_tolerance = 1.0e-9 * segment_length;
   std::uint32_t start_material = HullSegmentTracer::INVALID_MATERIAL;
-  for (std::uint32_t m = 0; m < num_materials; ++m)
+  bool consistent = true;
+  for (std::uint32_t m = 0; m < num_materials and consistent; ++m)
   {
-    if (lengths[m] < -negative_length_tolerance)
-      return HullSegmentTracer::INVALID_MATERIAL;
-    if (net[m] == 0)
+    const bool negative = lengths[m] < -negative_length_tolerance;
+    if (not negative and net[m] == 0)
       continue;
-    if (net[m] != 1 or start_material != HullSegmentTracer::INVALID_MATERIAL)
-      return HullSegmentTracer::INVALID_MATERIAL;
-    start_material = m;
+    if (negative or net[m] != 1 or start_material != HullSegmentTracer::INVALID_MATERIAL)
+      consistent = false;
+    else
+      start_material = m;
+  }
+  // The lengths of an inconsistent segment are zero, as for a material out of range.
+  if (not consistent or start_material == HullSegmentTracer::INVALID_MATERIAL)
+  {
+    std::fill(lengths, lengths + num_materials, 0.0);
+    return HullSegmentTracer::INVALID_MATERIAL;
   }
   return start_material;
 }

@@ -20,7 +20,13 @@ The optical depth between two points is
    \tau_g = \int_0^L \sigma_{t,g}\bigl(\mathbf{x}_0 + s\,\boldsymbol{\Omega}\bigr)\,ds
           = \sum_m \sigma_{t,g,m}\,\ell_m ,
 
-where :math:`\ell_m` is the length of the segment in material :math:`m`. Cross
+where :math:`g` is the energy group, :math:`\mathbf{x}_0` the start point of the
+segment, :math:`\boldsymbol{\Omega}` the unit vector along it, :math:`s` the
+distance from :math:`\mathbf{x}_0` along it, :math:`L` its length,
+:math:`\sigma_{t,g}` the macroscopic total cross section, in the inverse of the
+length unit of the mesh coordinates (:math:`\sigma_{t,g,m}` in material
+:math:`m`), so that the optical depth :math:`\tau_g` is dimensionless, and
+:math:`\ell_m` the length of the segment in material :math:`m`. Cross
 sections are constant in a material, so a face between two cells of the same
 material does not change the integrand. Only the faces across which the material
 changes matter, together with the faces on the domain boundary. A mesh can have

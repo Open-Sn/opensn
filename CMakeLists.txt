@@ -351,8 +351,9 @@ add_library(libopensn SHARED ${LIBOPENSN_SRCS})
 
 # The segment-triangle test of the material-hull tracers relies on edge functions that are exactly
 # zero for a triangle seen edge-on; a fused multiply-add would round one of their products only.
+# The classic Intel compiler keeps contraction under -fp-model=precise; -no-fma turns it off.
 set_source_files_properties(framework/mesh/raytrace/hull_segment_tracer.cc PROPERTIES
-  COMPILE_OPTIONS "$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang,IntelLLVM>:-ffp-contract=off>")
+  COMPILE_OPTIONS "$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang,IntelLLVM>:-ffp-contract=off>;$<$<COMPILE_LANG_AND_ID:CXX,Intel>:-no-fma>")
 
 if (OPENSN_WITH_GPU)
   if (OPENSN_WITH_CUDA)

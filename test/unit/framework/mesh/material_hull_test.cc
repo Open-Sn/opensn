@@ -7,6 +7,7 @@
 #include "framework/mesh/raytrace/material_hull.h"
 #include "framework/runtime.h"
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <tuple>
 
@@ -220,6 +221,17 @@ TEST(MaterialHullTest, DegenerateTriangleIsFoundAtItsPoints)
   EXPECT_EQ(far_closest.y, 0.0);
   EXPECT_EQ(far_closest.z, 0.0);
 
+  // A thin triangle, 2^-30 wide at x = 1: the point is inside, so it is its own closest point,
+  // while the closest point of a point beyond AB is on AB.
+  const Vector3 thin_b(1.0, 0.0, 0.0);
+  const Vector3 thin_c(1.0, std::ldexp(1.0, -30), 0.0);
+  const Vector3 inside(0.75, 3.0 * std::ldexp(1.0, -33), 0.0);
+  EXPECT_LE((ClosestPointOnTriangle(inside, a, thin_b, thin_c) - inside).Norm(), 1.0e-20);
+  const Vector3 below(0.75, -1.0e-3, 0.0);
+  const Vector3 on_ab = ClosestPointOnTriangle(below, a, thin_b, thin_c);
+  EXPECT_EQ(on_ab.x, 0.75);
+  EXPECT_EQ(on_ab.y, 0.0);
+
   HullTriangle triangle;
   triangle.vertices = {a, a, c};
   triangle.back_material = 0;
@@ -250,4 +262,17 @@ TEST(MaterialHullTest, EndPointExclusions)
   // A point on the face between the duct (voxel 0,1,1) and the rest (voxel 0,0,1).
   EXPECT_THROW(hull->FindEndPointExclusions(Vector3(-0.8, -0.5, -0.3)), std::invalid_argument);
   EXPECT_FALSE(hull->FindTrianglesAt(Vector3(-0.8, -0.5, -0.3)).empty());
+
+  // A triangle between two cells of one material, as in a hull of every face, is found at the
+  // point but not excluded; a boundary triangle at the same point is.
+  HullTriangle interior;
+  interior.vertices = {Vector3(0.0, 0.0, 0.0), Vector3(1.0, 0.0, 0.0), Vector3(0.0, 1.0, 0.0)};
+  interior.back_material = 0;
+  interior.front_material = 0;
+  HullTriangle boundary = interior;
+  boundary.front_material = 1;
+  const MaterialHull two({interior, boundary}, {5});
+  const Vector3 shared(0.25, 0.25, 0.0);
+  EXPECT_EQ(two.FindTrianglesAt(shared).size(), 2U);
+  EXPECT_EQ(two.FindEndPointExclusions(shared), std::vector<std::uint32_t>{1});
 }

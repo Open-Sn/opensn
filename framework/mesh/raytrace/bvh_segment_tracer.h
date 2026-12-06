@@ -12,8 +12,11 @@ namespace opensn
  * Tracer that finds the triangles near a segment with a bounding volume hierarchy.
  *
  * The hierarchy is a binary tree of axis-aligned boxes built once with the binned surface-area
- * heuristic. A segment visits only the boxes it passes through, so its cost grows with the
- * logarithm of the number of triangles plus the number of triangles it crosses. The boxes are
+ * heuristic. A segment visits only the boxes it passes through, so its cost typically grows with
+ * the logarithm of the number of triangles plus the number of triangles it crosses. Boxes that
+ * overlap along the segment without holding a crossing still cost their tests: a segment through
+ * a stack of parallel triangles that it misses, all of whose boxes it passes through, tests every
+ * one of them, at a cost linear in their number. The boxes are
  * padded so that a triangle the segment-triangle test would report is never skipped: the
  * crossings are identical to those of BruteForceSegmentTracer.
  */

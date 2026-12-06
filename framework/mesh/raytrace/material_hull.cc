@@ -8,6 +8,9 @@
 #include "framework/utils/error.h"
 #include "framework/runtime.h"
 #include <algorithm>
+#include <array>
+#include <limits>
+#include <utility>
 #include <set>
 #include <string>
 #include <tuple>
@@ -42,7 +45,10 @@ GatherFromAllRanks(const std::vector<T>& local_values)
                          "The material hull is too large to gather.");
   }
 
-  std::vector<T> global_values(total_size);
+  // An allocation that fails on one rank is raised on every rank, so that none waits in the
+  // gather below.
+  std::vector<T> global_values;
+  RunWithCollectiveErrors([&global_values, total_size]() { global_values.resize(total_size); });
   mpi_comm.all_gather(local_values, global_values, sizes, displacements);
   return global_values;
 }
@@ -254,20 +260,25 @@ MaterialHull::FindTrianglesAt(const Vector3& point, const double relative_tolera
 std::vector<std::uint32_t>
 MaterialHull::FindEndPointExclusions(const Vector3& point, const double relative_tolerance) const
 {
-  auto found = FindTrianglesAt(point, relative_tolerance);
+  const auto found = FindTrianglesAt(point, relative_tolerance);
+  // Only domain-boundary triangles are excluded. A triangle between two cells of one material,
+  // which a hull of every face has, does not change the material and stays in the trace.
+  std::vector<std::uint32_t> exclusions;
   for (const auto t : found)
   {
     const auto& triangle = triangles_[t];
-    OpenSnInvalidArgumentIf(triangle.back_material != triangle.front_material and
-                              triangle.back_material != GetExteriorIndex() and
-                              triangle.front_material != GetExteriorIndex(),
+    const bool on_boundary =
+      triangle.back_material == GetExteriorIndex() or triangle.front_material == GetExteriorIndex();
+    OpenSnInvalidArgumentIf(triangle.back_material != triangle.front_material and not on_boundary,
                             "The point " + point.PrintStr() +
                               " lies on the interface between block ids " +
                               std::to_string(block_ids_[triangle.back_material]) + " and " +
                               std::to_string(block_ids_[triangle.front_material]) +
                               ", so a segment that ends there has no defined end material.");
+    if (on_boundary)
+      exclusions.push_back(t);
   }
-  return found;
+  return exclusions;
 }
 
 Vector3
@@ -288,38 +299,37 @@ ClosestPointOnTriangle(const Vector3& P, const Vector3& A, const Vector3& B, con
       return ClosestPointOnSegment(P, B, C);
     return ClosestPointOnSegment(P, C, A);
   }
-  const Vector3 ap = P - A;
-  const double d1 = ab.Dot(ap);
-  const double d2 = ac.Dot(ap);
-  if (d1 <= 0.0 and d2 <= 0.0)
-    return A;
+  // The point projects into the triangle when it lies on the inner side of every edge, measured
+  // with cross products that keep their relative accuracy on a thin triangle; the products of
+  // dot products of the region test of Ericson cancel there.
+  const Vector3 normal = ab.Cross(ac);
+  const Vector3 bc = C - B;
+  const Vector3 ca = A - C;
+  const double side_ab = normal.Dot(ab.Cross(P - A));
+  const double side_bc = normal.Dot(bc.Cross(P - B));
+  const double side_ca = normal.Dot(ca.Cross(P - C));
+  if (side_ab >= 0.0 and side_bc >= 0.0 and side_ca >= 0.0)
+    return P - (normal.Dot(P - A) / normal.NormSquare()) * normal;
 
-  const Vector3 bp = P - B;
-  const double d3 = ab.Dot(bp);
-  const double d4 = ac.Dot(bp);
-  if (d3 >= 0.0 and d4 <= d3)
-    return B;
-
-  const double vc = d1 * d4 - d3 * d2;
-  if (vc <= 0.0 and d1 >= 0.0 and d3 <= 0.0)
-    return A + (d1 / (d1 - d3)) * ab;
-
-  const Vector3 cp = P - C;
-  const double d5 = ab.Dot(cp);
-  const double d6 = ac.Dot(cp);
-  if (d6 >= 0.0 and d5 <= d6)
-    return C;
-
-  const double vb = d5 * d2 - d1 * d6;
-  if (vb <= 0.0 and d2 >= 0.0 and d6 <= 0.0)
-    return A + (d2 / (d2 - d6)) * ac;
-
-  const double va = d3 * d6 - d5 * d4;
-  if (va <= 0.0 and (d4 - d3) >= 0.0 and (d5 - d6) >= 0.0)
-    return B + ((d4 - d3) / ((d4 - d3) + (d5 - d6))) * (C - B);
-
-  const double denominator = 1.0 / (va + vb + vc);
-  return A + (vb * denominator) * ab + (vc * denominator) * ac;
+  // Otherwise the closest point is on an edge that the point lies outside of.
+  Vector3 closest;
+  double closest_distance = std::numeric_limits<double>::infinity();
+  const std::array<std::pair<Vector3, Vector3>, 3> edges = {
+    std::pair{A, B}, std::pair{B, C}, std::pair{C, A}};
+  const std::array<double, 3> sides = {side_ab, side_bc, side_ca};
+  for (size_t e = 0; e < 3; ++e)
+  {
+    if (sides[e] >= 0.0)
+      continue;
+    const Vector3 candidate = ClosestPointOnSegment(P, edges[e].first, edges[e].second);
+    const double distance = (candidate - P).NormSquare();
+    if (distance < closest_distance)
+    {
+      closest = candidate;
+      closest_distance = distance;
+    }
+  }
+  return closest;
 }
 
 } // namespace opensn

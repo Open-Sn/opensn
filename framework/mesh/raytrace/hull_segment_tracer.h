@@ -62,6 +62,9 @@ struct HullSegmentFrame
 
   double origin[3];
   double direction[3];
+  /// The end points as given, for the exact coplanarity check of a reported crossing.
+  Vector3 start;
+  Vector3 end;
   /// Axis along which the direction is largest (kz) and the two other axes.
   int kx = 0;
   int ky = 1;
@@ -138,8 +141,8 @@ public:
    * [s * (GetNumMaterials() + 1) + m] is the length of segment s in material m, the last index
    * being the exterior. end_material is the material at the end point of every segment.
    * start_materials receives the material at the start point of each segment, or
-   * INVALID_MATERIAL when the crossings of the segment are not consistent; see
-   * ComputeMaterialLengths.
+   * INVALID_MATERIAL when the crossings of the segment are not consistent, in which case the
+   * lengths of the segment are all zero and must not be used; see ComputeMaterialLengths.
    */
   void TraceLengths(const std::vector<HullSegment>& segments,
                     const std::vector<std::uint32_t>& excluded_triangles,
@@ -184,9 +187,11 @@ protected:
  * [m = end_material] + sum_k ([before_k = m] - [after_k = m]) = 1 while the sum is zero for
  * every other material. Returns HullSegmentTracer::INVALID_MATERIAL when the crossings do not
  * satisfy this, which means a crossing was missed or counted twice, and when a length is
- * negative by more than 1e-9 L, which means crossings were missed in pairs. These checks can
- * still miss errors: a segment that enters a material and leaves it again, with both crossings
- * missed, passes them with the length inside assigned to the material around it.
+ * negative by more than 1e-9 L, which means crossings were missed in pairs; the lengths are then
+ * all zero. A consistent segment can still hold a length between -1e-9 L and zero, from crossings
+ * close to each other whose fractions round out of order, and its lengths sum to L. These checks
+ * can still miss errors: a segment that enters a material and leaves it again, with both
+ * crossings missed, passes them with the length inside assigned to the material around it.
  *
  * end_material and the materials of the crossings must be below num_materials. The function
  * returns HullSegmentTracer::INVALID_MATERIAL, with zero lengths, when one is not.

@@ -12,6 +12,7 @@
 #include "framework/math/spatial_discretization/cell_mappings/cell_mapping.h"
 #include "framework/runtime.h"
 #include <filesystem>
+#include <cmath>
 #include <random>
 
 using namespace opensn;
@@ -245,6 +246,13 @@ TEST(HullSegmentTracerTest, SegmentInThePlaneOfATriangleDoesNotCrossIt)
   double fraction = -1.0;
   bool forward = false;
   EXPECT_FALSE(IntersectSegmentTriangle(frame, triangle, fraction, forward));
+
+  // In the plane y = x - z, the rounded shear gives a nonzero area and a fraction of 0.1 inside
+  // the segment; the exact check of the end points rejects it.
+  const std::array<Vector3, 3> oblique = {
+    Vector3(0.0, -1.0, 1.0), Vector3(1.0, 0.0, 1.0), Vector3(1.0, 2.0, -1.0)};
+  const HullSegmentFrame oblique_frame({Vector3(0.0, 0.0, 0.0), Vector3(2.0, -4.0, 6.0)});
+  EXPECT_FALSE(IntersectSegmentTriangle(oblique_frame, oblique, fraction, forward));
 }
 
 TEST(HullSegmentTracerTest, DistantStartPointKeepsTheCrossing)
@@ -677,6 +685,21 @@ TEST(HullSegmentTracerTest, ComputeMaterialLengthsRejectsMissedPairsAndInvalidIn
   EXPECT_EQ(
     ComputeMaterialLengths(missed_pair.data(), missed_pair.data() + 2, 5.0, 0, 2, lengths.data()),
     HullSegmentTracer::INVALID_MATERIAL);
+  // The lengths of an inconsistent segment are zero, not partial sums.
+  EXPECT_EQ(lengths, std::vector<double>(2, 0.0));
+  const std::vector<HullCrossing> unmatched = {{0.3, 0, 1, 0}};
+  EXPECT_EQ(
+    ComputeMaterialLengths(unmatched.data(), unmatched.data() + 1, 1.0, 1, 2, lengths.data()),
+    HullSegmentTracer::INVALID_MATERIAL);
+  EXPECT_EQ(lengths, std::vector<double>(2, 0.0));
+
+  // Two crossings whose fractions round out of order leave a length just below zero, within the
+  // documented -1e-9 L; the lengths still sum to L.
+  const std::vector<HullCrossing> close = {{0.5, 0, 1, 0}, {0.5 + std::ldexp(1.0, -32), 1, 0, 1}};
+  EXPECT_EQ(ComputeMaterialLengths(close.data(), close.data() + 2, 1.0, 0, 2, lengths.data()), 0U);
+  EXPECT_LT(lengths[1], 0.0);
+  EXPECT_GE(lengths[1], -1.0e-9);
+  EXPECT_DOUBLE_EQ(lengths[0] + lengths[1], 1.0);
 
   // Material indices out of range are rejected before any length is written.
   EXPECT_EQ(ComputeMaterialLengths(nullptr, nullptr, 5.0, 2, 2, lengths.data()),
