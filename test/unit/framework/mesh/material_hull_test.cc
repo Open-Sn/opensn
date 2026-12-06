@@ -210,6 +210,15 @@ TEST(MaterialHullTest, DegenerateTriangleIsFoundAtItsPoints)
   // Three collinear vertices.
   EXPECT_EQ(
     (ClosestPointOnTriangle(Vector3(0.0, 2.0, 0.0), a, Vector3(0.0, 0.5, 0.0), c) - c).Norm(), 0.0);
+  // A point far from collinear vertices, where the squared distances to the three edges round to
+  // the same value: the projection on the longest edge.
+  const Vector3 far_closest = ClosestPointOnTriangle(Vector3(1.5, 1.0e9, 0.0),
+                                                     Vector3(0.0, 0.0, 0.0),
+                                                     Vector3(1.0, 0.0, 0.0),
+                                                     Vector3(2.0, 0.0, 0.0));
+  EXPECT_EQ(far_closest.x, 1.5);
+  EXPECT_EQ(far_closest.y, 0.0);
+  EXPECT_EQ(far_closest.z, 0.0);
 
   HullTriangle triangle;
   triangle.vertices = {a, a, c};

@@ -84,9 +84,10 @@ public:
    */
   MaterialHull(std::vector<HullTriangle> triangles, std::vector<unsigned int> block_ids);
 
-  /// A tracer indexes the triangles of its hull, so a hull is never reassigned once built.
+  /// A tracer indexes the triangles of its hull, so a hull is never reassigned or moved from once
+  /// built. There is no move constructor: a hull constructed from an rvalue is a copy, and the
+  /// hull it is constructed from keeps its triangles.
   MaterialHull(const MaterialHull&) = default;
-  MaterialHull(MaterialHull&&) = default;
   MaterialHull& operator=(const MaterialHull&) = delete;
   MaterialHull& operator=(MaterialHull&&) = delete;
   ~MaterialHull() = default;
@@ -126,9 +127,11 @@ public:
    * segment that reaches a boundary point from the exterior crosses an excluded triangle at the
    * point, and that crossing is not reported. With the cell material as end material its
    * crossings are then inconsistent (TraceLengths returns HullSegmentTracer::INVALID_MATERIAL),
-   * unless they are also consistent with the exterior as end material, which is the material
-   * just before the point. A caller that cannot rule out an exterior approach traces again with
-   * the exterior as end material when the first trace is inconsistent.
+   * or consistent with a start material other than the material at the start point: a segment
+   * with no other crossing is consistent with either end material. A caller that cannot rule out
+   * an exterior approach therefore compares the start material returned with the material at the
+   * start point, which it must know, and when they differ traces again with the exterior as end
+   * material.
    *
    * A triangle is matched when it passes within relative_tolerance times its longest edge of
    * the point (see FindTrianglesAt), whether or not it contains the point. Near the point, the
@@ -147,8 +150,8 @@ private:
 
 /**
  * Returns the point of triangle ABC closest to P (Ericson, Real-Time Collision Detection, 5.1.5).
- * A triangle of zero area, with repeated or collinear vertices, is the union of its edges, and the
- * closest point of these edges is returned.
+ * A triangle of zero area, with repeated or collinear vertices, is its longest edge, and the
+ * closest point of that edge is returned.
  */
 Vector3
 ClosestPointOnTriangle(const Vector3& P, const Vector3& A, const Vector3& B, const Vector3& C);

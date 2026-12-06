@@ -277,12 +277,16 @@ ClosestPointOnTriangle(const Vector3& P, const Vector3& A, const Vector3& B, con
   const Vector3 ac = C - A;
   if (ab.Cross(ac).NormSquare() == 0.0)
   {
-    // A triangle of zero area, where the divisions below can be 0 / 0, is made of its edges.
-    Vector3 closest = ClosestPointOnSegment(P, A, B);
-    for (const auto& candidate : {ClosestPointOnSegment(P, B, C), ClosestPointOnSegment(P, C, A)})
-      if ((candidate - P).NormSquare() < (closest - P).NormSquare())
-        closest = candidate;
-    return closest;
+    // A triangle of zero area, where the divisions below can be 0 / 0, is a segment: its
+    // longest edge, which holds the third vertex. Projecting on that edge avoids comparing
+    // squared distances that round to the same value when the point is far away.
+    const Vector3 bc = C - B;
+    const Vector3 ca = A - C;
+    if (ab.NormSquare() >= bc.NormSquare() and ab.NormSquare() >= ca.NormSquare())
+      return ClosestPointOnSegment(P, A, B);
+    if (bc.NormSquare() >= ca.NormSquare())
+      return ClosestPointOnSegment(P, B, C);
+    return ClosestPointOnSegment(P, C, A);
   }
   const Vector3 ap = P - A;
   const double d1 = ab.Dot(ap);

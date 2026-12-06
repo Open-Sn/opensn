@@ -273,6 +273,25 @@ TEST(HullSegmentTracerTest, DistantStartPointKeepsTheCrossing)
   ExpectSameCrossings(brute_force.crossings, bvh.crossings);
 }
 
+TEST(HullSegmentTracerTest, HullConstructedFromAnRvalueKeepsTheTracedHull)
+{
+  // A hull has no move constructor: constructing one from an rvalue copies it, so a tracer of
+  // the original keeps valid triangle indices.
+  hull_test::VoxelModel model(1, 1, 2, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
+  model.At(0, 0, 1) = 1;
+  const auto hull = model.Hull(true);
+  const size_t num_triangles = hull->GetTriangles().size();
+  const auto tracer = HullSegmentTracer::Create("bvh", hull);
+  const MaterialHull other(std::move(*hull)); // NOLINT(performance-move-const-arg)
+  EXPECT_EQ(hull->GetTriangles().size(), num_triangles);
+  EXPECT_EQ(other.GetTriangles().size(), num_triangles);
+  const auto traced = TraceOne(*tracer, Vector3(0.3, 0.4, 0.25), Vector3(0.3, 0.4, 1.5), 1);
+  EXPECT_EQ(traced.start_material, 0U);
+  ASSERT_EQ(traced.crossings.size(), 1U);
+  EXPECT_NEAR(traced.lengths[0], 0.75, 1.0e-15);
+  EXPECT_NEAR(traced.lengths[1], 0.5, 1.0e-15);
+}
+
 TEST(HullSegmentTracerTest, SlabsMatchAnalyticLengths)
 {
   // Three slabs of thickness 1, 1 and 1 along z, in a 1 x 1 x 3 box.

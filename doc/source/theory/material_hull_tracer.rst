@@ -24,9 +24,12 @@ where :math:`\ell_m` is the length of the segment in material :math:`m`. Cross
 sections are constant in a material, so a face between two cells of the same
 material does not change the integrand. Only the faces across which the material
 changes matter, together with the faces on the domain boundary. A mesh can have
-millions of cells and only a few material regions. When these regions are compact
-and their surfaces stay fixed as the mesh is refined, the faces on these surfaces
-are few: their number grows like the two-thirds power of the number of cells. The
+millions of cells and only a few material regions. When these regions are compact,
+their surfaces stay fixed as the mesh is refined, and the refinement is about
+uniform and shape-regular in three dimensions, the faces on these surfaces are
+few: their number grows like the two-thirds power of the number of cells.
+Refinement concentrated near the surfaces puts a larger share of the faces on
+them. The
 hull is not always small: materials that alternate from cell to cell, such as thin
 layers each one cell thick, put a number of faces proportional to the number of
 cells on the hull, and the tracer then has no advantage over a walk through the
@@ -205,10 +208,14 @@ The exclusions assume that the segment reaches the point from inside the domain,
 through a cell that contains the point. A segment that reaches a boundary point
 from the exterior, which can happen in a non-convex domain, crosses an excluded
 triangle at the point, and that crossing is not reported. With the material of
-the cell as end material its crossings are then inconsistent, unless they are
-also consistent with the exterior as end material, which is the material just
-before the point. A caller that cannot rule out such an approach traces again
-with the exterior as end material when the first trace is inconsistent.
+the cell as end material its crossings are then inconsistent, or consistent with
+a start material other than the material at the start point: a segment with no
+other crossing, such as one from outside a cube to a point of its face, is
+consistent with either end material. The procedure therefore needs the material
+at the start point. A caller that cannot rule out an exterior approach compares
+it with the start material returned, and when they differ traces again with the
+exterior as end material. The uncollided problem does so: its start points are
+quadrature points of known cells.
 
 A triangle is matched when it passes within :math:`10^{-10}` times its longest
 edge of the point, whether or not it contains it, so that a point given with a
