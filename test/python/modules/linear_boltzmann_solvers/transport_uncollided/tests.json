@@ -1658,7 +1658,7 @@
   },
   {
     "file": "uncollided_file_rejections.py",
-    "comment": "Uncollided file compatibility rejects insufficient moments and cross-section mismatches",
+    "comment": "Uncollided file compatibility rejects insufficient moments and cross-section mismatches; a diagnostics file that is the flux file, under the same or another spelling of the path, is rejected before either file is written",
     "num_procs": 1,
     "checks": [
       {
@@ -1676,6 +1676,18 @@
       {
         "type": "KeyValuePair",
         "key": "UncollidedAdjointSwitchRejected=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedSameOutputFileRejected=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedAliasedOutputFileRejected=",
         "goldvalue": 1.0,
         "abs_tol": 0.0
       }

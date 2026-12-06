@@ -30,6 +30,7 @@
 #include <cmath>
 #include <exception>
 #include <algorithm>
+#include <filesystem>
 #include <array>
 #include <limits>
 #include <thread>
@@ -790,8 +791,28 @@ UncollidedProblem::Execute(const std::string& file_name,
   // Create h5 file. Rank 0 writes it, with the data of the other ranks gathered there.
   std::optional<H5FileHandle> file_handle;
   RunOnRoot(
-    [this, &file_name, &file_handle]()
+    [this, &file_name, &diagnostics_file_name, &file_handle]()
     {
+      // The diagnostics file is written while the flux file is open, so the two must differ,
+      // whatever the spelling of their paths.
+      if (not diagnostics_file_name.empty())
+      {
+        namespace fs = std::filesystem;
+        const auto Resolved = [](const std::string& path)
+        {
+          std::error_code error;
+          auto resolved = fs::weakly_canonical(fs::absolute(path, error), error);
+          return error ? fs::absolute(path).lexically_normal() : resolved;
+        };
+        std::error_code error;
+        const bool same_file =
+          Resolved(file_name) == Resolved(diagnostics_file_name) or
+          (fs::exists(file_name, error) and fs::exists(diagnostics_file_name, error) and
+           fs::equivalent(file_name, diagnostics_file_name, error));
+        OpenSnInvalidArgumentIf(same_file,
+                                GetName() + ": the diagnostics file \"" + diagnostics_file_name +
+                                  "\" is the uncollided flux file \"" + file_name + "\".");
+      }
       const auto raw_file = H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
       OpenSnInvalidArgumentIf(
         raw_file < 0, GetName() + ": failed to create uncollided flux file \"" + file_name + "\".");
