@@ -2766,6 +2766,74 @@
     ]
   },
   {
+    "file": "uncollided_cyclic_outflow.py",
+    "comment": "Every cell ray traced against the material hull without the conservation correction on 1 rank, on a ring of cells whose outflow graph has a cycle: generation succeeds, with the same flux as on 2 ranks",
+    "num_procs": 1,
+    "args": [
+      "correction=False"
+    ],
+    "outfileprefix": "uncollided_cyclic_outflow_uncorrected_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CyclicOutflowFluxSum=",
+        "goldvalue": 0.00283894762497539,
+        "rel_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_cyclic_outflow.py",
+    "comment": "Every cell ray traced against the material hull without the conservation correction on 2 ranks, on a ring of cells whose outflow graph has a cycle: generation succeeds, with the same flux as on 1 rank",
+    "num_procs": 2,
+    "args": [
+      "correction=False"
+    ],
+    "outfileprefix": "uncollided_cyclic_outflow_uncorrected_np2",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CyclicOutflowFluxSum=",
+        "goldvalue": 0.00283894762497539,
+        "rel_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_cyclic_outflow.py",
+    "comment": "Every cell ray traced against the material hull with the conservation correction on 1 rank, on a ring of cells whose outflow graph has a cycle: the cycle is reported",
+    "num_procs": 1,
+    "args": [
+      "correction=True"
+    ],
+    "outfileprefix": "uncollided_cyclic_outflow_corrected_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CyclicOutflowCorrectionRejected=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "uncollided_cyclic_outflow.py",
+    "comment": "Every cell ray traced against the material hull with the conservation correction on 2 ranks, on a ring of cells whose outflow graph has a cycle: the cycle is reported, as on 1 rank",
+    "num_procs": 2,
+    "args": [
+      "correction=True"
+    ],
+    "outfileprefix": "uncollided_cyclic_outflow_corrected_np2",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CyclicOutflowCorrectionRejected=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
     "file": "uncollided_adjoint_ray_trace.py",
     "comment": "Every cell ray traced against the material hull on 2 ranks in forward and in adjoint mode: the file written by rank 0 records the mode, so a forward problem rejects the adjoint file, an adjoint problem rejects the forward file and accepts the adjoint one; with one group and isotropic scattering the adjoint and forward scalar fluxes agree, and the adjoint balance closes",
     "num_procs": 2,

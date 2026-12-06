@@ -678,11 +678,19 @@ UncollidedProblem::BuildSweepOrdering(const SourcePoint& source_point)
   }
   catch (const boost::not_a_dag&)
   {
-    OpenSnLogicalError(GetName() +
-                       ": the cells cannot be ordered outward from the point source "
-                       "at " +
-                       source_point.location.PrintStr() +
-                       " because their face orientations form a cycle.");
+    // With method = "ray_trace" a cell is traced without waiting for any other, and only the
+    // conservation correction needs the cells upwind first. CorrectRayTracedCells orders the
+    // cells of the whole mesh and reports a cycle there, on any number of ranks, whereas a rank
+    // sees here only the faces between its own cells. Without the correction no order is
+    // needed, so the cells are taken in the order of their local ids.
+    OpenSnLogicalErrorIf(not ray_trace_all_cells_,
+                         GetName() +
+                           ": the cells cannot be ordered outward from the point source "
+                           "at " +
+                           source_point.location.PrintStr() +
+                           " because their face orientations form a cycle.");
+    sweep_order.resize(num_local_cells);
+    std::iota(sweep_order.rbegin(), sweep_order.rend(), size_t{0});
   }
   std::reverse(sweep_order.begin(), sweep_order.end());
 
