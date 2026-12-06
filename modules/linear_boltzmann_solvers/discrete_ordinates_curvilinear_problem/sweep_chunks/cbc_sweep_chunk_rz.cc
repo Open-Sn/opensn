@@ -46,6 +46,7 @@ CBCSweepChunkRZ::CBCSweepChunkRZ(DiscreteOrdinatesProblem& problem, LBSGroupset&
                problem.GetCellTransportViews(),
                problem.GetCellOutflowViews(),
                problem.GetQMomentsLocal(),
+               problem.GetFluxMomentLayout().GetGroupBlock(groupset.first_group),
                groupset,
                problem.GetBlockID2XSMap(),
                problem.GetNumMoments(),
@@ -370,7 +371,7 @@ CBCSweepChunkRZ::Sweep_Generic(AngleSet& angle_set)
       const double wn_d2m = d2m_row[m];
       for (std::size_t i = 0; i < cell_num_nodes; ++i)
       {
-        const auto ir = cell_transport_view.MapDOF(i, m, gs_gi);
+        const auto ir = cell_transport_view.MapBlockDOF(i, m, gs_gi);
         for (std::size_t gsg = 0; gsg < gs_size; ++gsg)
           destination_phi_[ir + gsg] += wn_d2m * b[gsg](i);
       }
@@ -510,7 +511,7 @@ CBCSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
     PRAGMA_UNROLL
     for (std::size_t i = 0; i < NumNodes; ++i)
       moment_dof_map[static_cast<std::size_t>(m) * NumNodes + i] =
-        cell_transport_view.MapDOF(i, m, gs_gi);
+        cell_transport_view.MapBlockDOF(i, m, gs_gi);
   }
 
   auto& face_mu_values = workspace_.face_mu_values;

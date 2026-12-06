@@ -19,6 +19,7 @@
 #include "caliper/cali.h"
 #include <cmath>
 #include <iomanip>
+#include <utility>
 
 namespace opensn
 {
@@ -33,9 +34,9 @@ constexpr double FISSION_SOURCE_TOL_DEFAULT = 1.0e-6;
  * the arbitrary eigenvector scale of power iteration does not enter.
  */
 double
-NormalizedFluxChange(const std::vector<double>& phi_old,
+NormalizedFluxChange(std::span<const double> phi_old,
                      const double production_old,
-                     const std::vector<double>& phi_new,
+                     std::span<const double> phi_new,
                      const double production_new)
 {
   double local_sums[2] = {0.0, 0.0};
@@ -168,7 +169,7 @@ PowerIterationKEigenSolver::InitializeSolver()
   if (reset_phi0_ and not restart_successful)
     LBSVecOps::SetPhiVectorScalarValues(*do_problem_, PhiSTLOption::PHI_OLD, 1.0);
 
-  F_prev_ = ComputeFissionProduction(*do_problem_, phi_old_local_);
+  F_prev_ = ComputeFissionProduction(*do_problem_, phi_old_local_.ConstBlocks());
 }
 
 void
@@ -200,11 +201,11 @@ PowerIterationKEigenSolver::ExecuteSolver()
   // zeroes the flux, and SetXSMap changes the fission production of the same flux. The first
   // eigenvalue update is therefore measured from the production of the current flux. A flux
   // without fission production starts again from the flat guess of Initialize().
-  F_prev_ = ComputeFissionProduction(*do_problem_, phi_old_local_);
+  F_prev_ = ComputeFissionProduction(*do_problem_, phi_old_local_.ConstBlocks());
   if (not(F_prev_ > 0.0) or not std::isfinite(F_prev_))
   {
     LBSVecOps::SetPhiVectorScalarValues(*do_problem_, PhiSTLOption::PHI_OLD, 1.0);
-    F_prev_ = ComputeFissionProduction(*do_problem_, phi_old_local_);
+    F_prev_ = ComputeFissionProduction(*do_problem_, phi_old_local_.ConstBlocks());
   }
 
   // The acceleration is built from the problem's current runtime objects for each Execute(), so a
@@ -227,7 +228,8 @@ PowerIterationKEigenSolver::ExecuteSolver()
   const bool test_fission_source = fission_source_tolerance_ > 0.0;
   std::vector<double> fission_source_previous;
   if (test_fission_source)
-    fission_source_previous = ComputeNormalizedCellFissionSources(*do_problem_, phi_old_local_);
+    fission_source_previous =
+      ComputeNormalizedCellFissionSources(*do_problem_, phi_old_local_.ConstBlocks());
   fission_source_change_ = 0.0;
 
   // Start power iterations
@@ -244,13 +246,14 @@ PowerIterationKEigenSolver::ExecuteSolver()
                          GetName() + ": invalid k_eff encountered: " + std::to_string(k_eff_));
 
     // The iterate at the start of this power iteration, for the convergence-rate estimate
-    phi_previous = phi_old_local_;
+    const auto phi_old = std::as_const(phi_old_local_).Data();
+    phi_previous.assign(phi_old.begin(), phi_old.end());
     const double production_previous = ComputeFissionProduction(*do_problem_, phi_previous);
 
     // Set the fission source
     {
       CALI_CXX_MARK_SCOPE("Source");
-      SetLBSFissionSource(phi_old_local_, false);
+      SetLBSFissionSource(std::as_const(phi_old_local_).Data(), false);
     }
     do_problem_->ScaleQMoments(1.0 / k_eff_);
 
@@ -274,7 +277,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
     // Recompute k-eigenvalue
     else
     {
-      const auto F_new = ComputeFissionProduction(*do_problem_, phi_new_local_);
+      const auto F_new = ComputeFissionProduction(*do_problem_, phi_new_local_.ConstBlocks());
       OpenSnLogicalErrorIf(
         F_prev_ == 0.0, GetName() + ": previous fission production is zero. Cannot update k_eff.");
       k_eff_ = F_new / F_prev_ * k_eff_;
@@ -300,8 +303,8 @@ PowerIterationKEigenSolver::ExecuteSolver()
     rate_estimator.Update(
       NormalizedFluxChange(phi_previous,
                            production_previous,
-                           phi_new_local_,
-                           ComputeFissionProduction(*do_problem_, phi_new_local_)));
+                           std::as_const(phi_new_local_).Data(),
+                           ComputeFissionProduction(*do_problem_, phi_new_local_.ConstBlocks())));
     const bool k_change_converged =
       rate_estimator.Passes(k_eff_change, std::max(k_tolerance_, 1.0e-12));
     // The k-eigenvalue can settle before the flux shape: in a large, loosely coupled core a
@@ -309,7 +312,8 @@ PowerIterationKEigenSolver::ExecuteSolver()
     bool fission_source_converged = true;
     if (test_fission_source)
     {
-      auto fission_source = ComputeNormalizedCellFissionSources(*do_problem_, phi_new_local_);
+      auto fission_source =
+        ComputeNormalizedCellFissionSources(*do_problem_, phi_new_local_.ConstBlocks());
       fission_source_change_ =
         ComputeFissionSourceRMSChange(fission_source_previous, fission_source);
       fission_source_previous = std::move(fission_source);
@@ -413,21 +417,23 @@ PowerIterationKEigenSolver::ComputeBalanceTable() const
 }
 
 void
-PowerIterationKEigenSolver::SetLBSFissionSource(const std::vector<double>& input,
-                                                const bool additive)
+PowerIterationKEigenSolver::SetLBSFissionSource(std::span<const double> input, const bool additive)
 {
   if (not additive)
     do_problem_->ZeroQMoments();
 
+  const GroupsetBlockedSpan<const double> phi(input, do_problem_->GetFluxMomentLayout());
   for (const auto& groupset : groupsets_)
   {
-    active_set_source_function_(
-      groupset, q_moments_local_, input, APPLY_AGS_FISSION_SOURCES | APPLY_WGS_FISSION_SOURCES);
+    active_set_source_function_(groupset,
+                                q_moments_local_.Blocks(),
+                                phi,
+                                APPLY_AGS_FISSION_SOURCES | APPLY_WGS_FISSION_SOURCES);
   }
 }
 
 void
-PowerIterationKEigenSolver::SetLBSScatterSource(const std::vector<double>& input,
+PowerIterationKEigenSolver::SetLBSScatterSource(std::span<const double> input,
                                                 const bool additive,
                                                 const bool suppress_wg_scat)
 {
@@ -438,9 +444,10 @@ PowerIterationKEigenSolver::SetLBSScatterSource(const std::vector<double>& input
   if (suppress_wg_scat)
     source_flags |= SUPPRESS_WG_SCATTER;
 
+  const GroupsetBlockedSpan<const double> phi(input, do_problem_->GetFluxMomentLayout());
   for (const auto& groupset : groupsets_)
   {
-    active_set_source_function_(groupset, q_moments_local_, input, source_flags);
+    active_set_source_function_(groupset, q_moments_local_.Blocks(), phi, source_flags);
   }
 }
 

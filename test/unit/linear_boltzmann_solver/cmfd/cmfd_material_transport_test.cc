@@ -19,6 +19,7 @@
 #include <fstream>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace opensn;
@@ -133,7 +134,7 @@ TEST(CMFDMaterialTransport, MixedAggregatesMatchIndependentVacuumDGReference)
     EXPECT_TRUE(solver->IsConverged());
     EXPECT_GT(cmfd->GetNumAppliedCorrections(), 0);
     EXPECT_NEAR(solver->GetEigenvalue(), expected_k, 1.0e-9);
-    const auto& phi = problem->GetPhiNewLocal();
+    const auto phi = std::as_const(*problem).GetPhiNewLocal().Data();
     const double production = ComputeFissionProduction(*problem, phi);
     ASSERT_GT(production, 0.0);
     const auto vacuum_boundary = problem->FindBoundaryID("zmax");

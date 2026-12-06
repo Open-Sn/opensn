@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdint>
 #include <unordered_map>
+#include <utility>
 
 namespace opensn
 {
@@ -50,14 +51,13 @@ namespace
  */
 double
 ComputeFissionProductionImpl(const LBSProblem& lbs_problem,
-                             const std::vector<double>& phi,
+                             const GroupsetBlockedSpan<const double>& phi,
                              std::vector<double>* cell_sources)
 {
   const auto& grid = lbs_problem.GetGrid();
   const auto& cell_transport_views = lbs_problem.GetCellTransportViews();
   const auto& unit_cell_matrices = lbs_problem.GetUnitCellMatrices();
-  assert(phi.size() == lbs_problem.GetPhiNewLocal().size() &&
-         "ComputeFissionProduction size mismatch.");
+  const auto phi_group_blocks = phi.GetGroupBlocks(lbs_problem.GetFluxMomentLayout());
   const bool include_delayed_production = UseDelayedNeutronProduction(lbs_problem);
   const bool adjoint = lbs_problem.GetOptions().adjoint;
 
@@ -106,12 +106,12 @@ ComputeFissionProductionImpl(const LBSProblem& lbs_problem,
     const int num_nodes = transport_view.GetNumNodes();
     for (int i = 0; i < num_nodes; ++i)
     {
-      const auto uk_map = transport_view.MapDOF(i, 0, 0);
       const double IntV_ShapeI = cell_matrices.intV_shapeI(i);
 
       for (unsigned int gp = first_grp; gp <= last_grp; ++gp)
       {
-        const double value = production[gp] * phi[uk_map + gp] * IntV_ShapeI;
+        const double value =
+          production[gp] * phi_group_blocks[gp][transport_view.MapBlockDOF(i, 0, gp)] * IntV_ShapeI;
         local_production += value;
         cell_production += value;
       }
@@ -133,16 +133,23 @@ ComputeFissionProductionImpl(const LBSProblem& lbs_problem,
 } // namespace
 
 double
-ComputeFissionProduction(const LBSProblem& lbs_problem, const std::vector<double>& phi)
+ComputeFissionProduction(const LBSProblem& lbs_problem,
+                         const GroupsetBlockedSpan<const double>& phi)
 {
   return ComputeFissionProductionImpl(lbs_problem, phi, nullptr);
 }
 
-std::vector<double>
-ComputeNormalizedCellFissionSources(const LBSProblem& lbs_problem, const std::vector<double>& phi)
+double
+ComputeFissionProduction(const LBSProblem& lbs_problem, std::span<const double> phi)
 {
-  OpenSnLogicalErrorIf(phi.size() != lbs_problem.GetPhiNewLocal().size(),
-                       "Fission-source flux vector size does not match the problem.");
+  return ComputeFissionProduction(
+    lbs_problem, GroupsetBlockedSpan<const double>(phi, lbs_problem.GetFluxMomentLayout()));
+}
+
+std::vector<double>
+ComputeNormalizedCellFissionSources(const LBSProblem& lbs_problem,
+                                    const GroupsetBlockedSpan<const double>& phi)
+{
   std::vector<double> sources;
   ComputeFissionProductionImpl(lbs_problem, phi, &sources);
   // The sources are divided by their own global sum, not by the physical production, which also
@@ -159,6 +166,15 @@ ComputeNormalizedCellFissionSources(const LBSProblem& lbs_problem, const std::ve
   for (auto& value : sources)
     value /= global_sum;
   return sources;
+}
+
+std::vector<double>
+ComputeNormalizedCellFissionSources(const LBSProblem& lbs_problem, std::span<const double> phi)
+{
+  OpenSnLogicalErrorIf(phi.size() != lbs_problem.GetFluxMomentLayout().GetNumLocalDOFs(),
+                       "Fission-source flux vector size does not match the problem.");
+  return ComputeNormalizedCellFissionSources(
+    lbs_problem, GroupsetBlockedSpan<const double>(phi, lbs_problem.GetFluxMomentLayout()));
 }
 
 double
@@ -185,13 +201,20 @@ ComputeFissionSourceRMSChange(const std::vector<double>& previous,
 }
 
 double
-ComputeFissionRate(const LBSProblem& lbs_problem, const std::vector<double>& phi)
+ComputeFissionRate(const LBSProblem& lbs_problem, std::span<const double> phi)
+{
+  return ComputeFissionRate(
+    lbs_problem, GroupsetBlockedSpan<const double>(phi, lbs_problem.GetFluxMomentLayout()));
+}
+
+double
+ComputeFissionRate(const LBSProblem& lbs_problem, const GroupsetBlockedSpan<const double>& phi)
 {
 
   const auto& grid = lbs_problem.GetGrid();
   const auto& cell_transport_views = lbs_problem.GetCellTransportViews();
   const auto& unit_cell_matrices = lbs_problem.GetUnitCellMatrices();
-  assert(phi.size() == lbs_problem.GetPhiNewLocal().size() && "ComputeFissionRate size mismatch.");
+  const auto phi_group_blocks = phi.GetGroupBlocks(lbs_problem.GetFluxMomentLayout());
 
   const auto first_grp = 0;
   const auto last_grp = lbs_problem.GetNumGroups() - 1;
@@ -215,12 +238,12 @@ ComputeFissionRate(const LBSProblem& lbs_problem, const std::vector<double>& phi
     const int num_nodes = transport_view.GetNumNodes();
     for (auto i = 0; i < num_nodes; ++i)
     {
-      const auto uk_map = transport_view.MapDOF(i, 0, 0);
       const double IntV_ShapeI = cell_matrices.intV_shapeI(i);
 
       // Loop over groups
       for (unsigned int g = first_grp; g <= last_grp; ++g)
-        local_fission_rate += sigma_f[g] * phi[uk_map + g] * IntV_ShapeI;
+        local_fission_rate +=
+          sigma_f[g] * phi_group_blocks[g][transport_view.MapBlockDOF(i, 0, g)] * IntV_ShapeI;
     } // for node
   } // for cell
 
@@ -250,7 +273,7 @@ ComputePrecursors(LBSProblem& lbs_problem)
   const auto& grid = lbs_problem.GetGrid();
   const auto& discretization = lbs_problem.GetSpatialDiscretization();
   const auto& cell_transport_views = lbs_problem.GetCellTransportViews();
-  const auto& phi_new_local = lbs_problem.GetPhiNewLocal();
+  const auto phi_new_local = std::as_const(lbs_problem).GetPhiNewLocal().Data();
 
   for (const auto& cell : grid->GetLocalCells())
   {
@@ -263,10 +286,9 @@ ComputePrecursors(LBSProblem& lbs_problem)
 
     for (int i = 0; i < transport_view.GetNumNodes(); ++i)
     {
-      const auto uk_map = transport_view.MapDOF(i, 0, 0);
       double delayed_production = 0.0;
       for (unsigned int g = 0; g < lbs_problem.GetNumGroups(); ++g)
-        delayed_production += nu_delayed_sigma_f[g] * phi_new_local[uk_map + g];
+        delayed_production += nu_delayed_sigma_f[g] * phi_new_local[transport_view.MapDOF(i, 0, g)];
 
       const size_t node_base = discretization.MapDOFLocal(*cell, i) * J;
       for (unsigned int j = 0; j < precursors.size(); ++j)

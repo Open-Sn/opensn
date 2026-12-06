@@ -4,6 +4,7 @@
 #pragma once
 
 #include <cstddef>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -24,12 +25,12 @@ std::vector<double> CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem& do_pr
                                            unsigned int num_groups,
                                            unsigned int group_aggregation_size,
                                            const CMFDCoarseMesh& coarse_mesh,
-                                           const std::vector<double>& phi);
+                                           std::span<const double> phi);
 std::vector<double> CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem& do_problem,
                                            unsigned int first_group,
                                            unsigned int num_groups,
                                            const CMFDCoarseMesh& coarse_mesh,
-                                           const std::vector<double>& phi);
+                                           std::span<const double> phi);
 
 /**
  * Return whether the prolongation ratio `coarse_phi_new / coarse_phi_old` of one coarse value is
@@ -95,6 +96,6 @@ void CMFDApplyFineCellRatios(const DiscreteOrdinatesProblem& do_problem,
                              unsigned int group_aggregation_size,
                              const std::vector<double>& fine_cell_ratios,
                              bool all_moments,
-                             std::vector<double>& phi);
+                             std::span<double> phi);
 
 } // namespace opensn

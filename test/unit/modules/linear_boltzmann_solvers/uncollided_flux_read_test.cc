@@ -325,8 +325,8 @@ TEST(UncollidedFluxReadTest, ReadsLocalCellsInAnyFileOrder)
 
   const auto& discretization = problem->GetSpatialDiscretization();
   const auto& views = problem->GetCellTransportViews();
-  EXPECT_EQ(data.local_flux_moments.size(), problem->GetPhiNewLocal().size());
-  if (data.local_flux_moments.size() != problem->GetPhiNewLocal().size())
+  EXPECT_EQ(data.local_flux_moments.size(), problem->GetPhiNewLocal().Size());
+  if (data.local_flux_moments.size() != problem->GetPhiNewLocal().Size())
     return;
   size_t mismatches = 0;
   for (const auto& cell : problem->GetGrid()->GetLocalCells())
