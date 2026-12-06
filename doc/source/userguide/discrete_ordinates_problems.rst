@@ -959,8 +959,10 @@ This convention is not continuous across the plane. A source of strength
 domain, and its image adds an equal source on the other side; on the plane, the
 same input emits :math:`S/2` into the domain. The mesh places a source within
 :math:`10^{-6}` of a boundary face on that face, so a source closer than this to
-a reflecting plane, but not on it to round-off, is rejected. Place a source that
-is meant to be on the plane exactly on it.
+a reflecting plane, but not on it to round-off, is rejected. On the plane to
+round-off means within :math:`10^{-12}` times the shortest edge of the faces of
+the plane, whatever the distance of the plane from the origin. Place a source
+that is meant to be on the plane exactly on it.
 
 A plain discrete-ordinates point source, without the uncollided flux, puts all
 of its strength into the domain. The equivalent octant problem solved that way

@@ -456,10 +456,17 @@ UncollidedProblem::ComputeReflectionPlanes(std::vector<std::string>& errors) con
     bool planar = true;
     Vector3 normal;
     double offset = 0.0;
+    double min_edge = std::numeric_limits<double>::max();
     for (const auto& cell : grid_->GetLocalCells())
       for (const auto& face : cell->faces)
         if (not face.has_neighbor and face.neighbor_id == boundary_id)
         {
+          const size_t num_vertices = face.vertex_ids.size();
+          for (size_t v = 0; v < num_vertices; ++v)
+            min_edge = std::min(min_edge,
+                                (grid_->GlobalVertex(face.vertex_ids[(v + 1) % num_vertices]) -
+                                 grid_->GlobalVertex(face.vertex_ids[v]))
+                                  .Norm());
           if (not found_face)
           {
             normal = face.normal.Normalized();
@@ -476,9 +483,9 @@ UncollidedProblem::ComputeReflectionPlanes(std::vector<std::string>& errors) con
       // The faces of a boundary can be on any rank. The first rank that has some sets the
       // plane, and the planes of the other ranks are compared with it.
       const int num_ranks = opensn::mpi_comm.size();
-      constexpr int num_values = 6;
+      constexpr int num_values = 7;
       const std::vector<double> local_plane = {
-        found_face ? 1.0 : 0.0, planar ? 1.0 : 0.0, normal.x, normal.y, normal.z, offset};
+        found_face ? 1.0 : 0.0, planar ? 1.0 : 0.0, normal.x, normal.y, normal.z, offset, min_edge};
       std::vector<int> counts(num_ranks, num_values);
       std::vector<int> offsets(num_ranks, 0);
       for (int rank = 0; rank < num_ranks; ++rank)
@@ -493,6 +500,7 @@ UncollidedProblem::ComputeReflectionPlanes(std::vector<std::string>& errors) con
         const double* plane = &planes_of_ranks[static_cast<size_t>(rank) * num_values];
         if (plane[0] == 0.0)
           continue;
+        min_edge = std::min(min_edge, plane[6]);
         const Vector3 rank_normal(plane[2], plane[3], plane[4]);
         if (not found_face)
         {
@@ -513,7 +521,7 @@ UncollidedProblem::ComputeReflectionPlanes(std::vector<std::string>& errors) con
     else if (not planar)
       errors.emplace_back("reflecting boundary \"" + name + "\" is not planar.");
     else
-      planes.push_back({boundary_id, normal, offset});
+      planes.push_back({boundary_id, normal, offset, min_edge});
   }
 
   for (size_t i = 0; i < planes.size(); ++i)

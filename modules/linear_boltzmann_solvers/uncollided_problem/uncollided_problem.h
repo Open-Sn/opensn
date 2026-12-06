@@ -76,6 +76,8 @@ protected:
     std::uint64_t boundary_id = 0;
     Vector3 normal;
     double offset = 0.0;
+    /// Shortest edge of the faces of the boundary, which scales the on-plane tolerance.
+    double min_edge = 0.0;
   };
 
   struct SourcePoint
@@ -144,15 +146,23 @@ protected:
   /// boundary condition.
   std::vector<ReflectionPlane> ComputeReflectionPlanes(std::vector<std::string>& errors) const;
 
-  /// Signed distance from @p point to @p plane, and whether the point lies on the plane, to the
-  /// tolerance used for every on-plane decision about a point source.
+  /**
+   * Signed distance from @p point to @p plane, and whether the point lies on the plane, to the
+   * tolerance used for every on-plane decision about a point source. The tolerance, 1e-12 times
+   * the shortest edge of the faces of the plane, is that of SubtendedAngleFraction for a face
+   * that contains the point, 1e-12 times the longest edge of a side triangle of the face, or
+   * smaller. A point on the plane is therefore also on the face of its cell for the solid-angle
+   * calculation, which then gives the half of the directions on the domain side. The tolerance
+   * does not grow with the distance of the plane from the origin: a point within round-off of an
+   * oblique plane far from the origin is not on it, and the placement check rejects it.
+   */
   static double PlaneDistance(const ReflectionPlane& plane, const Vector3& point)
   {
     return plane.normal.Dot(point) - plane.offset;
   }
   static bool IsOnPlane(const ReflectionPlane& plane, const Vector3& point)
   {
-    return std::abs(PlaneDistance(plane, point)) <= 1.0e-12 * std::max(1.0, std::abs(plane.offset));
+    return std::abs(PlaneDistance(plane, point)) <= 1.0e-12 * plane.min_edge;
   }
 
   /// Stores the reflection planes once the configuration has been validated.

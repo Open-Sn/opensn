@@ -63,7 +63,7 @@
   },
   {
     "file": "uncollided_reflecting_source_rejected.py",
-    "comment": "Reflecting uncollided generation rejects sources on internal faces, edges and vertices and sources within 1e-6 of a reflecting boundary, and accepts a source on a reflecting boundary",
+    "comment": "Reflecting uncollided generation rejects sources on internal faces, edges and vertices and sources within 1e-6 of a reflecting boundary, and accepts a source on a reflecting boundary, also for a mesh at x = 1e6",
     "num_procs": 1,
     "checks": [
       {
@@ -81,6 +81,18 @@
       {
         "type": "KeyValuePair",
         "key": "UncollidedReflectingNearPlaneSourceRejected=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedReflectingFarPlaneSourceAccepted=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedReflectingFarNearPlaneSourceRejected=",
         "goldvalue": 1.0,
         "abs_tol": 0.0
       }
