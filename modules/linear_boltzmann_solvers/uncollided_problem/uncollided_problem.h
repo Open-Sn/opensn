@@ -51,6 +51,10 @@ public:
   /// factors and relative balance residuals after the conservation correction ("alpha s" and
   /// "balance residual s", indexed [cell * num_groups + group] in the order of the cell ids),
   /// and the same residuals for the swept cells ("bulk cell ids s", "bulk balance residual s").
+  /// These per-source datasets exist only with the conservation correction: with
+  /// conservation_correction = false the file holds the attributes alone. A reader checks the
+  /// attribute "conservation correction" (1 or 0) before it opens them; the attributes
+  /// "num groups" and "num sources" give the sizes.
   void Execute(const std::string& file_name,
                unsigned int progress_interval,
                const std::string& diagnostics_file_name = "");
