@@ -69,9 +69,17 @@ private:
   /// Unset until a step is taken after Initialize(), then whether every step converged.
   std::optional<bool> converged_;
 
-  /// Previous time step vectors
+  /// Scalar flux and precursors that the last step started from: the state at t^n for the theta
+  /// scheme and the BDF2 starting state (1 + w) y^n - w y^{n-1} for BDF2.
   std::vector<double> phi_prev_local_;
   std::vector<double> precursor_prev_local_;
+
+  /// BDF2 history: the state at the start of the last step and that step's size. Initialize()
+  /// clears it, unless restart data restores it, and the next step is a backward-Euler step.
+  std::vector<std::vector<double>> psi_history_local_;
+  std::vector<double> phi_history_local_;
+  std::vector<double> precursor_history_local_;
+  double history_dt_ = 0.0;
 
   /// State tracked by CheckPrecursorStatus() to detect transitions.
   bool precursor_status_reported_ = false;
@@ -82,12 +90,18 @@ private:
   /// Time discretization values and methods. dt_ and theta_ are this solver's settings; the
   /// problem holds the values of the step being taken.
   double dt_ = 0.0;
+  /// 1 for BDF2, whose steps are backward-Euler solves.
   double theta_ = 0.0;
+  bool bdf2_ = false;
+  bool theta_specified_ = false;
   double stop_time_ = 0.1;
   double current_time_ = 0.0;
   /// Time-discretization parameters used by the most recent completed Advance.
   double last_dt_ = 0.0;
   double last_theta_ = 0.0;
+  /// Size of the solve of the last step (theta_n dt for BDF2) and its BDF2 history weight w.
+  double last_solve_dt_ = 0.0;
+  double last_history_weight_ = 0.0;
   unsigned int step_ = 0;
   bool verbose_ = true;
   bool enforce_stop_time_ = false;

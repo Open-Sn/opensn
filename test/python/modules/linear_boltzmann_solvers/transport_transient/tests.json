@@ -2048,5 +2048,131 @@
         "abs_tol": 1e-10
       }
     ]
+  },
+  {
+    "file": "transient_bdf2_infinite_medium.py",
+    "comment": "BDF2 in an infinite medium with two groups and two precursor families: variable Advance steps and a shortened Execute step match the textbook variable-step BDF2 recurrence, sources are evaluated at t^{n+1}, the balance closes against the previous inventory, the pure-absorber error converges at second order, a failed step keeps the state and is retried as a backward-Euler step, and theta with bdf2, SetTheta and a step ratio of 1 + sqrt(2) are rejected",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_RECURRENCE_MAX_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_EXECUTE_MAX_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_FAILED_STEP_MAX_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_FAILED_STEP_RAISED=",
+        "goldvalue": 1.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_BALANCE_MAX_REL_RESIDUAL=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_BALANCE_MAX_INITIAL_MISMATCH=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_ORDER_MIN=",
+        "goldvalue": 2.0,
+        "abs_tol": 0.1
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_REJECTED=",
+        "goldvalue": 1.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "transient_bdf2_slab_convergence.py",
+    "outfileprefix": "transient_bdf2_slab_convergence_aah",
+    "comment": "BDF2 converges at second order in time in a heterogeneous slab with leakage, and its balance closes (AAH)",
+    "num_procs": 2,
+    "args": [
+      "sweep_type=\"AAH\""
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_SLAB_ORDER=",
+        "goldvalue": 2.0,
+        "abs_tol": 0.05
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_SLAB_BALANCE_MAX_REL_RESIDUAL=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transient_bdf2_slab_convergence.py",
+    "outfileprefix": "transient_bdf2_slab_convergence_cbc",
+    "comment": "BDF2 converges at second order in time in a heterogeneous slab with leakage, and its balance closes (CBC)",
+    "num_procs": 2,
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_SLAB_ORDER=",
+        "goldvalue": 2.0,
+        "abs_tol": 0.05
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_SLAB_BALANCE_MAX_REL_RESIDUAL=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transient_bdf2_restart.py",
+    "comment": "A BDF2 transient with precursors resumed from restart data after a shortened step reproduces the uninterrupted transient, also when the steps after a much shorter last step double back to dt, and a theta solver rejects the BDF2 restart data",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_RESTART_MAX_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_RESTART_SHORT_STEP_MAX_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_RESTART_SCHEME_MISMATCH_REJECTED=",
+        "goldvalue": 1.0,
+        "abs_tol": 1e-12
+      }
+    ]
   }
 ]

@@ -199,8 +199,8 @@ The boundary is active when:
 * ``time >= start_time``
 * ``time <= end_time``
 
-where ``time`` is the evaluation time of the step, :math:`t^{n+\theta}` (see
-:doc:`../theory/time_discretization`). Both ends of the window are inclusive,
+where ``time`` is the evaluation time of the step, :math:`t^{n+\theta}` for the
+theta scheme and :math:`t^{n+1}` for BDF2 (see :doc:`../theory/time_discretization`). Both ends of the window are inclusive,
 and the comparisons allow a relative round-off tolerance of :math:`10^{-12}`, so
 a time accumulated from repeated steps (for example twenty steps of 0.05) is
 treated the same as the exact time.
@@ -429,8 +429,8 @@ The source is active when:
 * ``time >= start_time``
 * ``time <= end_time``
 
-where ``time`` is the evaluation time of the step, :math:`t^{n+\theta}` (see
-:doc:`../theory/time_discretization`). Both ends of the window are inclusive,
+where ``time`` is the evaluation time of the step, :math:`t^{n+\theta}` for the
+theta scheme and :math:`t^{n+1}` for BDF2 (see :doc:`../theory/time_discretization`). Both ends of the window are inclusive,
 and the comparisons allow a relative round-off tolerance of :math:`10^{-12}`, so
 a time accumulated from repeated steps (for example twenty steps of 0.05) is
 treated the same as the exact time.
