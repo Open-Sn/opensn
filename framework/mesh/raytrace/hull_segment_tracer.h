@@ -179,7 +179,13 @@ protected:
  * the material at the start point, which is the only material m with
  * [m = end_material] + sum_k ([before_k = m] - [after_k = m]) = 1 while the sum is zero for
  * every other material. Returns HullSegmentTracer::INVALID_MATERIAL when the crossings do not
- * satisfy this, which means a crossing was missed or counted twice.
+ * satisfy this, which means a crossing was missed or counted twice, and when a length is
+ * negative by more than 1e-9 L, which means crossings were missed in pairs. These checks can
+ * still miss errors: a segment that enters a material and leaves it again, with both crossings
+ * missed, passes them with the length inside assigned to the material around it.
+ *
+ * end_material and the materials of the crossings must be below num_materials. The function
+ * returns HullSegmentTracer::INVALID_MATERIAL, with zero lengths, when one is not.
  */
 std::uint32_t ComputeMaterialLengths(const HullCrossing* begin,
                                      const HullCrossing* end,

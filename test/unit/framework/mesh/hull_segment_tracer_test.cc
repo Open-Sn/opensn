@@ -642,6 +642,34 @@ TEST(HullSegmentTracerTest, ComputeMaterialLengthsDetectsInconsistentCrossings)
     HullSegmentTracer::INVALID_MATERIAL);
 }
 
+TEST(HullSegmentTracerTest, ComputeMaterialLengthsRejectsMissedPairsAndInvalidIndices)
+{
+  // A path of length 5 in material 0 through two slabs of material 1, [1, 2] and [3, 4].
+  const std::vector<HullCrossing> all = {
+    {0.2, 0, 0, 1}, {0.4, 1, 1, 0}, {0.6, 2, 0, 1}, {0.8, 3, 1, 0}};
+  std::vector<double> lengths(2);
+  EXPECT_EQ(ComputeMaterialLengths(all.data(), all.data() + 4, 5.0, 0, 2, lengths.data()), 0U);
+  EXPECT_NEAR(lengths[0], 3.0, 1.0e-15);
+  EXPECT_NEAR(lengths[1], 2.0, 1.0e-15);
+
+  // Without the crossings at 1 and 4 the net counts still agree, but material 1 would have a
+  // length of -1.
+  const std::vector<HullCrossing> missed_pair = {all[1], all[2]};
+  EXPECT_EQ(
+    ComputeMaterialLengths(missed_pair.data(), missed_pair.data() + 2, 5.0, 0, 2, lengths.data()),
+    HullSegmentTracer::INVALID_MATERIAL);
+
+  // Material indices out of range are rejected before any length is written.
+  EXPECT_EQ(ComputeMaterialLengths(nullptr, nullptr, 5.0, 2, 2, lengths.data()),
+            HullSegmentTracer::INVALID_MATERIAL);
+  EXPECT_EQ(lengths, std::vector<double>(2, 0.0));
+  const std::vector<HullCrossing> bad_material = {{0.5, 0, 7, 0}};
+  EXPECT_EQ(
+    ComputeMaterialLengths(bad_material.data(), bad_material.data() + 1, 5.0, 0, 2, lengths.data()),
+    HullSegmentTracer::INVALID_MATERIAL);
+  EXPECT_EQ(lengths, std::vector<double>(2, 0.0));
+}
+
 TEST(HullSegmentTracerTest, CreateAndBatchInterface)
 {
   const auto model = hull_test::MakeDoglegVoxelModel();
