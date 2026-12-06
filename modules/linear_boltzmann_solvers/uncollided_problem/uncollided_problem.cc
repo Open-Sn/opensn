@@ -94,6 +94,22 @@ GatherOnRoot(const std::vector<T>& local_values)
   return global_values;
 }
 
+/// As above, for a vector the caller no longer needs: on one rank it is returned without a copy,
+/// and on several ranks its storage is released once it has been sent. Collective.
+template <typename T>
+std::vector<T>
+GatherOnRoot(std::vector<T>&& local_values)
+{
+  if (opensn::mpi_comm.size() == 1)
+  {
+    std::vector<T> values = std::move(local_values);
+    return values;
+  }
+  auto global_values = GatherOnRoot(static_cast<const std::vector<T>&>(local_values));
+  std::vector<T>().swap(local_values);
+  return global_values;
+}
+
 /// Runs work on rank 0. If it throws, every rank throws, so that no rank waits for a rank that
 /// has stopped. Collective.
 template <typename Work>
@@ -871,12 +887,12 @@ UncollidedProblem::Execute(const std::string& file_name,
       cell_sigma_t[static_cast<size_t>(cell->local_id) * num_groups_ + g] = sigma_t[g];
   }
   // The file stores the cells of all ranks, rank after rank.
-  const auto all_global_ids = GatherOnRoot(global_ids);
-  const auto all_cell_node_counts = GatherOnRoot(cell_node_counts);
-  const auto all_nodes_x = GatherOnRoot(nodes_x);
-  const auto all_nodes_y = GatherOnRoot(nodes_y);
-  const auto all_nodes_z = GatherOnRoot(nodes_z);
-  const auto all_cell_sigma_t = GatherOnRoot(cell_sigma_t);
+  const auto all_global_ids = GatherOnRoot(std::move(global_ids));
+  const auto all_cell_node_counts = GatherOnRoot(std::move(cell_node_counts));
+  const auto all_nodes_x = GatherOnRoot(std::move(nodes_x));
+  const auto all_nodes_y = GatherOnRoot(std::move(nodes_y));
+  const auto all_nodes_z = GatherOnRoot(std::move(nodes_z));
+  const auto all_cell_sigma_t = GatherOnRoot(std::move(cell_sigma_t));
   const uint64_t global_cell_count = grid_->GetGlobalNumberOfCells();
   RunOnRoot(
     [&]()
