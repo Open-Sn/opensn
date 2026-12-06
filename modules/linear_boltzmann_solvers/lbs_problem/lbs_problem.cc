@@ -669,8 +669,8 @@ LBSProblem::GetOptionsBlock()
     100,
     "Maximum number of across-groupset iterations per transport solve. A value set here is used "
     "by every solver. If it is not set, each solver uses its own default: 100 for the "
-    "steady-state and transient solvers, and 1 in each power iteration of the power iteration "
-    "k-eigenvalue solver.");
+    "steady-state, transient, and SLEPc k-eigenvalue solvers, and 1 in each power iteration of "
+    "the power iteration k-eigenvalue solver.");
   params.AddOptionalParameter("ags_tolerance", 1.0e-6, "Across-groupset iterations tolerance.");
   params.AddOptionalParameter("ags_convergence_check",
                               "pointwise",

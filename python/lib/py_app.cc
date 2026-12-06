@@ -67,6 +67,9 @@ PyApp::PyApp(const mpi::Communicator& comm)
   Console::BindModule(WrapUncollidedSolver);
   Console::BindModule(WrapSteadyState);
   Console::BindModule(WrapTransient);
+#ifdef OPENSN_WITH_SLEPC
+  Console::BindModule(WrapSLEPcKEigen);
+#endif
   Console::BindModule(WrapNLKEigen);
   Console::BindModule(WrapPIteration);
   Console::BindModule(WrapDiscreteOrdinatesKEigenAcceleration);

@@ -102,7 +102,7 @@ PyEnv::~PyEnv()
 {
   // Finalize the run
   Finalize();
-  ::PetscFinalize();
+  opensnpy::FinalizePETSc();
   // Flush Caliper report
   cali_mgr.flush();
   // Print memory usage and execution time
