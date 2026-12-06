@@ -2783,9 +2783,11 @@ WrapPIteration(py::module& slv)
         changes. It needs a positive, finite fission production: a starting flux without one,
         such as a zero flux with ``reset_phi0=False``, raises an error when
         :meth:`Execute` starts. ``0`` disables it.
-    anderson_depth: int, default = 0
+    anderson_depth: int, optional
         Number of previous power iterations that Anderson mixing combines. ``0`` disables
-        Anderson mixing. Each power iteration is treated as one evaluation of a fixed-point map,
+        Anderson mixing. If it is not given, it is ``5`` with
+        :class:`pyopensn.solver.CoarseSCDSAAcceleration` and ``fission_source_tol > 0``, and
+        ``0`` otherwise. Each power iteration is treated as one evaluation of a fixed-point map,
         and after ``anderson_start`` plain power iterations the next iterate is the Anderson
         (Walker-Ni type II) combination of the recent iterates and their images instead of the
         latest image. The mixed state is the scalar flux, the lagged angular fluxes of every
@@ -3042,8 +3044,9 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     R"(
     Source-corrected diffusion synthetic acceleration on a coarse mesh.
 
-    Each power iteration runs the solver's ``sweeps_per_update`` transport sweeps (one by
-    default). The scattering residual of the last sweep and the fission source of the update are
+    Each power iteration runs the solver's ``sweeps_per_update`` transport sweeps (four by
+    default, because the power iteration uses Anderson mixing with coarse SCDSA by default, and
+    one with ``anderson_depth=0``). The scattering residual of the last sweep and the fission source of the update are
     restricted to a coarse mesh, where a diffusion problem for the error and for ``k`` is solved
     directly. The solution is added to the transport scalar flux through a continuous
     prolongation. The correction is additive: it never divides by a coarse flux, the coarse

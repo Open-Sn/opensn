@@ -33,6 +33,24 @@ namespace
 
 /// Default of the fission_source_tol parameter.
 constexpr double FISSION_SOURCE_TOL_DEFAULT = 1.0e-6;
+/// Default of the anderson_depth parameter with an acceleration method that supports mixing.
+constexpr unsigned int ANDERSON_DEPTH_DEFAULT = 5;
+
+/**
+ * The anderson_depth parameter if it is given. Otherwise ANDERSON_DEPTH_DEFAULT with an
+ * acceleration method that supports Anderson mixing and a fission-source test, which mixing needs,
+ * and zero without.
+ */
+unsigned int
+AndersonDepth(const InputParameters& params,
+              const std::shared_ptr<DiscreteOrdinatesKEigenAcceleration>& acceleration)
+{
+  if (params.GetParametersAtAssignment().Has("anderson_depth"))
+    return params.GetParamValue<unsigned int>("anderson_depth");
+  const bool supported = acceleration and acceleration->SupportsAndersonMixing() and
+                         params.GetParamValue<double>("fission_source_tol") > 0.0;
+  return supported ? ANDERSON_DEPTH_DEFAULT : 0;
+}
 
 /**
  * Relative L2 change between two flux iterates, each normalized by its fission production so that
@@ -90,7 +108,8 @@ PowerIterationKEigenSolver::GetInputParameters()
     "Number of previous power iterations that Anderson mixing combines. Zero disables Anderson "
     "mixing. Mixing combines the scalar flux, the lagged angular fluxes, and k, and starts after "
     "anderson_start plain power iterations. It needs fission_source_tol > 0 and coarse SCDSA "
-    "acceleration. The mixer stores 2 anderson_depth + 2 copies of that state.");
+    "acceleration. The mixer stores 2 anderson_depth + 2 copies of that state. If it is not "
+    "given, it is 5 with coarse SCDSA and fission_source_tol > 0, and otherwise 0.");
   params.ConstrainParameterRange("anderson_depth", AllowableRangeLowLimit::New(0));
   params.AddOptionalParameter(
     "anderson_start",
@@ -125,7 +144,7 @@ PowerIterationKEigenSolver::PowerIterationKEigenSolver(const InputParameters& pa
     k_tolerance_(params.GetParamValue<double>("k_tol")),
     fission_source_tolerance_(params.GetParamValue<double>("fission_source_tol")),
     sweeps_per_update_(params.GetParamValue<unsigned int>("sweeps_per_update")),
-    anderson_depth_(params.GetParamValue<unsigned int>("anderson_depth")),
+    anderson_depth_(AndersonDepth(params, acceleration_)),
     anderson_start_(params.GetParamValue<unsigned int>("anderson_start")),
     F_prev_(1.0),
     reset_phi0_(params.GetParamValue<bool>("reset_phi0")),

@@ -171,7 +171,8 @@ Anderson Mixing
 
 ``anderson_depth`` of :py:class:`pyopensn.solver.PowerIterationKEigenSolver` combines the last
 ``anderson_depth`` power iterations (Walker-Ni type II) after ``anderson_start`` plain iterations
-(default 3). The mixed
+(default 3). With coarse SCDSA, mixing is on by default with a depth of 5, and
+``anderson_depth=0`` turns it off. The mixed
 state is the scalar flux, the lagged angular fluxes of every groupset and k. The lagged fluxes
 are the incoming fluxes of reflecting boundaries and of broken sweep cycles. Without them in the
 state, mixing gains only for the first few iterations. Mixing needs a smooth fixed-point map, so
@@ -188,7 +189,7 @@ needs hundreds of updates, and mixing reduces this to a few tens. Mixing also co
 whose correction overshoots an error mode and diverges. Depths of 5 to 8 work well.
 
 Loosely coupled cores, whose two largest eigenvalues differ by less than about 0.1% (a dominance
-ratio above 0.999), need mixing. The ratio of the flux in the coupled regions is then very
+ratio above 0.999), need mixing, which is why it is the default. The ratio of the flux in the coupled regions is then very
 sensitive to the coupling, and the diffusion correction overshoots it, so that coarse SCDSA alone
 does not converge.
 
