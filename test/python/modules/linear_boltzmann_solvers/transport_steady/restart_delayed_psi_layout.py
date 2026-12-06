@@ -64,7 +64,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import KBAGraphPartitioner, OrthogonalMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver, TransientSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 STEM = "restart_delayed_psi_layout/"
@@ -72,7 +72,7 @@ STEM = "restart_delayed_psi_layout/"
 
 def make_problem(grid, aggregation, converge, restart_read="", restart_write="", delayed=True,
                  transient=False, reflecting=False):
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(1.0, 0.5, 1.0)
     options = {
         "save_angular_flux": transient,

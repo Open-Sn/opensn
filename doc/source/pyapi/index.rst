@@ -326,7 +326,7 @@ Cross section
 -------------
 
 CEPXS-BFP charged-particle CSDA data is loaded through
-``xs.MultiGroupXS.LoadFromCEPXS(..., csda_format=True)`` and enabled for
+``xs.PointwiseXS.LoadFromCEPXS(..., csda_format=True)`` and enabled for
 ``solver.DiscreteOrdinatesProblem`` with ``options={"csda_enabled": True}``.
 See :doc:`/userguide/csda` for the supported workflow, restrictions, and
 balance/output names.
@@ -336,7 +336,21 @@ balance/output names.
    :nosignatures:
    :template: python.rst
 
-   xs.MultiGroupXS
+   xs.PointwiseXS
+   xs.InterpXS
+   xs.SparseMatrix
+
+Interpolation
+^^^^^^^^^^^^^
+
+.. autosummary::
+   :toctree: generated
+   :nosignatures:
+   :template: python.rst
+
+   xs.CartesianGrid
+   xs.Interpolator
+   xs.LinearInterpolator
 
 
 Problem
@@ -362,7 +376,7 @@ Problem
    The block-id to cross-section map is preserved. After switching mode, reapply
    the desired driving terms (sources and boundaries) before solving.
 
-   Adjoint mode is applied to the mapped ``MultiGroupXS`` objects themselves,
+   Adjoint mode is applied to the mapped cross-section objects themselves,
    which builds their transposed transfer and production data. The transport
    mode belongs to each problem, so problems that share a cross-section object
    can run in different modes. A change to the object, such as ``Scale``, is

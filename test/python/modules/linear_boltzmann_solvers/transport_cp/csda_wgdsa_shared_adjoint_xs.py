@@ -38,7 +38,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 G = 3
@@ -59,7 +59,7 @@ def group_averages(problem):
 
 
 if __name__ == "__main__":
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs_path = os.path.join(
         os.path.dirname(__file__), "../../../../assets/xs/cepxs_synthetic_csda_3g.bxslib"
     )

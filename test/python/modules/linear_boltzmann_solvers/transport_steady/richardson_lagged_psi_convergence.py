@@ -40,7 +40,7 @@ if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import FromFileMeshGenerator
     from pyopensn.logvol import RPPLogicalVolume
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLCProductQuadrature3DXYZ
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
@@ -83,7 +83,7 @@ if __name__ == "__main__":
     grid.SetBlockIDFromLogicalVolume(
         RPPLogicalVolume(xmin=0.0, xmax=0.008, ymin=0.0, ymax=0.008, zmin=0.0, zmax=0.008), 1, True
     )
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn("../../../../assets/xs/xs1g_forward_peaked_p3.xs")
 
     phi, converged, rel_balance = solve(grid, xs, "classic_richardson")

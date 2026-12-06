@@ -54,7 +54,7 @@ if "opensn_console" not in globals():
     from pyopensn.response import ResponseEvaluator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 PREFIX = "response_surf_bc_change_"
 USE_GPUS = globals().get("use_gpus", False)
@@ -69,7 +69,7 @@ if __name__ == "__main__":
     detector = RPPLogicalVolume(xmin=8.0, xmax=10.0, ymin=8.0, ymax=10.0, infz=True)
     grid.SetBlockIDFromLogicalVolume(detector, 2, True)
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(0.3, 0.8)
     quadrature = GLCProductQuadrature2DXY(n_polar=4, n_azimuthal=16, scattering_order=0)
     boundaries = ["xmin", "xmax", "ymin", "ymax"]

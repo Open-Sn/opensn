@@ -22,7 +22,7 @@ barrier = MPI.COMM_WORLD.Barrier
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLCProductQuadrature2DXY
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
@@ -49,7 +49,7 @@ if __name__ == "__main__":
     grid.SetUniformBlockID(0)
 
     # One-group material
-    xs_1g = MultiGroupXS()
+    xs_1g = PointwiseXS()
     xs_1g.CreateSimpleOneGroup(1.0, 0.5)
 
     # Forward driving terms: isotropic boundary + localized volumetric source

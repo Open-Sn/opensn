@@ -50,7 +50,7 @@ def MPIBarrier():
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLCProductQuadrature2DXY
     from pyopensn.solver import DiscreteOrdinatesProblem, TransientSolver
@@ -74,7 +74,7 @@ def write_xs(path, sigma_t, transfer, inv_velocity):
                         f.write(f"M_GFROM_GTO_VAL 0 {g_from} {g_to} {transfer[g_to][g_from]}\n")
             f.write("TRANSFER_MOMENTS_END\n")
     MPIBarrier()
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(path)
     return xs
 

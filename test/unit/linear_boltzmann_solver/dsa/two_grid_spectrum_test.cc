@@ -3,6 +3,7 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/acceleration.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
+#include "framework/materials/pointwise_xs/pointwise_xs.h"
 #include "framework/runtime.h"
 #include <gtest/gtest.h>
 #include <chrono>
@@ -22,7 +23,7 @@ namespace
  * Loads a cross section with the given total cross sections and isotropic transfer matrix
  * transfer[g_to][g_from] from a temporary OpenSn cross-section file.
  */
-MultiGroupXS
+PointwiseXS
 MakeXS(const std::vector<double>& sigma_t, const std::vector<std::vector<double>>& transfer)
 {
   const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
@@ -45,7 +46,7 @@ MakeXS(const std::vector<double>& sigma_t, const std::vector<std::vector<double>
               << "\n";
     out << "TRANSFER_MOMENTS_END\n";
   }
-  auto xs = MultiGroupXS::LoadFromOpenSn(path.string());
+  auto xs = PointwiseXS::LoadFromOpenSn(path.string());
   std::filesystem::remove(path);
   return xs;
 }

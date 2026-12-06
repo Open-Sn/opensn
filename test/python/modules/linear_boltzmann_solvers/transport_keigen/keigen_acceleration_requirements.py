@@ -67,7 +67,7 @@ if "opensn_console" not in globals():
         SCDSAAcceleration,
         SMMAcceleration,
     )
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def groupset(groups, quadrature, **extra):
@@ -126,7 +126,7 @@ def pi(problem, acceleration=None):
 
 if __name__ == "__main__":
     xs_dir = os.path.join(os.path.dirname(__file__), "../../../../assets/xs")
-    fissile = MultiGroupXS()
+    fissile = PointwiseXS()
     fissile.LoadFromOpenSn(os.path.join(xs_dir, "simple_fissile_1g.xs"))
 
     xs2_file = "keigen_acceleration_requirements_2g.xs"
@@ -142,7 +142,7 @@ if __name__ == "__main__":
                     "M_GFROM_GTO_VAL 0 1 1 0.9\n"
                     "TRANSFER_MOMENTS_END\n")
     MPIAllReduce(0)
-    fissile2 = MultiGroupXS()
+    fissile2 = PointwiseXS()
     fissile2.LoadFromOpenSn(xs2_file)
 
     nodes = [i * 10.0 / 8 for i in range(9)]

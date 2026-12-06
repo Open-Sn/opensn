@@ -5,8 +5,9 @@ Materials and Cross-Section Data
 In OpenSn, a "material" is represented by assigning a multi-group cross-section
 object to one or more mesh block ids. The two main elements are:
 
-* a :py:class:`pyopensn.xs.MultiGroupXS` object containing the macroscopic
-  cross-section data, and
+* a :py:class:`pyopensn.xs.PointwiseXS` object containing the macroscopic
+  cross-section data, or a :py:class:`pyopensn.xs.InterpXS` object that
+  interpolates them at a state point, and
 * an ``xs_map`` entry that associates that object with a list of ``block_ids``.
 
 This section describes how to create and load cross-section data, how block id
@@ -27,19 +28,23 @@ Python.
 Overview
 ========
 
-The Python ``MultiGroupXS`` API has the following methods:
+The Python ``PointwiseXS`` API has the following methods:
 
-* :py:class:`pyopensn.xs.MultiGroupXS`
-* :py:meth:`pyopensn.xs.MultiGroupXS.CreateSimpleOneGroup`
-* :py:meth:`pyopensn.xs.MultiGroupXS.LoadFromOpenSn`
-* :py:meth:`pyopensn.xs.MultiGroupXS.LoadFromOpenMC`
-* :py:meth:`pyopensn.xs.MultiGroupXS.LoadFromCEPXS`
-* :py:meth:`pyopensn.xs.MultiGroupXS.Combine`
-* :py:meth:`pyopensn.xs.MultiGroupXS.Scale`
+* :py:class:`pyopensn.xs.PointwiseXS`
+* :py:meth:`pyopensn.xs.PointwiseXS.CreateSimpleOneGroup`
+* :py:meth:`pyopensn.xs.PointwiseXS.LoadFromOpenSn`
+* :py:meth:`pyopensn.xs.PointwiseXS.LoadFromOpenMC`
+* :py:meth:`pyopensn.xs.PointwiseXS.LoadFromCEPXS`
+* :py:meth:`pyopensn.xs.PointwiseXS.Combine`
+* :py:meth:`pyopensn.xs.PointwiseXS.Scale`
+
+Cross sections known on a grid of state points can be interpolated with
+:py:class:`pyopensn.xs.LinearInterpolator`, which gives
+:py:class:`pyopensn.xs.InterpXS` objects (see `Interpolating Cross Sections`_).
 
 The most common workflow is:
 
-1. Create or load one or more :py:class:`pyopensn.xs.MultiGroupXS` objects.
+1. Create or load one or more :py:class:`pyopensn.xs.PointwiseXS` objects.
 2. Assign them to mesh block ids with ``xs_map``.
 3. Pass that mapping directly to a transport problem, or update the problem
    later using :py:meth:`pyopensn.solver.LBSProblem.SetXSMap`.
@@ -59,14 +64,15 @@ block ids to decide which cross section applies in each cell.
 Each entry in ``xs_map`` is a dictionary with:
 
 * ``block_ids``: a list of mesh block ids
-* ``xs``: a :py:class:`pyopensn.xs.MultiGroupXS` object
+* ``xs``: a :py:class:`pyopensn.xs.PointwiseXS` or
+  :py:class:`pyopensn.xs.InterpXS` object
 
 Example:
 
 .. code-block:: python
 
    from pyopensn.mesh import OrthogonalMeshGenerator
-   from pyopensn.xs import MultiGroupXS
+   from pyopensn.xs import PointwiseXS
    from pyopensn.aquad import GLCProductQuadrature2DXY
    from pyopensn.solver import DiscreteOrdinatesProblem
 
@@ -76,7 +82,7 @@ Example:
    # Sets the block id for each cell to 0
    grid.SetUniformBlockID(0)
 
-   xs_fuel = MultiGroupXS()
+   xs_fuel = PointwiseXS()
    xs_fuel.CreateSimpleOneGroup(sigma_t=1.0, c=0.7, velocity=1.0)
 
    problem = DiscreteOrdinatesProblem(
@@ -115,20 +121,20 @@ structure.
    ``block_ids`` are mesh labels, not material names. A common and simple
    pattern is to assign one block id per material region when building the
    mesh, then map each region to its corresponding
-   :py:class:`pyopensn.xs.MultiGroupXS` object.
+   :py:class:`pyopensn.xs.PointwiseXS` object.
 
 Creating a Simple One-Group Cross Section
 =========================================
 
 For small tests, manufactured problems, and simple transients,
-:py:meth:`pyopensn.xs.MultiGroupXS.CreateSimpleOneGroup` is the quickest way to
+:py:meth:`pyopensn.xs.PointwiseXS.CreateSimpleOneGroup` is the quickest way to
 build a cross section.
 
 .. code-block:: python
 
-   from pyopensn.xs import MultiGroupXS
+   from pyopensn.xs import PointwiseXS
 
-   xs = MultiGroupXS()
+   xs = PointwiseXS()
    xs.CreateSimpleOneGroup(sigma_t=1.0, c=0.8, velocity=2.0)
 
 This creates a one-group material with:
@@ -141,8 +147,8 @@ This creates a one-group material with:
 This method is intentionally minimal. It is useful when you want a small,
 explicit test problem without maintaining a cross-section file.
 
-Inspecting a ``MultiGroupXS`` Object
-====================================
+Inspecting a ``PointwiseXS`` Object
+===================================
 
 The following properties and methods are available from Python for inspecting
 cross section data:
@@ -151,7 +157,6 @@ cross section data:
 * ``scattering_order``
 * ``num_precursors``
 * ``is_fissionable``
-* ``GetScaleFactor()``
 * ``sigma_t``
 * ``sigma_a``
 * ``sigma_f``
@@ -177,20 +182,20 @@ Example:
 
    The Python getters expose the data that the solver will actually use. This
    makes them useful both for debugging file imports and for checking the
-   results of operations such as :py:meth:`pyopensn.xs.MultiGroupXS.Combine` and
-   :py:meth:`pyopensn.xs.MultiGroupXS.Scale`.
+   results of operations such as :py:meth:`pyopensn.xs.PointwiseXS.Combine` and
+   :py:meth:`pyopensn.xs.PointwiseXS.Scale`.
 
 .. _loading-opensn-cross-section-files:
 
 Loading OpenSn Cross-Section Files
 ==================================
 
-Use :py:meth:`pyopensn.xs.MultiGroupXS.LoadFromOpenSn` to load OpenSn's native
+Use :py:meth:`pyopensn.xs.PointwiseXS.LoadFromOpenSn` to load OpenSn's native
 text cross-section format:
 
 .. code-block:: python
 
-   xs = MultiGroupXS()
+   xs = PointwiseXS()
    xs.LoadFromOpenSn("fuel.cxs")
 
 This is often the most convenient format when:
@@ -365,12 +370,12 @@ The rules are:
 * Every value must be finite. The sign is not restricted.
 * Groups that are not listed read as zero. More entries than groups is an
   error.
-* :py:attr:`pyopensn.xs.MultiGroupXS.energy_deposition` holds the values read,
+* :py:attr:`pyopensn.xs.PointwiseXS.energy_deposition` holds the values read,
   one per group. A file without the section is read as before, and the
   property is empty.
 
 The values are stored in the same data that
-:py:meth:`pyopensn.xs.MultiGroupXS.LoadFromCEPXS` fills, so the rest follows
+:py:meth:`pyopensn.xs.PointwiseXS.LoadFromCEPXS` fills, so the rest follows
 from existing behavior:
 
 * ``problem.CreateFieldFunction("edep", "energy_deposition")`` gives
@@ -452,13 +457,13 @@ whether the matrix already contains delayed production.
 Loading OpenMC MGXS Files
 =========================
 
-Use :py:meth:`pyopensn.xs.MultiGroupXS.LoadFromOpenMC` to load cross sections
+Use :py:meth:`pyopensn.xs.PointwiseXS.LoadFromOpenMC` to load cross sections
 from an OpenMC multi-group HDF5 library. Delayed-neutron data is imported when
 it is present in the OpenMC file.
 
 .. code-block:: python
 
-   xs_uo2 = MultiGroupXS()
+   xs_uo2 = PointwiseXS()
    xs_uo2.LoadFromOpenMC(
        file_name="mgxs.h5",
        dataset_name="set1",
@@ -477,7 +482,7 @@ Example:
 
 .. code-block:: python
 
-   xs_hdpe = MultiGroupXS()
+   xs_hdpe = PointwiseXS()
    xs_hdpe.LoadFromOpenMC(
        file_name="HDPE.h5",
        dataset_name="set1",
@@ -572,12 +577,12 @@ delayed production is exact either way.
 Loading CEPXS-BFP Files
 =======================
 
-Use :py:meth:`pyopensn.xs.MultiGroupXS.LoadFromCEPXS` to load a material from a
+Use :py:meth:`pyopensn.xs.PointwiseXS.LoadFromCEPXS` to load a material from a
 Fortran-record binary CEPXS-BFP library:
 
 .. code-block:: python
 
-   xs = MultiGroupXS()
+   xs = PointwiseXS()
    xs.LoadFromCEPXS("plastic.bxslib", material_id=0)
 
 Parameters:
@@ -625,7 +630,7 @@ To load OpenMC datasets by name, use ``extra_xs_names``:
 
 .. code-block:: python
 
-   xs = MultiGroupXS()
+   xs = PointwiseXS()
    xs.LoadFromOpenMC(
        "HDPE.h5",
        "set1",
@@ -644,8 +649,8 @@ Inspect them with:
 Important behavior:
 
 * custom XS are stored as named one-dimensional vectors
-* they are preserved by :py:meth:`pyopensn.xs.MultiGroupXS.Combine`
-* they are scaled by :py:meth:`pyopensn.xs.MultiGroupXS.Scale`
+* they are preserved by :py:meth:`pyopensn.xs.PointwiseXS.Combine`
+* they are scaled by :py:meth:`pyopensn.xs.PointwiseXS.Scale`
 
 .. note::
 
@@ -657,23 +662,23 @@ Important behavior:
 Combining Cross Sections
 ========================
 
-Use :py:meth:`pyopensn.xs.MultiGroupXS.Combine` to build a new cross section by
+Use :py:meth:`pyopensn.xs.PointwiseXS.Combine` to build a new cross section by
 combining existing ones with density weights.
 
 .. code-block:: python
 
-   xs_1 = MultiGroupXS()
+   xs_1 = PointwiseXS()
    xs_1.CreateSimpleOneGroup(sigma_t=1.0, c=0.5)
 
-   xs_2 = MultiGroupXS()
+   xs_2 = PointwiseXS()
    xs_2.CreateSimpleOneGroup(sigma_t=2.0, c=1.0 / 3.0)
 
-   xs_mix = MultiGroupXS.Combine([
+   xs_mix = PointwiseXS.Combine([
        (xs_1, 0.5),
        (xs_2, 3.0),
    ])
 
-``Combine`` returns a new :py:class:`pyopensn.xs.MultiGroupXS` object and does
+``Combine`` returns a new :py:class:`pyopensn.xs.PointwiseXS` object and does
 not modify its inputs.
 
 Combination semantics are:
@@ -703,7 +708,7 @@ be built from two pre-existing macroscopic states.
 Scaling Cross Sections
 ======================
 
-Use :py:meth:`pyopensn.xs.MultiGroupXS.Scale` to scale the current cross
+Use :py:meth:`pyopensn.xs.PointwiseXS.Scale` to scale the current cross
 section in place:
 
 .. code-block:: python
@@ -716,8 +721,6 @@ Important behavior:
 * each call rescales from the original baseline data
 * named custom XS are scaled together with the standard one-dimensional XS
 
-The current factor can be queried with ``GetScaleFactor()``.
-
 .. note::
 
    Non-compounding scaling is deliberate. It makes repeated parameter studies
@@ -725,21 +728,108 @@ The current factor can be queried with ``GetScaleFactor()``.
    relative to the original material" each time, not "multiply the current
    state again."
 
+Interpolating Cross Sections
+============================
+
+Use :py:class:`pyopensn.xs.LinearInterpolator` when a material's cross
+sections depend on state variables, such as fuel temperature, moderator
+temperature or boron concentration, and are known on a grid of state points.
+The interpolator gives a :py:class:`pyopensn.xs.InterpXS` at any state point
+inside the grid:
+
+.. code-block:: python
+
+   import numpy as np
+   from pyopensn.xs import CartesianGrid, LinearInterpolator, PointwiseXS
+
+   # Fuel temperature (K) and boron concentration (ppm)
+   grid = CartesianGrid([[900.0, 1200.0], [600.0, 1300.0]])
+
+   files = [["xs_T900_B600.h5", "xs_T900_B1300.h5"],
+            ["xs_T1200_B600.h5", "xs_T1200_B1300.h5"]]
+   xs_data = np.empty((2, 2), dtype=object)
+   for i in range(2):
+       for j in range(2):
+           xs = PointwiseXS()
+           xs.LoadFromOpenMC(files[i][j], "fuel", 294.0)
+           xs_data[i, j] = xs
+
+   interpolator = LinearInterpolator(grid, xs_data)
+   fuel_xs = interpolator.Evaluate([1040.0, 990.0])
+
+``fuel_xs`` can be used wherever a :py:class:`pyopensn.xs.PointwiseXS` is
+accepted, for example in ``xs_map`` or as an input of
+:py:meth:`pyopensn.xs.PointwiseXS.Combine`.
+
+The grid:
+
+* has one to eight dimensions, each with at least two coordinates in strictly
+  increasing order
+* takes ``xs_data[i, j, ...]`` as the cross sections at grid point
+  ``(i, j, ...)``; ``xs_data`` is a NumPy object array, or a nested list, with
+  the shape of the grid
+* accepts state points inside the grid, boundaries included; a point outside
+  raises an error
+
+The cross sections at the grid points must be coherent. They must have the
+same number of groups, energy bounds, particle types, scattering order, number
+of precursors, fission flag and custom cross-section names, and provide the
+same data (for example, all or none have inverse velocity). Their temperatures
+may differ. Their transfer matrices may have different sparsity patterns: the
+interpolator stores the union of the patterns, with zeros where a grid point
+has no entry.
+
+Interpolation semantics are:
+
+* every value is interpolated multilinearly between the corners of the grid
+  cell that contains the state point: the one-dimensional cross sections,
+  inverse velocity, custom cross sections, and the transfer and production
+  matrices
+* the transport cross sections, diffusion coefficients, removal cross sections
+  and within-group scattering used by diffusion acceleration are interpolated
+  in the same way. An interpolated diffusion coefficient is therefore not
+  :math:`1/(3\sigma_{tr})` of the interpolated transport cross section, and a
+  near-void group with a capped diffusion coefficient at one corner dominates
+  the interpolated value
+* the precursor families of the :math:`2^d` corners of the cell are all kept,
+  corner by corner, each fractional yield multiplied by the weight of its
+  corner, as :py:meth:`pyopensn.xs.PointwiseXS.Combine` does with densities. An
+  ``InterpXS`` therefore has :math:`2^d J` precursor families at every state
+  point, for :math:`d` dimensions and :math:`J` families per grid point;
+  corners of zero weight give families of zero yield
+
+Important behavior:
+
+* the interpolator stores copies of the cross sections, so changes to the
+  ``PointwiseXS`` objects after construction, such as ``Scale``, have no effect
+  on it
+* an ``InterpXS`` computes its values each time they are read. A transport
+  solve reads them once per cell and iteration, so it costs more than with a
+  ``PointwiseXS``; precursor data, which are copied for every family, cost the
+  most
+* an ``InterpXS`` cannot be scaled or loaded. Scale the cross sections before
+  building the interpolator, or combine the ``InterpXS`` into a new
+  ``PointwiseXS`` with :py:meth:`pyopensn.xs.PointwiseXS.Combine`
+* adjoint mode builds the transposed data in the interpolator, so they then
+  exist for every ``InterpXS`` that shares it
+
 Choosing Between OpenSn and OpenMC Inputs
 =========================================
 
 As a practical guideline:
 
-* use :py:meth:`pyopensn.xs.MultiGroupXS.CreateSimpleOneGroup` for very small
+* use :py:meth:`pyopensn.xs.PointwiseXS.CreateSimpleOneGroup` for very small
   analytic or regression-style problems
-* use :py:meth:`pyopensn.xs.MultiGroupXS.LoadFromOpenSn` when you want a small,
+* use :py:meth:`pyopensn.xs.PointwiseXS.LoadFromOpenSn` when you want a small,
   readable, hand-maintained transport file
-* use :py:meth:`pyopensn.xs.MultiGroupXS.LoadFromOpenMC` when the source data
+* use :py:meth:`pyopensn.xs.PointwiseXS.LoadFromOpenMC` when the source data
   already exists in an OpenMC MGXS library
-* use :py:meth:`pyopensn.xs.MultiGroupXS.LoadFromCEPXS` when the source data is
+* use :py:meth:`pyopensn.xs.PointwiseXS.LoadFromCEPXS` when the source data is
   a CEPXS-BFP binary library, including CSDA charged-particle data
-* use :py:meth:`pyopensn.xs.MultiGroupXS.Combine` when you need a new
+* use :py:meth:`pyopensn.xs.PointwiseXS.Combine` when you need a new
   macroscopic material formed from existing macroscopic materials
+* use :py:class:`pyopensn.xs.LinearInterpolator` when the cross sections are
+  known on a grid of state points
 
 Practical Example
 =================
@@ -749,17 +839,17 @@ regions:
 
 .. code-block:: python
 
-   from pyopensn.xs import MultiGroupXS
+   from pyopensn.xs import PointwiseXS
    from pyopensn.aquad import GLCProductQuadrature2DXY
    from pyopensn.solver import DiscreteOrdinatesProblem
 
    # Assume the mesh already has block ids 0 and 1 on its cells.
    grid = ...
 
-   xs_air = MultiGroupXS()
+   xs_air = PointwiseXS()
    xs_air.LoadFromOpenSn("Air.cxs")
 
-   xs_poly = MultiGroupXS()
+   xs_poly = PointwiseXS()
    xs_poly.LoadFromOpenMC("HDPE.h5", "set1", 294.0, extra_xs_names=["absorption"])
 
    problem = DiscreteOrdinatesProblem(
@@ -784,14 +874,14 @@ regions:
 This pattern covers most transport inputs:
 
 * each material region gets a block id
-* each block id is mapped to a :py:class:`pyopensn.xs.MultiGroupXS`
+* each block id is mapped to a :py:class:`pyopensn.xs.PointwiseXS`
 * the cross sections can come from either OpenSn files, OpenMC libraries, or a
   combined/simple source
 
 Cautions and Best Practices
 ===========================
 
-* Reuse the same :py:class:`pyopensn.xs.MultiGroupXS` object for multiple block
+* Reuse the same :py:class:`pyopensn.xs.PointwiseXS` object for multiple block
   ids when the material is truly identical.
 * Use distinct objects when materials will be changed independently later with
   :py:meth:`pyopensn.solver.LBSProblem.SetXSMap`.
@@ -806,6 +896,6 @@ Cautions and Best Practices
 
 .. note::
 
-   ``MultiGroupXS`` objects are mutable Python handles to shared C++ objects.
+   ``PointwiseXS`` objects are mutable Python handles to shared C++ objects.
    If the same object is reused in multiple places, later mutation of that
    object affects every place that shares it.

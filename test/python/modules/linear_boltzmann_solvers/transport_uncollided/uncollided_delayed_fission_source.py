@@ -40,7 +40,7 @@ if "opensn_console" not in globals():
         UncollidedSolver,
     )
     from pyopensn.source import PointSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 sys.path.append(os.path.dirname(__file__))
 uncollided_utils = importlib.import_module("uncollided_unstructured_utils")
@@ -84,7 +84,7 @@ def without_delayed_data(nu, file_name):
             "CHI_BEGIN\n0 1.0\nCHI_END\n"
             "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.7\nTRANSFER_MOMENTS_END\n"
         )
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(file_name)
     remove_file(file_name)
     return xs
@@ -97,7 +97,7 @@ if __name__ == "__main__":
     grid = extruded_mesh(ExtruderMeshGenerator, FromFileMeshGenerator, "triangle_mesh2x2.obj")
     grid.SetUniformBlockID(0)
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(
         os.path.join(os.path.dirname(os.path.abspath(__file__)),
                      "../../../../assets/xs/xs1g_delayed_sub_1p.cxs")

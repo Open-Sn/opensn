@@ -28,7 +28,7 @@ if "opensn_console" not in globals():
         TransientSolver,
     )
     from pyopensn.aquad import GLCProductQuadrature2DXY
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.mesh import OrthogonalMeshGenerator
 
 if __name__ == "__main__":
@@ -38,13 +38,13 @@ if __name__ == "__main__":
     grid = meshgen.Execute()
     grid.SetUniformBlockID(0)
 
-    xs_crit = MultiGroupXS()
+    xs_crit = PointwiseXS()
     xs_crit.LoadFromOpenSn(os.path.join(
         os.path.dirname(__file__),
         "../../../../assets/xs/xs2g_delayed_crit_1p.cxs")
     )
 
-    xs_dense = MultiGroupXS()
+    xs_dense = PointwiseXS()
     xs_dense.LoadFromOpenSn(os.path.join(
         os.path.dirname(__file__),
         "../../../../assets/xs/xs2g_delayed_density_up_1p.cxs")

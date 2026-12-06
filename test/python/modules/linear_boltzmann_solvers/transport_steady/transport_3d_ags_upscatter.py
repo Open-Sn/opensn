@@ -17,7 +17,7 @@ rank = MPI.COMM_WORLD.rank
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import FromFileMeshGenerator, ExtruderMeshGenerator, KBAGraphPartitioner
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLCProductQuadrature3DXYZ
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
@@ -60,7 +60,7 @@ if __name__ == "__main__":
 
     # Cross sections
     num_groups = 3
-    xs_upscatter = MultiGroupXS()
+    xs_upscatter = PointwiseXS()
     xs_upscatter.LoadFromOpenSn("../../../../assets/xs/simple_upscatter.xs")
 
     # Source

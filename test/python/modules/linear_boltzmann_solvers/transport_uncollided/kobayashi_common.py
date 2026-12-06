@@ -22,10 +22,10 @@ def make_mesh(FromFileMeshGenerator):
     return grid
 
 
-def make_cross_sections(case, MultiGroupXS):
+def make_cross_sections(case, PointwiseXS):
     result = {}
     for name, (sigma_t, scattering_ratio) in model.cross_sections(case).items():
-        xs = MultiGroupXS()
+        xs = PointwiseXS()
         xs.CreateSimpleOneGroup(sigma_t=sigma_t, c=scattering_ratio)
         result[name] = xs
     return result

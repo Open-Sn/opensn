@@ -65,7 +65,7 @@
   },
   {
     "file": "xs_custom_combine_scale.py",
-    "comment": "custom XS are preserved and weighted by MultiGroupXS combine and scale operations",
+    "comment": "custom XS are preserved and weighted by PointwiseXS combine and scale operations",
     "num_procs": 1,
     "checks": [
       {
@@ -141,6 +141,50 @@
         "key": "ENV_NUMBER",
         "wordnum": 1,
         "gold": "<unset>"
+      }
+    ]
+  },
+  {
+    "file": "linear_interpolator_1g.py",
+    "comment": "trilinear interpolation reproduces linear one-group total, absorption and scattering cross sections exactly (sigma_t = 2.671, sigma_a = 2.3611, sigma_s = 0.3099)",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "interp sigma_t ",
+        "goldvalue": 2.671,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "interp sigma_a ",
+        "goldvalue": 2.3611,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "interp scatter ",
+        "goldvalue": 0.3099,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PASS ",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "linear_interpolator_2a.py",
+    "comment": "trilinear interpolation of OpenMC 2a fuel data reproduces independently computed total, nu-fission, scattering and production values and the union transfer sparsity",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "PASS ",
+        "goldvalue": 1,
+        "abs_tol": 0
       }
     ]
   }

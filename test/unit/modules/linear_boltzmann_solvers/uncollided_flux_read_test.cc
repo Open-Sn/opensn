@@ -5,6 +5,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/io/discrete_ordinates_problem_io.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
+#include "framework/materials/pointwise_xs/pointwise_xs.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/math/spatial_discretization/spatial_discretization.h"
 #include "framework/parameters/parameter_block.h"
@@ -56,7 +57,8 @@ MakeTwoGroupXS()
            "M_GFROM_GTO_VAL 1 1 1 0.5\n"
            "TRANSFER_MOMENTS_END\n";
   }
-  auto xs = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path));
+  std::shared_ptr<MultiGroupXS> xs =
+    std::make_shared<PointwiseXS>(PointwiseXS::LoadFromOpenSn(path));
   std::filesystem::remove(path);
   return xs;
 }

@@ -21,8 +21,8 @@ public:
    */
   explicit TransientSourceFunction(const LBSProblem& lbs_problem);
 
-  double DelayedFission(const PrecursorList& precursors,
-                        const std::vector<double>& nu_delayed_sigma_f,
+  double DelayedFission(PrecursorList precursors,
+                        std::span<const double> nu_delayed_sigma_f,
                         const double* phi,
                         std::size_t node_id) const override;
 };

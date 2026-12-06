@@ -47,7 +47,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import ExtruderMeshGenerator, FromFileMeshGenerator, KBAGraphPartitioner
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 CASE = globals().get("case", "steady")
@@ -69,7 +69,7 @@ def make_grid():
 
 
 def load_xs():
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     if CASE == "csda":
         xs.LoadFromCEPXS(
             "../../../../assets/xs/cepxs_synthetic_csda_3g.bxslib", material_id=0, csda_format=True

@@ -44,7 +44,7 @@ def MPIBarrier():
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLProductQuadrature1DSlab, GLCProductQuadrature3DXYZ
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
@@ -162,7 +162,7 @@ if __name__ == "__main__":
     if rank == 0:
         write_xs(xs_file)
     MPIBarrier()
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(xs_file)
 
     slab_bcs = [{"name": "zmin", "type": "isotropic", "group_strength": [PSI_IN]},

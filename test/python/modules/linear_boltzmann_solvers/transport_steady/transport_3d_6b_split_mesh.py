@@ -22,7 +22,7 @@ if "opensn_console" not in globals():
         OrthogonalMeshGenerator,
         SplitFileMeshGenerator,
     )
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.logvol import RPPLogicalVolume
     from pyopensn.fieldfunc import FieldFunctionInterpolationVolume
     from pyopensn.source import VolumetricSource
@@ -81,7 +81,7 @@ if __name__ == "__main__":
 
     # Cross sections
     num_groups = 21
-    xs_graphite = MultiGroupXS()
+    xs_graphite = PointwiseXS()
     xs_graphite.LoadFromOpenSn("../../../../assets/xs/xs_graphite_pure.xs")
 
     # Source

@@ -36,7 +36,7 @@ if "opensn_console" not in globals():
         PowerIterationKEigenSolver,
         TransientSolver,
     )
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def read_precursor_values(path, block_name):
@@ -117,10 +117,10 @@ if __name__ == "__main__":
         "../../../../assets/xs/xs1g_delayed_super_2p.cxs"
     )
 
-    xs_prompt_crit = MultiGroupXS()
+    xs_prompt_crit = PointwiseXS()
     xs_prompt_crit.LoadFromOpenSn(xs_prompt_crit_path)
 
-    xs_super_2p = MultiGroupXS()
+    xs_super_2p = PointwiseXS()
     xs_super_2p.LoadFromOpenSn(xs_super_2p_path)
 
     pquad = GLProductQuadrature1DSlab(n_polar=4, scattering_order=0)

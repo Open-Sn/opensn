@@ -4,21 +4,21 @@ Introduction to Cross Sections
 OpenSn does not provide a cross-section library. Users must supply cross-section data or
 generate it with a tool such as NJOY, Dragon, or
 `OpenMC <https://docs.openmc.org/en/stable/>`__. In Python, multigroup cross-section data is
-represented by :py:class:`~pyopensn.xs.MultiGroupXS`.
+represented by :py:class:`~pyopensn.xs.PointwiseXS`.
 
 The tutorials in this section demonstrate three creation and input paths:
 
-* :py:meth:`~pyopensn.xs.MultiGroupXS.CreateSimpleOneGroup` constructs an isotropic one-group
+* :py:meth:`~pyopensn.xs.PointwiseXS.CreateSimpleOneGroup` constructs an isotropic one-group
   cross section from a total cross section, scattering ratio, and optional group velocity.
-* :py:meth:`~pyopensn.xs.MultiGroupXS.LoadFromOpenSn` reads OpenSn's ASCII cross-section format
+* :py:meth:`~pyopensn.xs.PointwiseXS.LoadFromOpenSn` reads OpenSn's ASCII cross-section format
   for one-group or multigroup data.
-* :py:meth:`~pyopensn.xs.MultiGroupXS.LoadFromOpenMC` reads a named dataset and temperature from
+* :py:meth:`~pyopensn.xs.PointwiseXS.LoadFromOpenMC` reads a named dataset and temperature from
   an OpenMC-generated HDF5 cross-section library.
 
-The Python API also provides :py:meth:`~pyopensn.xs.MultiGroupXS.LoadFromCEPXS` for CEPXS files.
+The Python API also provides :py:meth:`~pyopensn.xs.PointwiseXS.LoadFromCEPXS` for CEPXS files.
 Once loaded, cross sections can be combined with
-:py:meth:`~pyopensn.xs.MultiGroupXS.Combine` or modified in place with
-:py:meth:`~pyopensn.xs.MultiGroupXS.Scale`.
+:py:meth:`~pyopensn.xs.PointwiseXS.Combine` or modified in place with
+:py:meth:`~pyopensn.xs.PointwiseXS.Scale`.
 
 See the :doc:`Python API reference </pyapi/index>` for constructor arguments, available data
 properties, and method behavior.
@@ -32,7 +32,7 @@ open-source tools are well suited to this:
 
 - `OpenMC <https://openmc.org>`_, a Monte Carlo particle transport code whose
   MGXS module can generate multigroup cross-section libraries that OpenSn
-  imports directly (see :py:meth:`pyopensn.xs.MultiGroupXS.LoadFromOpenMC`).
+  imports directly (see :py:meth:`pyopensn.xs.PointwiseXS.LoadFromOpenMC`).
 - `Generate_MGXS <https://github.com/ragusa/Generate_MGXS>`_, a small utility
   built on top of OpenMC for quickly generating multigroup cross sections for
   use with OpenSn. It produces MGXS data for representative neutronic

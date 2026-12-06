@@ -675,15 +675,15 @@ CMFDAcceleration::CheckRequirements(std::vector<std::string>& errors) const
   const bool adjoint = do_problem_.GetOptions().adjoint;
   for (const auto& [block_id, xs] : do_problem_.GetBlockID2XSMap())
   {
-    if (not xs->DiffusionInitialized() or xs->GetSigmaTransport(adjoint).size() < num_groups_)
+    const auto transport_xs = xs->GetSigmaTransport(adjoint);
+    if (not xs->DiffusionInitialized() or transport_xs.size() < num_groups_)
     {
       errors.emplace_back(GetName() + " requires diffusion data for material block " +
                           std::to_string(block_id) + ".");
       continue;
     }
     for (unsigned int g = 0; g < num_groups_; ++g)
-      if (const double sigma_tr = xs->GetSigmaTransport(adjoint)[g];
-          not std::isfinite(sigma_tr) or sigma_tr < 0.0)
+      if (const double sigma_tr = transport_xs[g]; not std::isfinite(sigma_tr) or sigma_tr < 0.0)
       {
         errors.emplace_back(GetName() +
                             " requires finite non-negative transport cross sections; "
@@ -1585,15 +1585,19 @@ CMFDAcceleration::BuildHomogenizedXS(const std::vector<double>& phi, const bool 
       // section is homogenized in space before it is inverted.
       double diffusion_numerator = 0.0;
       double diffusion_denominator = 0.0;
+      std::vector<XSSpan<double>> material_sigma_tr;
+      material_sigma_tr.reserve(coarse_xs.materials.size());
+      for (const auto& material : coarse_xs.materials)
+        material_sigma_tr.push_back(xs_map.at(material.block_id)->GetSigmaTransport(adjoint));
       for (auto g = g_begin; g < g_end; ++g)
       {
         double group_weight = 0.0;
         double transport_rate = 0.0;
-        for (const auto& material : coarse_xs.materials)
+        for (size_t m = 0; m < coarse_xs.materials.size(); ++m)
         {
-          const double weight = std::fabs(material.weights[g]);
+          const double weight = std::fabs(coarse_xs.materials[m].weights[g]);
           group_weight += weight;
-          transport_rate += xs_map.at(material.block_id)->GetSigmaTransport(adjoint)[g] * weight;
+          transport_rate += material_sigma_tr[m][g] * weight;
         }
         if (group_weight == 0.0)
           continue;
@@ -1676,6 +1680,8 @@ CMFDAcceleration::ComputeCoarseProduction(const CoarseCellXS& coarse_xs,
     fissionable = true;
     // In adjoint mode the production matrix is transposed, and so is the delayed production.
     const auto& production = xs.GetProductionMatrix(adjoint);
+    const auto precursors = xs.GetPrecursors();
+    const auto nu_delayed_sigma_f = xs.GetNuDelayedSigmaF();
     const bool include_delayed_production = assembled_delayed_production_;
     for (unsigned int g = 0; g < num_groups_; ++g)
     {
@@ -1684,8 +1690,8 @@ CMFDAcceleration::ComputeCoarseProduction(const CoarseCellXS& coarse_xs,
       {
         double value = production[g][gp];
         if (include_delayed_production)
-          value += adjoint ? ComputeDelayedFissionProduction(xs, gp, g)
-                           : ComputeDelayedFissionProduction(xs, g, gp);
+          value += adjoint ? ComputeDelayedFissionProduction(precursors, nu_delayed_sigma_f, gp, g)
+                           : ComputeDelayedFissionProduction(precursors, nu_delayed_sigma_f, g, gp);
         matrix[row + gp / group_aggregation_size_] += value * material.weights[gp];
       }
     }

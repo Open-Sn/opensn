@@ -70,7 +70,7 @@ def MPIBarrier():
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.logvol import RPPLogicalVolume
@@ -105,7 +105,7 @@ XS_CASES = {
 def load_xs_map(assignment):
     xs_map = []
     for block_ids, xs_file in assignment:
-        xs = MultiGroupXS()
+        xs = PointwiseXS()
         if xs_file is None:
             xs.CreateSimpleOneGroup(sigma_t=1.0, c=0.5)
         else:

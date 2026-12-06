@@ -40,7 +40,7 @@ if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.logvol import RPPLogicalVolume
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.fieldfunc import FieldFunctionInterpolationVolume
     from pyopensn.solver import DiscreteOrdinatesProblem, PowerIterationKEigenSolver
@@ -71,10 +71,10 @@ def region_flux_max(field_function, logical_volume):
 
 
 if __name__ == "__main__":
-    xs_fuel = MultiGroupXS()
+    xs_fuel = PointwiseXS()
     xs_fuel.LoadFromOpenMC("slab_delayed_mgxs.h5", "fuel", 294.0)
 
-    xs_water = MultiGroupXS()
+    xs_water = PointwiseXS()
     xs_water.LoadFromOpenMC("slab_delayed_mgxs.h5", "water", 294.0)
 
     if xs_fuel.num_groups != xs_water.num_groups:

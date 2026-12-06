@@ -22,19 +22,16 @@ UseDelayedNeutronProduction(const LBSProblem& lbs_problem)
 }
 
 double
-ComputeDelayedFissionProduction(const MultiGroupXS& xs,
+ComputeDelayedFissionProduction(const std::span<const MultiGroupXS::Precursor> precursors,
+                                const std::span<const double> nu_delayed_sigma_f,
                                 const unsigned int to_group,
                                 const unsigned int from_group)
 {
-  if (xs.GetNumPrecursors() == 0)
-    return 0.0;
-
-  const auto& nu_delayed_sigma_f = xs.GetNuDelayedSigmaF();
-  if (nu_delayed_sigma_f.empty())
+  if (precursors.empty() or nu_delayed_sigma_f.empty())
     return 0.0;
 
   double delayed_production = 0.0;
-  for (const auto& precursor : xs.GetPrecursors())
+  for (const auto& precursor : precursors)
     delayed_production += precursor.emission_spectrum[to_group] * precursor.fractional_yield *
                           nu_delayed_sigma_f[from_group];
 
@@ -95,10 +92,15 @@ ComputeFissionProductionImpl(const LBSProblem& lbs_problem,
       // production, adjust this sum to prevent double counting. In adjoint mode F is transposed,
       // and so is the delayed production.
       if (include_delayed_production)
+      {
+        const auto precursors = xs.GetPrecursors();
+        const auto nu_delayed_sigma_f = xs.GetNuDelayedSigmaF();
         for (unsigned int gp = first_grp; gp <= last_grp; ++gp)
           for (unsigned int g = first_grp; g <= last_grp; ++g)
-            production[gp] += adjoint ? ComputeDelayedFissionProduction(xs, gp, g)
-                                      : ComputeDelayedFissionProduction(xs, g, gp);
+            production[gp] +=
+              adjoint ? ComputeDelayedFissionProduction(precursors, nu_delayed_sigma_f, gp, g)
+                      : ComputeDelayedFissionProduction(precursors, nu_delayed_sigma_f, g, gp);
+      }
     }
 
     // Loop over nodes

@@ -44,7 +44,7 @@ if "opensn_console" not in globals():
         PowerIterationKEigenSolver,
         SCDSAAcceleration,
     )
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def get_option(name, default):
@@ -69,7 +69,7 @@ def write_xs(fname, sigma_t, s0, nu_sigma_f):
         with open(fname, "w") as f:
             f.write("\n".join(lines))
     barrier()
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(fname)
     barrier()
     if rank == 0:

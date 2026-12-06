@@ -52,7 +52,7 @@ TotalXSCarrier::Assemble(LBSProblem& lbs_problem)
   {
     block_id_to_index[static_cast<int>(block_id)] = static_cast<std::uint32_t>(index++);
     double* total_xs_data = reinterpret_cast<double*>(data);
-    const std::vector<double>& sigma_total = xs->GetSigmaTotal();
+    const auto sigma_total = xs->GetSigmaTotal();
     std::copy(sigma_total.begin(), sigma_total.end(), total_xs_data);
     data = reinterpret_cast<char*>(total_xs_data + sigma_total.size());
   }

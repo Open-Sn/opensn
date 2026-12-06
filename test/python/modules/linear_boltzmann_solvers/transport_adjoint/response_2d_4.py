@@ -27,7 +27,7 @@ if "opensn_console" not in globals():
     from pyopensn.response import ResponseEvaluator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 if __name__ == "__main__":
     # Check number of processors
@@ -77,13 +77,13 @@ if __name__ == "__main__":
     qoi_vol = RPPLogicalVolume(xmin=0.5, xmax=0.8333, ymin=4.16666, ymax=4.33333, infz=True)
 
     # Add cross sections to materials
-    xs_1g1 = MultiGroupXS()
+    xs_1g1 = PointwiseXS()
     xs_1g1.CreateSimpleOneGroup(0.01, 0.01)
 
-    xs_1g2 = MultiGroupXS()
+    xs_1g2 = PointwiseXS()
     xs_1g2.CreateSimpleOneGroup(0.1 * 20, 0.8)
 
-    xs_1g3 = MultiGroupXS()
+    xs_1g3 = PointwiseXS()
     xs_1g3.CreateSimpleOneGroup(0.3 * 20, 0.0)
 
     # Create sources

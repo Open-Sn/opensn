@@ -42,7 +42,7 @@ def MPIAllReduce(value, op="sum"):
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLCProductQuadrature2DXY, GLCProductQuadrature3DXYZ
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver, TransientSolver
@@ -96,7 +96,7 @@ def build_problem(dim, xs, sweep_type):
 
 
 if __name__ == "__main__":
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                    "../../../../assets/xs/xs1g_delayed_deep_sub_2p_decay_test.cxs"))
 

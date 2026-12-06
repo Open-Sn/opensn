@@ -384,7 +384,7 @@ VolumePostprocessor::Execute()
         block_ids_.empty() or
         std::find(block_ids_.begin(), block_ids_.end(), static_cast<int>(block_id)) !=
           block_ids_.end();
-      const std::vector<double>* coeffs = nullptr;
+      XSSpan<double> coeffs;
       try
       {
         coeffs = xs->GetByName(xs_multiplier_.value());
@@ -398,10 +398,10 @@ VolumePostprocessor::Execute()
         continue;
       }
       // Any material that has the cross section shows that the problem defines it.
-      any_block_has_xs = any_block_has_xs or coeffs != nullptr;
+      any_block_has_xs = any_block_has_xs or not coeffs.empty();
       if (not selected)
         continue;
-      OpenSnInvalidArgumentIf(coeffs != nullptr and coeffs->size() != num_groups,
+      OpenSnInvalidArgumentIf(not coeffs.empty() and coeffs.size() != num_groups,
                               "VolumePostprocessor: cross section \"" + xs_multiplier_.value() +
                                 "\" on block " + std::to_string(block_id) +
                                 " does not have one value per group.");
@@ -464,7 +464,7 @@ VolumePostprocessor::Execute()
   }
 }
 
-const std::vector<double>&
+XSSpan<double>
 VolumePostprocessor::GetCoefficients(const Cell& cell)
 {
   if (xs_multiplier_.has_value())
@@ -472,8 +472,8 @@ VolumePostprocessor::GetCoefficients(const Cell& cell)
     const auto blk_id = cell.block_id;
     const auto& xs = lbs_problem_->GetBlockID2XSMap().at(blk_id);
     // A material without this cross section (e.g. sigma_f of a non-fissile one) contributes zero.
-    const auto* coeffs = xs->GetByName(xs_multiplier_.value());
-    return coeffs != nullptr ? *coeffs : zero_coefficients_;
+    auto coeffs = xs->GetByName(xs_multiplier_.value());
+    return not coeffs.empty() ? coeffs : XSSpan<double>(zero_coefficients_);
   }
   else
   {

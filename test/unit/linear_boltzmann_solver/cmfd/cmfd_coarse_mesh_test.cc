@@ -5,6 +5,7 @@
 #include "framework/runtime.h"
 #include "test/unit/common/mesh_builders.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
+#include "framework/materials/pointwise_xs/pointwise_xs.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/parameters/parameter_block.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_acceleration.h"
@@ -458,9 +459,10 @@ TEST(CMFDCoarseMesh, AccelerationRejectsFacesWithBothCentroidsOnEveryRank)
   groupsets.ChangeToArray();
   ParameterBlock xs_entry("0");
   xs_entry.AddParameter(ParameterBlock("block_ids", std::vector<int>{0}));
-  xs_entry.AddParameter("xs",
-                        std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(
-                          std::string(OPENSN_TEST_ROOT) + "/assets/xs/simple_fissile.xs")));
+  xs_entry.AddParameter(
+    "xs",
+    std::shared_ptr<MultiGroupXS>(std::make_shared<PointwiseXS>(PointwiseXS::LoadFromOpenSn(
+      std::string(OPENSN_TEST_ROOT) + "/assets/xs/simple_fissile.xs"))));
   ParameterBlock xs_map("xs_map");
   xs_map.AddParameter(xs_entry);
   xs_map.ChangeToArray();

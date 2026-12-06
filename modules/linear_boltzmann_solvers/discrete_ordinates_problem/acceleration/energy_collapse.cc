@@ -69,6 +69,7 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
   // groupset to them is removal (it is part of the total cross section).
   const unsigned int n = last_group - first_group + 1;
   const auto& diffusion_coeff_xs = xs.GetDiffusionCoefficient(adjoint);
+  const auto& sigma_t_xs = xs.GetSigmaTotal();
 
   // Include the time absorption 1/(v theta dt) of the theta scheme in the total cross section
   // and the diffusion coefficient.
@@ -76,7 +77,7 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
   std::vector<double> diffusion_coeff(n);
   for (unsigned int i = 0; i < n; ++i)
   {
-    sigma_t[i] = xs.GetSigmaTotal()[first_group + i];
+    sigma_t[i] = sigma_t_xs[first_group + i];
     diffusion_coeff[i] = diffusion_coeff_xs[first_group + i];
   }
   if (time_absorption_scale > 0.0)

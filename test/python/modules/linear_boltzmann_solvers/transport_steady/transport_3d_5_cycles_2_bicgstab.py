@@ -18,7 +18,7 @@ if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import FromFileMeshGenerator, KBAGraphPartitioner, MeshGenerator
     from pyopensn.logvol import RPPLogicalVolume
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLCProductQuadrature3DXYZ
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
@@ -45,7 +45,7 @@ if __name__ == "__main__":
 
     # Define energy groups and load cross-section data
     num_groups = 5
-    xs_graphite = MultiGroupXS()
+    xs_graphite = PointwiseXS()
     xs_graphite.LoadFromOpenSn("../../../../assets/xs/xs_graphite_pure.xs")
 
     # Create volumetric source

@@ -14,7 +14,7 @@ rank = MPI.COMM_WORLD.rank
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLCProductQuadrature3DXYZ
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
@@ -38,7 +38,7 @@ if __name__ == "__main__":
     num_groups = 172
 
     # Add cross sections to materials
-    xs_hdpe = MultiGroupXS()
+    xs_hdpe = PointwiseXS()
     xs_hdpe.LoadFromOpenMC("../../../../assets/xs/HDPE.h5", "set1", 294.0)
 
     strength = [0.0 for _ in range(num_groups)]

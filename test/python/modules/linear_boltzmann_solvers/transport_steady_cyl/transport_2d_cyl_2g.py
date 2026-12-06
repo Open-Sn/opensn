@@ -19,7 +19,7 @@ if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.logvol import RPPLogicalVolume
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLCProductQuadrature2DRZ
     from pyopensn.solver import DiscreteOrdinatesCurvilinearProblem, SteadyStateSourceSolver
@@ -58,7 +58,7 @@ if __name__ == "__main__":
     mg_src = VolumetricSource(block_ids=[0], group_strength=source)
 
     # Load cross-section data from file
-    xs_data = MultiGroupXS()
+    xs_data = PointwiseXS()
     xs_data.LoadFromOpenSn("../../../../assets/xs/transport_2d_cyl_2g.xs")
 
     # Angular quadrature

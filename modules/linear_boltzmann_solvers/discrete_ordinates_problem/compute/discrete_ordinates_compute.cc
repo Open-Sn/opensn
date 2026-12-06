@@ -80,19 +80,19 @@ GetInflow(const Cell& cell,
 std::vector<double>
 ComputeAdjointAbsorption(const MultiGroupXS& xs)
 {
-  auto sigma_a = xs.GetSigmaTotal();
+  auto sigma_a = xs.GetSigmaTotal().ToVector();
   if (xs.GetTransferMatrices(false).empty())
     return sigma_a;
 
-  const auto& transfer_matrices = xs.GetTransferMatrices(true);
+  const auto transfer_matrices = xs.GetTransferMatrices(true);
   OpenSnLogicalErrorIf(transfer_matrices.empty(),
                        "ComputeBalanceTable: adjoint transfer matrices were not built.");
 
-  const auto& S0 = transfer_matrices.front();
+  const auto S0 = transfer_matrices.front();
   for (size_t row = 0; row < S0.GetNumRows(); ++row)
   {
-    const auto& cols = S0.rowI_indices[row];
-    const auto& vals = S0.rowI_values[row];
+    const auto cols = S0.RowIndices(row);
+    const auto vals = S0.RowValues(row);
     for (size_t t = 0; t < cols.size(); ++t)
       sigma_a.at(cols[t]) -= vals[t];
   }
@@ -282,7 +282,8 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
     const auto& xs = transport_view.GetXS();
     if (adjoint and not adjoint_sigma_a.contains(&xs))
       adjoint_sigma_a[&xs] = ComputeAdjointAbsorption(xs);
-    const auto& sigma_a = adjoint ? adjoint_sigma_a.at(&xs) : xs.GetSigmaAbsorption();
+    const auto sigma_a =
+      adjoint ? XSSpan<double>(adjoint_sigma_a.at(&xs)) : xs.GetSigmaAbsorption();
     const auto& inv_vel = xs.GetInverseVelocity();
     const auto& stopping_power = xs_data->GetStoppingPower();
     for (size_t i = 0; i < num_nodes; ++i)

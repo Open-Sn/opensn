@@ -31,7 +31,7 @@ barrier = MPI.COMM_WORLD.Barrier
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
@@ -97,7 +97,7 @@ if __name__ == "__main__":
     xs_path = f"xs_sens_scatter_adjoint_mode_r{rank}.xs"
     with open(xs_path, "w") as f:
         f.write(XS_TEXT)
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(xs_path)
     os.remove(xs_path)
 

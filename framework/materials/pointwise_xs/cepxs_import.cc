@@ -19,7 +19,7 @@
  *   pnnl-15870rev1.pdf
  */
 
-#include "framework/materials/multi_group_xs/multi_group_xs.h"
+#include "framework/materials/pointwise_xs/pointwise_xs.h"
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
 #include "framework/utils/utils.h"
@@ -525,47 +525,45 @@ ParseCEPXSBFPBinary(const std::string& filename, int material_id, CEPXSRowFormat
 
 } // namespace
 
-MultiGroupXS
-MultiGroupXS::LoadFromCEPXS(const std::string& filename,
-                            int material_id,
-                            bool csda_format,
-                            const std::vector<std::string>& particle_order)
+PointwiseXS
+PointwiseXS::LoadFromCEPXS(const std::string& filename,
+                           int material_id,
+                           bool csda_format,
+                           const std::vector<std::string>& particle_order)
 {
-  MultiGroupXS mgxs;
+  XSData mgxs;
   OpenSnLogicalErrorIf(not LooksLikeFortranBinary(filename),
                        "LoadFromCEPXS supports Fortran-record binary CEPXS only. File: \"" +
                          filename + "\".");
   const auto parsed = ParseCEPXSBFPBinary(
     filename, material_id, csda_format ? CEPXSRowFormat::CSDA : CEPXSRowFormat::LEGACY);
 
-  mgxs.num_groups_ = parsed.num_groups;
-  mgxs.scattering_order_ = parsed.scattering_order;
-  mgxs.is_fissionable_ = parsed.is_fissionable;
-  mgxs.num_precursors_ = mgxs.is_fissionable_ ? parsed.num_precursors : 0;
+  mgxs.properties.num_groups = parsed.num_groups;
+  mgxs.properties.scattering_order = parsed.scattering_order;
+  mgxs.properties.is_fissionable = parsed.is_fissionable;
+  mgxs.properties.num_precursors = mgxs.properties.is_fissionable ? parsed.num_precursors : 0;
 
-  mgxs.e_bounds_ = parsed.e_bounds;
+  mgxs.properties.e_bounds = parsed.e_bounds;
   // BXSLIB stores one common upper energy followed by each group's lower energy.
   // At a species transition the preceding entry is the previous species' cutoff,
   // not the upper bound of the new species' first group.
-  mgxs.e_upper_bounds_.reserve(mgxs.num_groups_);
-  for (unsigned int g = 0; g < mgxs.num_groups_; ++g)
-    mgxs.e_upper_bounds_.push_back(
+  mgxs.properties.e_upper_bounds.reserve(mgxs.properties.num_groups);
+  for (unsigned int g = 0; g < mgxs.properties.num_groups; ++g)
+    mgxs.properties.e_upper_bounds.push_back(
       parsed.e_bounds[g] <= parsed.e_bounds[g + 1] ? parsed.e_bounds.front() : parsed.e_bounds[g]);
-  mgxs.particle_types_ = ResolveParticleTypes(
+  mgxs.properties.particle_types = ResolveParticleTypes(
     FindParticleGroupRanges(parsed.e_bounds), parsed.stopping_power, particle_order);
-  mgxs.sigma_t_ = parsed.sigma_t;
-  // Derive absorption from total and transfer matrices
-  mgxs.sigma_a_.clear();
-  mgxs.energy_deposition_ = parsed.energy_deposition;
-  mgxs.custom_xs_["charge_deposition"] = parsed.charge_deposition;
-  mgxs.custom_xs_["cepxs_charge_deposition"] = parsed.charge_deposition;
-  mgxs.custom_xs_["cepxs_secondary_production"] = parsed.secondary_production;
-  mgxs.stopping_power_ = parsed.stopping_power;
-  mgxs.transfer_matrices_ = parsed.transfer_matrices;
+  mgxs.sigma_t = parsed.sigma_t;
+  // The constructor derives absorption from total and transfer matrices.
+  mgxs.sigma_a.clear();
+  mgxs.energy_deposition = parsed.energy_deposition;
+  mgxs.custom_xs["charge_deposition"] = parsed.charge_deposition;
+  mgxs.custom_xs["cepxs_charge_deposition"] = parsed.charge_deposition;
+  mgxs.custom_xs["cepxs_secondary_production"] = parsed.secondary_production;
+  mgxs.stopping_power = parsed.stopping_power;
+  mgxs.transfer_matrices = parsed.transfer_matrices;
 
-  mgxs.ComputeAbsorption();
-  mgxs.ComputeDiffusionParameters();
-  return mgxs;
+  return PointwiseXS(std::move(mgxs));
 }
 
 } // namespace opensn

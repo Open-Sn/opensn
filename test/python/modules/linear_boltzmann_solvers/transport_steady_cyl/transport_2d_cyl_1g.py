@@ -20,7 +20,7 @@ if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.logvol import RPPLogicalVolume
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLCProductQuadrature2DRZ
     from pyopensn.solver import DiscreteOrdinatesCurvilinearProblem, SteadyStateSourceSolver
@@ -58,7 +58,7 @@ if __name__ == "__main__":
     ngrp = 1
     sigmat = 25.0
     ratioc = 0.1
-    xs_1g = MultiGroupXS()
+    xs_1g = PointwiseXS()
     xs_1g.CreateSimpleOneGroup(sigmat, ratioc)
     source = []
     source.append(sigmat * (1 - ratioc))

@@ -58,7 +58,7 @@ if "opensn_console" not in globals():
     from pyopensn.response import ResponseEvaluator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def get_option(name, default):
@@ -100,7 +100,7 @@ if __name__ == "__main__":
 
     if three_d:
         num_groups = 3
-        xs = MultiGroupXS()
+        xs = PointwiseXS()
         xs.LoadFromOpenSn("../../../../assets/xs/simple_upscatter.xs")
         xs_map = [{"block_ids": [0, 1, 2], "xs": xs}]
         quadrature = GLCProductQuadrature3DXYZ(n_polar=4, n_azimuthal=8, scattering_order=0)
@@ -108,11 +108,11 @@ if __name__ == "__main__":
         boundaries = ["xmin", "xmax", "ymin", "ymax", "zmin", "zmax"]
     else:
         num_groups = 1
-        xs_background = MultiGroupXS()
+        xs_background = PointwiseXS()
         xs_background.CreateSimpleOneGroup(0.3, 0.8)
-        xs_source = MultiGroupXS()
+        xs_source = PointwiseXS()
         xs_source.CreateSimpleOneGroup(1.0, 0.5)
-        xs_detector = MultiGroupXS()
+        xs_detector = PointwiseXS()
         xs_detector.CreateSimpleOneGroup(0.8, 0.0)
         xs_map = [
             {"block_ids": [0], "xs": xs_background},

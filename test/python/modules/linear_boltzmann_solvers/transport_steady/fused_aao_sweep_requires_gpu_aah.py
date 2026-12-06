@@ -20,11 +20,11 @@ if "opensn_console" not in globals():
     from pyopensn.post import VolumePostprocessor
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def make_problem(grid, sweep_type, fused_aao_sweep, **extra_options):
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(1.0, 0.0)
     return DiscreteOrdinatesProblem(
         mesh=grid, num_groups=1,

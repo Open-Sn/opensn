@@ -42,7 +42,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesProblem, TransientSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 VELOCITY_ERROR = "requires VELOCITY or INV_VELOCITY data"
 
@@ -92,9 +92,9 @@ if __name__ == "__main__":
     grid = OrthogonalMeshGenerator(node_sets=[nodes]).Execute()
     grid.SetUniformBlockID(0)
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(sigma_t, 0.0, velocity)
-    xs_no_velocity = MultiGroupXS()
+    xs_no_velocity = PointwiseXS()
     xs_no_velocity.CreateSimpleOneGroup(3.0, 0.0)
 
     problem = make_problem(grid, xs, True)

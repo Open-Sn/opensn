@@ -12,7 +12,7 @@ import sys
 
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 xs_file = "../../../assets/xs/HDPE.h5"
 dataset = "set1"
@@ -25,19 +25,19 @@ expected = {
     "combined": 0.00397138,
 }
 
-xs_1 = MultiGroupXS()
+xs_1 = PointwiseXS()
 xs_1.LoadFromOpenMC(xs_file, dataset, temperature, [custom_xs])
 xs_1.Scale(2.5)
 scaled_value = float(xs_1.get_custom_xs(custom_xs)[probe_index])
 
-xs_2 = MultiGroupXS()
+xs_2 = PointwiseXS()
 xs_2.LoadFromOpenMC(xs_file, dataset, temperature, [custom_xs])
-xs_3 = MultiGroupXS()
+xs_3 = PointwiseXS()
 xs_3.LoadFromOpenMC(xs_file, dataset, temperature, [custom_xs])
 
 d1 = 0.5
 d2 = 3.0
-xs_combined = MultiGroupXS.Combine([(xs_2, d1), (xs_3, d2)])
+xs_combined = PointwiseXS.Combine([(xs_2, d1), (xs_3, d2)])
 combined_value = float(xs_combined.get_custom_xs(custom_xs)[probe_index])
 
 ok = True

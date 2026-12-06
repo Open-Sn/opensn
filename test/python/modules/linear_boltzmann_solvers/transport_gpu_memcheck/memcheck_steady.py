@@ -47,7 +47,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 BOUNDARY_CASES = {
@@ -75,7 +75,7 @@ def solve(boundary_conditions, sweep_type, use_gpus):
     grid = OrthogonalMeshGenerator(node_sets=[nodes, nodes, nodes]).Execute()
     grid.SetUniformBlockID(0)
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn("../../../../assets/xs/xs_fuel_g2.xs")
 
     problem = DiscreteOrdinatesProblem(

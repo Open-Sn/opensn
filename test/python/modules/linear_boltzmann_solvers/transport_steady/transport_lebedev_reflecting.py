@@ -31,7 +31,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def field_stat(problem, op):
@@ -69,7 +69,7 @@ def solve(grid, quad, xs_map, bcs, sources):
 
 
 if __name__ == "__main__":
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(1.0, 0.6)
     source_strength = 1.3
     phi_exact = source_strength / 0.4

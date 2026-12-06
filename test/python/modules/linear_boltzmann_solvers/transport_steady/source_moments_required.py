@@ -40,7 +40,7 @@ if "opensn_console" not in globals():
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver, TransientSolver
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 REQUIREMENT = "requires source moments"
 
@@ -79,7 +79,7 @@ def outcome(action):
 if __name__ == "__main__":
     grid = OrthogonalMeshGenerator(node_sets=[[i * 0.1 for i in range(11)]]).Execute()
     grid.SetUniformBlockID(0)
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(1.0, 0.5, 1.0)
 
     results = []

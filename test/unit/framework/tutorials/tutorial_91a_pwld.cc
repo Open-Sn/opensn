@@ -5,7 +5,8 @@
 #include "test/unit/common/mesh_builders.h"
 #include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_discontinuous.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
-#include "framework/materials/multi_group_xs/xsfile.h"
+#include "framework/materials/pointwise_xs/pointwise_xs.h"
+#include "framework/materials/pointwise_xs/xsfile.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/field_functions/field_function_grid_based.h"
 #include "framework/mesh/mesh/mesh.h"
@@ -97,7 +98,7 @@ SimTest91_PWLD(std::shared_ptr<Mesh> grid)
 
   // Make XSs
   auto xsf = fs::path(OPENSN_TEST_ROOT) / "assets" / "xs" / "xs_graphite_pure.xs";
-  MultiGroupXS xs = MultiGroupXS::LoadFromOpenSn(xsf.string());
+  PointwiseXS xs = PointwiseXS::LoadFromOpenSn(xsf.string());
 
   // Initializes vectors
   std::vector<double> phi_old(num_local_phi_dofs, 0.0);

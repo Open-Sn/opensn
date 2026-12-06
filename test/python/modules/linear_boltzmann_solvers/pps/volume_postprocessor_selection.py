@@ -29,7 +29,7 @@ if "opensn_console" not in globals():
     from pyopensn.post import VolumePostprocessor
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 if __name__ == "__main__":
     nodes = [i / 8 for i in range(9)]
@@ -38,9 +38,9 @@ if __name__ == "__main__":
     fuel_volume = RPPLogicalVolume(xmin=0.0, xmax=0.5, infy=True, infz=True)
     grid.SetBlockIDFromLogicalVolume(fuel_volume, 1, True)
 
-    moderator = MultiGroupXS()
+    moderator = PointwiseXS()
     moderator.CreateSimpleOneGroup(1.0, 0.5)
-    fuel = MultiGroupXS()
+    fuel = PointwiseXS()
     fuel.LoadFromOpenSn("../../../../assets/xs/simple_fissile_1g.xs")
 
     problem = DiscreteOrdinatesProblem(

@@ -35,7 +35,7 @@ preloaded_names = [
     "UncollidedProblem",
     "UncollidedSolver",
     "PointSource",
-    "MultiGroupXS",
+    "PointwiseXS",
 ]
 preloaded_symbols = {name: _get_preloaded_symbol(name) for name in preloaded_names}
 
@@ -50,7 +50,7 @@ if all(value is not None for value in preloaded_symbols.values()):
     UncollidedProblem = preloaded_symbols["UncollidedProblem"]
     UncollidedSolver = preloaded_symbols["UncollidedSolver"]
     PointSource = preloaded_symbols["PointSource"]
-    MultiGroupXS = preloaded_symbols["MultiGroupXS"]
+    PointwiseXS = preloaded_symbols["PointwiseXS"]
 else:
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLCProductQuadrature3DXYZ
@@ -65,7 +65,7 @@ else:
         UncollidedSolver,
     )
     from pyopensn.source import PointSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 # Not resolved: tests run from a directory of links, and generated files stay there.
@@ -209,7 +209,7 @@ def generate_kobayashi_uncollided(mesh_filename, uncollided_filename, case="i"):
     remove_if_exists(uncollided_path)
 
     grid = make_grid(mesh_filename)
-    cross_sections = common.make_cross_sections(case, MultiGroupXS)
+    cross_sections = common.make_cross_sections(case, PointwiseXS)
     xs_map = common.make_xs_map(cross_sections)
     point_sources = make_tensor_source()
     near_source_region = make_near_source_region()
@@ -255,7 +255,7 @@ def run_kobayashi_case(
         generate_kobayashi_uncollided(mesh_filename, uncollided_filename, case="i")
 
     grid = make_grid(mesh_filename)
-    cross_sections = common.make_cross_sections(case, MultiGroupXS)
+    cross_sections = common.make_cross_sections(case, PointwiseXS)
     xs_map = common.make_xs_map(cross_sections)
     quadrature = GLCProductQuadrature3DXYZ(
         n_polar=24,

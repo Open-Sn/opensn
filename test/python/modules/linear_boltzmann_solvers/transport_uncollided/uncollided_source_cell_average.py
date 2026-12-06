@@ -38,7 +38,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import UncollidedProblem, UncollidedSolver
     from pyopensn.source import PointSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 sys.path.append(os.path.dirname(__file__))
 uncollided_utils = importlib.import_module("uncollided_unstructured_utils")
@@ -65,7 +65,7 @@ def computed_average(source, cell_bounds, file_name):
     grid = OrthogonalMeshGenerator(node_sets=[nodes] * 3).Execute()
     grid.SetUniformBlockID(0)
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(sigma_t=SIGMA_T, c=0.0)
 
     # Ray-trace the whole mesh so the result does not depend on the bulk sweep, which is

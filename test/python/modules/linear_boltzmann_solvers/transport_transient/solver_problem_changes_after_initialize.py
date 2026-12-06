@@ -49,7 +49,7 @@ if "opensn_console" not in globals():
         TransientSolver,
     )
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def make_problem(grid, xs, sources=None, time_dependent=False):
@@ -96,7 +96,7 @@ if __name__ == "__main__":
     grid.SetUniformBlockID(0)
 
     # Case 1: nu sigma_f = 2.0 * 0.18, sigma_a = 1.0 - 0.7.
-    xs_super = MultiGroupXS()
+    xs_super = PointwiseXS()
     xs_super.LoadFromOpenSn(os.path.join(xs_dir, "xs1g_prompt_super.cxs"))
     problem = make_problem(grid, xs_super)
     pi = PowerIterationKEigenSolver(problem=problem, k_tol=1.0e-12, max_iters=500)
@@ -107,7 +107,7 @@ if __name__ == "__main__":
 
     # Case 2: nu sigma_f = (1.987 + 0.013) * 0.15, sigma_a = 1.0 - 0.7. The cross sections have
     # velocities, so time-dependent mode is valid for the problem but not for power iteration.
-    xs_crit = MultiGroupXS()
+    xs_crit = PointwiseXS()
     xs_crit.LoadFromOpenSn(os.path.join(xs_dir, "xs1g_delayed_crit_2p.cxs"))
     problem = make_problem(grid, xs_crit)
     pi = PowerIterationKEigenSolver(problem=problem, k_tol=1.0e-12, max_iters=500)
@@ -120,7 +120,7 @@ if __name__ == "__main__":
 
     # Case 3
     sigma_t, velocity, source, dt = 1.5, 1.0, 1.0, 0.1
-    xs_absorber = MultiGroupXS()
+    xs_absorber = PointwiseXS()
     xs_absorber.CreateSimpleOneGroup(sigma_t, 0.0, velocity)
     problem = make_problem(
         grid,

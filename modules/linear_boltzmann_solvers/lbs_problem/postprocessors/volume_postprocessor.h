@@ -33,7 +33,9 @@ private:
   void CreateSpatialRestriction();
   void CreateEnergyRestriction();
   void CreateMultipliers();
-  const std::vector<double>& GetCoefficients(const Cell& cell);
+  /// The cross-section multipliers of a cell, one per group. The view is valid while the cross
+  /// sections and the multipliers of this postprocessor are unchanged.
+  XSSpan<double> GetCoefficients(const Cell& cell);
 
   std::shared_ptr<LBSProblem> lbs_problem_;
   /// Block IDs this postprocessor is restricted to

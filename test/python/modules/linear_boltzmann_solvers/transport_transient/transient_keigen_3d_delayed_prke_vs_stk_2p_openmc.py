@@ -37,7 +37,7 @@ if "opensn_console" not in globals():
         TransientSolver,
     )
     from pyopensn.aquad import GLCProductQuadrature3DXYZ
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.mesh import OrthogonalMeshGenerator
 
 
@@ -125,10 +125,10 @@ if __name__ == "__main__":
     grid = meshgen.Execute()
     grid.SetUniformBlockID(0)
 
-    xs_crit = MultiGroupXS()
+    xs_crit = PointwiseXS()
     xs_crit.LoadFromOpenMC("xs1g_delayed_crit_2p.h5", "set1", 294.0)
 
-    xs_super = MultiGroupXS()
+    xs_super = PointwiseXS()
     xs_super.LoadFromOpenMC("xs1g_delayed_super_2p.h5", "set1", 294.0)
 
     pquad = GLCProductQuadrature3DXYZ(n_polar=2, n_azimuthal=4, scattering_order=0)

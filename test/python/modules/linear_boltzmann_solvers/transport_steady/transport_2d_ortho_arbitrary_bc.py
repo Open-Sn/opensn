@@ -18,7 +18,7 @@ rank = MPI.COMM_WORLD.rank
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLCProductQuadrature2DXY
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.math import AngularFluxFunction
@@ -50,7 +50,7 @@ if __name__ == "__main__":
     grid.SetUniformBlockID(0)
 
     # Void
-    xs_mat = MultiGroupXS()
+    xs_mat = PointwiseXS()
     xs_mat.CreateSimpleOneGroup(0.0, 0.0)
     num_groups = xs_mat.num_groups
 

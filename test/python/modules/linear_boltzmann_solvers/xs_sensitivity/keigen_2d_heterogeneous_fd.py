@@ -33,7 +33,7 @@ if "opensn_console" not in globals():
         NonLinearKEigenSolver,
         PowerIterationKEigenSolver,
     )
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def raises_on_all_ranks(action, error_type):
@@ -73,7 +73,7 @@ def load_xs(tag, params):
     barrier()
     xs = []
     for path in files:
-        x = MultiGroupXS()
+        x = PointwiseXS()
         x.LoadFromOpenSn(path)
         xs.append(x)
     barrier()

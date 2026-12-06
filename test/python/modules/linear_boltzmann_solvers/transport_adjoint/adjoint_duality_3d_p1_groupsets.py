@@ -36,7 +36,7 @@ if "opensn_console" not in globals():
     from pyopensn.response import ResponseEvaluator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 SIGMA_T = (1.0, 1.5)
 # (moment, from group, to group, value)
@@ -60,7 +60,7 @@ def load_xs(file_name):
         with open(file_name, "w") as f:
             f.write("\n".join(lines) + "\n")
     barrier()
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(file_name)
     barrier()
     if rank == 0:

@@ -1800,5 +1800,26 @@
         "abs_tol": 1e-09
       }
     ]
+  },
+  {
+    "file": "interp_xs_infinite_medium.py",
+    "comment": "InterpXS from a bilinear LinearInterpolator (corners with different transfer sparsity) as the material of forward and adjoint fixed-source solves: exact infinite-medium fluxes from (diag(sigma_t) - S) phi = Q and (diag(sigma_t) - S^T) phi* = Q* with independently blended cross sections",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "INTERP_XS_FWD_MAX_REL_ERR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-07
+      },
+      {
+        "type": "FloatCompare",
+        "key": "INTERP_XS_ADJ_MAX_REL_ERR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-07
+      }
+    ]
   }
 ]

@@ -46,7 +46,7 @@ def MPIAllReduce(value):
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLCProductQuadrature2DXY, GLCProductQuadrature3DXYZ
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
@@ -107,7 +107,7 @@ def load_xs(xs_file, sigma_t, transfer):
                     f.write(f"M_GFROM_GTO_VAL 0 {g_from} {g_to} {transfer[g_to][g_from]}\n")
             f.write("TRANSFER_MOMENTS_END\n")
     MPIBarrier()
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(xs_file)
     MPIBarrier()
     if rank == 0:
@@ -145,7 +145,7 @@ if __name__ == "__main__":
     nodes = [i / 6 for i in range(7)]
     grid_3d = OrthogonalMeshGenerator(node_sets=[nodes, nodes, nodes]).Execute()
     grid_3d.SetUniformBlockID(0)
-    one_group = MultiGroupXS()
+    one_group = PointwiseXS()
     one_group.CreateSimpleOneGroup(1.0, 0.9)
     problem_a = solve(
         grid_3d, 1,

@@ -195,12 +195,12 @@ LBSProblem::ComputeXSFieldFunctionData(const std::string& xs_name) const
     const auto& cell_mapping = sdm.GetCellMapping(*cell);
     const size_t num_nodes = cell_mapping.GetNumNodes();
     const auto& xs = block_id_to_xs_map_.at(cell->block_id);
-    const auto* coeffs = xs->GetByName(xs_name);
+    const auto coeffs = xs->GetByName(xs_name);
 
-    if (coeffs == nullptr)
+    if (coeffs.empty())
       continue;
 
-    OpenSnLogicalErrorIf(coeffs->size() != num_groups_,
+    OpenSnLogicalErrorIf(coeffs.size() != num_groups_,
                          GetName() + ": 1D cross section \"" + xs_name +
                            "\" has incompatible group size for field function generation.");
 
@@ -211,7 +211,7 @@ LBSProblem::ComputeXSFieldFunctionData(const std::string& xs_name) const
 
       double nodal_value = 0.0;
       for (unsigned int g = 0; g < num_groups_; ++g)
-        nodal_value += coeffs->at(g) * phi_new_local_[imapB + g];
+        nodal_value += coeffs.at(g) * phi_new_local_[imapB + g];
 
       data_vector_local[imapA] = nodal_value;
     }
@@ -238,6 +238,7 @@ LBSProblem::ComputePowerFieldFunctionData(double& local_total_power) const
 
     if (not xs->IsFissionable())
       continue;
+    const auto sigma_f = xs->GetSigmaFission();
 
     for (size_t i = 0; i < num_nodes; ++i)
     {
@@ -247,7 +248,7 @@ LBSProblem::ComputePowerFieldFunctionData(double& local_total_power) const
       double nodal_power = 0.0;
       for (unsigned int g = 0; g < num_groups_; ++g)
       {
-        const double sigma_fg = xs->GetSigmaFission()[g];
+        const double sigma_fg = sigma_f[g];
         const double kappa_g = options_.power_default_kappa;
         nodal_power += kappa_g * sigma_fg * phi_new_local_[imapB + g];
       }

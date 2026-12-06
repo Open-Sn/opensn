@@ -28,7 +28,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import UncollidedProblem, UncollidedSolver
     from pyopensn.source import PointSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 sys.path.append(os.path.dirname(__file__))
 uncollided_utils = importlib.import_module("uncollided_unstructured_utils")
@@ -46,9 +46,9 @@ def optical_path(source, point, sigma_left, sigma_right):
 
 
 def solve(grid, sigma_left, sigma_right, source, point, file_name):
-    xs_left = MultiGroupXS()
+    xs_left = PointwiseXS()
     xs_left.CreateSimpleOneGroup(sigma_t=sigma_left, c=0.0)
-    xs_right = MultiGroupXS()
+    xs_right = PointwiseXS()
     xs_right.CreateSimpleOneGroup(sigma_t=sigma_right, c=0.0)
 
     # Small region around the source kept within the left material so it doesn't

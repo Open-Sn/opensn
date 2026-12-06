@@ -7,6 +7,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/pi_keigen_solver.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
+#include "framework/materials/pointwise_xs/pointwise_xs.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/math/spatial_discretization/spatial_discretization.h"
 #include "framework/mesh/logical_volume/rpp_logical_volume.h"
@@ -55,8 +56,8 @@ MakeMixedSlab()
   for (int material = 0; material < 2; ++material)
   {
     const std::string name = material == 0 ? "cmfd_material_a_2g.xs" : "cmfd_material_b_2g.xs";
-    auto xs = std::make_shared<MultiGroupXS>(
-      MultiGroupXS::LoadFromOpenSn(std::string(OPENSN_TEST_ROOT) + "/assets/xs/" + name));
+    std::shared_ptr<MultiGroupXS> xs = std::make_shared<PointwiseXS>(
+      PointwiseXS::LoadFromOpenSn(std::string(OPENSN_TEST_ROOT) + "/assets/xs/" + name));
     ParameterBlock entry(std::to_string(material));
     entry.AddParameter(ParameterBlock("block_ids", std::vector<int>{material}));
     entry.AddParameter("xs", xs);

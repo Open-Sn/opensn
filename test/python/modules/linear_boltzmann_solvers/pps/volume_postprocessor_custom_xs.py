@@ -33,7 +33,7 @@ if "opensn_console" not in globals():
     from pyopensn.post import VolumePostprocessor
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 if __name__ == "__main__":
     nodes = [i / 4 for i in range(5)]
@@ -42,9 +42,9 @@ if __name__ == "__main__":
     grid.SetBlockIDFromLogicalVolume(
         RPPLogicalVolume(xmin=0.0, xmax=0.5, infy=True, infz=True), 1, True)
 
-    hdpe = MultiGroupXS()
+    hdpe = PointwiseXS()
     hdpe.LoadFromOpenMC("../../../../assets/xs/HDPE.h5", "set1", 294.0)
-    with_prompt = MultiGroupXS()
+    with_prompt = PointwiseXS()
     with_prompt.LoadFromOpenMC("../../../../assets/xs/uo2.h5", "set1", 294.0,
                                extra_xs_names=["prompt-nu-fission"])
     num_groups = 172

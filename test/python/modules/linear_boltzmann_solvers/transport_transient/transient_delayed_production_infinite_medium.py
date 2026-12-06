@@ -50,7 +50,7 @@ def MPIAllReduce(value, op="sum"):
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.source import VolumetricSource
     from pyopensn.solver import (
@@ -136,7 +136,7 @@ def load_xs(medium, tag):
     path = f"transient_delayed_production_infinite_medium_{tag}_r{rank}.xs"
     with open(path, "w") as f:
         f.write("\n".join(lines) + "\n")
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(path)
     os.remove(path)
     return xs

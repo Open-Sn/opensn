@@ -5,6 +5,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
+#include "framework/materials/pointwise_xs/pointwise_xs.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/math/spatial_discretization/spatial_discretization.h"
 #include "framework/mesh/logical_volume/rpp_logical_volume.h"
@@ -25,7 +26,7 @@ using namespace opensn;
 namespace
 {
 
-std::pair<std::shared_ptr<DiscreteOrdinatesProblem>, std::shared_ptr<MultiGroupXS>>
+std::pair<std::shared_ptr<DiscreteOrdinatesProblem>, std::shared_ptr<PointwiseXS>>
 MakeProductionProblem(const bool adjoint, const bool delayed)
 {
   auto grid = BuildSquareMesh(1.0, 4, 0.0);
@@ -47,15 +48,16 @@ MakeProductionProblem(const bool adjoint, const bool delayed)
   groupsets.ChangeToArray();
 
   ParameterBlock xs_map("xs_map");
-  std::shared_ptr<MultiGroupXS> right_xs;
+  std::shared_ptr<PointwiseXS> right_xs;
   for (int block = 0; block < 2; ++block)
   {
     const std::string filename =
       block == 0 ? "xs2g_delayed_crit_1p.cxs" : "xs2g_delayed_density_up_1p.cxs";
-    auto xs = std::make_shared<MultiGroupXS>(
-      MultiGroupXS::LoadFromOpenSn(std::string(OPENSN_TEST_ROOT) + "/assets/xs/" + filename));
+    auto pointwise_xs = std::make_shared<PointwiseXS>(
+      PointwiseXS::LoadFromOpenSn(std::string(OPENSN_TEST_ROOT) + "/assets/xs/" + filename));
     if (block == 1)
-      right_xs = xs;
+      right_xs = pointwise_xs;
+    std::shared_ptr<MultiGroupXS> xs = pointwise_xs;
     ParameterBlock entry(std::to_string(block));
     entry.AddParameter(ParameterBlock("block_ids", std::vector<int>{block}));
     entry.AddParameter("xs", xs);

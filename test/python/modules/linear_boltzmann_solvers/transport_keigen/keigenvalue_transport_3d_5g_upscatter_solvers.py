@@ -19,7 +19,7 @@ rank = MPI.COMM_WORLD.rank
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLCProductQuadrature3DXYZ
     from pyopensn.solver import (
         CMFDAcceleration,
@@ -102,7 +102,7 @@ def make_problem():
     grid.SetUniformBlockID(0)
     grid.SetOrthogonalBoundaries()
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn("simple_5g_upscatter_fissile.xs")
 
     quad = GLCProductQuadrature3DXYZ(n_polar=2, n_azimuthal=4, scattering_order=0)

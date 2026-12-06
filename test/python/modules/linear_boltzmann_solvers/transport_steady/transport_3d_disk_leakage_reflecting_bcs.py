@@ -34,7 +34,7 @@ rank = MPI.COMM_WORLD.rank
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import FromFileMeshGenerator, KBAGraphPartitioner
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLCProductQuadrature3DXYZ
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
@@ -51,7 +51,7 @@ if __name__ == "__main__":
     grid = meshgen.Execute()
 
     # Materials
-    mat1 = MultiGroupXS()
+    mat1 = PointwiseXS()
     mat1.CreateSimpleOneGroup(sigma_t=1.0, c=0.0)
     xsecs = [{"block_ids": [1], "xs": mat1}]
 

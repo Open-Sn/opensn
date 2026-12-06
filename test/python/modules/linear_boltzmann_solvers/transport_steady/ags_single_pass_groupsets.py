@@ -83,7 +83,7 @@ if "opensn_console" not in globals():
     from pyopensn.post import VolumePostprocessor
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 NUM_GROUPS = 168
 # A power of two, so that scaling the source is exact (see the docstring).
@@ -98,7 +98,7 @@ def solve(splits, scale=1.0, l_abs_tol=1.0e-12, options=None, num_groups=NUM_GRO
     nodes = [30.0 * i / 60 for i in range(61)]
     grid = OrthogonalMeshGenerator(node_sets=[nodes]).Execute()
     grid.SetUniformBlockID(0)
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn("../../../../assets/xs/xs_168g.xs")
     quadrature = GLProductQuadrature1DSlab(n_polar=16, scattering_order=1)
     groupsets = [{"groups_from_to": split, "angular_quadrature": quadrature,

@@ -28,7 +28,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import ExtruderMeshGenerator, FromFileMeshGenerator
     from pyopensn.solver import UncollidedProblem, UncollidedSolver
     from pyopensn.source import PointSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 sys.path.append(os.path.dirname(__file__))
 uncollided_utils = importlib.import_module("uncollided_unstructured_utils")
@@ -56,7 +56,7 @@ def reference_flux(source, point, sigma_t):
 def solve(grid, sigma_t, source, sample_points, file_name):
     cross_sections = []
     for value in sigma_t:
-        xs = MultiGroupXS()
+        xs = PointwiseXS()
         xs.CreateSimpleOneGroup(sigma_t=value, c=0.0)
         cross_sections.append(xs)
 

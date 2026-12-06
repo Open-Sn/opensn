@@ -44,7 +44,7 @@ def MPIAllReduce(value, op="sum"):
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.source import VolumetricSource
     from pyopensn.solver import (
@@ -77,7 +77,7 @@ def dominant(L, F):
 
 
 def build_problem(use_precursors, source=None):
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenMC(XS_FILE, "fuel", 294.0)
     nodes = [0.25 * i for i in range(9)]
     grid = OrthogonalMeshGenerator(node_sets=[nodes]).Execute()

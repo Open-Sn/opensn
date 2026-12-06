@@ -23,7 +23,7 @@ if "opensn_console" not in globals():
         UncollidedSolver,
     )
     from pyopensn.source import PointSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 sys.path.append(os.path.dirname(__file__))
 uncollided_utils = importlib.import_module("uncollided_unstructured_utils")
@@ -39,7 +39,7 @@ if __name__ == "__main__":
     grid = extruded_mesh(ExtruderMeshGenerator, FromFileMeshGenerator, "triangle_mesh2x2.obj")
     grid.SetUniformBlockID(0)
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(sigma_t=0.8, c=0.55)
     source = PointSource(location=[0.0441723, -0.0330477, 1.11], strength=[1.0])
     near_source = RPPLogicalVolume(

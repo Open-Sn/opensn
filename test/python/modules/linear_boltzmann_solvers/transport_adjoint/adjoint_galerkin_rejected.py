@@ -23,7 +23,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.post import CrossSectionSensitivityPostprocessor
     from pyopensn.solver import DiscreteOrdinatesProblem
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def make_problem(operator_method, adjoint=False):
@@ -33,7 +33,7 @@ def make_problem(operator_method, adjoint=False):
     quadrature = GLCProductQuadrature2DXY(
         n_polar=2, n_azimuthal=4, scattering_order=1, operator_method=operator_method
     )
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(1.0, 0.5)
 
     return DiscreteOrdinatesProblem(

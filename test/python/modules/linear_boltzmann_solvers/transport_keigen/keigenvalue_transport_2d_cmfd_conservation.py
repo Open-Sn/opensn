@@ -32,7 +32,7 @@ def MPIAllReduce(value, operation):
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLCProductQuadrature2DXY
     from pyopensn.solver import (
         DiscreteOrdinatesProblem, PowerIterationKEigenSolver, CMFDAcceleration)
@@ -66,7 +66,7 @@ if __name__ == "__main__":
         grid.SetUniformBlockID(0)
         grid.SetBlockIDFromLogicalVolume(
             RPPLogicalVolume(xmin=-1.0, xmax=1.0, infy=True, infz=True), 1, True)
-        fuel, water = MultiGroupXS(), MultiGroupXS()
+        fuel, water = PointwiseXS(), PointwiseXS()
         fuel.LoadFromOpenSn("cmfd_conservation_fuel.xs")
         water.LoadFromOpenSn("cmfd_conservation_water.xs")
         problem = DiscreteOrdinatesProblem(

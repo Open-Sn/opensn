@@ -76,7 +76,7 @@ if "opensn_console" not in globals():
         LinearGraphPartitioner,
         OrthogonalMeshGenerator,
     )
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import (
         GLCProductQuadrature2DXY,
@@ -185,7 +185,7 @@ if __name__ == "__main__":
         # The domain is 0.1 mean free paths wide, and phi = Q / (sigma_t (1 - c)) = phi_exact.
         sigma_t = 0.1 / width
         Q = phi_exact * sigma_t * (1.0 - c)
-        xs = MultiGroupXS()
+        xs = PointwiseXS()
         xs.CreateSimpleOneGroup(sigma_t, c)
         quad = make_quad()
         for method in ("classic_richardson", "petsc_richardson", "petsc_gmres"):

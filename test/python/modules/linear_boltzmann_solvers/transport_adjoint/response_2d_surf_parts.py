@@ -41,7 +41,7 @@ if "opensn_console" not in globals():
     from pyopensn.response import ResponseEvaluator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 if __name__ == "__main__":
@@ -74,11 +74,11 @@ if __name__ == "__main__":
     grid.SetBlockIDFromLogicalVolume(detector_volume, 2, True)
 
     # Void background, pure-scattering source region, purely absorbing detector.
-    xs_void = MultiGroupXS()
+    xs_void = PointwiseXS()
     xs_void.CreateSimpleOneGroup(0.0, 0.0)
-    xs_source = MultiGroupXS()
+    xs_source = PointwiseXS()
     xs_source.CreateSimpleOneGroup(2.0, 1.0)
-    xs_detector = MultiGroupXS()
+    xs_detector = PointwiseXS()
     xs_detector.CreateSimpleOneGroup(0.8, 0.0)
     xs_map = [
         {"block_ids": [0], "xs": xs_void},

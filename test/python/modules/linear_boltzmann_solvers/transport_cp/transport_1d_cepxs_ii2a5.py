@@ -65,7 +65,7 @@ rank = MPI.COMM_WORLD.rank
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.math import AngularFluxFunction, Vector3
@@ -162,7 +162,7 @@ def sample_field(problem, label, base_name, xs_name, length_cm, num_cells):
 
 
 def run_case(label, xs_filename, csda_enabled, grid, length_cm, rho_g_cm3, num_cells):
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromCEPXS(
         resolve_xs_filename(xs_filename),
         material_id=0,

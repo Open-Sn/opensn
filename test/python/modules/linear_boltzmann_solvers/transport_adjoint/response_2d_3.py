@@ -30,7 +30,7 @@ if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import KBAGraphPartitioner, OrthogonalMeshGenerator
     from pyopensn.logvol import RPPLogicalVolume
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import PointSource, VolumetricSource
     from pyopensn.aquad import GLCProductQuadrature2DXY
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
@@ -73,10 +73,10 @@ if __name__ == "__main__":
 
     # Add cross sections to materials
     num_groups = 10
-    xs_1 = MultiGroupXS()
+    xs_1 = PointwiseXS()
     xs_1.LoadFromOpenSn("../../../../assets/xs/response_2d_3_mat1.xs")
 
-    xs_2 = MultiGroupXS()
+    xs_2 = PointwiseXS()
     xs_2.LoadFromOpenSn("../../../../assets/xs/response_2d_3_mat2.xs")
 
     # Create point source (multigroup)

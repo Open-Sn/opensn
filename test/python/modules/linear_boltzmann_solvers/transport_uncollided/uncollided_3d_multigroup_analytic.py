@@ -24,7 +24,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import ExtruderMeshGenerator, FromFileMeshGenerator
     from pyopensn.solver import UncollidedProblem, UncollidedSolver
     from pyopensn.source import PointSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 sys.path.append(os.path.dirname(__file__))
 uncollided_utils = importlib.import_module("uncollided_unstructured_utils")
@@ -81,7 +81,7 @@ if __name__ == "__main__":
     )
     grid.SetUniformBlockID(0)
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(
         os.path.abspath(
             os.path.join(
@@ -113,7 +113,7 @@ if __name__ == "__main__":
     max_group_error = 0.0
     max_decoupling_difference = 0.0
     for group in range(2):
-        group_xs = MultiGroupXS()
+        group_xs = PointwiseXS()
         group_xs.CreateSimpleOneGroup(sigma_t=sigma_t[group], c=0.0)
         single = solve(
             grid,

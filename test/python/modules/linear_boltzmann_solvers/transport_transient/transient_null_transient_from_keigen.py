@@ -48,7 +48,7 @@ if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.logvol import RPPLogicalVolume
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLCProductQuadrature2DXY, GLProductQuadrature1DSlab
     from pyopensn.source import VolumetricSource
     from pyopensn.solver import (
@@ -113,7 +113,7 @@ def load_xs(medium, tag, nu_factor=1.0):
     path = f"transient_null_transient_from_keigen_{tag}_r{rank}.xs"
     with open(path, "w") as f:
         f.write("\n".join(lines) + "\n")
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(path)
     os.remove(path)
     return xs
@@ -206,9 +206,9 @@ def openmc_drift():
     xs_file = os.path.join(
         os.path.dirname(os.path.abspath(__file__)), "../transport_keigen/slab_delayed_mgxs.h5"
     )
-    xs_fuel = MultiGroupXS()
+    xs_fuel = PointwiseXS()
     xs_fuel.LoadFromOpenMC(xs_file, "fuel", 294.0)
-    xs_water = MultiGroupXS()
+    xs_water = PointwiseXS()
     xs_water.LoadFromOpenMC(xs_file, "water", 294.0)
 
     nodes = [-2.0 + 0.2 * i for i in range(61)]

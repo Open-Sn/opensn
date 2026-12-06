@@ -116,7 +116,7 @@ def MPIAllReduce(value, op="sum"):
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import PointSource, VolumetricSource
     from pyopensn.aquad import GLProductQuadrature1DSlab, GLCProductQuadrature3DXYZ
     from pyopensn.logvol import RPPLogicalVolume
@@ -208,7 +208,7 @@ def load_xs(fission=None, scale=1.0, fission_scale=1.0, xs=None, text=None):
     with open(path, "w") as f:
         f.write(xs_text(fission, scale, fission_scale) if text is None else text)
     if xs is None:
-        xs = MultiGroupXS()
+        xs = PointwiseXS()
     xs.LoadFromOpenSn(path)
     os.remove(path)
     return xs
@@ -422,7 +422,7 @@ def write_cepxs_file():
 def reload_rel_diff(grid, load):
     """
     Solve an adjoint problem on load(xs), reload its cross sections in place with load(xs), solve
-    again without a rebuild, and compare with the same problem on load(MultiGroupXS()).
+    again without a rebuild, and compare with the same problem on load(PointwiseXS()).
     """
 
     def solve(xs):
@@ -432,13 +432,13 @@ def reload_rel_diff(grid, load):
         solver.Execute()
         return problem, solver
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     load(xs)
     problem, solver = solve(xs)
     load(xs)
     solver.Execute()
     phi = np.array(problem.GetPhiNewLocal())
-    new_problem, _ = solve(load(MultiGroupXS()))
+    new_problem, _ = solve(load(PointwiseXS()))
     phi_new = np.array(new_problem.GetPhiNewLocal())
     local_diff = float(np.max(np.abs(phi - phi_new))) if phi.size > 0 else 0.0
     local_max = float(np.max(np.abs(phi_new))) if phi.size > 0 else 0.0
@@ -467,7 +467,7 @@ def run_reload(results):
         forward_solver.Execute()
         results[f"{prefix}_FWD_ERR"] = max_rel_err(forward, np.linalg.solve(L - F, q_forward))
 
-    xs_one_group = MultiGroupXS()
+    xs_one_group = PointwiseXS()
     xs_one_group.CreateSimpleOneGroup(1.0, 0.5)
     one_group = build_problem(grid, xs_one_group, (1.0,), adjoint=True)
     one_group_solver = build_source_solver(one_group)

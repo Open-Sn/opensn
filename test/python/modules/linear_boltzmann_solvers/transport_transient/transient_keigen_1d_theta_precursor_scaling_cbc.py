@@ -34,7 +34,7 @@ if "opensn_console" not in globals():
         TransientSolver,
     )
     from pyopensn.aquad import GLProductQuadrature1DSlab
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.mesh import OrthogonalMeshGenerator
 
 
@@ -94,7 +94,7 @@ def run_case(theta, use_precursors, xs):
 if __name__ == "__main__":
     xs_dir = os.path.join(os.path.dirname(__file__), "../../../../assets/xs")
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(os.path.join(xs_dir, "xs1g_delayed_crit_1p.cxs"))
 
     ratio_delayed_t1 = run_case(1.0, True, xs)

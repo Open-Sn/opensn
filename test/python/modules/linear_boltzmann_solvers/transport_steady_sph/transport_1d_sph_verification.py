@@ -51,7 +51,7 @@ def MPIBarrier():
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource, PointSource
     from pyopensn.aquad import GLProductQuadrature1DSpherical
     from pyopensn.solver import (DiscreteOrdinatesCurvilinearProblem, SteadyStateSourceSolver,
@@ -105,7 +105,7 @@ def max_dev(phi, exact):
 
 
 def one_group(sigma_t, c):
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(sigma_t, c)
     return xs
 
@@ -152,7 +152,7 @@ if __name__ == "__main__":
     write_xs("sph_p1.xs", "NUM_GROUPS 1\nNUM_MOMENTS 2\n\nSIGMA_T_BEGIN\n0 1.0\nSIGMA_T_END\n\n"
              "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.5\nM_GFROM_GTO_VAL 1 0 0 0.2\n"
              "TRANSFER_MOMENTS_END\n")
-    p1 = MultiGroupXS()
+    p1 = PointwiseXS()
     p1.LoadFromOpenSn("sph_p1.xs")
     phi, _ = solve(make_problem(sphere_mesh(0.0, 1.0, 20), p1, 1, [iso("zmax", 2.0)], src,
                                 scattering_order=1))
@@ -179,7 +179,7 @@ if __name__ == "__main__":
     write_xs("sph_2g.xs", "NUM_GROUPS 2\nNUM_MOMENTS 1\n\nSIGMA_T_BEGIN\n0 1.0\n1 1.5\n"
              "SIGMA_T_END\n\nTRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.4\n"
              "M_GFROM_GTO_VAL 0 0 1 0.3\nM_GFROM_GTO_VAL 0 1 1 0.8\nTRANSFER_MOMENTS_END\n")
-    two_group = MultiGroupXS()
+    two_group = PointwiseXS()
     two_group.LoadFromOpenSn("sph_2g.xs")
     src2 = [VolumetricSource(block_ids=[0], group_strength=[1.0, 0.0])]
     phi_a, _ = solve(make_problem(sphere_mesh(0.0, 1.0, 20), two_group, 2, [], src2))
@@ -192,7 +192,7 @@ if __name__ == "__main__":
              "SIGMA_T_END\n\nSIGMA_F_BEGIN\n0 0.1\nSIGMA_F_END\n\nNU_BEGIN\n0 2.5\nNU_END\n\n"
              "CHI_BEGIN\n0 1.0\nCHI_END\n\nTRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.7\n"
              "TRANSFER_MOMENTS_END\n")
-    fissile = MultiGroupXS()
+    fissile = PointwiseXS()
     fissile.LoadFromOpenSn("sph_fissile.xs")
     k_problem = make_problem(sphere_mesh(0.0, 1.0, 20), fissile, 1,
                              [{"name": "zmax", "type": "reflecting"}])

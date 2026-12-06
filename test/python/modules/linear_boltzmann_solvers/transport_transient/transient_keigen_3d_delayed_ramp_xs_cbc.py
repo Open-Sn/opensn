@@ -28,7 +28,7 @@ if "opensn_console" not in globals():
         TransientSolver,
     )
     from pyopensn.aquad import GLCProductQuadrature3DXYZ
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.mesh import OrthogonalMeshGenerator
 
 
@@ -77,7 +77,7 @@ if __name__ == "__main__":
 
     xs_list = []
     for i in range(5):
-        xs = MultiGroupXS()
+        xs = PointwiseXS()
         xs.LoadFromOpenSn(os.path.join(xs_dir, f"xs1g_delayed_ramp_{i}.cxs"))
         xs_list.append(xs)
     xs_crit = xs_list[0]

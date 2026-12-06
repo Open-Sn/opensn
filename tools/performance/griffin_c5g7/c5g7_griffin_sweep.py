@@ -50,7 +50,7 @@ rank = MPI.COMM_WORLD.rank
 
 if "opensn_console" not in globals():
     from pyopensn.mesh import FromFileMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLCProductQuadrature2DXY
     from pyopensn.solver import DiscreteOrdinatesProblem, PowerIterationKEigenSolver
     from pyopensn.solver import CMFDAcceleration
@@ -96,7 +96,7 @@ if __name__ == "__main__":
                 "XS_4_3pMOX.xs", "XS_8_7pMOX.xs", "XS_fission_chamber.xs"]
     xs_map = []
     for block_id, xs_file in enumerate(xs_files):
-        xs = MultiGroupXS()
+        xs = PointwiseXS()
         xs.LoadFromOpenSn(os.path.join(xs_dir, xs_file))
         xs_map.append({"block_ids": [block_id], "xs": xs})
     num_groups = xs_map[0]["xs"].num_groups

@@ -45,7 +45,7 @@ rank = MPI.COMM_WORLD.rank
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
@@ -62,7 +62,7 @@ def load_xs(fission):
         if fission:
             f.write("SIGMA_F_BEGIN\n0 0.06\nSIGMA_F_END\nNU_BEGIN\n0 2.5\nNU_END\n"
                     "CHI_BEGIN\n0 1.0\nCHI_END\n")
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(path)
     os.remove(path)
     return xs

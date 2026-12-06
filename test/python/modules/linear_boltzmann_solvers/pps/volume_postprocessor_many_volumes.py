@@ -35,7 +35,7 @@ if "opensn_console" not in globals():
     from pyopensn.post import VolumePostprocessor
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def make_volumes(n, width):
@@ -93,7 +93,7 @@ if __name__ == "__main__":
     source_volume = RPPLogicalVolume(xmin=0.4, xmax=1.0, ymin=0.6, ymax=1.4, zmin=0.8, zmax=1.6)
     grid.SetBlockIDFromLogicalVolume(source_volume, 1, True)
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn("../../../../assets/xs/transport_2d_cyl_2g.xs")
     num_groups = 2
 

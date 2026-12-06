@@ -4,6 +4,8 @@
 #pragma once
 
 #include "framework/data_types/sparse_matrix/sparse_matrix.h"
+#include "framework/materials/multi_group_xs/xs_view.h"
+#include <cstddef>
 #include <map>
 #include <memory>
 #include <string>
@@ -29,6 +31,93 @@ enum class ParticleType
   POSITRON
 };
 
+/**
+ * Returns true when two (upper, lower) group energy bounds agree to a relative tolerance of 1e-5.
+ * Import formats store energies with different precision, so bitwise equality could reject
+ * identical group structures.
+ */
+bool EnergyGroupBoundsMatch(const std::pair<double, double>& a, const std::pair<double, double>& b);
+
+/**
+ * The one-dimensional, one-value-per-group cross sections. The order is the order of the slots in
+ * the buffer of a PointwiseXS.
+ */
+enum class XSSlot : unsigned int
+{
+  SIGMA_T = 0,
+  SIGMA_A,
+  INV_VELOCITY,
+  ENERGY_DEPOSITION,
+  STOPPING_POWER,
+  SIGMA_F,
+  NU_SIGMA_F,
+  CHI,
+  NU_PROMPT_SIGMA_F,
+  NU_DELAYED_SIGMA_F,
+  // Derived values, computed from the data above
+  SIGMA_TR,
+  DIFFUSION_COEFF,
+  ADJOINT_SIGMA_TR,
+  ADJOINT_DIFFUSION_COEFF,
+  SIGMA_R,
+  SIGMA_S_GTOG,
+};
+
+/// The number of XSSlot values.
+inline constexpr std::size_t NUM_XS_SLOTS = 16;
+
+/**
+ * Properties of a cross section that do not depend on its values: the dimensions of its data and
+ * its metadata.
+ */
+struct XSProperties
+{
+  /// Total number of groups
+  unsigned int num_groups = 0;
+  /// Legendre scattering order
+  unsigned int scattering_order = 0;
+  /// Number of precursors
+  unsigned int num_precursors = 0;
+  /// Is fissionable?
+  bool is_fissionable = false;
+  /// Mode of the getters that take no mode argument
+  bool adjoint = false;
+  /// Whether the derived values (transport, diffusion, removal and within-group data) exist
+  bool diffusion_initialized = false;
+  /// Evaluation temperature. Not compared by IsCoherentWith: it may be the interpolation variable.
+  double temperature = 294.0;
+  /// Energy bin boundaries in MeV
+  std::vector<double> e_bounds;
+  /// Per-group upper bounds for CEPXS libraries; empty for an ordinary group structure.
+  std::vector<double> e_upper_bounds;
+  /// Per-group CEPXS particle species. Unknown entries represent blocks that could not be inferred.
+  std::vector<ParticleType> particle_types;
+  /// Names of the custom one-dimensional cross sections, sorted.
+  std::vector<std::string> custom_xs_names;
+
+  /**
+   * True when the two sets of properties describe data of the same shape and meaning: everything
+   * except the temperature and the adjoint mode is equal, with energy bounds compared to a relative
+   * tolerance of 1e-5.
+   */
+  bool IsCoherentWith(const XSProperties& other) const;
+};
+
+/**
+ * Multigroup cross sections.
+ *
+ * This abstract class holds the properties of a cross section and gives read-only access to its
+ * data through views (see xs_view.h). PointwiseXS stores data; InterpXS computes them from an
+ * interpolator at each access. The getters return their views by value. A view returned by a
+ * PointwiseXS refers to the cross section's storage; a view returned by an InterpXS owns its
+ * values.
+ *
+ * Getters with an `adjoint` argument return the forward data or their transposes. The getters
+ * without it use the mode set by SetAdjointMode. Transposes exist once adjoint mode has been set;
+ * before, the adjoint getters return empty views.
+ *
+ * Nothing here is collective: the cross sections of a rank are independent of other ranks.
+ */
 class MultiGroupXS
 {
 public:
@@ -38,17 +127,6 @@ public:
   /// Upper bound on diffusion coefficients in void and near-void groups.
   static constexpr double MAX_DIFFUSION_COEFFICIENT = 1.0 / (3.0 * TRANSPORT_XS_TOLERANCE);
 
-  MultiGroupXS()
-    : num_groups_(0),
-      scattering_order_(0),
-      num_precursors_(0),
-      is_fissionable_(false),
-      adjoint_(false),
-      scaling_factor_(1.0),
-      diffusion_initialized_(false)
-  {
-  }
-
   /// A struct containing data for a delayed neutron precursor.
   struct Precursor
   {
@@ -57,22 +135,10 @@ public:
     std::vector<double> emission_spectrum;
   };
 
-  /**
-   * Scale the cross sections by the specified factor.
-   *
-   * @note Scaling factors do not compound. Each time this routine is called, the cross sections
-   *       are scaled from the original, unscaled data.
-   */
-  void Scale(double factor);
+  virtual ~MultiGroupXS() = default;
 
-  /**
-   * Replaces the cross sections of this object with those of other. This object keeps its adjoint
-   * mode, and transposes built for the old data are rebuilt from the new data, so that a problem
-   * in adjoint mode that uses this object sees the new data.
-   */
-  void ReplaceContents(MultiGroupXS&& other);
-
-  double GetScaleFactor() const { return scaling_factor_; }
+  /// The properties of this cross section.
+  const XSProperties& GetProperties() const { return properties_; }
 
   /**
    * Exports the cross-section information to OpenSn format.
@@ -84,130 +150,133 @@ public:
    */
   void ExportToOpenSnXSFile(const std::string& file_name, double fission_scaling = 1.0) const;
 
-  unsigned int GetNumGroups() const { return num_groups_; }
+  unsigned int GetNumGroups() const { return properties_.num_groups; }
 
-  unsigned int GetScatteringOrder() const { return scattering_order_; }
+  unsigned int GetScatteringOrder() const { return properties_.scattering_order; }
 
-  unsigned int GetNumPrecursors() const { return num_precursors_; }
+  unsigned int GetNumPrecursors() const { return properties_.num_precursors; }
 
-  bool IsFissionable() const { return is_fissionable_; }
+  bool IsFissionable() const { return properties_.is_fissionable; }
 
   /**
    * Sets the mode of the getters that take no mode argument. Entering adjoint mode builds the
-   * transposed transfer and production matrices if they do not exist yet. Once built, Scale and
-   * ReplaceContents keep them current in either mode.
+   * transposed transfer and production matrices if they do not exist yet. Once built, they are
+   * kept current when the data change.
    *
    * @note LBS problems pass their own mode to the getters, so problems that share this object can
    *       run in different modes. A problem in adjoint mode sets adjoint mode here so that the
    *       transposes exist.
+   * @note For a PointwiseXS, building the transposes grows its storage, which invalidates the views
+   *       taken before.
    */
   void SetAdjointMode(bool val)
   {
-    if (val and not transposes_initialized_)
-      TransposeTransferAndProduction();
-    adjoint_ = val;
+    if (val)
+      EnsureTransposes();
+    properties_.adjoint = val;
   }
 
-  bool GetAdjointMode() const { return adjoint_; }
+  bool GetAdjointMode() const { return properties_.adjoint; }
 
-  const std::vector<double>& GetSigmaTotal() const { return sigma_t_; }
+  XSSpan<double> GetSigmaTotal() const { return Get1D(XSSlot::SIGMA_T); }
 
-  const std::vector<double>& GetSigmaAbsorption() const { return sigma_a_; }
+  XSSpan<double> GetSigmaAbsorption() const { return Get1D(XSSlot::SIGMA_A); }
 
-  const std::vector<double>& GetEnergyDeposition() const { return energy_deposition_; }
-  const std::vector<double>& GetStoppingPower() const { return stopping_power_; }
-  const std::vector<ParticleType>& GetParticleTypes() const { return particle_types_; }
+  XSSpan<double> GetEnergyDeposition() const { return Get1D(XSSlot::ENERGY_DEPOSITION); }
+
+  XSSpan<double> GetStoppingPower() const { return Get1D(XSSlot::STOPPING_POWER); }
+
+  const std::vector<ParticleType>& GetParticleTypes() const { return properties_.particle_types; }
 
   /// Returns contiguous half-open ranges of groups with nonzero stopping power.
   std::vector<std::pair<unsigned int, unsigned int>> GetStoppingPowerGroupRanges() const;
 
   /// Returns the transfer matrices in the mode set by SetAdjointMode.
-  const std::vector<SparseMatrix>& GetTransferMatrices() const
+  TransferMatricesView GetTransferMatrices() const
   {
-    return GetTransferMatrices(adjoint_);
+    return GetTransferMatrices(properties_.adjoint);
   }
 
   /**
    * Returns the transfer matrices, or their transposes when adjoint is true. The transposes exist
    * once adjoint mode has been set.
    */
-  const std::vector<SparseMatrix>& GetTransferMatrices(bool adjoint) const
-  {
-    return adjoint ? transposed_transfer_matrices_ : transfer_matrices_;
-  }
+  TransferMatricesView GetTransferMatrices(bool adjoint) const { return TransferMatrices(adjoint); }
 
   /// Returns the moment-ell transfer matrix in the mode set by SetAdjointMode.
-  const SparseMatrix& GetTransferMatrix(unsigned int ell) const
+  SparseMatrixView GetTransferMatrix(unsigned int ell) const
   {
-    return GetTransferMatrix(ell, adjoint_);
+    return GetTransferMatrix(ell, properties_.adjoint);
   }
 
-  /// Returns the moment-ell transfer matrix, or its transpose when adjoint is true.
-  const SparseMatrix& GetTransferMatrix(unsigned int ell, bool adjoint) const
+  /**
+   * Returns the moment-ell transfer matrix, or its transpose when adjoint is true.
+   * \throws std::out_of_range If the matrix does not exist.
+   */
+  SparseMatrixView GetTransferMatrix(unsigned int ell, bool adjoint) const
   {
-    return adjoint ? transposed_transfer_matrices_.at(ell) : transfer_matrices_.at(ell);
+    return TransferMatrix(ell, adjoint);
   }
 
-  const std::vector<double>& GetChi() const { return chi_; }
+  XSSpan<double> GetChi() const { return Get1D(XSSlot::CHI); }
 
-  const std::vector<double>& GetSigmaFission() const { return sigma_f_; }
+  XSSpan<double> GetSigmaFission() const { return Get1D(XSSlot::SIGMA_F); }
 
-  const std::vector<double>& GetNuSigmaF() const { return nu_sigma_f_; }
+  XSSpan<double> GetNuSigmaF() const { return Get1D(XSSlot::NU_SIGMA_F); }
 
-  const std::vector<double>& GetNuPromptSigmaF() const { return nu_prompt_sigma_f_; }
+  XSSpan<double> GetNuPromptSigmaF() const { return Get1D(XSSlot::NU_PROMPT_SIGMA_F); }
 
-  const std::vector<double>& GetNuDelayedSigmaF() const { return nu_delayed_sigma_f_; }
+  XSSpan<double> GetNuDelayedSigmaF() const { return Get1D(XSSlot::NU_DELAYED_SIGMA_F); }
 
   /**
    * @note The LBS source and fission-production routines assume this matrix represents
    * prompt production when delayed-neutrons are enabled, and add delayed production
-   * from nu_delayed_sigma_f separately. If production_matrix_ ever includes delayed
+   * from nu_delayed_sigma_f separately. If the production matrix ever includes delayed
    * contributions, those routines must be updated to avoid double counting.
    *
    * Returns the matrix in the mode set by SetAdjointMode.
    */
-  const std::vector<std::vector<double>>& GetProductionMatrix() const
-  {
-    return GetProductionMatrix(adjoint_);
-  }
+  DenseMatrixView GetProductionMatrix() const { return GetProductionMatrix(properties_.adjoint); }
 
   /// Returns the production matrix, or its transpose when adjoint is true.
-  const std::vector<std::vector<double>>& GetProductionMatrix(bool adjoint) const
-  {
-    return adjoint ? transposed_production_matrix_ : production_matrix_;
-  }
+  DenseMatrixView GetProductionMatrix(bool adjoint) const { return ProductionMatrix(adjoint); }
 
-  const std::vector<Precursor>& GetPrecursors() const { return precursors_; }
+  XSSpan<Precursor> GetPrecursors() const { return Precursors(); }
 
-  const std::vector<double>& GetInverseVelocity() const { return inv_velocity_; }
+  XSSpan<double> GetInverseVelocity() const { return Get1D(XSSlot::INV_VELOCITY); }
 
-  bool DiffusionInitialized() const { return diffusion_initialized_; }
+  bool DiffusionInitialized() const { return properties_.diffusion_initialized; }
 
   /**
    * Returns the transport cross section sigma_t - sum of P1 out-scatter, of the transposed P1
    * matrix when adjoint is true.
    */
-  const std::vector<double>& GetSigmaTransport(bool adjoint) const
+  XSSpan<double> GetSigmaTransport(bool adjoint) const
   {
-    return adjoint ? adjoint_sigma_tr_ : sigma_tr_;
+    return Get1D(adjoint ? XSSlot::ADJOINT_SIGMA_TR : XSSlot::SIGMA_TR);
   }
 
   /// Returns the diffusion coefficient 1/(3 sigma_tr) for the forward or the adjoint mode.
-  const std::vector<double>& GetDiffusionCoefficient(bool adjoint) const
+  XSSpan<double> GetDiffusionCoefficient(bool adjoint) const
   {
-    return adjoint ? adjoint_diffusion_coeff_ : diffusion_coeff_;
+    return Get1D(adjoint ? XSSlot::ADJOINT_DIFFUSION_COEFF : XSSlot::DIFFUSION_COEFF);
   }
 
-  const std::vector<double>& GetSigmaRemoval() const { return sigma_r_; }
+  XSSpan<double> GetSigmaRemoval() const { return Get1D(XSSlot::SIGMA_R); }
 
-  const std::vector<double>& GetSigmaSGtoG() const { return sigma_s_gtog_; }
+  XSSpan<double> GetSigmaSGtoG() const { return Get1D(XSSlot::SIGMA_S_GTOG); }
+
+  /// Returns a one-dimensional cross section by its slot. An empty view means it is not available.
+  XSSpan<double> GetXS(XSSlot slot) const { return Get1D(slot); }
+
   std::vector<double> GetDeltaE() const;
 
   /// Returns true when a complete energy group structure is available.
   bool HasEnergyGroupBounds() const
   {
-    return e_bounds_.size() == static_cast<size_t>(num_groups_) + 1 and
-           (e_upper_bounds_.empty() or e_upper_bounds_.size() == num_groups_);
+    return properties_.e_bounds.size() == static_cast<size_t>(properties_.num_groups) + 1 and
+           (properties_.e_upper_bounds.empty() or
+            properties_.e_upper_bounds.size() == properties_.num_groups);
   }
 
   /**
@@ -231,135 +300,51 @@ public:
   ComputeCollisionEnergyLossCoefficients(const EnergyGroupStructure& energy) const;
 
   bool HasCustomXS(const std::string& name) const;
-  const std::vector<double>& GetCustomXS(const std::string& name) const;
-  std::vector<std::string> GetCustomXSNames() const;
 
-  const std::vector<double>* GetByName(const std::string& xs_name) const;
+  /**
+   * Returns the custom one-dimensional cross section `name`.
+   * \throws std::runtime_error If there is no such cross section.
+   */
+  XSSpan<double> GetCustomXS(const std::string& name) const;
+
+  std::vector<std::string> GetCustomXSNames() const { return properties_.custom_xs_names; }
+
+  /**
+   * Returns a one-dimensional cross section by its name: "sigma_t", "sigma_a",
+   * "energy_deposition", "stopping_power", "sigma_f", "nu_sigma_f", "chi", "inv_velocity" or the
+   * name of a custom cross section. An empty view means that the cross section is not available.
+   * \throws std::logic_error If the name is unknown.
+   */
+  XSSpan<double> GetByName(const std::string& xs_name) const;
+
+protected:
+  MultiGroupXS() = default;
+  explicit MultiGroupXS(XSProperties properties) : properties_(std::move(properties)) {}
+  MultiGroupXS(const MultiGroupXS&) = default;
+  MultiGroupXS(MultiGroupXS&&) noexcept = default;
+  MultiGroupXS& operator=(const MultiGroupXS&) = default;
+  MultiGroupXS& operator=(MultiGroupXS&&) noexcept = default;
+
+  /// Mutable properties, for the derived classes.
+  XSProperties& MutableProperties() { return properties_; }
+
+  /// A one-dimensional cross section. An empty view means it is not available.
+  virtual XSSpan<double> Get1D(XSSlot slot) const = 0;
+  /// The custom cross section with index `k` in GetCustomXSNames.
+  virtual XSSpan<double> CustomXS(std::size_t k) const = 0;
+  virtual TransferMatricesView TransferMatrices(bool adjoint) const = 0;
+  /// The moment-ell transfer matrix. The default takes it from TransferMatrices.
+  virtual SparseMatrixView TransferMatrix(unsigned int ell, bool adjoint) const
+  {
+    return TransferMatrices(adjoint).at(ell);
+  }
+  virtual DenseMatrixView ProductionMatrix(bool adjoint) const = 0;
+  virtual XSSpan<Precursor> Precursors() const = 0;
+  /// Builds the transposed data if they do not exist yet.
+  virtual void EnsureTransposes() = 0;
 
 private:
-  /// Total number of groups
-  unsigned int num_groups_;
-  /// Legendre scattering order
-  unsigned int scattering_order_;
-  /// Number of precursors
-  unsigned int num_precursors_;
-  /// Is fissionable?
-  bool is_fissionable_;
-  /// Can be used for adjoint calculations
-  bool adjoint_;
-  /// An arbitrary scaling factor
-  double scaling_factor_ = 1.0;
-  /// Evaluation temperature
-  double temperature_ = 294.0;
-  /// Energy bin boundaries in MeV
-  std::vector<double> e_bounds_;
-  /// Per-group upper bounds for CEPXS libraries; empty for an ordinary group structure.
-  std::vector<double> e_upper_bounds_;
-  /// Per-group CEPXS particle species. Unknown entries represent blocks that could not be inferred.
-  std::vector<ParticleType> particle_types_;
-  /// Total cross section
-  std::vector<double> sigma_t_;
-  /// Absorption cross section
-  std::vector<double> sigma_a_;
-  /// Energy deposition cross section
-  std::vector<double> energy_deposition_;
-  /// Stopping power used by CSDA charged-particle transport
-  std::vector<double> stopping_power_;
-  /// Fission cross section
-  std::vector<double> sigma_f_;
-  /// Neutron production due to fission
-  std::vector<double> nu_sigma_f_;
-  /// Neutron fission spectrum
-  std::vector<double> chi_;
-  /// Prompt neutron production due to fission
-  std::vector<double> nu_prompt_sigma_f_;
-  /// Delayed neutron production due to fission
-  std::vector<double> nu_delayed_sigma_f_;
-  /// Inverse velocity
-  std::vector<double> inv_velocity_;
-  std::vector<Precursor> precursors_;
-  /// Sparse scattering matrix
-  std::vector<SparseMatrix> transfer_matrices_;
-  std::vector<SparseMatrix> transposed_transfer_matrices_;
-  /**
-   * Neutron production matrix used by transport source assembly.
-   * See GetProductionMatrix note regarding prompt-vs-delayed semantics.
-   */
-  std::vector<std::vector<double>> production_matrix_;
-  std::vector<std::vector<double>> transposed_production_matrix_;
-  /// Whether the transposes have been built. They are then rebuilt whenever the data change.
-  bool transposes_initialized_ = false;
-
-  // Diffusion quantities
-  bool diffusion_initialized_;
-  /// Transport cross section
-  std::vector<double> sigma_tr_;
-  /// Transport corrected diffusion coefficient
-  std::vector<double> diffusion_coeff_;
-  /// Transport cross section and diffusion coefficient of the transposed (adjoint) scattering
-  std::vector<double> adjoint_sigma_tr_;
-  std::vector<double> adjoint_diffusion_coeff_;
-  /// Removal cross section
-  std::vector<double> sigma_r_;
-  /// Within-group scattering cross section
-  std::vector<double> sigma_s_gtog_;
-
-  std::map<std::string, std::vector<double>> custom_xs_;
-
-  bool base_xs_initialized_ = false;
-  std::vector<double> base_sigma_t_;
-  std::vector<double> base_sigma_a_;
-  std::vector<double> base_energy_deposition_;
-  std::vector<double> base_stopping_power_;
-  std::vector<double> base_sigma_f_;
-  std::vector<double> base_nu_sigma_f_;
-  std::vector<double> base_nu_prompt_sigma_f_;
-  std::vector<double> base_nu_delayed_sigma_f_;
-  std::vector<std::vector<double>> base_production_matrix_;
-  std::vector<SparseMatrix> base_transfer_matrices_;
-  std::map<std::string, std::vector<double>> base_custom_xs_;
-
-  void Reset();
-
-  void ComputeAbsorption();
-
-  void ComputeDiffusionParameters();
-
-  void TransposeTransferAndProduction();
-
-  void InitializeBaseXS();
-
-public:
-  /// Makes a simple material with a 1-group cross-section set.
-  static MultiGroupXS CreateSimpleOneGroup(double sigma_t, double c, double velocity = 0.0);
-  static MultiGroupXS LoadFromOpenSn(const std::string& filename);
-  /**
-   * Loads multi-group cross sections from a CEPXS-BFP binary file.
-   *
-   * \param filename Path to the CEPXS-BFP binary file.
-   * \param material_id Zero-based index of the material to read from the file.
-   * \param csda_format When true, reads the CSDA row layout produced by the modified CEPXS, which
-   *        adds stopping power and requires physical energy group bounds. When false, reads the
-   *        standard CEPXS row layout and imports no stopping power.
-   * \param particle_order Optional particle species for each energy block, in BXSLIB order.
-   *        Accepted values are ``photon``, ``electron``, and ``positron``, with at most one block
-   *        of each type. When omitted for CSDA data, a single block with nonzero stopping power is
-   *        inferred as electrons. A single zero-stopping-power block remains unknown so that void
-   *        materials can inherit the species from other materials. Multi-block CSDA libraries
-   *        require this argument.
-   */
-  static MultiGroupXS LoadFromCEPXS(const std::string& filename,
-                                    int material_id = 0,
-                                    bool csda_format = false,
-                                    const std::vector<std::string>& particle_order = {});
-  /// This method populates transport cross sections from an OpenMC cross-section file.
-  static MultiGroupXS LoadFromOpenMC(const std::string& file_name,
-                                     const std::string& dataset_name,
-                                     double temperature,
-                                     const std::vector<std::string>& extra_xs_names = {});
-  /// Populates the cross section from a combination of others.
-  static MultiGroupXS
-  Combine(const std::vector<std::pair<std::shared_ptr<MultiGroupXS>, double>>& combinations);
+  XSProperties properties_;
 };
 
 } // namespace opensn

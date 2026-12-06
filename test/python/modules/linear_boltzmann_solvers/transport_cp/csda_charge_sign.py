@@ -34,7 +34,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 comm = MPI.COMM_WORLD
 NUM_GROUPS = 5
@@ -62,7 +62,7 @@ def make_xs(stopping):
             record(struct.pack(f"<{NUM_GROUPS + 1}d", 3.0, 2.0, 1.0, 1.0, 2.0, 1.0))
             record(struct.pack(f"<{11 * NUM_GROUPS}d", *table))
     path = comm.bcast(path, root=0)
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromCEPXS(
         path,
         material_id=0,

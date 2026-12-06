@@ -47,7 +47,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import CMFDAcceleration, DiscreteOrdinatesProblem
     from pyopensn.solver import PowerIterationKEigenSolver
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 ASSETS = "../../../../assets/xs/"
@@ -80,7 +80,7 @@ if __name__ == "__main__":
     grid = OrthogonalMeshGenerator(
         node_sets=[[WIDTH * i for i in range(NUM_CELLS + 1)]]).Execute()
     grid.SetBlockIDFromFunction(lambda point, old: int(point.z > 2.0))
-    fuel, absorber = MultiGroupXS(), MultiGroupXS()
+    fuel, absorber = PointwiseXS(), PointwiseXS()
     fuel.LoadFromOpenSn(ASSETS + "cmfd_signed_fuel_2g.xs")
     absorber.LoadFromOpenSn(ASSETS + "cmfd_signed_absorber_2g.xs")
     # The groupset settings serve the frozen-source pass. CMFD replaces them with one sweep

@@ -7,6 +7,7 @@
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <utility>
 
 namespace opensn
@@ -45,10 +46,10 @@ public:
 
   virtual double FixedSourceMoments() const;
 
-  using PrecursorList = std::vector<MultiGroupXS::Precursor>;
+  using PrecursorList = std::span<const MultiGroupXS::Precursor>;
   /// Compute delayed particle precursor sources.
-  virtual double DelayedFission(const PrecursorList& precursors,
-                                const std::vector<double>& nu_delayed_sigma_f,
+  virtual double DelayedFission(PrecursorList precursors,
+                                std::span<const double> nu_delayed_sigma_f,
                                 const double* phi,
                                 std::size_t node_id) const;
 

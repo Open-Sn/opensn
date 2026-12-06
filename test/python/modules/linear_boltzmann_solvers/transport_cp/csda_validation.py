@@ -31,7 +31,7 @@ if "opensn_console" not in globals():
         SteadyStateSourceSolver,
     )
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 comm = MPI.COMM_WORLD
 
@@ -61,7 +61,7 @@ def make_xs(stopping, bounds=None, particle_order=None):
             record(struct.pack(f"<{num_groups + 1}d", *bounds))
             record(struct.pack(f"<{11 * num_groups}d", *table))
     path = comm.bcast(path, root=0)
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     try:
         xs.LoadFromCEPXS(
             path,
@@ -146,7 +146,7 @@ groupsets[1] = dict(groupsets[1], apply_wgdsa=True)
 DiscreteOrdinatesProblem(**problem_args(groupsets=groupsets))
 
 # CSDA requires at least one material to supply energy bounds.
-unbounded = MultiGroupXS()
+unbounded = PointwiseXS()
 unbounded.CreateSimpleOneGroup(sigma_t=0.0, c=0.0)
 expect_rejected(
     lambda: DiscreteOrdinatesProblem(**problem_args(

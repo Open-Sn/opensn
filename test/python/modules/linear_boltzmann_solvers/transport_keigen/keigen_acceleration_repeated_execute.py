@@ -54,7 +54,7 @@ if "opensn_console" not in globals():
         SCDSAAcceleration,
         SMMAcceleration,
     )
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def write_xs(fname, sigma_t, sigma_s, sigma_f, nu):
@@ -68,7 +68,7 @@ def write_xs(fname, sigma_t, sigma_s, sigma_f, nu):
                     f"TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 {sigma_s}\n"
                     "TRANSFER_MOMENTS_END\n")
     MPIAllReduce(0)
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(fname)
     return xs
 

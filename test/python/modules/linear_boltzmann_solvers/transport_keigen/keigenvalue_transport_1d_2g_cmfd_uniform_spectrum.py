@@ -34,13 +34,13 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import CMFDAcceleration, DiscreteOrdinatesProblem
     from pyopensn.solver import PowerIterationKEigenSolver
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 if __name__ == "__main__":
     grid = OrthogonalMeshGenerator(node_sets=[[0., 1., 2., 3., 4.]]).Execute()
     grid.SetUniformBlockID(0)
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn("../../../../assets/xs/cmfd_uniform_spectrum_2g.xs")
     problem = DiscreteOrdinatesProblem(
         mesh=grid, num_groups=2,

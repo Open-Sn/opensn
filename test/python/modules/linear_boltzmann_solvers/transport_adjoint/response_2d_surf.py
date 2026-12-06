@@ -36,7 +36,7 @@ if "opensn_console" not in globals():
     from pyopensn.response import ResponseEvaluator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 if __name__ == "__main__":
@@ -68,13 +68,13 @@ if __name__ == "__main__":
     grid.SetBlockIDFromLogicalVolume(detector_volume, 2, True)
 
     # Define cross sections.
-    xs_background = MultiGroupXS()
+    xs_background = PointwiseXS()
     xs_background.CreateSimpleOneGroup(0.1, 0.9)
 
-    xs_source = MultiGroupXS()
+    xs_source = PointwiseXS()
     xs_source.CreateSimpleOneGroup(2.0, 1.0)
 
-    xs_detector = MultiGroupXS()
+    xs_detector = PointwiseXS()
     xs_detector.CreateSimpleOneGroup(0.8, 0.0)
 
     xs_map = [
