@@ -120,6 +120,21 @@ public:
    * to be excluded when tracing segments that end there. A segment that ends on a material
    * interface has no defined end material, so this throws std::invalid_argument when the point
    * lies on a triangle between two materials.
+   *
+   * The exclusions are meant for segments that reach the point from inside the domain, through
+   * a cell that contains the point; the end material is then the material of that cell. A
+   * segment that reaches a boundary point from the exterior crosses an excluded triangle at the
+   * point, and that crossing is not reported. With the cell material as end material its
+   * crossings are then inconsistent (TraceLengths returns HullSegmentTracer::INVALID_MATERIAL),
+   * unless they are also consistent with the exterior as end material, which is the material
+   * just before the point. A caller that cannot rule out an exterior approach traces again with
+   * the exterior as end material when the first trace is inconsistent.
+   *
+   * A triangle is matched when it passes within relative_tolerance times its longest edge of
+   * the point (see FindTrianglesAt), whether or not it contains the point. Near the point, the
+   * hull must therefore not have two surfaces closer than this distance, such as the two walls
+   * of a narrow vacuum gap or a layer thinner than this, and an end point must not be closer
+   * than this to a triangle that it is not on.
    */
   std::vector<std::uint32_t> FindEndPointExclusions(const Vector3& point,
                                                     double relative_tolerance = 1.0e-10) const;

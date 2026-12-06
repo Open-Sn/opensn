@@ -24,8 +24,13 @@ where :math:`\ell_m` is the length of the segment in material :math:`m`. Cross
 sections are constant in a material, so a face between two cells of the same
 material does not change the integrand. Only the faces across which the material
 changes matter, together with the faces on the domain boundary. A mesh can have
-millions of cells and only a few material regions, so these faces are few: their
-number grows like the two-thirds power of the number of cells.
+millions of cells and only a few material regions. When these regions are compact
+and their surfaces stay fixed as the mesh is refined, the faces on these surfaces
+are few: their number grows like the two-thirds power of the number of cells. The
+hull is not always small: materials that alternate from cell to cell, such as thin
+layers each one cell thick, put a number of faces proportional to the number of
+cells on the hull, and the tracer then has no advantage over a walk through the
+cells.
 
 The lengths :math:`\ell_m` do not depend on the energy group. They are computed
 once per segment and combined with the cross sections of every group.
@@ -33,7 +38,9 @@ once per segment and combined with the cross sections of every group.
 The material hull
 -----------------
 
-``MaterialHull::Extract`` loops over the faces of the mesh and keeps a face when
+A material hull is built from a three-dimensional mesh; ``MaterialHull::Extract``
+throws ``std::invalid_argument`` for a mesh of another dimension. It loops over the
+faces of the mesh and keeps a face when
 
 - its two cells have different block ids, or
 - it is a domain-boundary face. Its far side is the *exterior*, a material of its
@@ -89,10 +96,13 @@ functions are
    e_{bc} = b_x c_y - b_y c_x, \qquad
    e_{ca} = c_x a_y - c_y a_x ,
 
-and the segment crosses the triangle when the three have the same sign. The
+and the line of the segment crosses the triangle when the three have the same
+sign and their sum, twice the sheared area of the triangle, is not zero. The
 position of the crossing along the segment is
 :math:`(e_{bc} a_z + e_{ca} b_z + e_{ab} c_z) / (e_{ab} + e_{bc} + e_{ca})`, a
-fraction of the segment length, and the common sign tells whether the segment
+fraction of the segment length, and the segment crosses the triangle only when
+this fraction lies in :math:`[0, 1]`: a triangle beyond either end point is not
+crossed even though the signs agree. The common sign tells whether the segment
 runs from the back side to the front side.
 
 A segment that passes through an edge or a vertex of the hull must be counted by
@@ -103,8 +113,11 @@ not at all when it only touches one. Two rules ensure this.
    function is evaluated from the two end points taken in lexicographic order,
    in a function that is never inlined, and the sign is flipped for the triangle
    that runs along the edge the other way. The two values are then exact
-   opposites whatever the floating-point contraction of the build. The same
-   holds for the sheared coordinates of a shared vertex.
+   opposites. The same holds for the sheared coordinates of a shared vertex. The
+   file is compiled without floating-point contraction: a fused multiply-add
+   would round one of the two products of an edge function only, so an edge
+   function that is exactly zero, as those of a triangle seen edge-on are, could
+   become nonzero in some builds and escape the second rule.
 #. *A zero is resolved as an infinitesimal displacement.* When an edge function
    is exactly zero the segment passes through the edge or one of its vertices.
    The sign is then that of the edge function of a segment displaced by
@@ -125,13 +138,19 @@ Lengths per material
 
 ``ComputeMaterialLengths`` turns the crossings of a segment into the lengths
 :math:`\ell_m`. The material at the end point of the segment is supplied by the
-caller. With :math:`L` the length of the segment and :math:`t_k` the distance of
-crossing :math:`k` from the start point, which leaves material :math:`b_k` and
-enters material :math:`a_k`,
+caller. Let :math:`L` be the length of the segment and :math:`t_k = f_k L` the
+distance of crossing :math:`k` from the start point, :math:`f_k \in [0, 1]` being
+its fraction; the crossing leaves material :math:`b_k` and enters material
+:math:`a_k`. With :math:`[\cdot]` equal to one when its condition holds and to zero
+otherwise,
 
 .. math::
 
-   \ell_m = L\,[m = m_\text{end}] + \sum_k t_k \bigl([b_k = m] - [a_k = m]\bigr) .
+   \ell_m = [m = m_\text{end}]\,L + \sum_k t_k \bigl([b_k = m] - [a_k = m]\bigr) .
+
+For a segment of length 2 that crosses from material :math:`A` into its end
+material :math:`B` at its midpoint, :math:`t_1 = 1` and the formula gives
+:math:`\ell_A = 1` and :math:`\ell_B = 2 - 1 = 1`.
 
 The sum does not depend on the order of the crossings, so they do not have to be
 sorted or paired. It is anchored at the end point for a reason: a crossing at the
@@ -149,8 +168,24 @@ The same crossings give a check. The quantity
 is one for the material at the start point and zero for every other material.
 ``ComputeMaterialLengths`` returns the start material found this way, or
 ``HullSegmentTracer::INVALID_MATERIAL`` when the crossings do not satisfy the
-identity, which means a crossing was missed or counted twice. A caller that
-knows the material at the start point should compare.
+identity, which means a crossing was missed or counted twice. It also returns
+``INVALID_MATERIAL`` when a length is negative by more than :math:`10^{-9} L`,
+which means that crossings were missed in pairs, and when a material index is
+out of range. A caller that knows the material at the start point should
+compare.
+
+These checks can miss errors. A segment that enters a material and leaves it
+again, with both crossings missed, keeps every net count and every length
+nonnegative: the check passes and the length inside is assigned to the material
+around it.
+
+The start material is only defined for a start point that does not lie on a
+facet between two materials. On such a facet, the crossing at fraction zero may
+be reported or not; the lengths are the same either way, but the returned start
+material is the material on either side of the facet. A caller that compares
+must then accept both, as the uncollided problem does for its face quadrature
+points. The end-point rule below does not apply to start points: a start point
+may lie on any facet.
 
 The end point
 ~~~~~~~~~~~~~
@@ -166,6 +201,28 @@ handles this once per end point:
 - a point on a facet between two materials has no defined end material, and the
   function throws ``std::invalid_argument``.
 
+The exclusions assume that the segment reaches the point from inside the domain,
+through a cell that contains the point. A segment that reaches a boundary point
+from the exterior, which can happen in a non-convex domain, crosses an excluded
+triangle at the point, and that crossing is not reported. With the material of
+the cell as end material its crossings are then inconsistent, unless they are
+also consistent with the exterior as end material, which is the material just
+before the point. A caller that cannot rule out such an approach traces again
+with the exterior as end material when the first trace is inconsistent.
+
+A triangle is matched when it passes within :math:`10^{-10}` times its longest
+edge of the point, whether or not it contains it, so that a point given with a
+little round-off is still found on its face. Near an end point, the hull must
+therefore not have two surfaces closer than this distance, such as the two walls
+of a narrow vacuum gap or the two sides of a very thin layer, and an end point
+must not lie this close to a facet it is not on: such a facet is excluded too.
+
+The fraction of a crossing carries a round-off of a few units in the last place,
+so a facet within about :math:`10^{-16} L` of the end point can be reported or
+missed. This is why the end point must not lie on a facet that is not excluded.
+The tolerance above covers this as long as :math:`L` is less than about
+:math:`10^6` times the length of the edges of the hull near the end point.
+
 Implementation
 --------------
 
@@ -177,15 +234,16 @@ the same time.
 ``BruteForceSegmentTracer`` tests every triangle against every segment. It is the
 reference for tests.
 
-``BVHSegmentTracer`` is the default. It builds a binary bounding volume hierarchy
-with the binned surface-area heuristic and tests only the triangles in the boxes a
-segment passes through. The boxes are padded by more than the round-off of the
-box test, and both tracers use the same triangle test, so their crossings are
-identical.
+``BVHSegmentTracer`` is the tracer for production use. It builds a binary
+bounding volume hierarchy with the binned surface-area heuristic and tests only
+the triangles in the boxes a segment passes through. The boxes are padded by
+more than the round-off of the box test and of the triangle test, including the
+round-off from a start point far from the origin, and both tracers use the same
+triangle test, so their crossings are identical.
 
-``HullSegmentTracer::Create`` selects a tracer by name. A tracer built on a
-third-party library would be a third implementation of the interface, enabled by
-its own CMake option.
+``HullSegmentTracer::Create`` selects a tracer by name; there is no default. A
+tracer built on a third-party library would be a third implementation of the
+interface, enabled by its own CMake option.
 
 Verification
 ------------
@@ -197,6 +255,7 @@ down directly and the length of a segment in each material is obtained by
 clipping the segment against every box. The tests cover segments through hull
 vertices and edges, a non-convex region that is entered more than once, an edge
 where three materials meet, start points on a facet, end points at a corner of
-the domain, tracing against every cell face, the cell-by-cell walk of
+the domain, a start point far from the origin, a segment in the plane of a
+triangle, tracing against every cell face, the cell-by-cell walk of
 ``RayTracer``, and every quadrature point of a regular mesh whose source is
 placed so that some paths pass exactly through mesh edges.
