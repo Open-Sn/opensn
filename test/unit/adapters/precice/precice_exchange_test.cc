@@ -7,6 +7,7 @@
 #include "adapters/precice/precice_adapter.h"
 #include "framework/field_functions/field_function_grid_based.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
+#include "framework/materials/pointwise_xs/pointwise_xs.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/parameters/parameter_block.h"
 #include "framework/runtime.h"
@@ -315,8 +316,9 @@ SolveInfiniteMediumDeposition(const unsigned int dimension)
   xs_entry.AddParameter(ParameterBlock("block_ids", std::vector<int>{1, 2}));
   const auto library =
     std::filesystem::path(OPENSN_TEST_ROOT) / "assets" / "xs" / "cepxs_synthetic_csda_3g.bxslib";
-  xs_entry.AddParameter(
-    "xs", std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromCEPXS(library.string(), 0, true)));
+  xs_entry.AddParameter("xs",
+                        std::shared_ptr<MultiGroupXS>(std::make_shared<PointwiseXS>(
+                          PointwiseXS::LoadFromCEPXS(library.string(), 0, true))));
   ParameterBlock xs_map("xs_map");
   xs_map.ChangeToArray();
   xs_map.AddParameter(xs_entry);

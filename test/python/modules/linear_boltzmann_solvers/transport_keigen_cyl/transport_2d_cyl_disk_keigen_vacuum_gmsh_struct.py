@@ -21,7 +21,7 @@ rank = MPI.COMM_WORLD.rank
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import FromFileMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLCProductQuadrature2DRZ
     from pyopensn.solver import DiscreteOrdinatesCurvilinearProblem, PowerIterationKEigenSolver
 
@@ -37,7 +37,7 @@ if __name__ == "__main__":
     zmin = 0.0
     zmax = 0.1
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn("../../../../assets/xs/simple_fissile_1g.xs")
 
     quad = GLCProductQuadrature2DRZ(n_polar=16, n_azimuthal=32, scattering_order=0)

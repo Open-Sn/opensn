@@ -26,7 +26,7 @@ if "opensn_console" not in globals():
         TransientSolver,
     )
     from pyopensn.aquad import GLCProductQuadrature2DXY
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.mesh import OrthogonalMeshGenerator
 
 if __name__ == "__main__":
@@ -38,7 +38,7 @@ if __name__ == "__main__":
 
     xs_list = []
     for i in range(5):
-        xs = MultiGroupXS()
+        xs = PointwiseXS()
         xs.LoadFromOpenSn(os.path.join(
             os.path.dirname(__file__),
             f"../../../../assets/xs/xs1g_prompt_ramp_{i}.cxs")

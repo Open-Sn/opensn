@@ -109,7 +109,7 @@ source. Choose the field for the physics of the problem:
    * - Other heating data
      - The name of a custom cross section
      - A one-dimensional cross section loaded with the material, for example
-       through ``extra_xs_names`` of ``MultiGroupXS.LoadFromOpenMC``.
+       through ``extra_xs_names`` of ``PointwiseXS.LoadFromOpenMC``.
    * - Fission heating
      - ``power``
      - :math:`\kappa\,\sigma_{f,g}\,\phi_g` with the problem option
@@ -405,7 +405,7 @@ CSDA data and energies in MeV; ``num_groups`` is its group count.
    if "opensn_console" not in globals():
        from pyopensn.mesh import OrthogonalMeshGenerator
        from pyopensn.logvol import RPPLogicalVolume
-       from pyopensn.xs import MultiGroupXS
+       from pyopensn.xs import PointwiseXS
        from pyopensn.source import VolumetricSource
        from pyopensn.aquad import GLCProductQuadrature2DXY
        from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
@@ -424,7 +424,7 @@ CSDA data and energies in MeV; ``num_groups`` is its group count.
    grid = OrthogonalMeshGenerator(node_sets=[x_nodes, y_nodes]).Execute()
    grid.SetUniformBlockID(1)
 
-   xs = MultiGroupXS()
+   xs = PointwiseXS()
    xs.LoadFromCEPXS(xs_file, material_id=0, csda_format=True)
 
    source_region = RPPLogicalVolume(xmin=0.0, xmax=0.2, infy=True, infz=True)
@@ -514,7 +514,7 @@ as the target and omit ``transverse_measure``.
    if "opensn_console" not in globals():
        from pyopensn.mesh import OrthogonalMeshGenerator
        from pyopensn.logvol import RCCLogicalVolume
-       from pyopensn.xs import MultiGroupXS
+       from pyopensn.xs import PointwiseXS
        from pyopensn.aquad import GLCProductQuadrature2DXY
        from pyopensn.solver import DiscreteOrdinatesProblem, PowerIterationKEigenSolver
        from pyopensn.coupling import PreciceAdapter
@@ -536,9 +536,9 @@ as the target and omit ``transverse_measure``.
                                   vz=2.0)
    grid.SetBlockIDFromLogicalVolume(fuel_region, fuel_block, True)
 
-   fuel = MultiGroupXS()
+   fuel = PointwiseXS()
    fuel.LoadFromOpenSn(fuel_xs_file)
-   water = MultiGroupXS()
+   water = PointwiseXS()
    water.LoadFromOpenSn(water_xs_file)
 
    problem = DiscreteOrdinatesProblem(

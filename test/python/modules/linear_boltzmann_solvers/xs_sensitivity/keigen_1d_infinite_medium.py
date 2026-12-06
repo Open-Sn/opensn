@@ -14,7 +14,7 @@ barrier = MPI.COMM_WORLD.Barrier
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.solver import DiscreteOrdinatesProblem, PowerIterationKEigenSolver
     from pyopensn.post import CrossSectionSensitivityPostprocessor
@@ -43,7 +43,7 @@ if __name__ == "__main__":
     grid = meshgen.Execute()
     grid.SetUniformBlockID(0)
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(os.path.join(test_dir, "xs_sensitivity_fissile_1g.xs"))
 
     quad = GLProductQuadrature1DSlab(n_polar=16, scattering_order=0)

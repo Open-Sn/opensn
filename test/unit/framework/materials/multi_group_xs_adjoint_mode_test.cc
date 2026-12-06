@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
+#include "framework/materials/pointwise_xs/pointwise_xs.h"
 #include "framework/runtime.h"
 #include <gtest/gtest.h>
 #include <chrono>
@@ -25,7 +26,7 @@ using Matrix = std::vector<std::vector<double>>;
 const std::vector<Matrix> TRANSFER = {{{0.5, 0.0}, {0.25, 0.5}}, {{0.0, 0.0}, {0.125, 0.0}}};
 const Matrix PRODUCTION = {{0.375, 0.9375}, {0.125, 0.3125}};
 
-MultiGroupXS
+PointwiseXS
 ReadTestXS()
 {
   const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
@@ -48,24 +49,33 @@ ReadTestXS()
            "M_GFROM_GTO_VAL 1 0 1 0.125\n"
            "TRANSFER_MOMENTS_END\n";
   }
-  auto xs = MultiGroupXS::LoadFromOpenSn(path.string());
+  auto xs = PointwiseXS::LoadFromOpenSn(path.string());
   std::filesystem::remove(path);
   return xs;
 }
 
-std::shared_ptr<MultiGroupXS>
+std::shared_ptr<PointwiseXS>
 LoadTestXS()
 {
-  return std::make_shared<MultiGroupXS>(ReadTestXS());
+  return std::make_shared<PointwiseXS>(ReadTestXS());
 }
 
 Matrix
-Dense(const SparseMatrix& sparse)
+Dense(const SparseMatrixView& sparse)
 {
   Matrix dense(2, std::vector<double>(2, 0.0));
   for (size_t i = 0; i < 2; ++i)
     for (size_t j = 0; j < 2; ++j)
       dense[i][j] = sparse.GetValueIJ(i, j);
+  return dense;
+}
+
+Matrix
+Dense(const DenseMatrixView& matrix)
+{
+  Matrix dense(matrix.size());
+  for (size_t i = 0; i < matrix.size(); ++i)
+    dense[i] = matrix[i].ToVector();
   return dense;
 }
 
@@ -105,8 +115,9 @@ ExpectModeData(const MultiGroupXS& xs, const bool adjoint, const double factor)
     ExpectMatrixEq(Dense(xs.GetTransferMatrix(ell)), expected, label);
     ExpectMatrixEq(Dense(xs.GetTransferMatrices()[ell]), expected, label + " (vector)");
   }
-  ExpectMatrixEq(
-    xs.GetProductionMatrix(), Scaled(PRODUCTION, factor, adjoint), mode + " mode production");
+  ExpectMatrixEq(Dense(xs.GetProductionMatrix()),
+                 Scaled(PRODUCTION, factor, adjoint),
+                 mode + " mode production");
 }
 
 /// Checks the data returned by the getters that take the mode, in both modes, whatever mode is set.
@@ -124,8 +135,9 @@ ExpectExplicitModeData(const MultiGroupXS& xs, const double factor, const std::s
       ExpectMatrixEq(Dense(xs.GetTransferMatrix(ell, adjoint)), expected, label);
       ExpectMatrixEq(Dense(xs.GetTransferMatrices(adjoint)[ell]), expected, label + " (vector)");
     }
-    ExpectMatrixEq(
-      xs.GetProductionMatrix(adjoint), Scaled(PRODUCTION, factor, adjoint), mode + ", production");
+    ExpectMatrixEq(Dense(xs.GetProductionMatrix(adjoint)),
+                   Scaled(PRODUCTION, factor, adjoint),
+                   mode + ", production");
   }
 }
 
@@ -211,7 +223,7 @@ TEST(MultiGroupXSAdjointModeTest, ReplaceContentsWithACopyKeepsTheModesOfBothObj
   xs->SetAdjointMode(true);
   auto forward = LoadTestXS();
   forward->Scale(0.5);
-  xs->ReplaceContents(MultiGroupXS(*forward));
+  xs->ReplaceContents(PointwiseXS(*forward));
   ExpectModeData(*xs, true, 0.5);
   ExpectExplicitModeData(*xs, 0.5, "after ReplaceContents with a forward-mode copy");
   ExpectModeData(*forward, false, 0.5);
@@ -221,7 +233,7 @@ TEST(MultiGroupXSAdjointModeTest, ReplaceContentsWithACopyKeepsTheModesOfBothObj
   auto adjoint_source = LoadTestXS();
   adjoint_source->Scale(0.5);
   adjoint_source->SetAdjointMode(true);
-  target->ReplaceContents(MultiGroupXS(*adjoint_source));
+  target->ReplaceContents(PointwiseXS(*adjoint_source));
   ExpectModeData(*target, false, 0.5);
   ExpectModeData(*adjoint_source, true, 0.5);
 
@@ -230,7 +242,7 @@ TEST(MultiGroupXSAdjointModeTest, ReplaceContentsWithACopyKeepsTheModesOfBothObj
   auto adjoint_target = LoadTestXS();
   adjoint_target->Scale(3.0);
   adjoint_target->SetAdjointMode(true);
-  adjoint_target->ReplaceContents(MultiGroupXS(*adjoint_source));
+  adjoint_target->ReplaceContents(PointwiseXS(*adjoint_source));
   ExpectModeData(*adjoint_target, true, 0.5);
   ExpectExplicitModeData(*adjoint_target, 0.5, "after ReplaceContents with an adjoint-mode copy");
   ExpectModeData(*adjoint_source, true, 0.5);
@@ -259,9 +271,9 @@ TEST(MultiGroupXSAdjointModeTest, CombineUsesForwardData)
   auto xs_forward = LoadTestXS();
   xs_adjoint->SetAdjointMode(true);
 
-  for (const auto& combined : {MultiGroupXS::Combine({{xs_adjoint, 2.0}}),
-                               MultiGroupXS::Combine({{xs_adjoint, 1.0}, {xs_forward, 1.0}}),
-                               MultiGroupXS::Combine({{xs_forward, 1.0}, {xs_adjoint, 1.0}})})
+  for (const auto& combined : {PointwiseXS::Combine({{xs_adjoint, 2.0}}),
+                               PointwiseXS::Combine({{xs_adjoint, 1.0}, {xs_forward, 1.0}}),
+                               PointwiseXS::Combine({{xs_forward, 1.0}, {xs_adjoint, 1.0}})})
     ExpectModeData(combined, false, 2.0);
 }
 

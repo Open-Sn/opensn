@@ -48,7 +48,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 SIGMA_T = [1.0, 1.2]
@@ -68,7 +68,7 @@ def make_xs(transfers, tag):
     path = f"adjoint_source_moments_{tag}_{rank}.xs"
     with open(path, "w") as f:
         f.write("\n".join(lines) + "\n")
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(path)
     os.remove(path)
     return xs

@@ -32,7 +32,7 @@ if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator, KBAGraphPartitioner
     from pyopensn.logvol import RPPLogicalVolume
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLCProductQuadrature3DXYZ
     from pyopensn.solver import DiscreteOrdinatesProblem, PowerIterationKEigenSolver
     from pyopensn.solver import CMFDAcceleration
@@ -55,11 +55,11 @@ if __name__ == "__main__":
     num_groups = 7
     k_tolerance = 1.0e-10
 
-    xs_water = MultiGroupXS()
+    xs_water = PointwiseXS()
     xs_water.LoadFromOpenSn("../../../../assets/xs/c5g7/XS_water.xs")
-    xs_uo2 = MultiGroupXS()
+    xs_uo2 = PointwiseXS()
     xs_uo2.LoadFromOpenSn("../../../../assets/xs/c5g7/XS_UO2.xs")
-    xs_mox = MultiGroupXS()
+    xs_mox = PointwiseXS()
     xs_mox.LoadFromOpenSn("../../../../assets/xs/c5g7/XS_8_7pMOX.xs")
 
     def make_problem():

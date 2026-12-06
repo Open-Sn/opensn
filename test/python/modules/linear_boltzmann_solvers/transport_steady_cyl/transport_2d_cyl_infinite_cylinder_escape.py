@@ -54,7 +54,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesCurvilinearProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 NUM_RADIAL_CELLS = 40
 SAMPLE_RADII = (0.0, 0.25, 0.5, 0.75, 0.9)
@@ -88,7 +88,7 @@ def solve(tau, n_polar, n_azimuthal):
         coord_sys="cylindrical",
     ).Execute()
     grid.SetUniformBlockID(0)
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(tau, 0.0)
     problem = DiscreteOrdinatesCurvilinearProblem(
         mesh=grid,

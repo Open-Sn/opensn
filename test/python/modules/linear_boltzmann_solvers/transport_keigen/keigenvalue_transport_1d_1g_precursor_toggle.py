@@ -27,7 +27,7 @@ rank = MPI.COMM_WORLD.rank
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.solver import DiscreteOrdinatesProblem, PowerIterationKEigenSolver
 
@@ -41,7 +41,7 @@ def run_case(delayed_options):
     grid = meshgen.Execute()
     grid.SetUniformBlockID(0)
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn("../../../../assets/xs/simple_fissile.xs")
 
     problem = DiscreteOrdinatesProblem(

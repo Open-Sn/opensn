@@ -69,7 +69,7 @@ if "opensn_console" not in globals():
         SteadyStateSourceSolver,
     )
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def xy_problem(grid, xs, num_groups, groupsets, options=None):
@@ -155,7 +155,7 @@ if __name__ == "__main__":
     grid = OrthogonalMeshGenerator(node_sets=[nodes, nodes]).Execute()
     grid.SetUniformBlockID(0)
 
-    xs1 = MultiGroupXS()
+    xs1 = PointwiseXS()
     xs1.CreateSimpleOneGroup(1.0, 0.5)
 
     passed = 0

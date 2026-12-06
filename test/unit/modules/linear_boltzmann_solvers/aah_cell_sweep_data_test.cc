@@ -4,6 +4,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/aah_cell_sweep_data.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_view.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
+#include "framework/materials/pointwise_xs/pointwise_xs.h"
 #include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_discontinuous.h"
 #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
 #include "framework/mesh/mesh/mesh.h"
@@ -31,7 +32,7 @@ struct Fixture
 {
   std::shared_ptr<Mesh> grid = BuildBoxMesh(2.0, 2, 0.0);
   std::shared_ptr<SpatialDiscretization> sdm = PieceWiseLinearDiscontinuous::New(grid);
-  MultiGroupXS xs;
+  PointwiseXS xs;
   std::vector<UnitCellMatrices> matrices;
   std::vector<CellLBSView> views;
   std::vector<std::size_t> first_nodes;

@@ -48,7 +48,7 @@ def MPIBarrier():
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLCProductQuadrature3DXYZ
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
@@ -114,7 +114,7 @@ def max_relative_error(problem, exact):
 if __name__ == "__main__":
     # A. One group
     sigma_t, c = 3.0, 0.999
-    one_group = MultiGroupXS()
+    one_group = PointwiseXS()
     one_group.CreateSimpleOneGroup(sigma_t, c)
     problem_a, sweeps_a = solve(one_group, 1, [1.0], False)
     err_a = max_relative_error(problem_a, [1.0 / (sigma_t * (1.0 - c))])
@@ -139,7 +139,7 @@ if __name__ == "__main__":
                     f.write(f"M_GFROM_GTO_VAL 0 {g_from} {g_to} {transfer[g_to][g_from]}\n")
             f.write("TRANSFER_MOMENTS_END\n")
     MPIBarrier()
-    three_group = MultiGroupXS()
+    three_group = PointwiseXS()
     three_group.LoadFromOpenSn(xs_file)
     MPIBarrier()
     if rank == 0:

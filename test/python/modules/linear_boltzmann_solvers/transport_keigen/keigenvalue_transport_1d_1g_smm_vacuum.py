@@ -39,7 +39,7 @@ barrier = MPI.COMM_WORLD.Barrier
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.solver import DiscreteOrdinatesProblem, PowerIterationKEigenSolver
     from pyopensn.solver import SMMAcceleration
@@ -78,7 +78,7 @@ def load_xs():
         with open(XS_FILE, "w", encoding="ascii") as f:
             f.write(XS_TEXT)
     barrier()
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(XS_FILE)
     barrier()
     if rank == 0:

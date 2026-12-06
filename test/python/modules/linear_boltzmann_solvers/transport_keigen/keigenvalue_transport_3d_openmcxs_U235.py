@@ -16,7 +16,7 @@ rank = MPI.COMM_WORLD.rank
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLCProductQuadrature3DXYZ
     from pyopensn.solver import DiscreteOrdinatesProblem, NonLinearKEigenSolver
 
@@ -51,7 +51,7 @@ if __name__ == "__main__":
 
     # Load cross section data using the OpenMC MGXS library
     num_groups = 172
-    xs_u235 = MultiGroupXS()
+    xs_u235 = PointwiseXS()
     xs_u235.LoadFromOpenMC("../../../../assets/xs/u235_172g.h5", "u235", 294.0)
 
     # Solver Setup

@@ -48,7 +48,7 @@ if "opensn_console" not in globals():
     from pyopensn.response import ResponseEvaluator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def linear_source(p, num_groups):
@@ -95,7 +95,7 @@ def raises_on_all_ranks(action, error_type):
 
 
 if __name__ == "__main__":
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(1.0, 0.5)
     qoi_volume = RPPLogicalVolume(xmin=0.5, xmax=1.0, ymin=0.5, ymax=1.0, infz=True)
 

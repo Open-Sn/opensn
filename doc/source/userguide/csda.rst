@@ -30,10 +30,10 @@ Example:
 
 .. code-block:: python
 
-   from pyopensn.xs import MultiGroupXS
+   from pyopensn.xs import PointwiseXS
    from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
 
-   xs = MultiGroupXS()
+   xs = PointwiseXS()
    xs.LoadFromCEPXS("plastic_csda.bxslib", material_id=0, csda_format=True)
 
    problem = DiscreteOrdinatesProblem(
@@ -65,7 +65,7 @@ Example:
 CEPXS CSDA Data
 ===============
 
-Use :py:meth:`pyopensn.xs.MultiGroupXS.LoadFromCEPXS` for CEPXS-BFP binary
+Use :py:meth:`pyopensn.xs.PointwiseXS.LoadFromCEPXS` for CEPXS-BFP binary
 libraries:
 
 .. code-block:: python

@@ -55,7 +55,7 @@ if "opensn_console" not in globals():
         TransientSolver,
     )
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def make_problem(grid, xs, sources, time_dependent=False):
@@ -98,7 +98,7 @@ if __name__ == "__main__":
     grid.SetUniformBlockID(0)
 
     # Case 1
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(
         os.path.join(os.path.dirname(__file__), "../../../../assets/xs/xs1g_delayed_sub_1p.cxs")
     )
@@ -144,7 +144,7 @@ if __name__ == "__main__":
 
     # Case 2
     sigma_t, velocity, q = 1.5, 1.0, 1.0
-    absorber = MultiGroupXS()
+    absorber = PointwiseXS()
     absorber.CreateSimpleOneGroup(sigma_t, 0.0, velocity)
     problem = make_problem(
         grid,

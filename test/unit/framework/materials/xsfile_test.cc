@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: 2026 The OpenSn Authors <https://open-sn.github.io/opensn/>
 // SPDX-License-Identifier: MIT
 
-#include "framework/materials/multi_group_xs/xsfile.h"
+#include "framework/materials/pointwise_xs/xsfile.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
+#include "framework/materials/pointwise_xs/pointwise_xs.h"
 #include "framework/runtime.h"
 #include <gtest/gtest.h>
 #include <array>
@@ -131,12 +132,12 @@ ReadAndRemove(const std::string& fname)
 }
 
 /// Loads the file as a MultiGroupXS and removes it.
-MultiGroupXS
+PointwiseXS
 LoadAndRemove(const std::string& fname)
 {
   try
   {
-    auto xs = MultiGroupXS::LoadFromOpenSn(fname);
+    auto xs = PointwiseXS::LoadFromOpenSn(fname);
     std::filesystem::remove(fname);
     return xs;
   }
@@ -205,10 +206,12 @@ TEST(MultiGroupXSTest, CombineAllowsInputsWithoutEnergyBounds)
   const auto bounded_file = MakeTempXSFile();
   const auto unbounded_file = MakeTempXSFile({});
   const auto other_bounds_file = MakeTempXSFile({2.0, 0.1, 0.01});
-  auto bounded = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(bounded_file));
-  auto unbounded = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(unbounded_file));
-  auto other_bounds =
-    std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(other_bounds_file));
+  std::shared_ptr<MultiGroupXS> bounded =
+    std::make_shared<PointwiseXS>(PointwiseXS::LoadFromOpenSn(bounded_file));
+  std::shared_ptr<MultiGroupXS> unbounded =
+    std::make_shared<PointwiseXS>(PointwiseXS::LoadFromOpenSn(unbounded_file));
+  std::shared_ptr<MultiGroupXS> other_bounds =
+    std::make_shared<PointwiseXS>(PointwiseXS::LoadFromOpenSn(other_bounds_file));
   std::filesystem::remove(bounded_file);
   std::filesystem::remove(unbounded_file);
   std::filesystem::remove(other_bounds_file);
@@ -216,8 +219,8 @@ TEST(MultiGroupXSTest, CombineAllowsInputsWithoutEnergyBounds)
   ASSERT_FALSE(unbounded->HasEnergyGroupBounds());
 
   // Bounds come from whichever input supplies them, regardless of order.
-  for (const auto& combined : {MultiGroupXS::Combine({{bounded, 1.0}, {unbounded, 1.0}}),
-                               MultiGroupXS::Combine({{unbounded, 1.0}, {bounded, 1.0}})})
+  for (const auto& combined : {PointwiseXS::Combine({{bounded, 1.0}, {unbounded, 1.0}}),
+                               PointwiseXS::Combine({{unbounded, 1.0}, {bounded, 1.0}})})
   {
     ASSERT_TRUE(combined.HasEnergyGroupBounds());
     for (unsigned int g = 0; g < 2; ++g)
@@ -225,10 +228,10 @@ TEST(MultiGroupXSTest, CombineAllowsInputsWithoutEnergyBounds)
     EXPECT_DOUBLE_EQ(combined.GetSigmaTotal()[1], 4.0);
   }
 
-  const auto unbounded_only = MultiGroupXS::Combine({{unbounded, 1.0}, {unbounded, 1.0}});
+  const auto unbounded_only = PointwiseXS::Combine({{unbounded, 1.0}, {unbounded, 1.0}});
   EXPECT_FALSE(unbounded_only.HasEnergyGroupBounds());
 
-  EXPECT_THROW(MultiGroupXS::Combine({{bounded, 1.0}, {unbounded, 1.0}, {other_bounds, 1.0}}),
+  EXPECT_THROW(PointwiseXS::Combine({{bounded, 1.0}, {unbounded, 1.0}, {other_bounds, 1.0}}),
                std::logic_error);
 }
 
@@ -238,16 +241,19 @@ TEST(MultiGroupXSTest, EnergyBoundsMatchWithinRoundoff)
   const auto bounded_file = MakeTempXSFile();
   const auto nearby_file = MakeTempXSFile({1.0 * (1.0 + 1.0e-9), 0.1 * (1.0 - 1.0e-9), 0.01});
   const auto different_file = MakeTempXSFile({1.0, 0.1 * (1.0 + 1.0e-3), 0.01});
-  auto bounded = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(bounded_file));
-  auto nearby = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(nearby_file));
-  auto different = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(different_file));
+  std::shared_ptr<MultiGroupXS> bounded =
+    std::make_shared<PointwiseXS>(PointwiseXS::LoadFromOpenSn(bounded_file));
+  std::shared_ptr<MultiGroupXS> nearby =
+    std::make_shared<PointwiseXS>(PointwiseXS::LoadFromOpenSn(nearby_file));
+  std::shared_ptr<MultiGroupXS> different =
+    std::make_shared<PointwiseXS>(PointwiseXS::LoadFromOpenSn(different_file));
   std::filesystem::remove(bounded_file);
   std::filesystem::remove(nearby_file);
   std::filesystem::remove(different_file);
   ASSERT_NE(bounded->GetEnergyGroupBounds(0), nearby->GetEnergyGroupBounds(0));
 
-  EXPECT_NO_THROW(MultiGroupXS::Combine({{bounded, 1.0}, {nearby, 1.0}}));
-  EXPECT_THROW(MultiGroupXS::Combine({{bounded, 1.0}, {different, 1.0}}), std::logic_error);
+  EXPECT_NO_THROW(PointwiseXS::Combine({{bounded, 1.0}, {nearby, 1.0}}));
+  EXPECT_THROW(PointwiseXS::Combine({{bounded, 1.0}, {different, 1.0}}), std::logic_error);
 
   EXPECT_NO_THROW(MultiGroupXS::ResolveEnergyGroupStructure({{0, bounded}, {1, nearby}}, 2));
   EXPECT_THROW(MultiGroupXS::ResolveEnergyGroupStructure({{0, bounded}, {1, different}}, 2),
@@ -259,7 +265,7 @@ TEST(MultiGroupXSTest, AdjointModeWithoutTransferMatrices)
   // A file without a TRANSFER_MOMENTS block describes a material with no scattering, so it has
   // no transfer matrices. Its adjoint has no scattering either.
   const auto fname = MakeTempXSFile();
-  auto xs = MultiGroupXS::LoadFromOpenSn(fname);
+  auto xs = PointwiseXS::LoadFromOpenSn(fname);
   std::filesystem::remove(fname);
   ASSERT_TRUE(xs.GetTransferMatrices().empty());
 
@@ -287,7 +293,7 @@ TEST(MultiGroupXSTest, AdjointProductionWithoutTransferMatrices)
                                     "SIGMA_F_BEGIN\n0 0.25\n1 0.5\nSIGMA_F_END\n"
                                     "NU_BEGIN\n0 2.5\n1 2.0\nNU_END\n"
                                     "CHI_BEGIN\n0 0.75\n1 0.25\nCHI_END\n");
-  auto xs = MultiGroupXS::LoadFromOpenSn(fname);
+  auto xs = PointwiseXS::LoadFromOpenSn(fname);
   std::filesystem::remove(fname);
   ASSERT_TRUE(xs.IsFissionable());
   ASSERT_TRUE(xs.GetTransferMatrices().empty());
@@ -331,7 +337,7 @@ TEST(MultiGroupXSTest, AdjointModeTransposesEveryTransferMoment)
                                     "M_GFROM_GTO_VAL 1 0 1 0.03125\n"
                                     "M_GFROM_GTO_VAL 1 1 1 0.09375\n"
                                     "TRANSFER_MOMENTS_END\n");
-  auto xs = MultiGroupXS::LoadFromOpenSn(fname);
+  auto xs = PointwiseXS::LoadFromOpenSn(fname);
   std::filesystem::remove(fname);
 
   // S[ell][g][g'] is the moment-ell transfer from group g' to group g.
@@ -369,7 +375,7 @@ TEST(MultiGroupXSTest, AdjointModeWithNumMomentsAfterTransferMoments)
                                     "M_GFROM_GTO_VAL 0 1 1 0.375\n"
                                     "TRANSFER_MOMENTS_END\n"
                                     "NUM_MOMENTS 2\n");
-  auto xs = MultiGroupXS::LoadFromOpenSn(fname);
+  auto xs = PointwiseXS::LoadFromOpenSn(fname);
   std::filesystem::remove(fname);
   ASSERT_EQ(xs.GetScatteringOrder(), 1U);
 
@@ -411,7 +417,7 @@ TEST(MultiGroupXSTest, AdjointModeAfterScalingInForwardMode)
                                     "SIGMA_F_BEGIN\n0 0.25\n1 0.5\nSIGMA_F_END\n"
                                     "NU_BEGIN\n0 2.5\n1 2.0\nNU_END\n"
                                     "CHI_BEGIN\n0 0.75\n1 0.25\nCHI_END\n");
-  auto xs = MultiGroupXS::LoadFromOpenSn(fname);
+  auto xs = PointwiseXS::LoadFromOpenSn(fname);
   std::filesystem::remove(fname);
   ASSERT_TRUE(xs.IsFissionable());
 
@@ -454,8 +460,8 @@ TEST(CEPXS, CoupledEnergyBounds)
   // In this 40-electron/40-photon library both species share the upper energy.
   // The first photon group must not start at the electron cutoff (0.01 MeV).
   const auto path = std::string(OPENSN_TEST_ROOT) + "/assets/xs/Cu_40ge_40gp_p15_CEPXS_CSDA.bxslib";
-  EXPECT_THROW(MultiGroupXS::LoadFromCEPXS(path, 0, true), std::invalid_argument);
-  const auto xs = MultiGroupXS::LoadFromCEPXS(path, 0, true, {"electron", "photon"});
+  EXPECT_THROW(PointwiseXS::LoadFromCEPXS(path, 0, true), std::invalid_argument);
+  const auto xs = PointwiseXS::LoadFromCEPXS(path, 0, true, {"electron", "photon"});
   EXPECT_TRUE(xs.HasEnergyGroupBounds());
   const auto [upper_e, lower_e] = xs.GetEnergyGroupBounds(0);
   const auto [upper_p, lower_p] = xs.GetEnergyGroupBounds(40);
@@ -475,13 +481,13 @@ TEST(CEPXS, CoupledEnergyBounds)
                           particle_types.end(),
                           [](const auto type) { return type == ParticleType::PHOTON; }));
 
-  EXPECT_NO_THROW(MultiGroupXS::LoadFromCEPXS(path, 0, true, {"electron", "photon"}));
-  EXPECT_THROW(MultiGroupXS::LoadFromCEPXS(path, 0, true, {"electron"}), std::invalid_argument);
-  EXPECT_THROW(MultiGroupXS::LoadFromCEPXS(path, 0, true, {"photon", "electron"}),
+  EXPECT_NO_THROW(PointwiseXS::LoadFromCEPXS(path, 0, true, {"electron", "photon"}));
+  EXPECT_THROW(PointwiseXS::LoadFromCEPXS(path, 0, true, {"electron"}), std::invalid_argument);
+  EXPECT_THROW(PointwiseXS::LoadFromCEPXS(path, 0, true, {"photon", "electron"}),
                std::invalid_argument);
-  EXPECT_THROW(MultiGroupXS::LoadFromCEPXS(path, 0, true, {"electron", "electron"}),
+  EXPECT_THROW(PointwiseXS::LoadFromCEPXS(path, 0, true, {"electron", "electron"}),
                std::invalid_argument);
-  EXPECT_THROW(MultiGroupXS::LoadFromCEPXS(path, 0, true, {"electron", "muon"}),
+  EXPECT_THROW(PointwiseXS::LoadFromCEPXS(path, 0, true, {"electron", "muon"}),
                std::invalid_argument);
 }
 
@@ -496,7 +502,7 @@ TEST(CEPXS, RejectsMalformedFortranRecords)
     std::ofstream out(partial_header, std::ios::binary | std::ios::app);
     out.put('\0');
   }
-  EXPECT_THROW(MultiGroupXS::LoadFromCEPXS(partial_header.string(), 0, true), std::runtime_error);
+  EXPECT_THROW(PointwiseXS::LoadFromCEPXS(partial_header.string(), 0, true), std::runtime_error);
   std::filesystem::remove(partial_header);
 
   const auto oversized_record = MakeTempPath("opensn_cepxs_oversized_record", ".bxslib");
@@ -509,7 +515,7 @@ TEST(CEPXS, RejectsMalformedFortranRecords)
     const std::uint32_t oversized_marker = std::numeric_limits<std::uint32_t>::max();
     WriteU32(out, oversized_marker);
   }
-  EXPECT_THROW(MultiGroupXS::LoadFromCEPXS(oversized_record.string(), 0, true), std::runtime_error);
+  EXPECT_THROW(PointwiseXS::LoadFromCEPXS(oversized_record.string(), 0, true), std::runtime_error);
   std::filesystem::remove(oversized_record);
 }
 
@@ -518,14 +524,14 @@ TEST(CEPXS, ScaleAndCombine)
   for (const bool csda : {false, true})
   {
     SCOPED_TRACE(csda);
-    const auto original = MultiGroupXS::LoadFromCEPXS(
+    const auto original = PointwiseXS::LoadFromCEPXS(
       std::string(OPENSN_TEST_ROOT) + "/assets/xs/Cu_40ge_40gp_p15_CEPXS_CSDA.bxslib",
       0,
       csda,
       csda ? std::vector<std::string>{"electron", "photon"} : std::vector<std::string>{});
     // Only the CSDA row layout carries stopping power; legacy imports leave it absent.
     EXPECT_EQ(original.GetStoppingPower().empty(), not csda);
-    EXPECT_EQ(original.GetByName("stopping_power") == nullptr, not csda);
+    EXPECT_EQ(original.GetByName("stopping_power").empty(), not csda);
     ASSERT_TRUE(original.HasCustomXS("cepxs_charge_deposition"));
     ASSERT_TRUE(original.HasCustomXS("cepxs_secondary_production"));
     EXPECT_EQ(original.GetCustomXS("charge_deposition"),
@@ -552,22 +558,22 @@ TEST(CEPXS, ScaleAndCombine)
         {
           const auto& actual = xs.GetTransferMatrices()[m];
           const auto& base = original.GetTransferMatrices()[m];
-          EXPECT_EQ(actual.rowI_indices[g], base.rowI_indices[g]);
-          CheckVector(actual.rowI_values[g], base.rowI_values[g]);
+          EXPECT_EQ(actual.RowIndices(g), base.RowIndices(g));
+          CheckVector(actual.RowValues(g), base.RowValues(g));
         }
       for (unsigned int g = 0; g < original.GetNumGroups(); ++g)
         EXPECT_EQ(xs.GetEnergyGroupBounds(g), original.GetEnergyGroupBounds(g));
       EXPECT_EQ(xs.GetDeltaE(), original.GetDeltaE());
     };
 
-    auto first = std::make_shared<MultiGroupXS>(original);
+    auto first = std::make_shared<PointwiseXS>(original);
     first->Scale(2.0);
     CheckScaled(*first, 2.0);
     first->Scale(3.0);
     CheckScaled(*first, 3.0); // Factors are absolute, not cumulative.
-    auto second = std::make_shared<MultiGroupXS>(original);
+    auto second = std::make_shared<PointwiseXS>(original);
     second->Scale(0.5);
-    auto combined = MultiGroupXS::Combine({{first, 0.25}, {second, 0.5}});
+    auto combined = PointwiseXS::Combine({{first, 0.25}, {second, 0.5}});
     CheckScaled(combined, 1.0); // 0.25 * 3 + 0.5 * 0.5 = 1.
     combined.Scale(2.0);
     CheckScaled(combined, 2.0);
@@ -626,9 +632,9 @@ TEST(XSFileTest, EnergyDepositionKeepsEverySignAndZero)
   const auto zero = LoadAndRemove(
     MakeTempThreeGroupXSFile(EnergyDepositionBlock({{0, "0.0"}, {1, "0.0"}, {2, "0.0"}})));
   EXPECT_EQ(zero.GetEnergyDeposition(), (std::vector<double>{0.0, 0.0, 0.0}));
-  const auto* by_name = zero.GetByName("energy_deposition");
-  ASSERT_NE(by_name, nullptr);
-  EXPECT_EQ(*by_name, (std::vector<double>{0.0, 0.0, 0.0}));
+  const auto by_name = zero.GetByName("energy_deposition");
+  ASSERT_FALSE(by_name.empty());
+  EXPECT_EQ(by_name, (std::vector<double>{0.0, 0.0, 0.0}));
 }
 
 TEST(XSFileTest, EnergyDepositionRefusals)
@@ -741,7 +747,7 @@ TEST(MultiGroupXSTest, LoadEnergyDepositionFromOpenSn)
   // material without fission and for a fissionable one.
   const auto none = LoadAndRemove(MakeTempThreeGroupXSFile(""));
   EXPECT_TRUE(none.GetEnergyDeposition().empty());
-  EXPECT_EQ(none.GetByName("energy_deposition"), nullptr);
+  EXPECT_TRUE(none.GetByName("energy_deposition").empty());
 
   const std::vector<std::string> text = {"0.1", "-2.5e-3", "0.12345678901234567"};
   const auto block = EnergyDepositionBlock({{0, text[0]}, {1, text[1]}, {2, text[2]}});
@@ -753,9 +759,9 @@ TEST(MultiGroupXSTest, LoadEnergyDepositionFromOpenSn)
       LoadAndRemove(MakeTempThreeGroupXSFile(fissionable ? ThreeGroupFission() + block : block));
     ASSERT_EQ(xs.IsFissionable(), fissionable);
     EXPECT_EQ(xs.GetEnergyDeposition(), expected);
-    const auto* by_name = xs.GetByName("energy_deposition");
-    ASSERT_NE(by_name, nullptr);
-    EXPECT_EQ(*by_name, expected);
+    const auto by_name = xs.GetByName("energy_deposition");
+    ASSERT_FALSE(by_name.empty());
+    EXPECT_EQ(by_name, expected);
     EXPECT_EQ(xs.GetSigmaAbsorption(), (std::vector<double>{0.5, 0.25, 0.125}));
   }
 }
@@ -763,22 +769,22 @@ TEST(MultiGroupXSTest, LoadEnergyDepositionFromOpenSn)
 TEST(MultiGroupXSTest, CombineAndScaleEnergyDeposition)
 {
   // Combine weights each input's energy deposition by its density, and Scale multiplies it.
-  const auto a = std::make_shared<MultiGroupXS>(LoadAndRemove(MakeTempThreeGroupXSFile(
+  const auto a = std::make_shared<PointwiseXS>(LoadAndRemove(MakeTempThreeGroupXSFile(
     EnergyDepositionBlock({{0, "0.1"}, {1, "-2.5e-3"}, {2, "0.12345678901234567"}}))));
-  const auto b = std::make_shared<MultiGroupXS>(LoadAndRemove(MakeTempThreeGroupXSFile(
+  const auto b = std::make_shared<PointwiseXS>(LoadAndRemove(MakeTempThreeGroupXSFile(
     ThreeGroupFission() + EnergyDepositionBlock({{0, "0.3"}, {1, "0.7"}, {2, "1.1"}}))));
   ASSERT_EQ(a->GetEnergyDeposition().size(), 3U);
   ASSERT_EQ(b->GetEnergyDeposition().size(), 3U);
   ASSERT_FALSE(a->IsFissionable());
   ASSERT_TRUE(b->IsFissionable());
 
-  auto combined = MultiGroupXS::Combine({{a, 0.3}, {b, 0.7}});
+  auto combined = PointwiseXS::Combine({{a, 0.3}, {b, 0.7}});
   std::vector<double> expected(3);
   for (unsigned int g = 0; g < 3; ++g)
     expected[g] = 0.3 * a->GetEnergyDeposition()[g] + 0.7 * b->GetEnergyDeposition()[g];
   EXPECT_EQ(combined.GetEnergyDeposition(), expected);
-  ASSERT_NE(combined.GetByName("energy_deposition"), nullptr);
-  EXPECT_EQ(*combined.GetByName("energy_deposition"), expected);
+  ASSERT_FALSE(combined.GetByName("energy_deposition").empty());
+  EXPECT_EQ(combined.GetByName("energy_deposition"), expected);
 
   combined.Scale(2.0);
   std::vector<double> doubled(3);

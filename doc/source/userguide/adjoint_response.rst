@@ -160,12 +160,12 @@ Example
    from pyopensn.response import ResponseEvaluator
    from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
    from pyopensn.source import VolumetricSource
-   from pyopensn.xs import MultiGroupXS
+   from pyopensn.xs import PointwiseXS
 
    nodes = [i / 8 for i in range(9)]
    grid = OrthogonalMeshGenerator(node_sets=[nodes, nodes]).Execute()
    grid.SetUniformBlockID(0)
-   xs = MultiGroupXS()
+   xs = PointwiseXS()
    xs.CreateSimpleOneGroup(1.0, 0.5)
    detector = RPPLogicalVolume(xmin=0.5, xmax=1.0, ymin=0.5, ymax=1.0, infz=True)
 

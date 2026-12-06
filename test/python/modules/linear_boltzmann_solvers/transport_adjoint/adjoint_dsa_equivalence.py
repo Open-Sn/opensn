@@ -54,7 +54,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import FromFileMeshGenerator, LinearGraphPartitioner, OrthogonalMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 SIGMA_T = (1.0, 2.0)
@@ -85,7 +85,7 @@ def write_xs(file_name, transpose):
         with open(file_name, "w") as f:
             f.write("\n".join(lines) + "\n")
     barrier()
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(file_name)
     barrier()
     if rank == 0:

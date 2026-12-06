@@ -15,7 +15,7 @@ if "opensn_console" not in globals():
     from pyopensn.logvol import RPPLogicalVolume
     from pyopensn.mesh import ExtruderMeshGenerator, FromFileMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 sys.path.append(os.path.dirname(__file__))
 run = importlib.import_module("uncollided_parallel_common").run

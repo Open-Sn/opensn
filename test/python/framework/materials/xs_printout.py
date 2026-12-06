@@ -8,7 +8,7 @@ import pprint
 import logging
 
 if "opensn_console" not in globals():
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def dump(o):
@@ -18,7 +18,7 @@ def dump(o):
 my_xs = {}
 
 # Load cross section data for fuel
-fuel_xs = MultiGroupXS()
+fuel_xs = PointwiseXS()
 fuel_xs.LoadFromOpenMC(
     "../../../assets/xs/u235_172g.h5",
     "u235",

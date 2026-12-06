@@ -11,7 +11,7 @@ rank = MPI.COMM_WORLD.rank
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import KBAGraphPartitioner, OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLCProductQuadrature2DXY
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
@@ -46,9 +46,9 @@ def solve(mode):
         "wgdsa_tgdsa": (52, 65),
     }[mode]
 
-    xs_graphite = MultiGroupXS()
+    xs_graphite = PointwiseXS()
     xs_graphite.LoadFromOpenSn("../../../../assets/xs/xs_graphite_pure.xs")
-    xs_air = MultiGroupXS()
+    xs_air = PointwiseXS()
     xs_air.LoadFromOpenSn("../../../../assets/xs/xs_air50RH.xs")
 
     graphite_source = [0.0] * num_groups

@@ -30,7 +30,7 @@ if "opensn_console" not in globals():
         PowerIterationKEigenSolver,
         TransientSolver,
     )
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def read_block_value(file_path, block_begin, block_end):
@@ -76,7 +76,7 @@ if __name__ == "__main__":
 
     xs_list = []
     for i in range(5):
-        xs = MultiGroupXS()
+        xs = PointwiseXS()
         xs.LoadFromOpenSn(os.path.join(
             os.path.dirname(__file__),
             f"../../../../assets/xs/xs1g_delayed_ramp_{i}.cxs")

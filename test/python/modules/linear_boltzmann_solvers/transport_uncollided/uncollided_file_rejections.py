@@ -17,7 +17,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import ExtruderMeshGenerator, FromFileMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesProblem, UncollidedProblem, UncollidedSolver
     from pyopensn.source import PointSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 sys.path.append(os.path.dirname(__file__))
 uncollided_utils = importlib.import_module("uncollided_unstructured_utils")
@@ -76,10 +76,10 @@ if __name__ == "__main__":
     )
     grid.SetUniformBlockID(0)
 
-    xs_reference = MultiGroupXS()
+    xs_reference = PointwiseXS()
     xs_reference.CreateSimpleOneGroup(sigma_t=0.7, c=0.0)
 
-    xs_mismatch = MultiGroupXS()
+    xs_mismatch = PointwiseXS()
     xs_mismatch.CreateSimpleOneGroup(sigma_t=0.9, c=0.0)
 
     moment_file = "uncollided_file_reject_moment.h5"

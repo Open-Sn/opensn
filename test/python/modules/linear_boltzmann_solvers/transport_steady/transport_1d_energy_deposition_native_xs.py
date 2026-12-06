@@ -31,7 +31,7 @@ rank = MPI.COMM_WORLD.rank
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
@@ -74,7 +74,7 @@ if __name__ == "__main__":
     xs_file = f"transport_1d_energy_deposition_native_xs_r{rank}.xs"
     with open(xs_file, "w") as f:
         f.write(XS_TEXT)
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(xs_file)
     os.remove(xs_file)
 

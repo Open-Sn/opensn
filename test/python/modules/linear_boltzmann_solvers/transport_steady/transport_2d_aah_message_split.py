@@ -34,7 +34,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import KBAGraphPartitioner, OrthogonalMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def volume_value(field_function, logical_volume, operation):
@@ -94,7 +94,7 @@ if __name__ == "__main__":
     ).Execute()
     grid.SetUniformBlockID(0)
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(sigma_t=1.0, c=0.0)
     whole_domain = RPPLogicalVolume(infx=True, infy=True, infz=True)
 

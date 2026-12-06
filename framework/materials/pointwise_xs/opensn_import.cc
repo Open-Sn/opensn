@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2024 The OpenSn Authors <https://open-sn.github.io/opensn/>
 // SPDX-License-Identifier: MIT
 
-#include "framework/materials/multi_group_xs/multi_group_xs.h"
-#include "framework/materials/multi_group_xs/xsfile.h"
+#include "framework/materials/pointwise_xs/pointwise_xs.h"
+#include "framework/materials/pointwise_xs/xsfile.h"
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
 #include "framework/utils/utils.h"
@@ -11,23 +11,23 @@
 namespace opensn
 {
 
-MultiGroupXS
-MultiGroupXS::LoadFromOpenSn(const std::string& filename)
+PointwiseXS
+PointwiseXS::LoadFromOpenSn(const std::string& filename)
 {
   XSFile xsf(filename);
   xsf.Read();
 
-  MultiGroupXS mgxs;
-  mgxs.num_groups_ = xsf.num_groups_;
-  mgxs.scattering_order_ = xsf.scattering_order_;
-  mgxs.num_precursors_ = xsf.num_precursors_;
-  mgxs.inv_velocity_ = xsf.inv_velocity_;
-  mgxs.e_bounds_ = xsf.e_bounds_;
-  mgxs.sigma_t_ = xsf.sigma_t_;
-  mgxs.sigma_a_ = xsf.sigma_a_;
-  mgxs.chi_ = xsf.chi_;
-  mgxs.transfer_matrices_ = xsf.transfer_matrices_;
-  mgxs.energy_deposition_ = xsf.energy_deposition_;
+  XSData mgxs;
+  mgxs.properties.num_groups = xsf.num_groups_;
+  mgxs.properties.scattering_order = xsf.scattering_order_;
+  mgxs.properties.num_precursors = xsf.num_precursors_;
+  mgxs.inv_velocity = xsf.inv_velocity_;
+  mgxs.properties.e_bounds = xsf.e_bounds_;
+  mgxs.sigma_t = xsf.sigma_t_;
+  mgxs.sigma_a = xsf.sigma_a_;
+  mgxs.chi = xsf.chi_;
+  mgxs.transfer_matrices = xsf.transfer_matrices_;
+  mgxs.energy_deposition = xsf.energy_deposition_;
 
   // Determine if the material is fissionable. Cross-section data merely being present in
   // the data file is not sufficient. Some files may include a uniformly-zero SIGMA_F block
@@ -37,11 +37,11 @@ MultiGroupXS::LoadFromOpenSn(const std::string& filename)
     std::any_of(xsf.production_matrix_.begin(),
                 xsf.production_matrix_.end(),
                 [](const std::vector<double>& row) { return HasNonZero(row); });
-  mgxs.is_fissionable_ =
+  mgxs.properties.is_fissionable =
     HasNonZero(xsf.sigma_f_) or HasNonZero(xsf.nu_sigma_f_) or production_matrix_has_nonzero;
 
   // Check and set the fission data
-  if (mgxs.is_fissionable_)
+  if (mgxs.properties.is_fissionable)
   {
     // Check vector data inputs
     if (xsf.production_matrix_.empty())
@@ -106,13 +106,13 @@ MultiGroupXS::LoadFromOpenSn(const std::string& filename)
           xsf.nu_[g] += xsf.nu_delayed_[g];
 
         // Add data to precursor structs
-        mgxs.num_precursors_ = xsf.num_precursors_;
-        mgxs.precursors_.resize(xsf.num_precursors_);
+        mgxs.properties.num_precursors = xsf.num_precursors_;
+        mgxs.precursors.resize(xsf.num_precursors_);
         for (size_t j = 0; j < xsf.num_precursors_; ++j)
         {
-          mgxs.precursors_[j].decay_constant = xsf.decay_constants_[j];
-          mgxs.precursors_[j].fractional_yield = xsf.fractional_yields_[j];
-          mgxs.precursors_[j].emission_spectrum = xsf.emission_spectra_[j];
+          mgxs.precursors[j].decay_constant = xsf.decay_constants_[j];
+          mgxs.precursors[j].fractional_yield = xsf.fractional_yields_[j];
+          mgxs.precursors[j].emission_spectrum = xsf.emission_spectra_[j];
         }
       }
 
@@ -124,44 +124,43 @@ MultiGroupXS::LoadFromOpenSn(const std::string& filename)
           if (xsf.nu_sigma_f_[g] > 0.0)
             xsf.sigma_f_[g] /= xsf.nu_[g];
       }
-      mgxs.sigma_f_ = xsf.sigma_f_;
+      mgxs.sigma_f = xsf.sigma_f_;
 
       // Compute total production cross section
       xsf.nu_sigma_f_ = xsf.sigma_f_;
       for (unsigned int g = 0; g < xsf.num_groups_; ++g)
         xsf.nu_sigma_f_[g] *= xsf.nu_[g];
-      mgxs.nu_sigma_f_ = xsf.nu_sigma_f_;
+      mgxs.nu_sigma_f = xsf.nu_sigma_f_;
 
       // Compute prompt production cross section
       if (not xsf.nu_prompt_.empty())
       {
-        mgxs.nu_prompt_sigma_f_ = xsf.sigma_f_;
+        mgxs.nu_prompt_sigma_f = xsf.sigma_f_;
         for (unsigned int g = 0; g < xsf.num_groups_; ++g)
-          mgxs.nu_prompt_sigma_f_[g] *= xsf.nu_prompt_[g];
+          mgxs.nu_prompt_sigma_f[g] *= xsf.nu_prompt_[g];
       }
 
       // Compute delayed production cross section
       if (not xsf.nu_delayed_.empty())
       {
-        mgxs.nu_delayed_sigma_f_ = xsf.sigma_f_;
+        mgxs.nu_delayed_sigma_f = xsf.sigma_f_;
         for (unsigned int g = 0; g < xsf.num_groups_; ++g)
-          mgxs.nu_delayed_sigma_f_[g] *= xsf.nu_delayed_[g];
+          mgxs.nu_delayed_sigma_f[g] *= xsf.nu_delayed_[g];
       }
 
       // Compute production matrix
       // NOTE: When prompt data exists, this intentionally uses prompt-only production
       // (chi_prompt * nu_prompt_sigma_f). Downstream LBS source/fission routines add
       // delayed production separately from nu_delayed_sigma_f. If this changes and
-      // delayed contributions are folded into the production_matrix_, these downstream
+      // delayed contributions are folded into the production matrix, these downstream
       // routines must be updated to prevent double counting.
       const auto fis_spec = not xsf.chi_prompt_.empty() ? xsf.chi_prompt_ : xsf.chi_;
-      const auto nu_sigma_f =
-        not xsf.nu_prompt_.empty() ? mgxs.nu_prompt_sigma_f_ : xsf.nu_sigma_f_;
+      const auto nu_sigma_f = not xsf.nu_prompt_.empty() ? mgxs.nu_prompt_sigma_f : xsf.nu_sigma_f_;
 
-      mgxs.production_matrix_.resize(xsf.num_groups_);
+      mgxs.production_matrix.resize(xsf.num_groups_);
       for (unsigned int g = 0; g < xsf.num_groups_; ++g)
         for (unsigned int gp = 0.0; gp < xsf.num_groups_; ++gp)
-          mgxs.production_matrix_[g].push_back(fis_spec[g] * nu_sigma_f[gp]);
+          mgxs.production_matrix[g].push_back(fis_spec[g] * nu_sigma_f[gp]);
     } // if production_matrix empty
 
     else
@@ -179,17 +178,17 @@ MultiGroupXS::LoadFromOpenSn(const std::string& filename)
                            "When a production matrix is specified, it must "
                            "be accompanied with a fission cross section.");
 
-      mgxs.sigma_f_ = xsf.sigma_f_;
-      mgxs.production_matrix_ = xsf.production_matrix_;
+      mgxs.sigma_f = xsf.sigma_f_;
+      mgxs.production_matrix = xsf.production_matrix_;
 
       // Compute production cross section
-      mgxs.nu_sigma_f_.assign(xsf.num_groups_, 0.0);
+      mgxs.nu_sigma_f.assign(xsf.num_groups_, 0.0);
       for (unsigned int g = 0; g < xsf.num_groups_; ++g)
         for (unsigned int gp = 0; gp < xsf.num_groups_; ++gp)
-          mgxs.nu_sigma_f_[gp] += xsf.production_matrix_[g][gp];
+          mgxs.nu_sigma_f[gp] += xsf.production_matrix_[g][gp];
 
       // Check for reasonable fission neutron yield
-      auto nu = mgxs.nu_sigma_f_;
+      auto nu = mgxs.nu_sigma_f;
       for (unsigned int g = 0; g < xsf.num_groups_; ++g)
         if (xsf.sigma_f_[g] > 0.0)
           nu[g] /= xsf.sigma_f_[g];
@@ -215,20 +214,17 @@ MultiGroupXS::LoadFromOpenSn(const std::string& filename)
   else
   {
     // this is not needed
-    mgxs.sigma_f_.clear();
-    mgxs.nu_sigma_f_.clear();
-    mgxs.nu_prompt_sigma_f_.clear();
-    mgxs.nu_delayed_sigma_f_.clear();
-    mgxs.production_matrix_.clear();
-    mgxs.num_precursors_ = 0;
-    mgxs.precursors_.clear();
+    mgxs.sigma_f.clear();
+    mgxs.nu_sigma_f.clear();
+    mgxs.nu_prompt_sigma_f.clear();
+    mgxs.nu_delayed_sigma_f.clear();
+    mgxs.production_matrix.clear();
+    mgxs.properties.num_precursors = 0;
+    mgxs.precursors.clear();
   } // if not fissionable
 
-  if (mgxs.sigma_a_.empty())
-    mgxs.ComputeAbsorption();
-  mgxs.ComputeDiffusionParameters();
-
-  return mgxs;
+  // The constructor computes the absorption, when it is missing, and the diffusion parameters.
+  return PointwiseXS(std::move(mgxs));
 }
 
 } // namespace opensn

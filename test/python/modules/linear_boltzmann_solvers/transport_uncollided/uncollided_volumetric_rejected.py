@@ -15,7 +15,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import ExtruderMeshGenerator, FromFileMeshGenerator
     from pyopensn.solver import UncollidedProblem
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 sys.path.append(os.path.dirname(__file__))
 extruded_mesh = importlib.import_module("uncollided_unstructured_utils").extruded_mesh
@@ -29,7 +29,7 @@ if __name__ == "__main__":
         ExtruderMeshGenerator, FromFileMeshGenerator, "triangle_mesh2x2.obj", num_layers=4
     )
     grid.SetUniformBlockID(0)
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(sigma_t=1.0, c=0.0)
     rejected = False
     try:

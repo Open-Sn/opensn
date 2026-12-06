@@ -49,7 +49,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 SOURCE_SPECTRUM = [
@@ -60,7 +60,7 @@ SOURCE_SPECTRUM = [
 
 
 def load_xs(name):
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                    "../../../../assets/xs", name))
     return xs

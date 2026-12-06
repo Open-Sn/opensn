@@ -31,7 +31,7 @@ if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.logvol import RPPLogicalVolume
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLCProductQuadrature2DRZ
     from pyopensn.solver import DiscreteOrdinatesCurvilinearProblem, SteadyStateSourceSolver
     from pyopensn.fieldfunc import FieldFunctionInterpolationVolume
@@ -63,7 +63,7 @@ if __name__ == "__main__":
     barrier()
     xs = []
     for path in xs_files:
-        x = MultiGroupXS()
+        x = PointwiseXS()
         x.LoadFromOpenSn(path)
         xs.append(x)
     barrier()

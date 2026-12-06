@@ -44,7 +44,7 @@ def MPIBarrier():
 if "opensn_console" not in globals():
     from pyopensn.mesh import (OrthogonalMeshGenerator, FromFileMeshGenerator,
                                ExtruderMeshGenerator)
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLCProductQuadrature2DXY, GLCProductQuadrature3DXYZ
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
@@ -119,7 +119,7 @@ if __name__ == "__main__":
         raise ValueError(f"unknown mesh_kind {mesh_kind}")
     grid.SetUniformBlockID(0)
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     if num_groups == 1:
         xs.CreateSimpleOneGroup(sigma_t=1.0, c=0.5)
     elif num_groups == 7:

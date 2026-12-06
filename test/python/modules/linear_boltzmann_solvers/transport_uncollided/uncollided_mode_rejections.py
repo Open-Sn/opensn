@@ -74,7 +74,7 @@ if "opensn_console" not in globals():
         UncollidedSolver,
     )
     from pyopensn.source import PointSource, VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 sys.path.append(os.path.dirname(__file__))
 uncollided_utils = importlib.import_module("uncollided_unstructured_utils")
@@ -192,7 +192,7 @@ if __name__ == "__main__":
 
     # The velocity makes the cross sections valid for time-dependent mode, so the uncollided flux
     # is the only reason for the rejection.
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(sigma_t=0.7, c=0.3, velocity=1.0)
 
     file_name = "uncollided_mode_rejections.h5"
@@ -208,7 +208,7 @@ if __name__ == "__main__":
     problem = make_problem(grid, xs, file_name)
     set_td = rejected(problem.SetTimeDependentMode, STEADY_ONLY)
     set_adj = rejected(lambda: problem.SetAdjoint(True), MODE_CHANGE)
-    other_xs = MultiGroupXS()
+    other_xs = PointwiseXS()
     other_xs.CreateSimpleOneGroup(sigma_t=0.7, c=0.3, velocity=1.0)
     set_xs = rejected(
         lambda: problem.SetXSMap(xs_map=[{"block_ids": [0], "xs": other_xs}]),

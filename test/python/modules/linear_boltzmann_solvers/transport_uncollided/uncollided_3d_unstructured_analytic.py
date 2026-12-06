@@ -24,7 +24,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import FromFileMeshGenerator
     from pyopensn.solver import UncollidedProblem, UncollidedSolver
     from pyopensn.source import PointSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 sys.path.append(os.path.dirname(__file__))
 uncollided_utils = importlib.import_module("uncollided_unstructured_utils")
@@ -40,7 +40,7 @@ def compute_error(mesh_name, file_name):
     grid.SetUniformBlockID(0)
 
     sigma_t = 35.0
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(sigma_t=sigma_t, c=0.0)
 
     # Chosen to clear the tetrahedral meshes' cell faces on all three

@@ -163,8 +163,8 @@ SourceFunction::FixedSourceMoments() const
 }
 
 double
-SourceFunction::DelayedFission(const PrecursorList& precursors,
-                               const std::vector<double>& nu_delayed_sigma_f,
+SourceFunction::DelayedFission(PrecursorList precursors,
+                               std::span<const double> nu_delayed_sigma_f,
                                const double* phi,
                                std::size_t /*node_id*/) const
 {

@@ -51,7 +51,7 @@ if "opensn_console" not in globals():
     from pyopensn.math import AngularFluxFunction
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def make_normal_beam(quadrature):
@@ -91,7 +91,7 @@ if __name__ == "__main__":
     grid = OrthogonalMeshGenerator(node_sets=[nodes]).Execute()
     grid.SetUniformBlockID(0)
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromCEPXS(
         xs_path(),
         material_id=0,

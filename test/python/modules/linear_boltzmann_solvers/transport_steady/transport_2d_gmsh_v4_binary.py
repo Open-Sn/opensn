@@ -13,7 +13,7 @@ rank = MPI.COMM_WORLD.rank
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import FromFileMeshGenerator, KBAGraphPartitioner
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLCProductQuadrature2DXY
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
@@ -32,7 +32,7 @@ if __name__ == "__main__":
     # Material
     num_groups = 64
     vol0 = RPPLogicalVolume(infx=True, infy=True, infz=True)
-    xs_diag = MultiGroupXS()
+    xs_diag = PointwiseXS()
     xs_diag.LoadFromOpenSn("../../../../assets/xs/diag_XS_64g_1mom_c0.99.xs")
 
     # Source

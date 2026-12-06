@@ -30,7 +30,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import FromFileMeshGenerator
     from pyopensn.solver import UncollidedProblem, UncollidedSolver
     from pyopensn.source import PointSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 sys.path.append(os.path.dirname(__file__))
 uncollided_utils = importlib.import_module("uncollided_unstructured_utils")
@@ -45,7 +45,7 @@ def outflow_error(exact_near_source_leakage):
     grid.SetUniformBlockID(0)
 
     sigma_t = 0.8
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(sigma_t=sigma_t, c=0.0)
 
     # The whole box is ray traced, so every cell sends rays to the source.

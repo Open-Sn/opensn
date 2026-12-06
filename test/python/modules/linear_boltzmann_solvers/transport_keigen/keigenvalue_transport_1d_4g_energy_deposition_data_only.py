@@ -46,7 +46,7 @@ def MPIAllReduce(value, op="sum"):
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.solver import DiscreteOrdinatesProblem, PowerIterationKEigenSolver
     from pyopensn.fieldfunc import FieldFunctionInterpolationVolume
@@ -107,7 +107,7 @@ def load_xs(material, with_energy_deposition):
     path = f"khet_{material}_{int(with_energy_deposition)}_r{rank}.xs"
     with open(path, "w") as f:
         f.write(xs_text(material, with_energy_deposition))
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(path)
     os.remove(path)
     return xs

@@ -209,7 +209,8 @@ DiscreteOrdinatesProblem::ComputeDerivedFieldFunctionData(const std::string& xs_
     std::vector<double> delta_e;
     std::vector<std::pair<unsigned int, unsigned int>> charged_ranges;
     std::vector<double> conservative_energy_coeffs;
-    const std::vector<double>* raw_coeffs = nullptr;
+    /// Empty when the material has no raw deposition data.
+    XSSpan<double> raw_coeffs;
   };
   std::map<unsigned int, MaterialData> material_data;
 
@@ -237,21 +238,20 @@ DiscreteOrdinatesProblem::ComputeDerivedFieldFunctionData(const std::string& xs_
     if (is_csda_energy_deposition)
     {
       data.conservative_energy_coeffs = xs.ComputeCollisionEnergyLossCoefficients(energy);
-      data.raw_coeffs = &data.conservative_energy_coeffs;
+      data.raw_coeffs = data.conservative_energy_coeffs;
     }
     else if (is_cepxs_energy_deposition)
-      data.raw_coeffs = xs.GetEnergyDeposition().empty() ? nullptr : &xs.GetEnergyDeposition();
-    else if (is_csda_charge_deposition)
-      data.raw_coeffs =
-        xs.HasCustomXS("charge_deposition") ? &xs.GetCustomXS("charge_deposition") : nullptr;
+      data.raw_coeffs = xs.GetEnergyDeposition();
+    else if (is_csda_charge_deposition and xs.HasCustomXS("charge_deposition"))
+      data.raw_coeffs = xs.GetCustomXS("charge_deposition");
 
     // A material with no charged groups and no charge-deposition data contributes zero.
-    OpenSnLogicalErrorIf(is_csda_charge_deposition and data.raw_coeffs == nullptr and
+    OpenSnLogicalErrorIf(is_csda_charge_deposition and data.raw_coeffs.empty() and
                            not data.charged_ranges.empty(),
                          GetName() + ": Field function \"" + xs_name +
                            "\" could not find custom XS \"charge_deposition\".");
-    if (data.raw_coeffs != nullptr)
-      OpenSnLogicalErrorIf(data.raw_coeffs->size() != num_groups_,
+    if (not data.raw_coeffs.empty())
+      OpenSnLogicalErrorIf(data.raw_coeffs.size() != num_groups_,
                            GetName() + ": Field function \"" + xs_name +
                              "\" has incompatible raw deposition XS group size.");
     return data;
@@ -297,9 +297,9 @@ DiscreteOrdinatesProblem::ComputeDerivedFieldFunctionData(const std::string& xs_
     // variation when the two terms nearly cancel. Evaluate both at cell resolution so their sum
     // represents one consistent discrete energy-deposition quantity.
     double cell_avg_raw_value = 0.0;
-    if (data.raw_coeffs != nullptr)
+    if (not data.raw_coeffs.empty())
       for (unsigned int g = 0; g < num_groups_; ++g)
-        cell_avg_raw_value += (*data.raw_coeffs)[g] * phi_cell_avg[g];
+        cell_avg_raw_value += data.raw_coeffs[g] * phi_cell_avg[g];
 
     double csda_value = 0.0;
     for (const auto& [g_begin, g_end] : data.charged_ranges)

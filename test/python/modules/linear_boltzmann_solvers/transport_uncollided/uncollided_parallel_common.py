@@ -15,7 +15,7 @@ def run(api, rank):
     FromFileMeshGenerator = api["FromFileMeshGenerator"]
     DiscreteOrdinatesProblem = api["DiscreteOrdinatesProblem"]
     SteadyStateSourceSolver = api["SteadyStateSourceSolver"]
-    MultiGroupXS = api["MultiGroupXS"]
+    PointwiseXS = api["PointwiseXS"]
     uncollided_utils = importlib.import_module("uncollided_unstructured_utils")
     extruded_mesh = uncollided_utils.extruded_mesh
     volume_integral = uncollided_utils.volume_integral
@@ -24,7 +24,7 @@ def run(api, rank):
         ExtruderMeshGenerator, FromFileMeshGenerator, "triangle_mesh2x2.obj", num_layers=4
     )
     grid.SetUniformBlockID(0)
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(sigma_t=0.8, c=0.55)
     quadrature = GLCProductQuadrature3DXYZ(
         n_polar=4,

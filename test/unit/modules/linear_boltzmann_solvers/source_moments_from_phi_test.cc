@@ -6,6 +6,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/point_source/point_source.h"
 #include "modules/linear_boltzmann_solvers/uncollided_problem/uncollided_problem.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
+#include "framework/materials/pointwise_xs/pointwise_xs.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/math/spatial_discretization/spatial_discretization.h"
 #include "framework/mesh/logical_volume/rpp_logical_volume.h"
@@ -45,7 +46,8 @@ LoadXS(const std::string& contents)
     std::ofstream out(path);
     out << contents;
   }
-  auto xs = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path.string()));
+  std::shared_ptr<MultiGroupXS> xs =
+    std::make_shared<PointwiseXS>(PointwiseXS::LoadFromOpenSn(path.string()));
   std::filesystem::remove(path);
   return xs;
 }
@@ -237,8 +239,9 @@ TEST(MakeSourceMomentsFromPhiTest, UncollidedProblemThrowsWithoutStateChange)
 
   ParameterBlock xs_entry("0");
   xs_entry.AddParameter(ParameterBlock("block_ids", std::vector<int>{0}));
-  xs_entry.AddParameter(
-    "xs", std::make_shared<MultiGroupXS>(MultiGroupXS::CreateSimpleOneGroup(1.0, 0.5)));
+  xs_entry.AddParameter("xs",
+                        std::shared_ptr<MultiGroupXS>(std::make_shared<PointwiseXS>(
+                          PointwiseXS::CreateSimpleOneGroup(1.0, 0.5))));
   ParameterBlock xs_map("xs_map");
   xs_map.AddParameter(xs_entry);
   xs_map.ChangeToArray();

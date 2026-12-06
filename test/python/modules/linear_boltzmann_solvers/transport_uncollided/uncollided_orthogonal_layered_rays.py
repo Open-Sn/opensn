@@ -36,7 +36,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import UncollidedProblem, UncollidedSolver
     from pyopensn.source import PointSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 sys.path.append(os.path.dirname(__file__))
 uncollided_utils = importlib.import_module("uncollided_unstructured_utils")
@@ -92,7 +92,7 @@ def outflow(exact_near_source_leakage):
     ground = RPPLogicalVolume(infx=True, infy=True, zmin=-200.0, zmax=0.0)
     above = RPPLogicalVolume(infx=True, infy=True, zmin=0.0, zmax=2100.0)
     grid.SetBlockIDFromLogicalVolume(ground, 0, True)
-    xs_ground, xs_above = MultiGroupXS(), MultiGroupXS()
+    xs_ground, xs_above = PointwiseXS(), PointwiseXS()
     xs_ground.CreateSimpleOneGroup(sigma_t=SIGMA_GROUND, c=0.0)
     xs_above.CreateSimpleOneGroup(sigma_t=SIGMA_ABOVE, c=0.0)
 

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
+#include "framework/materials/pointwise_xs/pointwise_xs.h"
 #include "framework/utils/hdf_utils.h"
 #include "framework/runtime.h"
 #include <chrono>
@@ -196,13 +197,13 @@ WriteOpenMCFile(const Datasets& set1, const std::int64_t delayed_groups = 2)
   return path.string();
 }
 
-MultiGroupXS
+PointwiseXS
 Load(const Datasets& set1, const std::int64_t delayed_groups = 2)
 {
   const auto file_name = WriteOpenMCFile(set1, delayed_groups);
   try
   {
-    auto xs = MultiGroupXS::LoadFromOpenMC(file_name, "set1", 294.0);
+    auto xs = PointwiseXS::LoadFromOpenMC(file_name, "set1", 294.0);
     std::filesystem::remove(file_name);
     return xs;
   }
@@ -213,8 +214,9 @@ Load(const Datasets& set1, const std::int64_t delayed_groups = 2)
   }
 }
 
+template <typename Range>
 void
-ExpectVectorNear(const std::vector<double>& actual, const std::vector<double>& expected)
+ExpectVectorNear(const Range& actual, const std::vector<double>& expected)
 {
   ASSERT_EQ(actual.size(), expected.size());
   for (size_t i = 0; i < expected.size(); ++i)
@@ -390,7 +392,7 @@ TEST(OpenMCImportTest, BetaFormTakesPrecedence)
 TEST(OpenMCImportTest, NonFissionableMaterialHasNoPrecursors)
 {
   const auto file_name = WriteOpenMCFile(PromptDelayedForm());
-  const MultiGroupXS xs = MultiGroupXS::LoadFromOpenMC(file_name, "water", 294.0);
+  const PointwiseXS xs = PointwiseXS::LoadFromOpenMC(file_name, "water", 294.0);
   std::filesystem::remove(file_name);
 
   EXPECT_FALSE(xs.IsFissionable());
@@ -463,7 +465,7 @@ TEST(OpenMCImportTest, DelayedGroupsAttribute)
     const H5FileHandle file(H5Fopen(file_name.c_str(), H5F_ACC_RDWR, H5P_DEFAULT));
     ASSERT_GE(H5Adelete(file.Id(), "delayed_groups"), 0);
   }
-  const auto xs = MultiGroupXS::LoadFromOpenMC(file_name, "set1", 294.0);
+  const auto xs = PointwiseXS::LoadFromOpenMC(file_name, "set1", 294.0);
   EXPECT_EQ(xs.GetNumPrecursors(), 0U);
   ExpectVectorNear(xs.GetNuSigmaF(), {1.4, 1.0});
   EXPECT_NEAR(xs.GetProductionMatrix()[0][0], 0.6 * 1.4, kTolerance);
@@ -473,6 +475,6 @@ TEST(OpenMCImportTest, DelayedGroupsAttribute)
     const H5FileHandle file(H5Fopen(file_name.c_str(), H5F_ACC_RDWR, H5P_DEFAULT));
     ASSERT_TRUE(WriteStringAttribute(file.Id(), "delayed_groups", "two"));
   }
-  EXPECT_THROW(MultiGroupXS::LoadFromOpenMC(file_name, "set1", 294.0), std::logic_error);
+  EXPECT_THROW(PointwiseXS::LoadFromOpenMC(file_name, "set1", 294.0), std::logic_error);
   std::filesystem::remove(file_name);
 }

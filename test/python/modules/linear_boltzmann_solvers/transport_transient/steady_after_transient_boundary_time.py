@@ -24,7 +24,7 @@ rank = MPI.COMM_WORLD.rank
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver, TransientSolver
     from pyopensn.fieldfunc import FieldFunctionInterpolationVolume
@@ -86,7 +86,7 @@ if __name__ == "__main__":
     grid = OrthogonalMeshGenerator(node_sets=[[i * 0.1 for i in range(11)]]).Execute()
     grid.SetUniformBlockID(0)
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(1.0, 0.0, 1.0)
 
     inactive = steady_after_transient(grid, xs, end_time=1.0)

@@ -27,7 +27,7 @@ global_sum = MPI.COMM_WORLD.allreduce
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.math import VectorSpatialFunction
     from pyopensn.aquad import GLProductQuadrature1DSlab
@@ -51,7 +51,7 @@ if __name__ == "__main__":
     grid = OrthogonalMeshGenerator(node_sets=[nodes]).Execute()
     grid.SetUniformBlockID(0)
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(1.0, 0.5)
 
     def solve_raises(inner_linear_method):

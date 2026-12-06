@@ -925,7 +925,7 @@ WrapLBS(py::module& slv)
         A list of block-id to cross-section mapping dictionaries. Each dictionary supports:
           - block_ids: List[int] (required)
               Mesh block ids to associate with the cross section.
-          - xs: pyopensn.xs.MultiGroupXS (required)
+          - xs: pyopensn.xs.PointwiseXS or pyopensn.xs.InterpXS (required)
               Cross section object.
 
     Raises
@@ -970,9 +970,9 @@ WrapLBS(py::module& slv)
     must provide ``VELOCITY`` or ``INV_VELOCITY`` data.
 
     Forward/adjoint mode toggles via :meth:`LBSProblem.SetAdjoint` do not change this map.
-    The ``MultiGroupXS`` objects themselves are mutable and shared by pointer, so a change to
+    The cross-section objects themselves are mutable and shared by pointer, so a change to
     one, such as ``Scale``, is seen by every problem that uses it. The transport mode belongs
-    to each problem: problems that share a ``MultiGroupXS`` handle can run in different modes.
+    to each problem: problems that share a cross-section handle can run in different modes.
     )"
   );
   lbs_problem.def(
@@ -1039,7 +1039,7 @@ WrapLBS(py::module& slv)
 
     The block-id to cross-section map is preserved across the transition.
     The mode change applies to this problem only. Other problems that share the mapped
-    ``MultiGroupXS`` objects keep their own mode.
+    cross-section objects keep their own mode.
 
     After a mode change, apply the driving terms of the new mode before solving, typically:
       - :meth:`LBSProblem.SetPointSources`
@@ -1343,7 +1343,7 @@ WrapLBS(py::module& slv)
         A list of mappings from block ids to cross-section definitions. Each dictionary supports:
           - block_ids: List[int] (required)
               Mesh block IDs to associate with the cross section.
-          - xs: pyopensn.xs.MultiGroupXS (required)
+          - xs: pyopensn.xs.PointwiseXS or pyopensn.xs.InterpXS (required)
               Cross-section object to assign to the specified blocks.
     boundary_conditions: List[Dict], default=[]
         A list containing tables for each boundary specification. Each dictionary supports:
@@ -2023,7 +2023,7 @@ WrapLBS(py::module& slv)
         A list of mappings from block ids to cross-section definitions. Each dictionary supports:
           - block_ids: List[int] (required)
               Mesh block IDs to associate with the cross section.
-          - xs: pyopensn.xs.MultiGroupXS (required)
+          - xs: pyopensn.xs.PointwiseXS or pyopensn.xs.InterpXS (required)
               Cross-section object to assign to the specified blocks.
     boundary_conditions: List[Dict], default=[]
         A list containing tables for each boundary specification. Each dictionary supports:

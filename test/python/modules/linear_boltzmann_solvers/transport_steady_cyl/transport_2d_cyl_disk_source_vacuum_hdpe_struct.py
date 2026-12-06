@@ -18,7 +18,7 @@ if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.logvol import RPPLogicalVolume
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLCProductQuadrature2DRZ
     from pyopensn.solver import DiscreteOrdinatesCurvilinearProblem, SteadyStateSourceSolver
@@ -37,7 +37,7 @@ if __name__ == "__main__":
     vol = RPPLogicalVolume(xmin=0.0, xmax=0.2, ymin=0.0, ymax=0.1, infz=True)
     grid.SetBlockIDFromLogicalVolume(vol, 0, True)
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenMC("../../../../assets/xs/HDPE.h5", "set1", 294.0)
 
     num_groups = 172

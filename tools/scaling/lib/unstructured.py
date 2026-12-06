@@ -34,7 +34,7 @@ grid = meshgen.Execute()
 grid.SetOrthogonalBoundaries()
 
 # Cross-section data
-xs_diag = MultiGroupXS()
+xs_diag = PointwiseXS()
 xs_diag.LoadFromOpenSn("xs_168g.xs")
 
 # Boundary conditions

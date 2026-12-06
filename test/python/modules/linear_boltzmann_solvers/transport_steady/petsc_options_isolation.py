@@ -67,7 +67,7 @@ if "opensn_console" not in globals():
         SteadyStateSourceSolver,
     )
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 SIGMA_T = np.array([1.0, 1.0])
 SIGMA_S = np.array([0.95, 0.9])
@@ -158,7 +158,7 @@ if __name__ == "__main__":
     xs_text += "".join(f"M_GFROM_GTO_VAL 0 {g} {g} {SIGMA_S[g]}\n" for g in range(2))
     xs_text += "TRANSFER_MOMENTS_END\n"
     write_file("petsc_options_isolation_2g.xs", xs_text)
-    xs2 = MultiGroupXS()
+    xs2 = PointwiseXS()
     xs2.LoadFromOpenSn("petsc_options_isolation_2g.xs")
 
     # sigma_t = 1, sigma_s = 0.8, nu = 2.5, and sigma_f = 0.1, so k = 0.25 / 0.2.
@@ -167,7 +167,7 @@ if __name__ == "__main__":
                "SIGMA_F_BEGIN\n0 0.1\nSIGMA_F_END\n\nNU_BEGIN\n0 2.5\nNU_END\n\n"
                "CHI_BEGIN\n0 1.0\nCHI_END\n\n"
                "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.8\nTRANSFER_MOMENTS_END\n")
-    xs1 = MultiGroupXS()
+    xs1 = PointwiseXS()
     xs1.LoadFromOpenSn("petsc_options_isolation_1g.xs")
 
     r0 = solve_wgdsa(xs2, 200)

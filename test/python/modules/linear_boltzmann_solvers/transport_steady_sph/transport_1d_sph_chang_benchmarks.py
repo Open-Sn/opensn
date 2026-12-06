@@ -54,7 +54,7 @@ rank = MPI.COMM_WORLD.rank
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLProductQuadrature1DSpherical
     from pyopensn.solver import DiscreteOrdinatesCurvilinearProblem, SteadyStateSourceSolver
@@ -139,7 +139,7 @@ def solve_shell_averages(edges, sigma_t, q, psi_in, n_polar, shell_edges):
     sources = []
     for block_id, (r0, r1) in enumerate(zip(edges[:-1], edges[1:])):
         grid.SetBlockIDFromLogicalVolume(zrange(r0, r1), block_id, True)
-        xs = MultiGroupXS()
+        xs = PointwiseXS()
         xs.CreateSimpleOneGroup(sigma_t[block_id], 0.0)
         xs_map.append({"block_ids": [block_id], "xs": xs})
         if q[block_id] > 0.0:

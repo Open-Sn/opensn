@@ -41,7 +41,7 @@ if "opensn_console" not in globals():
     from pyopensn.aquad import GLCProductQuadrature3DXYZ
     from pyopensn.mesh import FromFileMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesProblem, PowerIterationKEigenSolver
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def get_option(name, default):
@@ -52,7 +52,7 @@ def solve(sweep_type, use_gpus):
     grid = FromFileMeshGenerator(filename="../../../../assets/mesh/fuel_pyramid.e").Execute()
     grid.SetOrthogonalBoundaries()
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn("../../../../assets/xs/xs_fuel_g2.xs")
 
     problem = DiscreteOrdinatesProblem(

@@ -3,13 +3,14 @@
 
 #pragma once
 
+#include "framework/materials/multi_group_xs/multi_group_xs.h"
+#include <span>
 #include <vector>
 
 namespace opensn
 {
 
 class LBSProblem;
-class MultiGroupXS;
 
 /**
  * Returns true when delayed neutron production contributes to fission sources: the cross
@@ -18,8 +19,13 @@ class MultiGroupXS;
  */
 bool UseDelayedNeutronProduction(const LBSProblem& lbs_problem);
 
-/// Computes the delayed fission production from a source group to a destination group.
-double ComputeDelayedFissionProduction(const MultiGroupXS& xs,
+/**
+ * Computes the delayed fission production from a source group to a destination group, from the
+ * precursors and the delayed production cross section of a material. Pass the views that the
+ * material's getters return; fetch them once per material, not per group pair.
+ */
+double ComputeDelayedFissionProduction(std::span<const MultiGroupXS::Precursor> precursors,
+                                       std::span<const double> nu_delayed_sigma_f,
                                        unsigned int to_group,
                                        unsigned int from_group);
 

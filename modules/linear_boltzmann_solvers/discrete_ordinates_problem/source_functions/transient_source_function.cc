@@ -13,8 +13,8 @@ TransientSourceFunction::TransientSourceFunction(const LBSProblem& lbs_problem)
 }
 
 double
-TransientSourceFunction::DelayedFission(const PrecursorList& precursors,
-                                        const std::vector<double>& nu_delayed_sigma_f,
+TransientSourceFunction::DelayedFission(PrecursorList precursors,
+                                        std::span<const double> nu_delayed_sigma_f,
                                         const double* phi,
                                         std::size_t node_id) const
 {

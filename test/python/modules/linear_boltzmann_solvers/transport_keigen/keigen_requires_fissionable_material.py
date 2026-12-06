@@ -46,7 +46,7 @@ if "opensn_console" not in globals():
         NonLinearKEigenSolver,
         PowerIterationKEigenSolver,
     )
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 REQUIREMENT = "requires fissionable material"
 SOURCE_MOMENTS = "external source moments"
@@ -102,9 +102,9 @@ if __name__ == "__main__":
         RPPLogicalVolume(infx=True, infy=True, zmin=8.0, zmax=10.0), 1, True
     )
 
-    absorber = MultiGroupXS()
+    absorber = PointwiseXS()
     absorber.CreateSimpleOneGroup(1.0, 0.5)
-    fissile = MultiGroupXS()
+    fissile = PointwiseXS()
     fissile.LoadFromOpenSn(
         os.path.join(os.path.dirname(__file__), "../../../../assets/xs/xs1g_delayed_sub_1p.cxs")
     )

@@ -44,7 +44,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver, UncollidedProblem
     from pyopensn.source import PointSource, VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def write_flux_file(grid, xs, q, file_base):
@@ -82,7 +82,7 @@ if __name__ == "__main__":
     grid = OrthogonalMeshGenerator(node_sets=[nodes, nodes, nodes]).Execute()
     grid.SetUniformBlockID(0)
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(sigma_t=1.0, c=0.5)
 
     file_base_a = "flux_moments_to_source_moments_failure_3d_a_"

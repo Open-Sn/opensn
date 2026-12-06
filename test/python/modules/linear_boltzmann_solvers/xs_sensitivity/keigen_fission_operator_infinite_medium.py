@@ -53,7 +53,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.post import CrossSectionSensitivityPostprocessor
     from pyopensn.solver import DiscreteOrdinatesProblem, PowerIterationKEigenSolver
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 SIGMA_T = np.array([1.0, 1.5])
@@ -146,7 +146,7 @@ if __name__ == "__main__":
     if rank == 0:
         write_xs(xs_file, scenario)
     barrier()
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(xs_file)
     barrier()
     if rank == 0:

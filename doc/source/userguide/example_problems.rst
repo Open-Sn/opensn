@@ -73,9 +73,9 @@ Cross Sections
 
 .. code-block:: python
 
-   from pyopensn.xs import MultiGroupXS
+   from pyopensn.xs import PointwiseXS
 
-   xs = MultiGroupXS()
+   xs = PointwiseXS()
    xs.LoadFromOpenSn("material_2g.cxs")
 
    xs_map = [{"block_ids": [0], "xs": xs}]
@@ -176,7 +176,7 @@ This is the standard starting point for most users.
 
    import pyopensn as opensn
    from pyopensn.mesh import OrthogonalMeshGenerator
-   from pyopensn.xs import MultiGroupXS
+   from pyopensn.xs import PointwiseXS
    from pyopensn.aquad import GLCProductQuadrature2DXY
    from pyopensn.source import VolumetricSource
    from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
@@ -191,7 +191,7 @@ This is the standard starting point for most users.
    mesh.SetOrthogonalBoundaries()
    mesh.SetUniformBlockID(0)
 
-   xs = MultiGroupXS()
+   xs = PointwiseXS()
    xs.LoadFromOpenSn("material_2g.cxs")
 
    quadrature = GLCProductQuadrature2DXY(
@@ -273,10 +273,10 @@ regions.
 
 .. code-block:: python
 
-   fuel_xs = MultiGroupXS()
+   fuel_xs = PointwiseXS()
    fuel_xs.LoadFromOpenSn("fuel.cxs")
 
-   moderator_xs = MultiGroupXS()
+   moderator_xs = PointwiseXS()
    moderator_xs.LoadFromOpenSn("moderator.cxs")
 
    mesh.SetBlockIDFromLogicalVolume(fuel_lv, 0, True)

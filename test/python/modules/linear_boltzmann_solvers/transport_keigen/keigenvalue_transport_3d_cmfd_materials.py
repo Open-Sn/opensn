@@ -51,7 +51,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import (
         OrthogonalMeshGenerator, DistributedMeshGenerator, ExtruderMeshGenerator,
         KBAGraphPartitioner)
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLCProductQuadrature3DXYZ
     from pyopensn.solver import (
         DiscreteOrdinatesProblem, PowerIterationKEigenSolver, CMFDAcceleration)
@@ -86,7 +86,7 @@ grid = DistributedMeshGenerator(
         zcuts=[1.0] if nz == 2 else [])).Execute()
 grid.SetOrthogonalBoundaries()
 grid.SetBlockIDFromFunction(lambda point, old: int(point.x * 2.0) % 2)
-a, b = MultiGroupXS(), MultiGroupXS()
+a, b = PointwiseXS(), PointwiseXS()
 a.LoadFromOpenSn("cmfd_cube_material_a.xs")
 b.LoadFromOpenSn("cmfd_cube_material_b.xs")
 problem = DiscreteOrdinatesProblem(

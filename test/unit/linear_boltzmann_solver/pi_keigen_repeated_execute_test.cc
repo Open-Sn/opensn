@@ -6,6 +6,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/pi_keigen_solver.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
+#include "framework/materials/pointwise_xs/pointwise_xs.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/parameters/parameter_block.h"
 #include "framework/runtime.h"
@@ -40,7 +41,8 @@ MakeFissileXS()
         << "CHI_PROMPT_BEGIN\n0 1.0\nCHI_PROMPT_END\n"
         << "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.9\nTRANSFER_MOMENTS_END\n";
   }
-  auto xs = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path.string()));
+  std::shared_ptr<MultiGroupXS> xs =
+    std::make_shared<PointwiseXS>(PointwiseXS::LoadFromOpenSn(path.string()));
   std::filesystem::remove(path);
   return xs;
 }

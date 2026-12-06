@@ -86,7 +86,7 @@ def MPIAllReduce(value, op="max"):
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.solver import DiscreteOrdinatesProblem, PowerIterationKEigenSolver
     from pyopensn.solver import CMFDAcceleration, SteadyStateSourceSolver
@@ -292,7 +292,7 @@ def solve(grid, materials, adjoint, groupsets=1, cmfd=False, use_precursors=True
     for block_id, medium in enumerate(materials):
         path = f"adjoint_keigen_delayed_infinite_medium_{scenario}_{block_id}_r{rank}.xs"
         write_xs(path, medium)
-        xs = MultiGroupXS()
+        xs = PointwiseXS()
         xs.LoadFromOpenSn(path)
         os.remove(path)
         xs_map.append({"block_ids": [block_id], "xs": xs})

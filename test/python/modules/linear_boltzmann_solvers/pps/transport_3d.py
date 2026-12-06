@@ -20,7 +20,7 @@ if "opensn_console" not in globals():
     from pyopensn.post import VolumePostprocessor
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 if __name__ == "__main__":
     meshgen = FromFileMeshGenerator(
@@ -31,7 +31,7 @@ if __name__ == "__main__":
 
     # Material
     num_groups = 8
-    xs_diag = MultiGroupXS()
+    xs_diag = PointwiseXS()
     xs_diag.LoadFromOpenSn("../../../../assets/xs/diag_XS_64g_1mom_c0.99.xs")
 
     # Source

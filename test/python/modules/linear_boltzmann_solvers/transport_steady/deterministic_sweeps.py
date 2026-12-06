@@ -68,7 +68,7 @@ if "opensn_console" not in globals():
         TransientSolver,
     )
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def get_option(name, default):
@@ -83,7 +83,7 @@ TIME_STEP = 0.1
 
 
 def load_xs():
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     if CASE == "transient":
         # Two groups with velocities, as the time-dependent mode requires.
         xs.LoadFromOpenSn("../../../../assets/xs/simple_2g_downscatter_td.cxs")

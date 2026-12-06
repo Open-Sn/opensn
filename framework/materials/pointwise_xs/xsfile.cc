@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2025 The OpenSn Authors <https://open-sn.github.io/opensn/>
 // SPDX-License-Identifier: MIT
 
-#include "framework/materials/multi_group_xs/xsfile.h"
+#include "framework/materials/pointwise_xs/xsfile.h"
 #include "framework/utils/utils.h"
 #include "framework/runtime.h"
 #include "framework/logging/log.h"

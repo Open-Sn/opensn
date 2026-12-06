@@ -29,7 +29,7 @@ if "opensn_console" not in globals():
         UncollidedSolver,
     )
     from pyopensn.source import PointSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 sys.path.append(os.path.dirname(__file__))
 uncollided_utils = importlib.import_module("uncollided_unstructured_utils")
@@ -56,7 +56,7 @@ if __name__ == "__main__":
     grid.SetOrthogonalBoundaries()
 
     sigma_t = 0.7
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(sigma_t=sigma_t, c=0.0)
 
     # Reflections through the x = -1, y = -1, and z = -1 planes

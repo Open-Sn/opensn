@@ -136,7 +136,7 @@ InitEnergyOrdered(DiscreteOrdinatesProblem& do_problem,
       const auto csda_data = MakeCSDAMaterialData(*block_id_to_xs_map.at(block_id), energy);
       if (not IsCSDAActive(csda_data, g))
         continue;
-      const double removal = (*csda_data.stopping_power)[g] / (*csda_data.delta_e)[g];
+      const double removal = csda_data.stopping_power[g] / (*csda_data.delta_e)[g];
       xs_g.Dg[0] = 1.0 / (1.0 / xs_g.Dg[0] + 3.0 * removal);
       xs_g.sigR[0] += removal;
     }
@@ -189,14 +189,14 @@ ApplyEnergyOrdered(DiscreteOrdinatesProblem& do_problem,
   const auto num_dofs = sdm.GetNumLocalDOFs(dphi_uk_man);
 
   // Adds the P0 transfer into groupset group g from the groupset groups [0, g_end) of `source`.
-  const auto add_transfer = [&](const SparseMatrix& S0,
+  const auto add_transfer = [&](const SparseMatrixView& S0,
                                 const unsigned int g,
                                 const unsigned int g_end,
                                 const auto& source_at,
                                 double& value)
   {
-    const auto& cols = S0.rowI_indices[gsi + g];
-    const auto& vals = S0.rowI_values[gsi + g];
+    const auto cols = S0.RowIndices(gsi + g);
+    const auto vals = S0.RowValues(gsi + g);
     for (size_t t = 0; t < cols.size(); ++t)
       if (cols[t] >= gsi and cols[t] < gsi + g_end)
         value += vals[t] * source_at(cols[t] - gsi);
@@ -250,7 +250,7 @@ ApplyEnergyOrdered(DiscreteOrdinatesProblem& do_problem,
         const bool slows_down =
           IsCSDAActive(csda_data, gsi + g) and IsCSDAActive(csda_data, gsi + g - 1);
         const double feed =
-          slows_down ? (*csda_data.stopping_power)[gsi + g - 1] / (*csda_data.delta_e)[gsi + g - 1]
+          slows_down ? csda_data.stopping_power[gsi + g - 1] / (*csda_data.delta_e)[gsi + g - 1]
                      : 0.0;
         const auto& transfer_matrices = xs.GetTransferMatrices(adjoint);
         const size_t num_nodes = sdm.GetCellMapping(*cell).GetNumNodes();

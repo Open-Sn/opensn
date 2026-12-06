@@ -555,13 +555,17 @@ CrossSectionSensitivityPostprocessor::GetFissionProductionMatrix(const MultiGrou
   OpenSnLogicalErrorIf(F.size() != num_groups,
                        "The fission production matrix does not contain all energy groups.");
   const bool include_delayed = UseDelayedNeutronProduction(*do_problem_);
+  const auto precursors = xs.GetPrecursors();
+  const auto nu_delayed_sigma_f = xs.GetNuDelayedSigmaF();
   for (unsigned int g = 0; g < num_groups; ++g)
   {
     OpenSnLogicalErrorIf(F[g].size() != num_groups,
                          "The fission production matrix does not contain all energy groups.");
     for (unsigned int gp = 0; gp < num_groups; ++gp)
       production[g * num_groups + gp] =
-        F[g][gp] + (include_delayed ? ComputeDelayedFissionProduction(xs, g, gp) : 0.0);
+        F[g][gp] + (include_delayed
+                      ? ComputeDelayedFissionProduction(precursors, nu_delayed_sigma_f, g, gp)
+                      : 0.0);
   }
   return production;
 }

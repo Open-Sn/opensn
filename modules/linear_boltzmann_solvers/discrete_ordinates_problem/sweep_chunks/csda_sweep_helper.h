@@ -12,6 +12,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_view.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/angle_set.h"
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace opensn
@@ -20,7 +21,8 @@ namespace opensn
 struct CSDAMaterialData
 {
   bool enabled = false;
-  const std::vector<double>* stopping_power = nullptr;
+  /// Stopping power of the material; a view of the cross-section data, empty when disabled.
+  XSSpan<double> stopping_power;
   const std::vector<double>* delta_e = nullptr;
 };
 
@@ -53,12 +55,12 @@ inline CSDAMaterialData
 MakeCSDAMaterialData(const MultiGroupXS& xs, const EnergyGroupStructure& energy)
 {
   CSDAMaterialData data;
-  const auto& stopping_power = xs.GetStoppingPower();
+  auto stopping_power = xs.GetStoppingPower();
   if (stopping_power.empty())
     return data;
 
   data.enabled = true;
-  data.stopping_power = &stopping_power;
+  data.stopping_power = std::move(stopping_power);
   data.delta_e = &energy.widths;
   return data;
 }
@@ -66,9 +68,9 @@ MakeCSDAMaterialData(const MultiGroupXS& xs, const EnergyGroupStructure& energy)
 inline bool
 IsCSDAActive(const CSDAMaterialData& data, const size_t global_g)
 {
-  return data.enabled and data.stopping_power and data.delta_e and
-         global_g < data.stopping_power->size() and global_g < data.delta_e->size() and
-         std::abs((*data.stopping_power)[global_g]) > MultiGroupXS::STOPPING_POWER_TOLERANCE;
+  return data.enabled and not data.stopping_power.empty() and data.delta_e and
+         global_g < data.stopping_power.size() and global_g < data.delta_e->size() and
+         std::abs(data.stopping_power[global_g]) > MultiGroupXS::STOPPING_POWER_TOLERANCE;
 }
 
 template <class PsiEPtrAt>
@@ -119,7 +121,7 @@ SolveCSDALocalSystem(const CSDALocalSolveContext& ctx,
   // With zero stopping power the slope equation is pure spatial transport and
   // its arbitrary energy-width placeholder cancels out of every coefficient.
   const bool csda_active = IsCSDAActive(csda_data, gs_gi + gsg);
-  const double Sg = csda_active ? (*csda_data.stopping_power)[gs_gi + gsg] : 0.0;
+  const double Sg = csda_active ? csda_data.stopping_power[gs_gi + gsg] : 0.0;
   const double dEg = csda_active ? csda_data.delta_e->at(gs_gi + gsg) : 1.0;
   const size_t cell_num_nodes = cell_mapping.GetNumNodes();
   const size_t cell_num_faces = cell.faces.size();
@@ -137,7 +139,7 @@ SolveCSDALocalSystem(const CSDALocalSolveContext& ctx,
     double csda_gm1 = 0.0;
     if (csda_active and gsg > 0 and IsCSDAActive(csda_data, gs_gi + gsg - 1))
     {
-      const double Sgm1 = (*csda_data.stopping_power)[gs_gi + gsg - 1];
+      const double Sgm1 = csda_data.stopping_power[gs_gi + gsg - 1];
       const double dEgm1 = csda_data.delta_e->at(gs_gi + gsg - 1);
       double sumM = 0.0;
       for (size_t j = 0; j < cell_num_nodes; ++j)
@@ -216,7 +218,7 @@ SolveCSDALocalSystem(const CSDALocalSolveContext& ctx,
   double rhs_csda_gm1 = 0.0;
   if (csda_active and gsg > 0 and IsCSDAActive(csda_data, gs_gi + gsg - 1))
   {
-    const double Sgm1 = (*csda_data.stopping_power)[gs_gi + gsg - 1];
+    const double Sgm1 = csda_data.stopping_power[gs_gi + gsg - 1];
     const double dEgm1 = csda_data.delta_e->at(gs_gi + gsg - 1);
     double sum_v_psi = 0.0;
     for (size_t j = 0; j < cell_num_nodes; ++j)

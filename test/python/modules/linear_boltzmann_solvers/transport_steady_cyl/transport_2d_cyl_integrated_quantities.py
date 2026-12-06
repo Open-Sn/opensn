@@ -44,7 +44,7 @@ if "opensn_console" not in globals():
     from pyopensn.response import ResponseEvaluator
     from pyopensn.solver import DiscreteOrdinatesCurvilinearProblem, SteadyStateSourceSolver
     from pyopensn.source import PointSource, VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def make_problem(grid, xs, bcs, **sources):
@@ -103,7 +103,7 @@ if __name__ == "__main__":
         coord_sys="cylindrical",
     ).Execute()
     grid.SetUniformBlockID(0)
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(sigma_t, c)
 
     bcs = [
@@ -139,7 +139,7 @@ if __name__ == "__main__":
     mass_surface_area = global_sum(sum(surface["mapping"]["M_ij"], 0.0))
     lateral_area = 2.0 * math.pi * R * H
 
-    fissile_xs = MultiGroupXS()
+    fissile_xs = PointwiseXS()
     fissile_xs.LoadFromOpenSn("../../../../assets/xs/simple_fissile_1g.xs")
     problem.SetXSMap(xs_map=[{"block_ids": [0], "xs": fissile_xs}])
     power_target = 7.0

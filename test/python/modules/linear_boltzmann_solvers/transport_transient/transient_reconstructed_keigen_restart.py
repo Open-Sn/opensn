@@ -31,7 +31,7 @@ def MPIAllReduce(value, op="sum"):
 
 if "opensn_console" not in globals():
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.source import VolumetricSource
     from pyopensn.solver import (
@@ -71,9 +71,9 @@ def relative_error(actual, expected):
 if __name__ == "__main__":
     grid = OrthogonalMeshGenerator(node_sets=[[i / 4 for i in range(9)]]).Execute()
     grid.SetUniformBlockID(0)
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn(str(Path(__file__).resolve().parents[4] / "assets/xs/xs1g_prompt_super.cxs"))
-    absorber = MultiGroupXS()
+    absorber = PointwiseXS()
     absorber.CreateSimpleOneGroup(1.0, 0.0, 1.0)
     quad = GLProductQuadrature1DSlab(n_polar=4, scattering_order=0)
     weights = np.array(quad.weights)

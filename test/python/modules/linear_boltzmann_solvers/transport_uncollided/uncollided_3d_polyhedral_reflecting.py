@@ -26,7 +26,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import FromFileMeshGenerator
     from pyopensn.solver import UncollidedProblem, UncollidedSolver
     from pyopensn.source import PointSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 sys.path.append(os.path.dirname(__file__))
 utils = importlib.import_module("uncollided_unstructured_utils")
@@ -56,7 +56,7 @@ if __name__ == "__main__":
     )
 
     sigma_t = 0.1
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(sigma_t=sigma_t, c=0.0)
     source = tuple(5.0 - 5.0 / math.sqrt(3.0) for _ in range(3))
     output_file = "uncollided_3d_polyhedral_reflecting.h5"

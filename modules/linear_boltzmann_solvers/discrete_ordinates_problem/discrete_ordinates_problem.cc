@@ -839,6 +839,9 @@ DiscreteOrdinatesProblem::InitializeFCS()
       // transposed transfer and production matrices, as the adjoint transport sweep does.
       const bool adjoint = options_.adjoint;
       const auto& transfer_matrices = xs.GetTransferMatrices(adjoint);
+      const auto production_matrix = xs.GetProductionMatrix(adjoint);
+      const auto precursors = xs.GetPrecursors();
+      const auto nu_delayed_sigma_f = xs.GetNuDelayedSigmaF();
       for (size_t i = 0; i < num_nodes; ++i)
       {
         const auto lhs_uk_map = transport_view.MapDOF(i, m, 0);
@@ -851,15 +854,17 @@ DiscreteOrdinatesProblem::InitializeFCS()
 
           if (ell == 0 and xs.IsFissionable())
           {
-            const auto& production = xs.GetProductionMatrix(adjoint)[g];
+            const auto production = production_matrix[g];
             for (size_t gp = 0; gp < num_groups_; ++gp)
               rhs += production[gp] * uncollided_flux_moments_local_[lhs_uk_map + gp];
 
             if (include_delayed_production)
               for (size_t gp = 0; gp < num_groups_; ++gp)
-                rhs += (adjoint ? ComputeDelayedFissionProduction(xs, gp, g)
-                                : ComputeDelayedFissionProduction(xs, g, gp)) *
-                       uncollided_flux_moments_local_[lhs_uk_map + gp];
+                rhs +=
+                  (adjoint
+                     ? ComputeDelayedFissionProduction(precursors, nu_delayed_sigma_f, gp, g)
+                     : ComputeDelayedFissionProduction(precursors, nu_delayed_sigma_f, g, gp)) *
+                  uncollided_flux_moments_local_[lhs_uk_map + gp];
           }
 
           first_collision_source_moments_local_[lhs_uk_map + g] += rhs;

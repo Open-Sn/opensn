@@ -48,7 +48,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import KBAGraphPartitioner, OrthogonalMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def solve(grid, dimension, aggregation, xs_map, source_blocks, boundary_conditions,
@@ -116,7 +116,7 @@ if __name__ == "__main__":
     if size != 4:
         sys.exit(f"Incorrect number of processors. Expected 4 processors but got {size}.")
 
-    absorber = MultiGroupXS()
+    absorber = PointwiseXS()
     absorber.CreateSimpleOneGroup(1.0, 0.0)
     absorber_map = [{"block_ids": [0], "xs": absorber}]
 
@@ -144,9 +144,9 @@ if __name__ == "__main__":
     exact_3d = max_global_difference(octant_3d, [1.0] * len(octant_3d))
 
     # Heterogeneous problem on ParMETIS partitions
-    background = MultiGroupXS()
+    background = PointwiseXS()
     background.CreateSimpleOneGroup(1.0, 0.7)
-    source_region = MultiGroupXS()
+    source_region = PointwiseXS()
     source_region.CreateSimpleOneGroup(5.0, 0.2)
     heterogeneous_map = [
         {"block_ids": [0], "xs": background},

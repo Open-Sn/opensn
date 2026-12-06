@@ -27,7 +27,7 @@ if "opensn_console" not in globals():
         DiscreteOrdinatesProblem,
         PowerIterationKEigenSolver,
     )
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 # A coarse linear solve limited to zero iterations fails, so CMFD homogenizes the transport
@@ -89,11 +89,11 @@ def initialize_cartesian(materials, edges):
 
 
 if __name__ == "__main__":
-    fissile = MultiGroupXS()
+    fissile = PointwiseXS()
     fissile.LoadFromOpenSn("../../../../assets/xs/simple_fissile_1g.xs")
-    void = MultiGroupXS()
+    void = PointwiseXS()
     void.CreateSimpleOneGroup(sigma_t=0.0, c=0.0)
-    near_void = MultiGroupXS()
+    near_void = PointwiseXS()
     near_void.CreateSimpleOneGroup(sigma_t=1.0e-13, c=0.0)
 
     _, separated = initialize_cartesian([fissile, void, near_void], None)
@@ -122,9 +122,9 @@ if __name__ == "__main__":
             "CHI_PROMPT_BEGIN\n0 1.0\n1 0.0\nCHI_PROMPT_END\n\n"
             "TRANSFER_MOMENTS_BEGIN\nTRANSFER_MOMENTS_END\n"
         )
-    base = MultiGroupXS()
+    base = PointwiseXS()
     base.LoadFromOpenSn(fallback_xs_file)
-    dense = MultiGroupXS()
+    dense = PointwiseXS()
     dense.LoadFromOpenSn(fallback_xs_file)
     os.remove(fallback_xs_file)
     dense.Scale(2.0)

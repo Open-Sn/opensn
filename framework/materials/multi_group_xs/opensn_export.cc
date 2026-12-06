@@ -5,6 +5,8 @@
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
 #include "framework/utils/timer.h"
+#include <fstream>
+#include <span>
 
 namespace opensn
 {
@@ -17,7 +19,7 @@ MultiGroupXS::ExportToOpenSnXSFile(const std::string& file_name, const double fi
   // Lambda to print a 1D cross section
   auto Print1DXS = [](std::ofstream& ofile,
                       const std::string& prefix,
-                      const std::vector<double>& xs,
+                      std::span<const double> xs,
                       double min_value = -1.0)
   {
     bool proceed = false;
@@ -54,18 +56,20 @@ MultiGroupXS::ExportToOpenSnXSFile(const std::string& file_name, const double fi
   ofile << "# Date: " << Timer::GetLocalDateTimeString() << "\n";
   ofile << "NUM_GROUPS " << GetNumGroups() << "\n";
   ofile << "NUM_MOMENTS " << GetScatteringOrder() + 1 << "\n";
-  const auto& precursors = GetPrecursors();
+  const auto precursors = GetPrecursors();
   if (not precursors.empty())
     ofile << "NUM_PRECURSORS " << precursors.size() << "\n";
 
   // Basic cross-section data
-  Print1DXS(ofile, "SIGMA_T", GetSigmaTotal(), 1.0e-20);
-  Print1DXS(ofile, "SIGMA_A", GetSigmaAbsorption(), 1.0e-20);
+  const auto sigma_t = GetSigmaTotal();
+  const auto sigma_a = GetSigmaAbsorption();
+  Print1DXS(ofile, "SIGMA_T", sigma_t, 1.0e-20);
+  Print1DXS(ofile, "SIGMA_A", sigma_a, 1.0e-20);
 
   // Fission data
   if (not GetSigmaFission().empty())
   {
-    std::vector<double> scaled_sigma_f = GetSigmaFission();
+    std::vector<double> scaled_sigma_f = GetSigmaFission().ToVector();
     if (fission_scaling != 1.0)
     {
       for (auto& val : scaled_sigma_f)
@@ -76,9 +80,9 @@ MultiGroupXS::ExportToOpenSnXSFile(const std::string& file_name, const double fi
     if (not precursors.empty())
     {
       // Compute prompt/delayed fission neutron yields
-      const auto& sigma_f = GetSigmaFission();
-      const auto& nu_prompt_sigma_f = GetNuPromptSigmaF();
-      const auto& nu_delayed_sigma_f = GetNuDelayedSigmaF();
+      const auto sigma_f = GetSigmaFission();
+      const auto nu_prompt_sigma_f = GetNuPromptSigmaF();
+      const auto nu_delayed_sigma_f = GetNuDelayedSigmaF();
 
       std::vector<double> nu_prompt, nu_delayed;
       for (unsigned int g = 0; g < GetNumGroups(); ++g)
@@ -111,8 +115,8 @@ MultiGroupXS::ExportToOpenSnXSFile(const std::string& file_name, const double fi
     else
     {
       // Compute the average total fission neutron yield
-      const auto& sigma_f = GetSigmaFission();
-      const auto& nu_sigma_f = GetNuSigmaF();
+      const auto sigma_f = GetSigmaFission();
+      const auto nu_sigma_f = GetNuSigmaF();
 
       std::vector<double> nu;
       nu.reserve(GetNumGroups());
@@ -124,27 +128,29 @@ MultiGroupXS::ExportToOpenSnXSFile(const std::string& file_name, const double fi
   }
 
   // Inverse velocity data
-  if (not GetInverseVelocity().empty())
-    Print1DXS(ofile, "INV_VELOCITY", GetInverseVelocity(), 1.0e-20);
+  const auto inv_velocity = GetInverseVelocity();
+  if (not inv_velocity.empty())
+    Print1DXS(ofile, "INV_VELOCITY", inv_velocity, 1.0e-20);
 
   // Transfer matrices
-  if (not transfer_matrices_.empty())
+  const auto transfer_matrices = GetTransferMatrices(false);
+  if (not transfer_matrices.empty())
   {
     ofile << "\n";
     ofile << "TRANSFER_MOMENTS_BEGIN\n";
-    for (size_t ell = 0; ell < transfer_matrices_.size(); ++ell)
+    for (size_t ell = 0; ell < transfer_matrices.size(); ++ell)
     {
       if (ell == 0)
         ofile << "#Zeroth moment (l=0)\n";
       else
         ofile << "#(l=" << ell << ")\n";
 
-      const auto& matrix = transfer_matrices_[ell];
+      const auto matrix = transfer_matrices[ell];
 
-      for (size_t g = 0; g < matrix.rowI_values.size(); ++g)
+      for (size_t g = 0; g < matrix.GetNumRows(); ++g)
       {
-        const auto& col_indices = matrix.rowI_indices[g];
-        const auto& col_values = matrix.rowI_values[g];
+        const auto col_indices = matrix.RowIndices(g);
+        const auto col_values = matrix.RowValues(g);
         for (size_t k = 0; k < col_indices.size(); ++k)
           ofile << "M_GFROM_GTO_VAL " << ell << " " << col_indices[k] << " " << g << " "
                 << col_values[k] << "\n";
@@ -156,14 +162,15 @@ MultiGroupXS::ExportToOpenSnXSFile(const std::string& file_name, const double fi
   } // if has transfer matrices
 
   // Write production matrix
-  if (not production_matrix_.empty())
+  const auto production_matrix = GetProductionMatrix(false);
+  if (not production_matrix.empty())
   {
     ofile << "\n";
     ofile << "PRODUCTION_MATRIX_BEGIN\n";
     for (unsigned int g = 0; g < GetNumGroups(); ++g)
       for (unsigned int gp = 0; gp < GetNumGroups(); ++gp)
         ofile << "GPRIME_G_VAL " << g << " " << gp << " "
-              << fission_scaling * production_matrix_[g][gp] << "\n";
+              << fission_scaling * production_matrix(g, gp) << "\n";
     ofile << "PRODUCTION_MATRIX_END\n";
   }
   ofile.close();

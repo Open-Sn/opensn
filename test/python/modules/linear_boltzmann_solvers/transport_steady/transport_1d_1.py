@@ -24,7 +24,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 if __name__ == "__main__":
     # Check number of processors
@@ -46,7 +46,7 @@ if __name__ == "__main__":
     # Cross-section data
     num_groups = 168
     grid.SetUniformBlockID(0)
-    xs_3_170 = MultiGroupXS()
+    xs_3_170 = PointwiseXS()
     xs_3_170.LoadFromOpenSn("../../../../assets/xs/xs_168g.xs")
 
     # Volumetric sources

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2024 The OpenSn Authors <https://open-sn.github.io/opensn/>
 // SPDX-License-Identifier: MIT
 
-#include "framework/materials/multi_group_xs/multi_group_xs.h"
+#include "framework/materials/pointwise_xs/pointwise_xs.h"
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
 #include "framework/utils/hdf_utils.h"
@@ -95,13 +95,13 @@ NormalizeOpenMCSpectrum(std::vector<double>& spectrum, const std::string& descri
 
 } // namespace
 
-MultiGroupXS
-MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
-                             const std::string& dataset_name,
-                             double temperature,
-                             const std::vector<std::string>& extra_xs_names)
+PointwiseXS
+PointwiseXS::LoadFromOpenMC(const std::string& file_name,
+                            const std::string& dataset_name,
+                            double temperature,
+                            const std::vector<std::string>& extra_xs_names)
 {
-  MultiGroupXS mgxs;
+  XSData mgxs;
 
   // Open file
   const H5FileHandle file(H5Fopen(file_name.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
@@ -120,31 +120,31 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
   log.Log() << "Reading OpenMC cross-section file \"" << file_name << "\"\n";
 
   // Number of groups
-  if (not H5ReadAttribute<unsigned int>(file.Id(), "energy_groups", mgxs.num_groups_))
+  if (not H5ReadAttribute<unsigned int>(file.Id(), "energy_groups", mgxs.properties.num_groups))
     throw std::runtime_error("Failure reading \"energy_groups\" from " + file_name);
 
   // Group structure
-  H5ReadDataset1D<double>(file.Id(), "/group structure", mgxs.e_bounds_);
-  std::reverse(mgxs.e_bounds_.begin(), mgxs.e_bounds_.end());
+  H5ReadDataset1D<double>(file.Id(), "/group structure", mgxs.properties.e_bounds);
+  std::reverse(mgxs.properties.e_bounds.begin(), mgxs.properties.e_bounds.end());
 
   // Temperature
   log.Log0() << file_name + " cross-section data evaluated at " << temperature << "K\n";
-  mgxs.temperature_ = temperature;
+  mgxs.properties.temperature = temperature;
 
   // Base path
   std::stringstream ss;
-  ss << std::fixed << std::setprecision(0) << mgxs.temperature_ << "K";
+  ss << std::fixed << std::setprecision(0) << mgxs.properties.temperature << "K";
   std::string path = "/" + dataset_name + "/" + ss.str() + "/";
   if (!H5Has(file.Id(), path))
   {
     throw std::runtime_error("Could not find dataset " + dataset_name + "/" + ss.str() + " in " +
                              file_name);
   }
-  mgxs.temperature_ = temperature;
+  mgxs.properties.temperature = temperature;
 
   // Scattering order
   if (not H5ReadGroupAttribute<unsigned int>(
-        file.Id(), dataset_name, "order", mgxs.scattering_order_))
+        file.Id(), dataset_name, "order", mgxs.properties.scattering_order))
     throw std::runtime_error("Failure reading \"order\" from " + file_name);
 
   // Scattering shape
@@ -160,18 +160,18 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
     "Failure reading \"delayed_groups\" from " + file_name + ".");
   OpenSnLogicalErrorIf(delayed_groups < 0,
                        "\"delayed_groups\" in " + file_name + " must be non-negative.");
-  mgxs.num_precursors_ = static_cast<unsigned int>(delayed_groups);
+  mgxs.properties.num_precursors = static_cast<unsigned int>(delayed_groups);
 
   // Inverse velocity
-  H5ReadDataset1D<double>(file.Id(), path + "inverse-velocity", mgxs.inv_velocity_);
-  OpenSnLogicalErrorIf(not IsNonNegative(mgxs.inv_velocity_),
+  H5ReadDataset1D<double>(file.Id(), path + "inverse-velocity", mgxs.inv_velocity);
+  OpenSnLogicalErrorIf(not IsNonNegative(mgxs.inv_velocity),
                        "Only positive inverse velocity values are permitted.");
 
   // Total
-  H5ReadDataset1D<double>(file.Id(), path + "total", mgxs.sigma_t_);
-  OpenSnLogicalErrorIf(mgxs.sigma_t_.empty(),
+  H5ReadDataset1D<double>(file.Id(), path + "total", mgxs.sigma_t);
+  OpenSnLogicalErrorIf(mgxs.sigma_t.empty(),
                        "\"total\" data block not found in " + file_name + ".");
-  OpenSnLogicalErrorIf(not IsNonNegative(mgxs.sigma_t_),
+  OpenSnLogicalErrorIf(not IsNonNegative(mgxs.sigma_t),
                        "Only non-negative total cross-section values are permitted.");
 
   // Absorption
@@ -184,26 +184,26 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
   // uses.
   if (H5Has(file.Id(), path + "scatter_data/scatter_matrix"))
   {
-    mgxs.transfer_matrices_.assign(mgxs.scattering_order_ + 1,
-                                   SparseMatrix(mgxs.num_groups_, mgxs.num_groups_));
+    mgxs.transfer_matrices.assign(
+      mgxs.properties.scattering_order + 1,
+      SparseMatrix(mgxs.properties.num_groups, mgxs.properties.num_groups));
     std::vector<double> flat_scatter_matrix;
     H5ReadDataset1D<double>(file.Id(), path + "scatter_data/scatter_matrix", flat_scatter_matrix);
     std::vector<int> g_min, g_max;
     H5ReadDataset1D<int>(file.Id(), path + "scatter_data/g_min", g_min);
     H5ReadDataset1D<int>(file.Id(), path + "scatter_data/g_max", g_max);
     int fidx = 0;
-    for (unsigned int gp = 0; gp < mgxs.num_groups_; ++gp)
+    for (unsigned int gp = 0; gp < mgxs.properties.num_groups; ++gp)
       for (int g = g_min[gp]; g <= g_max[gp]; ++g)
-        for (unsigned int n = 0; n < mgxs.scattering_order_ + 1; ++n, ++fidx)
-          mgxs.transfer_matrices_.at(n).Insert(g - 1, gp, flat_scatter_matrix[fidx]);
+        for (unsigned int n = 0; n < mgxs.properties.scattering_order + 1; ++n, ++fidx)
+          mgxs.transfer_matrices.at(n).Insert(g - 1, gp, flat_scatter_matrix[fidx]);
   }
 
-  if (mgxs.sigma_a_.empty())
-    mgxs.ComputeAbsorption();
-  mgxs.ComputeDiffusionParameters();
+  // The constructor computes the absorption and the diffusion parameters.
 
   // Is fissionable?
-  H5ReadGroupAttribute<bool>(file.Id(), dataset_name, "fissionable", mgxs.is_fissionable_);
+  H5ReadGroupAttribute<bool>(
+    file.Id(), dataset_name, "fissionable", mgxs.properties.is_fissionable);
 
   // OpenMC gives the delayed-neutron data of a library with delayed groups in one of two vector
   // forms. As in OpenMC, the beta form is used when "beta" exists.
@@ -211,22 +211,22 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
   //    [delayed group] or [delayed group][group]. Prompt and delayed neutrons share chi.
   //  - prompt/delayed: "prompt-nu-fission", "delayed-nu-fission" [delayed group][group],
   //    "chi-prompt", and "chi-delayed" [delayed group][group]. "nu-fission" is their sum.
-  const unsigned int num_families = mgxs.num_precursors_;
-  const unsigned int num_groups = mgxs.num_groups_;
-  const bool has_delayed_data = mgxs.is_fissionable_ and num_families > 0;
+  const unsigned int num_families = mgxs.properties.num_precursors;
+  const unsigned int num_groups = mgxs.properties.num_groups;
+  const bool has_delayed_data = mgxs.properties.is_fissionable and num_families > 0;
   const bool beta_form = has_delayed_data and H5Has(file.Id(), path + "beta");
   std::vector<std::vector<double>> delayed_nu_sigma_f_by_family;
   std::vector<double> nu_prompt_sigma_f;
 
-  if (mgxs.is_fissionable_)
+  if (mgxs.properties.is_fissionable)
   {
     // Fission
-    mgxs.sigma_f_ = ReadOpenMCVector(file.Id(), path, "fission", num_groups, file_name);
-    if (not HasNonZero(mgxs.sigma_f_))
+    mgxs.sigma_f = ReadOpenMCVector(file.Id(), path, "fission", num_groups, file_name);
+    if (not HasNonZero(mgxs.sigma_f))
     {
       log.Log0Warning() << "The fission cross section specified in "
                         << "\"" << file_name << "\" is uniformly zero... Clearing it.";
-      mgxs.sigma_f_.clear();
+      mgxs.sigma_f.clear();
     }
 
     // Nu-Fission
@@ -243,15 +243,15 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
       {
         nu_prompt_sigma_f =
           ReadOpenMCVector(file.Id(), path, "prompt-nu-fission", num_groups, file_name);
-        mgxs.nu_sigma_f_.assign(num_groups, 0.0);
+        mgxs.nu_sigma_f.assign(num_groups, 0.0);
         for (unsigned int g = 0; g < num_groups; ++g)
-          mgxs.nu_sigma_f_[g] = nu_prompt_sigma_f[g] + nu_delayed_sigma_f[g];
+          mgxs.nu_sigma_f[g] = nu_prompt_sigma_f[g] + nu_delayed_sigma_f[g];
       }
       else
       {
         // Without prompt-nu-fission, the prompt part is the rest of the total.
-        mgxs.nu_sigma_f_ = ReadOpenMCVector(file.Id(), path, "nu-fission", num_groups, file_name);
-        nu_prompt_sigma_f = mgxs.nu_sigma_f_;
+        mgxs.nu_sigma_f = ReadOpenMCVector(file.Id(), path, "nu-fission", num_groups, file_name);
+        nu_prompt_sigma_f = mgxs.nu_sigma_f;
         for (unsigned int g = 0; g < num_groups; ++g)
           nu_prompt_sigma_f[g] -= nu_delayed_sigma_f[g];
         OpenSnLogicalErrorIf(not IsNonNegative(nu_prompt_sigma_f),
@@ -261,45 +261,45 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
     }
     else
     {
-      mgxs.nu_sigma_f_ = ReadOpenMCVector(file.Id(), path, "nu-fission", num_groups, file_name);
+      mgxs.nu_sigma_f = ReadOpenMCVector(file.Id(), path, "nu-fission", num_groups, file_name);
     }
     OpenSnLogicalErrorIf(
-      not IsNonNegative(mgxs.nu_sigma_f_),
+      not IsNonNegative(mgxs.nu_sigma_f),
       "Only non-negative total fission multiplication cross-section values are permitted.");
-    if (not HasNonZero(mgxs.nu_sigma_f_))
+    if (not HasNonZero(mgxs.nu_sigma_f))
     {
       log.Log0Warning() << "The production cross section specified in "
                         << "\"" << file_name << "\" is uniformly zero... Clearing it.";
-      mgxs.nu_sigma_f_.clear();
+      mgxs.nu_sigma_f.clear();
     }
 
     // A material flagged as fissionable but with uniformly-zero fission and production
     // cross sections has no actual fission capability.
-    if (mgxs.sigma_f_.empty() or mgxs.nu_sigma_f_.empty())
-      mgxs.is_fissionable_ = false;
+    if (mgxs.sigma_f.empty() or mgxs.nu_sigma_f.empty())
+      mgxs.properties.is_fissionable = false;
   }
 
-  if (mgxs.is_fissionable_)
+  if (mgxs.properties.is_fissionable)
   {
     // Chi, the fission spectrum. The prompt/delayed form does not need it.
     if (has_delayed_data and not beta_form and not H5Has(file.Id(), path + "chi"))
-      mgxs.chi_.clear();
+      mgxs.chi.clear();
     else
     {
-      H5ReadDataset1D<double>(file.Id(), path + "chi", mgxs.chi_);
-      OpenSnLogicalErrorIf(mgxs.chi_.empty(), "\"chi\" data block not found in " + file_name + ".");
-      OpenSnLogicalErrorIf(mgxs.chi_.size() != num_groups,
+      H5ReadDataset1D<double>(file.Id(), path + "chi", mgxs.chi);
+      OpenSnLogicalErrorIf(mgxs.chi.empty(), "\"chi\" data block not found in " + file_name + ".");
+      OpenSnLogicalErrorIf(mgxs.chi.size() != num_groups,
                            "\"chi\" in " + file_name + " must have one value per group.");
-      OpenSnLogicalErrorIf(not IsNonNegative(mgxs.chi_),
+      OpenSnLogicalErrorIf(not IsNonNegative(mgxs.chi),
                            "Steady-state fission spectrum must be non-negative.");
-      NormalizeOpenMCSpectrum(mgxs.chi_, "Steady-state fission spectrum");
+      NormalizeOpenMCSpectrum(mgxs.chi, "Steady-state fission spectrum");
     }
 
     // Nu (computed)
-    auto nu = mgxs.nu_sigma_f_;
+    auto nu = mgxs.nu_sigma_f;
     for (unsigned int g = 0; g < num_groups; ++g)
-      if (mgxs.sigma_f_[g] > 0.0)
-        nu[g] /= mgxs.sigma_f_[g];
+      if (mgxs.sigma_f[g] > 0.0)
+        nu[g] /= mgxs.sigma_f[g];
     OpenSnLogicalErrorIf(not IsNonNegative(nu),
                          "The fission data imply an invalid negative average fission neutron "
                          "yield.");
@@ -330,18 +330,18 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
         }
 
         delayed_nu_sigma_f_by_family.assign(num_families, std::vector<double>(num_groups, 0.0));
-        nu_prompt_sigma_f = mgxs.nu_sigma_f_;
+        nu_prompt_sigma_f = mgxs.nu_sigma_f;
         for (unsigned int j = 0; j < num_families; ++j)
           for (unsigned int g = 0; g < num_groups; ++g)
           {
-            delayed_nu_sigma_f_by_family[j][g] = beta[j][g] * mgxs.nu_sigma_f_[g];
+            delayed_nu_sigma_f_by_family[j][g] = beta[j][g] * mgxs.nu_sigma_f[g];
             nu_prompt_sigma_f[g] -= delayed_nu_sigma_f_by_family[j][g];
           }
         OpenSnLogicalErrorIf(not IsNonNegative(nu_prompt_sigma_f),
                              "\"beta\" in " + file_name +
                                " sums to more than one over the delayed groups.");
-        chi_prompt = mgxs.chi_;
-        chi_delayed_by_family.assign(num_families, mgxs.chi_);
+        chi_prompt = mgxs.chi;
+        chi_delayed_by_family.assign(num_families, mgxs.chi);
       }
       else
       {
@@ -354,11 +354,11 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
           chi_prompt = ReadOpenMCVector(file.Id(), path, "chi-prompt", num_groups, file_name);
         else
         {
-          OpenSnLogicalErrorIf(mgxs.chi_.empty(),
+          OpenSnLogicalErrorIf(mgxs.chi.empty(),
                                "Neither \"chi-prompt\" nor \"chi\" found in " + file_name + ".");
           log.Log0Warning() << "OpenMC delayed-neutron data found in \"" << file_name
                             << "\" without chi-prompt. Using chi as the prompt spectrum.";
-          chi_prompt = mgxs.chi_;
+          chi_prompt = mgxs.chi;
         }
         NormalizeOpenMCSpectrum(chi_prompt, "\"chi-prompt\"");
       }
@@ -382,10 +382,10 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
       const double delayed_total = std::accumulate(family_totals.begin(), family_totals.end(), 0.0);
 
       double max_share_deviation = 0.0;
-      mgxs.precursors_.resize(num_families);
+      mgxs.precursors.resize(num_families);
       for (unsigned int j = 0; j < num_families; ++j)
       {
-        auto& precursor = mgxs.precursors_[j];
+        auto& precursor = mgxs.precursors[j];
         precursor.decay_constant = decay_constants[j];
         precursor.emission_spectrum = chi_delayed_by_family[j];
         precursor.fractional_yield = delayed_total > 0.0 ? family_totals[j] / delayed_total : 0.0;
@@ -405,34 +405,34 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
                              "delayed neutron production and precursor concentrations are "
                              "approximate.";
 
-      mgxs.nu_prompt_sigma_f_ = std::move(nu_prompt_sigma_f);
-      mgxs.nu_delayed_sigma_f_ = std::move(nu_delayed_sigma_f);
+      mgxs.nu_prompt_sigma_f = std::move(nu_prompt_sigma_f);
+      mgxs.nu_delayed_sigma_f = std::move(nu_delayed_sigma_f);
 
       // The production matrix is prompt only; the precursors give the delayed production.
-      mgxs.production_matrix_.assign(num_groups, std::vector<double>(num_groups, 0.0));
+      mgxs.production_matrix.assign(num_groups, std::vector<double>(num_groups, 0.0));
       for (unsigned int gp = 0; gp < num_groups; ++gp)
         for (unsigned int g = 0; g < num_groups; ++g)
-          mgxs.production_matrix_[g][gp] = chi_prompt[g] * mgxs.nu_prompt_sigma_f_[gp];
+          mgxs.production_matrix[g][gp] = chi_prompt[g] * mgxs.nu_prompt_sigma_f[gp];
     }
     else
     {
       // Production matrix (computed), total production
-      mgxs.production_matrix_.resize(num_groups, std::vector<double>(num_groups));
+      mgxs.production_matrix.resize(num_groups, std::vector<double>(num_groups));
       for (unsigned int gp = 0; gp < num_groups; ++gp)
         for (unsigned int g = 0; g < num_groups; ++g)
-          mgxs.production_matrix_[g][gp] = mgxs.chi_[g] * mgxs.nu_sigma_f_[gp];
+          mgxs.production_matrix[g][gp] = mgxs.chi[g] * mgxs.nu_sigma_f[gp];
     }
   } // if fissionable
   else
   {
     // Clear fission data if not fissionable
-    mgxs.num_precursors_ = 0;
-    mgxs.sigma_f_.clear();
-    mgxs.nu_sigma_f_.clear();
-    mgxs.nu_prompt_sigma_f_.clear();
-    mgxs.nu_delayed_sigma_f_.clear();
-    mgxs.production_matrix_.clear();
-    mgxs.precursors_.clear();
+    mgxs.properties.num_precursors = 0;
+    mgxs.sigma_f.clear();
+    mgxs.nu_sigma_f.clear();
+    mgxs.nu_prompt_sigma_f.clear();
+    mgxs.nu_delayed_sigma_f.clear();
+    mgxs.production_matrix.clear();
+    mgxs.precursors.clear();
   }
 
   for (const auto& xs_name : extra_xs_names)
@@ -454,12 +454,12 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
       msg += file_name;
       throw std::runtime_error(msg);
     }
-    if (xs_vals.size() != mgxs.num_groups_)
+    if (xs_vals.size() != mgxs.properties.num_groups)
       throw std::runtime_error("Requested XS \"" + xs_name + "\" does not have num_groups entries");
-    mgxs.custom_xs_[xs_name] = std::move(xs_vals);
+    mgxs.custom_xs[xs_name] = std::move(xs_vals);
   }
 
-  return mgxs;
+  return PointwiseXS(std::move(mgxs));
 }
 
 } // namespace opensn

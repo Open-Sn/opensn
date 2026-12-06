@@ -16,7 +16,7 @@ if "opensn_console" not in globals():
     from pyopensn.aquad import GLCProductQuadrature2DRZ
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesCurvilinearProblem
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def make_problem(adjoint=False):
@@ -28,7 +28,7 @@ def make_problem(adjoint=False):
     quadrature = GLCProductQuadrature2DRZ(
         n_polar=2, n_azimuthal=4, scattering_order=0
     )
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(1.0, 0.0)
 
     return DiscreteOrdinatesCurvilinearProblem(

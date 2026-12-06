@@ -27,7 +27,7 @@ if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.logvol import BooleanLogicalVolume, RPPLogicalVolume
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLCProductQuadrature2DXY
     from pyopensn.solver import DiscreteOrdinatesProblem, PowerIterationKEigenSolver
     from pyopensn.solver import CMFDAcceleration
@@ -37,7 +37,7 @@ if __name__ == "__main__":
 
     side = 1.0
     k_tolerance = 1.0e-10
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.LoadFromOpenSn("../../../../assets/xs/simple_fissile.xs")
 
     x_nodes = [side * (i - 2) for i in range(5)]

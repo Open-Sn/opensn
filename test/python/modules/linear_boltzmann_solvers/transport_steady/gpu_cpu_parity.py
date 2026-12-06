@@ -20,7 +20,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def solve(sweep_type, use_gpus, fused_aao_sweep=False):
@@ -29,7 +29,7 @@ def solve(sweep_type, use_gpus, fused_aao_sweep=False):
     grid = OrthogonalMeshGenerator(node_sets=[nodes_x, nodes_y]).Execute()
     grid.SetUniformBlockID(0)
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(sigma_t=1.0, c=0.4)
     source = VolumetricSource(block_ids=[0], group_strength=[1.0])
     quadrature = GLCProductQuadrature2DXY(

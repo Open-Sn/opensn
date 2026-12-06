@@ -14,7 +14,7 @@ rank = MPI.COMM_WORLD.rank
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLProductQuadrature1DSlab
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
@@ -51,7 +51,7 @@ if __name__ == "__main__":
     c = [0., 0., 0., 0.9, 0.9]
     xs_map = len(total) * [None]
     for imat in range(Nmat):
-        xs_ = MultiGroupXS()
+        xs_ = PointwiseXS()
         xs_.CreateSimpleOneGroup(total[imat], c[imat])
         xs_map[imat] = {
             "block_ids": [imat], "xs": xs_,

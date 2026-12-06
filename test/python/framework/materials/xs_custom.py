@@ -12,7 +12,7 @@ import sys
 
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def main():
@@ -65,7 +65,7 @@ def main():
         171: 0.106801,
     }
 
-    mgxs = MultiGroupXS()
+    mgxs = PointwiseXS()
     mgxs.LoadFromOpenMC(xs_file, dataset, temperature, [custom_xs])
     named_vals = mgxs.get_custom_xs(custom_xs)
 

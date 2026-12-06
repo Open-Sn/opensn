@@ -32,7 +32,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import KBAGraphPartitioner, OrthogonalMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 def make_grid(partitioner):
@@ -49,9 +49,9 @@ def make_grid(partitioner):
 
 
 def make_problem(grid, restart_read="", restart_write=""):
-    xs_left = MultiGroupXS()
+    xs_left = PointwiseXS()
     xs_left.CreateSimpleOneGroup(1.3, 0.2)
-    xs_right = MultiGroupXS()
+    xs_right = PointwiseXS()
     xs_right.CreateSimpleOneGroup(0.7, 0.4)
     quadrature = GLCProductQuadrature2DXY(n_polar=2, n_azimuthal=8, scattering_order=0)
     options = {

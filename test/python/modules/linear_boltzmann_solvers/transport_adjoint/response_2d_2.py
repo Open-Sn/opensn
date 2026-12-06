@@ -24,7 +24,7 @@ barrier = MPI.COMM_WORLD.Barrier
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import PointSource, VolumetricSource
     from pyopensn.aquad import GLCProductQuadrature2DXY
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
@@ -62,10 +62,10 @@ if __name__ == "__main__":
     grid.SetBlockIDFromLogicalVolume(vol1b, 1, True)
 
     # Add cross sections to materials
-    xs_1g1 = MultiGroupXS()
+    xs_1g1 = PointwiseXS()
     xs_1g1.CreateSimpleOneGroup(0.01, 0.01)
 
-    xs_1g2 = MultiGroupXS()
+    xs_1g2 = PointwiseXS()
     xs_1g2.CreateSimpleOneGroup(0.1 * 20, 0.8)
 
     # Create point source

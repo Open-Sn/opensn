@@ -17,7 +17,7 @@ rank = MPI.COMM_WORLD.rank
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLCProductQuadrature3DXYZ
     from pyopensn.solver import DiscreteOrdinatesProblem, NonLinearKEigenSolver
 
@@ -55,7 +55,7 @@ if __name__ == "__main__":
     grid.SetUniformBlockID(0)
 
     # Materials
-    xs_uo2 = MultiGroupXS()
+    xs_uo2 = PointwiseXS()
     xs_uo2.LoadFromOpenMC("../../../../assets/xs/uo2.h5", "set1", 294.0)
 
     # Solver

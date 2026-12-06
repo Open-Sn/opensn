@@ -51,7 +51,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 INFINITE_MEDIUM_PHI = 2.0
@@ -78,7 +78,7 @@ if __name__ == "__main__":
     nodes = [i * 0.1 for i in range(11)]
     grid = OrthogonalMeshGenerator(node_sets=[nodes]).Execute()
     grid.SetUniformBlockID(0)
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(1.0, 0.5)
     quadrature = GLProductQuadrature1DSlab(n_polar=8, scattering_order=0)
 
@@ -152,7 +152,7 @@ if __name__ == "__main__":
 
     # Source moments are cleared. A pure absorber with a unit source gives phi = 1, whose flux
     # moments are read back as unit source moments.
-    absorber = MultiGroupXS()
+    absorber = PointwiseXS()
     absorber.CreateSimpleOneGroup(1.0, 0.0)
     helper = make_problem(reflecting, [unit_source()], problem_xs=absorber)
     solve(helper)

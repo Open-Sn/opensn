@@ -38,7 +38,7 @@ if "opensn_console" not in globals():
     from pyopensn.response import ResponseEvaluator
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
     from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 if __name__ == "__main__":
@@ -52,7 +52,7 @@ if __name__ == "__main__":
     detector = RPPLogicalVolume(infx=True, infy=True, zmin=3.0, zmax=length)
     grid.SetBlockIDFromLogicalVolume(detector, 2, True)
 
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(1.0, 0.6)
     xs_map = [{"block_ids": [0, 1, 2], "xs": xs}]
     quadrature = GLProductQuadrature1DSlab(n_polar=8, scattering_order=1)

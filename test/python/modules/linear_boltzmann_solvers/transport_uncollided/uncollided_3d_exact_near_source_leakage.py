@@ -31,7 +31,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import UncollidedProblem, UncollidedSolver
     from pyopensn.source import PointSource
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 sys.path.append(os.path.dirname(__file__))
 uncollided_utils = importlib.import_module("uncollided_unstructured_utils")
@@ -58,7 +58,7 @@ def sample_points():
 
 
 def relative_errors(grid, exact_near_source_leakage, points, file_name):
-    xs = MultiGroupXS()
+    xs = PointwiseXS()
     xs.CreateSimpleOneGroup(sigma_t=SIGMA_T, c=0.0)
     near_source_region = RPPLogicalVolume(
         xmin=SOURCE[0] - 0.08,

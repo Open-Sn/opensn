@@ -5,6 +5,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
+#include "framework/materials/pointwise_xs/pointwise_xs.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/parameters/parameter_block.h"
 #include <gtest/gtest.h>
@@ -33,7 +34,7 @@ MakeDelayedProblem(bool adjoint)
   groupsets.AddParameter(groupset);
   groupsets.ChangeToArray();
 
-  auto xs = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(
+  std::shared_ptr<MultiGroupXS> xs = std::make_shared<PointwiseXS>(PointwiseXS::LoadFromOpenSn(
     std::string(OPENSN_TEST_ROOT) + "/assets/xs/xs1g_delayed_crit_1p.cxs"));
   ParameterBlock xs_entry("0");
   xs_entry.AddParameter(ParameterBlock("block_ids", std::vector<int>{0}));

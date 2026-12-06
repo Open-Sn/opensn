@@ -40,7 +40,7 @@ def MPIBarrier():
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.source import VolumetricSource
     from pyopensn.aquad import GLCProductQuadrature2DRZ
     from pyopensn.solver import DiscreteOrdinatesCurvilinearProblem, SteadyStateSourceSolver
@@ -77,7 +77,7 @@ if __name__ == "__main__":
     if size != 2:
         sys.exit(f"Incorrect number of processors. Expected 2 but got {size}.")
 
-    void = MultiGroupXS()
+    void = PointwiseXS()
     void.CreateSimpleOneGroup(1.0e-8, 0.0)
     annulus = OrthogonalMeshGenerator(
         node_sets=[[0.5 + 0.05 * i for i in range(11)], [0.1 * i for i in range(11)]],
@@ -97,7 +97,7 @@ if __name__ == "__main__":
                     "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.4\nM_GFROM_GTO_VAL 0 0 1 0.3\n"
                     "M_GFROM_GTO_VAL 0 1 1 0.8\nTRANSFER_MOMENTS_END\n")
     MPIBarrier()
-    two_group = MultiGroupXS()
+    two_group = PointwiseXS()
     two_group.LoadFromOpenSn(xs_file)
     cylinder = OrthogonalMeshGenerator(node_sets=[[0.1 * i for i in range(11)]] * 2,
                                        coord_sys="cylindrical").Execute()

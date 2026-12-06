@@ -41,7 +41,7 @@ if "opensn_console" not in globals():
     from pyopensn.mesh import KBAGraphPartitioner, OrthogonalMeshGenerator
     from pyopensn.solver import CMFDAcceleration, DiscreteOrdinatesProblem
     from pyopensn.solver import PowerIterationKEigenSolver
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
 
 
 # A coarse linear solve limited to zero iterations fails, so CMFD homogenizes the transport
@@ -189,9 +189,9 @@ if __name__ == "__main__":
     if negative_self_scatter:
         xs_file = f"cmfd_homogenization_negative_self_scatter_{rank}.xs"
         write_p0_xs(data, xs_file)
-    base_xs = MultiGroupXS()
+    base_xs = PointwiseXS()
     base_xs.LoadFromOpenSn(xs_file)
-    dense_xs = MultiGroupXS()
+    dense_xs = PointwiseXS()
     dense_xs.LoadFromOpenSn(xs_file)
     dense_xs.Scale(2.0)
     if negative_self_scatter:

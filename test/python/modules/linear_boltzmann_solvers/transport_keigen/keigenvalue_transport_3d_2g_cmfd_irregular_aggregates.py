@@ -31,7 +31,7 @@ rank = MPI.COMM_WORLD.rank
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
+    from pyopensn.xs import PointwiseXS
     from pyopensn.aquad import GLCProductQuadrature3DXYZ
     from pyopensn.solver import (DiscreteOrdinatesProblem, PowerIterationKEigenSolver,
                                  CMFDAcceleration)
@@ -46,9 +46,9 @@ def solve(use_cmfd):
         RPPLogicalVolume(xmin=-1000.0, xmax=10.0, ymin=-1000.0, ymax=10.0, zmin=-1000.0,
                          zmax=10.0), 1, True)
     grid.SetOrthogonalBoundaries()
-    water = MultiGroupXS()
+    water = PointwiseXS()
     water.LoadFromOpenSn("../../../../assets/xs/xs_water_g2.xs")
-    fuel = MultiGroupXS()
+    fuel = PointwiseXS()
     fuel.LoadFromOpenSn("../../../../assets/xs/xs_fuel_g2.xs")
     problem = DiscreteOrdinatesProblem(
         mesh=grid,
