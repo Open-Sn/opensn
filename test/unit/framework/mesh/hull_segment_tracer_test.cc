@@ -670,6 +670,29 @@ TEST(HullSegmentTracerTest, ComputeMaterialLengthsRejectsMissedPairsAndInvalidIn
   EXPECT_EQ(lengths, std::vector<double>(2, 0.0));
 }
 
+TEST(HullSegmentTracerTest, VoxelReferenceCountsASharedFaceOnce)
+{
+  // Two unit voxels of material 0 side by side along x, and a segment of length 0.5 in the face
+  // between them.
+  const hull_test::VoxelModel model(2, 1, 1, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
+  const auto lengths = model.Lengths(Vector3(1.0, 0.25, 0.25), Vector3(1.0, 0.75, 0.25));
+  ASSERT_EQ(lengths.size(), 2U);
+  EXPECT_DOUBLE_EQ(lengths[0], 0.5);
+  EXPECT_DOUBLE_EQ(lengths[1], 0.0);
+
+  // Along an edge shared by four voxels, and on the outer faces of the grid.
+  const hull_test::VoxelModel block(2, 2, 2, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
+  const auto edge = block.Lengths(Vector3(1.0, 1.0, 0.25), Vector3(1.0, 1.0, 1.75));
+  EXPECT_DOUBLE_EQ(edge[0], 1.5);
+  EXPECT_DOUBLE_EQ(edge[1], 0.0);
+  const auto upper_face = block.Lengths(Vector3(2.0, 0.25, 0.25), Vector3(2.0, 1.75, 0.25));
+  EXPECT_DOUBLE_EQ(upper_face[0], 1.5);
+  EXPECT_DOUBLE_EQ(upper_face[1], 0.0);
+  const auto lower_face = block.Lengths(Vector3(0.0, 0.25, 0.25), Vector3(0.0, 1.75, 0.25));
+  EXPECT_DOUBLE_EQ(lower_face[0], 1.5);
+  EXPECT_DOUBLE_EQ(lower_face[1], 0.0);
+}
+
 TEST(HullSegmentTracerTest, CreateAndBatchInterface)
 {
   const auto model = hull_test::MakeDoglegVoxelModel();
@@ -894,7 +917,12 @@ TEST(HullSegmentTracerTest, QuadraturePointsOfEveryCellMatchVoxelReference)
     const auto traced = TraceOne(*tracer, point, source, source_material);
     const auto expected = model.Lengths(point, source);
     for (std::size_t m = 0; m < expected.size(); ++m)
-      worst_error = std::max(worst_error, std::abs(traced.lengths[m] - expected[m]));
+    {
+      // std::max would skip a NaN. Not ASSERT: every rank must reach the reductions below.
+      const double error = std::abs(traced.lengths[m] - expected[m]);
+      EXPECT_TRUE(std::isfinite(error)) << point.PrintStr() << " material " << m;
+      worst_error = std::max(worst_error, std::isfinite(error) ? error : 1.0);
+    }
 
     // A point in the cell starts in the material of the cell; a point on a face may also be
     // found on the far side of the face.
