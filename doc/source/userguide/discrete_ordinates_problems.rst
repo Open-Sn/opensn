@@ -832,7 +832,10 @@ Inside the domain, a point source must belong to a single cell: a source
 located exactly on a face, edge, or vertex shared by more than one cell is
 rejected as unsupported. A source on a vacuum boundary may lie anywhere on it,
 including on an edge or a vertex shared by several cells, such as the corner of
-a symmetric model. It emits into each of its cells only the fraction of its
+a symmetric model. Such a source must be on a boundary face to round-off, within
+:math:`10^{-12}` times the shortest edge of that face: a source shared by
+several cells a little inside the boundary is rejected like any other shared
+source inside the domain. It emits into each of its cells only the fraction of its
 strength in the solid angle that cell subtends; the rest leaves the domain
 directly and is counted as outflow. A source may also lie on reflecting
 boundaries; see :ref:`uncollided-source-on-reflecting-planes`. With

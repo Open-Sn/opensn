@@ -1,7 +1,7 @@
 [
   {
     "file": "uncollided_input_rejections.py",
-    "comment": "Uncollided generation rejects missing point sources, near-source mismatches, and boundary-aligned point sources, and a point source on a material interface with the material-hull ray tracer, and conservation_correction=False with a bulk sweep",
+    "comment": "Uncollided generation rejects missing point sources, near-source mismatches, and boundary-aligned point sources, and a point source on a material interface with the material-hull ray tracer, and conservation_correction=False with a bulk sweep, a source shared by cells 5e-7 inside the boundary",
     "num_procs": 1,
     "checks": [
       {
@@ -37,6 +37,12 @@
       {
         "type": "KeyValuePair",
         "key": "UncollidedUncorrectedSweepRejected=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedNearBoundarySharedSourceRejected=",
         "goldvalue": 1.0,
         "abs_tol": 0.0
       }

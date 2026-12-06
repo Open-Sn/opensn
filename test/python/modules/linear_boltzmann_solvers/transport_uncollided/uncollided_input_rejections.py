@@ -79,6 +79,24 @@ if __name__ == "__main__":
             "not currently supported for uncollided generation" in str(error)
         )
 
+    # A source on the internal face x = 0, 5e-7 above the boundary z = -1: the boundary face is
+    # within the tolerance of the point-in-face test but the source is inside the domain, where
+    # sources shared by several cells are not supported.
+    near_boundary_shared_rejected = False
+    try:
+        UncollidedProblem(
+            mesh=grid,
+            num_groups=1,
+            groupsets=[{"groups_from_to": [0, 0]}],
+            xs_map=[{"block_ids": [0], "xs": xs}],
+            point_sources=[PointSource(location=[0.0, 0.25, -1.0 + 5.0e-7], strength=[1.0])],
+            near_source=[whole_domain],
+        )
+    except Exception as error:
+        near_boundary_shared_rejected = (
+            "not currently supported for uncollided generation" in str(error)
+        )
+
     two_dimensional_rejected = False
     planar_grid = OrthogonalMeshGenerator(node_sets=[[-1.0, 0.0, 1.0]] * 2).Execute()
     planar_grid.SetUniformBlockID(0)
@@ -143,6 +161,7 @@ if __name__ == "__main__":
         print(f"UncollidedMissingPointSourceRejected={int(missing_point_source_rejected)}")
         print(f"UncollidedNearSourceMismatchRejected={int(near_source_mismatch_rejected)}")
         print(f"UncollidedFaceOrVertexSourceRejected={int(face_or_vertex_source_rejected)}")
+        print(f"UncollidedNearBoundarySharedSourceRejected={int(near_boundary_shared_rejected)}")
         print(f"UncollidedTwoDimensionalMeshRejected={int(two_dimensional_rejected)}")
         sys.stdout.flush()
 
@@ -161,6 +180,10 @@ if __name__ == "__main__":
     if not hull_interface_source_rejected:
         raise RuntimeError(
             "The material-hull ray tracer accepted a point source on a material interface."
+        )
+    if not near_boundary_shared_rejected:
+        raise RuntimeError(
+            "Uncollided generation accepted a point source shared by cells inside the domain."
         )
     if not two_dimensional_rejected:
         raise RuntimeError("Uncollided generation accepted a two-dimensional mesh.")

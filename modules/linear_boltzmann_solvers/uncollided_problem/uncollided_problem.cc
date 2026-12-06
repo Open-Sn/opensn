@@ -341,15 +341,30 @@ bool
 UncollidedProblem::IsOnDomainBoundary(const PointSource& point_source) const
 {
   // The source is on the boundary when it lies on a boundary face of one of its cells, which
-  // can be on any rank.
+  // can be on any rank. CheckPointInsideCellFace accepts points up to 1e-6 off the face, which
+  // would admit a source shared by cells inside the domain near the boundary, so the distance
+  // to the plane of the face must also be round-off: at most 1e-12 times the shortest edge of
+  // the face, within the tolerance of SubtendedAngleFraction for that face.
+  const Vector3& location = point_source.GetLocation();
   int on_boundary = 0;
   for (const auto& subscriber : point_source.GetSubscribers())
   {
     const Cell& cell = grid_->GetLocalCell(subscriber.cell_local_id);
     for (size_t f = 0; f < cell.faces.size(); ++f)
-      if (not cell.faces[f].has_neighbor and
-          grid_->CheckPointInsideCellFace(cell, f, point_source.GetLocation()))
+    {
+      const auto& face = cell.faces[f];
+      if (face.has_neighbor or not grid_->CheckPointInsideCellFace(cell, f, location))
+        continue;
+      double min_edge = std::numeric_limits<double>::max();
+      const size_t num_vertices = face.vertex_ids.size();
+      for (size_t v = 0; v < num_vertices; ++v)
+        min_edge = std::min(min_edge,
+                            (grid_->GlobalVertex(face.vertex_ids[(v + 1) % num_vertices]) -
+                             grid_->GlobalVertex(face.vertex_ids[v]))
+                              .Norm());
+      if (std::abs(face.normal.Normalized().Dot(location - face.centroid)) <= 1.0e-12 * min_edge)
         on_boundary = 1;
+    }
   }
   opensn::mpi_comm.all_reduce(on_boundary, mpi::op::max<int>());
   return on_boundary != 0;
