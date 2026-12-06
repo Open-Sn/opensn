@@ -1711,27 +1711,28 @@ UncollidedProblem::CorrectCellBalance(const std::uint64_t cell_global_id,
     ++summary.mismatched_cell_count;
 }
 
-void
-UncollidedProblem::CorrectRayTracedCells(const SourcePoint& source_point,
-                                         std::vector<RawNearSourceCell>& raw_cells,
-                                         ConservationSummary& summary,
-                                         double& source_angle_fraction,
-                                         size_t& exact_neighbor_count,
-                                         size_t& exact_neighbor_fallback_count,
-                                         size_t& num_cells)
+namespace
 {
-  CALI_CXX_MARK_SCOPE("CorrectRayTracedCells");
+/// Flags of a cell in PackedRayTracedCells.
+constexpr std::uint64_t is_source_flag = 1;
+constexpr std::uint64_t is_exact_neighbor_flag = 2;
+constexpr std::uint64_t integrated_exactly_flag = 4;
+} // namespace
 
+void
+UncollidedProblem::PackRayTracedCells(const SourcePoint& source_point,
+                                      const size_t begin,
+                                      const std::vector<RawNearSourceCell>& raw_cells,
+                                      PackedRayTracedCells& packed)
+{
   constexpr auto FOINCOMING = FaceOrientation::INCOMING;
   constexpr auto FOOUTGOING = FaceOrientation::OUTGOING;
-  constexpr auto FOPARALLEL = FaceOrientation::PARALLEL;
   constexpr std::uint64_t no_neighbor = std::numeric_limits<std::uint64_t>::max();
-  constexpr std::uint64_t is_source_flag = 1;
-  constexpr std::uint64_t is_exact_neighbor_flag = 2;
-  constexpr std::uint64_t integrated_exactly_flag = 4;
 
-  const size_t num_local_cells = near_spls_.size();
+  const auto& sdm = *discretization_;
   const std::vector<double>& strength = source_point.strength;
+  auto& local_keys = packed.keys;
+  auto& local_values = packed.values;
 
   // What the correction needs from each cell, in the order of near_spls_. Integers: global id,
   // number of faces, flags, and for each face its orientation, whether it is a vacuum boundary
@@ -1739,13 +1740,11 @@ UncollidedProblem::CorrectRayTracedCells(const SourcePoint& source_point,
   // ray-traced leakage of each face and group, then the integral of the projected flux, the total
   // cross section and the point-source rate for each group, then the fraction of the source
   // emitted into the cell.
-  std::vector<std::uint64_t> local_keys;
-  std::vector<double> local_values;
-  for (size_t n = 0; n < num_local_cells; ++n)
+  for (size_t k = 0; k < raw_cells.size(); ++k)
   {
-    const size_t c = near_spls_[n];
+    const size_t c = near_spls_[begin + k];
     const Cell& cell = grid_->GetLocalCell(c);
-    const auto& raw = raw_cells[n];
+    const auto& raw = raw_cells[k];
     const size_t cell_num_faces = cell.faces.size();
 
     local_keys.push_back(cell.global_id);
@@ -1786,10 +1785,34 @@ UncollidedProblem::CorrectRayTracedCells(const SourcePoint& source_point,
     for (size_t g = 0; g < num_groups_; ++g)
       local_values.push_back(strength[g] * angle_fraction);
     local_values.push_back(angle_fraction);
-  }
 
-  const auto keys = GatherOnRoot(local_keys);
-  const auto values = GatherOnRoot(local_values);
+    // The projected flux, which CorrectRayTracedCells scales.
+    for (size_t g = 0; g < num_groups_; ++g)
+      for (size_t i = 0; i < raw.phi[g].Rows(); ++i)
+        destination_phi_[sdm.MapDOFLocal(cell, i) * num_groups_ + g] = raw.phi[g](i);
+  }
+}
+
+void
+UncollidedProblem::CorrectRayTracedCells(const SourcePoint& source_point,
+                                         const PackedRayTracedCells& packed,
+                                         ConservationSummary& summary,
+                                         double& source_angle_fraction,
+                                         size_t& exact_neighbor_count,
+                                         size_t& exact_neighbor_fallback_count,
+                                         size_t& num_cells)
+{
+  CALI_CXX_MARK_SCOPE("CorrectRayTracedCells");
+
+  constexpr auto FOINCOMING = FaceOrientation::INCOMING;
+  constexpr auto FOOUTGOING = FaceOrientation::OUTGOING;
+  constexpr auto FOPARALLEL = FaceOrientation::PARALLEL;
+  constexpr std::uint64_t no_neighbor = std::numeric_limits<std::uint64_t>::max();
+
+  const size_t num_local_cells = near_spls_.size();
+
+  const auto keys = GatherOnRoot(packed.keys);
+  const auto values = GatherOnRoot(packed.values);
   const int num_ranks = opensn::mpi_comm.size();
   OpenSnLogicalErrorIf(num_local_cells * num_groups_ >
                          static_cast<size_t>(std::numeric_limits<int>::max()),
@@ -1953,41 +1976,37 @@ UncollidedProblem::CorrectRayTracedCells(const SourcePoint& source_point,
     opensn::mpi_comm.recv(
       0, mpi::Tag{alpha_tag}, local_alpha.data(), static_cast<int>(local_alpha.size()));
 
-  // Apply the correction to the flux. Where the outgoing faces share the source equally the
-  // factor is one and the flux is kept.
+  // Apply the correction to the projected flux. Where the outgoing faces share the source
+  // equally the factor is one and the flux is kept.
   const auto& sdm = *discretization_;
   for (size_t n = 0; n < num_local_cells; ++n)
   {
     const Cell& cell = grid_->GetLocalCell(near_spls_[n]);
-    auto& phi = raw_cells[n].phi;
+    const size_t cell_num_nodes = sdm.GetCellNumNodes(cell);
     for (size_t g = 0; g < num_groups_; ++g)
     {
-      phi[g].Scale(local_alpha[n * num_groups_ + g]);
-      for (size_t i = 0; i < phi[g].Rows(); ++i)
-        destination_phi_[sdm.MapDOFLocal(cell, i) * num_groups_ + g] = phi[g](i);
+      const double alpha = local_alpha[n * num_groups_ + g];
+      for (size_t i = 0; i < cell_num_nodes; ++i)
+        destination_phi_[sdm.MapDOFLocal(cell, i) * num_groups_ + g] *= alpha;
     }
   }
 }
 
 void
 UncollidedProblem::KeepRayTracedCells(const SourcePoint& source_point,
+                                      const size_t begin,
                                       const std::vector<RawNearSourceCell>& raw_cells,
                                       double& source_angle_fraction,
-                                      size_t& exact_neighbor_count,
-                                      size_t& exact_neighbor_fallback_count,
-                                      size_t& num_cells)
+                                      std::array<std::uint64_t, 3>& counts)
 {
-  CALI_CXX_MARK_SCOPE("KeepRayTracedCells");
-
   const auto& sdm = *discretization_;
-  const size_t num_local_cells = near_spls_.size();
-  // Each rank works on its own cells and nothing but the totals below leaves it.
-  std::uint64_t counts[3] = {0, 0, num_local_cells};
-  for (size_t n = 0; n < num_local_cells; ++n)
+  // Each rank works on its own cells and nothing but the totals leaves it.
+  counts[2] += raw_cells.size();
+  for (size_t k = 0; k < raw_cells.size(); ++k)
   {
-    const size_t c = near_spls_[n];
+    const size_t c = near_spls_[begin + k];
     const Cell& cell = grid_->GetLocalCell(c);
-    const auto& raw = raw_cells[n];
+    const auto& raw = raw_cells[k];
 
     if (raw.is_exact_neighbor)
       ++counts[raw.integrated_exactly ? 0 : 1];
@@ -2014,16 +2033,6 @@ UncollidedProblem::KeepRayTracedCells(const SourcePoint& source_point,
       for (size_t i = 0; i < raw.phi[g].Rows(); ++i)
         destination_phi_[sdm.MapDOFLocal(cell, i) * num_groups_ + g] = raw.phi[g](i);
   }
-
-  if (opensn::mpi_comm.size() > 1)
-  {
-    opensn::mpi_comm.all_reduce(source_angle_fraction, mpi::op::sum<double>());
-    for (auto& count : counts)
-      opensn::mpi_comm.all_reduce(count, mpi::op::sum<std::uint64_t>());
-  }
-  exact_neighbor_count += counts[0];
-  exact_neighbor_fallback_count += counts[1];
-  num_cells = counts[2];
 }
 
 void
@@ -2361,26 +2370,56 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
   size_t num_traced_cells = num_near_cells;
   if (ray_trace_all_cells_)
   {
-    std::vector<RawNearSourceCell> raw_cells;
-    TraceCells(0, num_near_cells, raw_cells);
-    timings_.ray_tracing += phase_timer.GetTime() / 1000.0;
-    phase_timer.Reset();
+    // The cells of this rank are traced in batches of at most batch_size cells. A batch is kept
+    // as projected or, with the correction, packed for CorrectRayTracedCells, and released: the
+    // projected flux goes to destination_phi_, which holds it anyway, and only the numbers the
+    // correction needs, a few per face and group, are kept for every cell.
+    constexpr size_t batch_size = 16384;
+    PackedRayTracedCells packed;
+    std::array<std::uint64_t, 3> counts = {0, 0, 0};
+    // The ranks trace different numbers of cells, and a path whose crossings are not consistent,
+    // or a worker that fails, stops generation on every rank before the next collective.
+    RunOnEveryRank(
+      [&]()
+      {
+        std::vector<RawNearSourceCell> raw_cells;
+        for (size_t begin = 0; begin < num_near_cells; begin += batch_size)
+        {
+          const size_t end = std::min(begin + batch_size, num_near_cells);
+          phase_timer.Reset();
+          TraceCells(begin, end, raw_cells);
+          timings_.ray_tracing += phase_timer.GetTime() / 1000.0;
+          phase_timer.Reset();
+          if (conservation_correction_)
+            PackRayTracedCells(source_point, begin, raw_cells, packed);
+          else
+            KeepRayTracedCells(source_point, begin, raw_cells, source_angle_fraction, counts);
+          timings_.conservation += phase_timer.GetTime() / 1000.0;
+        }
+      });
 
-    if (not conservation_correction_)
-      KeepRayTracedCells(source_point,
-                         raw_cells,
-                         source_angle_fraction,
-                         exact_neighbor_count,
-                         exact_neighbor_fallback_count,
-                         num_traced_cells);
-    else
+    phase_timer.Reset();
+    if (conservation_correction_)
       CorrectRayTracedCells(source_point,
-                            raw_cells,
+                            packed,
                             summary,
                             source_angle_fraction,
                             exact_neighbor_count,
                             exact_neighbor_fallback_count,
                             num_traced_cells);
+    else
+    {
+      // Only these totals are exchanged between the ranks.
+      if (opensn::mpi_comm.size() > 1)
+      {
+        opensn::mpi_comm.all_reduce(source_angle_fraction, mpi::op::sum<double>());
+        for (auto& count : counts)
+          opensn::mpi_comm.all_reduce(count, mpi::op::sum<std::uint64_t>());
+      }
+      exact_neighbor_count += counts[0];
+      exact_neighbor_fallback_count += counts[1];
+      num_traced_cells = counts[2];
+    }
     timings_.conservation += phase_timer.GetTime() / 1000.0;
   }
   else

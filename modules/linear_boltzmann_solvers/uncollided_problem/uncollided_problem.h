@@ -263,20 +263,42 @@ protected:
   void RaytraceNearSourceRegion(const SourcePoint& source_point);
 
   /**
+   * What the conservation correction of method = "ray_trace" needs from the ray-traced cells of
+   * this rank, in the order of near_spls_: a few numbers per face and group and per group. See
+   * PackRayTracedCells.
+   */
+  struct PackedRayTracedCells
+  {
+    std::vector<std::uint64_t> keys;
+    std::vector<double> values;
+  };
+
+  /**
+   * Appends to @p packed what the conservation correction needs from the ray-traced cells
+   * near_spls_[begin] to near_spls_[begin + raw_cells.size() - 1], whose ray-traced data is
+   * @p raw_cells, and stores their projected flux in destination_phi_, where
+   * CorrectRayTracedCells scales it. Makes no MPI call.
+   */
+  void PackRayTracedCells(const SourcePoint& source_point,
+                          size_t begin,
+                          const std::vector<RawNearSourceCell>& raw_cells,
+                          PackedRayTracedCells& packed);
+
+  /**
    * Conservation correction of the ray-traced cells of all ranks, for method = "ray_trace".
    *
    * The correction of a cell needs the corrected leakage of the cells upwind of it, which can be
-   * on other ranks. What each cell contributes, a few numbers per face and group, is gathered on
-   * rank 0, which corrects the cells of the whole mesh from the source outward with
-   * CorrectCellBalance and sends each rank the scale factors of its cells. The order depends
-   * only on the mesh, so the result does not depend on the partitioning. Collective.
+   * on other ranks. What each cell contributes, @p packed, is gathered on rank 0, which corrects
+   * the cells of the whole mesh from the source outward with CorrectCellBalance and sends each
+   * rank the scale factors of its cells, which scale their flux in destination_phi_. The order
+   * depends only on the mesh, so the result does not depend on the partitioning. Collective.
    *
    * Rank 0 adds the totals of all cells to @p summary, @p source_angle_fraction and the two
    * counts, sets @p num_cells to the number of cells of all ranks, and adds the corrected
    * leakage through the vacuum boundary to out_flow_.
    */
   void CorrectRayTracedCells(const SourcePoint& source_point,
-                             std::vector<RawNearSourceCell>& raw_cells,
+                             const PackedRayTracedCells& packed,
                              ConservationSummary& summary,
                              double& source_angle_fraction,
                              size_t& exact_neighbor_count,
@@ -284,18 +306,18 @@ protected:
                              size_t& num_cells);
 
   /**
-   * Stores the flux of the ray-traced cells of this rank as it was projected, without the
-   * conservation correction, and adds the ray-traced leakage through the boundary to the
-   * outflow. Only totals are exchanged between the ranks: on return every rank holds the
-   * fraction of the source emitted into the cells, the numbers of exact neighbor cells and the
-   * number of cells, summed over the ranks. Collective.
+   * Stores the flux of the ray-traced cells near_spls_[begin] to
+   * near_spls_[begin + raw_cells.size() - 1] as it was projected, without the conservation
+   * correction, and adds their ray-traced leakage through the vacuum boundary to out_flow_.
+   * Adds to @p source_angle_fraction the fraction of the source emitted into these cells and to
+   * @p counts the numbers of exact neighbor cells integrated exactly and not, and of cells.
+   * Makes no MPI call: the totals of the ranks are summed afterwards.
    */
   void KeepRayTracedCells(const SourcePoint& source_point,
+                          size_t begin,
                           const std::vector<RawNearSourceCell>& raw_cells,
                           double& source_angle_fraction,
-                          size_t& exact_neighbor_count,
-                          size_t& exact_neighbor_fallback_count,
-                          size_t& num_cells);
+                          std::array<std::uint64_t, 3>& counts);
 
   /**
    * Ray traces one near-source cell: the leakage through its outgoing faces, its flux projected
