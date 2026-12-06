@@ -1055,6 +1055,33 @@ TEST(DirectionGridTracerTest, MemoryLimit)
   EXPECT_NO_THROW(DirectionGridTracer(tracer, apex, {}, 64, std::size_t{1} << 30));
 }
 
+TEST(HullSegmentTracerTest, RejectsUnsortedExclusionsAndInvalidTriangles)
+{
+  const auto model = hull_test::MakeDoglegVoxelModel();
+  const auto hull = model.Hull(true);
+  const std::shared_ptr<const HullSegmentTracer> tracer = HullSegmentTracer::Create("bvh", hull);
+  const Vector3 apex(-0.37, -0.21, -0.13);
+
+  // The excluded triangles must be sorted: binary search would not reliably find triangle 0.
+  const std::vector<std::uint32_t> unsorted = {2, 0};
+  EXPECT_THROW(DirectionGridTracer(tracer, apex, unsorted, 16), std::invalid_argument);
+  std::vector<std::uint32_t> candidates;
+  HullTraceCounters counters;
+  for (const auto* backend : backends)
+    EXPECT_THROW(
+      HullSegmentTracer::Create(backend, hull)
+        ->CollectCandidates(
+          Vector3(-0.5, -0.5, -0.5), Vector3(0.5, 0.5, 0.5), apex, unsorted, candidates, counters),
+      std::invalid_argument);
+
+  // A triangle index beyond the hull is rejected.
+  const HullSegmentFrame frame({Vector3(0.1, 0.2, 0.3), apex});
+  std::vector<HullCrossing> crossings;
+  const auto num_triangles = static_cast<std::uint32_t>(hull->GetTriangles().size());
+  EXPECT_THROW(tracer->TestTriangle(frame, num_triangles, {}, crossings), std::invalid_argument);
+  EXPECT_NO_THROW(tracer->TestTriangle(frame, num_triangles - 1, {}, crossings));
+}
+
 TEST(HullSegmentTracerTest, MeshHullMatchesVoxelReference)
 {
   const auto grid = hull_test::BuildDoglegMesh();

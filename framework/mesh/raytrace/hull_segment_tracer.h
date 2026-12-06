@@ -173,7 +173,8 @@ public:
 
   /**
    * Collects the triangles that a segment from a point of the box [lower, upper] to the point
-   * apex can cross, the excluded triangles left out. The set may hold triangles that no such
+   * apex can cross, the excluded triangles left out. excluded_triangles must be sorted, as for
+   * Trace; std::invalid_argument is thrown otherwise. The set may hold triangles that no such
    * segment crosses, but misses none that Trace would report. The output is overwritten.
    *
    * This is for groups of segments that share their end point and start close to one another,
@@ -228,7 +229,8 @@ public:
                                                    unsigned int bvh_leaf_size = 0);
 
   /// Tests one triangle and appends the crossing, if any, to crossings. A triangle listed in
-  /// excluded_triangles, which must be sorted, is not appended.
+  /// excluded_triangles, which must be sorted, is not appended. Throws std::invalid_argument
+  /// when triangle is not the index of a triangle of the hull.
   void TestTriangle(const HullSegmentFrame& frame,
                     std::uint32_t triangle,
                     const std::vector<std::uint32_t>& excluded_triangles,

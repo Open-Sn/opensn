@@ -415,6 +415,8 @@ BVHSegmentTracer::CollectCandidates(const Vector3& lower,
                                     std::vector<std::uint32_t>& candidates,
                                     HullTraceCounters& counters) const
 {
+  OpenSnInvalidArgumentIf(not std::is_sorted(excluded_triangles.begin(), excluded_triangles.end()),
+                          "The excluded triangles must be sorted.");
   candidates.clear();
   ++counters.candidate_sets;
   if (nodes_.empty())

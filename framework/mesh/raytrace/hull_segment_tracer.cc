@@ -160,7 +160,11 @@ HullSegmentTracer::TestTriangle(const HullSegmentFrame& frame,
                                 const std::vector<std::uint32_t>& excluded_triangles,
                                 std::vector<HullCrossing>& crossings) const
 {
-  const auto& hull_triangle = hull_->GetTriangles()[triangle];
+  const auto& triangles = hull_->GetTriangles();
+  OpenSnInvalidArgumentIf(triangle >= triangles.size(),
+                          "Triangle " + std::to_string(triangle) +
+                            " is not a triangle of the material hull.");
+  const auto& hull_triangle = triangles[triangle];
   double fraction = 0.0;
   bool forward = false;
   if (not IntersectSegmentTriangle(frame, hull_triangle.vertices, fraction, forward))
@@ -193,6 +197,8 @@ HullSegmentTracer::CollectCandidates(const Vector3& /*lower*/,
                                      std::vector<std::uint32_t>& candidates,
                                      HullTraceCounters& counters) const
 {
+  OpenSnInvalidArgumentIf(not std::is_sorted(excluded_triangles.begin(), excluded_triangles.end()),
+                          "The excluded triangles must be sorted.");
   const auto num_triangles = static_cast<std::uint32_t>(hull_->GetTriangles().size());
   candidates.clear();
   for (std::uint32_t triangle = 0; triangle < num_triangles; ++triangle)
