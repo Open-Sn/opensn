@@ -55,6 +55,17 @@ LongestEdge(const HullTriangle& triangle)
   return std::max({(v[1] - v[0]).Norm(), (v[2] - v[1]).Norm(), (v[0] - v[2]).Norm()});
 }
 
+/// Point of the segment AB closest to P; A when the segment has zero length.
+Vector3
+ClosestPointOnSegment(const Vector3& P, const Vector3& A, const Vector3& B)
+{
+  const Vector3 ab = B - A;
+  const double length_squared = ab.Dot(ab);
+  if (length_squared == 0.0)
+    return A;
+  return A + std::clamp((P - A).Dot(ab) / length_squared, 0.0, 1.0) * ab;
+}
+
 } // namespace
 
 std::shared_ptr<MaterialHull>
@@ -254,6 +265,15 @@ ClosestPointOnTriangle(const Vector3& P, const Vector3& A, const Vector3& B, con
 {
   const Vector3 ab = B - A;
   const Vector3 ac = C - A;
+  if (ab.Cross(ac).NormSquare() == 0.0)
+  {
+    // A triangle of zero area, where the divisions below can be 0 / 0, is made of its edges.
+    Vector3 closest = ClosestPointOnSegment(P, A, B);
+    for (const auto& candidate : {ClosestPointOnSegment(P, B, C), ClosestPointOnSegment(P, C, A)})
+      if ((candidate - P).NormSquare() < (closest - P).NormSquare())
+        closest = candidate;
+    return closest;
+  }
   const Vector3 ap = P - A;
   const double d1 = ab.Dot(ap);
   const double d2 = ac.Dot(ap);
