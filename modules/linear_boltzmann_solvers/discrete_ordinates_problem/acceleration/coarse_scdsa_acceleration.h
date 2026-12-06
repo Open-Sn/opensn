@@ -110,12 +110,18 @@ private:
   std::vector<double> LaggedInflow() const;
   /// Restricts the zeroth moments of a flux-moment vector to coarse-cell integrals, in a Vec.
   void RestrictToVec(const std::vector<double>& phi, Vec out) const;
-  /// Solves the coarse problem. Returns false if Newton does not converge. Collective.
-  bool SolveCorrection(double k, double scale, double& mu, std::vector<double>& eps);
+  /**
+   * Solves the coarse problem. Without a shift, Newton starts from e = 0 and 1 / k. With a shift
+   * k_shift > 0, shifted inverse iteration first finds the eigenpair whose k is nearest k_shift and
+   * Newton then refines it. Returns false if the solve does not converge. Collective.
+   */
+  bool SolveCorrection(
+    double k, double scale, double& mu, std::vector<double>& eps, double k_shift = 0.0);
   /**
    * Solves the bordered coarse problem (L - S_x) e - mu (F e + f*) = rhs, p^T e = 0 for e and mu by
-   * Newton's method from e = 0, mu = 1 / k, reusing the factored Newton matrix while it contracts.
-   * The other vectors are work space. Collective.
+   * Newton's method, reusing the factored Newton matrix while it contracts. Newton starts from
+   * e = 0 and mu = 1 / k, or from the given e and mu if from_guess is true. The other vectors are
+   * work space. Collective.
    */
   bool SolveBordered(double k,
                      double scale,
@@ -127,7 +133,24 @@ private:
                      Vec d,
                      Vec unit,
                      double& mu,
-                     int& iterations);
+                     int& iterations,
+                     bool from_guess = false);
+  /**
+   * Shifted inverse iteration on the pencil of the bordered problem, (A - mu_s B) z_new = B z with
+   * z = (e, 1), A z = ((L - S_x) e - rhs, p^T e), B z = (F e + f*, 0) and mu_s = 1 / k_shift. It
+   * converges to the eigenpair whose 1 / k is nearest mu_s, which is the fundamental mode when
+   * k_shift lies above the midpoint of the two largest k. Stops at the tolerance `tolerance` of
+   * the correction relative to scale. Returns e and mu. Collective.
+   */
+  bool InverseIterate(double k_shift,
+                      double scale,
+                      double tolerance,
+                      Vec e,
+                      Vec bz,
+                      Vec w,
+                      Vec unit,
+                      double& mu,
+                      int& iterations);
 
   const CoarseMeshSpec coarse_mesh_spec_;
   const double prolongation_radius_;

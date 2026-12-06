@@ -123,6 +123,14 @@ blends the corrections of neighboring coarse cells, so the corrected flux at a t
 still be negative. A correction that would have to be shortened below 1% of its length, or whose
 corrected flux has no positive fission production, is skipped.
 
+Newton's method on the coarse problem converges to the eigenpair nearest its start, the ``k`` of
+the previous power iteration. That ``k`` approaches the fundamental from below, so when the two
+largest eigenvalues are close, Newton can find the second mode, which changes sign. When Newton
+fails, or its correction would have to be shortened below 1% of its length, shifted inverse
+iteration looks for the fundamental with ``k`` shifted 0.1%, 1%, and then 10% above the Newton
+eigenvalue, and Newton refines what it finds. The correction is skipped only if none of these
+gives a correction that keeps the coarse flux positive.
+
 On a coarse mesh where the iteration is unstable, the iteration can settle at a state that is not a
 transport eigenpair, with a correction that does not vanish. Convergence therefore also requires the
 largest coarse correction of the last update, relative to the largest coarse flux, to be at most 100
@@ -178,6 +186,11 @@ modes poorly. In tall problems with vacuum ends, such as a full-height core with
 several mean free paths thick, the axial mode can then decay so slowly that coarse SCDSA alone
 needs hundreds of updates, and mixing reduces this to a few tens. Mixing also converges problems
 whose correction overshoots an error mode and diverges. Depths of 5 to 8 work well.
+
+Loosely coupled cores, whose two largest eigenvalues differ by less than about 0.1% (a dominance
+ratio above 0.999), need mixing. The ratio of the flux in the coupled regions is then very
+sensitive to the coupling, and the diffusion correction overshoots it, so that coarse SCDSA alone
+does not converge.
 
 The plain iterations before mixing starts let the large changes of k and of the flux shape from
 the initial guess die out. These changes are far from the linear behavior that mixing assumes,

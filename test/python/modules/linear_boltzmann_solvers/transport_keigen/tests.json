@@ -1365,6 +1365,30 @@
     "outfileprefix": "keigenvalue_transport_2d_coarse_scdsa_thick_checkerboard"
   },
   {
+    "file": "keigenvalue_transport_1d_1g_coarse_scdsa_degenerate.py",
+    "comment": "Coarse SCDSA with Anderson mixing on two fuel slabs coupled through a scatterer (dominance ratio 0.99973) must reproduce an independent dense LD eigenvalue. Newton finds the sign-changing second mode, so shifted inverse iteration must find the fundamental; without it the iteration does not converge",
+    "outfileprefix": "keigenvalue_transport_1d_1g_coarse_scdsa_degenerate",
+    "num_procs": 1,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "Python coarse SCDSA-reference k-difference:", "goldvalue": 0.0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "Python coarse SCDSA converged:", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "Python coarse SCDSA accelerates:", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "keigenvalue_transport_1d_1g_coarse_scdsa_degenerate.py",
+    "comment": "The nearly degenerate coarse SCDSA slab pair on two ranks",
+    "outfileprefix": "keigenvalue_transport_1d_1g_coarse_scdsa_degenerate_mpi2",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "Python coarse SCDSA-reference k-difference:", "goldvalue": 0.0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "Python coarse SCDSA converged:", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "Python coarse SCDSA accelerates:", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
     "file": "keigenvalue_transport_1d_2g_coarse_scdsa_anderson.py",
     "comment": "Coarse SCDSA with and without Anderson mixing (depth 8, 4 sweeps per update) on a thick, highly scattering reflected slab must both reproduce an independent DG-S4 eigenpair (k within 1e-9, normalized cell means within 1e-6), and Anderson mixing must take about 2.25 times fewer updates. A history reset after every update with a nonvanishing correction gives 1.86",
     "outfileprefix": "keigenvalue_transport_1d_2g_coarse_scdsa_anderson",

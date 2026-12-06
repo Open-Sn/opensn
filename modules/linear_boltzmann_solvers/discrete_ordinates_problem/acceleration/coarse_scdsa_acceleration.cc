@@ -54,6 +54,13 @@ constexpr double correction_convergence_factor = 100.0;
 constexpr double positivity_tolerance = 1.0e-3;
 /// A correction that would have to be shortened below this fraction is skipped.
 constexpr double min_correction_step = 1.0e-2;
+/// Relative shifts of k above the Newton eigenvalue with which shifted inverse iteration looks for
+/// the fundamental mode, in order, when Newton fails or finds a mode that changes sign.
+constexpr double fundamental_shifts[] = {1.0e-3, 1.0e-2, 1.0e-1};
+/// Shifted inverse iteration stops when its correction changes by less than this fraction of the
+/// largest coarse scalar flux, or after max_inverse_iterations, and Newton refines the result.
+constexpr double inverse_iteration_tolerance = 1.0e-8;
+constexpr int max_inverse_iterations = 100;
 
 } // namespace
 
@@ -390,8 +397,7 @@ CoarseSCDSAAcceleration::PostPowerIteration()
 
   double mu = 0.0;
   std::vector<double> eps;
-  if (not SolveCorrection(k_previous, scale, mu, eps))
-    return skip("the coarse solve failed");
+  const bool solved = SolveCorrection(k_previous, scale, mu, eps);
   // The fundamental mode is positive. A correction that makes the coarse flux strongly negative
   // steers the power iteration toward a higher mode, which it then converges to: in a 1-mfp
   // checkerboard of fuel, scatterer, and absorber this gave k = 0.068 instead of 0.224, with 40% of
@@ -402,22 +408,56 @@ CoarseSCDSAAcceleration::PostPowerIteration()
   // group plus its correction. The prolongation blends the corrections of neighboring coarse cells,
   // so the corrected nodal flux and its coarse-cell averages can still fall below the floor. After
   // the prolongation only the fission production of the corrected flux is checked.
-  double local_step = 1.0;
-  for (const auto& coarse_cell : coarse_mesh_.LocalCells())
-    for (unsigned int g = 0; g < num_groups_; ++g)
-    {
-      const auto c = coarse_cell.local_id;
-      const double value = coarse_phi[c * num_groups_ + g];
-      const double change =
-        spectra_[c][g] * eps[c * num_coarse_groups_ + g / group_aggregation_size_];
-      const double floor = -positivity_tolerance * scale;
-      if (value + change < floor and change < 0.0)
-        local_step = std::min(local_step, std::max(0.0, (value - floor) / -change));
-    }
-  double step = 1.0;
-  opensn::mpi_comm.all_reduce(local_step, step, mpi::op::min<double>());
+  const auto positive_step = [&](const std::vector<double>& correction)
+  {
+    double local_step = 1.0;
+    for (const auto& coarse_cell : coarse_mesh_.LocalCells())
+      for (unsigned int g = 0; g < num_groups_; ++g)
+      {
+        const auto c = coarse_cell.local_id;
+        const double value = coarse_phi[c * num_groups_ + g];
+        const double change =
+          spectra_[c][g] * correction[c * num_coarse_groups_ + g / group_aggregation_size_];
+        const double floor = -positivity_tolerance * scale;
+        if (value + change < floor and change < 0.0)
+          local_step = std::min(local_step, std::max(0.0, (value - floor) / -change));
+      }
+    double global_step = 1.0;
+    opensn::mpi_comm.all_reduce(local_step, global_step, mpi::op::min<double>());
+    return global_step;
+  };
+  double step = solved ? positive_step(eps) : 0.0;
+  // Newton converges to the eigenpair nearest its start, 1 / k_previous. The power-iteration k
+  // approaches the fundamental from below, so when the two largest k are close, Newton can find the
+  // second mode, whose correction changes sign. In two fuel slabs coupled through 4 to 6 mfp of
+  // scatterer (dominance ratio 0.9992 to 0.9994) every correction found it. Shifted inverse
+  // iteration converges to the mode whose k is nearest a shift above the Newton k, which is the
+  // fundamental once the shift passes the midpoint of the two largest k.
   if (step < min_correction_step)
-    return skip("the coarse solution changes sign");
+  {
+    const double k_base = solved ? std::max(1.0 / mu, k_previous) : k_previous;
+    for (const double shift : fundamental_shifts)
+    {
+      double mu_fundamental = 0.0;
+      std::vector<double> eps_fundamental;
+      if (not SolveCorrection(
+            k_previous, scale, mu_fundamental, eps_fundamental, k_base * (1.0 + shift)))
+        continue;
+      const double step_fundamental = positive_step(eps_fundamental);
+      if (step_fundamental < min_correction_step)
+        continue;
+      if (verbose_)
+        log.Log0() << GetName() << ": shifted inverse iteration (shift " << shift
+                   << ") found k = " << 1.0 / mu_fundamental << " in power iteration "
+                   << outer_iteration_;
+      mu = mu_fundamental;
+      eps = std::move(eps_fundamental);
+      step = step_fundamental;
+      break;
+    }
+  }
+  if (step < min_correction_step)
+    return skip(solved ? "the coarse solution changes sign" : "the coarse solve failed");
   if (step < 1.0)
   {
     for (double& value : eps)
@@ -923,17 +963,33 @@ CoarseSCDSAAcceleration::SolveBordered(const double k,
                                        Vec d,
                                        Vec unit,
                                        double& mu,
-                                       int& iterations)
+                                       int& iterations,
+                                       const bool from_guess)
 {
   const PetscInt border = num_unknowns_;
   const bool owns_border = opensn::mpi_comm.rank() == opensn::mpi_comm.size() - 1;
+  Vec e_guess = nullptr;
+  const double mu_guess = mu;
+  if (from_guess)
+  {
+    OpenSnPETScCall(VecDuplicate(e, &e_guess));
+    OpenSnPETScCall(VecCopy(e, e_guess));
+  }
   // The residual is always exact, so a reused factorization changes only the convergence rate. A
   // solve that used it and failed is repeated with Newton's method, factoring at every step.
   bool converged = false;
   for (const bool allow_chord : {true, false})
   {
-    OpenSnPETScCall(VecSet(e, 0.0));
-    mu = 1.0 / k;
+    if (from_guess)
+    {
+      OpenSnPETScCall(VecCopy(e_guess, e));
+      mu = mu_guess;
+    }
+    else
+    {
+      OpenSnPETScCall(VecSet(e, 0.0));
+      mu = 1.0 / k;
+    }
     iterations = 0;
     bool used_chord = false;
     bool force_factorization = not allow_chord;
@@ -1022,15 +1078,83 @@ CoarseSCDSAAcceleration::SolveBordered(const double k,
       break;
     factor_valid_ = false;
   }
+  if (e_guess)
+    OpenSnPETScCall(VecDestroy(&e_guess));
 
   return converged;
 }
 
 bool
-CoarseSCDSAAcceleration::SolveCorrection(const double k,
-                                         const double scale,
-                                         double& mu,
-                                         std::vector<double>& eps)
+CoarseSCDSAAcceleration::InverseIterate(const double k_shift,
+                                        const double scale,
+                                        const double tolerance,
+                                        Vec e,
+                                        Vec bz,
+                                        Vec w,
+                                        Vec unit,
+                                        double& mu,
+                                        int& iterations)
+{
+  const PetscInt border = num_unknowns_;
+  const bool owns_border = opensn::mpi_comm.rank() == opensn::mpi_comm.size() - 1;
+  const double mu_shift = 1.0 / k_shift;
+
+  // A - mu_s B = [[L - S_x - mu_s F, -(rhs + mu_s f*)], [p^T, 0]], factored once. It is not the
+  // Newton matrix, so Newton may not reuse the factorization.
+  OpenSnPETScCall(VecWAXPY(bz, mu_shift, f_star_, residual_source_));
+  OpenSnPETScCall(VecScale(bz, -1.0));
+  AssembleBorderedMatrix(mu_shift, bz);
+  OpenSnPETScCall(KSPSetOperators(ksp_, J_, J_));
+  OpenSnPETScCall(KSPSetReusePreconditioner(ksp_, PETSC_FALSE));
+  factor_valid_ = false;
+  ++num_factorizations_;
+
+  OpenSnPETScCall(VecSet(e, 0.0));
+  mu = mu_shift;
+  iterations = 0;
+  for (int it = 0; it < max_inverse_iterations; ++it)
+  {
+    iterations = it + 1;
+    // B z with z = (e, 1).
+    OpenSnPETScCall(MatMult(F_, e, bz));
+    OpenSnPETScCall(VecAXPY(bz, 1.0, f_star_));
+    if (owns_border)
+      OpenSnPETScCall(VecSetValue(bz, border, 0.0, INSERT_VALUES));
+    OpenSnPETScCall(VecAssemblyBegin(bz));
+    OpenSnPETScCall(VecAssemblyEnd(bz));
+    OpenSnPETScCall(KSPSolve(ksp_, bz, w));
+    KSPConvergedReason reason;
+    OpenSnPETScCall(KSPGetConvergedReason(ksp_, &reason));
+    if (reason < 0)
+      return false;
+
+    // For an eigenpair, w = z / (mu - mu_s), so its border entry gives mu.
+    PetscScalar t = 0.0;
+    OpenSnPETScCall(VecDot(w, unit, &t));
+    if (not std::isfinite(t) or t == 0.0)
+      return false;
+    OpenSnPETScCall(VecScale(w, 1.0 / t));
+    if (owns_border)
+      OpenSnPETScCall(VecSetValue(w, border, 0.0, INSERT_VALUES));
+    OpenSnPETScCall(VecAssemblyBegin(w));
+    OpenSnPETScCall(VecAssemblyEnd(w));
+    mu = mu_shift + 1.0 / t;
+
+    OpenSnPETScCall(VecAXPY(e, -1.0, w));
+    PetscReal change = 0.0;
+    OpenSnPETScCall(VecNorm(e, NORM_INFINITY, &change));
+    OpenSnPETScCall(VecCopy(w, e));
+    if (not std::isfinite(change) or not std::isfinite(mu))
+      return false;
+    if (change <= tolerance * scale)
+      break;
+  }
+  return mu > 0.0;
+}
+
+bool
+CoarseSCDSAAcceleration::SolveCorrection(
+  const double k, const double scale, double& mu, std::vector<double>& eps, const double k_shift)
 {
   const PetscInt border = num_unknowns_;
   const bool owns_border = opensn::mpi_comm.rank() == opensn::mpi_comm.size() - 1;
@@ -1050,8 +1174,20 @@ CoarseSCDSAAcceleration::SolveCorrection(const double k,
 
   int iterations = 0;
   const PETScOptionsDatabase::Scope scope(*petsc_options_db_);
-  const bool converged =
-    SolveBordered(k, scale, residual_source_, e, le, fe, r, d, unit, mu, iterations);
+  bool converged = false;
+  if (k_shift > 0.0)
+  {
+    int inverse_iterations = 0;
+    if (InverseIterate(
+          k_shift, scale, inverse_iteration_tolerance, e, fe, d, unit, mu, inverse_iterations))
+      converged =
+        SolveBordered(k, scale, residual_source_, e, le, fe, r, d, unit, mu, iterations, true);
+    if (verbose_)
+      log.Log() << no_wrap << GetName() << ": shifted inverse iteration with k_shift = " << k_shift
+                << ", " << inverse_iterations << " iteration(s), k = " << 1.0 / mu;
+  }
+  else
+    converged = SolveBordered(k, scale, residual_source_, e, le, fe, r, d, unit, mu, iterations);
 
   eps.assign(coarse_mesh_.NumLocalCells() * num_coarse_groups_, 0.0);
   if (converged)
