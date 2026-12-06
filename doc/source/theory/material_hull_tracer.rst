@@ -312,7 +312,10 @@ material-hull tracer this runs on several ranks. The work is split in two.
 through its outgoing faces, its projected flux, and the exact integrals of the
 cells next to the source. It reads nothing that another cell writes. Each rank
 runs it for its own cells, on ``OPENSN_NUM_THREADS`` threads, against its copy
-of the hull.
+of the hull, in batches of at most 16384 cells. The projected flux of a batch
+goes to the flux vector and only the numbers the correction needs, a few per
+face and group, are kept for every cell, so a rank holds the ray-traced data of
+one batch at a time.
 
 ``CorrectCellBalance`` applies the conservation correction to one cell. Its
 inputs are the corrected leakage of the cells upwind and a few numbers of the
@@ -335,10 +338,24 @@ Two more things make the run collective:
   centroid and normal as on the rank that owns it.
 - Rank 0 creates and writes the output file. A failure there is rethrown on
   every rank, so that no rank waits for a rank that has stopped.
+- The work of a rank on its own cells makes no MPI call: the tracing, the
+  projection of the image sources and the accumulation of the moments. A
+  failure in it on one rank, such as a path with inconsistent crossings, is
+  raised on every rank before the next collective, with the message of the
+  lowest failing rank.
+- A rank sees only the faces between its own cells, so it cannot tell whether
+  the face orientations form a cycle around the source. ``BuildSweepOrdering``
+  therefore leaves a cycle to ``CorrectRayTracedCells``, which reports it on
+  any number of ranks; without the correction no order is needed and a cycle is
+  no error.
 
 The default method keeps its own correction loop, because the corrected leakage
 of a near-source cell also feeds the sweep of the bulk cells next to it; it
-calls the same ``CorrectCellBalance``.
+calls the same ``CorrectCellBalance``, on batches of at most 16384 cells taken
+in sweep order. A batch is traced on the threads and corrected before the next
+is traced, and only the corrected leakage of a cell is kept, until the last
+cell downwind of it has read it. The result does not depend on the batch size:
+the cells are corrected in the same order with the same arithmetic.
 
 With ``conservation_correction=False`` the second half is left out.
 ``KeepRayTracedCells`` replaces ``CorrectRayTracedCells``: each rank stores the

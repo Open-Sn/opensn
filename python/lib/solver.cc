@@ -2253,9 +2253,12 @@ WrapUncollidedSolver(py::module& slv)
     :meth:`Initialize` requires exactly one MPI rank, unless the problem ray
     traces every cell with the material-hull ray tracer
     (``method='ray_trace'``, ``ray_tracer='material_hull'``), which runs on
-    any number of ranks. The generated HDF5 file does not depend on the
-    partitioning and may be reused by a serial or parallel collided
-    calculation on the same mesh. :meth:`Execute` uses the problem's point
+    any number of ranks. :meth:`Initialize` and :meth:`Execute` are then
+    collective: call both on every rank, in the same order and with the same
+    arguments, not only on rank 0. Rank 0 alone writes the HDF5 files, with
+    the data of the other ranks gathered there. The generated HDF5 file does
+    not depend on the partitioning and may be reused by a serial or parallel
+    collided calculation on the same mesh. :meth:`Execute` uses the problem's point
     sources as they are when it runs, including sources replaced after
     :meth:`Initialize`.
 
