@@ -214,8 +214,7 @@ other crossing, such as one from outside a cube to a point of its face, is
 consistent with either end material. The procedure therefore needs the material
 at the start point. A caller that cannot rule out an exterior approach compares
 it with the start material returned, and when they differ traces again with the
-exterior as end material. The uncollided problem does so: its start points are
-quadrature points of known cells.
+exterior as end material.
 
 A triangle is matched when it passes within :math:`10^{-10}` times its longest
 edge of the point, whether or not it contains it, so that a point given with a
