@@ -954,8 +954,12 @@ three reflecting planes nothing leaves that way. The collided problem, given the
 same reflecting boundaries, reads the production and the outflow from the file,
 so its balance closes and its production rate is the rate in the domain: with
 the octant of a source of strength :math:`S`, every entry of the balance is
-:math:`1/8` of that of the whole problem, and a result divided by the production
-rate is per neutron of the whole source.
+:math:`1/8` of that of the whole problem. An integrated result, such as a
+reaction rate or a leakage over the octant, divided by the production rate
+is therefore that of the whole problem per neutron of the whole source. A
+pointwise result, such as the scalar flux at a point, is already that of the
+whole source: divide it by :math:`S`, not by the production rate, which would
+give eight times the flux per neutron of the whole source.
 
 This convention is not continuous across the plane. A source of strength
 :math:`S` at a small distance from a reflecting plane emits :math:`S` into the
