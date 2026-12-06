@@ -64,7 +64,60 @@ AAH_FLUDSCommonData::FinalizeBeta(const SPDS& spds)
   if (finalized_)
     throw std::logic_error("AAH FLUDS common data has already been finalized");
   this->InitializeBetaElements(spds); // NOLINT
+  ComputeDelayedIncomingFaces(spds);
   finalized_ = true;
+}
+
+void
+AAH_FLUDSCommonData::ComputeDelayedIncomingFaces(const SPDS& spds)
+{
+  const auto& grid = *spds.GetGrid();
+  const auto& spls = spds.GetLocalSubgrid();
+  const auto& face_orientations = spds.GetCellFaceOrientations();
+
+  // Local faces are counted per cell, non-local faces over the whole ordering. These counters
+  // select the FLUDS slots.
+  int nonlocal_face_counter = -1;
+  for (std::size_t so_index = 0; so_index < spls.size(); ++so_index)
+  {
+    const auto cell_local_id = static_cast<std::uint32_t>(spls[so_index]);
+    const auto& cell = grid.GetLocalCell(cell_local_id);
+    int local_face_counter = -1;
+    for (unsigned int f = 0; f < cell.faces.size(); ++f)
+    {
+      const auto& face = cell.faces[f];
+      if (face_orientations[cell_local_id][f] != FaceOrientation::INCOMING or not face.has_neighbor)
+        continue;
+
+      AAH_DelayedIncomingFace delayed_face;
+      delayed_face.cell_local_id = cell_local_id;
+      delayed_face.face = f;
+      if (grid.IsCellLocal(face.neighbor_id))
+      {
+        ++local_face_counter;
+        const std::size_t k = inco_face_offsets_[so_index] + local_face_counter;
+        if (inco_face_categories_[k] >= 0)
+          continue;
+        const std::size_t slot = inco_face_slots_[k];
+        const auto& upwind_dofs = GetFaceNodalMapping(cell_local_id, f).face_node_mapping_;
+        for (const auto dof : upwind_dofs)
+          delayed_face.face_dofs.push_back(slot * delayed_local_psi_stride_ +
+                                           static_cast<std::size_t>(dof));
+      }
+      else
+      {
+        ++nonlocal_face_counter;
+        if (nonlocal_inc_face_prelocI_slot_dof_[nonlocal_face_counter].first >= 0)
+          continue;
+        const auto& [prelocI, slot_dofs] =
+          delayed_nonlocal_inc_face_prelocI_slot_dof_[nonlocal_face_counter];
+        delayed_face.prelocI = static_cast<int>(prelocI);
+        for (const auto dof : slot_dofs.second)
+          delayed_face.face_dofs.push_back(static_cast<std::size_t>(slot_dofs.first + dof));
+      }
+      delayed_incoming_faces_.push_back(std::move(delayed_face));
+    }
+  }
 }
 
 void
