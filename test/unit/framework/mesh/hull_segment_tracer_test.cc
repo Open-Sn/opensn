@@ -1036,6 +1036,25 @@ TEST(DirectionGridTracerTest, OtherSegmentsAreTracedByTheTracer)
   EXPECT_THROW(DirectionGridTracer(tracer, apex, excluded, 5000), std::invalid_argument);
 }
 
+TEST(DirectionGridTracerTest, MemoryLimit)
+{
+  const auto model = hull_test::MakeDoglegVoxelModel();
+  const auto hull = model.Hull(true);
+  const std::shared_ptr<const HullSegmentTracer> tracer = HullSegmentTracer::Create("bvh", hull);
+  const Vector3 apex(-0.37, -0.21, -0.13);
+
+  // The grid of 64 bins per side has 6 * 64^2 offsets of 8 bytes and its entries. A limit
+  // below the offsets, and one that the entries exceed, are reported before allocation.
+  const DirectionGridTracer grid(tracer, apex, {}, 64);
+  const std::size_t offsets_bytes = (6 * 64 * 64 + 1) * sizeof(std::size_t);
+  EXPECT_GT(grid.GetNumEntries(), 1000U);
+  EXPECT_THROW(DirectionGridTracer(tracer, apex, {}, 64, offsets_bytes - 1),
+               DirectionGridTracer::TooLarge);
+  EXPECT_THROW(DirectionGridTracer(tracer, apex, {}, 64, offsets_bytes + 1000),
+               DirectionGridTracer::TooLarge);
+  EXPECT_NO_THROW(DirectionGridTracer(tracer, apex, {}, 64, std::size_t{1} << 30));
+}
+
 TEST(HullSegmentTracerTest, MeshHullMatchesVoxelReference)
 {
   const auto grid = hull_test::BuildDoglegMesh();

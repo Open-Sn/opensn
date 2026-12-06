@@ -341,7 +341,12 @@ cells only. ``BuildMaterialHull`` logs the search in use.
   the hierarchy.
 - ``"source_directions"``: a ``DirectionGridTracer`` is built for each physical
   source before its cells are traced and released afterwards, so one grid exists
-  at a time on each rank.
+  at a time on each rank. The constructor counts the offsets of the bins and the
+  entries, with checked arithmetic, before it allocates them, and throws
+  ``DirectionGridTracer::TooLarge`` when their memory while the grid is built,
+  the entries being held twice for the sort, would exceed a limit, 2 GiB by
+  default. The problem then traces the paths to that source with ``Trace``, and
+  warns.
 
 A path to an image source is folded into pieces that do not end at a common
 point, and always uses ``Trace``.

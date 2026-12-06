@@ -1705,11 +1705,25 @@ void
 UncollidedProblem::BuildHullDirectionGrid(const SourcePoint& source_point)
 {
   const auto start = std::chrono::steady_clock::now();
-  hull_direction_grid_ =
-    std::make_unique<const DirectionGridTracer>(hull_tracer_,
-                                                source_point.location,
-                                                source_point.hull_excluded_triangles,
-                                                hull_direction_bins_);
+  try
+  {
+    hull_direction_grid_ =
+      std::make_unique<const DirectionGridTracer>(hull_tracer_,
+                                                  source_point.location,
+                                                  source_point.hull_excluded_triangles,
+                                                  hull_direction_bins_);
+  }
+  catch (const DirectionGridTracer::TooLarge& error)
+  {
+    // Every rank builds the same grid from the same hull, so every rank falls back. The message
+    // of the exception holds one sentence or more, so the warning has several.
+    hull_direction_grid_.reset();
+    log.Log0Warning() << GetName() << ": " << error.what() << " The source at "
+                      << source_point.location.PrintStr()
+                      // terminal-output-ok: several sentences, the first from the exception
+                      << " is traced with the \"segment\" search instead.";
+    return;
+  }
   const std::scoped_lock lock(hull_statistics_mutex_);
   ++hull_statistics_.counters.candidate_sets;
   hull_statistics_.counters.candidate_triangles += hull_direction_grid_->GetNumEntries();

@@ -1231,7 +1231,10 @@ WrapLBS(py::module& slv)
         Number of bins along each side of the six faces of the cube of
         directions of ``hull_tracer_search='source_directions'``, between 1
         and 4096. More bins shorten the list a path goes through and lengthen
-        the table, which every rank holds.
+        the table, which every rank holds; its memory grows with the square of
+        the number of bins. A table that would need more than 2 GiB while it
+        is built is not built, and its source uses ``'segment'``, with a
+        warning.
     hull_tracer_statistics : bool, default=False
         Report the work of the ``'material_hull'`` ray tracer at the end of
         :meth:`UncollidedSolver.Execute`, summed over the ranks and threads:

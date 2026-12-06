@@ -825,7 +825,12 @@ last bit:
   with the size of the hull. ``hull_tracer_direction_bins`` sets the number of
   bins along each side of a face of the cube, 128 by default. Each rank builds
   the table of a source before it traces its cells to that source, and holds
-  one table at a time.
+  one table at a time. The memory of the table grows with the square of the
+  number of bins: at 4096 bins, a cube seen from its center needs about
+  :math:`2 \times 10^8` entries. The table is counted before it is allocated,
+  and a table that would need more than 2 GiB while it is built is not built:
+  that source uses ``"segment"`` instead, with a warning that gives the
+  estimate.
 
 The default, ``"auto"``, is ``"source_directions"`` with ``method="ray_trace"``
 and ``"segment"`` with ``method="sweep"``. A value given explicitly is used

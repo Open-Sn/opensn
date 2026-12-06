@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <sstream>
 #include <utility>
 
 namespace opensn
@@ -69,7 +70,8 @@ Clip(const FacePolygon& polygon, const double sign_u, const double sign_v, const
 DirectionGridTracer::DirectionGridTracer(std::shared_ptr<const HullSegmentTracer> tracer,
                                          const Vector3& apex,
                                          std::vector<std::uint32_t> excluded_triangles,
-                                         const unsigned int num_bins)
+                                         const unsigned int num_bins,
+                                         const std::size_t max_bytes)
   : tracer_(std::move(tracer)),
     apex_(apex),
     excluded_triangles_(std::move(excluded_triangles)),
@@ -78,6 +80,29 @@ DirectionGridTracer::DirectionGridTracer(std::shared_ptr<const HullSegmentTracer
   OpenSnInvalidArgumentIf(not tracer_, "A direction grid requires a segment tracer.");
   OpenSnInvalidArgumentIf(num_bins_ == 0 or num_bins_ > 4096,
                           "The number of bins of a direction grid must be between 1 and 4096.");
+  OpenSnInvalidArgumentIf(
+    not std::is_sorted(excluded_triangles_.begin(), excluded_triangles_.end()),
+    "The excluded triangles of a direction grid must be sorted.");
+
+  // The memory of the grid while it is built: the offsets of the bins, and each entry twice,
+  // with its bin while the entries are sorted and in the final list. Counted before it is
+  // allocated; num_bins <= 4096 keeps these products far from overflow.
+  const std::size_t total_bins = std::size_t{6} * num_bins_ * num_bins_;
+  const std::size_t offsets_bytes = (total_bins + 1) * sizeof(std::size_t);
+  const std::size_t entry_bytes = sizeof(std::pair<std::size_t, Entry>) + sizeof(Entry);
+  const auto TooLargeMessage = [&](const std::size_t num_entries)
+  {
+    std::ostringstream message;
+    message << "A direction grid of " << num_bins_ << " bins per side needs more than "
+            << static_cast<double>(offsets_bytes + num_entries * entry_bytes) / (1 << 30)
+            << " GiB (" << total_bins << " bins and more than " << num_entries
+            << " entries), above the limit of " << static_cast<double>(max_bytes) / (1 << 30)
+            << " GiB.";
+    return message.str();
+  };
+  if (offsets_bytes > max_bytes)
+    throw TooLarge(TooLargeMessage(0));
+  const std::size_t max_entries = (max_bytes - offsets_bytes) / entry_bytes;
 
   const MaterialHull& hull = tracer_->GetHull();
   const auto& triangles = hull.GetTriangles();
@@ -213,6 +238,11 @@ DirectionGridTracer::DirectionGridTracer(std::shared_ptr<const HullSegmentTracer
       const std::size_t last_u = BinAlong(upper_u);
       const std::size_t first_v = BinAlong(lower_v);
       const std::size_t last_v = BinAlong(upper_v);
+      // At most num_bins^2 bins per face, so the product cannot overflow; the sum is compared
+      // with what is left.
+      const std::size_t num_new = (last_u - first_u + 1) * (last_v - first_v + 1);
+      if (num_new > max_entries - entries.size())
+        throw TooLarge(TooLargeMessage(entries.size() + num_new));
       for (std::size_t j = first_v; j <= last_v; ++j)
         for (std::size_t i = first_u; i <= last_u; ++i)
           entries.emplace_back((static_cast<std::size_t>(face) * num_bins_ + j) * num_bins_ + i,
@@ -230,7 +260,6 @@ DirectionGridTracer::DirectionGridTracer(std::shared_ptr<const HullSegmentTracer
                 return a.second.distance < b.second.distance;
               return a.second.triangle < b.second.triangle;
             });
-  const std::size_t total_bins = static_cast<std::size_t>(6) * num_bins_ * num_bins_;
   offsets_.assign(total_bins + 1, 0);
   entries_.reserve(entries.size());
   for (const auto& [bin, entry] : entries)

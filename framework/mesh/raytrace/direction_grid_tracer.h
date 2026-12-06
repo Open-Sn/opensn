@@ -4,6 +4,7 @@
 #pragma once
 
 #include "framework/mesh/raytrace/hull_segment_tracer.h"
+#include <stdexcept>
 
 namespace opensn
 {
@@ -35,15 +36,33 @@ namespace opensn
 class DirectionGridTracer
 {
 public:
+  /// Thrown by the constructor when the grid would need more memory than allowed.
+  class TooLarge : public std::length_error
+  {
+  public:
+    using std::length_error::length_error;
+  };
+
+  /// Default limit on the memory of the grid while it is built, 2 GiB.
+  static constexpr std::size_t default_max_bytes = std::size_t{2} << 30;
+
   /**
    * Builds the grid of the triangles of the hull of tracer seen from apex. The triangles listed
-   * in excluded_triangles, which must be sorted, are ignored by Trace. num_bins is the number of
-   * bins along each side of a face of the cube.
+   * in excluded_triangles, which must be sorted (std::invalid_argument otherwise), are ignored
+   * by Trace. num_bins is the number of bins along each side of a face of the cube.
+   *
+   * The memory of the grid grows with the square of num_bins, through the offsets of the bins
+   * and the number of bins each triangle covers: at 4096 bins, a cube seen from its center
+   * already needs about 2e8 entries. The construction counts, with checked arithmetic, the
+   * offsets and the entries before it allocates them, and throws TooLarge, with the estimate,
+   * as soon as their memory while the grid is built, the entries being held twice, would exceed
+   * max_bytes. The caller then traces with the tracer itself.
    */
   DirectionGridTracer(std::shared_ptr<const HullSegmentTracer> tracer,
                       const Vector3& apex,
                       std::vector<std::uint32_t> excluded_triangles,
-                      unsigned int num_bins);
+                      unsigned int num_bins,
+                      std::size_t max_bytes = default_max_bytes);
 
   /**
    * Finds every crossing of each segment with the hull, as HullSegmentTracer::Trace does with the
