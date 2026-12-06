@@ -7,7 +7,9 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/mesh/logical_volume/logical_volume.h"
+#include "framework/mesh/raytrace/material_hull.h"
 #include "framework/mesh/raytrace/mesh_segment_tracer.h"
+#include "framework/mesh/raytrace/hull_segment_tracer.h"
 #include "framework/mesh/mesh/cell.h"
 #include "framework/data_types/dense_matrix.h"
 #include "framework/data_types/vector.h"
@@ -72,6 +74,21 @@ protected:
     std::vector<Subscriber> subscribers;
     std::shared_ptr<LogicalVolume> near_source_logvol;
     std::vector<ReflectionPlane> reflection_planes;
+    /// Material-hull ray tracer only: the hull material at the source, and the sorted hull
+    /// triangles that a path ending at the source ignores. For an image source these are the
+    /// material of its physical source, where its folded path ends, and the triangles at that
+    /// source and on the reflecting boundaries.
+    std::uint32_t hull_material = 0;
+    std::vector<std::uint32_t> hull_excluded_triangles;
+  };
+
+  /// How the optical depth between a point and a source is computed.
+  enum class RayTracerType
+  {
+    /// Walk from cell to cell along the path.
+    CELL_WALK,
+    /// Intersect the path with the material hull of the mesh.
+    MATERIAL_HULL
   };
 
   enum class CellRegion
@@ -105,19 +122,110 @@ protected:
   /// Stores the reflection planes once the configuration has been validated.
   void BuildRuntimeData() override;
 
+  /// Ray-traced data of a near-source cell, before its conservation correction.
+  struct RawNearSourceCell
+  {
+    /// Leakage through each face, indexed [face][group]. Tracing fills the outgoing faces; the
+    /// conservation pass scales them and copies the leakage of the upwind cell to the incoming
+    /// faces.
+    std::vector<std::vector<double>> leakage;
+    /// Flux at the cell nodes, indexed [group](node).
+    std::vector<Vector<double>> phi;
+    /// Upwind face terms of the bulk cells next to this cell, by bulk degree of freedom and then
+    /// by group.
+    std::unordered_map<size_t, std::vector<double>> bulk_rhs;
+    /// For each face towards the bulk region, the share of a uniform face flux that goes to each
+    /// bulk degree of freedom.
+    std::vector<std::vector<std::pair<size_t, double>>> bulk_face_rhs_weights;
+    bool is_source_cell = false;
+    bool is_exact_neighbor = false;
+    /// True when the cell was integrated exactly over direction.
+    bool integrated_exactly = false;
+  };
+
+  /// Totals of the conservation correction over the ray-traced cells of a source.
+  struct ConservationSummary
+  {
+    /// Cells, and cell-group pairs, corrected by more than 1%.
+    size_t mismatched_cell_count = 0;
+    size_t mismatched_cell_group_count = 0;
+    /// Uncorrected removal of the pairs corrected by more than 1%, and that removal weighted by
+    /// the relative correction.
+    double original_outgoing_sum = 0.0;
+    double outgoing_change_sum = 0.0;
+    double max_relative_outgoing_change = 0.0;
+  };
+
+  /**
+   * Conservation correction of one ray-traced cell, Eqs. (24)-(25) of Woodsford et al. (2026).
+   *
+   * In each group, the leakage out of the cell and the removal in it are scaled by
+   * alpha = (source + inflow) / (outflow + sigma_t * integral of the projected flux), so that
+   * the cell balance closes. When the denominator vanishes although the numerator does not,
+   * alpha is one and the outgoing faces share the numerator equally.
+   *
+   * @param orientations Orientation of each face with respect to the source.
+   * @param vacuum_boundary_faces True for the boundary faces that are not reflecting.
+   * @param sigma_t Total cross section of the cell, by group.
+   * @param projected_integral Integral of the projected flux over the cell, by group.
+   * @param source In: rate at which the point source emits into the cell, by group. Out: that
+   *        rate plus the leakage into the cell.
+   * @param leakage Indexed [face][group]. In: the corrected leakage of the upwind cell on the
+   *        incoming faces and the ray-traced leakage on the outgoing faces. Out: the outgoing
+   *        faces hold the corrected leakage.
+   * @param alpha Out: scale factor to apply to the flux of the cell, by group.
+   * @param leakage_fallback Out: nonzero for the groups in which the outgoing faces share the
+   *        source equally.
+   * @param summary Totals to which this cell is added.
+   * @param out_flow Total to which the corrected leakage through the vacuum boundary faces is
+   *        added.
+   */
+  void CorrectCellBalance(std::uint64_t cell_global_id,
+                          const std::vector<FaceOrientation>& orientations,
+                          const std::vector<bool>& vacuum_boundary_faces,
+                          const std::vector<double>& sigma_t,
+                          const std::vector<double>& projected_integral,
+                          std::vector<double>& source,
+                          std::vector<std::vector<double>>& leakage,
+                          std::vector<double>& alpha,
+                          std::vector<char>& leakage_fallback,
+                          ConservationSummary& summary,
+                          double& out_flow) const;
+
+  /**
+   * Ray traces the near-source region of a source and enforces conservation cell by cell.
+   *
+   * The cells are first traced independently, on OPENSN_NUM_THREADS threads, and then corrected
+   * one after the other in sweep order. The result does not depend on the number of threads.
+   */
   void RaytraceNearSourceRegion(const SourcePoint& source_point);
+
+  /**
+   * Ray traces one near-source cell: the leakage through its outgoing faces, its flux projected
+   * on the finite element basis, and the upwind face terms of its bulk neighbors, all before
+   * the conservation correction. It reads nothing that the tracing or the correction of another
+   * cell writes, so several threads may trace different cells.
+   */
+  void TraceNearSourceCell(const SourcePoint& source_point,
+                           size_t c,
+                           bool is_exact_neighbor,
+                           RawNearSourceCell& raw);
 
   void ProjectReflectedImageSources(unsigned int progress_interval);
 
+  /// Uncollided flux at @p qp_xyz, a point of @p cell. @p face_index is the face of the cell
+  /// the point lies on, or -1 for a point inside the cell.
   std::vector<double> RaytraceLine(const Cell& cell,
                                    const Vector3& qp_xyz,
                                    const SourcePoint& source_point,
+                                   int face_index = -1,
                                    double tolerance = 1.0e-12);
 
   /// Zero-allocation variant: writes into pre-allocated @p phi_out and reuses the three
   /// scratch vectors. All four buffers must be sized to @p num_groups_ before the first call
   /// (they are reset internally each call, so no manual clearing is needed between calls).
   /// On return, @p scratch_mfp holds the optical depth from the source to @p qp_xyz per group.
+  /// The optical depth is computed by the ray tracer selected with the "ray_tracer" parameter.
   void RaytraceLineInto(const Cell& cell,
                         const Vector3& qp_xyz,
                         const SourcePoint& source_point,
@@ -125,7 +233,77 @@ protected:
                         std::vector<std::pair<size_t, double>>& scratch_segs,
                         std::vector<double>& scratch_bp,
                         std::vector<double>& scratch_mfp,
+                        int face_index = -1,
                         double tolerance = 1.0e-12);
+
+  /// Number of displaced start points tried for a path whose crossings are not consistent.
+  static constexpr size_t num_start_displacements = 4;
+
+  /**
+   * Returns @p point displaced into its cell: by @p attempt times 1e-10 of @p to_centroid, the
+   * vector from the point to the cell centroid, plus 1e-11 of its length in a direction that
+   * differs for each attempt, 1 to num_start_displacements. A path that passes through an edge
+   * within round-off, or lies in the plane of a face, has no consistent set of crossings; the
+   * path from the displaced point does, and its lengths differ by about 1e-10 of the cell size.
+   */
+  static Vector3
+  DisplaceStartPoint(const Vector3& point, const Vector3& to_centroid, size_t attempt);
+
+  /**
+   * Returns the part of the path from @p point towards a source between the fractions @p begin
+   * and @p end of the unfolded path, which runs along @p unfolded_direction, folded back into
+   * the domain by reflection in the planes it has crossed. For a physical source there is no
+   * plane and the path is returned unchanged.
+   */
+  static std::pair<Vector3, Vector3> FoldSegment(const Vector3& point,
+                                                 const Vector3& unfolded_direction,
+                                                 double begin,
+                                                 double end,
+                                                 const std::vector<ReflectionPlane>& planes);
+
+  /**
+   * Optical depth between a point of a cell and a source, by walking from cell to cell with the
+   * MeshSegmentTracer.
+   *
+   * @p breakpoints are the fractions of the unfolded path at which it crosses a reflecting
+   * plane, with 0 and 1 at the ends. The path through each cell is accumulated in
+   * @p scratch_segs. A path to a physical source that leaves a non-convex domain gets an infinite
+   * optical depth, so the source contributes no uncollided flux at that point, and is counted in
+   * rays_left_mesh_; a path to an image source that leaves the mesh is an error. Thread-safe.
+   */
+  void ComputeCellWalkOpticalDepth(const Cell& cell,
+                                   const Vector3& qp_xyz,
+                                   const SourcePoint& source_point,
+                                   std::vector<std::pair<size_t, double>>& scratch_segs,
+                                   const std::vector<double>& breakpoints,
+                                   std::vector<double>& optical_depth,
+                                   double tolerance);
+
+  /**
+   * Optical depth between a point of a cell and a source, from the lengths of the path in each
+   * material. The path is intersected with the material hull only, so its cost does not grow
+   * with the number of cells it crosses.
+   *
+   * The crossings must be consistent with the material of the cell; for a point on a face
+   * (@p face_index >= 0) the material beyond the face is accepted too. When they are not, which
+   * can only happen when the path passes through a hull edge or vertex within round-off, the
+   * start point is displaced into the cell by about 1e-10 of its distance to the cell centroid
+   * and the path is traced again.
+   *
+   * A path to a physical source that leaves a non-convex domain, through the exterior material
+   * of the hull, gets an infinite optical depth and is counted in rays_left_mesh_, as with the
+   * cell walk; a path to an image source that leaves the mesh is an error. Thread-safe.
+   */
+  void ComputeHullOpticalDepth(const Cell& cell,
+                               const Vector3& qp_xyz,
+                               const SourcePoint& source_point,
+                               const std::vector<double>& breakpoints,
+                               int face_index,
+                               std::vector<double>& optical_depth,
+                               double tolerance);
+
+  /// Builds the material hull, its tracer and the hull data of the source points. Collective.
+  void BuildMaterialHull();
 
   /// Integrals of the uncollided flux of a point source over a cell.
   struct ExactCellIntegrals
@@ -217,6 +395,19 @@ protected:
   /// Rays from quadrature points to a point source that left the mesh before reaching it. In a
   /// non-convex domain with vacuum boundaries their uncollided flux is zero.
   mutable std::atomic<size_t> rays_left_mesh_ = 0;
+
+  RayTracerType ray_tracer_type_ = RayTracerType::CELL_WALK;
+  /// Name of the HullSegmentTracer implementation used by the material-hull ray tracer.
+  std::string hull_tracer_backend_;
+  std::shared_ptr<const MaterialHull> hull_;
+  std::unique_ptr<HullSegmentTracer> hull_tracer_;
+  /// Total cross section of each hull material, indexed [material][group]. The last material is
+  /// the exterior, a void.
+  std::vector<std::vector<double>> hull_sigma_t_;
+  /// Hull material of each local cell.
+  std::vector<std::uint32_t> cell_hull_materials_;
+  /// Number of paths of this rank traced again from a displaced start point.
+  std::atomic<size_t> hull_retraced_segments_ = 0;
 
   unsigned int ell_max_ = 0;
   /// Integrate the leakages and volume integrals of the cells that share a vertex with a point

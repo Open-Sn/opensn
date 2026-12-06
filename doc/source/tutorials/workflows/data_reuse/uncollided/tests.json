@@ -43,6 +43,18 @@
         "key": "UncollidedNearSourceLineFineMeanRelativeError=",
         "goldvalue": 0.004268264408586,
         "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedSweepHullMaxDifferenceFromCellWalk=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedSweepHullLineMeanRelativeError=",
+        "goldvalue": 0.01704424107794,
+        "rel_tol": 1e-08
       }
     ]
   },

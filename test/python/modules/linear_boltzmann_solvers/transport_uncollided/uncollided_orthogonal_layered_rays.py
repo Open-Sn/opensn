@@ -17,6 +17,10 @@ of the straight line from the source to the boundary point. The line crosses z =
 once, so tau is exact, and each face is integrated with a composite Gauss-Legendre rule whose
 panels meet at z = 0, where the integrand has a kink. The reference changes by less than 1e-11
 when the panels are doubled.
+
+The optional argument ray_tracer="material_hull" traces the paths against the material hull instead
+of walking them through the cells. Every cell is ray traced, so it gives the outflow of the cell
+walk to round-off.
 """
 
 import importlib
@@ -43,6 +47,11 @@ uncollided_utils = importlib.import_module("uncollided_unstructured_utils")
 composite_rule = uncollided_utils.composite_rule
 remove_file = uncollided_utils.remove_file
 volume_integral = uncollided_utils.volume_integral
+
+# Optional argument. ray_tracer="material_hull" traces the paths against the material hull
+# instead of walking them through the cells.
+if "ray_tracer" not in globals():
+    ray_tracer = "cell_walk"
 
 SIGMA_GROUND, SIGMA_ABOVE = 0.15, 1.0e-4
 SOURCE = (1030.0, 1010.0, 100.0)
@@ -107,6 +116,7 @@ def outflow(exact_near_source_leakage):
         near_source=[RPPLogicalVolume(infx=True, infy=True, infz=True)],
         exact_near_source_leakage=exact_near_source_leakage,
         scattering_order=0,
+        ray_tracer=ray_tracer,
     )
     solver = UncollidedSolver(problem=problem, file_name=file_name, progress_interval=0)
     solver.Initialize()
