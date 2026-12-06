@@ -98,8 +98,8 @@ struct HullSegmentFrame
  * [0, 1] are not reported. The fraction is computed relative to the start point and carries a
  * round-off of a few units in the last place, so a triangle within about 1e-16 of the segment
  * length from an end point can be reported or missed, on either side of that end point. The end
- * point of a segment must therefore not lie on a triangle that is not excluded; see
- * MaterialHull::FindEndPointExclusions.
+ * point of a segment must therefore be farther than this round-off, about 1e-15 times the segment
+ * length, from every triangle that is not excluded; see MaterialHull::FindEndPointExclusions.
  */
 bool IntersectSegmentTriangle(const HullSegmentFrame& frame,
                               const std::array<Vector3, 3>& triangle,

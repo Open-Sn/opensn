@@ -225,9 +225,10 @@ must not lie this close to a facet it is not on: such a facet is excluded too.
 
 The fraction of a crossing carries a round-off of a few units in the last place,
 so a facet within about :math:`10^{-16} L` of the end point can be reported or
-missed. This is why the end point must not lie on a facet that is not excluded.
-The tolerance above covers this as long as :math:`L` is less than about
-:math:`10^6` times the length of the edges of the hull near the end point.
+missed. This is why the end point must be farther than this round-off, about
+:math:`10^{-15} L`, from every facet that is not excluded. The tolerance above
+covers this as long as :math:`L` is less than about :math:`10^6` times the
+length of the edges of the hull near the end point.
 
 Implementation
 --------------
