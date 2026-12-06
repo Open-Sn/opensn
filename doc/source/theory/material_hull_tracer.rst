@@ -259,15 +259,21 @@ ignore and the material at the source is that of its cell.
 else, the quadrature points, the projection, the exact integration next to the
 source and the conservation correction, is shared by the two tracers.
 
-The near-source cells are processed in two passes. ``TraceNearSourceCell``
-computes what a cell needs from ray tracing: the leakage through its outgoing
-faces, its projected flux, and the exact integrals of the cells next to the
-source. It reads nothing that another cell writes, so the cells are traced on
+The near-source cells are processed in batches of at most 16384 cells, taken in
+sweep order, and each batch in two passes. ``TraceNearSourceCell`` computes what
+a cell needs from ray tracing: the leakage through its outgoing faces, its
+projected flux, and the exact integrals of the cells next to the source. It
+reads nothing that another cell writes, so the cells of a batch are traced on
 ``OPENSN_NUM_THREADS`` threads. ``CorrectCellBalance`` then applies the
-conservation correction to one cell at a time, in sweep order. Its inputs are
-the corrected leakage of the cells upwind and a few numbers of the cell itself:
-its raw leakages, the integral of its projected flux, its total cross section
-and the part of the source emitted into it.
+conservation correction to one cell of the batch at a time, in sweep order. Its
+inputs are the corrected leakage of the cells upwind and a few numbers of the
+cell itself: its raw leakages, the integral of its projected flux, its total
+cross section and the part of the source emitted into it. The ray-traced data of
+a batch is released once the batch is corrected; only the corrected leakage of a
+cell is kept, until the last cell downwind of it has read it. The memory of the
+ray-traced data is therefore that of one batch, whatever the size of the
+near-source region, and the result does not depend on the batch size: the cells
+are corrected in the same order and with the same arithmetic.
 
 ``ComputeHullOpticalDepth`` checks every path:
 

@@ -1703,44 +1703,15 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
     }
   }
 
-  // Trace every near-source cell. The ray-traced data of a cell does not depend on the other
-  // cells, so the cells are shared among the threads; each thread writes to the cells it takes.
+  // The near-source cells are traced and corrected in batches of at most batch_size cells, in
+  // sweep order, so that the ray-traced data of one batch only is held at a time. The ray-traced
+  // data of a cell does not depend on the other cells, so the cells of a batch are shared among
+  // the threads; each thread writes to the cells it takes. The batch is then corrected cell by
+  // cell, from the source outward: the corrected leakage out of a cell is the leakage into the
+  // cells downwind of it, which can be in a later batch, so that leakage is kept until the last
+  // of them has read it.
+  constexpr size_t batch_size = 16384;
   const size_t num_near_cells = near_spls_.size();
-  std::vector<RawNearSourceCell> raw_cells(num_near_cells);
-  {
-    const size_t num_threads =
-      std::min<size_t>(std::max(1U, opensn_num_threads), std::max<size_t>(1, num_near_cells));
-    if (num_threads > 1)
-      log.Log() << "Tracing " << num_near_cells << " near-source cells with " << num_threads
-                << " threads";
-    std::atomic<size_t> next_cell = 0;
-    std::exception_ptr worker_exception;
-    std::mutex exception_mutex;
-    auto TraceCells = [&](const size_t /*thread_id*/)
-    {
-      try
-      {
-        for (size_t n = next_cell.fetch_add(1); n < num_near_cells; n = next_cell.fetch_add(1))
-          TraceNearSourceCell(
-            source_point, near_spls_[n], is_exact_neighbor[near_spls_[n]], raw_cells[n]);
-      }
-      catch (...)
-      {
-        // Let the other threads stop at their next cell.
-        next_cell.store(num_near_cells);
-        std::scoped_lock lock(exception_mutex);
-        if (not worker_exception)
-          worker_exception = std::current_exception();
-      }
-    };
-    WorkerThreads workers(num_threads - 1);
-    for (size_t thread_id = 1; thread_id < num_threads; ++thread_id)
-      workers.Launch(TraceCells, thread_id);
-    TraceCells(0);
-    workers.JoinAll();
-    if (worker_exception)
-      std::rethrow_exception(worker_exception);
-  }
 
   // Position of each near-source cell in the sweep order.
   constexpr size_t not_near_source = std::numeric_limits<size_t>::max();
@@ -1748,126 +1719,196 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
   for (size_t n = 0; n < num_near_cells; ++n)
     near_index[near_spls_[n]] = n;
 
-  // Enforce conservation cell by cell, from the source outward: the corrected leakage out of a
-  // cell is the leakage into the cells downwind of it.
+  // Number of downwind cells that have not yet read the corrected leakage of each cell.
+  std::vector<size_t> pending_readers(num_near_cells, 0);
   for (size_t n = 0; n < num_near_cells; ++n)
   {
     const size_t c = near_spls_[n];
-    auto& raw = raw_cells[n];
     const Cell& cell = grid_->GetLocalCell(c);
-
-    const auto& cell_mapping = sdm.GetCellMapping(cell);
-    const size_t cell_num_faces = cell.faces.size();
-    const size_t cell_num_nodes = cell_mapping.GetNumNodes();
-    const bool is_source_cell = raw.is_source_cell;
-    auto& cell_bulk_rhs = raw.bulk_rhs;
-    const auto& bulk_face_rhs_weights = raw.bulk_face_rhs_weights;
-    auto& phi = raw.phi;
-    auto& cell_leakage = raw.leakage;
-
-    if (raw.is_exact_neighbor)
-      ++(raw.integrated_exactly ? exact_neighbor_count : exact_neighbor_fallback_count);
-    if (is_source_cell and not raw.integrated_exactly)
-      log.Log0Warning() << GetName() << ": cell " << cell.global_id
-                        << " containing the point source at " << pt_loc.PrintStr()
-                        << " has a face that is not directly visible from the source. Its "
-                           "flux is projected from quadrature points, which is inaccurate "
-                           "near the source.";
-
-    // Retrieve leakage in from incoming faces. Nothing enters through a boundary face, whose
-    // leakage stays zero.
-    for (size_t f = 0; f < cell_num_faces; ++f)
+    for (size_t f = 0; f < cell.faces.size(); ++f)
       if (cell_face_orientations_[c][f] == FOINCOMING and cell.faces[f].has_neighbor)
       {
-        const size_t neigh_id = cell.faces[f].GetNeighborLocalID(grid_.get());
-        const size_t neigh_face_ind = cell.faces[f].GetNeighborAdjacentFaceIndex(grid_.get());
-        OpenSnLogicalErrorIf(near_index[neigh_id] == not_near_source,
+        const size_t upwind = near_index[cell.faces[f].GetNeighborLocalID(grid_.get())];
+        OpenSnLogicalErrorIf(upwind == not_near_source,
                              GetName() + ": near-source cell " + std::to_string(cell.global_id) +
                                " has an upwind cell outside the near-source region.");
-        cell_leakage[f] = raw_cells[near_index[neigh_id]].leakage[neigh_face_ind];
+        OpenSnLogicalErrorIf(upwind >= n,
+                             GetName() + ": near-source cell " + std::to_string(cell.global_id) +
+                               " comes before an upwind cell in the sweep order.");
+        ++pending_readers[upwind];
       }
+  }
+  // Corrected leakage of the cells that have downwind cells still to correct, [face][group].
+  std::vector<std::vector<std::vector<double>>> corrected_leakage(num_near_cells);
 
-    // Transport view
-    const auto& transport_view = cell_transport_views_[c];
-    const auto& xs = transport_view.GetXS();
-    const auto& sigma_t = xs.GetSigmaTotal();
-
-    const auto& fe_intgrl_values = unit_cell_matrices_[cell.local_id];
-    const auto& IntV_shapeI = fe_intgrl_values.intV_shapeI;
-
-    // Enforce conservation
-    std::vector<double> source(num_groups_, 0.);
-
-    // Use the point source subscriber list as the source of truth instead of
-    // re-testing geometry.  This matters for sources exactly on a face or
-    // vertex: subscriber discovery intentionally includes every incident cell,
-    // while a sharp point-in-cell test can reject some of those cells through
-    // roundoff.  The uncollided flux streams radially from the source, so each
-    // incident cell receives the fraction of the source emitted into the solid
-    // angle it subtends, not a volume-weighted share.
-    if (is_source_cell)
+  const size_t num_threads =
+    std::min<size_t>(std::max(1U, opensn_num_threads), std::max<size_t>(1, num_near_cells));
+  if (num_threads > 1)
+    log.Log() << "Tracing " << num_near_cells << " near-source cells with " << num_threads
+              << " threads";
+  std::vector<RawNearSourceCell> raw_cells;
+  for (size_t begin = 0; begin < num_near_cells; begin += batch_size)
+  {
+    const size_t end = std::min(begin + batch_size, num_near_cells);
+    raw_cells.assign(end - begin, RawNearSourceCell{});
     {
-      const double angle_fraction = SubtendedAngleFraction(cell, pt_loc);
-      source_angle_fraction += angle_fraction;
-      for (size_t g = 0; g < num_groups_; ++g)
-        source[g] += strength[g] * angle_fraction;
-    }
-
-    // Integral of the projected flux, before the correction.
-    std::vector<double> projected_integral(num_groups_, 0.0);
-    for (size_t g = 0; g < num_groups_; ++g)
-      for (size_t i = 0; i < cell_num_nodes; ++i)
-        projected_integral[g] += IntV_shapeI(i) * phi[g](i);
-
-    std::vector<bool> vacuum_boundary_faces(cell_num_faces, false);
-    for (size_t f = 0; f < cell_num_faces; ++f)
-      vacuum_boundary_faces[f] =
-        not cell.faces[f].has_neighbor and not IsReflectingBoundary(cell.faces[f].neighbor_id);
-
-    // Apply the cell-wise correction from Woodsford et al. (2026), Eqs. (24)-(25), to the
-    // leakages, then to the flux and to the bulk interface source.
-    std::vector<double> alpha;
-    std::vector<char> leakage_fallback;
-    CorrectCellBalance(cell.global_id,
-                       cell_face_orientations_[c],
-                       vacuum_boundary_faces,
-                       sigma_t,
-                       projected_integral,
-                       source,
-                       cell_leakage,
-                       alpha,
-                       leakage_fallback,
-                       summary,
-                       out_flow_);
-    for (size_t g = 0; g < num_groups_; ++g)
-    {
-      phi[g].Scale(alpha[g]);
-      if (leakage_fallback[g] != 0)
+      const size_t batch_threads = std::min(num_threads, end - begin);
+      std::atomic<size_t> next_cell = begin;
+      std::exception_ptr worker_exception;
+      std::mutex exception_mutex;
+      auto TraceCells = [&](const size_t /*thread_id*/)
       {
-        // The outgoing faces share the source equally, as a uniform face flux.
-        for (auto& [jr, rhs_g] : cell_bulk_rhs)
-          rhs_g[g] = 0.0;
-        for (size_t f = 0; f < cell_num_faces; ++f)
-          if (cell_face_orientations_[c][f] == FOOUTGOING)
-            for (const auto& [jr, weight] : bulk_face_rhs_weights[f])
-              cell_bulk_rhs[jr][g] += cell_leakage[f][g] * weight;
-      }
-      else
-        for (auto& [jr, rhs_g] : cell_bulk_rhs)
-          rhs_g[g] *= alpha[g];
+        try
+        {
+          for (size_t n = next_cell.fetch_add(1); n < end; n = next_cell.fetch_add(1))
+            TraceNearSourceCell(source_point,
+                                near_spls_[n],
+                                is_exact_neighbor[near_spls_[n]],
+                                raw_cells[n - begin]);
+        }
+        catch (...)
+        {
+          // Let the other threads stop at their next cell.
+          next_cell.store(end);
+          std::scoped_lock lock(exception_mutex);
+          if (not worker_exception)
+            worker_exception = std::current_exception();
+        }
+      };
+      WorkerThreads workers(batch_threads - 1);
+      for (size_t thread_id = 1; thread_id < batch_threads; ++thread_id)
+        workers.Launch(TraceCells, thread_id);
+      TraceCells(0);
+      workers.JoinAll();
+      if (worker_exception)
+        std::rethrow_exception(worker_exception);
     }
 
-    // The bulk sweep receives the analytic ray-traced interface current.
-    for (const auto& [ir, rhs_g] : cell_bulk_rhs)
-      for (size_t g = 0; g < num_groups_; ++g)
-        destination_phi_[ir * num_groups_ + g] += rhs_g[g];
-
-    // Update flux solution
-    for (size_t i = 0; i < cell_num_nodes; ++i)
+    // Enforce conservation cell by cell, from the source outward.
+    for (size_t n = begin; n < end; ++n)
     {
-      const auto ir = sdm.MapDOFLocal(cell, i);
+      const size_t c = near_spls_[n];
+      auto& raw = raw_cells[n - begin];
+      const Cell& cell = grid_->GetLocalCell(c);
+
+      const auto& cell_mapping = sdm.GetCellMapping(cell);
+      const size_t cell_num_faces = cell.faces.size();
+      const size_t cell_num_nodes = cell_mapping.GetNumNodes();
+      const bool is_source_cell = raw.is_source_cell;
+      auto& cell_bulk_rhs = raw.bulk_rhs;
+      const auto& bulk_face_rhs_weights = raw.bulk_face_rhs_weights;
+      auto& phi = raw.phi;
+      auto& cell_leakage = raw.leakage;
+
+      if (raw.is_exact_neighbor)
+        ++(raw.integrated_exactly ? exact_neighbor_count : exact_neighbor_fallback_count);
+      if (is_source_cell and not raw.integrated_exactly)
+        log.Log0Warning() << GetName() << ": cell " << cell.global_id
+                          << " containing the point source at " << pt_loc.PrintStr()
+                          << " has a face that is not directly visible from the source. Its "
+                             "flux is projected from quadrature points, which is inaccurate "
+                             "near the source.";
+
+      // Retrieve leakage in from incoming faces. Nothing enters through a boundary face, whose
+      // leakage stays zero. The leakage of an upwind cell is released once its last downwind
+      // cell has read it.
+      for (size_t f = 0; f < cell_num_faces; ++f)
+        if (cell_face_orientations_[c][f] == FOINCOMING and cell.faces[f].has_neighbor)
+        {
+          const size_t neigh_id = cell.faces[f].GetNeighborLocalID(grid_.get());
+          const size_t neigh_face_ind = cell.faces[f].GetNeighborAdjacentFaceIndex(grid_.get());
+          const size_t upwind = near_index[neigh_id];
+          cell_leakage[f] = corrected_leakage[upwind][neigh_face_ind];
+          if (--pending_readers[upwind] == 0)
+            std::vector<std::vector<double>>().swap(corrected_leakage[upwind]);
+        }
+
+      // Transport view
+      const auto& transport_view = cell_transport_views_[c];
+      const auto& xs = transport_view.GetXS();
+      const auto& sigma_t = xs.GetSigmaTotal();
+
+      const auto& fe_intgrl_values = unit_cell_matrices_[cell.local_id];
+      const auto& IntV_shapeI = fe_intgrl_values.intV_shapeI;
+
+      // Enforce conservation
+      std::vector<double> source(num_groups_, 0.);
+
+      // Use the point source subscriber list as the source of truth instead of
+      // re-testing geometry.  This matters for sources exactly on a face or
+      // vertex: subscriber discovery intentionally includes every incident cell,
+      // while a sharp point-in-cell test can reject some of those cells through
+      // roundoff.  The uncollided flux streams radially from the source, so each
+      // incident cell receives the fraction of the source emitted into the solid
+      // angle it subtends, not a volume-weighted share.
+      if (is_source_cell)
+      {
+        const double angle_fraction = SubtendedAngleFraction(cell, pt_loc);
+        source_angle_fraction += angle_fraction;
+        for (size_t g = 0; g < num_groups_; ++g)
+          source[g] += strength[g] * angle_fraction;
+      }
+
+      // Integral of the projected flux, before the correction.
+      std::vector<double> projected_integral(num_groups_, 0.0);
       for (size_t g = 0; g < num_groups_; ++g)
-        destination_phi_[ir * num_groups_ + g] = phi[g](i);
+        for (size_t i = 0; i < cell_num_nodes; ++i)
+          projected_integral[g] += IntV_shapeI(i) * phi[g](i);
+
+      std::vector<bool> vacuum_boundary_faces(cell_num_faces, false);
+      for (size_t f = 0; f < cell_num_faces; ++f)
+        vacuum_boundary_faces[f] =
+          not cell.faces[f].has_neighbor and not IsReflectingBoundary(cell.faces[f].neighbor_id);
+
+      // Apply the cell-wise correction from Woodsford et al. (2026), Eqs. (24)-(25), to the
+      // leakages, then to the flux and to the bulk interface source.
+      std::vector<double> alpha;
+      std::vector<char> leakage_fallback;
+      CorrectCellBalance(cell.global_id,
+                         cell_face_orientations_[c],
+                         vacuum_boundary_faces,
+                         sigma_t,
+                         projected_integral,
+                         source,
+                         cell_leakage,
+                         alpha,
+                         leakage_fallback,
+                         summary,
+                         out_flow_);
+      for (size_t g = 0; g < num_groups_; ++g)
+      {
+        phi[g].Scale(alpha[g]);
+        if (leakage_fallback[g] != 0)
+        {
+          // The outgoing faces share the source equally, as a uniform face flux.
+          for (auto& [jr, rhs_g] : cell_bulk_rhs)
+            rhs_g[g] = 0.0;
+          for (size_t f = 0; f < cell_num_faces; ++f)
+            if (cell_face_orientations_[c][f] == FOOUTGOING)
+              for (const auto& [jr, weight] : bulk_face_rhs_weights[f])
+                cell_bulk_rhs[jr][g] += cell_leakage[f][g] * weight;
+        }
+        else
+          for (auto& [jr, rhs_g] : cell_bulk_rhs)
+            rhs_g[g] *= alpha[g];
+      }
+
+      // The bulk sweep receives the analytic ray-traced interface current.
+      for (const auto& [ir, rhs_g] : cell_bulk_rhs)
+        for (size_t g = 0; g < num_groups_; ++g)
+          destination_phi_[ir * num_groups_ + g] += rhs_g[g];
+
+      // Update flux solution
+      for (size_t i = 0; i < cell_num_nodes; ++i)
+      {
+        const auto ir = sdm.MapDOFLocal(cell, i);
+        for (size_t g = 0; g < num_groups_; ++g)
+          destination_phi_[ir * num_groups_ + g] = phi[g](i);
+      }
+
+      // Keep the corrected leakage for the downwind cells.
+      if (pending_readers[n] > 0)
+        corrected_leakage[n] = std::move(cell_leakage);
     }
   }
 
