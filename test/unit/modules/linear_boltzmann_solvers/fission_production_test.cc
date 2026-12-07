@@ -85,7 +85,8 @@ TEST(FissionProductionTest, AnalyticAffineFluxWithDelayedAdjointAndScaledXS)
       auto [problem, right_xs] = MakeProductionProblem(adjoint, delayed);
       const auto& sdm = problem->GetSpatialDiscretization();
       const auto& unknowns = problem->GetUnknownManager();
-      auto phi = problem->GetPhiNewLocal();
+      const auto initial_phi = std::as_const(*problem).GetPhiNewLocal().Data();
+      std::vector<double> phi(initial_phi.begin(), initial_phi.end());
       for (const auto& cell : problem->GetGrid()->GetLocalCells())
       {
         const auto& nodes = sdm.GetCellNodeLocations(*cell);
@@ -125,7 +126,8 @@ TEST(FissionProductionTest, NormalizedCellFissionSourcesAndRMSChange)
   // Unit flux in both groups. Each of the 16 cells has area 1/16. The production per unit flux of
   // the right material is 1.2 times that of the left, so the normalized source of a cell is
   // 1 / 17.6 on the left and 1.2 / 17.6 on the right.
-  auto phi = problem->GetPhiNewLocal();
+  const auto initial_phi = std::as_const(*problem).GetPhiNewLocal().Data();
+  std::vector<double> phi(initial_phi.begin(), initial_phi.end());
   std::fill(phi.begin(), phi.end(), 1.0);
   const auto previous = ComputeNormalizedCellFissionSources(*problem, phi);
   ASSERT_EQ(previous.size(), grid.GetLocalCellCount());
@@ -191,7 +193,8 @@ TEST(FissionProductionTest, FissionSourceHelpersBoundaryCases)
   // The normalization needs a positive, finite global production. Every rank sees the same
   // global production, so all ranks throw together.
   auto [problem, right_xs] = MakeProductionProblem(false, false);
-  auto phi = problem->GetPhiNewLocal();
+  const auto initial_phi = std::as_const(*problem).GetPhiNewLocal().Data();
+  std::vector<double> phi(initial_phi.begin(), initial_phi.end());
   std::fill(phi.begin(), phi.end(), 0.0);
   EXPECT_THROW(ComputeNormalizedCellFissionSources(*problem, phi), std::logic_error);
   std::fill(phi.begin(), phi.end(), std::numeric_limits<double>::quiet_NaN());
@@ -210,7 +213,8 @@ TEST(FissionProductionTest, NormalizedSourcesOfSubnormalProduction)
   // normalized sources do not depend on the flux scale, so they match those of a unit flux to the
   // precision of the subnormal values.
   auto [problem, right_xs] = MakeProductionProblem(false, false);
-  auto phi = problem->GetPhiNewLocal();
+  const auto initial_phi = std::as_const(*problem).GetPhiNewLocal().Data();
+  std::vector<double> phi(initial_phi.begin(), initial_phi.end());
   std::fill(phi.begin(), phi.end(), 1.0);
   const auto reference = ComputeNormalizedCellFissionSources(*problem, phi);
   std::fill(phi.begin(), phi.end(), 1.0e-309);

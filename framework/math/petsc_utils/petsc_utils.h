@@ -8,6 +8,7 @@
 #include <petscsnes.h>
 #include <optional>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace opensn
@@ -312,5 +313,67 @@ std::string GetPETScConvergedReasonstring(KSPConvergedReason reason);
 
 /// Gets the string value of a converged reason.
 std::string GetPETScConvergedReasonstring(SNESConvergedReason reason);
+
+/**
+ * Checks out the local array of a PETSc vector (VecGetArrayRead when `read_only`, VecGetArray
+ * otherwise) and restores it on destruction, including during stack unwinding, unless Restore()
+ * already returned it. A failed restore in the destructor is ignored, since it cannot be reported
+ * there; call Restore() on the normal path so that a failure throws.
+ *
+ * Whether the array is checked out is tracked by a flag, not by the pointer: on a rank without
+ * local entries PETSc may return a null array, which must still be restored.
+ */
+template <bool read_only>
+class ScopedVecArray
+{
+public:
+  using Pointer = std::conditional_t<read_only, const PetscScalar*, PetscScalar*>;
+
+  explicit ScopedVecArray(Vec vec) : vec_(vec)
+  {
+    if constexpr (read_only)
+      OpenSnPETScCall(VecGetArrayRead(vec_, &array_));
+    else
+      OpenSnPETScCall(VecGetArray(vec_, &array_));
+    checked_out_ = true;
+  }
+
+  ScopedVecArray(const ScopedVecArray&) = delete;
+  ScopedVecArray& operator=(const ScopedVecArray&) = delete;
+  ScopedVecArray(ScopedVecArray&&) = delete;
+  ScopedVecArray& operator=(ScopedVecArray&&) = delete;
+
+  ~ScopedVecArray()
+  {
+    // Unwinding path: an error here cannot be reported, so it is ignored.
+    if (checked_out_)
+      (void)RestoreImpl();
+  }
+
+  /// The checked-out array; null after Restore(), and possibly null without local entries.
+  Pointer Get() const { return array_; }
+
+  /// Restores the array, reporting a PETSc error by throwing. Does nothing if already restored.
+  void Restore()
+  {
+    if (checked_out_)
+      OpenSnPETScCall(RestoreImpl());
+  }
+
+private:
+  PetscErrorCode RestoreImpl()
+  {
+    // Cleared first, so that the destructor does not restore again after a failed restore.
+    checked_out_ = false;
+    if constexpr (read_only)
+      return VecRestoreArrayRead(vec_, &array_);
+    else
+      return VecRestoreArray(vec_, &array_);
+  }
+
+  Vec vec_;
+  Pointer array_ = nullptr;
+  bool checked_out_ = false;
+};
 
 } // namespace opensn
