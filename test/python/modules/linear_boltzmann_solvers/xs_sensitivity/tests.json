@@ -124,6 +124,51 @@
     ]
   },
   {
+    "file": "fixed_source_2d_repartition_write.py",
+    "comment": "Writes 4-file adjoint flux-moment and angular-flux sets of a 2D detector problem, read on 3 ranks by fixed_source_2d_repartition_read.py",
+    "num_procs": 4,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_REPARTITION_WRITE_DONE=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "fixed_source_2d_repartition_read.py",
+    "comment": "Background sigma_t and scatter sensitivities of a 2D detector response on 3 ranks, from adjoint data written on 4 ranks, match central finite differences of the forward response and the sensitivities with the adjoint solved on 3 ranks",
+    "num_procs": 3,
+    "dependency": "fixed_source_2d_repartition_write.py",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_REPARTITION_SIGMA_T_FD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_REPARTITION_SCATTER_FD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_REPARTITION_SIGMA_T_MEMORY_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_REPARTITION_SCATTER_MEMORY_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
     "file": "scatter_relative_adjoint_mode.py",
     "comment": "1D reflective infinite-medium absolute and relative scatter sensitivities with asymmetric scattering, computed in adjoint and in forward mode",
     "num_procs": 1,

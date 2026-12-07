@@ -174,6 +174,10 @@ struct SetSpec
   std::optional<std::pair<size_t, std::uint64_t>> stray_file;
   /// Added to the first group of every groupset.
   std::uint64_t first_group_shift = 0;
+  /// Groups of each groupset.
+  std::vector<std::uint64_t> groups_per_groupset = GROUPS_PER_GROUPSET;
+  /// First group of each groupset, recorded instead of the contiguous ranges if set.
+  std::optional<std::vector<std::uint64_t>> first_groups;
   double centroid_spacing = 1.0e-9;
   /// Store each face's nodes in reverse order.
   bool reverse_nodes = false;
@@ -206,7 +210,8 @@ WriteSet(const std::string& file_base, const SetSpec& spec)
     {
       ASSERT_TRUE(H5CreateAttribute(id, "format_version", *spec.format_version));
     }
-    ASSERT_TRUE(H5CreateAttribute(id, "num_groupsets", std::uint64_t{GROUPS_PER_GROUPSET.size()}));
+    ASSERT_TRUE(
+      H5CreateAttribute(id, "num_groupsets", std::uint64_t{spec.groups_per_groupset.size()}));
     if (spec.write_adjoint)
     {
       ASSERT_TRUE(H5CreateAttribute<bool>(id, "adjoint", spec.adjoint));
@@ -268,18 +273,20 @@ WriteSet(const std::string& file_base, const SetSpec& spec)
       ASSERT_TRUE(H5WriteDataset1D(id, mesh + "/M_ij", mass));
     }
 
-    for (size_t gs = 0; gs < GROUPS_PER_GROUPSET.size(); ++gs)
+    for (size_t gs = 0; gs < spec.groups_per_groupset.size(); ++gs)
     {
       const auto group = "groupset_" + std::to_string(gs);
       ASSERT_TRUE(H5CreateGroup(id, group));
       ASSERT_TRUE(
         H5CreateAttribute(id, group + "/num_directions", std::uint64_t{DIRECTIONS.size()}));
-      ASSERT_TRUE(H5CreateAttribute(id, group + "/num_groups", GROUPS_PER_GROUPSET[gs]));
+      ASSERT_TRUE(H5CreateAttribute(id, group + "/num_groups", spec.groups_per_groupset[gs]));
       if (spec.write_first_group)
       {
         std::uint64_t first_group = spec.first_group_shift;
         for (size_t prior = 0; prior < gs; ++prior)
-          first_group += GROUPS_PER_GROUPSET[prior];
+          first_group += spec.groups_per_groupset[prior];
+        if (spec.first_groups.has_value())
+          first_group = spec.first_groups->at(gs);
         ASSERT_TRUE(H5CreateAttribute(id, group + "/first_group", first_group));
       }
       std::vector<double> omega, wt;
@@ -307,7 +314,7 @@ WriteSet(const std::string& file_base, const SetSpec& spec)
               const auto d = spec.reverse_directions ? DIRECTIONS.size() - 1 - k : k;
               const double mu_d = DIRECTIONS[d][0] * tag.normal_x;
               const bool enters = spec.adjoint ? mu_d > 0.0 : mu_d < 0.0;
-              for (std::uint64_t g = 0; g < GROUPS_PER_GROUPSET[gs]; ++g)
+              for (std::uint64_t g = 0; g < spec.groups_per_groupset[gs]; ++g)
               {
                 const auto c = FluxCoefficients(spec.adjoint, tag.side, DIRECTIONS[d], gs, g);
                 psi.push_back(c[0] + c[1] * node_y);
@@ -546,6 +553,54 @@ TEST_F(SurfaceResponseDataTest, RejectsFileOfAnotherSet)
   spec.stray_file = std::make_pair(size_t{2}, std::uint64_t{8});
   EXPECT_THROW(DistributeSurfaceAngularFluxes(Write("stray", spec), ALL_TAGS, mpi_comm),
                std::logic_error);
+}
+
+TEST_F(SurfaceResponseDataTest, RejectsPartitionWithOtherTagsOrGroupsets)
+{
+  // File 0 stores plane_u and plane_d in two one-group groupsets that both start at group 0. File
+  // 1, with the same set identifier, stores one groupset and the tags plane_u_u, plane_u_d,
+  // plane_d_u, and plane_d_d, to which the resolved names plane_u and plane_d expand. Its entries,
+  // sampled one groupset per two tags, match file 0's header, so only a check of every tag and
+  // groupset keeps file 1's data from being read as plane_u and plane_d in two groupsets.
+  SetSpec first;
+  first.groups_per_groupset = {1, 1};
+  first.first_groups = std::vector<std::uint64_t>{0, 0};
+  first.tags = {
+    {"plane_u", 0.5, 1.0, 'u', {{0, 1, 2}, {}}},
+    {"plane_d", 0.5, -1.0, 'd', {{0, 1, 2}, {}}},
+  };
+  SetSpec other;
+  other.groups_per_groupset = {1};
+  for (const auto* name : {"plane_u_u", "plane_u_d", "plane_d_u", "plane_d_d"})
+  {
+    const bool d_side = std::string(name).ends_with("_d");
+    other.tags.push_back({name, 0.5, d_side ? -1.0 : 1.0, d_side ? 'd' : 'u', {{}, {3, 4, 5, 6}}});
+  }
+  const auto file_base = Write("layout", first);
+  const auto other_base = Write("layout_other", other);
+  std::filesystem::rename(other_base + "1.h5", file_base + "1.h5");
+
+  EXPECT_THROW(DistributeSurfaceAngularFluxes(file_base, {"plane_u", "plane_d"}, mpi_comm),
+               std::logic_error);
+  // Every rank left the read, so a following collective completes.
+  int count = 1;
+  mpi_comm.all_reduce(count, mpi::op::sum<int>());
+  EXPECT_EQ(count, mpi_comm.size());
+}
+
+TEST_F(SurfaceResponseDataTest, RejectsAnImpossibleFileCount)
+{
+  // A recorded count above INT_MAX cannot come from an MPI run, so rank 0 rejects it when it reads
+  // file 0. Without that check the read would still fail, at the first missing partition, so this
+  // test guards the rejection, not its reason.
+  auto spec = ForwardSpec();
+  spec.recorded_partitions = std::numeric_limits<std::uint64_t>::max();
+  EXPECT_THROW(DistributeSurfaceAngularFluxes(Write("huge_count", spec), ALL_TAGS, mpi_comm),
+               std::logic_error);
+  // Every rank left the read, so a following collective completes.
+  int count = 1;
+  mpi_comm.all_reduce(count, mpi::op::sum<int>());
+  EXPECT_EQ(count, mpi_comm.size());
 }
 
 TEST_F(SurfaceResponseDataTest, RejectsQuadratureDifferingAcrossFiles)
