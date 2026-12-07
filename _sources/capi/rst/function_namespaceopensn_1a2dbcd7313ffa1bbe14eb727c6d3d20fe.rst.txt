@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a2dbcd7313ffa1bbe14eb727c6d3d20fe:
+
+Function opensn::ComputeFissionProduction(const LBSProblem&, std::span<const double>)
+=====================================================================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_compute_lbs_compute.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ComputeFissionProduction(const LBSProblem&, std::span<const double>)
+   :project: opensn

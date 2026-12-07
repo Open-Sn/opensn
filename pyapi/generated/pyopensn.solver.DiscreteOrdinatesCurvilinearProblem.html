@@ -359,29 +359,49 @@ alive.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.GetPhiNewLocal">
 <span class="sig-name descname"><span class="pre">GetPhiNewLocal</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem" title="pyopensn.solver.LBSProblem"><span class="pre">pyopensn.solver.LBSProblem</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">memoryview</span></span></span><a class="headerlink" href="#pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.GetPhiNewLocal" title="Link to this definition"></a></dt>
-<dd><p>Get the current scalar flux iterate (local vector).</p>
+<dd><p>Get the current flux-moment iterate on this rank.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Memory view of the local new scalar flux vector.</p>
+<dd class="field-odd"><p>Read-only view of the local new flux moments: one <code class="docutils literal notranslate"><span class="pre">float</span></code> per local node, moment,
+and group, in node-major, then moment, then group order. Local nodes are numbered cell
+by cell in local cell order, so <code class="docutils literal notranslate"><span class="pre">numpy.asarray(view).reshape(-1,</span> <span class="pre">num_groups)</span></code> gives
+one row per node and moment.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p>memoryview</p>
 </dd>
 </dl>
+<p class="rubric">Notes</p>
+<p>For a problem with one groupset the view aliases the solver’s storage without copying it.
+With several groupsets the solver stores each groupset separately, so the view holds a
+reordered copy taken when this method is called. In both cases, call this method again after
+a solve, or after a call that reconfigures the problem (such as changing boundary options,
+the mode, adjoint mode, or cross sections), instead of reusing an earlier view: such a call
+can move the storage, which leaves an earlier aliasing view invalid.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.GetPhiOldLocal">
 <span class="sig-name descname"><span class="pre">GetPhiOldLocal</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem" title="pyopensn.solver.LBSProblem"><span class="pre">pyopensn.solver.LBSProblem</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">memoryview</span></span></span><a class="headerlink" href="#pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.GetPhiOldLocal" title="Link to this definition"></a></dt>
-<dd><p>Get the previous scalar flux iterate (local vector).</p>
+<dd><p>Get the previous flux-moment iterate on this rank.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Memory view of the local old scalar flux vector.</p>
+<dd class="field-odd"><p>Read-only view of the local old flux moments: one <code class="docutils literal notranslate"><span class="pre">float</span></code> per local node, moment,
+and group, in node-major, then moment, then group order. Local nodes are numbered cell
+by cell in local cell order, so <code class="docutils literal notranslate"><span class="pre">numpy.asarray(view).reshape(-1,</span> <span class="pre">num_groups)</span></code> gives
+one row per node and moment.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p>memoryview</p>
 </dd>
 </dl>
+<p class="rubric">Notes</p>
+<p>For a problem with one groupset the view aliases the solver’s storage without copying it.
+With several groupsets the solver stores each groupset separately, so the view holds a
+reordered copy taken when this method is called. In both cases, call this method again after
+a solve, or after a call that reconfigures the problem (such as changing boundary options,
+the mode, adjoint mode, or cross sections), instead of reusing an earlier view: such a call
+can move the storage, which leaves an earlier aliasing view invalid.</p>
 </dd></dl>
 
 <dl class="py method">

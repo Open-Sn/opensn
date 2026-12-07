@@ -92,26 +92,26 @@
 <dl class="cpp class">
 <dt class="sig sig-object cpp" id="_CPPv4I0EN6opensn18DeviceVectorMirrorE">
 <span class="k"><span class="pre">template</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">typename</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">T</span></span></span><span class="p"><span class="pre">&gt;</span></span><br /><span class="target" id="classopensn_1_1_device_vector_mirror"></span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">DeviceVectorMirror</span></span></span><a class="headerlink" href="#_CPPv4I0EN6opensn18DeviceVectorMirrorE" title="Link to this definition"></a><br /></dt>
-<dd><p>Memory pinner for an <code class="docutils literal notranslate"><span class="pre">std::vector</span></code>. </p>
-<p>Pin memory (lock the memory page) allocated by an <code class="docutils literal notranslate"><span class="pre">std::vector</span></code> to RAM and allocate its associated memory on GPU. </p>
+<dd><p>Device copy of a <a class="reference internal" href="classopensn_1_1_groupset_blocked_vector.html#classopensn_1_1_groupset_blocked_vector"><span class="std std-ref">GroupsetBlockedVector</span></a>, such as the scalar flux or the source moments. </p>
+<p>The device memory holds the whole vector with each block at its offset in the vector, so a kernel finds a groupset’s block at <a class="reference internal" href="classopensn_1_1_groupset_blocked_vector.html#classopensn_1_1_groupset_blocked_vector_1aa2f980ed6e3d9acbd361b595b0690f77"><span class="std std-ref">GroupsetBlockedVector::GetBlockOffset</span></a>. Transfers move one block, and their host side is the block’s current storage, which a solver may have redirected. The host vector must outlive the mirror and keep its size. </p>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn18DeviceVectorMirror18DeviceVectorMirrorERNSt6vectorI1TEE">
-<span class="target" id="classopensn_1_1_device_vector_mirror_1a2480846fd990b0d0abce862a7afc472a"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">DeviceVectorMirror</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="#_CPPv4I0EN6opensn18DeviceVectorMirrorE" title="opensn::DeviceVectorMirror::T"><span class="n"><span class="pre">T</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">src</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn18DeviceVectorMirror18DeviceVectorMirrorERNSt6vectorI1TEE" title="Link to this definition"></a><br /></dt>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn18DeviceVectorMirror18DeviceVectorMirrorER21GroupsetBlockedVector">
+<span class="target" id="classopensn_1_1_device_vector_mirror_1abfcd9750d88fcd25ebe62e30ecdde946"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">explicit</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">DeviceVectorMirror</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="classopensn_1_1_groupset_blocked_vector.html#_CPPv4N6opensn21GroupsetBlockedVectorE" title="opensn::GroupsetBlockedVector"><span class="n"><span class="pre">GroupsetBlockedVector</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">host</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn18DeviceVectorMirror18DeviceVectorMirrorER21GroupsetBlockedVector" title="Link to this definition"></a><br /></dt>
 <dd><p>Constructor. </p>
 </dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn18DeviceVectorMirror12CopyToDeviceEv">
-<span class="target" id="classopensn_1_1_device_vector_mirror_1a64fab1cdffc8021e031f8cc81582bf2b"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CopyToDevice</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn18DeviceVectorMirror12CopyToDeviceEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Copy data to GPU. </p>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn18DeviceVectorMirror17CopyBlockToDeviceENSt6size_tE">
+<span class="target" id="classopensn_1_1_device_vector_mirror_1a5f1315e10f0072a6656056fb904ef4e7"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CopyBlockToDevice</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">block</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn18DeviceVectorMirror17CopyBlockToDeviceENSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Copy the current host storage of block <code class="docutils literal notranslate"><span class="pre">block</span></code> to its place in device memory. </p>
 </dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn18DeviceVectorMirror14CopyFromDeviceEv">
-<span class="target" id="classopensn_1_1_device_vector_mirror_1a906c9122df7917b72d8e95271fffc032"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CopyFromDevice</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn18DeviceVectorMirror14CopyFromDeviceEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Copy data from GPU. </p>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn18DeviceVectorMirror19CopyBlockFromDeviceENSt6size_tE">
+<span class="target" id="classopensn_1_1_device_vector_mirror_1ab6db99f19596d31bdb97c2d33a229d90"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CopyBlockFromDevice</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">block</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn18DeviceVectorMirror19CopyBlockFromDeviceENSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Copy block <code class="docutils literal notranslate"><span class="pre">block</span></code> from device memory to its current host storage. </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -119,19 +119,6 @@
 <span class="target" id="classopensn_1_1_device_vector_mirror_1a710b20454b5bb726c1ce73407bdd2c35"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><a class="reference internal" href="#_CPPv4I0EN6opensn18DeviceVectorMirrorE" title="opensn::DeviceVectorMirror::T"><span class="n"><span class="pre">T</span></span></a><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetDevicePtr</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn18DeviceVectorMirror12GetDevicePtrEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Get pointer to device memory. </p>
 </dd></dl>
-
-</div>
-<div class="breathe-sectiondef docutils container">
-<p class="breathe-sectiondef-title rubric" id="breathe-section-title-protected-attributes">Protected Attributes</p>
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn18DeviceVectorMirror5host_E">
-<span class="target" id="classopensn_1_1_device_vector_mirror_1acaf632faabf36321820a0060cb1065d8"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="#_CPPv4I0EN6opensn18DeviceVectorMirrorE" title="opensn::DeviceVectorMirror::T"><span class="n"><span class="pre">T</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">host_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn18DeviceVectorMirror5host_E" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn18DeviceVectorMirror7device_E">
-<span class="target" id="classopensn_1_1_device_vector_mirror_1a737b85d8c6a59e74379aabb2ac2b83d6"></span><span class="n"><span class="pre">crb</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">DeviceMemory</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="#_CPPv4I0EN6opensn18DeviceVectorMirrorE" title="opensn::DeviceVectorMirror::T"><span class="n"><span class="pre">T</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">device_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn18DeviceVectorMirror7device_E" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
 
 </div>
 </dd></dl>

@@ -32,7 +32,15 @@ Includes
 
 - ``caribou/main.hpp``
 
-- ``vector`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`)
+- ``cstddef``
+
+- ``modules/linear_boltzmann_solvers/lbs_problem/groupset_blocked_vector.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_groupset_blocked_vector.h`)
+
+- ``stdexcept``
+
+- ``type_traits``
+
+- ``utility``
 
 
 

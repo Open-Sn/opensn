@@ -91,6 +91,7 @@
 <span class="cp">#pragma once</span>
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/groupset_blocked_vector.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/mesh/mesh/mesh.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;petscksp.h&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
@@ -125,13 +126,6 @@
 <span class="w">                                                </span><span class="n">PhiSTLOption</span><span class="w"> </span><span class="n">src</span><span class="p">,</span>
 <span class="w">                                                </span><span class="kt">int64_t</span><span class="w"> </span><span class="n">offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
 
-<span class="w">  </span><span class="c1">/// Disassembles a groupset-scoped PETSc vector back into a primary STL vector.</span>
-<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetPrimarySTLvectorFromGSPETScVec</span><span class="p">(</span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span>
-<span class="w">                                                </span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span>
-<span class="w">                                                </span><span class="n">Vec</span><span class="w"> </span><span class="n">src</span><span class="p">,</span>
-<span class="w">                                                </span><span class="n">PhiSTLOption</span><span class="w"> </span><span class="n">dest</span><span class="p">,</span>
-<span class="w">                                                </span><span class="kt">int64_t</span><span class="w"> </span><span class="n">offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
-
 <span class="w">  </span><span class="c1">/// Assembles a vector for a given group span from a source vector.</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetGroupScopedPETScVecFromPrimarySTLvector</span><span class="p">(</span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span>
 <span class="w">                                                         </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">first_group_id</span><span class="p">,</span>
@@ -146,35 +140,17 @@
 <span class="w">                                                         </span><span class="n">Vec</span><span class="w"> </span><span class="n">src</span><span class="p">,</span>
 <span class="w">                                                         </span><span class="n">PhiSTLOption</span><span class="w"> </span><span class="n">dest</span><span class="p">);</span>
 
-<span class="w">  </span><span class="c1">/// Copies one groupset scope from source STL vector to destination STL vector.</span>
+<span class="w">  </span><span class="c1">/// Copies the block of one groupset from a source to a destination flux-moment vector.</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">GSScopedCopyPrimarySTLvectors</span><span class="p">(</span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span>
 <span class="w">                                            </span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span>
-<span class="w">                                            </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">src</span><span class="p">,</span>
-<span class="w">                                            </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">dest</span><span class="p">);</span>
+<span class="w">                                            </span><span class="k">const</span><span class="w"> </span><span class="n">GroupsetBlockedSpan</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">src</span><span class="p">,</span>
+<span class="w">                                            </span><span class="k">const</span><span class="w"> </span><span class="n">GroupsetBlockedSpan</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">dest</span><span class="p">);</span>
 
 <span class="w">  </span><span class="c1">/// Copies one groupset scope between primary STL vectors selected by phi options.</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">GSScopedCopyPrimarySTLvectors</span><span class="p">(</span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span>
 <span class="w">                                            </span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span>
 <span class="w">                                            </span><span class="n">PhiSTLOption</span><span class="w"> </span><span class="n">src</span><span class="p">,</span>
 <span class="w">                                            </span><span class="n">PhiSTLOption</span><span class="w"> </span><span class="n">dest</span><span class="p">);</span>
-
-<span class="w">  </span><span class="c1">/// Copies the groupset part of a primary STL vector into a packed vector of that size.</span>
-<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">GetGSScopedValues</span><span class="p">(</span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span>
-<span class="w">                                </span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span>
-<span class="w">                                </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">src</span><span class="p">,</span>
-<span class="w">                                </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">packed</span><span class="p">);</span>
-
-<span class="w">  </span><span class="c1">/// Copies a packed vector made by GetGSScopedValues into the groupset part of a primary vector.</span>
-<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetGSScopedValues</span><span class="p">(</span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span>
-<span class="w">                                </span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span>
-<span class="w">                                </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">packed</span><span class="p">,</span>
-<span class="w">                                </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">dest</span><span class="p">);</span>
-
-<span class="w">  </span><span class="c1">/// Sets the groupset part of a primary STL vector to a value.</span>
-<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetGSScopedValues</span><span class="p">(</span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span>
-<span class="w">                                </span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span>
-<span class="w">                                </span><span class="kt">double</span><span class="w"> </span><span class="n">value</span><span class="p">,</span>
-<span class="w">                                </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">dest</span><span class="p">);</span>
 
 <span class="w">  </span><span class="c1">/// Assembles a PETSc vector from multiple groupsets.</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetMultiGSPETScVecFromPrimarySTLvector</span><span class="p">(</span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span>
@@ -189,6 +165,11 @@
 <span class="w">                                                     </span><span class="n">PhiSTLOption</span><span class="w"> </span><span class="n">which_phi</span><span class="p">);</span>
 
 <span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Calls `func(idx, mapped_idx)` for groups [gsi, gsi + gss) at every local node and moment, with</span>
+<span class="cm">   * `mapped_idx` relative to the groupset's block. The groups must belong to one groupset, whose</span>
+<span class="cm">   * groups are stored contiguously.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Functor</span><span class="o">&gt;</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">int64_t</span>
 <span class="w">  </span><span class="n">GroupsetScopedCopy</span><span class="p">(</span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">gsi</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">gss</span><span class="p">,</span><span class="w"> </span><span class="n">Functor</span><span class="w"> </span><span class="n">func</span><span class="p">);</span>

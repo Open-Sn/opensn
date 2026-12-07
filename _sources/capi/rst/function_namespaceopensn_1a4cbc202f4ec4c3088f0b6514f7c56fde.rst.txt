@@ -1,4 +1,4 @@
-.. _exhale_function_namespaceopensn_1afe44630e8d8c5d1a9f622ac02c8311e8:
+.. _exhale_function_namespaceopensn_1a4cbc202f4ec4c3088f0b6514f7c56fde:
 
 Function opensn::ApplyDSACorrectionToDelayedAngularFlux
 =======================================================
@@ -10,5 +10,5 @@ Function Documentation
 ----------------------
 
 
-.. doxygenfunction:: opensn::ApplyDSACorrectionToDelayedAngularFlux(DiscreteOrdinatesProblem&, const LBSGroupset&, const std::vector<double>&)
+.. doxygenfunction:: opensn::ApplyDSACorrectionToDelayedAngularFlux(DiscreteOrdinatesProblem&, const LBSGroupset&, std::span<const double>)
    :project: opensn

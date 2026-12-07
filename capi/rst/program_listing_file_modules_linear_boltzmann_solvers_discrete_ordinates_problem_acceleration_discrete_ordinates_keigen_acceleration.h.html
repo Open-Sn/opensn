@@ -91,6 +91,8 @@
 <span class="cp">#pragma once</span>
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/parameters/input_parameters.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/groupset_blocked_vector.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
@@ -198,14 +200,19 @@
 <span class="cm">   * Takes an input vector that is the local version of a PWLD discrete space and then</span>
 <span class="cm">   * makes it continuous by applying nodal averages.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">NodallyAveragedPWLDVector</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">input</span><span class="p">,</span>
-<span class="w">                                 </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">output</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">NodallyAveragedPWLDVector</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">input</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">output</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
-<span class="w">  </span><span class="c1">/// Copies only the scalar moments from an lbs primary flux moments vector.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyOnlyPhi0</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">phi_in</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">phi_local</span><span class="p">);</span>
+<span class="w">  </span><span class="c1">/// Copies only the scalar moments from a whole lbs primary flux moments vector.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyOnlyPhi0</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">phi_in</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">phi_local</span><span class="p">);</span>
 
-<span class="w">  </span><span class="c1">/// Copies back only the scalar moments to a lbs primary flux vector.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Copies back only the scalar moments to a lbs primary flux vector, sized to the flux-moment</span>
+<span class="cm">   * layout first if it is empty.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ProjectBackPhi0</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">input</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">output</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Copies back only the scalar moments to a whole lbs primary flux vector.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ProjectBackPhi0</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">input</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">output</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="c1">/// Appends an error if an AAH groupset does one sweep per iteration (unstable for this method).</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">RequireMultipleAAHSweeps</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">errors</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
@@ -234,11 +241,11 @@
 <span class="w">  </span><span class="c1">/// Front groupset from the LBSProblem</span>
 <span class="w">  </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">front_gs_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Source moments vector from the LBSProblem</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">q_moments_local_</span><span class="p">;</span>
+<span class="w">  </span><span class="n">GroupsetBlockedVector</span><span class="o">&amp;</span><span class="w"> </span><span class="n">q_moments_local_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Last updated flux vector from the LBSProblem</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">phi_old_local_</span><span class="p">;</span>
+<span class="w">  </span><span class="n">GroupsetBlockedVector</span><span class="o">&amp;</span><span class="w"> </span><span class="n">phi_old_local_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Newest updated flux vector from the LBSProblem</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">phi_new_local_</span><span class="p">;</span>
+<span class="w">  </span><span class="n">GroupsetBlockedVector</span><span class="o">&amp;</span><span class="w"> </span><span class="n">phi_new_local_</span><span class="p">;</span>
 
 <span class="w">  </span><span class="c1">/// Associated PI solver, filled during Initialize()</span>
 <span class="w">  </span><span class="n">PowerIterationKEigenSolver</span><span class="o">*</span><span class="w"> </span><span class="n">solver_</span><span class="p">;</span>

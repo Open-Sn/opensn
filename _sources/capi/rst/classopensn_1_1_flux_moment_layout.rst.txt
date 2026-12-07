@@ -1,0 +1,27 @@
+.. _exhale_class_classopensn_1_1_flux_moment_layout:
+
+Class FluxMomentLayout
+======================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_flux_moment_layout.h`
+
+
+Nested Relationships
+--------------------
+
+
+Nested Types
+************
+
+- :ref:`exhale_struct_structopensn_1_1_flux_moment_layout_1_1_group_range`
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::FluxMomentLayout
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

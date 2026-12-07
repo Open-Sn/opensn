@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Function opensn::ComputeAngularSource(const CellLBSView&amp;, std::size_t, unsigned int, unsigned int, std::size_t, const double *, const std::vector&lt;double&gt;&amp;, double *) &mdash; OpenSn 1.0.1 documentation</title>
+  <title>Function opensn::ComputeFissionProduction(const LBSProblem&amp;, std::span&lt;const double&gt;) &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
@@ -26,8 +26,8 @@
     <script src="../../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
     <link rel="search" title="Search" href="../../search.html" />
-    <link rel="next" title="Function opensn::ComputeBalance" href="function_namespaceopensn_1a34bfa5e3ac31f79a84eb9e4fdce91166.html" />
-    <link rel="prev" title="Function opensn::ComputeAngularSource(const SweepChunk::GroupsetMoments&amp;, std::size_t, std::size_t, unsigned int, std::size_t, const double *, double *)" href="function_namespaceopensn_1ab0d087da54d00a5eda5a44f10aa0e792.html" /> 
+    <link rel="next" title="Function opensn::ComputeFissionRate(const LBSProblem&amp;, const GroupsetBlockedSpan&lt;const double&gt;&amp;)" href="function_namespaceopensn_1a5d09bd6f2ca4d3e76a79a5e152d81892.html" />
+    <link rel="prev" title="Function opensn::ComputeFissionProduction(const LBSProblem&amp;, const GroupsetBlockedSpan&lt;const double&gt;&amp;)" href="function_namespaceopensn_1ad9756d0a32e45c78e4f0bfdd2e2643b4.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -67,7 +67,7 @@
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a1af06d1ab7a9c35fb0bbf2d9251c748d.html">Function opensn::AddTimeAbsorptionToDiffusionCoefficient</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ad6c141021758d85d7b0ab620c671c65c.html">Function opensn::AppendNumericField(std::ostream&amp;, const std::string&amp;, const std::size_t, const bool)</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a342b161d6ffcc3980ca41dc5d5a38659.html">Function opensn::AppendNumericField(std::ostream&amp;, const std::string&amp;, const double, const NumericFormat, const bool)</a></li>
-<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1afe44630e8d8c5d1a9f622ac02c8311e8.html">Function opensn::ApplyDSACorrectionToDelayedAngularFlux</a></li>
+<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a4cbc202f4ec4c3088f0b6514f7c56fde.html">Function opensn::ApplyDSACorrectionToDelayedAngularFlux</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a4b34773f7d28fd41bb4f55c0549eca18.html">Function opensn::AssertReadableFile</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a177b73b5df38403f1ebd18ff52244206.html">Function opensn::AssocLegendre</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a556977d415bfd9ce00414f43ab64d02e.html">Function opensn::BindDevice</a></li>
@@ -108,28 +108,31 @@
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1aa2e0f8b0d2a01c4da06dad248d229bfc.html">Function opensn::CheckPlaneTetIntersect</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a3245523263defd9529aa855d5d5d0564.html">Function opensn::CheckPointInTriangle</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a424af08ea8d40e3b52aa385036240185.html">Function opensn::ClosureRTheta</a></li>
-<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a73d135702388e49b031d7a42276319c8.html">Function opensn::CMFDApplyFineCellRatios</a></li>
+<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a531b911666379ee327dec6eca86fc812.html">Function opensn::CMFDApplyFineCellRatios</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a646dfcfc46186b1aa1cadd10eaed46b5.html">Function opensn::CMFDComputeFineCellRatios</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ab88e86d8adc0a219519f4e0ece9597f5.html">Function opensn::CMFDCountSignChangingRatios</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1af0b55849abe962510d49c993e822d420.html">Function opensn::CMFDRatioChangesSign</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a7663509cae88ed8876c4c9b9ecd4f7f8.html">Function opensn::CMFDRelativeBalanceResidual</a></li>
-<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1adf1a3da59a6e53ac9c5775d31c928702.html">Function opensn::CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem&amp;, unsigned int, unsigned int, unsigned int, const CMFDCoarseMesh&amp;, const std::vector&lt;double&gt;&amp;)</a></li>
-<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a1003ac6b77f9886c19dfdfd94c977d46.html">Function opensn::CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem&amp;, unsigned int, unsigned int, const CMFDCoarseMesh&amp;, const std::vector&lt;double&gt;&amp;)</a></li>
+<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ac9af54cadc5e292322119e5fa1e2bb90.html">Function opensn::CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem&amp;, unsigned int, unsigned int, unsigned int, const CMFDCoarseMesh&amp;, std::span&lt;const double&gt;)</a></li>
+<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a2307869f87dea8878f5517e606304114.html">Function opensn::CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem&amp;, unsigned int, unsigned int, const CMFDCoarseMesh&amp;, std::span&lt;const double&gt;)</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a97d808c24531d22343e840533a950f11.html">Function opensn::CommunicateGhostEntries</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ab0d087da54d00a5eda5a44f10aa0e792.html">Function opensn::ComputeAngularSource(const SweepChunk::GroupsetMoments&amp;, std::size_t, std::size_t, unsigned int, std::size_t, const double *, double *)</a></li>
-<li class="toctree-l4 current"><a class="current reference internal" href="#">Function opensn::ComputeAngularSource(const CellLBSView&amp;, std::size_t, unsigned int, unsigned int, std::size_t, const double *, const std::vector&lt;double&gt;&amp;, double *)</a></li>
+<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ad65f15ecacd41288f16a3865f5257fb2.html">Function opensn::ComputeAngularSource(const CellLBSView&amp;, std::size_t, unsigned int, unsigned int, std::size_t, const double *, std::span&lt;const double&gt;, double *)</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a34bfa5e3ac31f79a84eb9e4fdce91166.html">Function opensn::ComputeBalance</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a2c8745b535a9a21dc512fc3e3cc02e60.html">Function opensn::ComputeBalanceTable</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a7f30277627d8374f844363c3ec7fd990.html">Function opensn::ComputeDelayedFissionProduction</a></li>
-<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ab5a8027c86354f1c4f4c6bca1bc7df44.html">Function opensn::ComputeFissionProduction</a></li>
-<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1aee9196a158eb2c2f70975ad9ceaaa3a5.html">Function opensn::ComputeFissionRate</a></li>
+<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ad9756d0a32e45c78e4f0bfdd2e2643b4.html">Function opensn::ComputeFissionProduction(const LBSProblem&amp;, const GroupsetBlockedSpan&lt;const double&gt;&amp;)</a></li>
+<li class="toctree-l4 current"><a class="current reference internal" href="#">Function opensn::ComputeFissionProduction(const LBSProblem&amp;, std::span&lt;const double&gt;)</a></li>
+<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a5d09bd6f2ca4d3e76a79a5e152d81892.html">Function opensn::ComputeFissionRate(const LBSProblem&amp;, const GroupsetBlockedSpan&lt;const double&gt;&amp;)</a></li>
+<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a538fcc3fee6d8588dbcb6d8d24daf7f4.html">Function opensn::ComputeFissionRate(const LBSProblem&amp;, std::span&lt;const double&gt;)</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a5534954283d8af43885bde27cba9adbf.html">Function opensn::ComputeFissionSourceRMSChange</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ad137c5d303e39cb4af7e7e2bebd821a1.html">Function opensn::ComputeGroupBlockSize</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1aa83a904d5c173c8c54fb7c3128cd91d3.html">Function opensn::ComputeL2Change</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1aaff48373fd5011d4e3dfcc0c1cbe4345.html">Function opensn::ComputeL2PhiChange</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ad002bcc4c1dcc2738c4d0fd368900b73.html">Function opensn::ComputeLeakage(DiscreteOrdinatesProblem&amp;, unsigned int, uint64_t)</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a95a52d7647aca8c9c10bdeb47a313a02.html">Function opensn::ComputeLeakage(DiscreteOrdinatesProblem&amp;, const std::vector&lt;uint64_t&gt;&amp;)</a></li>
-<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a4e77b2855e1f461b99f71af2d63a4acc.html">Function opensn::ComputeNormalizedCellFissionSources</a></li>
+<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ac6be39ebdf54360b710724749746fd9b.html">Function opensn::ComputeNormalizedCellFissionSources(const LBSProblem&amp;, const GroupsetBlockedSpan&lt;const double&gt;&amp;)</a></li>
+<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ad380d918ab688d20225c3dda20555a39.html">Function opensn::ComputeNormalizedCellFissionSources(const LBSProblem&amp;, std::span&lt;const double&gt;)</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a5fa684488ae4b880d74974a25dbc7f8e.html">Function opensn::ComputePointwisePhiChange(LBSProblem&amp;, int, std::optional&lt;const std::reference_wrapper&lt;std::vector&lt;double&gt;&gt;&gt;)</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a51176969ce3442bc4c9492a34225d366.html">Function opensn::ComputePointwisePhiChange(LBSProblem&amp;, std::optional&lt;const std::reference_wrapper&lt;std::vector&lt;double&gt;&gt;&gt;)</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1aeb1c59f2a4920332ef1b60133ec0f687.html">Function opensn::ComputePointwisePhiChange(LBSProblem&amp;, std::vector&lt;int&gt;, std::optional&lt;const std::reference_wrapper&lt;std::vector&lt;double&gt;&gt;&gt;)</a></li>
@@ -392,7 +395,7 @@
   <ul class="wy-breadcrumbs">
       <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
           <li class="breadcrumb-item"><a href="index.html">C++ API</a></li>
-      <li class="breadcrumb-item active">Function opensn::ComputeAngularSource(const CellLBSView&amp;, std::size_t, unsigned int, unsigned int, std::size_t, const double *, const std::vector&lt;double&gt;&amp;, double *)</li>
+      <li class="breadcrumb-item active">Function opensn::ComputeFissionProduction(const LBSProblem&amp;, std::span&lt;const double&gt;)</li>
       <li class="wy-breadcrumbs-aside">
       </li>
   </ul>
@@ -401,18 +404,17 @@
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
            <div itemprop="articleBody">
              
-  <section id="function-opensn-computeangularsource-const-celllbsview-std-size-t-unsigned-int-unsigned-int-std-size-t-const-double-const-std-vector-double-double">
-<span id="exhale-function-namespaceopensn-1a6e23d6f645c817d782f7c46fac7ce706"></span><h1>Function opensn::ComputeAngularSource(const CellLBSView&amp;, std::size_t, unsigned int, unsigned int, std::size_t, const double *, const std::vector&lt;double&gt;&amp;, double *)<a class="headerlink" href="#function-opensn-computeangularsource-const-celllbsview-std-size-t-unsigned-int-unsigned-int-std-size-t-const-double-const-std-vector-double-double" title="Link to this heading"></a></h1>
+  <section id="function-opensn-computefissionproduction-const-lbsproblem-std-span-const-double">
+<span id="exhale-function-namespaceopensn-1a2dbcd7313ffa1bbe14eb727c6d3d20fe"></span><h1>Function opensn::ComputeFissionProduction(const LBSProblem&amp;, std::span&lt;const double&gt;)<a class="headerlink" href="#function-opensn-computefissionproduction-const-lbsproblem-std-span-const-double" title="Link to this heading"></a></h1>
 <ul class="simple">
-<li><p>Defined in <a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_sweep_chunk.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-chunks-sweep-chunk-h"><span class="std std-ref">File sweep_chunk.h</span></a></p></li>
+<li><p>Defined in <a class="reference internal" href="file_modules_linear_boltzmann_solvers_lbs_problem_compute_lbs_compute.h.html#file-modules-linear-boltzmann-solvers-lbs-problem-compute-lbs-compute-h"><span class="std std-ref">File lbs_compute.h</span></a></p></li>
 </ul>
 <section id="function-documentation">
 <h2>Function Documentation<a class="headerlink" href="#function-documentation" title="Link to this heading"></a></h2>
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn20ComputeAngularSourceERK11CellLBSViewNSt6size_tEjjNSt6size_tEPKdRKNSt6vectorIdEEPd">
-<span class="target" id="namespaceopensn_1a6e23d6f645c817d782f7c46fac7ce706"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-prename descclassname"><span class="n"><span class="pre">opensn</span></span><span class="p"><span class="pre">::</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">ComputeAngularSource</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_cell_l_b_s_view.html#_CPPv4N6opensn11CellLBSViewE" title="opensn::CellLBSView"><span class="n"><span class="pre">CellLBSView</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">cell_transport_view</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">num_nodes</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">num_moments</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">gs_gi</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">gs_size</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="n sig-param"><span class="pre">m2d_row</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">source_moments</span></span>, <span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="n sig-param"><span class="pre">nodal_source</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn20ComputeAngularSourceERK11CellLBSViewNSt6size_tEjjNSt6size_tEPKdRKNSt6vectorIdEEPd" title="Link to this definition"></a><br /></dt>
-<dd><p>Evaluate the angular source of one direction at the nodes of a cell for every group of a groupset: nodal_source[i * gs_size + g] = sum over m of m2d_row[m] * q(i, m, gs_gi + g). </p>
-<p>The source moments of a node are contiguous in memory, ordered by moment and then by group, so this reads them in memory order. The moments are summed in increasing order. A sweep kernel calls this once per cell and direction and then applies the mass matrix once per group, not once per moment. <code class="docutils literal notranslate"><span class="pre">nodal_source</span></code> must hold num_nodes * gs_size values. </p>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24ComputeFissionProductionERK10LBSProblemNSt4spanIKdEE">
+<span class="target" id="namespaceopensn_1a2dbcd7313ffa1bbe14eb727c6d3d20fe"></span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="sig-prename descclassname"><span class="n"><span class="pre">opensn</span></span><span class="p"><span class="pre">::</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">ComputeFissionProduction</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_l_b_s_problem.html#_CPPv4N6opensn10LBSProblemE" title="opensn::LBSProblem"><span class="n"><span class="pre">LBSProblem</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">lbs_problem</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">phi</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24ComputeFissionProductionERK10LBSProblemNSt4spanIKdEE" title="Link to this definition"></a><br /></dt>
+<dd><p>ComputeFissionProduction of a whole flux-moment vector <code class="docutils literal notranslate"><span class="pre">phi</span></code> in the problem’s layout. </p>
 </dd></dl>
 
 </section>
@@ -422,8 +424,8 @@
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
-        <a href="function_namespaceopensn_1ab0d087da54d00a5eda5a44f10aa0e792.html" class="btn btn-neutral float-left" title="Function opensn::ComputeAngularSource(const SweepChunk::GroupsetMoments&amp;, std::size_t, std::size_t, unsigned int, std::size_t, const double *, double *)" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="function_namespaceopensn_1a34bfa5e3ac31f79a84eb9e4fdce91166.html" class="btn btn-neutral float-right" title="Function opensn::ComputeBalance" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="function_namespaceopensn_1ad9756d0a32e45c78e4f0bfdd2e2643b4.html" class="btn btn-neutral float-left" title="Function opensn::ComputeFissionProduction(const LBSProblem&amp;, const GroupsetBlockedSpan&lt;const double&gt;&amp;)" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="function_namespaceopensn_1a5d09bd6f2ca4d3e76a79a5e152d81892.html" class="btn btn-neutral float-right" title="Function opensn::ComputeFissionRate(const LBSProblem&amp;, const GroupsetBlockedSpan&lt;const double&gt;&amp;)" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

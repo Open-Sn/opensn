@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a5d09bd6f2ca4d3e76a79a5e152d81892:
+
+Function opensn::ComputeFissionRate(const LBSProblem&, const GroupsetBlockedSpan<const double>&)
+================================================================================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_compute_lbs_compute.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ComputeFissionRate(const LBSProblem&, const GroupsetBlockedSpan<const double>&)
+   :project: opensn

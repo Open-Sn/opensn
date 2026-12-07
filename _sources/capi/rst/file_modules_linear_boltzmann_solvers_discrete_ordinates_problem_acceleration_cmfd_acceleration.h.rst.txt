@@ -46,6 +46,8 @@ Includes
 
 - ``petscksp.h``
 
+- ``span``
+
 - ``string`` (:ref:`file_framework_logging_stringstream_color.h`)
 
 - ``tuple``

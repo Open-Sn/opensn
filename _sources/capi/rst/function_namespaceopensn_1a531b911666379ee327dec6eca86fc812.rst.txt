@@ -1,4 +1,4 @@
-.. _exhale_function_namespaceopensn_1a73d135702388e49b031d7a42276319c8:
+.. _exhale_function_namespaceopensn_1a531b911666379ee327dec6eca86fc812:
 
 Function opensn::CMFDApplyFineCellRatios
 ========================================
@@ -10,5 +10,5 @@ Function Documentation
 ----------------------
 
 
-.. doxygenfunction:: opensn::CMFDApplyFineCellRatios(const DiscreteOrdinatesProblem&, unsigned int, unsigned int, unsigned int, const std::vector<double>&, bool, std::vector<double>&)
+.. doxygenfunction:: opensn::CMFDApplyFineCellRatios(const DiscreteOrdinatesProblem&, unsigned int, unsigned int, unsigned int, const std::vector<double>&, bool, std::span<double>)
    :project: opensn

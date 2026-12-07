@@ -38,6 +38,8 @@ Includes
 
 - ``framework/materials/multi_group_xs/multi_group_xs.h`` (:ref:`file_framework_materials_multi_group_xs_multi_group_xs.h`)
 
+- ``modules/linear_boltzmann_solvers/lbs_problem/flux_moment_layout.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_flux_moment_layout.h`)
+
 - ``vector`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`)
 
 

@@ -95,6 +95,7 @@
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;petscsnes.h&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;optional&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;type_traits&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
@@ -399,6 +400,68 @@
 
 <span class="c1">/// Gets the string value of a converged reason.</span>
 <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">GetPETScConvergedReasonstring</span><span class="p">(</span><span class="n">SNESConvergedReason</span><span class="w"> </span><span class="n">reason</span><span class="p">);</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Checks out the local array of a PETSc vector (VecGetArrayRead when `read_only`, VecGetArray</span>
+<span class="cm"> * otherwise) and restores it on destruction, including during stack unwinding, unless Restore()</span>
+<span class="cm"> * already returned it. A failed restore in the destructor is ignored, since it cannot be reported</span>
+<span class="cm"> * there; call Restore() on the normal path so that a failure throws.</span>
+<span class="cm"> *</span>
+<span class="cm"> * Whether the array is checked out is tracked by a flag, not by the pointer: on a rank without</span>
+<span class="cm"> * local entries PETSc may return a null array, which must still be restored.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="kt">bool</span><span class="w"> </span><span class="n">read_only</span><span class="o">&gt;</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ScopedVecArray</span>
+<span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">Pointer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">conditional_t</span><span class="o">&lt;</span><span class="n">read_only</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">PetscScalar</span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="n">PetscScalar</span><span class="o">*&gt;</span><span class="p">;</span>
+
+<span class="w">  </span><span class="k">explicit</span><span class="w"> </span><span class="n">ScopedVecArray</span><span class="p">(</span><span class="n">Vec</span><span class="w"> </span><span class="n">vec</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">vec_</span><span class="p">(</span><span class="n">vec</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">read_only</span><span class="p">)</span>
+<span class="w">      </span><span class="n">OpenSnPETScCall</span><span class="p">(</span><span class="n">VecGetArrayRead</span><span class="p">(</span><span class="n">vec_</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">array_</span><span class="p">));</span>
+<span class="w">    </span><span class="k">else</span>
+<span class="w">      </span><span class="n">OpenSnPETScCall</span><span class="p">(</span><span class="n">VecGetArray</span><span class="p">(</span><span class="n">vec_</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">array_</span><span class="p">));</span>
+<span class="w">    </span><span class="n">checked_out_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="n">ScopedVecArray</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">ScopedVecArray</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+<span class="w">  </span><span class="n">ScopedVecArray</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">ScopedVecArray</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+<span class="w">  </span><span class="n">ScopedVecArray</span><span class="p">(</span><span class="n">ScopedVecArray</span><span class="o">&amp;&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+<span class="w">  </span><span class="n">ScopedVecArray</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="n">ScopedVecArray</span><span class="o">&amp;&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+
+<span class="w">  </span><span class="o">~</span><span class="n">ScopedVecArray</span><span class="p">()</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// Unwinding path: an error here cannot be reported, so it is ignored.</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">checked_out_</span><span class="p">)</span>
+<span class="w">      </span><span class="p">(</span><span class="kt">void</span><span class="p">)</span><span class="n">RestoreImpl</span><span class="p">();</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// The checked-out array; null after Restore(), and possibly null without local entries.</span>
+<span class="w">  </span><span class="n">Pointer</span><span class="w"> </span><span class="n">Get</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">array_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Restores the array, reporting a PETSc error by throwing. Does nothing if already restored.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">Restore</span><span class="p">()</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">checked_out_</span><span class="p">)</span>
+<span class="w">      </span><span class="n">OpenSnPETScCall</span><span class="p">(</span><span class="n">RestoreImpl</span><span class="p">());</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="n">PetscErrorCode</span><span class="w"> </span><span class="n">RestoreImpl</span><span class="p">()</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// Cleared first, so that the destructor does not restore again after a failed restore.</span>
+<span class="w">    </span><span class="n">checked_out_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">read_only</span><span class="p">)</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">VecRestoreArrayRead</span><span class="p">(</span><span class="n">vec_</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">array_</span><span class="p">);</span>
+<span class="w">    </span><span class="k">else</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">VecRestoreArray</span><span class="p">(</span><span class="n">vec_</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">array_</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="n">Vec</span><span class="w"> </span><span class="n">vec_</span><span class="p">;</span>
+<span class="w">  </span><span class="n">Pointer</span><span class="w"> </span><span class="n">array_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">checked_out_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="p">};</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>
 </pre></div>

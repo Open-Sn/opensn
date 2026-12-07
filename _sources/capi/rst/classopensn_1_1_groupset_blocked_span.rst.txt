@@ -1,0 +1,17 @@
+.. _exhale_class_classopensn_1_1_groupset_blocked_span:
+
+Template Class GroupsetBlockedSpan
+==================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_groupset_blocked_vector.h`
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::GroupsetBlockedSpan
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

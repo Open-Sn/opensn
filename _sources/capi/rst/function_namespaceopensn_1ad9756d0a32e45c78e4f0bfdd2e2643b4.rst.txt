@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1ad9756d0a32e45c78e4f0bfdd2e2643b4:
+
+Function opensn::ComputeFissionProduction(const LBSProblem&, const GroupsetBlockedSpan<const double>&)
+======================================================================================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_compute_lbs_compute.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ComputeFissionProduction(const LBSProblem&, const GroupsetBlockedSpan<const double>&)
+   :project: opensn

@@ -50,7 +50,11 @@ Includes
 
 - ``modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_compute_lbs_compute.h`)
 
+- ``modules/linear_boltzmann_solvers/lbs_problem/flux_moment_layout.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_flux_moment_layout.h`)
+
 - ``modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_groupset_lbs_groupset.h`)
+
+- ``modules/linear_boltzmann_solvers/lbs_problem/groupset_blocked_vector.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_groupset_blocked_vector.h`)
 
 - ``modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_lbs_structs.h`)
 
@@ -69,6 +73,8 @@ Includes
 - ``optional``
 
 - ``petscksp.h``
+
+- ``span``
 
 - ``utility``
 

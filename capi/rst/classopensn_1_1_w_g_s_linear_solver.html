@@ -123,13 +123,14 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn15WGSLinearSolver5SolveEv">
 <span class="target" id="classopensn_1_1_w_g_s_linear_solver_1a3d96a0e3fcde97b876f11058c17111ca"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Solve</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn15WGSLinearSolver5SolveEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Solve the system. </p>
+<dd><p>Builds the system if needed and solves it. </p>
+<p>Rebuilds the system first when x_ and b_ view flux storage that has been reallocated since they were built. </p>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn15WGSLinearSolver16ReleaseWorkspaceEv">
 <span class="target" id="classopensn_1_1_w_g_s_linear_solver_1a4b8520e8f23c8124bda84bf8e8a38692"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ReleaseWorkspace</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn15WGSLinearSolver16ReleaseWorkspaceEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Destroys the KSP, the operator, the vectors, and the saved source moments. </p>
+<dd><p>Destroys the KSP, the operator, the vectors, and the source scratch of the context. </p>
 </dd></dl>
 
 </div>
@@ -189,13 +190,26 @@
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-protected-attributes">Protected Attributes</p>
 <dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn15WGSLinearSolver22saved_q_moments_local_E">
-<span class="target" id="classopensn_1_1_w_g_s_linear_solver_1ad74b0812df53a3b9a0f66fa63e13b0cd"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">saved_q_moments_local_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn15WGSLinearSolver22saved_q_moments_local_E" title="Link to this definition"></a><br /></dt>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15WGSLinearSolver24rhs_preconditioned_work_E">
+<span class="target" id="classopensn_1_1_w_g_s_linear_solver_1a7c607e6e2e7aa909f6b6ec2efd33efde"></span><span class="n"><span class="pre">Vec</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">rhs_preconditioned_work_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn15WGSLinearSolver24rhs_preconditioned_work_E" title="Link to this definition"></a><br /></dt>
+<dd><p>Work vector for the preconditioned right-hand side; a view of the context’s source scratch. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15WGSLinearSolver13aliases_flux_E">
+<span class="target" id="classopensn_1_1_w_g_s_linear_solver_1a3c32dc88e4ff963d970315a8c6917c41"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">aliases_flux_</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">false</span></span><a class="headerlink" href="#_CPPv4N6opensn15WGSLinearSolver13aliases_flux_E" title="Link to this definition"></a><br /></dt>
+<dd><p>True when x_ and b_ view the groupset’s owned blocks of phi_old and phi_new, extended into the vectors’ tails by the local delayed angular unknowns. </p>
+<p>That is possible when the groupset has no delayed angular unknowns on any rank, or when its block is the last one. Otherwise x_ and b_ own their storage. The views are valid for the generations in phi_old_generation_ and phi_new_generation_. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15WGSLinearSolver19phi_old_generation_E">
+<span class="target" id="classopensn_1_1_w_g_s_linear_solver_1a7e689d1078862b74d766ada4cfd1fa25"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">phi_old_generation_</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn15WGSLinearSolver19phi_old_generation_E" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
 
 <dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn15WGSLinearSolver24rhs_preconditioned_work_E">
-<span class="target" id="classopensn_1_1_w_g_s_linear_solver_1a7c607e6e2e7aa909f6b6ec2efd33efde"></span><span class="n"><span class="pre">Vec</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">rhs_preconditioned_work_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn15WGSLinearSolver24rhs_preconditioned_work_E" title="Link to this definition"></a><br /></dt>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15WGSLinearSolver19phi_new_generation_E">
+<span class="target" id="classopensn_1_1_w_g_s_linear_solver_1a92dc336b01cefe5511ca509fff077ebd"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">phi_new_generation_</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn15WGSLinearSolver19phi_new_generation_E" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
 
 </div>

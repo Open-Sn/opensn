@@ -1,0 +1,23 @@
+.. _exhale_class_classopensn_1_1_groupset_blocked_vector_1_1_scoped_block_override:
+
+Class GroupsetBlockedVector::ScopedBlockOverride
+================================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_groupset_blocked_vector.h`
+
+
+Nested Relationships
+--------------------
+
+This class is a nested type of :ref:`exhale_class_classopensn_1_1_groupset_blocked_vector`.
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::GroupsetBlockedVector::ScopedBlockOverride
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

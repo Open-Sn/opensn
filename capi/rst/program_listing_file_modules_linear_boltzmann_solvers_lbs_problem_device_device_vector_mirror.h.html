@@ -90,8 +90,12 @@
 
 <span class="cp">#pragma once</span>
 
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/groupset_blocked_vector.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"caribou/main.hpp"</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdexcept&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;type_traits&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">crb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nn">caribou</span><span class="p">;</span>
 
@@ -99,28 +103,53 @@
 <span class="p">{</span>
 
 <span class="cm">/**</span>
-<span class="cm"> * \brief Memory pinner for an ``std::vector``.</span>
-<span class="cm"> * \details Pin memory (lock the memory page) allocated by an ``std::vector`` to RAM and allocate</span>
-<span class="cm"> * its associated memory on GPU.</span>
+<span class="cm"> * \brief Device copy of a GroupsetBlockedVector, such as the scalar flux or the source moments.</span>
+<span class="cm"> * \details The device memory holds the whole vector with each block at its offset in the vector, so</span>
+<span class="cm"> * a kernel finds a groupset's block at GroupsetBlockedVector::GetBlockOffset. Transfers move one</span>
+<span class="cm"> * block, and their host side is the block's current storage, which a solver may have redirected.</span>
+<span class="cm"> * The host vector must outlive the mirror and keep its size.</span>
 <span class="cm"> */</span>
 <span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">DeviceVectorMirror</span>
 <span class="p">{</span>
+<span class="w">  </span><span class="k">static_assert</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">is_same_v</span><span class="o">&lt;</span><span class="n">T</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="s">"DeviceVectorMirror mirrors a GroupsetBlockedVector."</span><span class="p">);</span>
+
 <span class="k">public</span><span class="o">:</span>
 <span class="w">  </span><span class="c1">/// Constructor.</span>
-<span class="w">  </span><span class="n">DeviceVectorMirror</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">src</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">host_</span><span class="p">(</span><span class="n">src</span><span class="p">),</span><span class="w"> </span><span class="n">device_</span><span class="p">(</span><span class="n">src</span><span class="p">.</span><span class="n">size</span><span class="p">())</span><span class="w"> </span><span class="p">{}</span>
+<span class="w">  </span><span class="k">explicit</span><span class="w"> </span><span class="n">DeviceVectorMirror</span><span class="p">(</span><span class="n">GroupsetBlockedVector</span><span class="o">&amp;</span><span class="w"> </span><span class="n">host</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">host_</span><span class="p">(</span><span class="n">host</span><span class="p">),</span><span class="w"> </span><span class="n">device_</span><span class="p">(</span><span class="n">host</span><span class="p">.</span><span class="n">Size</span><span class="p">())</span><span class="w"> </span><span class="p">{}</span>
 
-<span class="w">  </span><span class="c1">/// Copy data to GPU.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyToDevice</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">crb</span><span class="o">::</span><span class="n">copy</span><span class="p">(</span><span class="n">device_</span><span class="p">,</span><span class="w"> </span><span class="n">host_</span><span class="p">,</span><span class="w"> </span><span class="n">host_</span><span class="p">.</span><span class="n">size</span><span class="p">());</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="c1">/// Copy the current host storage of block `block` to its place in device memory.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyBlockToDevice</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">block</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">CheckSize</span><span class="p">();</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">source</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">as_const</span><span class="p">(</span><span class="n">host_</span><span class="p">).</span><span class="n">Block</span><span class="p">(</span><span class="n">block</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">source</span><span class="p">.</span><span class="n">empty</span><span class="p">())</span>
+<span class="w">      </span><span class="n">crb</span><span class="o">::</span><span class="n">impl</span><span class="o">::</span><span class="n">copy_h2d</span><span class="p">(</span>
+<span class="w">        </span><span class="n">device_</span><span class="p">.</span><span class="n">get</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">host_</span><span class="p">.</span><span class="n">GetBlockOffset</span><span class="p">(</span><span class="n">block</span><span class="p">),</span><span class="w"> </span><span class="n">source</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">source</span><span class="p">.</span><span class="n">size</span><span class="p">());</span>
+<span class="w">  </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">/// Copy data from GPU.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyFromDevice</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">crb</span><span class="o">::</span><span class="n">copy</span><span class="p">(</span><span class="n">host_</span><span class="p">,</span><span class="w"> </span><span class="n">device_</span><span class="p">,</span><span class="w"> </span><span class="n">host_</span><span class="p">.</span><span class="n">size</span><span class="p">());</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="c1">/// Copy block `block` from device memory to its current host storage.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyBlockFromDevice</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">block</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">CheckSize</span><span class="p">();</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">destination</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">host_</span><span class="p">.</span><span class="n">Block</span><span class="p">(</span><span class="n">block</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">destination</span><span class="p">.</span><span class="n">empty</span><span class="p">())</span>
+<span class="w">      </span><span class="n">crb</span><span class="o">::</span><span class="n">impl</span><span class="o">::</span><span class="n">copy_d2h</span><span class="p">(</span>
+<span class="w">        </span><span class="n">destination</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">device_</span><span class="p">.</span><span class="n">get</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">host_</span><span class="p">.</span><span class="n">GetBlockOffset</span><span class="p">(</span><span class="n">block</span><span class="p">),</span><span class="w"> </span><span class="n">destination</span><span class="p">.</span><span class="n">size</span><span class="p">());</span>
+<span class="w">  </span><span class="p">}</span>
 
 <span class="w">  </span><span class="c1">/// Get pointer to device memory.</span>
 <span class="w">  </span><span class="n">T</span><span class="o">*</span><span class="w"> </span><span class="nf">GetDevicePtr</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">device_</span><span class="p">.</span><span class="n">get</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 
-<span class="k">protected</span><span class="o">:</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">host_</span><span class="p">;</span>
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">CheckSize</span><span class="p">()</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">host_</span><span class="p">.</span><span class="n">Size</span><span class="p">()</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">device_</span><span class="p">.</span><span class="n">size</span><span class="p">())</span>
+<span class="w">      </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">logic_error</span><span class="p">(</span><span class="s">"DeviceVectorMirror: the host vector was resized after the device "</span>
+<span class="w">                             </span><span class="s">"copy was allocated."</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="n">GroupsetBlockedVector</span><span class="o">&amp;</span><span class="w"> </span><span class="n">host_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="n">device_</span><span class="p">;</span>
 <span class="p">};</span>
 

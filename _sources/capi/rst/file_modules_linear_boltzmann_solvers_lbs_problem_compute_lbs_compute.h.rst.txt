@@ -30,6 +30,10 @@ Includes
 --------
 
 
+- ``modules/linear_boltzmann_solvers/lbs_problem/groupset_blocked_vector.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_groupset_blocked_vector.h`)
+
+- ``span``
+
 - ``vector`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`)
 
 
@@ -56,13 +60,19 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a7f30277627d8374f844363c3ec7fd990`
 
-- :ref:`exhale_function_namespaceopensn_1ab5a8027c86354f1c4f4c6bca1bc7df44`
+- :ref:`exhale_function_namespaceopensn_1a2dbcd7313ffa1bbe14eb727c6d3d20fe`
 
-- :ref:`exhale_function_namespaceopensn_1aee9196a158eb2c2f70975ad9ceaaa3a5`
+- :ref:`exhale_function_namespaceopensn_1ad9756d0a32e45c78e4f0bfdd2e2643b4`
+
+- :ref:`exhale_function_namespaceopensn_1a5d09bd6f2ca4d3e76a79a5e152d81892`
+
+- :ref:`exhale_function_namespaceopensn_1a538fcc3fee6d8588dbcb6d8d24daf7f4`
 
 - :ref:`exhale_function_namespaceopensn_1a5534954283d8af43885bde27cba9adbf`
 
-- :ref:`exhale_function_namespaceopensn_1a4e77b2855e1f461b99f71af2d63a4acc`
+- :ref:`exhale_function_namespaceopensn_1ad380d918ab688d20225c3dda20555a39`
+
+- :ref:`exhale_function_namespaceopensn_1ac6be39ebdf54360b710724749746fd9b`
 
 - :ref:`exhale_function_namespaceopensn_1af6184d19080033614eaed52625ebfdac`
 

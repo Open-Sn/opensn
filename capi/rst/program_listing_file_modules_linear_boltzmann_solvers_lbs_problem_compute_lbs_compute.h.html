@@ -90,6 +90,8 @@
 
 <span class="cp">#pragma once</span>
 
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/groupset_blocked_vector.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
@@ -111,17 +113,28 @@
 <span class="w">                                       </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">from_group</span><span class="p">);</span>
 
 <span class="cm">/**</span>
-<span class="cm"> * Compute the total fission production in the problem.</span>
+<span class="cm"> * Compute the total fission production in the problem from the flux moments `phi`, given by</span>
+<span class="cm"> * groupset block. Collective.</span>
 <span class="cm"> */</span>
-<span class="kt">double</span><span class="w"> </span><span class="nf">ComputeFissionProduction</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">phi</span><span class="p">);</span>
+<span class="kt">double</span><span class="w"> </span><span class="nf">ComputeFissionProduction</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span>
+<span class="w">                                </span><span class="k">const</span><span class="w"> </span><span class="n">GroupsetBlockedSpan</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">phi</span><span class="p">);</span>
+
+<span class="c1">/// ComputeFissionProduction of a whole flux-moment vector `phi` in the problem's layout.</span>
+<span class="kt">double</span><span class="w"> </span><span class="nf">ComputeFissionProduction</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">phi</span><span class="p">);</span>
 
 <span class="cm">/**</span>
 <span class="cm"> * Fission production of each fissionable local cell divided by the sum of these productions over</span>
 <span class="cm"> * all ranks, in local cell order. The sources of all ranks sum to one in every coordinate system.</span>
-<span class="cm"> * Collective. Throws if the sum is not positive and finite.</span>
+<span class="cm"> * `phi` holds the flux moments by groupset block. Collective. Throws if the sum is not positive</span>
+<span class="cm"> * and finite.</span>
 <span class="cm"> */</span>
+<span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span>
+<span class="n">ComputeNormalizedCellFissionSources</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span>
+<span class="w">                                    </span><span class="k">const</span><span class="w"> </span><span class="n">GroupsetBlockedSpan</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">phi</span><span class="p">);</span>
+
+<span class="c1">/// ComputeNormalizedCellFissionSources of a whole flux-moment vector `phi` in the problem's layout.</span>
 <span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ComputeNormalizedCellFissionSources</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span>
-<span class="w">                                                        </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">phi</span><span class="p">);</span>
+<span class="w">                                                        </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">phi</span><span class="p">);</span>
 
 <span class="cm">/**</span>
 <span class="cm"> * Root-mean-square over all fissionable cells of the relative change from previous to current,</span>
@@ -133,9 +146,14 @@
 <span class="w">                                     </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">current</span><span class="p">);</span>
 
 <span class="cm">/**</span>
-<span class="cm"> * Computes the total fission rate in the problem.</span>
+<span class="cm"> * Computes the total fission rate in the problem from the flux moments `phi`, given by groupset</span>
+<span class="cm"> * block. Collective.</span>
 <span class="cm"> */</span>
-<span class="kt">double</span><span class="w"> </span><span class="nf">ComputeFissionRate</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">phi</span><span class="p">);</span>
+<span class="kt">double</span><span class="w"> </span><span class="nf">ComputeFissionRate</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span>
+<span class="w">                          </span><span class="k">const</span><span class="w"> </span><span class="n">GroupsetBlockedSpan</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">phi</span><span class="p">);</span>
+
+<span class="c1">/// ComputeFissionRate of a whole flux-moment vector `phi` in the problem's layout.</span>
+<span class="kt">double</span><span class="w"> </span><span class="nf">ComputeFissionRate</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">phi</span><span class="p">);</span>
 
 <span class="c1">/// Compute the steady state delayed neutron precursor concentrations (zero in adjoint mode).</span>
 <span class="kt">void</span><span class="w"> </span><span class="nf">ComputePrecursors</span><span class="p">(</span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">);</span>

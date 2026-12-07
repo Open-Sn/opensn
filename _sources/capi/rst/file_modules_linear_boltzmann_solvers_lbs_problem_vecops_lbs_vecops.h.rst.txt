@@ -34,6 +34,8 @@ Includes
 
 - ``framework/mesh/mesh/mesh.h`` (:ref:`file_framework_mesh_mesh_mesh.h`)
 
+- ``modules/linear_boltzmann_solvers/lbs_problem/groupset_blocked_vector.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_groupset_blocked_vector.h`)
+
 - ``modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_lbs_structs.h`)
 
 - ``petscksp.h``

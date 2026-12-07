@@ -90,6 +90,7 @@
 
 <span class="cp">#pragma once</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/materials/multi_group_xs/multi_group_xs.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/flux_moment_layout.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cassert&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
@@ -104,19 +105,21 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">CellLBSView</span>
 <span class="p">{</span>
 <span class="k">public</span><span class="o">:</span>
-<span class="w">  </span><span class="n">CellLBSView</span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">phi_address</span><span class="p">,</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * `layout` is the problem's flux-moment map and must outlive the view. `first_node` is the local</span>
+<span class="cm">   * node index of the cell's node 0.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">CellLBSView</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">FluxMomentLayout</span><span class="o">&amp;</span><span class="w"> </span><span class="n">layout</span><span class="p">,</span>
+<span class="w">              </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">first_node</span><span class="p">,</span>
 <span class="w">              </span><span class="kt">int</span><span class="w"> </span><span class="n">num_nodes</span><span class="p">,</span>
-<span class="w">              </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_groups</span><span class="p">,</span>
-<span class="w">              </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_moments</span><span class="p">,</span>
 <span class="w">              </span><span class="k">const</span><span class="w"> </span><span class="n">MultiGroupXS</span><span class="o">&amp;</span><span class="w"> </span><span class="n">xs_mapping</span><span class="p">,</span>
 <span class="w">              </span><span class="kt">double</span><span class="w"> </span><span class="n">volume</span><span class="p">,</span>
 <span class="w">              </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">face_local_flags</span><span class="p">,</span>
 <span class="w">              </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">face_locality</span><span class="p">,</span>
 <span class="w">              </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">Cell</span><span class="o">*&gt;&amp;</span><span class="w"> </span><span class="n">neighbor_cell_ptrs</span><span class="p">)</span>
-<span class="w">    </span><span class="o">:</span><span class="w"> </span><span class="n">phi_address_</span><span class="p">(</span><span class="n">phi_address</span><span class="p">),</span>
+<span class="w">    </span><span class="o">:</span><span class="w"> </span><span class="n">layout_</span><span class="p">(</span><span class="o">&amp;</span><span class="n">layout</span><span class="p">),</span>
+<span class="w">      </span><span class="n">first_node_</span><span class="p">(</span><span class="n">first_node</span><span class="p">),</span>
 <span class="w">      </span><span class="n">num_nodes_</span><span class="p">(</span><span class="n">num_nodes</span><span class="p">),</span>
-<span class="w">      </span><span class="n">num_groups_</span><span class="p">(</span><span class="n">num_groups</span><span class="p">),</span>
-<span class="w">      </span><span class="n">num_grps_moms_</span><span class="p">(</span><span class="n">num_groups</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">num_moments</span><span class="p">),</span>
 <span class="w">      </span><span class="n">xs_</span><span class="p">(</span><span class="o">&amp;</span><span class="n">xs_mapping</span><span class="p">),</span>
 <span class="w">      </span><span class="n">volume_</span><span class="p">(</span><span class="n">volume</span><span class="p">),</span>
 <span class="w">      </span><span class="n">face_local_flags_</span><span class="p">(</span><span class="n">face_local_flags</span><span class="p">),</span>
@@ -125,10 +128,26 @@
 <span class="w">  </span><span class="p">{</span>
 <span class="w">  </span><span class="p">}</span>
 
-<span class="w">  </span><span class="kt">size_t</span><span class="w"> </span><span class="nf">MapDOF</span><span class="p">(</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">node</span><span class="p">,</span><span class="w"> </span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">moment</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">grp</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="c1">/// Index into the flux-moment vectors of cell node `node`, moment `moment`, and group `grp`.</span>
+<span class="w">  </span><span class="kt">size_t</span><span class="w"> </span><span class="nf">MapDOF</span><span class="p">(</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">node</span><span class="p">,</span><span class="w"> </span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">moment</span><span class="p">,</span><span class="w"> </span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">grp</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
 <span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">phi_address_</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">num_grps_moms_</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">num_groups_</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">moment</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">grp</span><span class="p">;</span>
+<span class="w">    </span><span class="n">assert</span><span class="p">(</span><span class="n">node</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">num_nodes_</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="s">"CellLBSView::MapDOF node out of range."</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">layout_</span><span class="o">-&gt;</span><span class="n">MapDOF</span><span class="p">(</span><span class="n">first_node_</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">node</span><span class="p">,</span><span class="w"> </span><span class="n">moment</span><span class="p">,</span><span class="w"> </span><span class="n">grp</span><span class="p">);</span>
 <span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Index of cell node `node`, moment `moment`, and group `grp` within the block of the group's</span>
+<span class="cm">   * groupset. See FluxMomentLayout::MapBlockDOF.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">size_t</span><span class="w"> </span><span class="nf">MapBlockDOF</span><span class="p">(</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">node</span><span class="p">,</span><span class="w"> </span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">moment</span><span class="p">,</span><span class="w"> </span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">grp</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">assert</span><span class="p">(</span><span class="n">node</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">num_nodes_</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">           </span><span class="s">"CellLBSView::MapBlockDOF node out of range."</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">layout_</span><span class="o">-&gt;</span><span class="n">MapBlockDOF</span><span class="p">(</span><span class="n">first_node_</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">node</span><span class="p">,</span><span class="w"> </span><span class="n">moment</span><span class="p">,</span><span class="w"> </span><span class="n">grp</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Local node index of the cell's node 0 in the flux-moment layout.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="nf">GetFirstNode</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">first_node_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">MultiGroupXS</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetXS</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="o">*</span><span class="n">xs_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
@@ -157,10 +176,9 @@
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ReassignXS</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">MultiGroupXS</span><span class="o">&amp;</span><span class="w"> </span><span class="n">xs</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">xs_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">xs</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="k">private</span><span class="o">:</span>
-<span class="w">  </span><span class="kt">size_t</span><span class="w"> </span><span class="n">phi_address_</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">FluxMomentLayout</span><span class="o">*</span><span class="w"> </span><span class="n">layout_</span><span class="p">;</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">first_node_</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">num_nodes_</span><span class="p">;</span>
-<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_groups_</span><span class="p">;</span>
-<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_grps_moms_</span><span class="p">;</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">MultiGroupXS</span><span class="o">*</span><span class="w"> </span><span class="n">xs_</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">volume_</span><span class="p">;</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">face_local_flags_</span><span class="p">;</span>

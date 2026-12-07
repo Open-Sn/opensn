@@ -1,0 +1,17 @@
+.. _exhale_class_classopensn_1_1_scoped_vec_array:
+
+Template Class ScopedVecArray
+=============================
+
+- Defined in :ref:`file_framework_math_petsc_utils_petsc_utils.h`
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::ScopedVecArray
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

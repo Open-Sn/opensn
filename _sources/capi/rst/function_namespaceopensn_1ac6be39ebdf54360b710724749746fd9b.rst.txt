@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1ac6be39ebdf54360b710724749746fd9b:
+
+Function opensn::ComputeNormalizedCellFissionSources(const LBSProblem&, const GroupsetBlockedSpan<const double>&)
+=================================================================================================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_compute_lbs_compute.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ComputeNormalizedCellFissionSources(const LBSProblem&, const GroupsetBlockedSpan<const double>&)
+   :project: opensn

@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1ac9af54cadc5e292322119e5fa1e2bb90:
+
+Function opensn::CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem&, unsigned int, unsigned int, unsigned int, const CMFDCoarseMesh&, std::span<const double>)
+==================================================================================================================================================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem&, unsigned int, unsigned int, unsigned int, const CMFDCoarseMesh&, std::span<const double>)
+   :project: opensn

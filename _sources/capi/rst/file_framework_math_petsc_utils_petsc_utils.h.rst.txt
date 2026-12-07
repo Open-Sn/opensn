@@ -40,6 +40,8 @@ Includes
 
 - ``string`` (:ref:`file_framework_logging_stringstream_color.h`)
 
+- ``type_traits``
+
 - ``vector`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`)
 
 
@@ -82,6 +84,8 @@ Classes
 
 - :ref:`exhale_class_classopensn_1_1_p_e_t_sc_options_database_1_1_scope`
 
+- :ref:`exhale_class_classopensn_1_1_scoped_vec_array`
+
 
 Enums
 -----
@@ -108,11 +112,11 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a8d036a041ad41ba72c34a1f49b9d02be`
 
-- :ref:`exhale_function_namespaceopensn_1a8d9391911f669455e1acd1fd49643868`
-
 - :ref:`exhale_function_namespaceopensn_1a3ec2beedc7b877057ebf34c938402ea5`
 
 - :ref:`exhale_function_namespaceopensn_1a2bdc26e2893394e99294a66ae0d46af5`
+
+- :ref:`exhale_function_namespaceopensn_1a8d9391911f669455e1acd1fd49643868`
 
 - :ref:`exhale_function_namespaceopensn_1aa23a89f962cc2d2ad9cc7d31bdc2b47b`
 

@@ -36,6 +36,8 @@ Includes
 
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/discrete_ordinates_solver.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_solvers_discrete_ordinates_solver.h`)
 
+- ``span``
+
 
 
 

@@ -340,8 +340,10 @@
 <span class="w">  </span><span class="n">BoundaryCarrier</span><span class="o">*</span><span class="w"> </span><span class="nf">GetBoundaryCarrier</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">boundary_carrier_</span><span class="p">.</span><span class="n">get</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">BoundaryCarrier</span><span class="o">*</span><span class="w"> </span><span class="nf">GetBoundaryCarrier</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">boundary_carrier_</span><span class="p">.</span><span class="n">get</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyPhiAndSrcToDevice</span><span class="p">();</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyPhiAndOutflowBackToHost</span><span class="p">();</span>
+<span class="w">  </span><span class="c1">/// Copies the source moments and scalar flux of block `flux_block` to the device.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyPhiAndSrcToDevice</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">flux_block</span><span class="p">);</span>
+<span class="w">  </span><span class="c1">/// Copies the scalar flux of block `flux_block`, and the outflows, back to the host.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyPhiAndOutflowBackToHost</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">flux_block</span><span class="p">);</span>
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Transfer data in boundary to device or vice-versa.</span>
 <span class="cm">   * \param groupset_id Groupset ID.</span>

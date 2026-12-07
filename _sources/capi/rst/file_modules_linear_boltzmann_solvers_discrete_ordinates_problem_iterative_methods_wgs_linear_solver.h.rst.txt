@@ -30,15 +30,13 @@ Includes
 --------
 
 
-- ``framework/math/linear_solver/petsc_linear_system_solver.h`` (:ref:`file_framework_math_linear_solver_petsc_linear_system_solver.h`)
+- ``cstdint``
 
-- ``functional``
+- ``framework/math/linear_solver/petsc_linear_system_solver.h`` (:ref:`file_framework_math_linear_solver_petsc_linear_system_solver.h`)
 
 - ``memory`` (:ref:`file_framework_utils_memory.h`)
 
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods_wgs_context.h`)
-
-- ``vector`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`)
 
 
 

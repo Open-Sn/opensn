@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1ad65f15ecacd41288f16a3865f5257fb2:
+
+Function opensn::ComputeAngularSource(const CellLBSView&, std::size_t, unsigned int, unsigned int, std::size_t, const double \*, std::span<const double>, double \*)
+====================================================================================================================================================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_sweep_chunk.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ComputeAngularSource(const CellLBSView&, std::size_t, unsigned int, unsigned int, std::size_t, const double *, std::span<const double>, double *)
+   :project: opensn

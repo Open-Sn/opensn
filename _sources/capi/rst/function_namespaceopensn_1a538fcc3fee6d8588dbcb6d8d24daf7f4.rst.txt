@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a538fcc3fee6d8588dbcb6d8d24daf7f4:
+
+Function opensn::ComputeFissionRate(const LBSProblem&, std::span<const double>)
+===============================================================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_compute_lbs_compute.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ComputeFissionRate(const LBSProblem&, std::span<const double>)
+   :project: opensn

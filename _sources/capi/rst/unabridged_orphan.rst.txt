@@ -365,7 +365,17 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   structopensn_1_1_flux_moment_layout_1_1_group_range.rst
+
+.. toctree::
+   :maxdepth: 1
+
    structopensn_1_1_ghost_vec_local_raw.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   structopensn_1_1_groupset_blocked_vector_1_1_redirect.rst
 
 .. toctree::
    :maxdepth: 1
@@ -1365,6 +1375,11 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   classopensn_1_1_flux_moment_layout.rst
+
+.. toctree::
+   :maxdepth: 1
+
    classopensn_1_1_from_file_mesh_generator.rst
 
 .. toctree::
@@ -1441,6 +1456,21 @@ Classes and Structs
    :maxdepth: 1
 
    classopensn_1_1_grid_face_histogram.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   classopensn_1_1_groupset_blocked_span.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   classopensn_1_1_groupset_blocked_vector.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   classopensn_1_1_groupset_blocked_vector_1_1_scoped_block_override.rst
 
 .. toctree::
    :maxdepth: 1
@@ -1796,6 +1826,11 @@ Classes and Structs
    :maxdepth: 1
 
    classopensn_1_1_scoped_restore.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   classopensn_1_1_scoped_vec_array.rst
 
 .. toctree::
    :maxdepth: 1
@@ -3192,6 +3227,11 @@ Files
 .. toctree::
    :maxdepth: 1
 
+   file_modules_linear_boltzmann_solvers_lbs_problem_flux_moment_layout.h.rst
+
+.. toctree::
+   :maxdepth: 1
+
    file_framework_mesh_mesh_generator_from_file_mesh_generator.h.rst
 
 .. toctree::
@@ -3253,6 +3293,11 @@ Files
    :maxdepth: 1
 
    file_framework_mesh_mesh_grid_vtk_utils.h.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   file_modules_linear_boltzmann_solvers_lbs_problem_groupset_blocked_vector.h.rst
 
 .. toctree::
    :maxdepth: 1
