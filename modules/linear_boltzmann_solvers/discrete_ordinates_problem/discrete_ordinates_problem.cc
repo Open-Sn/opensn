@@ -41,6 +41,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <unordered_map>
+#include <utility>
 
 namespace opensn
 {
@@ -269,28 +270,31 @@ DiscreteOrdinatesProblem::GetWGSContext(int groupset_id)
   return *wgs_context_ptr;
 }
 
-std::vector<std::vector<double>>&
+PsiLocalStorage&
 DiscreteOrdinatesProblem::GetPsiNewLocal()
 {
-  return psi_new_local_;
+  OpenSnLogicalErrorIf(not psi_new_local_,
+                       GetName() +
+                         ": angular-flux storage requested before the problem was built.");
+  return *psi_new_local_;
 }
 
-const std::vector<std::vector<double>>&
+const PsiLocalStorage&
 DiscreteOrdinatesProblem::GetPsiNewLocal() const
 {
-  return psi_new_local_;
+  OpenSnLogicalErrorIf(not psi_new_local_,
+                       GetName() +
+                         ": angular-flux storage requested before the problem was built.");
+  return *psi_new_local_;
 }
 
-std::vector<std::vector<double>>&
-DiscreteOrdinatesProblem::GetPsiOldLocal()
+std::unique_ptr<PsiLocalStorage>
+DiscreteOrdinatesProblem::CreateAngularFluxStorage(std::size_t groupset_id) const
 {
-  return psi_old_local_;
-}
-
-const std::vector<std::vector<double>>&
-DiscreteOrdinatesProblem::GetPsiOldLocal() const
-{
-  return psi_old_local_;
+  auto storage = MakePsiLocalStorage(use_gpus_);
+  storage->Configure(*grid_, *discretization_, groupsets_);
+  storage->Allocate(groupset_id);
+  return storage;
 }
 
 std::vector<double>&
@@ -393,8 +397,10 @@ DiscreteOrdinatesProblem::CheckConfigurationErrors(std::vector<std::string>& err
 
   if (IsTimeDependent())
   {
-    if (UseGPUs())
-      errors.emplace_back("Time-dependent problems are not supported on GPUs.");
+    if (UseGPUs() and sweep_type_ != "AAH")
+      errors.emplace_back(
+        "Time-dependent problems on GPUs require sweep_type=\"AAH\"; CBC sweeps are not "
+        "supported.");
     if (not SupportsTimeDependentMode())
       errors.emplace_back(
         "Time-dependent curvilinear (RZ and 1D spherical) problems are not yet supported.");
@@ -728,7 +734,10 @@ DiscreteOrdinatesProblem::BuildRuntimeData()
     phi_e_new_local_.clear();
   InitializeFCS();
 
-  UpdateAngularFluxStorage();
+  // The storage layout follows the angle sets, so it is configured once they are built and sorted
+  // (UpdateAngularFluxStorage below).
+  if (not psi_new_local_)
+    psi_new_local_ = MakePsiLocalStorage(use_gpus_);
   InitializeSourceFunction();
 
   // Initialize groupsets for sweeping
@@ -748,6 +757,7 @@ DiscreteOrdinatesProblem::BuildRuntimeData()
 
   // Initialize runtime boundary data
   RebuildBoundaryRuntimeData();
+  UpdateAngularFluxStorage();
 
   InitializeSolverSchemes();
 }
@@ -773,10 +783,11 @@ DiscreteOrdinatesProblem::RebuildRuntimeObjects()
         groupset.angle_agg->GetOldDelayedAngularDOFsAsSTLVector();
 
   LBSProblem::RebuildRuntimeObjects();
-  UpdateAngularFluxStorage();
   InitializeSourceFunction();
   InitializeBoundaries();
   RebuildBoundaryRuntimeData();
+  // After the boundaries, which can reorder the directions of the angle sets on GPUs.
+  UpdateAngularFluxStorage();
   // Build the diffusion acceleration operators with the time absorption of the current mode.
   dsa_time_absorption_scale_ = ComputeDSATimeAbsorptionScale();
   BuildDSAVoidDiffusionCoefficients();
@@ -1052,13 +1063,17 @@ DiscreteOrdinatesProblem::ReconstructAngularFluxFromSteadyState(double reconstru
   // A stored psi is the initial transient state. Rebuilding it from phi with the current operator
   // would not reproduce it (e.g. after an XS change or a 1/k-scaled solve). Reconstruct only if
   // no psi is stored.
+  std::vector<std::vector<double>> saved_psi_new(groupsets_.size());
   double local_psi_sum_sq = 0.0;
-  for (const auto& psi_gs : psi_new_local_)
+  for (size_t gs = 0; gs < groupsets_.size(); ++gs)
+  {
+    saved_psi_new[gs] = psi_new_local_->GetNodalVector(gs);
+    const auto& psi_gs = saved_psi_new[gs];
     local_psi_sum_sq += std::inner_product(psi_gs.begin(), psi_gs.end(), psi_gs.begin(), 0.0);
+  }
   double psi_sum_sq = 0.0;
   mpi_comm.all_reduce(local_psi_sum_sq, psi_sum_sq, mpi::op::sum<double>());
   const bool have_stored_psi = psi_sum_sq > 0.0;
-  const auto saved_psi_new = psi_new_local_;
 
   ReinitializeSolverSchemes();
   for (size_t gs = 0; gs < groupsets_.size(); ++gs)
@@ -1071,7 +1086,8 @@ DiscreteOrdinatesProblem::ReconstructAngularFluxFromSteadyState(double reconstru
 
   if (have_stored_psi)
   {
-    psi_new_local_ = saved_psi_new;
+    for (size_t gs = 0; gs < groupsets_.size(); ++gs)
+      psi_new_local_->SetNodalVector(gs, saved_psi_new[gs]);
     phi_new_local_.Assign(phi_new_ref);
     phi_old_local_.Assign(phi_old_ref);
     return;
@@ -1187,7 +1203,8 @@ DiscreteOrdinatesProblem::ReconstructAngularFluxFromSteadyState(double reconstru
     const auto& view = cell_transport_views_[cell->local_id];
     for (const auto& groupset : groupsets_)
     {
-      auto& psi = psi_new_local_[groupset.id];
+      auto& psi = *psi_new_local_;
+      const auto gs = groupset.id;
       const auto& quad = *groupset.quadrature;
       const auto num_groups = groupset.GetNumGroups();
       const double weight_sum = quad.GetWeightSum();
@@ -1198,17 +1215,13 @@ DiscreteOrdinatesProblem::ReconstructAngularFluxFromSteadyState(double reconstru
           const double target = phi_new_ref[view.MapDOF(i, 0, groupset.first_group + g)];
           double reconstructed = 0.0;
           for (size_t n = 0; n < quad.GetNumAngles(); ++n)
-          {
-            const auto dof = discretization_->MapDOFLocal(*cell, i, groupset.psi_uk_man_, n, g);
-            reconstructed += quad.GetWeight(n) * psi[dof];
-          }
+            reconstructed += quad.GetWeight(n) * psi.Get(cell->local_id, n, gs, g, i);
           local_max_correction = std::max(local_max_correction, std::abs(target - reconstructed));
           local_max_phi = std::max(local_max_phi, std::abs(target));
           const double scale = reconstructed != 0.0 ? target / reconstructed : 0.0;
           for (size_t n = 0; n < quad.GetNumAngles(); ++n)
           {
-            const auto dof = discretization_->MapDOFLocal(*cell, i, groupset.psi_uk_man_, n, g);
-            auto& value = psi[dof];
+            auto& value = psi.Get(cell->local_id, n, gs, g, i);
             value = std::isfinite(scale) and scale > 0.0 ? value * scale : target / weight_sum;
           }
         }
@@ -1631,43 +1644,40 @@ DiscreteOrdinatesProblem::UpdateDSATimeAbsorption()
 void
 DiscreteOrdinatesProblem::UpdateAngularFluxStorage()
 {
-  psi_new_local_.resize(groupsets_.size());
-  psi_old_local_.resize(groupsets_.size());
+  // Before BuildRuntimeData has built the storage and the angle sets there is nothing to do.
+  if (not psi_new_local_ or
+      std::any_of(groupsets_.begin(),
+                  groupsets_.end(),
+                  [](const LBSGroupset& groupset) { return groupset.angle_agg == nullptr; }))
+    return;
 
-  const bool save_old =
+  // Keeps the stored values if the angle sets were reordered.
+  psi_new_local_->Configure(*grid_, *discretization_, groupsets_);
+
+  // Time-dependent sweeps read psi^n from the angular flux.
+  const bool time_dependent =
     (sweep_chunk_mode_.value_or(SweepChunkMode::DEFAULT) == SweepChunkMode::TIME_DEPENDENT);
 
-  for (auto& groupset : groupsets_)
+  for (const auto& groupset : groupsets_)
   {
-    const size_t num_ang_unknowns = discretization_->GetNumLocalDOFs(groupset.psi_uk_man_);
-
-    auto& psi_new = psi_new_local_.at(groupset.id);
-    auto& psi_old = psi_old_local_.at(groupset.id);
-
+    const auto gs = groupset.id;
     // Deterministic sweeps rebuild their destinations from the stored angular flux. Device sweeps
     // copy it to the host with the other sweep results.
-    // A reallocated or released angular flux no longer has the recorded boundary inflow.
-    if (options_.save_angular_flux or save_old or options_.deterministic_sweeps)
+    // A newly allocated or released angular flux no longer has the recorded boundary inflow.
+    if (options_.save_angular_flux or time_dependent or options_.deterministic_sweeps)
     {
-      if (psi_new.size() != num_ang_unknowns)
+      if (not psi_new_local_->IsAllocated(gs))
       {
-        psi_new.assign(num_ang_unknowns, 0.0);
+        psi_new_local_->Allocate(gs);
         ClearBoundaryInflow();
       }
     }
     else
     {
-      std::vector<double>().swap(psi_new);
+      psi_new_local_->Release(gs);
       ClearBoundaryInflow();
+      angular_flux_mixed_ = false;
     }
-
-    if (save_old)
-    {
-      if (psi_old.size() != num_ang_unknowns)
-        psi_old.assign(num_ang_unknowns, 0.0);
-    }
-    else
-      std::vector<double>().swap(psi_old);
   }
 }
 
@@ -1711,13 +1721,13 @@ DiscreteOrdinatesProblem::TransformAdjointSolutionOrientation()
     int gs = groupset.id;
 
     // Angular flux info
-    auto& psi = psi_new_local_[gs];
-    const auto& uk_man = groupset.psi_uk_man_;
+    auto& psi = *psi_new_local_;
+    const bool have_psi = psi.IsAllocated(gs);
 
     // Build reversed angle mapping. The angular flux is stored for save_angular_flux and for
     // deterministic sweeps.
     std::map<std::size_t, std::size_t> reversed_angle_map;
-    if (not psi.empty())
+    if (have_psi)
     {
       const auto opposite = groupset.quadrature->MapOppositeDirections();
       for (std::size_t idir = 0; idir < opposite.size(); ++idir)
@@ -1733,17 +1743,12 @@ DiscreteOrdinatesProblem::TransformAdjointSolutionOrientation()
       for (int i = 0; i < transport_view.GetNumNodes(); ++i)
       {
         // Reorient angular flux
-        if (not psi.empty())
+        if (have_psi)
         {
           for (const auto& [idir, jdir] : reversed_angle_map)
-          {
-            const auto dof_map =
-              std::make_pair(discretization_->MapDOFLocal(*cell, i, uk_man, idir, 0),
-                             discretization_->MapDOFLocal(*cell, i, uk_man, jdir, 0));
-
-            for (size_t gsg = 0; gsg < num_gs_groups; ++gsg)
-              std::swap(psi[dof_map.first + gsg], psi[dof_map.second + gsg]);
-          }
+            for (unsigned int gsg = 0; gsg < num_gs_groups; ++gsg)
+              std::swap(psi.Get(cell->local_id, idir, gs, gsg, i),
+                        psi.Get(cell->local_id, jdir, gs, gsg, i));
         }
       } // for node i
     } // for cell
@@ -1755,10 +1760,18 @@ void
 DiscreteOrdinatesProblem::RecordBoundaryInflow()
 {
   ClearBoundaryInflow();
-  if (std::any_of(psi_new_local_.begin(),
-                  psi_new_local_.end(),
-                  [](const std::vector<double>& psi) { return psi.empty(); }))
+  angular_flux_mixed_ = false;
+  // A time step records at t^{n+theta} and stores psi^{n+1}.
+  boundary_inflow_at_solution_time_ = not IsTimeDependent() or theta_ == 1.0;
+  if (not psi_new_local_)
     return;
+  for (size_t gs = 0; gs < groupsets_.size(); ++gs)
+    if (not psi_new_local_->IsAllocated(gs))
+      return;
+
+  // The boundary types the solve used, which boundary options set later do not change.
+  for (const auto& [bid, boundary] : sweep_boundaries_)
+    boundary_inflow_types_[bid] = boundary->GetType();
 
   std::size_t num_slots = 0;
   for (const auto& cell : grid_->GetLocalCells())
@@ -1777,10 +1790,9 @@ DiscreteOrdinatesProblem::RecordBoundaryInflow()
   {
     const auto gs = groupset.id;
     const auto& quadrature = *groupset.quadrature;
-    const auto& uk_man = groupset.psi_uk_man_;
     const auto num_dirs = quadrature.GetNumAngles();
     const auto num_gs_groups = groupset.GetNumGroups();
-    const auto& psi = psi_new_local_[gs];
+    const auto& psi = *psi_new_local_;
     auto& inflow = boundary_inflow_[gs];
     inflow.assign(num_slots * num_dirs * num_gs_groups, 0.0);
 
@@ -1824,8 +1836,7 @@ DiscreteOrdinatesProblem::RecordBoundaryInflow()
             for (unsigned int g = 0; g < num_gs_groups; ++g)
             {
               if (reflected != nullptr)
-                inflow[base + g] =
-                  psi[discretization_->MapDOFLocal(*cell, i, uk_man, (*reflected)[d], g)];
+                inflow[base + g] = psi.Get(cell->local_id, (*reflected)[d], gs, g, i);
               // With source moments the sweep does not apply the incoming flux of the other
               // boundaries, so the solve used zero.
               else if (options_.use_src_moments)
@@ -1848,6 +1859,18 @@ DiscreteOrdinatesProblem::ClearBoundaryInflow()
 {
   boundary_inflow_slots_.clear();
   boundary_inflow_.clear();
+  boundary_inflow_types_.clear();
+}
+
+LBSBoundaryType
+DiscreteOrdinatesProblem::GetBoundaryInflowType(const uint64_t boundary_id) const
+{
+  OpenSnLogicalErrorIf(not HasBoundaryInflow(), "No boundary inflow has been recorded.");
+  const auto it = boundary_inflow_types_.find(boundary_id);
+  OpenSnLogicalErrorIf(it == boundary_inflow_types_.end(),
+                       "No boundary inflow has been recorded for boundary " +
+                         std::to_string(boundary_id) + ".");
+  return it->second;
 }
 
 double
@@ -1893,11 +1916,19 @@ void
 DiscreteOrdinatesProblem::ZeroPsi()
 {
   ClearBoundaryInflow();
-  for (auto& psi : psi_new_local_)
-    psi.assign(psi.size(), 0.0);
+  angular_flux_mixed_ = false;
+  if (not psi_new_local_)
+    return;
+  for (size_t gs = 0; gs < psi_new_local_->GetNumGroupsets(); ++gs)
+    psi_new_local_->Zero(gs);
+}
 
-  for (auto& psi : psi_old_local_)
-    psi.assign(psi.size(), 0.0);
+void
+DiscreteOrdinatesProblem::ZeroIncomingDelayedPsi()
+{
+  for (auto& groupset : groupsets_)
+    if (groupset.angle_agg)
+      groupset.angle_agg->ZeroIncomingDelayedPsi();
 }
 
 void
@@ -1906,19 +1937,7 @@ DiscreteOrdinatesProblem::ResetDerivedSolutionVectors()
   adjoint_solution_reoriented_ = false;
   ZeroPsi();
   ZeroPhiE();
-  for (auto& groupset : groupsets_)
-    if (groupset.angle_agg)
-      groupset.angle_agg->ZeroIncomingDelayedPsi();
-}
-
-void
-DiscreteOrdinatesProblem::UpdatePsiOld()
-{
-  for (size_t gs = 0; gs < psi_new_local_.size(); ++gs)
-  {
-    assert(psi_old_local_[gs].size() == psi_new_local_[gs].size());
-    std::copy(psi_new_local_[gs].begin(), psi_new_local_[gs].end(), psi_old_local_[gs].begin());
-  }
+  ZeroIncomingDelayedPsi();
 }
 
 bool
@@ -1928,14 +1947,52 @@ DiscreteOrdinatesProblem::ReadProblemRestartData(hid_t file_id,
 {
   // The loaded angular flux has no record of the boundary inflow of the solve that produced it.
   ClearBoundaryInflow();
-  return DiscreteOrdinatesProblemIO::ReadRestartData(
-    *this, file_id, allow_transient_initialization_from_steady, repartitioned);
+  restart_replaced_angular_flux_ = false;
+  bool angular_flux_replaced = false;
+  const bool success =
+    DiscreteOrdinatesProblemIO::ReadRestartData(*this,
+                                                file_id,
+                                                allow_transient_initialization_from_steady,
+                                                repartitioned,
+                                                angular_flux_replaced);
+  // The ranks agree on it in the reader. RestartDataRead() acts on it once the rest of the restart,
+  // the solver's restart data included, has been read on every rank.
+  restart_replaced_angular_flux_ = angular_flux_replaced;
+  return success;
+}
+
+void
+DiscreteOrdinatesProblem::RestartDataRead()
+{
+  if (std::exchange(restart_replaced_angular_flux_, false))
+    angular_flux_mixed_ = false;
 }
 
 bool
 DiscreteOrdinatesProblem::WriteProblemRestartData(hid_t file_id) const
 {
   return DiscreteOrdinatesProblemIO::WriteRestartData(*this, file_id);
+}
+
+bool
+DiscreteOrdinatesProblem::IsAngularFluxMixedOnAnyRank() const
+{
+  bool mixed = angular_flux_mixed_;
+  opensn::mpi_comm.all_reduce(mixed, mpi::op::logical_or<bool>());
+  return mixed;
+}
+
+void
+DiscreteOrdinatesProblem::CheckRestartWritable() const
+{
+  // Collective, so that every rank refuses the write when a failed step marked any of them.
+  OpenSnLogicalErrorIf(IsAngularFluxMixedOnAnyRank(),
+                       GetName() + ": a time step failed while it overwrote the stored angular "
+                                   "flux with the state at the end of the step, so the angular "
+                                   "flux mixes two time levels and is not written to a restart. "
+                                   "Replace the state first, for example with "
+                                   "TransientSolver.Initialize() and initial_state=\"zero\" or "
+                                   "restart data.");
 }
 
 BalanceTable

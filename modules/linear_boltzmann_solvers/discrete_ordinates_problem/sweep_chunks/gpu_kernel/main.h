@@ -31,7 +31,7 @@ ForDOFs1ToMax(F& f)
   ForDOFs1ToN(std::make_integer_sequence<std::uint32_t, LBSProblem::max_dofs_gpu>{}, f);
 }
 
-template <SweepKind k, class... Args>
+template <SweepKind k, bool time_dependent, class... Args>
 __CRB_DEVICE_FUNC__ void
 SweepDispatch(std::uint32_t n, Args&... args)
 {
@@ -41,20 +41,19 @@ SweepDispatch(std::uint32_t n, Args&... args)
     constexpr std::uint32_t dof = decltype(dof_c)::value;
     if (!done && n == dof)
     {
-      gpu_kernel::Sweep<dof, k>(args...);
+      gpu_kernel::Sweep<dof, k, time_dependent>(args...);
       done = true;
     }
   };
   ForDOFs1ToMax(dispatch);
 }
 
-template <SweepKind k>
+template <SweepKind k, bool time_dependent = false>
 __CRB_GLOBAL_FUNC__ void
 SweepKernel(crb::Index index,
             Arguments<k> args,
             const std::uint32_t* cells_to_sweep,
-            unsigned int num_cells,
-            double* saved_psi)
+            unsigned int num_cells)
 {
   unsigned int cell_idx = index.get_global_id<1>();
   unsigned int angle_group_idx = index.get_global_id<0>();
@@ -76,15 +75,8 @@ SweepKernel(crb::Index index,
     num_moments = quadrature.num_moments;
     quadrature.GetDirectionView(direction, direction_num);
   }
-  opensn::gpu_kernel::SweepDispatch<k>(cell.num_nodes,
-                                       args,
-                                       cell,
-                                       direction,
-                                       cell_edge_data,
-                                       angle_group_idx,
-                                       group_idx,
-                                       num_moments,
-                                       saved_psi);
+  opensn::gpu_kernel::SweepDispatch<k, time_dependent>(
+    cell.num_nodes, args, cell, direction, cell_edge_data, angle_group_idx, group_idx, num_moments);
 }
 
 } // namespace opensn::gpu_kernel

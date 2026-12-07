@@ -21,8 +21,7 @@ CBCD_FLUDS::CBCD_FLUDS(std::size_t num_groups,
                        std::size_t num_local_cells,
                        const CBCD_FLUDSCommonData& common_data,
                        const UnknownManager& psi_uk_man,
-                       const SpatialDiscretization& sdm,
-                       bool save_angular_flux)
+                       const SpatialDiscretization& sdm)
   : FLUDS(num_groups, num_angles, common_data.GetSPDS()),
     common_data_(common_data),
     psi_uk_man_(psi_uk_man),
@@ -41,24 +40,14 @@ CBCD_FLUDS::CBCD_FLUDS(std::size_t num_groups,
     incoming_nonlocal_psi_(common_data_.GetNumIncomingNonlocalNodes() * num_groups_and_angles_),
     outgoing_nonlocal_psi_(common_data_.GetNumOutgoingNonlocalNodes() * num_groups_and_angles_),
     local_cell_ids_(num_local_cells),
-    save_angular_flux_(save_angular_flux),
     local_psi_(local_psi_data_size_)
 {
-  if (save_angular_flux_ and host_saved_psi_.empty())
-  {
-    host_saved_psi_ = crb::HostVector<double>(local_psi_data_size_);
-    device_saved_psi_ = crb::DeviceMemory<double>(local_psi_data_size_);
-  }
   CreatePointerSet();
   deplocs_outgoing_messages_.reserve(common_data.GetNumIncomingNonlocalFaces());
 }
 
 CBCD_FLUDS::~CBCD_FLUDS()
 {
-  if (not host_saved_psi_.empty())
-  {
-    host_saved_psi_.clear();
-  }
   local_cell_ids_.clear();
   incoming_boundary_psi_.clear();
   outgoing_boundary_psi_.clear();
@@ -207,50 +196,6 @@ CBCD_FLUDS::CopyOutgoingPsiBackToHost(CBCDSweepChunk& sweep_chunk,
           std::copy(src_psi, src_psi + num_groups_, dst_psi);
         }
       }
-  }
-}
-
-void
-CBCD_FLUDS::CopySavedPsiFromDevice()
-{
-  if (not save_angular_flux_)
-    return;
-  crb::copy(host_saved_psi_, device_saved_psi_, host_saved_psi_.size(), 0, 0, stream_);
-}
-
-void
-CBCD_FLUDS::CopySavedPsiToDestinationPsi(CBCDSweepChunk& sweep_chunk, CBCD_AngleSet* angle_set)
-{
-  if (not save_angular_flux_)
-    return;
-  DiscreteOrdinatesProblem& problem = sweep_chunk.GetProblem();
-  auto* mesh = problem.GetMeshCarrier();
-  auto grid = problem.GetGrid();
-  const auto& groupset = sweep_chunk.GetGroupset();
-  auto& destination_psi = problem.GetPsiNewLocal()[groupset.id];
-  const auto& discretization = problem.GetSpatialDiscretization();
-  const std::size_t groupset_angle_group_stride =
-    groupset.psi_uk_man_.GetNumberOfUnknowns() * groupset.GetNumGroups();
-  const auto& angle_indices = angle_set->GetAngleIndices();
-  const auto& num_angles = angle_set->GetNumAngles();
-  for (const auto& cell : grid->GetLocalCells())
-  {
-    double* dst_psi = &destination_psi[discretization.MapDOFLocal(*cell, 0, psi_uk_man_, 0, 0)];
-    double* src_psi =
-      host_saved_psi_.data() + mesh->saved_psi_offset[cell->local_id] * GetStrideSize();
-    std::uint32_t cell_num_nodes = discretization.GetCellMapping(*cell).GetNumNodes();
-    for (std::uint32_t i = 0; i < cell_num_nodes; ++i)
-    {
-      for (std::uint32_t as_ss_idx = 0; as_ss_idx < num_angles; ++as_ss_idx)
-      {
-        auto direction_num = angle_indices[as_ss_idx];
-        double* dst = dst_psi + static_cast<std::size_t>(direction_num) * num_groups_;
-        double* src = src_psi + static_cast<std::size_t>(as_ss_idx) * num_groups_;
-        std::copy(src, src + num_groups_, dst);
-      }
-      dst_psi += groupset_angle_group_stride;
-      src_psi += num_groups_and_angles_;
-    }
   }
 }
 

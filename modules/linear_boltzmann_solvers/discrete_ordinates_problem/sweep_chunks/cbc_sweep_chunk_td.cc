@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "framework/utils/error.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/avx_sweep_chunk_utils.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/cbc_sweep_chunk_td.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/cbc_sweep_kernels.h"
@@ -13,7 +14,7 @@ namespace opensn
 
 CBCSweepChunkTD::CBCSweepChunkTD(DiscreteOrdinatesProblem& problem, LBSGroupset& groupset)
   : SweepChunk(problem.GetPhiNewLocal(),
-               problem.GetPsiNewLocal()[groupset.id],
+               problem.GetPsiNewLocal(),
                problem.GetGrid(),
                problem.GetSpatialDiscretization(),
                problem.GetUnitCellMatrices(),
@@ -27,11 +28,14 @@ CBCSweepChunkTD::CBCSweepChunkTD(DiscreteOrdinatesProblem& problem, LBSGroupset&
                problem.GetMaxCellDOFCount(),
                problem.GetMinCellDOFCount()),
     problem_(problem),
-    psi_old_(problem.GetPsiOldLocal()[groupset.id]),
+    psi_old_(AsCpuPsiLocalStorage(destination_psi_)),
     sweep_impl_td_(&CBCSweepChunkTD::Sweep_Generic)
 {
   if (problem.UseGPUs())
     throw std::runtime_error("Time-dependent calculations do not yet support GPUs.\n");
+
+  if (problem.GetOptions().deterministic_sweeps)
+    deterministic_psi_ = problem.CreateAngularFluxStorage(groupset.id);
 
   if ((min_num_cell_dofs_ == max_num_cell_dofs_) and (min_num_cell_dofs_ >= 2) and
       (min_num_cell_dofs_ <= 8))
@@ -110,7 +114,21 @@ template void CBCSweepChunkTD::Sweep_FixedN<8>(AngleSet&);
 void
 CBCSweepChunkTD::SetDestinationsFromAngularFlux(const AngleAggregation& angle_agg)
 {
-  ComputeTimeDependentDestinationsFromAngularFlux(angle_agg, psi_old_, problem_.GetTheta());
+  OpenSnLogicalErrorIf(
+    not deterministic_psi_,
+    "Rebuilding time-dependent sweep destinations requires deterministic sweeps.");
+  ComputeTimeDependentDestinationsFromAngularFlux(
+    angle_agg, *deterministic_psi_, psi_old_, problem_.GetTheta());
+  if (advance_angular_flux_)
+    destination_psi_.CopyFrom(*deterministic_psi_, groupset_.id);
+}
+
+PsiLocalStorage*
+CBCSweepChunkTD::GetAngularFluxStore()
+{
+  if (deterministic_psi_)
+    return deterministic_psi_.get();
+  return advance_angular_flux_ ? &destination_psi_ : nullptr;
 }
 
 } // namespace opensn

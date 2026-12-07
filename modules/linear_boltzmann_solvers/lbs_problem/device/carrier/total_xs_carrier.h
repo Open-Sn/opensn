@@ -14,8 +14,10 @@ namespace opensn
 
 /**
  * \brief Object managing the total cross section map on GPU.
- * \details For each block ID, group-wise total cross sections are stored side-by-side in device
- * memory. The constructor initializes a map to record the stride associated with each block ID.
+ * \details For each block ID, the `num_groups` total cross sections are followed by the
+ * `num_groups` inverse velocities (zeros when the cross sections have none), and the blocks are
+ * stored side by side in device memory. The constructor initializes a map from each block ID to
+ * its position.
  */
 class TotalXSCarrier : public Carrier
 {
@@ -23,7 +25,10 @@ public:
   /// Constructor from a fully constructed LBS problem.
   TotalXSCarrier(LBSProblem& lbs_problem);
 
-  /// Retrive the pointer to the total cross section data on GPU for a given block ID.
+  /**
+   * Retrieve the pointer to the data of a block ID on GPU: group g's total cross section is entry
+   * g and its inverse velocity entry num_groups + g.
+   */
   double* GetXSGPUData(int block_id);
 
   /// Number of groups.

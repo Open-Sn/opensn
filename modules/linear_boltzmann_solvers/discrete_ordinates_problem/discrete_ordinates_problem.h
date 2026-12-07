@@ -7,6 +7,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/boundary_definition.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/boundary_bank.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/psi_local_storage.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/parameters/parameter_block.h"
 #include <map>
@@ -148,17 +149,22 @@ public:
    * restart I/O, and angular-flux I/O. User-facing Python APIs expose copies or field
    * functions rather than mutable access to this storage.
    */
-  /// Read/write access to newest updated angular flux vector.
-  std::vector<std::vector<double>>& GetPsiNewLocal();
+  /**
+   * Read/write access to the angular flux. See PsiLocalStorage for the layout.
+   *
+   * In time-dependent mode this is the only stored angular flux. It holds psi^n, which every sweep
+   * of a time step reads, until the last sweep of the step overwrites it with psi^{n+1}.
+   */
+  PsiLocalStorage& GetPsiNewLocal();
 
-  /// Read access to newest updated angular flux vector.
-  const std::vector<std::vector<double>>& GetPsiNewLocal() const;
+  /// Read access to the angular flux.
+  const PsiLocalStorage& GetPsiNewLocal() const;
 
-  /// Read/write access to newest updated angular flux vector.
-  std::vector<std::vector<double>>& GetPsiOldLocal();
-
-  /// Read access to previous angular flux vector.
-  const std::vector<std::vector<double>>& GetPsiOldLocal() const;
+  /**
+   * Create angular-flux storage with the layout of GetPsiNewLocal(), with only groupset
+   * `groupset_id` allocated (zeroed). Time-dependent sweep chunks use it as scratch storage.
+   */
+  std::unique_ptr<PsiLocalStorage> CreateAngularFluxStorage(std::size_t groupset_id) const;
 
   /// Read/write access to cellwise scalar CSDA slope moments \phi_{E,g}.
   std::vector<double>& GetPhiENewLocal();
@@ -166,8 +172,33 @@ public:
   /// Read access to cellwise scalar CSDA slope moments \phi_{E,g}.
   const std::vector<double>& GetPhiENewLocal() const;
 
+  /// Sets the stored angular flux to zero. This replaces it, so it ends a mixed angular flux.
   void ZeroPsi();
+
+  /**
+   * Sets the incoming lagged angular flux of every groupset to zero: the values that a sweep reads
+   * across cycles and opposing reflecting boundaries, such as a classic Richardson AAH sweep.
+   */
+  void ZeroIncomingDelayedPsi();
   void ZeroPhiE();
+
+  /**
+   * Whether the stored angular flux mixes two time levels. A time step marks it when it fails
+   * after its final sweeps began to overwrite psi^n with psi^{n+1}: some groupsets may then hold
+   * psi^{n+1} and others psi^n. Every transient solver refuses to step, and WriteRestartData()
+   * refuses to write, until the angular flux is replaced: by ZeroPsi(), by a restart read that
+   * sets the angular flux of every groupset on every rank, by a solve that completes
+   * (RecordBoundaryInflow()), or by releasing the storage.
+   * Local: a step can fail on some ranks only. The refusals use IsAngularFluxMixedOnAnyRank(), so
+   * that every rank takes the same decision.
+   */
+  bool IsAngularFluxMixed() const { return angular_flux_mixed_; }
+
+  /// Whether the stored angular flux is mixed (IsAngularFluxMixed()) on any rank. Collective.
+  bool IsAngularFluxMixedOnAnyRank() const;
+
+  /// Marks the stored angular flux as mixing two time levels. See IsAngularFluxMixed().
+  void MarkAngularFluxMixed() { angular_flux_mixed_ = true; }
 
   bool SaveAngularFluxEnabled() const { return options_.save_angular_flux; }
 
@@ -176,9 +207,6 @@ public:
   size_t GetMaxGroupsetSize() const;
 
   size_t GetMaxAngleSetSize() const;
-
-  /// Copy psi_new to psi_old
-  void UpdatePsiOld();
 
   /**
    * @name Balance and output helpers
@@ -222,6 +250,9 @@ public:
    * boundary. Solvers call it when a solve completes, before an adjoint solution is reoriented, so
    * the record is indexed by sweep direction and holds the values of that solve whatever the
    * boundaries are changed to afterward. Does nothing without a stored angular flux. Local.
+   *
+   * The completed solve wrote the whole stored angular flux, so this also ends a mixed angular
+   * flux (IsAngularFluxMixed()).
    */
   void RecordBoundaryInflow();
 
@@ -230,6 +261,21 @@ public:
 
   /// Whether the stored angular flux has the boundary inflow record of the solve that produced it.
   bool HasBoundaryInflow() const { return not boundary_inflow_.empty(); }
+
+  /**
+   * Whether the boundary inflow record is at the time of the stored angular flux. A time step with
+   * theta < 1 records it at t^{n+theta}, where its sweeps evaluated the boundaries, while the
+   * stored angular flux is at t^{n+1}: boundary sources then hold their value at t^{n+theta}, and
+   * reflecting boundaries the reflection of psi^{n+1}, which is not what the sweeps used. True for
+   * steady-state solves and for time steps with theta = 1.
+   */
+  bool IsBoundaryInflowAtSolutionTime() const { return boundary_inflow_at_solution_time_; }
+
+  /**
+   * Returns the type that boundary `boundary_id` had in the solve that recorded the boundary
+   * inflow. Boundary options set after that solve do not change it. Requires HasBoundaryInflow().
+   */
+  LBSBoundaryType GetBoundaryInflowType(uint64_t boundary_id) const;
 
   /**
    * Returns the recorded incoming angular flux at face node `fi` of boundary face `face` of local
@@ -425,6 +471,11 @@ protected:
                               bool allow_transient_initialization_from_steady,
                               bool repartitioned) override;
   bool WriteProblemRestartData(hid_t file_id) const override;
+  /// Ends a mixed angular flux if the restart that was read replaced the angular flux.
+  void RestartDataRead() override;
+  /// Throws std::logic_error on every rank if the stored angular flux mixes two time levels on
+  /// any rank. Collective.
+  void CheckRestartWritable() const override;
   void ResetDerivedSolutionVectors() override;
   /// Parses one boundary-condition block into `definitions`.
   void ParseBoundaryDefinition(const InputParameters& params,
@@ -477,8 +528,8 @@ protected:
   std::size_t max_angleset_size_ = 0;
   /// Max group-set size.
   unsigned int max_groupset_size_ = 0;
-  std::vector<std::vector<double>> psi_new_local_;
-  std::vector<std::vector<double>> psi_old_local_;
+  /// Angular flux. Created in BuildRuntimeData; CPU or GPU storage by use_gpus_.
+  std::unique_ptr<PsiLocalStorage> psi_new_local_;
   std::vector<double> phi_e_new_local_;
   std::optional<SweepChunkMode> sweep_chunk_mode_;
   std::string uncollided_flux_file_;
@@ -492,10 +543,21 @@ protected:
   double uncollided_outflow_rate_ = 0.0;
   bool uncollided_flux_applied_ = false;
   bool adjoint_solution_reoriented_ = false;
+  /// Whether the stored angular flux mixes two time levels. See IsAngularFluxMixed().
+  bool angular_flux_mixed_ = false;
+  /**
+   * Whether the restart being read set the angular flux of every groupset on every rank. The
+   * marker of a mixed angular flux is cleared only once the whole read succeeded.
+   */
+  bool restart_replaced_angular_flux_ = false;
   /// First face-node slot of each boundary face, keyed by (cell local id, face index).
   std::map<std::pair<std::uint32_t, unsigned int>, std::size_t> boundary_inflow_slots_;
   /// Per groupset, the boundary inflow at each face-node slot, direction, and group.
   std::vector<std::vector<double>> boundary_inflow_;
+  /// The type of every boundary in the solve that recorded boundary_inflow_, keyed by boundary ID.
+  std::map<uint64_t, LBSBoundaryType> boundary_inflow_types_;
+  /// Whether boundary_inflow_ is at the time of the stored angular flux.
+  bool boundary_inflow_at_solution_time_ = true;
   std::shared_ptr<AGSLinearSolver> ags_solver_;
   std::vector<std::shared_ptr<WGSContext>> wgs_contexts_;
   std::vector<std::shared_ptr<LinearSolver>> wgs_solvers_;
@@ -534,15 +596,15 @@ private:
                       std::map<uint64_t, std::shared_ptr<SweepBoundary>>& boundaries,
                       int maximum_message_size,
                       const SweepCommunicator& sweep_communicator);
-  std::shared_ptr<SweepChunk> CreateAAHD_SweepChunk(LBSGroupset& groupset);
+  /// Creates the device AAH sweep chunk, the time-dependent one if `time_dependent`.
+  std::shared_ptr<SweepChunk> CreateAAHD_SweepChunk(LBSGroupset& groupset, bool time_dependent);
 
   std::shared_ptr<FLUDS> CreateCBCD_FLUDS(std::size_t num_groups,
                                           std::size_t num_angles,
                                           std::size_t num_local_cells,
                                           const FLUDSCommonData& common_data,
                                           const UnknownManager& psi_uk_man,
-                                          const SpatialDiscretization& sdm,
-                                          bool save_angular_flux);
+                                          const SpatialDiscretization& sdm);
 
   std::shared_ptr<AngleSet>
   CreateCBCD_AngleSet(size_t id,
@@ -554,6 +616,11 @@ private:
                       const SweepCommunicator& sweep_communicator);
   std::shared_ptr<SweepChunk> CreateCBCDSweepChunk(LBSGroupset& groupset);
 
+  /**
+   * Configures the angular-flux storage for the current angle sets and allocates or releases each
+   * groupset's angular flux for the current mode and options. Runs after the angle sets
+   * exist and, on GPUs, after SortAngleSetsAngleIndices has ordered them.
+   */
   void UpdateAngularFluxStorage();
   void TransformAdjointSolutionOrientation();
   void UpdateAngularFluxFieldFunction(FieldFunctionGridBased& ff,

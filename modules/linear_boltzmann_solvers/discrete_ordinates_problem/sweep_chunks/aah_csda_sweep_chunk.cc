@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/aah_csda_sweep_chunk.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/cpu_psi_local_storage.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/csda_sweep_helper.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/aah_fluds.h"
@@ -17,7 +18,7 @@ namespace opensn
 
 AAHCSDASweepChunk::AAHCSDASweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& groupset)
   : SweepChunk(problem.GetPhiNewLocal(),
-               problem.GetPsiNewLocal()[groupset.id],
+               problem.GetPsiNewLocal(),
                problem.GetGrid(),
                problem.GetSpatialDiscretization(),
                problem.GetUnitCellMatrices(),
@@ -296,16 +297,12 @@ AAHCSDASweepChunk::Sweep(AngleSet& angle_set)
 
       if (SaveAngularFluxEnabled())
       {
-        double* psi_new =
-          &destination_psi_[discretization_.MapDOFLocal(cell, 0, groupset_.psi_uk_man_, 0, 0)];
-
-        for (size_t i = 0; i < cell_num_nodes; ++i)
-        {
-          const size_t imap =
-            i * groupset_angle_group_stride_ + direction_num * groupset_group_stride_;
-          for (size_t gsg = 0; gsg < gs_size; ++gsg)
-            psi_new[imap + gsg] = b[gsg](i);
-        }
+        // Group-major: group g at node i is g * N + i.
+        double* psi_new = AsCpuPsiLocalStorage(destination_psi_)
+                            .GetCellAngleData(cell_local_id, direction_num, groupset_.id);
+        for (size_t gsg = 0; gsg < gs_size; ++gsg)
+          for (size_t i = 0; i < cell_num_nodes; ++i)
+            psi_new[gsg * cell_num_nodes + i] = b[gsg](i);
       }
 
       int out_face_counter = -1;

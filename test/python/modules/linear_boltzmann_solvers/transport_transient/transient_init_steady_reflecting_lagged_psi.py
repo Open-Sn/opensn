@@ -4,19 +4,24 @@
 """
 Entering transient mode keeps the lagged angular flux of opposing reflecting boundaries.
 
-A 40 cm slab with reflecting boundaries on both ends is an infinite medium. For a pure absorber
-with a uniform source, the exact (and discrete PWLD) solution is the constant phi = Q / sigma_a.
-One end of the slab is a sweep cycle, so its incoming angular flux is lagged from the previous
-sweep. Each solve does a single classic Richardson sweep (l_max_its = 1), so the lagged flux is
-the only coupling between the two ends:
+A slab with reflecting boundaries on both ends is an infinite medium. For a pure absorber with a
+uniform source, the exact (and discrete PWLD) solution is the constant phi = Q / sigma_a. One end
+of the slab is a sweep cycle, so its incoming angular flux is lagged from the previous sweep. Each
+solve does a single classic Richardson sweep (l_max_its = 1), so the lagged flux is the only
+coupling between the two ends:
 
-1. The first steady solve starts from a zero lagged flux and leaves a boundary layer. The slab is
-   about 120 mean free paths thick for the most oblique direction, so the outgoing flux at the far
-   end is the equilibrium value to round-off, and the second steady solve is exact.
+1. The steady solves start from a zero lagged flux. Each sweep carries the error of the lagged flux
+   across the slab and back, so it reduces the error by at least exp(-2 sigma_a L / mu_max) = 9.6e-3
+   (L = 2 cm, mu_max = 0.861 for the 4-point Gauss-Legendre quadrature). After 20 solves the
+   lagged flux is the equilibrium value to round-off, and so is phi.
 2. SetTimeDependentMode() rebuilds the runtime objects. The lagged flux must survive it.
 3. One backward-Euler step from the equilibrium state with the same source must stay at
-   Q / sigma_a. If the lagged flux were reset to zero, the single sweep of that step would see a
-   vacuum-like incoming flux at the lagged end and phi would drop there by O(1).
+   Q / sigma_a. The step does two sweeps: the single classic Richardson iteration and the sweep
+   that advances the stored angular flux to the end of the step. If the lagged flux were reset to
+   zero, the first sweep would see a vacuum-like incoming flux at the lagged end. The deficit would
+   cross the slab and back, attenuated with sigma_a + 1 / (v dt) = 1.1 cm^-1, and reach the second
+   sweep as its lagged flux. phi at that end would then be low by about
+   sum over mu > 0 of w exp(-2 (sigma_a + 1 / (v dt)) L / mu) / sum of w = 1.1e-3.
 
 STEADY_DEVIATION and TRANSIENT_DEVIATION are max |phi - Q/sigma_a| / (Q/sigma_a) over the slab.
 """
@@ -53,15 +58,16 @@ def max_deviation(phys, phi_exact):
 
 
 if __name__ == "__main__":
-    length = 40.0
-    num_cells = 80
+    length = 2.0
+    num_cells = 40
     nodes = [i * length / num_cells for i in range(num_cells + 1)]
     grid = OrthogonalMeshGenerator(node_sets=[nodes]).Execute()
     grid.SetUniformBlockID(0)
 
     sigma_t = 1.0
     Q = 2.0
-    dt = 1.0
+    # v = 1 cm/s, so 1 / (v dt) = 0.1 cm^-1.
+    dt = 10.0
     phi_exact = Q / sigma_t
 
     xs = MultiGroupXS()
@@ -94,7 +100,7 @@ if __name__ == "__main__":
 
     steady = SteadyStateSourceSolver(problem=phys)
     steady.Initialize()
-    for _ in range(2):
+    for _ in range(20):
         steady.Execute()
     steady_deviation = max_deviation(phys, phi_exact)
 

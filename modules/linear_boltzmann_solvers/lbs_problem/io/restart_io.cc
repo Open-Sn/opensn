@@ -795,6 +795,7 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
   // Every failure above is raised on every rank, so the ranks agree that the read succeeded. A
   // dataset or attribute that cannot be read is an error rather than a fallback to the initial
   // state. After an error the problem holds partly loaded data, so it must not be solved.
+  RestartDataRead();
   log.Log() << "Successfully read restart data" << std::endl;
   return true;
 }
@@ -818,6 +819,8 @@ LBSProblem::WriteRestartData(const RestartDataHook& extra_writer)
 
   const auto& fname = GetOptions().restart.write_path;
   OpenSnInvalidArgumentIf(fname.empty(), GetName() + ": restart write path is empty.");
+  // Before the file is created, so that a refused write does not truncate an earlier restart.
+  CheckRestartWritable();
 
   // Every rank writes the same run ID and generation, which tell this restart's files from those of
   // other restarts. Rank 0 chooses the run ID at the first write of each problem, also when the

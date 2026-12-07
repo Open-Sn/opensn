@@ -11,6 +11,7 @@
 #include <vector>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <petscksp.h>
 
@@ -97,6 +98,13 @@ struct WGSContext : public LinearSystemContext
   [[nodiscard]] GroupsetBlockedVector::ScopedBlockOverride RedirectSourceMoments(bool zero);
 
   /**
+   * Installs in `guard` the redirect that RedirectSourceMoments(zero) returns, for a caller that
+   * installs it in a scope that ends before the guard's.
+   */
+  void RedirectSourceMoments(bool zero,
+                             std::optional<GroupsetBlockedVector::ScopedBlockOverride>& guard);
+
+  /**
    * The first `size` entries of the scratch buffer of RedirectSourceMoments, which a caller may use
    * as work space while no guard is active. The buffer grows to `size` entries if it is shorter,
    * which moves it, and keeps its address otherwise. A caller that keeps the address must therefore
@@ -129,6 +137,9 @@ struct WGSContext : public LinearSystemContext
   IterationSummary last_solve;
 
 private:
+  /// The scratch block of a source redirect: a copy of the owned block `block`, or zero.
+  std::span<double> SourceRedirectTarget(std::size_t block, bool zero);
+
   SourceFlags lhs_src_scope_;
   SourceFlags rhs_src_scope_;
   std::vector<double> source_scratch_;

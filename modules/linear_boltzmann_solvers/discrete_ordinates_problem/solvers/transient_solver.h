@@ -53,6 +53,7 @@ private:
   /// Sets this solver's time step and theta on the problem.
   void ApplyTimeParameters();
 
+  /// Reads the restart data. Throws on every rank if the read failed on any rank. Collective.
   bool ReadRestartData();
   bool ReadInitialConditionData();
   bool WriteRestartData();
@@ -65,6 +66,13 @@ private:
    * Problem.SetXSMap), rather than reflecting only a one-time check made at Initialize().
    */
   void CheckPrecursorStatus();
+
+  /**
+   * Throws on every rank if a failed step, of this or another solver, left the problem's stored
+   * angular flux mixing two time levels (DiscreteOrdinatesProblem::IsAngularFluxMixed()) on any
+   * rank, and then marks it on every rank. Collective.
+   */
+  void CheckAngularFluxValid() const;
 
   /// Unset until a step is taken after Initialize(), then whether every step converged.
   std::optional<bool> converged_;

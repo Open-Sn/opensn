@@ -31,8 +31,8 @@ struct AAHD_BatchSlot
   const std::uint32_t* __restrict__ cells_to_sweep = nullptr;
   /// Number of cells in this level (0 for an empty slot).
   unsigned int num_cells = 0;
-  /// This angle set's saved-angular-flux device buffer (nullptr if not in use).
-  double* __restrict__ saved_psi = nullptr;
+  /// Offset of this angle set in the angular-flux storage (see Arguments::psi_angleset_offset).
+  std::uint64_t psi_angleset_offset = 0;
 };
 
 } // namespace opensn::gpu_kernel

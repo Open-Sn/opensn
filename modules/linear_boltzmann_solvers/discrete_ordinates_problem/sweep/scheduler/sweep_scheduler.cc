@@ -282,6 +282,9 @@ SweepScheduler::Sweep()
   else if (scheduler_type_ == SchedulingAlgorithm::DEPTH_OF_GRAPH)
     ScheduleAlgoDOG(sweep_chunk_);
   sweep_chunk_.EndSweep();
+  // Every stream of the sweep has completed. A device chunk copies the angular flux of the
+  // groupset to the host in one transfer.
+  sweep_chunk_.CopyDestinationPsiToHost();
 
   // Every scheduler has left the scalar flux moments, outflows, and angular flux on the host.
   if (deterministic_sweeps_)

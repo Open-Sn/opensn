@@ -33,6 +33,17 @@ public:
   void Sweep(AngleSet& angle_set) override;
 
   /**
+   * Leaves the angular flux unchanged. A sweep launches every level of every angle set, and the
+   * kernel saves every node of each (cell, direction, group) it solves when it saves the angular
+   * flux, so the sweep overwrites every stored value. Steady-state kernels do not read the stored
+   * values, and CopyDestinationPsiToHost then overwrites the host copy.
+   */
+  void ZeroDestinationPsi() override {}
+
+  /// Copy the groupset's angular flux from the device to the host.
+  void CopyDestinationPsiToHost() override;
+
+  /**
    * \name Fused all-at-once batch runs
    * Used only by SweepScheduler::ScheduleAlgoAAOFused. A batch run sweeps every level of every
    * member angle set as one uninterrupted sequence of fused kernel launches on a lane's stream.
@@ -62,7 +73,7 @@ public:
    * \param lane Index of an idle lane.
    * \param batch Angle sets of the run.
    */
-  void SubmitBatchRun(std::size_t lane, const std::vector<AAHD_AngleSet*>& batch);
+  virtual void SubmitBatchRun(std::size_t lane, const std::vector<AAHD_AngleSet*>& batch);
 
   /**
    * Check whether a lane is idle.
@@ -74,6 +85,22 @@ public:
   /** \} */
 
 protected:
+  /**
+   * Sweep an angle set on its stream, level by level.
+   *
+   * \tparam time_dependent Whether the sweep solves a step of the theta scheme.
+   */
+  template <bool time_dependent>
+  void SweepAngleSet(AngleSet& angle_set);
+
+  /**
+   * Enqueue a fused batch run (see SubmitBatchRun).
+   *
+   * \tparam time_dependent Whether the sweep solves a step of the theta scheme.
+   */
+  template <bool time_dependent>
+  void SubmitFusedBatchRun(std::size_t lane, const std::vector<AAHD_AngleSet*>& batch);
+
   DiscreteOrdinatesProblem& problem_;
 
 private:

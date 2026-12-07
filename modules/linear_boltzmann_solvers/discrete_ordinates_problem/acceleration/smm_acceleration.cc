@@ -466,7 +466,7 @@ SMMAcceleration::AssembleDiffusionBCs() const
 }
 
 void
-SMMAcceleration::ComputeClosures(const std::vector<std::vector<double>>& psi)
+SMMAcceleration::ComputeClosures(const PsiLocalStorage& psi)
 {
   const auto& grid = do_problem_.GetGrid();
   const auto& pwld = do_problem_.GetSpatialDiscretization();
@@ -480,7 +480,6 @@ SMMAcceleration::ComputeClosures(const std::vector<std::vector<double>>& psi)
   int gs = 0;
   for (const auto& groupset : do_problem_.GetGroupsets())
   {
-    const auto& psi_uk_man = groupset.psi_uk_man_;
     const auto& quad = groupset.quadrature;
     const auto num_gs_dirs = quad->GetNumAngles();
 
@@ -510,8 +509,11 @@ SMMAcceleration::ComputeClosures(const std::vector<std::vector<double>>& psi)
             const auto& omega = quad->GetOmega(d);
             const auto& wt = quad->GetWeight(d);
 
-            const auto psi_dof = pwld.MapDOFLocal(*cell, i, psi_uk_man, d, gsg);
-            const auto coeff = wt * psi[gs][psi_dof];
+            const auto coeff = wt * psi.Get(cell->local_id,
+                                            static_cast<std::uint32_t>(d),
+                                            gs,
+                                            gsg,
+                                            static_cast<std::uint32_t>(i));
 
             for (size_t k = 0; k < dimension_; ++k)
             {
@@ -557,8 +559,12 @@ SMMAcceleration::ComputeClosures(const std::vector<std::vector<double>>& psi)
                 const auto& omega = quad->GetOmega(d);
                 const auto mu = std::fabs(omega.Dot(face.normal));
 
-                const auto psi_dof = pwld.MapDOFLocal(*cell, i, psi_uk_man, d, gsg);
-                beta[g] += wt * (mu - bfac) * psi[gs][psi_dof];
+                beta[g] += wt * (mu - bfac) *
+                           psi.Get(cell->local_id,
+                                   static_cast<std::uint32_t>(d),
+                                   gs,
+                                   gsg,
+                                   static_cast<std::uint32_t>(i));
               } // for direction n
             } // for groupset group gsg
           } // for face node fi

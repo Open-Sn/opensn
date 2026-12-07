@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/aahd_sweep_chunk.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/gpu_psi_local_storage.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/main.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/fused_main.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/round_up.h"
@@ -22,7 +23,7 @@ namespace opensn
 
 AAHDSweepChunk::AAHDSweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& groupset)
   : SweepChunk(problem.GetPhiNewLocal(),
-               problem.GetPsiNewLocal()[groupset.id],
+               problem.GetPsiNewLocal(),
                problem.GetGrid(),
                problem.GetSpatialDiscretization(),
                problem.GetUnitCellMatrices(),
@@ -37,6 +38,8 @@ AAHDSweepChunk::AAHDSweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& g
                problem.GetMinCellDOFCount()),
     problem_(problem)
 {
+  gpu_kernel::CheckAngularFluxCellOffsets(problem_, destination_psi_);
+
   // Each idle lane costs only its stream and slot buffers. Without the fused scheduler only one
   // lane is created. Its stream also identifies the device below.
   lanes_.resize(problem.UseFusedAAO() ? problem.GetFusedAAOLanes() : 1);
@@ -54,13 +57,33 @@ AAHDSweepChunk::AAHDSweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& g
 void
 AAHDSweepChunk::Sweep(AngleSet& angle_set)
 {
+  SweepAngleSet<false>(angle_set);
+}
+
+void
+AAHDSweepChunk::CopyDestinationPsiToHost()
+{
+  if (auto* store = GetAngularFluxStore())
+    store->CopyToHost(groupset_.id);
+}
+
+template <bool time_dependent>
+void
+AAHDSweepChunk::SweepAngleSet(AngleSet& angle_set)
+{
   // prepare arguments
   auto& aahd_angle_set = dynamic_cast<AAHD_AngleSet&>(angle_set);
   auto& fluds = dynamic_cast<AAHD_FLUDS&>(aahd_angle_set.GetFLUDS());
   auto& stream = aahd_angle_set.GetStream();
   gpu_kernel::Arguments<SweepKind::AAH> args(
     problem_, groupset_, aahd_angle_set, fluds, surface_source_active_);
-  double* saved_psi = fluds.GetSavedAngularFluxDevicePointer();
+  gpu_kernel::SetAngularFluxArguments(args,
+                                      problem_,
+                                      GetAngularFluxStore(),
+                                      groupset_.id,
+                                      aahd_angle_set.GetAngleIndices().front(),
+                                      time_dependent,
+                                      include_rhs_time_term_);
   // retrieve SPDS levels
   const auto& spds = dynamic_cast<const AAH_SPDS&>(aahd_angle_set.GetSPDS());
   const auto& levelized_spls = spds.GetLevelizedLocalSubgrid();
@@ -79,16 +102,19 @@ AAHDSweepChunk::Sweep(AngleSet& angle_set)
     crb::Dim3 grid_size(grid_size_x, grid_size_y);
     // perform the sweep on device
     const std::uint32_t* level_data = spds.GetDeviceLevelVector(level);
-    crb::KernelLauncher<gpu_kernel::SweepKernel<SweepKind::AAH>>(grid_size, block_size, 0, stream)(
-      args, level_data, static_cast<unsigned int>(level_size), saved_psi);
+    crb::KernelLauncher<gpu_kernel::SweepKernel<SweepKind::AAH, time_dependent>>(
+      grid_size, block_size, 0, stream)(args, level_data, static_cast<unsigned int>(level_size));
   }
 }
+
+template void AAHDSweepChunk::SweepAngleSet<false>(AngleSet&);
+template void AAHDSweepChunk::SweepAngleSet<true>(AngleSet&);
 
 namespace
 {
 
 // Launch one level of a fused run on `stream`.
-template <std::uint32_t fixed_ndofs>
+template <std::uint32_t fixed_ndofs, bool time_dependent>
 void
 LaunchFusedLevel(crb::Stream& stream,
                  const gpu_kernel::Arguments<SweepKind::AAH>& shared_args,
@@ -97,14 +123,21 @@ LaunchFusedLevel(crb::Stream& stream,
                  crb::Dim3 block,
                  bool linear_mapping)
 {
-  crb::KernelLauncher<gpu_kernel::AAHDFusedSweepKernel<fixed_ndofs>>(grid, block, 0, stream)(
-    shared_args, level_slots, linear_mapping);
+  crb::KernelLauncher<gpu_kernel::AAHDFusedSweepKernel<fixed_ndofs, time_dependent>>(
+    grid, block, 0, stream)(shared_args, level_slots, linear_mapping);
 }
 
 } // namespace
 
 void
 AAHDSweepChunk::SubmitBatchRun(std::size_t lane, const std::vector<AAHD_AngleSet*>& batch)
+{
+  SubmitFusedBatchRun<false>(lane, batch);
+}
+
+template <bool time_dependent>
+void
+AAHDSweepChunk::SubmitFusedBatchRun(std::size_t lane, const std::vector<AAHD_AngleSet*>& batch)
 {
   if (batch.empty())
     return;
@@ -115,6 +148,13 @@ AAHDSweepChunk::SubmitBatchRun(std::size_t lane, const std::vector<AAHD_AngleSet
   auto* front_fluds = dynamic_cast<AAHD_FLUDS*>(&batch.front()->GetFLUDS());
   gpu_kernel::Arguments<SweepKind::AAH> shared_args(
     problem_, groupset_, *batch.front(), *front_fluds, surface_source_active_);
+  gpu_kernel::SetAngularFluxArguments(shared_args,
+                                      problem_,
+                                      GetAngularFluxStore(),
+                                      groupset_.id,
+                                      batch.front()->GetAngleIndices().front(),
+                                      time_dependent,
+                                      include_rhs_time_term_);
 
   // The run covers the deepest member's level count, and the angle-group axis covers the
   // largest member. Members with fewer levels or angles get empty slots or idle threads. The
@@ -142,8 +182,15 @@ AAHDSweepChunk::SubmitBatchRun(std::size_t lane, const std::vector<AAHD_AngleSet
   auto& host_slots = run_lane.host_slots;
   if (host_slots.size() < total_slots)
     host_slots.resize(total_slots);
+  const auto& psi = gpu_kernel::AsGpuPsiLocalStorage(destination_psi_);
   for (std::size_t m = 0; m < batch_size; ++m)
+  {
     batch[m]->FillBatchSlots(max_depth, batch_size, host_slots.data() + m);
+    const auto psi_angleset_offset =
+      psi.GetAngleSetOffset(groupset_.id, batch[m]->GetAngleIndices().front());
+    for (std::size_t level = 0; level < max_depth; ++level)
+      host_slots[level * batch_size + m].psi_angleset_offset = psi_angleset_offset;
+  }
   std::vector<unsigned int> max_level_size_per_level(max_depth, 0);
   for (std::size_t level = 0; level < max_depth; ++level)
     for (std::size_t m = 0; m < batch_size; ++m)
@@ -193,7 +240,7 @@ AAHDSweepChunk::SubmitBatchRun(std::size_t lane, const std::vector<AAHD_AngleSet
     auto* level_slots_ptr = device_slots_base + level * batch_size;
     auto launch = [&](auto fixed_c)
     {
-      LaunchFusedLevel<decltype(fixed_c)::value>(
+      LaunchFusedLevel<decltype(fixed_c)::value, time_dependent>(
         run_lane.stream, shared_args, level_slots_ptr, grid_size, block_size, linear_mapping);
     };
     switch (fixed_ndofs)
@@ -223,5 +270,10 @@ AAHDSweepChunk::SubmitBatchRun(std::size_t lane, const std::vector<AAHD_AngleSet
   for (auto* as : batch)
     as->SubmitCompletionCopies();
 }
+
+template void AAHDSweepChunk::SubmitFusedBatchRun<false>(std::size_t,
+                                                         const std::vector<AAHD_AngleSet*>&);
+template void AAHDSweepChunk::SubmitFusedBatchRun<true>(std::size_t,
+                                                        const std::vector<AAHD_AngleSet*>&);
 
 } // namespace opensn

@@ -325,19 +325,12 @@ SweepScheduler::ScheduleAlgoAsyncFIFO(SweepChunk& sweep_chunk)
         angle_sets[i]->UpdateDependencyCounters();
         executed[i] = true;
         ++executed_anglesets;
-        fluds_list[i]->CopySavedPsiFromDevice();
-        auto* fluds = fluds_list[i];
-        auto* as = angle_sets[i];
-        // Cast away constness to add a callback
-        streams_list[i].add_callback(
-          [fluds, &cbcd_sweep_chunk, as]()
-          { fluds->CopySavedPsiToDestinationPsi(cbcd_sweep_chunk, as); });
       }
     }
   }
 
-  // Wait for the saved angular flux callbacks. CUDA and HIP order them before the copies below
-  // through the legacy null stream, but SYCL queues are independent of each other.
+  // CUDA and HIP order the angle sets' kernels before the copies below through the legacy null
+  // stream, but SYCL queues are independent of each other.
   for (auto& stream : streams_list)
     stream.synchronize();
 

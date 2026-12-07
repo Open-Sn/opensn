@@ -13,7 +13,7 @@ namespace opensn
 
 CBCDSweepChunk::CBCDSweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& groupset)
   : SweepChunk(problem.GetPhiNewLocal(),
-               problem.GetPsiNewLocal()[groupset.id],
+               problem.GetPsiNewLocal(),
                problem.GetGrid(),
                problem.GetSpatialDiscretization(),
                problem.GetUnitCellMatrices(),
@@ -28,6 +28,7 @@ CBCDSweepChunk::CBCDSweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& g
                problem.GetMinCellDOFCount()),
     problem_(problem)
 {
+  gpu_kernel::CheckAngularFluxCellOffsets(problem_, destination_psi_);
   for (auto& as : *(groupset.angle_agg))
   {
     auto* angle_set = dynamic_cast<CBCD_AngleSet*>(as.get());
@@ -49,10 +50,31 @@ CBCDSweepChunk::CBCDSweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& g
 }
 
 void
+CBCDSweepChunk::BeginSweep()
+{
+  SweepChunk::BeginSweep();
+  // The storage can be allocated, released, or reconfigured between sweeps.
+  for (std::size_t as = 0; as < angle_sets_.size(); ++as)
+    gpu_kernel::SetAngularFluxArguments(kernel_args_list_[as],
+                                        problem_,
+                                        GetAngularFluxStore(),
+                                        groupset_.id,
+                                        angle_sets_[as]->GetAngleIndices().front(),
+                                        false,
+                                        false);
+}
+
+void
+CBCDSweepChunk::CopyDestinationPsiToHost()
+{
+  if (auto* store = GetAngularFluxStore())
+    store->CopyToHost(groupset_.id);
+}
+
+void
 CBCDSweepChunk::Sweep(const std::vector<std::uint32_t>& cell_local_ids, std::size_t angle_set_id)
 {
   auto* fluds = fluds_list_[angle_set_id];
-  auto* device_saved_psi = fluds->GetSavedAngularFluxDevicePointer();
   auto& stream = streams_list_[angle_set_id];
   auto& host_cell_local_ids = fluds->GetLocalCellIDs();
   std::copy(cell_local_ids.begin(), cell_local_ids.end(), host_cell_local_ids.begin());
@@ -67,7 +89,7 @@ CBCDSweepChunk::Sweep(const std::vector<std::uint32_t>& cell_local_ids, std::siz
   stream.synchronize();
 #endif
   crb::KernelLauncher<gpu_kernel::SweepKernel<SweepKind::CBC>>(grid_size, block_size, 0, stream)(
-    args, host_cell_local_ids_data, num_ready_cells, device_saved_psi);
+    args, host_cell_local_ids_data, num_ready_cells);
 }
 
 } // namespace opensn

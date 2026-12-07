@@ -230,6 +230,51 @@
         "wordnum": 1,
         "gold": 0.08186206556045,
         "abs_tol": 1e-08
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_MIXED_3D_BALANCE",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_MIXED_3D_PSI_MOMENT_ERR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "transient_3d_mixed_time_dependent_bcs.py",
+    "comment": "3D mixed time-dependent boundary conditions on GPUs (AAH, fused all-at-once)",
+    "outfileprefix": "transient_3d_mixed_time_dependent_bcs_fused_gpu",
+    "num_procs": 4,
+    "requires_gpu": true,
+    "args": ["use_gpus=True", "fused_aao_sweep=True"],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "TD_MIXED_3D_MAX_PHI",
+        "wordnum": 1,
+        "gold": 0.08186206556045,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_MIXED_3D_BALANCE",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_MIXED_3D_PSI_MOMENT_ERR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-12
       }
     ]
   },
@@ -244,6 +289,20 @@
         "wordnum": 1,
         "gold": 0.08186206556045,
         "abs_tol": 1e-08
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_MIXED_3D_BALANCE",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_MIXED_3D_PSI_MOMENT_ERR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-12
       }
     ]
   },
@@ -536,6 +595,86 @@
         "wordnum": 1,
         "gold": 1,
         "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "transient_zero_1d_restart.py",
+    "comment": "1D 2-group scattered transient restart on GPUs (AAH) reproduces a continuous four-step solve",
+    "outfileprefix": "transient_zero_1d_restart_gpu",
+    "num_procs": 4,
+    "requires_gpu": true,
+    "args": ["use_gpus=True"],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "TRANSIENT_RESTART_PASS",
+        "wordnum": 1,
+        "gold": 1,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "transient_zero_state_lagged_psi.py",
+    "comment": "initial_state=\"zero\" resets the lagged reflecting-boundary flux: a step from it equals a new problem's step bit for bit",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "HISTORY_LAGGED_REL_CHANGE",
+        "wordnum": 1,
+        "gold": 1.0,
+        "abs_tol": 1e-3
+      },
+      {
+        "type": "FloatCompare",
+        "key": "ZERO_STATE_REL_DIFF",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "transient_restart_rank_local_error.py",
+    "comment": "A transient restart whose angular flux fails to read on one rank only is refused on every rank without setting the angular flux; the intact restart sets all of it",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "RANK_LOCAL_RESTART_ERROR_RANKS_RAISED",
+        "wordnum": 1,
+        "gold": 2,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "RANK_LOCAL_RESTART_ERROR_PSI_MAX",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-14
+      },
+      {
+        "type": "FloatCompare",
+        "key": "RANK_LOCAL_RESTART_WRITTEN_PSI_NONZERO",
+        "wordnum": 1,
+        "gold": 1,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "RANK_LOCAL_RESTART_VALID_PSI_SIZES_MATCH",
+        "wordnum": 1,
+        "gold": 1,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "RANK_LOCAL_RESTART_VALID_PSI_MAX_ABS_DIFF",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-14
       }
     ]
   },
@@ -845,6 +984,13 @@
         "wordnum": 1,
         "gold": 1,
         "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "ANALYTIC_MAX_REL_ERR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 5e-4
       }
     ]
   },
@@ -1438,6 +1584,54 @@
     ]
   },
   {
+    "file": "transient_keigen_3d_delayed_analytic.py",
+    "comment": "3D delayed analytic point-kinetics check on GPUs (AAH, all-at-once)",
+    "outfileprefix": "transient_keigen_3d_delayed_analytic_gpu",
+    "num_procs": 2,
+    "requires_gpu": true,
+    "args": ["use_gpus=True"],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "ANALYTIC_PASS",
+        "wordnum": 1,
+        "gold": 1,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "ANALYTIC_MAX_REL_ERR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 5e-4
+      }
+    ]
+  },
+  {
+    "file": "transient_keigen_3d_delayed_analytic.py",
+    "comment": "3D delayed analytic point-kinetics check on GPUs (AAH, fused all-at-once)",
+    "outfileprefix": "transient_keigen_3d_delayed_analytic_fused_gpu",
+    "num_procs": 2,
+    "requires_gpu": true,
+    "args": ["use_gpus=True", "fused_aao_sweep=True"],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "ANALYTIC_PASS",
+        "wordnum": 1,
+        "gold": 1,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "ANALYTIC_MAX_REL_ERR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 5e-4
+      }
+    ]
+  },
+  {
     "file": "transient_keigen_3d_delayed_analytic_cbc.py",
     "comment": "3D delayed analytic point-kinetics check (CBC)",
     "num_procs": 4,
@@ -1777,6 +1971,37 @@
     ]
   },
   {
+    "file": "transient_reconstructed_keigen_restart.py",
+    "comment": "Angular flux reconstructed on the host from a steady state drives GPU transient sweeps (AAH) that follow the exact recurrence",
+    "outfileprefix": "transient_reconstructed_keigen_restart_gpu",
+    "num_procs": 2,
+    "requires_gpu": true,
+    "args": ["use_gpus=True"],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "RECON_MOMENT_ERROR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "FloatCompare",
+        "key": "RECON_EIGEN_ANGULAR_ERROR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "FloatCompare",
+        "key": "RECON_TRANSIENT_ERROR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-09
+      }
+    ]
+  },
+  {
     "file": "transient_xs_velocity_rejections.py",
     "comment": "Time-dependent mode rejects cross sections without velocities (construction, mode switch, XS swap mid-transient); the rejected swap leaves the exact infinite-medium backward Euler update unchanged",
     "num_procs": 2,
@@ -1910,6 +2135,62 @@
     ]
   },
   {
+    "file": "transient_end_of_step_failure.py",
+    "comment": "A step that fails in its final sweeps stops the solver until Initialize replaces the state; a failure in the solve does not",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "BUILDS_PER_STEP",
+        "wordnum": 1,
+        "gold": 4,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "BUILDS_PER_STEP",
+        "wordnum": 2,
+        "gold": 4,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "SOLVE_FAILURE_PHI_DIFF",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "RECOVERED_PHI_DIFF",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "END_OF_STEP_FAILURE_PASS",
+        "wordnum": 1,
+        "gold": 1,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "transient_surface_export_theta.py",
+    "comment": "After a step with theta < 1, surface export rejects boundaries that were not vacuum in the step, on every rank, whatever the boundaries are changed to afterward, and accepts vacuum ones; theta = 1 accepts all",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "SURFACE_EXPORT_THETA_PASS",
+        "wordnum": 1,
+        "gold": 1,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
     "file": "steady_after_transient_boundary_time.py",
     "comment": "A setter keeps time-windowed boundaries evaluated at the problem time (no-source steady solve is exactly zero)",
     "num_procs": 2,
@@ -2004,6 +2285,23 @@
     "file": "transient_dsa_time_absorption.py",
     "comment": "WGDSA/TGDSA in transients include the time absorption 1/(v theta dt); Richardson with DSA at small and changing dt, with an XS swap, matches unaccelerated GMRES (1 rank: direct diffusion solves)",
     "num_procs": 1,
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "DSA_TRANSIENT_MAX_REL_DIFF",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-07
+      }
+    ]
+  },
+  {
+    "file": "transient_dsa_time_absorption.py",
+    "comment": "WGDSA/TGDSA transient on GPUs (AAH): Richardson with DSA, which ends each step with one more sweep, matches unaccelerated GMRES, which ends it with its deferred final sweep",
+    "outfileprefix": "transient_dsa_time_absorption_gpu",
+    "num_procs": 1,
+    "requires_gpu": true,
+    "args": ["use_gpus=True"],
     "checks": [
       {
         "type": "FloatCompare",

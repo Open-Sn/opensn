@@ -76,7 +76,7 @@ DiscreteOrdinatesProblem::CreateAAHD_AngleSet(
 }
 
 std::shared_ptr<SweepChunk>
-DiscreteOrdinatesProblem::CreateAAHD_SweepChunk(LBSGroupset& groupset)
+DiscreteOrdinatesProblem::CreateAAHD_SweepChunk(LBSGroupset& groupset, bool time_dependent)
 {
   throw std::runtime_error(
     "DiscreteOrdinatesProblem::CreateAAHD_SweepChunk : OPENSN_WITH_CUDA not enabled.");
@@ -89,8 +89,7 @@ DiscreteOrdinatesProblem::CreateCBCD_FLUDS(std::size_t num_groups,
                                            std::size_t num_local_cells,
                                            const FLUDSCommonData& common_data,
                                            const UnknownManager& psi_uk_man,
-                                           const SpatialDiscretization& sdm,
-                                           bool save_angular_flux)
+                                           const SpatialDiscretization& sdm)
 {
   throw std::runtime_error(
     "DiscreteOrdinatesProblem::CreateCBCD_FLUDS : OPENSN_WITH_CUDA not enabled.");
@@ -207,8 +206,7 @@ DiscreteOrdinatesProblem::InitFluxDataStructures(LBSGroupset& groupset)
                                    grid_->GetLocalCellCount(),
                                    fluds_common_data,
                                    groupset.psi_uk_man_,
-                                   *discretization_,
-                                   (not GetPsiNewLocal()[groupset.id].empty()));
+                                   *discretization_);
         }
         else
         {
@@ -266,10 +264,10 @@ DiscreteOrdinatesProblem::SetSweepChunk(LBSGroupset& groupset)
     case SweepKind::AAH:
       if (options_.csda_enabled)
         return std::make_shared<AAHCSDASweepChunk>(*this, groupset);
+      if (use_gpus_)
+        return CreateAAHD_SweepChunk(groupset, use_time_dependent_chunk);
       if (use_time_dependent_chunk)
         return std::make_shared<AAHSweepChunkTD>(*this, groupset);
-      if (use_gpus_)
-        return CreateAAHD_SweepChunk(groupset);
       return std::make_shared<AAHSweepChunk>(*this, groupset);
     case SweepKind::CBC:
       if (use_time_dependent_chunk)

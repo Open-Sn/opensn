@@ -2630,6 +2630,55 @@
     ]
   },
   {
+    "file": "transport_psi_overwritten_by_sweep.py",
+    "comment": "A sweep overwrites every stored angular flux value: a source-free absorber stores exactly zero after a solve with a source",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "PSI_NONZERO_WITH_SOURCE", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PSI_MAX_WITHOUT_SOURCE", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PHI_MAX_WITHOUT_SOURCE", "goldvalue": 0, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "transport_psi_overwritten_by_sweep.py",
+    "comment": "A device sweep overwrites every stored angular flux value without clearing it first (GPU AAH, all-at-once)",
+    "outfileprefix": "transport_psi_overwritten_by_sweep_gpu",
+    "num_procs": 2,
+    "requires_gpu": true,
+    "args": ["use_gpus=True"],
+    "checks": [
+      {"type": "KeyValuePair", "key": "PSI_NONZERO_WITH_SOURCE", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PSI_MAX_WITHOUT_SOURCE", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PHI_MAX_WITHOUT_SOURCE", "goldvalue": 0, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "transport_psi_overwritten_by_sweep.py",
+    "comment": "A device sweep overwrites every stored angular flux value without clearing it first (GPU AAH, fused all-at-once)",
+    "outfileprefix": "transport_psi_overwritten_by_sweep_fused_gpu",
+    "num_procs": 2,
+    "requires_gpu": true,
+    "args": ["use_gpus=True", "fused_aao_sweep=True"],
+    "checks": [
+      {"type": "KeyValuePair", "key": "PSI_NONZERO_WITH_SOURCE", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PSI_MAX_WITHOUT_SOURCE", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PHI_MAX_WITHOUT_SOURCE", "goldvalue": 0, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "transport_psi_overwritten_by_sweep.py",
+    "comment": "A device sweep overwrites every stored angular flux value without clearing it first (GPU CBC)",
+    "outfileprefix": "transport_psi_overwritten_by_sweep_cbc_gpu",
+    "num_procs": 2,
+    "requires_gpu": true,
+    "args": ["sweep_type=\"CBC\"", "use_gpus=True"],
+    "checks": [
+      {"type": "KeyValuePair", "key": "PSI_NONZERO_WITH_SOURCE", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PSI_MAX_WITHOUT_SOURCE", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PHI_MAX_WITHOUT_SOURCE", "goldvalue": 0, "abs_tol": 0}
+    ]
+  },
+  {
     "file": "transport_fixed_source_verification.py",
     "comment": "Fixed-source verification: isotropic slab inflow/absorption/outflow vs discrete-ordinates exponentials with PWLD order, 1D/2D/3D two-group infinite medium, arbitrary vs isotropic boundary, and point-source balance (CBC sweeps)",
     "outfileprefix": "transport_fixed_source_verification_cbc",
@@ -3086,6 +3135,45 @@
       "case=\"steady\"",
       "sweep_type=\"CBC\"",
       "use_gpus=True"
+    ],
+    "checks": [
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_PHI_REPEAT_MATCH=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_LEAKAGE_REPEAT_MATCH=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_VS_DEFAULT_PHI_REL_DIFF=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_VS_DEFAULT_LEAKAGE_REL_DIFF=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_RELATIVE_BALANCE=", "goldvalue": 0, "abs_tol": 1e-10}
+    ]
+  },
+  {
+    "file": "deterministic_sweeps.py",
+    "comment": "deterministic_sweeps: repeated 2-rank GPU AAH theta=0.5 transient steps agree bitwise, match the default mode to round-off, and conserve particles",
+    "outfileprefix": "deterministic_sweeps_transient_aah_gpu",
+    "num_procs": 2,
+    "requires_gpu": true,
+    "args": [
+      "case=\"transient\"",
+      "sweep_type=\"AAH\"",
+      "use_gpus=True"
+    ],
+    "checks": [
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_PHI_REPEAT_MATCH=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_LEAKAGE_REPEAT_MATCH=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_VS_DEFAULT_PHI_REL_DIFF=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_VS_DEFAULT_LEAKAGE_REL_DIFF=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_RELATIVE_BALANCE=", "goldvalue": 0, "abs_tol": 1e-10}
+    ]
+  },
+  {
+    "file": "deterministic_sweeps.py",
+    "comment": "deterministic_sweeps: repeated 2-rank GPU fused AAH theta=0.5 transient steps agree bitwise, match the default mode to round-off, and conserve particles",
+    "outfileprefix": "deterministic_sweeps_transient_aah_fused_gpu",
+    "num_procs": 2,
+    "requires_gpu": true,
+    "args": [
+      "case=\"transient\"",
+      "sweep_type=\"AAH\"",
+      "use_gpus=True",
+      "fused_aao_sweep=True"
     ],
     "checks": [
       {"type": "KeyValuePair", "key": "DETERMINISTIC_PHI_REPEAT_MATCH=", "goldvalue": 1, "abs_tol": 0},
