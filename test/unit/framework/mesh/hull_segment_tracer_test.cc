@@ -21,7 +21,7 @@ using namespace opensn;
 namespace
 {
 
-const char* const backends[] = {"brute_force", "bvh"};
+const char* const BACKENDS[] = {"brute_force", "bvh"};
 
 /// Result of tracing one segment.
 struct TracedSegment
@@ -50,7 +50,7 @@ TraceOne(const HullSegmentTracer& tracer,
 
 /// Material index of the hull at a point of a voxel model; the exterior index outside it.
 std::uint32_t
-MaterialIndex(const hull_test::VoxelModel& model, const Vector3& point)
+MaterialIndex(const VoxelModel& model, const Vector3& point)
 {
   const int material = model.MaterialAt(point);
   return static_cast<std::uint32_t>(material < 0 ? model.NumMaterials() : material);
@@ -62,7 +62,7 @@ MaterialIndex(const hull_test::VoxelModel& model, const Vector3& point)
  */
 void
 ExpectMatchesVoxelModel(const HullSegmentTracer& tracer,
-                        const hull_test::VoxelModel& model,
+                        const VoxelModel& model,
                         const Vector3& start,
                         const Vector3& end,
                         const double tolerance,
@@ -286,7 +286,7 @@ TEST(HullSegmentTracerTest, HullConstructedFromAnRvalueKeepsTheTracedHull)
 {
   // A hull has no move constructor: constructing one from an rvalue copies it, so a tracer of
   // the original keeps valid triangle indices.
-  hull_test::VoxelModel model(1, 1, 2, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
+  VoxelModel model(1, 1, 2, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
   model.At(0, 0, 1) = 1;
   const auto hull = model.Hull(true);
   const size_t num_triangles = hull->GetTriangles().size();
@@ -304,10 +304,10 @@ TEST(HullSegmentTracerTest, HullConstructedFromAnRvalueKeepsTheTracedHull)
 TEST(HullSegmentTracerTest, SlabsMatchAnalyticLengths)
 {
   // Three slabs of thickness 1, 1 and 1 along z, in a 1 x 1 x 3 box.
-  hull_test::VoxelModel model(1, 1, 3, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
+  VoxelModel model(1, 1, 3, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
   model.At(0, 0, 1) = 1;
   model.At(0, 0, 2) = 2;
-  for (const auto* backend : backends)
+  for (const auto* backend : BACKENDS)
   {
     const auto tracer = HullSegmentTracer::Create(backend, model.Hull(true));
 
@@ -344,7 +344,7 @@ TEST(HullSegmentTracerTest, EdgesAndVerticesOfAClosedSurfaceAreCrossedOnce)
   // A unit cube. The segments join points of a lattice that is offset by one half, so many of
   // them pass exactly through a vertex, an edge, a face diagonal or a face centre of the cube,
   // and none lies within a face.
-  const hull_test::VoxelModel model(1, 1, 1, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
+  const VoxelModel model(1, 1, 1, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
   std::vector<Vector3> points;
   for (int k = -2; k <= 2; ++k)
     for (int j = -2; j <= 2; ++j)
@@ -397,7 +397,7 @@ TEST(HullSegmentTracerTest, VoxelCenterSegmentsMatchAnalyticLengths)
   // Segments between the centres of the voxels of a non-convex, three-material problem. Many
   // pass exactly through hull vertices and edges, including the concave edge of the duct and
   // the edges where three materials meet.
-  const auto model = hull_test::MakeDoglegVoxelModel();
+  const auto model = MakeDoglegVoxelModel();
   std::vector<Vector3> centers;
   for (int k = 0; k < 4; ++k)
     for (int j = 0; j < 4; ++j)
@@ -405,7 +405,7 @@ TEST(HullSegmentTracerTest, VoxelCenterSegmentsMatchAnalyticLengths)
         centers.push_back(model.Center(i, j, k));
 
   for (const bool fan : {false, true})
-    for (const auto* backend : backends)
+    for (const auto* backend : BACKENDS)
     {
       const auto tracer = HullSegmentTracer::Create(backend, model.Hull(fan));
       for (std::size_t a = 0; a < centers.size(); ++a)
@@ -417,8 +417,8 @@ TEST(HullSegmentTracerTest, VoxelCenterSegmentsMatchAnalyticLengths)
 
 TEST(HullSegmentTracerTest, RandomSegmentsMatchAnalyticLengths)
 {
-  const auto model = hull_test::MakeDoglegVoxelModel();
-  for (const auto* backend : backends)
+  const auto model = MakeDoglegVoxelModel();
+  for (const auto* backend : BACKENDS)
   {
     const auto tracer = HullSegmentTracer::Create(backend, model.Hull(true));
 
@@ -444,8 +444,8 @@ TEST(HullSegmentTracerTest, RandomSegmentsMatchAnalyticLengths)
 
 TEST(HullSegmentTracerTest, NonConvexRegionIsCrossedSeveralTimes)
 {
-  const auto model = hull_test::MakeDoglegVoxelModel();
-  for (const auto* backend : backends)
+  const auto model = MakeDoglegVoxelModel();
+  for (const auto* backend : BACKENDS)
   {
     const auto tracer = HullSegmentTracer::Create(backend, model.Hull(true));
 
@@ -472,9 +472,9 @@ TEST(HullSegmentTracerTest, NonConvexRegionIsCrossedSeveralTimes)
 
 TEST(HullSegmentTracerTest, SegmentsThroughConcaveAndThreeMaterialEdges)
 {
-  const auto model = hull_test::MakeDoglegVoxelModel();
+  const auto model = MakeDoglegVoxelModel();
   for (const bool fan : {false, true})
-    for (const auto* backend : backends)
+    for (const auto* backend : BACKENDS)
     {
       const auto tracer = HullSegmentTracer::Create(backend, model.Hull(fan));
 
@@ -516,8 +516,8 @@ TEST(HullSegmentTracerTest, SegmentsThroughConcaveAndThreeMaterialEdges)
 
 TEST(HullSegmentTracerTest, StartPointOnAFacet)
 {
-  const auto model = hull_test::MakeDoglegVoxelModel();
-  for (const auto* backend : backends)
+  const auto model = MakeDoglegVoxelModel();
+  for (const auto* backend : BACKENDS)
   {
     const auto tracer = HullSegmentTracer::Create(backend, model.Hull(true));
 
@@ -553,7 +553,7 @@ TEST(HullSegmentTracerTest, StartPointOnAFacet)
 
 TEST(HullSegmentTracerTest, ReversedSegmentGivesSameLengths)
 {
-  const auto model = hull_test::MakeDoglegVoxelModel();
+  const auto model = MakeDoglegVoxelModel();
   const auto tracer = HullSegmentTracer::Create("bvh", model.Hull(true));
   RandomPoints random(Vector3(-1.0, -1.0, -1.0), Vector3(1.0, 1.0, 1.0), 7);
   for (int s = 0; s < 500; ++s)
@@ -573,8 +573,8 @@ TEST(HullSegmentTracerTest, ReversedSegmentGivesSameLengths)
 TEST(HullSegmentTracerTest, SegmentsEndingAtADomainCorner)
 {
   // Thin voxels: the segments reach the corner at a shallow angle to the boundary plane z = 0.
-  hull_test::VoxelModel model(4, 4, 4, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0e-3));
-  for (const auto& region : hull_test::DoglegRegions())
+  VoxelModel model(4, 4, 4, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0e-3));
+  for (const auto& region : DoglegRegions())
     for (int k = region.first[2]; k <= region.last[2]; ++k)
       for (int j = region.first[1]; j <= region.last[1]; ++j)
         for (int i = region.first[0]; i <= region.last[0]; ++i)
@@ -582,14 +582,14 @@ TEST(HullSegmentTracerTest, SegmentsEndingAtADomainCorner)
   const Vector3 corner(0.0, 0.0, 0.0);
 
   for (const bool fan : {false, true})
-    for (const auto* backend : backends)
+    for (const auto* backend : BACKENDS)
     {
       const auto hull = model.Hull(fan);
       const auto tracer = HullSegmentTracer::Create(backend, hull);
       const auto excluded = hull->FindEndPointExclusions(corner);
       ASSERT_FALSE(excluded.empty());
 
-      const auto expect_matches = [&](const Vector3& start)
+      const auto ExpectMatches = [&](const Vector3& start)
       {
         // The end point is on the boundary, so its material is that of the corner voxel.
         const auto traced = TraceOne(*tracer, start, corner, 0, excluded);
@@ -602,17 +602,17 @@ TEST(HullSegmentTracerTest, SegmentsEndingAtADomainCorner)
       for (int k = 0; k < 4; ++k)
         for (int j = 0; j < 4; ++j)
           for (int i = 0; i < 4; ++i)
-            expect_matches(model.Center(i, j, k));
+            ExpectMatches(model.Center(i, j, k));
       RandomPoints random(Vector3(0.0, 0.0, 0.0), Vector3(4.0, 4.0, 4.0e-3), 11);
       for (int s = 0; s < 1000; ++s)
-        expect_matches(random());
+        ExpectMatches(random());
     }
 }
 
 TEST(HullSegmentTracerTest, ExcludedTrianglesAreIgnored)
 {
-  const hull_test::VoxelModel model(1, 1, 1, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
-  for (const auto* backend : backends)
+  const VoxelModel model(1, 1, 1, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
+  for (const auto* backend : BACKENDS)
   {
     const auto tracer = HullSegmentTracer::Create(backend, model.Hull(false));
     const Vector3 start(0.3, 0.4, -1.0);
@@ -636,14 +636,14 @@ TEST(HullSegmentTracerTest, ExcludedTrianglesAreIgnored)
 
 TEST(HullSegmentTracerTest, SegmentsWithNonFiniteCoordinatesAreInvalid)
 {
-  const hull_test::VoxelModel model(1, 1, 1, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
+  const VoxelModel model(1, 1, 1, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
   const double nan = std::numeric_limits<double>::quiet_NaN();
   const double inf = std::numeric_limits<double>::infinity();
   const std::vector<HullSegment> segments = {{Vector3(0.5, 0.5, 0.5), Vector3(1.0, nan, 0.5)},
                                              {Vector3(0.5, 0.5, 0.5), Vector3(1.0, 0.5, inf)},
                                              {Vector3(nan, 0.5, 0.5), Vector3(0.5, 0.5, 0.5)},
                                              {Vector3(-inf, 0.5, 0.5), Vector3(0.5, 0.5, 0.5)}};
-  for (const auto* backend : backends)
+  for (const auto* backend : BACKENDS)
   {
     const auto tracer = HullSegmentTracer::Create(backend, model.Hull(false));
     HullCrossings crossings;
@@ -663,9 +663,9 @@ TEST(HullSegmentTracerTest, SegmentsWithNonFiniteCoordinatesAreInvalid)
 
 TEST(HullSegmentTracerTest, UnsortedExclusionsAreRejected)
 {
-  const hull_test::VoxelModel model(1, 1, 1, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
+  const VoxelModel model(1, 1, 1, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
   const std::vector<HullSegment> segments = {{Vector3(0.3, 0.4, -1.0), Vector3(0.3, 0.4, 2.0)}};
-  for (const auto* backend : backends)
+  for (const auto* backend : BACKENDS)
   {
     const auto tracer = HullSegmentTracer::Create(backend, model.Hull(false));
     HullCrossings crossings;
@@ -762,14 +762,14 @@ TEST(HullSegmentTracerTest, VoxelReferenceCountsASharedFaceOnce)
 {
   // Two unit voxels of material 0 side by side along x, and a segment of length 0.5 in the face
   // between them.
-  const hull_test::VoxelModel model(2, 1, 1, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
+  const VoxelModel model(2, 1, 1, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
   const auto lengths = model.Lengths(Vector3(1.0, 0.25, 0.25), Vector3(1.0, 0.75, 0.25));
   ASSERT_EQ(lengths.size(), 2U);
   EXPECT_DOUBLE_EQ(lengths[0], 0.5);
   EXPECT_DOUBLE_EQ(lengths[1], 0.0);
 
   // Along an edge shared by four voxels, and on the outer faces of the grid.
-  const hull_test::VoxelModel block(2, 2, 2, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
+  const VoxelModel block(2, 2, 2, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
   const auto edge = block.Lengths(Vector3(1.0, 1.0, 0.25), Vector3(1.0, 1.0, 1.75));
   EXPECT_DOUBLE_EQ(edge[0], 1.5);
   EXPECT_DOUBLE_EQ(edge[1], 0.0);
@@ -783,14 +783,14 @@ TEST(HullSegmentTracerTest, VoxelReferenceCountsASharedFaceOnce)
 
 TEST(HullSegmentTracerTest, CreateAndBatchInterface)
 {
-  const auto model = hull_test::MakeDoglegVoxelModel();
+  const auto model = MakeDoglegVoxelModel();
   EXPECT_THROW(HullSegmentTracer::Create("embree", model.Hull(true)), std::invalid_argument);
   EXPECT_THROW(HullSegmentTracer::Create("bvh", nullptr), std::invalid_argument);
 
   // An empty hull is crossed by nothing.
   const auto empty =
     std::make_shared<MaterialHull>(std::vector<HullTriangle>{}, std::vector<unsigned int>{3});
-  for (const auto* backend : backends)
+  for (const auto* backend : BACKENDS)
   {
     const auto traced =
       TraceOne(*HullSegmentTracer::Create(backend, empty), Vector3(0.0), Vector3(1.0), 0);
@@ -832,12 +832,12 @@ TEST(HullSegmentTracerTest, CreateAndBatchInterface)
 
 TEST(HullSegmentTracerTest, MeshHullMatchesVoxelReference)
 {
-  const auto grid = hull_test::BuildDoglegMesh();
-  const auto model = hull_test::MakeDoglegVoxelModel();
+  const auto grid = BuildDoglegMesh();
+  const auto model = MakeDoglegVoxelModel();
   const auto hull = MaterialHull::Extract(*grid);
   const auto all_faces = MaterialHull::Extract(*grid, MaterialHull::FaceSelection::ALL_FACES);
 
-  for (const auto* backend : backends)
+  for (const auto* backend : BACKENDS)
   {
     const auto tracer = HullSegmentTracer::Create(backend, hull);
     const auto all_faces_tracer = HullSegmentTracer::Create(backend, all_faces);
@@ -859,7 +859,7 @@ TEST(HullSegmentTracerTest, MatchesCellWalkOnHexahedra)
   if (opensn::mpi_comm.size() != 1)
     GTEST_SKIP() << "The cell walk needs the whole mesh on one rank.";
 
-  const auto grid = hull_test::BuildDoglegMesh();
+  const auto grid = BuildDoglegMesh();
   const auto hull = MaterialHull::Extract(*grid);
   const auto tracer = HullSegmentTracer::Create("bvh", hull);
   RandomPoints random(Vector3(-1.0, -1.0, -1.0), Vector3(1.0, 1.0, 1.0), 97);
@@ -965,7 +965,7 @@ TEST(HullSegmentTracerTest, QuadraturePointsOfEveryCellMatchVoxelReference)
     nodes.push_back(-1.0 + 0.25 * i);
   const auto grid = BuildOrthogonalMesh({nodes, nodes, nodes});
   grid->SetUniformBlockID(0);
-  hull_test::VoxelModel model(8, 8, 8, Vector3(-1.0, -1.0, -1.0), Vector3(0.25, 0.25, 0.25));
+  VoxelModel model(8, 8, 8, Vector3(-1.0, -1.0, -1.0), Vector3(0.25, 0.25, 0.25));
   for (const auto& box : boxes)
   {
     auto params = RPPLogicalVolume::GetInputParameters();
@@ -999,7 +999,7 @@ TEST(HullSegmentTracerTest, QuadraturePointsOfEveryCellMatchVoxelReference)
   std::size_t num_points = 0;
   std::size_t num_face_points_on_hull = 0;
   double worst_error = 0.0;
-  const auto check = [&](const Cell& cell, const Vector3& point, const int face)
+  const auto Check = [&](const Cell& cell, const Vector3& point, const int face)
   {
     ++num_points;
     const auto traced = TraceOne(*tracer, point, source, source_material);
@@ -1036,14 +1036,14 @@ TEST(HullSegmentTracerTest, QuadraturePointsOfEveryCellMatchVoxelReference)
     const auto& mapping = discretization->GetCellMapping(*cell);
     const auto volume_data = mapping.MakeVolumetricFiniteElementData();
     for (const auto qp : volume_data.GetQuadraturePointIndices())
-      check(*cell, volume_data.QPointXYZ(qp), -1);
+      Check(*cell, volume_data.QPointXYZ(qp), -1);
     for (std::size_t f = 0; f < cell->faces.size(); ++f)
     {
       if ((cell->faces[f].centroid - source).Dot(cell->faces[f].normal) <= 0.0)
         continue;
       const auto surface_data = mapping.MakeSurfaceFiniteElementData(f);
       for (const auto qp : surface_data.GetQuadraturePointIndices())
-        check(*cell, surface_data.QPointXYZ(qp), static_cast<int>(f));
+        Check(*cell, surface_data.QPointXYZ(qp), static_cast<int>(f));
     }
   }
 

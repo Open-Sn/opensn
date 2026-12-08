@@ -60,8 +60,6 @@ struct HullTriangle
 class MaterialHull
 {
 public:
-  static constexpr std::uint64_t NO_BOUNDARY = std::numeric_limits<std::uint64_t>::max();
-
   /// Which faces of the mesh are kept.
   enum class FaceSelection
   {
@@ -70,13 +68,6 @@ public:
     /// Every face. Used to verify tracing on the hull against tracing on all cell faces.
     ALL_FACES
   };
-
-  /**
-   * Builds the hull of a mesh. Collective: every rank contributes the faces whose lower-global-id
-   * cell it owns and receives the hull of the whole mesh.
-   */
-  static std::shared_ptr<MaterialHull>
-  Extract(const Mesh& grid, FaceSelection selection = FaceSelection::MATERIAL_INTERFACES);
 
   /**
    * Builds a hull from triangles whose materials are indices into block_ids, or block_ids.size()
@@ -147,6 +138,16 @@ private:
   std::vector<HullTriangle> triangles_;
   std::vector<unsigned int> block_ids_;
   double size_ = 0.0;
+
+public:
+  /**
+   * Builds the hull of a mesh. Collective: every rank contributes the faces whose lower-global-id
+   * cell it owns and receives the hull of the whole mesh.
+   */
+  static std::shared_ptr<MaterialHull>
+  Extract(const Mesh& grid, FaceSelection selection = FaceSelection::MATERIAL_INTERFACES);
+
+  static constexpr std::uint64_t NO_BOUNDARY = std::numeric_limits<std::uint64_t>::max();
 };
 
 /**

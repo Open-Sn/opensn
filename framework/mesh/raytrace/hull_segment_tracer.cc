@@ -17,10 +17,10 @@
 // multiply-add in EdgeFunction would round one of its two products only, so an edge function
 // that is exactly zero, such as those of a triangle seen edge-on, could become nonzero and
 // escape the tie-break of EdgeSide.
-#if defined(__GNUC__) || defined(__clang__)
-#define OPENSN_HULL_NOINLINE __attribute__((noinline))
+#if defined(__GNUC__) or defined(__clang__)
+#define OpenSnHullNoInline __attribute__((noinline))
 #else
-#define OPENSN_HULL_NOINLINE
+#define OpenSnHullNoInline
 #endif
 
 namespace opensn
@@ -36,7 +36,7 @@ struct ShearedPoint
   double x, y, z;
 };
 
-OPENSN_HULL_NOINLINE ShearedPoint
+OpenSnHullNoInline ShearedPoint
 ShearVertex(const HullSegmentFrame& frame, const Vector3& vertex)
 {
   const double relative[3] = {
@@ -47,7 +47,7 @@ ShearVertex(const HullSegmentFrame& frame, const Vector3& vertex)
 }
 
 /// Twice the signed area of the triangle (segment, a, b) in the sheared frame.
-OPENSN_HULL_NOINLINE double
+OpenSnHullNoInline double
 EdgeFunction(const double ax, const double ay, const double bx, const double by)
 {
   return ax * by - ay * bx;

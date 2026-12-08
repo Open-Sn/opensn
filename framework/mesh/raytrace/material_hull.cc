@@ -24,8 +24,8 @@ namespace
 {
 
 /// Number of coordinates and of integer attributes that describe one triangle in the gather.
-constexpr std::size_t coords_per_triangle = 9;
-constexpr std::size_t keys_per_triangle = 6;
+constexpr std::size_t COORDS_PER_TRIANGLE = 9;
+constexpr std::size_t KEYS_PER_TRIANGLE = 6;
 
 /// Gathers the values of every rank, in rank order, on every rank. The local size must fit in an
 /// int on every rank.
@@ -69,7 +69,7 @@ LongestEdge(const HullTriangle& triangle)
  * distance d from the vertex off the plane by d times that; at this sine, 1e-4, the tilt stays far
  * below the tolerance of FindTrianglesAt.
  */
-constexpr double thin_triangle_sine_squared = 1.0e-8;
+constexpr double THIN_TRIANGLE_SINE_SQUARED = 1.0e-8;
 
 /// a b - c d to within a few units in the last place (Kahan's difference of products).
 double
@@ -114,7 +114,7 @@ MaterialHull::Extract(const Mesh& grid, const FaceSelection selection)
 
   std::vector<double> local_coords;
   std::vector<std::uint64_t> local_keys;
-  const auto emit = [&local_coords, &local_keys](const Vector3& a,
+  const auto Emit = [&local_coords, &local_keys](const Vector3& a,
                                                  const Vector3& b,
                                                  const Vector3& c,
                                                  const std::uint64_t back_block,
@@ -166,7 +166,7 @@ MaterialHull::Extract(const Mesh& grid, const FaceSelection selection)
           // One triangle per edge of the face around the face centroid: the side triangles of the
           // piecewise-linear discretization, for a face with three vertices too.
           for (std::size_t side = 0; side < num_vertices; ++side)
-            emit(grid.GlobalVertex(vertex_ids[side]),
+            Emit(grid.GlobalVertex(vertex_ids[side]),
                  grid.GlobalVertex(vertex_ids[(side + 1) % num_vertices]),
                  face.centroid,
                  cell->block_id,
@@ -184,22 +184,22 @@ MaterialHull::Extract(const Mesh& grid, const FaceSelection selection)
 
   const auto coords = GatherFromAllRanks(local_coords);
   const auto keys = GatherFromAllRanks(local_keys);
-  OpenSnLogicalErrorIf(coords.size() % coords_per_triangle != 0 or
-                         keys.size() % keys_per_triangle != 0 or
-                         coords.size() / coords_per_triangle != keys.size() / keys_per_triangle,
+  OpenSnLogicalErrorIf(coords.size() % COORDS_PER_TRIANGLE != 0 or
+                         keys.size() % KEYS_PER_TRIANGLE != 0 or
+                         coords.size() / COORDS_PER_TRIANGLE != keys.size() / KEYS_PER_TRIANGLE,
                        "The gathered material hull is inconsistent.");
-  const std::size_t num_triangles = keys.size() / keys_per_triangle;
+  const std::size_t num_triangles = keys.size() / KEYS_PER_TRIANGLE;
   OpenSnLogicalErrorIf(num_triangles > std::numeric_limits<std::uint32_t>::max(),
                        "The material hull has too many triangles.");
 
   std::set<unsigned int> unique_block_ids;
   for (std::size_t t = 0; t < num_triangles; ++t)
     for (std::size_t k = 0; k < 2; ++k)
-      if (const auto block = keys[t * keys_per_triangle + k]; block != exterior_block)
+      if (const auto block = keys[t * KEYS_PER_TRIANGLE + k]; block != exterior_block)
         unique_block_ids.insert(static_cast<unsigned int>(block));
   std::vector<unsigned int> block_ids(unique_block_ids.begin(), unique_block_ids.end());
 
-  const auto material_index = [&block_ids](const std::uint64_t block)
+  const auto MaterialIndex = [&block_ids](const std::uint64_t block)
   {
     if (block == exterior_block)
       return static_cast<std::uint32_t>(block_ids.size());
@@ -211,12 +211,12 @@ MaterialHull::Extract(const Mesh& grid, const FaceSelection selection)
   for (std::size_t t = 0; t < num_triangles; ++t)
   {
     auto& triangle = triangles[t];
-    const double* xyz = &coords[t * coords_per_triangle];
+    const double* xyz = &coords[t * COORDS_PER_TRIANGLE];
     for (std::size_t v = 0; v < 3; ++v)
       triangle.vertices[v] = Vector3(xyz[3 * v], xyz[3 * v + 1], xyz[3 * v + 2]);
-    const std::uint64_t* key = &keys[t * keys_per_triangle];
-    triangle.back_material = material_index(key[0]);
-    triangle.front_material = material_index(key[1]);
+    const std::uint64_t* key = &keys[t * KEYS_PER_TRIANGLE];
+    triangle.back_material = MaterialIndex(key[0]);
+    triangle.front_material = MaterialIndex(key[1]);
     triangle.boundary_id = key[2];
     triangle.owner_cell = key[3];
     triangle.face = static_cast<std::uint32_t>(key[4]);
@@ -320,7 +320,7 @@ ClosestPointOnTriangle(const Vector3& P, const Vector3& A, const Vector3& B, con
   // with exact products. This file is compiled without floating-point contraction, so that the
   // normal of a triangle of zero area is exactly zero.
   Vector3 normal = ab.Cross(ac);
-  if (normal.NormSquare() < thin_triangle_sine_squared * ab.NormSquare() * ac.NormSquare())
+  if (normal.NormSquare() < THIN_TRIANGLE_SINE_SQUARED * ab.NormSquare() * ac.NormSquare())
     normal = AccurateCross(ab, ac);
   if (normal.NormSquare() == 0.0)
   {

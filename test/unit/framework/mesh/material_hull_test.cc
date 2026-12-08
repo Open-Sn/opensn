@@ -65,21 +65,21 @@ TEST(MaterialHullTest, HomogeneousMeshGivesOnlyBoundaryFaces)
   }
   EXPECT_NEAR(area, 24.0, 1.0e-12);
   EXPECT_NEAR(hull->GetSize(), 2.0 * std::sqrt(3.0), 1.0e-14);
-  EXPECT_TRUE(hull_test::IsClosedSurface(*hull, 0));
+  EXPECT_TRUE(IsClosedSurface(*hull, 0));
 }
 
 TEST(MaterialHullTest, InterfacesMatchIndependentConstruction)
 {
-  const auto grid = hull_test::BuildDoglegMesh();
+  const auto grid = BuildDoglegMesh();
   const auto hull = MaterialHull::Extract(*grid);
-  const auto model = hull_test::MakeDoglegVoxelModel();
+  const auto model = MakeDoglegVoxelModel();
 
   ASSERT_EQ(hull->GetBlockIDs(), model.BlockIDs());
 
   // The coordinates are multiples of 1/4, so the vertices and face centroids are exact and the
   // triangles can be compared exactly with those written down from the voxel description.
-  const auto expected = hull_test::MakeTriangleKeys(model.Triangles(true));
-  const auto actual = hull_test::MakeTriangleKeys(hull->GetTriangles());
+  const auto expected = MakeTriangleKeys(model.Triangles(true));
+  const auto actual = MakeTriangleKeys(hull->GetTriangles());
   ASSERT_EQ(actual.size(), expected.size());
   EXPECT_TRUE(actual == expected);
 
@@ -91,16 +91,16 @@ TEST(MaterialHullTest, InterfacesMatchIndependentConstruction)
   // The duct has 10 voxels of side 0.5, hence 60 voxel faces, of which 26 are between two duct
   // voxels. Of the other 34, 4 are on the domain boundary (2 at each end of the duct), 2 face the
   // column and 28 face the rest. Each voxel face has an area of 0.25.
-  EXPECT_NEAR(hull_test::InterfaceArea(*hull, 0, 1), 7.0, 1.0e-12);
-  EXPECT_NEAR(hull_test::InterfaceArea(*hull, 1, 2), 0.5, 1.0e-12);
-  EXPECT_NEAR(hull_test::InterfaceArea(*hull, 1, hull->GetExteriorIndex()), 1.0, 1.0e-12);
+  EXPECT_NEAR(InterfaceArea(*hull, 0, 1), 7.0, 1.0e-12);
+  EXPECT_NEAR(InterfaceArea(*hull, 1, 2), 0.5, 1.0e-12);
+  EXPECT_NEAR(InterfaceArea(*hull, 1, hull->GetExteriorIndex()), 1.0, 1.0e-12);
   for (std::uint32_t material = 0; material < hull->GetNumMaterials(); ++material)
-    EXPECT_TRUE(hull_test::IsClosedSurface(*hull, material));
+    EXPECT_TRUE(IsClosedSurface(*hull, material));
 }
 
 TEST(MaterialHullTest, TrianglesAreSortedByOwner)
 {
-  const auto grid = hull_test::BuildDoglegMesh();
+  const auto grid = BuildDoglegMesh();
   const auto hull = MaterialHull::Extract(*grid);
   const auto& triangles = hull->GetTriangles();
   EXPECT_TRUE(std::is_sorted(
@@ -116,7 +116,7 @@ TEST(MaterialHullTest, TrianglesAreSortedByOwner)
 TEST(MaterialHullTest, AllFacesSelectionKeepsEveryFace)
 {
   const unsigned int n = 4;
-  const auto grid = hull_test::BuildDoglegMesh();
+  const auto grid = BuildDoglegMesh();
   const auto hull = MaterialHull::Extract(*grid, MaterialHull::FaceSelection::ALL_FACES);
 
   // 3 n^2 (n + 1) faces, four triangles each.
@@ -156,7 +156,7 @@ TEST(MaterialHullTest, TriangularFacesAreSplitAroundTheirCentroid)
   }
   // The mesh is a cube of side 0.032.
   EXPECT_NEAR(area, 6.0 * 0.032 * 0.032, 1.0e-15);
-  EXPECT_TRUE(hull_test::IsClosedSurface(*hull, 0));
+  EXPECT_TRUE(IsClosedSurface(*hull, 0));
 }
 
 TEST(MaterialHullTest, TetrahedralInterfaceIsClosed)
@@ -174,12 +174,11 @@ TEST(MaterialHullTest, TetrahedralInterfaceIsClosed)
   const auto hull = MaterialHull::Extract(*grid);
 
   ASSERT_EQ(hull->GetBlockIDs(), std::vector<unsigned int>({0, 5}));
-  EXPECT_GT(hull_test::InterfaceArea(*hull, 0, 1), 0.032 * 0.032);
-  EXPECT_TRUE(hull_test::IsClosedSurface(*hull, 0));
-  EXPECT_TRUE(hull_test::IsClosedSurface(*hull, 1));
-  EXPECT_NEAR(hull_test::InterfaceArea(*hull, 0, 2) + hull_test::InterfaceArea(*hull, 1, 2),
-              6.0 * 0.032 * 0.032,
-              1.0e-15);
+  EXPECT_GT(InterfaceArea(*hull, 0, 1), 0.032 * 0.032);
+  EXPECT_TRUE(IsClosedSurface(*hull, 0));
+  EXPECT_TRUE(IsClosedSurface(*hull, 1));
+  EXPECT_NEAR(
+    InterfaceArea(*hull, 0, 2) + InterfaceArea(*hull, 1, 2), 6.0 * 0.032 * 0.032, 1.0e-15);
 }
 
 TEST(MaterialHullTest, RejectsInvalidInput)
@@ -279,8 +278,7 @@ TEST(MaterialHullTest, ThinRotatedTriangleIsFoundAtItsEdgesAndInside)
     0.5 * (a + b), 0.5 * (b + c), 0.5 * (c + a), (a + b + c) / 3.0, 0.25 * a + 0.75 * b};
   for (const auto& point : points)
   {
-    EXPECT_LE((ClosestPointOnTriangle(point, a, b, c) - point).Norm(), 1.0e-14)
-      << point.PrintStr();
+    EXPECT_LE((ClosestPointOnTriangle(point, a, b, c) - point).Norm(), 1.0e-14) << point.PrintStr();
     EXPECT_EQ(hull.FindTrianglesAt(point), std::vector<std::uint32_t>{0}) << point.PrintStr();
   }
 
@@ -305,7 +303,7 @@ TEST(MaterialHullTest, ClosestPointOfADistantPointIsOnTheNearestEdge)
 
 TEST(MaterialHullTest, EndPointExclusions)
 {
-  const auto model = hull_test::MakeDoglegVoxelModel();
+  const auto model = MakeDoglegVoxelModel();
   const auto hull = model.Hull(true);
 
   // A point inside a voxel touches no triangle.

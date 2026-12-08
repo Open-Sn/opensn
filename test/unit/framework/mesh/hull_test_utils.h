@@ -14,7 +14,7 @@
 #include <memory>
 #include <vector>
 
-namespace hull_test
+namespace opensn
 {
 
 /**
@@ -26,7 +26,7 @@ namespace hull_test
  */
 struct VoxelModel
 {
-  VoxelModel(int nx, int ny, int nz, opensn::Vector3 origin, opensn::Vector3 spacing)
+  VoxelModel(int nx, int ny, int nz, Vector3 origin, Vector3 spacing)
     : n{nx, ny, nz},
       origin(origin),
       spacing(spacing),
@@ -60,16 +60,16 @@ struct VoxelModel
     return ids;
   }
 
-  opensn::Vector3 Point(double i, double j, double k) const
+  Vector3 Point(double i, double j, double k) const
   {
     return {origin.x + i * spacing.x, origin.y + j * spacing.y, origin.z + k * spacing.z};
   }
 
   /// Centre of a voxel.
-  opensn::Vector3 Center(int i, int j, int k) const { return Point(i + 0.5, j + 0.5, k + 0.5); }
+  Vector3 Center(int i, int j, int k) const { return Point(i + 0.5, j + 0.5, k + 0.5); }
 
   /// Material at a point that is not on a voxel face; -1 outside the grid.
-  int MaterialAt(const opensn::Vector3& point) const
+  int MaterialAt(const Vector3& point) const
   {
     return Material(static_cast<int>(std::floor((point.x - origin.x) / spacing.x)),
                     static_cast<int>(std::floor((point.y - origin.y) / spacing.y)),
@@ -81,7 +81,7 @@ struct VoxelModel
    * of the domain. fan is true to split each face into four triangles around its centroid, as
    * MaterialHull::Extract does, and false to split it into two.
    */
-  std::vector<opensn::HullTriangle> Triangles(bool fan) const
+  std::vector<HullTriangle> Triangles(bool fan) const
   {
     // Corners of the six faces of the unit cube, counter-clockwise seen from outside.
     static const int corners[6][4][3] = {{{1, 0, 0}, {1, 1, 0}, {1, 1, 1}, {1, 0, 1}},
@@ -94,7 +94,7 @@ struct VoxelModel
       {1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
     const auto exterior = static_cast<std::uint32_t>(NumMaterials());
-    std::vector<opensn::HullTriangle> triangles;
+    std::vector<HullTriangle> triangles;
     for (int k = 0; k < n[2]; ++k)
       for (int j = 0; j < n[1]; ++j)
         for (int i = 0; i < n[0]; ++i)
@@ -114,17 +114,17 @@ struct VoxelModel
             if (front >= 0 and Index(ni, nj, nk) < Index(i, j, k))
               continue;
 
-            std::array<opensn::Vector3, 4> v;
+            std::array<Vector3, 4> v;
             for (int c = 0; c < 4; ++c)
               v[c] = Point(i + corners[f][c][0], j + corners[f][c][1], k + corners[f][c][2]);
-            opensn::HullTriangle triangle;
+            HullTriangle triangle;
             triangle.back_material = static_cast<std::uint32_t>(back);
             triangle.front_material = front < 0 ? exterior : static_cast<std::uint32_t>(front);
             triangle.owner_cell = Index(i, j, k);
             triangle.face = static_cast<std::uint32_t>(f);
             if (fan)
             {
-              const opensn::Vector3 centroid = (v[0] + v[1] + v[2] + v[3]) / 4.0;
+              const Vector3 centroid = (v[0] + v[1] + v[2] + v[3]) / 4.0;
               for (std::uint32_t side = 0; side < 4; ++side)
               {
                 triangle.vertices = {v[side], v[(side + 1) % 4], centroid};
@@ -146,9 +146,9 @@ struct VoxelModel
     return triangles;
   }
 
-  std::shared_ptr<opensn::MaterialHull> Hull(bool fan) const
+  std::shared_ptr<MaterialHull> Hull(bool fan) const
   {
-    return std::make_shared<opensn::MaterialHull>(Triangles(fan), BlockIDs());
+    return std::make_shared<MaterialHull>(Triangles(fan), BlockIDs());
   }
 
   /**
@@ -157,7 +157,7 @@ struct VoxelModel
    * face (on the lower side for the upper face of the grid). This is right when the two voxels
    * have the same material; between two materials the result is ambiguous.
    */
-  std::vector<double> Lengths(const opensn::Vector3& start, const opensn::Vector3& end) const
+  std::vector<double> Lengths(const Vector3& start, const Vector3& end) const
   {
     const int num_materials = NumMaterials();
     std::vector<double> lengths(num_materials + 1, 0.0);
@@ -205,8 +205,8 @@ struct VoxelModel
   }
 
   std::array<int, 3> n;
-  opensn::Vector3 origin;
-  opensn::Vector3 spacing;
+  Vector3 origin;
+  Vector3 spacing;
   std::vector<int> materials;
 };
 
@@ -216,7 +216,7 @@ struct VoxelModel
 using TriangleKey = std::array<double, 11>;
 
 inline TriangleKey
-MakeTriangleKey(const opensn::HullTriangle& triangle)
+MakeTriangleKey(const HullTriangle& triangle)
 {
   std::array<std::array<double, 3>, 3> v{};
   for (int i = 0; i < 3; ++i)
@@ -234,7 +234,7 @@ MakeTriangleKey(const opensn::HullTriangle& triangle)
 }
 
 inline std::vector<TriangleKey>
-MakeTriangleKeys(const std::vector<opensn::HullTriangle>& triangles)
+MakeTriangleKeys(const std::vector<HullTriangle>& triangles)
 {
   std::vector<TriangleKey> keys;
   keys.reserve(triangles.size());
@@ -246,7 +246,7 @@ MakeTriangleKeys(const std::vector<opensn::HullTriangle>& triangles)
 
 /// Sum of the areas of the triangles that separate the two given materials.
 inline double
-InterfaceArea(const opensn::MaterialHull& hull, std::uint32_t material_a, std::uint32_t material_b)
+InterfaceArea(const MaterialHull& hull, std::uint32_t material_a, std::uint32_t material_b)
 {
   double area = 0.0;
   for (const auto& triangle : hull.GetTriangles())
@@ -264,7 +264,7 @@ InterfaceArea(const opensn::MaterialHull& hull, std::uint32_t material_a, std::u
  * triangles, which holds for a closed surface.
  */
 inline bool
-IsClosedSurface(const opensn::MaterialHull& hull, std::uint32_t material)
+IsClosedSurface(const MaterialHull& hull, std::uint32_t material)
 {
   using Point = std::array<double, 3>;
   std::map<std::pair<Point, Point>, int> edge_counts;
@@ -310,7 +310,7 @@ DoglegRegions()
 inline VoxelModel
 MakeDoglegVoxelModel()
 {
-  VoxelModel model(4, 4, 4, opensn::Vector3(-1.0, -1.0, -1.0), opensn::Vector3(0.5, 0.5, 0.5));
+  VoxelModel model(4, 4, 4, Vector3(-1.0, -1.0, -1.0), Vector3(0.5, 0.5, 0.5));
   for (const auto& region : DoglegRegions())
     for (int k = region.first[2]; k <= region.last[2]; ++k)
       for (int j = region.first[1]; j <= region.last[1]; ++j)
@@ -320,15 +320,15 @@ MakeDoglegVoxelModel()
 }
 
 /// Hexahedral mesh with the materials of MakeDoglegVoxelModel() as block ids.
-inline std::shared_ptr<opensn::Mesh>
+inline std::shared_ptr<Mesh>
 BuildDoglegMesh()
 {
   auto grid = BuildBoxMesh(2.0, 4, -1.0);
   grid->SetUniformBlockID(0);
   for (const auto& region : DoglegRegions())
   {
-    auto params = opensn::RPPLogicalVolume::GetInputParameters();
-    opensn::ParameterBlock block;
+    auto params = RPPLogicalVolume::GetInputParameters();
+    ParameterBlock block;
     const char* lower_names[3] = {"xmin", "ymin", "zmin"};
     const char* upper_names[3] = {"xmax", "ymax", "zmax"};
     for (int axis = 0; axis < 3; ++axis)
@@ -338,9 +338,9 @@ BuildDoglegMesh()
     }
     params.AssignParameters(block);
     grid->SetBlockIDFromLogicalVolume(
-      opensn::RPPLogicalVolume(params), static_cast<unsigned int>(region.material), true);
+      RPPLogicalVolume(params), static_cast<unsigned int>(region.material), true);
   }
   return grid;
 }
 
-} // namespace hull_test
+} // namespace opensn

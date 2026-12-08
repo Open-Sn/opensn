@@ -133,9 +133,6 @@ public:
                      const std::vector<std::uint32_t>& excluded_triangles,
                      HullCrossings& crossings) const = 0;
 
-  /// Marks a segment whose crossings are not consistent in TraceLengths.
-  static constexpr std::uint32_t INVALID_MATERIAL = std::numeric_limits<std::uint32_t>::max();
-
   /**
    * Computes the length of each segment in each material.
    *
@@ -154,13 +151,6 @@ public:
                     std::vector<std::uint32_t>& start_materials,
                     HullCrossings& scratch) const;
 
-  /**
-   * Creates a tracer. backend is "bvh" (bounding volume hierarchy) or "brute_force" (every
-   * triangle is tested, for verification).
-   */
-  static std::unique_ptr<HullSegmentTracer> Create(const std::string& backend,
-                                                   std::shared_ptr<const MaterialHull> hull);
-
 protected:
   /// Tests one triangle and appends the crossing, if any, to crossings.
   void TestTriangle(const HullSegmentFrame& frame,
@@ -168,13 +158,25 @@ protected:
                     const std::vector<std::uint32_t>& excluded_triangles,
                     std::vector<HullCrossing>& crossings) const;
 
+  const std::shared_ptr<const MaterialHull> hull_;
+
+public:
+  /**
+   * Creates a tracer. backend is "bvh" (bounding volume hierarchy) or "brute_force" (every
+   * triangle is tested, for verification).
+   */
+  static std::unique_ptr<HullSegmentTracer> Create(const std::string& backend,
+                                                   std::shared_ptr<const MaterialHull> hull);
+
+  /// Marks a segment whose crossings are not consistent in TraceLengths.
+  static constexpr std::uint32_t INVALID_MATERIAL = std::numeric_limits<std::uint32_t>::max();
+
+protected:
   /// Sorts the crossings from first on by fraction and then by triangle.
   static void SortCrossings(std::vector<HullCrossing>& crossings, std::size_t first);
 
   /// Throws std::invalid_argument when excluded_triangles is not sorted.
   static void CheckExcludedTriangles(const std::vector<std::uint32_t>& excluded_triangles);
-
-  const std::shared_ptr<const MaterialHull> hull_;
 };
 
 /**

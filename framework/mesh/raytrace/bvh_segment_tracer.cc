@@ -16,9 +16,9 @@ namespace
 {
 
 /// Largest number of triangles in a leaf.
-constexpr std::uint32_t max_leaf_size = 4;
+constexpr std::uint32_t MAX_LEAF_SIZE = 4;
 /// Number of bins of the surface-area heuristic.
-constexpr int num_bins = 16;
+constexpr int NUM_BINS = 16;
 
 struct Box
 {
@@ -132,7 +132,7 @@ BVHSegmentTracer::Build()
     }
     nodes_[task.node].first = task.first;
     nodes_[task.node].count = task.count;
-    if (task.count <= max_leaf_size)
+    if (task.count <= MAX_LEAF_SIZE)
       continue;
 
     // Split along the axis on which the triangle centroids are most spread out.
@@ -152,24 +152,24 @@ BVHSegmentTracer::Build()
     {
       // Binned surface-area heuristic: choose the bin boundary that minimizes the expected number
       // of triangle tests, area(left) count(left) + area(right) count(right).
-      const auto bin_of = [&centroids, axis, axis_lower, extent](const std::uint32_t t)
+      const auto BinOf = [&centroids, axis, axis_lower, extent](const std::uint32_t t)
       {
-        const auto bin = static_cast<int>(num_bins * ((centroids[t][axis] - axis_lower) / extent));
-        return std::clamp(bin, 0, num_bins - 1);
+        const auto bin = static_cast<int>(NUM_BINS * ((centroids[t][axis] - axis_lower) / extent));
+        return std::clamp(bin, 0, NUM_BINS - 1);
       };
-      std::array<Box, num_bins> bin_boxes;
-      std::array<std::uint32_t, num_bins> bin_counts{};
+      std::array<Box, NUM_BINS> bin_boxes;
+      std::array<std::uint32_t, NUM_BINS> bin_counts{};
       for (auto it = range_begin; it != range_end; ++it)
       {
-        const int bin = bin_of(*it);
+        const int bin = BinOf(*it);
         bin_boxes[bin].Include(triangle_boxes[*it]);
         ++bin_counts[bin];
       }
 
-      std::array<double, num_bins> right_cost{};
+      std::array<double, NUM_BINS> right_cost{};
       Box right_box;
       std::uint32_t right_count = 0;
-      for (int bin = num_bins - 1; bin > 0; --bin)
+      for (int bin = NUM_BINS - 1; bin > 0; --bin)
       {
         right_box.Include(bin_boxes[bin]);
         right_count += bin_counts[bin];
@@ -180,7 +180,7 @@ BVHSegmentTracer::Build()
       int best_bin = -1;
       Box left_box;
       std::uint32_t left_count = 0;
-      for (int bin = 0; bin + 1 < num_bins; ++bin)
+      for (int bin = 0; bin + 1 < NUM_BINS; ++bin)
       {
         left_box.Include(bin_boxes[bin]);
         left_count += bin_counts[bin];
@@ -198,8 +198,8 @@ BVHSegmentTracer::Build()
       {
         middle = std::partition(range_begin,
                                 range_end,
-                                [&bin_of, best_bin](const std::uint32_t t)
-                                { return bin_of(t) <= best_bin; });
+                                [&BinOf, best_bin](const std::uint32_t t)
+                                { return BinOf(t) <= best_bin; });
         split_found = middle != range_begin and middle != range_end;
       }
     }
