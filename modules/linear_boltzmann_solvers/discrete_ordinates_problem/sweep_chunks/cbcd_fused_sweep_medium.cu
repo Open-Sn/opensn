@@ -6,14 +6,6 @@
 namespace opensn::gpu_kernel
 {
 
-template void
-LaunchCBCDFusedSweepAs<1, CBCD_ALL_CELL_DOFS>(const CBCD_Launch& launch,
-                                              const Arguments<SweepKind::CBC>* arguments,
-                                              double* const* saved_psi,
-                                              CBCD_LaunchStream& stream);
-
-#if defined(__NVCC__) || defined(__HIPCC__)
-template unsigned int GetCBCDResidentBlocksAs<1, CBCD_ALL_CELL_DOFS>();
-#endif
+template CBCDRangeKernel SelectCBCDRangeKernel<1>(unsigned int);
 
 } // namespace opensn::gpu_kernel

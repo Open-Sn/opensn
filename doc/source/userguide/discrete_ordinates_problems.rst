@@ -238,7 +238,9 @@ capacity of this build. OpenSn checks the limits the backend reports at setup.
 
 Device CBC and fused device AAH can use fixed kernels on ranks with uniform
 cell sizes. The supported fixed sizes are 2, 3, 4, 6, and 8 spatial degrees of
-freedom (DOFs). Both sweep types can use runtime dispatch. OpenSn logs the
+freedom (DOFs). Both sweep types can use runtime dispatch. With runtime
+dispatch, device CBC selects the smallest compiled cap that covers the
+rank's largest cell. The current caps are 4, 8, and 10 DOFs. OpenSn logs the
 choice at verbosity 1 (``-v 1``).
 
 GPU ``"AAH"`` and ``"CBC"`` sweeps can share geometry across energy groups in

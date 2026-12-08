@@ -186,12 +186,17 @@ CBCDSweepChunk::CBCDSweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& g
     min_num_cell_dofs_ == max_num_cell_dofs_ ? max_num_cell_dofs_ : CBCD_ALL_CELL_DOFS;
   launch_functions_ = CBCDFixedSweepLaunches(ndofs);
   const bool fixed = launch_functions_.back() != nullptr;
+  std::array<CBCDRangeKernel, CBCD_NUM_LAUNCH_CLASSES> range_kernels{};
   if (not fixed)
   {
-    log.LogAllVerbose1() << "Device CBC: groupset " << groupset.id << ": all-counts kernel";
-    launch_functions_ = {&LaunchCBCDFusedSweepAs<0, CBCD_ALL_CELL_DOFS>,
-                         &LaunchCBCDFusedSweepAs<1, CBCD_ALL_CELL_DOFS>,
-                         &LaunchCBCDFusedSweepAs<2, CBCD_ALL_CELL_DOFS>};
+    range_kernels = {SelectCBCDRangeKernel<0>(max_num_cell_dofs_),
+                     SelectCBCDRangeKernel<1>(max_num_cell_dofs_),
+                     SelectCBCDRangeKernel<2>(max_num_cell_dofs_)};
+    for (std::size_t i = 0; i < range_kernels.size(); ++i)
+      launch_functions_[i] = range_kernels[i].launch;
+    log.LogAllVerbose1() << "Device CBC: groupset " << groupset.id
+                         << " uses runtime DOF dispatch for a local maximum of "
+                         << max_num_cell_dofs_;
   }
 #if defined(__NVCC__) || defined(__HIPCC__)
   wave_width_ = crb::get_warp_size();
@@ -202,9 +207,9 @@ CBCDSweepChunk::CBCDSweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& g
                           { return plan.fluds->GetStrideSize() < wave_width_; }))
   {
     const auto blocks = fixed ? CBCDFixedResidentBlocks(ndofs)
-                              : std::array{GetCBCDResidentBlocksAs<0, CBCD_ALL_CELL_DOFS>(),
-                                           GetCBCDResidentBlocksAs<1, CBCD_ALL_CELL_DOFS>(),
-                                           GetCBCDResidentBlocksAs<2, CBCD_ALL_CELL_DOFS>()};
+                              : std::array{range_kernels[0].resident_blocks(),
+                                           range_kernels[1].resident_blocks(),
+                                           range_kernels[2].resident_blocks()};
     const auto units = crb::get_num_compute_units(crb::get_current_device());
     for (std::size_t i = 0; i < blocks.size(); ++i)
       resident_grid_[i] = std::uint64_t{units} * blocks[i];

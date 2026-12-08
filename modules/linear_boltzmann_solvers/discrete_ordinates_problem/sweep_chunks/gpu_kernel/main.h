@@ -26,26 +26,19 @@ ForDOFs1ToN(std::integer_sequence<std::uint32_t, I...> sequence, F& f)
   (f(std::integral_constant<std::uint32_t, I + 1>{}), ...);
 }
 
-template <class F>
-__CRB_DEVICE_FUNC__ void
-ForDOFs1ToMax(F& f)
-{
-  ForDOFs1ToN(std::make_integer_sequence<std::uint32_t, LBSProblem::max_dofs_gpu>{}, f);
-}
-
 /**
  * Call a function with the cell DOF count as a compile-time constant.
  * With `fixed_ndofs > 0` only that count is compiled. This keeps register and stack use at what
  * that cell type needs. The caller guarantees that every cell has that count. With
- * `fixed_ndofs == 0` every count up to LBSProblem::max_dofs_gpu is compiled and selected at run
- * time.
+ * `fixed_ndofs == 0` every count up to max_ndofs is compiled and selected at run time.
  *
  * \tparam fixed_ndofs Single compiled cell DOF count, or 0 to compile all counts.
+ * \tparam max_ndofs Largest compiled DOF count when the cell count can vary.
  * \tparam F Type of the function.
  * \param num_nodes Number of nodes (DOFs) of the cell.
  * \param f Function called with a `std::integral_constant` of the DOF count.
  */
-template <std::uint32_t fixed_ndofs, class F>
+template <std::uint32_t fixed_ndofs, std::uint32_t max_ndofs = LBSProblem::max_dofs_gpu, class F>
 __CRB_DEVICE_FUNC__ void
 DispatchCellDOFs(std::uint32_t num_nodes, F& f)
 {
@@ -65,17 +58,17 @@ DispatchCellDOFs(std::uint32_t num_nodes, F& f)
         done = true;
       }
     };
-    ForDOFs1ToMax(dispatch);
+    ForDOFs1ToN(std::make_integer_sequence<std::uint32_t, max_ndofs>{}, dispatch);
   }
 }
 
-/// Sweep one cell with the sweep body of its DOF count (all counts are compiled).
-template <SweepKind k, class... Args>
+/// Sweep one cell with the sweep body of its DOF count.
+template <SweepKind k, std::uint32_t max_ndofs = LBSProblem::max_dofs_gpu, class... Args>
 __CRB_DEVICE_FUNC__ void
 SweepDispatch(std::uint32_t n, Args&... args)
 {
   auto sweep = [&](auto dof_c) { gpu_kernel::Sweep<decltype(dof_c)::value, k>(args...); };
-  DispatchCellDOFs<0>(n, sweep);
+  DispatchCellDOFs<0, max_ndofs>(n, sweep);
 }
 
 /// Every launch uses at most threshold threads per block. The bound gives HIP Clang the register

@@ -24,17 +24,15 @@ namespace crb = caribou;
 namespace opensn::gpu_kernel
 {
 
-/// Sentinel selecting the kernel that dispatches every supported cell DOF count.
+/// Sentinel selecting runtime dispatch over a range of cell DOF counts.
 inline constexpr std::uint32_t CBCD_ALL_CELL_DOFS = 0;
 
-/// HIP: smallest number of waves of the all-counts kernel on each execution unit (SIMD). The
-/// all-counts kernel compiles every cell DOF count up to LBSProblem::max_dofs_gpu, and the largest
-/// count sets its register count, also for blocks of smaller cells. Four waves is the budget that
-/// HIP Clang gives a kernel without a launch bound (1024 threads: 16 waves of 64 threads on the
-/// four execution units of a compute unit), which is 128 VGPRs per thread. The larger cell sizes
-/// then spill to scratch memory. On gfx942 with mixed tetrahedral and prismatic cells, this budget
-/// sweeps about twice as fast as the one wave that the full register count allows. Fixed-DOF
-/// kernels set no limit.
+/**
+ * HIP compiler register constraint for the runtime-dispatch kernel.
+ *
+ * The kernel compiles all cell sizes up to its selected cap. This minimum number of waves per
+ * execution unit applies to every compiled range.
+ */
 inline constexpr unsigned int CBCD_ALL_COUNTS_MIN_WAVES_PER_EU = 4;
 
 /// HIP: smallest number of waves on each execution unit for the kernel of fixed_ndofs.
@@ -102,7 +100,8 @@ template <typename Launch,
           std::uint32_t fixed_ndofs,
           bool row_streamed = false,
           bool packed_rows = false,
-          bool quad = false>
+          bool quad = false,
+          std::uint32_t max_ndofs = LBSProblem::max_dofs_gpu>
 __CRB_DEVICE_FUNC__ void
 CBCDSweepBlock(const crb::Index& index,
                const Launch& launch,
@@ -195,15 +194,15 @@ CBCDSweepBlock(const crb::Index& index,
   if constexpr (fixed_ndofs == CBCD_ALL_CELL_DOFS)
   {
     auto stride_idx = angle_group_idx;
-    SweepDispatch<SweepKind::CBC>(cell.num_nodes,
-                                  args,
-                                  cell,
-                                  direction,
-                                  cell_edge_data,
-                                  stride_idx,
-                                  group_idx,
-                                  num_moments,
-                                  slot_saved_psi);
+    SweepDispatch<SweepKind::CBC, max_ndofs>(cell.num_nodes,
+                                             args,
+                                             cell,
+                                             direction,
+                                             cell_edge_data,
+                                             stride_idx,
+                                             group_idx,
+                                             num_moments,
+                                             slot_saved_psi);
   }
   else if constexpr (row_streamed)
   {
@@ -235,14 +234,15 @@ CBCDSweepBlock(const crb::Index& index,
 ///
 /// The argument table and the saved-flux pointer table are separate read-only allocations.
 /// fixed_ndofs selects a register-resident system for that cell size. Zero dispatches per cell
-/// and keeps CBCD_ALL_COUNTS_MIN_WAVES_PER_EU waves per execution unit on HIP. Only dispatch a
-/// fixed count on a matching local mesh.
+/// through max_ndofs. On HIP, the compiler applies CBCD_ALL_COUNTS_MIN_WAVES_PER_EU.
+/// The selected kernel must cover all cells on the rank.
 #if defined(__NVCC__) || defined(__HIPCC__)
 template <typename Launch,
           std::uint32_t fixed_ndofs,
           bool row_streamed = false,
           bool packed_rows = false,
-          bool quad = false>
+          bool quad = false,
+          std::uint32_t max_ndofs = LBSProblem::max_dofs_gpu>
 __CRB_GLOBAL_FUNC__ void
 CRB_MIN_WAVES_PER_EU(CBCD_MIN_WAVES_PER_EU<fixed_ndofs>) CRB_LAUNCH_BOUNDS(threshold)
   CBCDFusedSweepKernel(
@@ -262,7 +262,7 @@ CRB_MIN_WAVES_PER_EU(CBCD_MIN_WAVES_PER_EU<fixed_ndofs>) CRB_LAUNCH_BOUNDS(thres
   const crb::Index index{};
 #endif
   const Launch& launch = *GetKernelLaunch(&launch_parameter);
-  CBCDSweepBlock<Launch, fixed_ndofs, row_streamed, packed_rows, quad>(
+  CBCDSweepBlock<Launch, fixed_ndofs, row_streamed, packed_rows, quad, max_ndofs>(
     index, launch, arguments, saved_psi, index.get_group<0>(), index.get_local_id<0>());
 }
 #else
@@ -270,7 +270,8 @@ template <typename Launch,
           std::uint32_t fixed_ndofs,
           bool row_streamed = false,
           bool packed_rows = false,
-          bool quad = false>
+          bool quad = false,
+          std::uint32_t max_ndofs = LBSProblem::max_dofs_gpu>
 __CRB_GLOBAL_FUNC__ void
 CBCDFusedSweepKernel(crb::Index index,
                      const Launch* launch,
@@ -282,7 +283,7 @@ CBCDFusedSweepKernel(crb::Index index,
                  num_blocks,
                  [=](std::uint64_t block_idx, unsigned int thread_idx)
                  {
-                   CBCDSweepBlock<Launch, fixed_ndofs, row_streamed, packed_rows, quad>(
+                   CBCDSweepBlock<Launch, fixed_ndofs, row_streamed, packed_rows, quad, max_ndofs>(
                      index, *launch, arguments, saved_psi, block_idx, thread_idx);
                    if constexpr (row_streamed)
                      if (num_blocks - block_idx > index.get_group_range<0>())
@@ -327,26 +328,26 @@ static_assert(IsCBCDKernelSignatureMirrored<CBCD_LaunchClass<0>>() and
 #endif
 
 #if defined(__NVCC__) || defined(__HIPCC__)
-template <std::size_t launch_class, std::uint32_t fixed_ndofs>
+template <std::size_t launch_class,
+          std::uint32_t fixed_ndofs,
+          std::uint32_t max_ndofs = LBSProblem::max_dofs_gpu>
 unsigned int
 GetCBCDResidentBlocksAs()
 {
   if constexpr (IsCBCDLaunchClassUsed(launch_class))
   {
-    return crb::get_resident_blocks<
-      &CBCDFusedSweepKernel<CBCD_LaunchClass<launch_class>, fixed_ndofs>>(
-      threshold, CBCD_DYNAMIC_SHARED_BYTES);
+    return crb::get_resident_blocks<&CBCDFusedSweepKernel<CBCD_LaunchClass<launch_class>,
+                                                          fixed_ndofs,
+                                                          false,
+                                                          false,
+                                                          false,
+                                                          max_ndofs>>(threshold,
+                                                                      CBCD_DYNAMIC_SHARED_BYTES);
   }
   else
     return 0;
 }
 
-// Each all-counts kernel has its own translation unit. cbcd_fused_sweep_small.cu instantiates
-// launch class 0 and cbcd_fused_sweep_medium.cu instantiates launch class 1. Class 2
-// (CBCD_Launch) has no extern declaration because cbcd_sweep_chunk.cu, which selects the
-// all-counts kernels, instantiates it implicitly. This also applies to LaunchCBCDFusedSweepAs.
-extern template unsigned int GetCBCDResidentBlocksAs<0, CBCD_ALL_CELL_DOFS>();
-extern template unsigned int GetCBCDResidentBlocksAs<1, CBCD_ALL_CELL_DOFS>();
 #endif
 
 /// Enqueue on the owning worker's stream. CUDA and HIP copy launch metadata on submission.
@@ -356,7 +357,8 @@ template <typename Launch,
           std::uint32_t fixed_ndofs,
           bool row_streamed = false,
           bool packed_rows = false,
-          bool quad = false>
+          bool quad = false,
+          std::uint32_t max_ndofs = LBSProblem::max_dofs_gpu>
 void
 LaunchCBCDFusedSweep(const Launch& launch,
                      const Arguments<SweepKind::CBC>* arguments,
@@ -375,11 +377,12 @@ LaunchCBCDFusedSweep(const Launch& launch,
 #ifdef __HIPCC__
   // The AMD kernarg layout requires the by-value metadata to be the first kernel argument.
   crb::RawKernelLauncher<
-    CBCDFusedSweepKernel<Launch, fixed_ndofs, row_streamed, packed_rows, quad>>(
+    CBCDFusedSweepKernel<Launch, fixed_ndofs, row_streamed, packed_rows, quad, max_ndofs>>(
     grid_size, block_size, shared_bytes, stream)
     .launch_checked(launch, arguments, saved_psi, num_blocks);
 #else
-  crb::KernelLauncher<CBCDFusedSweepKernel<Launch, fixed_ndofs, row_streamed, packed_rows, quad>>(
+  crb::KernelLauncher<
+    CBCDFusedSweepKernel<Launch, fixed_ndofs, row_streamed, packed_rows, quad, max_ndofs>>(
     grid_size, block_size, shared_bytes, stream)
     .launch_checked(launch, arguments, saved_psi, num_blocks);
 #endif
@@ -393,8 +396,9 @@ LaunchCBCDFusedSweep(const Launch& launch,
       packed_rows ? launch.slots[0].block_size_x : ROW_WAVE_SIZE);
   // The row kernels synchronize the lanes of a tile in one sub-group of ROW_WAVE_SIZE work-items.
   constexpr std::uint32_t sub_group_size = row_streamed ? ROW_WAVE_SIZE : 0;
-  crb::KernelLauncher<CBCDFusedSweepKernel<Launch, fixed_ndofs, row_streamed, packed_rows, quad>,
-                      sub_group_size>(grid_size, block_size, shared_bytes, stream.queue)(
+  crb::KernelLauncher<
+    CBCDFusedSweepKernel<Launch, fixed_ndofs, row_streamed, packed_rows, quad, max_ndofs>,
+    sub_group_size>(grid_size, block_size, shared_bytes, stream.queue)(
     stream.metadata, arguments, saved_psi, num_blocks);
 #endif
 }
@@ -406,7 +410,8 @@ template <std::size_t launch_class,
           std::uint32_t fixed_ndofs,
           bool row_streamed = false,
           bool packed_rows = false,
-          bool quad = false>
+          bool quad = false,
+          std::uint32_t max_ndofs = LBSProblem::max_dofs_gpu>
 void
 LaunchCBCDFusedSweepAs(const CBCD_Launch& launch,
                        const Arguments<SweepKind::CBC>* arguments,
@@ -414,7 +419,7 @@ LaunchCBCDFusedSweepAs(const CBCD_Launch& launch,
                        CBCD_LaunchStream& stream)
 {
   if constexpr (launch_class + 1 == CBCD_NUM_LAUNCH_CLASSES)
-    LaunchCBCDFusedSweep<CBCD_Launch, fixed_ndofs, row_streamed, packed_rows, quad>(
+    LaunchCBCDFusedSweep<CBCD_Launch, fixed_ndofs, row_streamed, packed_rows, quad, max_ndofs>(
       launch, arguments, saved_psi, stream);
   else if constexpr (IsCBCDLaunchClassUsed(launch_class))
   {
@@ -424,18 +429,44 @@ LaunchCBCDFusedSweepAs(const CBCD_Launch& launch,
                          fixed_ndofs,
                          row_streamed,
                          packed_rows,
-                         quad>(sized, arguments, saved_psi, stream);
+                         quad,
+                         max_ndofs>(sized, arguments, saved_psi, stream);
   }
 }
 
-// Class 2 has no extern declaration (see GetCBCDResidentBlocksAs).
-extern template void LaunchCBCDFusedSweepAs<0, CBCD_ALL_CELL_DOFS>(const CBCD_Launch&,
-                                                                   const Arguments<SweepKind::CBC>*,
-                                                                   double* const*,
-                                                                   CBCD_LaunchStream&);
-extern template void LaunchCBCDFusedSweepAs<1, CBCD_ALL_CELL_DOFS>(const CBCD_Launch&,
-                                                                   const Arguments<SweepKind::CBC>*,
-                                                                   double* const*,
-                                                                   CBCD_LaunchStream&);
+/// Host entry points for the selected runtime DOF range and metadata size.
+struct CBCDRangeKernel
+{
+  CBCD_LaunchFunction launch;
+  unsigned int (*resident_blocks)();
+};
+
+/// Start at four DOFs, the smallest 3D cell count. Double each cap up to the supported limit.
+/// This keeps the number of compiled ranges logarithmic in the maximum supported DOF count.
+template <std::size_t launch_class,
+          std::uint32_t cap = std::min<std::uint32_t>(TET_NODES, LBSProblem::max_dofs_gpu)>
+CBCDRangeKernel
+SelectCBCDRangeKernel(unsigned int max_cell_dofs)
+{
+  if constexpr (cap < LBSProblem::max_dofs_gpu)
+    if (max_cell_dofs > cap)
+    {
+      constexpr auto next_cap = cap + std::min(cap, LBSProblem::max_dofs_gpu - cap);
+      return SelectCBCDRangeKernel<launch_class, next_cap>(max_cell_dofs);
+    }
+
+  return {&LaunchCBCDFusedSweepAs<launch_class, CBCD_ALL_CELL_DOFS, false, false, false, cap>,
+#if defined(__NVCC__) || defined(__HIPCC__)
+          &GetCBCDResidentBlocksAs<launch_class, CBCD_ALL_CELL_DOFS, cap>
+#else
+          nullptr
+#endif
+  };
+}
+
+// Keep the smaller metadata classes in their existing translation units. The largest class
+// is instantiated in cbcd_sweep_chunk.cu with the setup that selects a DOF range.
+extern template CBCDRangeKernel SelectCBCDRangeKernel<0>(unsigned int);
+extern template CBCDRangeKernel SelectCBCDRangeKernel<1>(unsigned int);
 
 } // namespace opensn::gpu_kernel
