@@ -120,6 +120,8 @@ Finalize()
   {
     if (const auto peak_bytes = GetPeakMemoryUsageBytes())
       cali_set_global_uint_byname("opensn.memory.highwatermark_bytes", *peak_bytes);
+    if (const auto peak_bytes = GetPeakDeviceMemoryUsageBytes())
+      cali_set_global_uint_byname("opensn.memory.device.highwatermark_bytes", *peak_bytes);
   }
 }
 

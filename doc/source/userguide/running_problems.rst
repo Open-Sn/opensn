@@ -184,6 +184,54 @@ intermittent GPU memory access faults with Cray MPICH's intra-node GPU IPC
 path. Set ``MPICH_GPU_IPC_ENABLED=0`` to use its other intra-node path. In
 OpenSn scaling runs this cost no measurable time.
 
+Peak memory reporting
+=====================
+
+At the end of a run, the console and the Python module report peak memory usage
+in decimal GB (10⁹ bytes) with six significant digits. The decimal points
+and the units line up. A run on a GPU with OpenSn device allocations shows
+these lines:
+
+.. code-block:: text
+
+   Total peak host memory usage:           1.84236 GB
+   Total peak device memory usage:        13.2119  GB (OpenSn allocations, 8 ranks)
+   Total peak host + device memory usage: 15.0543  GB (upper bound)
+   Elapsed execution time:                00:01:23.4
+
+``Total peak host memory usage`` is the sum of the peak resident set sizes
+(RSS) of all MPI ranks. The line appears only when every rank can read its
+peak RSS.
+
+``Total peak device memory usage`` is the sum, over all MPI ranks, of the peak
+live bytes that each rank requested through OpenSn's device allocator. A rank
+without device allocations adds 0. The line appears when at least one rank
+made a device allocation. Thus it appears for device AAH and CBC runs. It does
+not appear in CPU-only builds. The line also gives the number of MPI ranks in
+the sum. Each rank's peak is an upper bound on its live
+requested bytes.
+The allocator reserves bytes before it calls the backend and releases them
+after a free or a failed allocation. It updates the peak only on success.
+Allocations and frees on different threads can overlap. Then the reported peak
+can be larger than the actual peak. The device value excludes pinned and mapped
+host memory and runtime and driver overhead. It also excludes memory that
+libraries such as PETSc, HYPRE and GPU-aware MPI allocate internally.
+
+``Total peak host + device memory usage`` is the sum of the two values above.
+It appears only when both of the other lines appear. It is an upper bound on
+the peak of host RSS plus OpenSn device bytes. The peaks of different ranks can
+occur at different times. The host and device peaks of one rank can also occur
+at different times.
+
+On MI300A, which shares physical memory between the CPU and the GPU, memory
+from ``hipMalloc`` does not appear in host RSS. Thus the sum does not count
+OpenSn device allocations twice there.
+
+Caliper records the per-rank values in bytes as
+``opensn.memory.highwatermark_bytes`` and
+``opensn.memory.device.highwatermark_bytes``. In GPU builds, every rank records
+the device value, which is 0 on a rank without device allocations.
+
 Typical execution pattern
 =========================
 
