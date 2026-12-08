@@ -192,9 +192,8 @@ The start material is only defined for a start point that does not lie on a
 facet between two materials. On such a facet, the crossing at fraction zero may
 be reported or not; the lengths are the same either way, but the returned start
 material is the material on either side of the facet. A caller that compares
-must then accept both, as the uncollided problem does for its face quadrature
-points. The end-point rule below does not apply to start points: a start point
-may lie inside any facet.
+must then accept both. The end-point rule below does not apply to start points:
+a start point may lie inside any facet.
 
 A start point on an edge or a vertex of the hull is different, because each of
 the facets that meet there rounds its own fraction. A segment that leaves the
@@ -244,7 +243,7 @@ The fraction of a crossing carries a round-off of a few units in the last place,
 so a facet within about :math:`10^{-16} L` of the end point can be reported or
 missed. This is why the end point must be farther than this round-off, about
 :math:`10^{-15} L`, from every facet that is not excluded. The tolerance above
-covers this as long as :math:`L` is less than about :math:`10^6` times the
+covers this as long as :math:`L` is less than about :math:`10^5` times the
 length of the edges of the hull near the end point.
 
 Implementation
