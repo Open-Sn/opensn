@@ -38,16 +38,27 @@ CheckPETScCall(int ierr, const char* expr, const char* file, int line)
 }
 } // namespace opensn
 
+// Each conditional macro below is one statement: a do-while loop that runs once, which the
+// semicolon of the caller ends. Thus an else after a call cannot bind to an if in the macro, and a
+// compiler gives no dangling-else warning when the call is the body of an if. The form "if (not(c))
+// {} else throw" is also one statement, but clang warns about a dangling else in that case. The
+// message is evaluated only when the condition is true.
 #define OpenSnInvalidArgumentIf(condition, message)                                                \
-  if (condition)                                                                                   \
-  throw std::invalid_argument(std::string(__PRETTY_FUNCTION__) + ": " + (message))
+  do /* NOLINT(cppcoreguidelines-avoid-do-while) */                                                \
+  {                                                                                                \
+    if (condition)                                                                                 \
+      throw std::invalid_argument(std::string(__PRETTY_FUNCTION__) + ": " + (message));            \
+  } while (false)
 
 #define OpenSnInvalidArgument(message)                                                             \
   throw std::invalid_argument(std::string(__PRETTY_FUNCTION__) + ": " + (message))
 
 #define OpenSnLogicalErrorIf(condition, message)                                                   \
-  if (condition)                                                                                   \
-  throw std::logic_error(std::string(__PRETTY_FUNCTION__) + ": " + (message))
+  do /* NOLINT(cppcoreguidelines-avoid-do-while) */                                                \
+  {                                                                                                \
+    if (condition)                                                                                 \
+      throw std::logic_error(std::string(__PRETTY_FUNCTION__) + ": " + (message));                 \
+  } while (false)
 
 #define OpenSnLogicalError(message)                                                                \
   throw std::logic_error(std::string(__PRETTY_FUNCTION__) + ": " + (message))
