@@ -11,6 +11,7 @@
 #include "framework/math/quadratures/angular/legendre_poly/legendrepoly.h"
 #include "framework/data_types/allowable_range.h"
 #include "framework/logging/log.h"
+#include "framework/utils/collective_error.h"
 #include "framework/utils/error.h"
 #include "framework/utils/timer.h"
 #include "framework/utils/utils.h"
@@ -21,6 +22,7 @@
 #include <boost/graph/topological_sort.hpp>
 #include <iomanip>
 #include <numeric>
+#include <queue>
 #include <sstream>
 #include <utility>
 #include <unordered_map>
@@ -28,6 +30,7 @@
 #include <cmath>
 #include <exception>
 #include <algorithm>
+#include <filesystem>
 #include <array>
 #include <limits>
 #include <thread>
@@ -50,6 +53,102 @@ FormatDuration(const double seconds)
   output << std::setfill('0') << std::setw(2) << hours << ':' << std::setw(2) << minutes << ':'
          << std::setw(2) << remaining_seconds;
   return output.str();
+}
+
+/// Concatenates the values of every rank, in rank order, on rank 0. The other ranks get an empty
+/// vector. Collective.
+template <typename T>
+std::vector<T>
+GatherOnRoot(const std::vector<T>& local_values)
+{
+  if (opensn::mpi_comm.size() == 1)
+    return local_values;
+
+  constexpr auto max_count = static_cast<size_t>(std::numeric_limits<int>::max());
+  const int num_ranks = opensn::mpi_comm.size();
+  // A count that does not fit is reported as -1 so that every rank learns of it.
+  const int local_size =
+    local_values.size() > max_count ? -1 : static_cast<int>(local_values.size());
+  std::vector<int> sizes(num_ranks, 0);
+  opensn::mpi_comm.all_gather(local_size, sizes);
+
+  std::vector<int> counts(num_ranks, 0);
+  std::vector<int> offsets(num_ranks, 0);
+  size_t total_size = 0;
+  bool too_large = false;
+  for (int rank = 0; rank < num_ranks; ++rank)
+  {
+    too_large = too_large or sizes[rank] < 0 or total_size > max_count;
+    if (too_large)
+      break;
+    offsets[rank] = static_cast<int>(total_size);
+    total_size += static_cast<size_t>(sizes[rank]);
+  }
+  OpenSnLogicalErrorIf(too_large or total_size > max_count,
+                       "The uncollided data of all ranks is too large to gather on one rank.");
+  if (opensn::mpi_comm.rank() == 0)
+    counts = sizes;
+
+  std::vector<T> global_values;
+  opensn::mpi_comm.gather(local_values, global_values, counts, offsets, 0);
+  return global_values;
+}
+
+/// As above, for a vector the caller no longer needs: on one rank it is returned without a copy,
+/// and on several ranks its storage is released once it has been sent. Collective.
+template <typename T>
+std::vector<T>
+GatherOnRoot(std::vector<T>&& local_values)
+{
+  if (opensn::mpi_comm.size() == 1)
+  {
+    std::vector<T> values = std::move(local_values);
+    return values;
+  }
+  auto global_values = GatherOnRoot(static_cast<const std::vector<T>&>(local_values));
+  std::vector<T>().swap(local_values);
+  return global_values;
+}
+
+/// Runs work on rank 0. If it throws, every rank throws, so that no rank waits for a rank that
+/// has stopped. Collective.
+template <typename Work>
+void
+RunOnRoot(const Work& work)
+{
+  int failed = 0;
+  std::exception_ptr failure;
+  if (opensn::mpi_comm.rank() == 0)
+  {
+    try
+    {
+      work();
+    }
+    catch (...)
+    {
+      failed = 1;
+      failure = std::current_exception();
+    }
+  }
+  opensn::mpi_comm.broadcast(failed, 0);
+  if (failure)
+    std::rethrow_exception(failure);
+  OpenSnLogicalErrorIf(failed != 0, "Uncollided generation failed on rank 0.");
+}
+
+/**
+ * Runs rank-local work, which makes no MPI call. On several ranks, a failure on one rank is raised
+ * on every rank (see RunWithCollectiveErrors), so that no rank waits for it in the next
+ * collective. On one rank the work runs as it is and its exception keeps its type. Collective.
+ */
+template <typename Work>
+void
+RunOnEveryRank(const Work& work)
+{
+  if (opensn::mpi_comm.size() == 1)
+    work();
+  else
+    RunWithCollectiveErrors(work);
 }
 
 /**
@@ -123,6 +222,24 @@ UncollidedProblem::GetInputParameters()
                                  AllowableRangeList::New({"cell_walk", "material_hull"}));
 
   params.AddOptionalParameter(
+    "method",
+    "sweep",
+    "How the cells outside the near-source regions are treated. \"sweep\" solves the "
+    "advection-removal equation of the uncollided flux in them with a sweep from the source "
+    "outward. \"ray_trace\" has no such cells: every cell is ray traced and corrected for "
+    "conservation, as the near-source cells are, and \"near_source\" is not used.");
+  params.ConstrainParameterRange("method", AllowableRangeList::New({"sweep", "ray_trace"}));
+
+  params.AddOptionalParameter(
+    "conservation_correction",
+    true,
+    "Scale the flux and the outgoing leakage of each ray-traced cell so that the cell balances "
+    "what enters it, from the source outward (Woodsford et al., 2026, Eqs. 24-25). When false, "
+    "which requires method = \"ray_trace\", each cell keeps the flux projected from its ray-"
+    "traced values: no balance is enforced, the reported balance does not close, and no cell is "
+    "affected by the leakage of the cells upwind of it.");
+
+  params.AddOptionalParameter(
     "hull_tracer_backend",
     "bvh",
     "Implementation of the material-hull ray tracer. \"bvh\" uses a bounding volume hierarchy. "
@@ -145,8 +262,12 @@ UncollidedProblem::CheckConfigurationErrors(std::vector<std::string>& errors) co
 {
   LBSProblem::CheckConfigurationErrors(errors);
 
-  if (opensn::mpi_comm.size() != 1)
-    errors.emplace_back("uncollided flux generation must run with exactly one MPI rank.");
+  const bool supports_several_ranks =
+    ray_trace_all_cells_ and ray_tracer_type_ == RayTracerType::MATERIAL_HULL;
+  if (opensn::mpi_comm.size() != 1 and not supports_several_ranks)
+    errors.emplace_back("uncollided flux generation must run with exactly one MPI rank, unless "
+                        "every cell is ray traced with the material-hull ray tracer (method = "
+                        "\"ray_trace\" and ray_tracer = \"material_hull\").");
   if (grid_->GetDimension() != 3)
     errors.emplace_back("only three-dimensional meshes are supported.");
   if (grid_->GetCoordinateSystem() != CoordinateSystemType::CARTESIAN)
@@ -168,7 +289,20 @@ UncollidedProblem::CheckConfigurationErrors(std::vector<std::string>& errors) co
                             " lies on a reflecting boundary, which is not supported for "
                             "uncollided generation.");
     }
-  if (near_source_logvols_.size() != GetPointSources().size())
+  // The bulk sweep takes the corrected leakage of the near-source cells as its inflow and
+  // balances every swept cell against it; it has no uncorrected counterpart.
+  if (not conservation_correction_ and not ray_trace_all_cells_)
+    errors.emplace_back("conservation_correction = false requires method = \"ray_trace\": with "
+                        "method = \"sweep\" the corrected leakage of the near-source cells is "
+                        "the inflow of the swept cells.");
+  if (ray_trace_all_cells_)
+  {
+    // Every cell is ray traced, so no region is needed.
+    if (not near_source_logvols_.empty())
+      errors.emplace_back("near-source logical volumes are not used with method = "
+                          "\"ray_trace\", which ray traces every cell.");
+  }
+  else if (near_source_logvols_.size() != GetPointSources().size())
     errors.emplace_back(
       "the number of near-source logical volumes must match the number of point sources.");
   else
@@ -195,8 +329,10 @@ UncollidedProblem::UncollidedProblem(const InputParameters& params)
                        ? RayTracerType::MATERIAL_HULL
                        : RayTracerType::CELL_WALK),
     hull_tracer_backend_(params.GetParamValue<std::string>("hull_tracer_backend")),
+    ray_trace_all_cells_(params.GetParamValue<std::string>("method") == "ray_trace"),
     ell_max_(params.GetParamValue<size_t>("scattering_order")),
-    exact_near_source_leakage_(params.GetParamValue<bool>("exact_near_source_leakage"))
+    exact_near_source_leakage_(params.GetParamValue<bool>("exact_near_source_leakage")),
+    conservation_correction_(params.GetParamValue<bool>("conservation_correction"))
 {
   num_moments_ = 1;
 
@@ -303,6 +439,43 @@ UncollidedProblem::ComputeReflectionPlanes(std::vector<std::string>& errors) con
             planar = false;
         }
 
+    if (opensn::mpi_comm.size() > 1)
+    {
+      // The faces of a boundary can be on any rank. The first rank that has some sets the
+      // plane, and the planes of the other ranks are compared with it.
+      const int num_ranks = opensn::mpi_comm.size();
+      constexpr int num_values = 6;
+      const std::vector<double> local_plane = {
+        found_face ? 1.0 : 0.0, planar ? 1.0 : 0.0, normal.x, normal.y, normal.z, offset};
+      std::vector<int> counts(num_ranks, num_values);
+      std::vector<int> offsets(num_ranks, 0);
+      for (int rank = 0; rank < num_ranks; ++rank)
+        offsets[rank] = rank * num_values;
+      std::vector<double> planes_of_ranks(static_cast<size_t>(num_ranks) * num_values);
+      opensn::mpi_comm.all_gather(local_plane, planes_of_ranks, counts, offsets);
+
+      found_face = false;
+      planar = true;
+      for (int rank = 0; rank < num_ranks; ++rank)
+      {
+        const double* plane = &planes_of_ranks[static_cast<size_t>(rank) * num_values];
+        if (plane[0] == 0.0)
+          continue;
+        const Vector3 rank_normal(plane[2], plane[3], plane[4]);
+        if (not found_face)
+        {
+          normal = rank_normal;
+          offset = plane[5];
+          found_face = true;
+        }
+        else if (std::abs(normal.Dot(rank_normal) - 1.0) > tolerance or
+                 std::abs(plane[5] - offset) > tolerance)
+          planar = false;
+        if (plane[1] == 0.0)
+          planar = false;
+      }
+    }
+
     if (not found_face)
       errors.emplace_back("reflecting boundary \"" + name + "\" has no faces.");
     else if (not planar)
@@ -342,7 +515,7 @@ UncollidedProblem::BuildSourcePoints()
     SourcePoint source_point{point_source->GetLocation(),
                              point_source->GetStrength(),
                              {},
-                             near_source_logvols_[source_index],
+                             ray_trace_all_cells_ ? nullptr : near_source_logvols_[source_index],
                              {}};
     for (const auto& subscriber : point_source->GetSubscribers())
       source_point.subscribers.push_back({subscriber.cell_local_id, subscriber.volume_weight});
@@ -466,7 +639,7 @@ UncollidedProblem::BuildSweepOrdering(const SourcePoint& source_point)
 
         cell_face_orientations_[cell->local_id][f] = orientation;
 
-        if (face.has_neighbor)
+        if (face.has_neighbor and face.IsNeighborLocal(grid_.get()))
         {
           const auto& adj_cell = grid_->GetGlobalCell(face.neighbor_id);
           const auto adj_face_idx = face.GetNeighborAdjacentFaceIndex(grid_.get());
@@ -486,6 +659,20 @@ UncollidedProblem::BuildSweepOrdering(const SourcePoint& source_point)
           }
         }
       }
+      else if (not face.IsNeighborLocal(grid_.get()))
+      {
+        // The cell that owns the face is on another rank. Decide as that rank does, from its
+        // copy of the face, which this rank holds in a ghost cell.
+        const auto& adj_cell = grid_->GetGlobalCell(face.neighbor_id);
+        const auto& adj_face = adj_cell.faces[face.GetNeighborAdjacentFaceIndex(grid_.get())];
+        const double adj_mu =
+          ComputeOmega(source_point.location, adj_face.centroid).Dot(adj_face.normal);
+        if (adj_mu > tolerance)
+          orientation = FOINCOMING;
+        else if (adj_mu < -tolerance)
+          orientation = FOOUTGOING;
+        cell_face_orientations_[cell->local_id][f] = orientation;
+      }
 
       ++f;
     } // for face
@@ -495,7 +682,8 @@ UncollidedProblem::BuildSweepOrdering(const SourcePoint& source_point)
   for (const auto& cell : grid_->GetLocalCells())
   {
     for (size_t f = 0; f < cell->faces.size(); ++f)
-      if (cell_face_orientations_[cell->local_id][f] == FOOUTGOING and cell->faces[f].has_neighbor)
+      if (cell_face_orientations_[cell->local_id][f] == FOOUTGOING and
+          cell->faces[f].has_neighbor and cell->faces[f].IsNeighborLocal(grid_.get()))
         boost::add_edge(
           cell->local_id, cell->faces[f].GetNeighborLocalID(grid_.get()), 0.0, local_cell_graph);
   }
@@ -507,11 +695,19 @@ UncollidedProblem::BuildSweepOrdering(const SourcePoint& source_point)
   }
   catch (const boost::not_a_dag&)
   {
-    OpenSnLogicalError(GetName() +
-                       ": the cells cannot be ordered outward from the point source "
-                       "at " +
-                       source_point.location.PrintStr() +
-                       " because their face orientations form a cycle.");
+    // With method = "ray_trace" a cell is traced without waiting for any other, and only the
+    // conservation correction needs the cells upwind first. CorrectRayTracedCells orders the
+    // cells of the whole mesh and reports a cycle there, on any number of ranks, whereas a rank
+    // sees here only the faces between its own cells. Without the correction no order is
+    // needed, so the cells are taken in the order of their local ids.
+    OpenSnLogicalErrorIf(not ray_trace_all_cells_,
+                         GetName() +
+                           ": the cells cannot be ordered outward from the point source "
+                           "at " +
+                           source_point.location.PrintStr() +
+                           " because their face orientations form a cycle.");
+    sweep_order.resize(num_local_cells);
+    std::iota(sweep_order.rbegin(), sweep_order.rend(), size_t{0});
   }
   std::reverse(sweep_order.begin(), sweep_order.end());
 
@@ -524,7 +720,8 @@ UncollidedProblem::BuildSweepOrdering(const SourcePoint& source_point)
   for (const size_t cell_id : sweep_order)
   {
     const auto& cell = grid_->GetLocalCell(cell_id);
-    if (source_point.near_source_logvol and source_point.near_source_logvol->Inside(cell.centroid))
+    if (ray_trace_all_cells_ or (source_point.near_source_logvol and
+                                 source_point.near_source_logvol->Inside(cell.centroid)))
       is_near_source[cell_id] = true;
   }
 
@@ -550,7 +747,7 @@ UncollidedProblem::BuildSweepOrdering(const SourcePoint& source_point)
       for (size_t f = 0; f < cell_num_faces; ++f)
       {
         const auto& face = cell.faces[f];
-        if (not face.has_neighbor or
+        if (not face.has_neighbor or not face.IsNeighborLocal(grid_.get()) or
             cell_face_orientations_[cell_id][f] != FaceOrientation::INCOMING)
           continue;
 
@@ -586,7 +783,9 @@ UncollidedProblem::BuildSweepOrdering(const SourcePoint& source_point)
 // chain. The suppression must cover Execute() because the analyzer anchors the
 // diagnostic to the first note it emits in user code, which is here.
 void
-UncollidedProblem::Execute(const std::string& file_name, const unsigned int progress_interval)
+UncollidedProblem::Execute(const std::string& file_name,
+                           const unsigned int progress_interval,
+                           const std::string& diagnostics_file_name)
 {
   CALI_CXX_MARK_SCOPE("GenerateUncollidedFlux");
 
@@ -597,22 +796,52 @@ UncollidedProblem::Execute(const std::string& file_name, const unsigned int prog
   out_flow_ = 0.0;
 
   rays_left_mesh_ = 0;
+  timings_ = PhaseTimings();
+  write_diagnostics_ = not diagnostics_file_name.empty();
+  source_diagnostics_.clear();
+  Timer phase_timer;
   if (ray_tracer_type_ == RayTracerType::MATERIAL_HULL)
     BuildMaterialHull();
+  timings_.material_hull = phase_timer.GetTime() / 1000.0;
 
-  // Create h5 file
-  const auto raw_file = H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
-  OpenSnInvalidArgumentIf(
-    raw_file < 0, GetName() + ": failed to create uncollided flux file \"" + file_name + "\".");
-  const H5FileHandle file_handle(raw_file);
-  const auto file = file_handle.Id();
+  // Create h5 file. Rank 0 writes it, with the data of the other ranks gathered there.
+  std::optional<H5FileHandle> file_handle;
+  RunOnRoot(
+    [this, &file_name, &diagnostics_file_name, &file_handle]()
+    {
+      // The diagnostics file is written while the flux file is open, so the two must differ,
+      // whatever the spelling of their paths.
+      if (not diagnostics_file_name.empty())
+      {
+        namespace fs = std::filesystem;
+        const auto Resolved = [](const std::string& path)
+        {
+          std::error_code error;
+          auto resolved = fs::weakly_canonical(fs::absolute(path, error), error);
+          return error ? fs::absolute(path).lexically_normal() : resolved;
+        };
+        std::error_code error;
+        const bool same_file =
+          Resolved(file_name) == Resolved(diagnostics_file_name) or
+          (fs::exists(file_name, error) and fs::exists(diagnostics_file_name, error) and
+           fs::equivalent(file_name, diagnostics_file_name, error));
+        OpenSnInvalidArgumentIf(same_file,
+                                GetName() + ": the diagnostics file \"" + diagnostics_file_name +
+                                  "\" is the uncollided flux file \"" + file_name + "\".");
+      }
+      const auto raw_file = H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
+      OpenSnInvalidArgumentIf(
+        raw_file < 0, GetName() + ": failed to create uncollided flux file \"" + file_name + "\".");
+      file_handle.emplace(raw_file);
+    });
+  const hid_t file = file_handle ? file_handle->Id() : H5I_INVALID_HID;
 
   const auto& sdm = *discretization_;
 
   const size_t num_loc_cells = grid_->GetLocalCellCount();
   const size_t num_loc_nodes = sdm.GetNumLocalNodes();
   OpenSnLogicalErrorIf(
-    num_loc_cells == 0 or num_loc_nodes == 0,
+    opensn::mpi_comm.size() == 1 and (num_loc_cells == 0 or num_loc_nodes == 0),
     GetName() + ": uncollided flux generation requires a nonempty local mesh on the serial rank.");
   const size_t num_loc_unknowns = num_loc_nodes * num_groups_;
   moments_.clear();
@@ -657,42 +886,55 @@ UncollidedProblem::Execute(const std::string& file_name, const unsigned int prog
     for (size_t g = 0; g < num_groups_; ++g)
       cell_sigma_t[static_cast<size_t>(cell->local_id) * num_groups_ + g] = sigma_t[g];
   }
-  OpenSnLogicalErrorIf(not H5WriteDataset1D<uint64_t>(file, "cell ids", global_ids),
-                       GetName() + ": failed to write cell ids.");
-  OpenSnLogicalErrorIf(not H5WriteDataset1D<uint64_t>(file, "cell node counts", cell_node_counts),
-                       GetName() + ": failed to write cell node counts.");
-  OpenSnLogicalErrorIf(not H5WriteDataset1D<double>(file, "nodes x", nodes_x),
-                       GetName() + ": failed to write node x coordinates.");
-  OpenSnLogicalErrorIf(not H5WriteDataset1D<double>(file, "nodes y", nodes_y),
-                       GetName() + ": failed to write node y coordinates.");
-  OpenSnLogicalErrorIf(not H5WriteDataset1D<double>(file, "nodes z", nodes_z),
-                       GetName() + ": failed to write node z coordinates.");
-  OpenSnLogicalErrorIf(not H5WriteDataset1D<double>(file, "cell sigma_t", cell_sigma_t),
-                       GetName() + ": failed to write total cross sections.");
-  OpenSnLogicalErrorIf(not H5CreateAttribute<unsigned int>(file, "num groups", num_groups_),
-                       GetName() + ": failed to write group count.");
-  OpenSnLogicalErrorIf(not H5CreateAttribute<unsigned int>(file, "max moment order", ell_max_),
-                       GetName() + ": failed to write maximum moment order.");
-  // The uncollided flux of a point source depends only on sigma_t, which is the same in both modes.
-  // The mode is recorded so a collided problem pairs a forward source with a forward solve and an
-  // adjoint (detector) source with an adjoint solve.
-  OpenSnLogicalErrorIf(
-    not H5CreateAttribute<unsigned int>(file, "adjoint", options_.adjoint ? 1U : 0U),
-    GetName() + ": failed to write the transport mode.");
-  OpenSnLogicalErrorIf(
-    not H5CreateAttribute<uint64_t>(file, "global cell count", grid_->GetGlobalNumberOfCells()),
-    GetName() + ": failed to write global cell count.");
-  OpenSnLogicalErrorIf(not H5CreateAttribute<uint64_t>(
-                         file, "reflecting boundary count", reflecting_boundary_ids_.size()),
-                       GetName() + ": failed to write reflecting boundary count.");
-  if (not reflecting_boundary_ids_.empty())
-  {
-    const std::vector<uint64_t> reflecting_boundary_ids(reflecting_boundary_ids_.begin(),
-                                                        reflecting_boundary_ids_.end());
-    OpenSnLogicalErrorIf(
-      not H5WriteDataset1D<uint64_t>(file, "reflecting boundary ids", reflecting_boundary_ids),
-      GetName() + ": failed to write reflecting boundary ids.");
-  }
+  // The file stores the cells of all ranks, rank after rank.
+  const auto all_global_ids = GatherOnRoot(std::move(global_ids));
+  const auto all_cell_node_counts = GatherOnRoot(std::move(cell_node_counts));
+  const auto all_nodes_x = GatherOnRoot(std::move(nodes_x));
+  const auto all_nodes_y = GatherOnRoot(std::move(nodes_y));
+  const auto all_nodes_z = GatherOnRoot(std::move(nodes_z));
+  const auto all_cell_sigma_t = GatherOnRoot(std::move(cell_sigma_t));
+  const uint64_t global_cell_count = grid_->GetGlobalNumberOfCells();
+  RunOnRoot(
+    [&]()
+    {
+      OpenSnLogicalErrorIf(not H5WriteDataset1D<uint64_t>(file, "cell ids", all_global_ids),
+                           GetName() + ": failed to write cell ids.");
+      OpenSnLogicalErrorIf(
+        not H5WriteDataset1D<uint64_t>(file, "cell node counts", all_cell_node_counts),
+        GetName() + ": failed to write cell node counts.");
+      OpenSnLogicalErrorIf(not H5WriteDataset1D<double>(file, "nodes x", all_nodes_x),
+                           GetName() + ": failed to write node x coordinates.");
+      OpenSnLogicalErrorIf(not H5WriteDataset1D<double>(file, "nodes y", all_nodes_y),
+                           GetName() + ": failed to write node y coordinates.");
+      OpenSnLogicalErrorIf(not H5WriteDataset1D<double>(file, "nodes z", all_nodes_z),
+                           GetName() + ": failed to write node z coordinates.");
+      OpenSnLogicalErrorIf(not H5WriteDataset1D<double>(file, "cell sigma_t", all_cell_sigma_t),
+                           GetName() + ": failed to write total cross sections.");
+      OpenSnLogicalErrorIf(not H5CreateAttribute<unsigned int>(file, "num groups", num_groups_),
+                           GetName() + ": failed to write group count.");
+      OpenSnLogicalErrorIf(not H5CreateAttribute<unsigned int>(file, "max moment order", ell_max_),
+                           GetName() + ": failed to write maximum moment order.");
+      // The uncollided flux of a point source depends only on sigma_t, which is the same in both
+      // modes. The mode is recorded so a collided problem pairs a forward source with a forward
+      // solve and an adjoint (detector) source with an adjoint solve.
+      OpenSnLogicalErrorIf(
+        not H5CreateAttribute<unsigned int>(file, "adjoint", options_.adjoint ? 1U : 0U),
+        GetName() + ": failed to write the transport mode.");
+      OpenSnLogicalErrorIf(
+        not H5CreateAttribute<uint64_t>(file, "global cell count", global_cell_count),
+        GetName() + ": failed to write global cell count.");
+      OpenSnLogicalErrorIf(not H5CreateAttribute<uint64_t>(
+                             file, "reflecting boundary count", reflecting_boundary_ids_.size()),
+                           GetName() + ": failed to write reflecting boundary count.");
+      if (not reflecting_boundary_ids_.empty())
+      {
+        const std::vector<uint64_t> reflecting_boundary_ids(reflecting_boundary_ids_.begin(),
+                                                            reflecting_boundary_ids_.end());
+        OpenSnLogicalErrorIf(
+          not H5WriteDataset1D<uint64_t>(file, "reflecting boundary ids", reflecting_boundary_ids),
+          GetName() + ": failed to write reflecting boundary ids.");
+      }
+    });
 
   const size_t num_source_points = source_points_.size();
   Timer progress_timer;
@@ -713,11 +955,15 @@ UncollidedProblem::Execute(const std::string& file_name, const unsigned int prog
 
     // Initialize uncollided flux and moment vector
     destination_phi_.assign(num_loc_unknowns, 0.);
+    phase_timer.Reset();
     BuildSweepOrdering(source_point);
+    timings_.sweep_ordering += phase_timer.GetTime() / 1000.0;
 
     RaytraceNearSourceRegion(source_point);
+    phase_timer.Reset();
     if (not bulk_spls_.empty())
       SweepBulkRegion(source_point);
+    timings_.bulk_sweep += phase_timer.GetTime() / 1000.0;
 
     // Update phi_new_local_
     const auto phi_new = phi_new_local_.Data();
@@ -737,9 +983,12 @@ UncollidedProblem::Execute(const std::string& file_name, const unsigned int prog
         }
       }
     }
+    phase_timer.Reset();
     UpdateBalance(source_point);
 
-    AccumulateMoments(pt_loc);
+    // A source at a volume quadrature point of a cell stops generation on every rank.
+    RunOnEveryRank([this, &pt_loc]() { AccumulateMoments(pt_loc); });
+    timings_.moments += phase_timer.GetTime() / 1000.0;
 
     if (progress_interval > 0)
     {
@@ -763,8 +1012,13 @@ UncollidedProblem::Execute(const std::string& file_name, const unsigned int prog
     }
   }
 
+  phase_timer.Reset();
   if (not reflected_source_points_.empty())
-    ProjectReflectedImageSources(progress_interval);
+    // A path that leaves the mesh stops generation on every rank, not only on the rank that
+    // traces it.
+    RunOnEveryRank([this, progress_interval]()
+                   { ProjectReflectedImageSources(progress_interval); });
+  timings_.image_sources = phase_timer.GetTime() / 1000.0;
 
   if (ray_tracer_type_ == RayTracerType::MATERIAL_HULL)
   {
@@ -783,10 +1037,26 @@ UncollidedProblem::Execute(const std::string& file_name, const unsigned int prog
                          "reaching the source, so the source contributes no uncollided flux at "
                          "those points. This happens only in a non-convex domain.";
 
+  phase_timer.Reset();
   WriteFluxMoments(file);
 
   // Finalize balance calculation
   FinalizeBalance(file);
+  if (write_diagnostics_)
+    WriteDiagnostics(diagnostics_file_name);
+  timings_.output = phase_timer.GetTime() / 1000.0;
+
+  // Wall time of rank 0 in each phase. The phases are collective, so the other ranks spend
+  // about the same time in them, part of it waiting.
+  log.Log() << std::fixed << std::setprecision(3) << "Uncollided generation time by phase (s):\n"
+            << " Material hull            = " << timings_.material_hull << "\n"
+            << " Cell ordering            = " << timings_.sweep_ordering << "\n"
+            << " Ray tracing              = " << timings_.ray_tracing << "\n"
+            << " Conservation correction  = " << timings_.conservation << "\n"
+            << " Bulk sweep               = " << timings_.bulk_sweep << "\n"
+            << " Image sources            = " << timings_.image_sources << "\n"
+            << " Balance and moments      = " << timings_.moments << "\n"
+            << " Output                   = " << timings_.output << "\n";
 }
 // NOLINTEND(clang-analyzer-security.ArrayBound)
 
@@ -978,18 +1248,27 @@ UncollidedProblem::BuildMaterialHull()
                             "material-hull ray tracer does not support.");
     }
 
-    OpenSnLogicalErrorIf(source_point.subscribers.empty(),
-                         GetName() + ": point source " + std::to_string(i) +
-                           " has no cell on this rank.");
-    source_point.hull_material =
-      cell_hull_materials_[source_point.subscribers.front().cell_local_id];
+    // The cells of a source can be on any rank. They must all be of one material.
+    unsigned int lowest_material = std::numeric_limits<unsigned int>::max();
+    unsigned int highest_material = 0;
     for (const auto& subscriber : source_point.subscribers)
-      OpenSnInvalidArgumentIf(
-        cell_hull_materials_[subscriber.cell_local_id] != source_point.hull_material,
-        GetName() + ": point source " + std::to_string(i) + " at " +
-          source_point.location.PrintStr() +
-          " lies on an interface between two materials, which the material-hull ray tracer "
-          "does not support.");
+    {
+      lowest_material = std::min(lowest_material, cell_hull_materials_[subscriber.cell_local_id]);
+      highest_material = std::max(highest_material, cell_hull_materials_[subscriber.cell_local_id]);
+    }
+    if (opensn::mpi_comm.size() > 1)
+    {
+      opensn::mpi_comm.all_reduce(lowest_material, mpi::op::min<unsigned int>());
+      opensn::mpi_comm.all_reduce(highest_material, mpi::op::max<unsigned int>());
+    }
+    OpenSnLogicalErrorIf(lowest_material > highest_material,
+                         GetName() + ": point source " + std::to_string(i) + " has no cell.");
+    OpenSnInvalidArgumentIf(lowest_material != highest_material,
+                            GetName() + ": point source " + std::to_string(i) + " at " +
+                              source_point.location.PrintStr() +
+                              " lies on an interface between two materials, which the "
+                              "material-hull ray tracer does not support.");
+    source_point.hull_material = lowest_material;
   }
 
   // The folded path of an image source ends at its physical source. The images of a physical
@@ -1436,10 +1715,369 @@ UncollidedProblem::CorrectCellBalance(const std::uint64_t cell_global_id,
     for (size_t f = 0; f < cell_num_faces; ++f)
       if (vacuum_boundary_faces[f] and orientations[f] == FOOUTGOING)
         out_flow += leakage[f][g];
+
+    // What is left of the cell balance after the correction, relative to what enters the cell.
+    double corrected_outflow = 0.0;
+    for (size_t f = 0; f < cell_num_faces; ++f)
+      if (orientations[f] == FOOUTGOING)
+        corrected_outflow += leakage[f][g];
+    const double residual =
+      source[g] - corrected_outflow - alpha[g] * sigma_t[g] * projected_integral[g];
+    const double relative_residual = source[g] > 0.0 ? std::abs(residual) / source[g] : 0.0;
+
+    summary.min_alpha = std::min(summary.min_alpha, alpha[g]);
+    summary.max_alpha = std::max(summary.max_alpha, alpha[g]);
+    size_t band = 0;
+    while (band < ConservationSummary::alpha_bands.size() and
+           relative_change >= ConservationSummary::alpha_bands[band])
+      ++band;
+    ++summary.alpha_histogram[band];
+    if (use_leakage_fallback)
+      ++summary.leakage_fallback_count;
+    summary.max_balance_residual = std::max(summary.max_balance_residual, relative_residual);
+    if (relative_change > summary.largest_change)
+    {
+      summary.largest_change = relative_change;
+      summary.largest_change_cell = cell_global_id;
+      summary.largest_change_group = g;
+      summary.largest_change_alpha = alpha[g];
+    }
+    if (summary.keep_cells)
+    {
+      summary.cell_alphas.push_back(alpha[g]);
+      summary.cell_residuals.push_back(relative_residual);
+    }
   }
+  ++summary.num_cells;
+  if (summary.keep_cells)
+    summary.cell_ids.push_back(cell_global_id);
 
   if (cell_current_mismatched)
     ++summary.mismatched_cell_count;
+}
+
+namespace
+{
+/// Flags of a cell in PackedRayTracedCells.
+constexpr std::uint64_t is_source_flag = 1;
+constexpr std::uint64_t is_exact_neighbor_flag = 2;
+constexpr std::uint64_t integrated_exactly_flag = 4;
+} // namespace
+
+void
+UncollidedProblem::PackRayTracedCells(const SourcePoint& source_point,
+                                      const size_t begin,
+                                      const std::vector<RawNearSourceCell>& raw_cells,
+                                      PackedRayTracedCells& packed)
+{
+  constexpr auto FOINCOMING = FaceOrientation::INCOMING;
+  constexpr auto FOOUTGOING = FaceOrientation::OUTGOING;
+  constexpr std::uint64_t no_neighbor = std::numeric_limits<std::uint64_t>::max();
+
+  const auto& sdm = *discretization_;
+  const std::vector<double>& strength = source_point.strength;
+  auto& local_keys = packed.keys;
+  auto& local_values = packed.values;
+
+  // What the correction needs from each cell, in the order of near_spls_. Integers: global id,
+  // number of faces, flags, and for each face its orientation, whether it is a vacuum boundary
+  // face, the global id of the cell beyond it and the index of the face in that cell. Reals: the
+  // ray-traced leakage of each face and group, then the integral of the projected flux, the total
+  // cross section and the point-source rate for each group, then the fraction of the source
+  // emitted into the cell.
+  for (size_t k = 0; k < raw_cells.size(); ++k)
+  {
+    const size_t c = near_spls_[begin + k];
+    const Cell& cell = grid_->GetLocalCell(c);
+    const auto& raw = raw_cells[k];
+    const size_t cell_num_faces = cell.faces.size();
+
+    local_keys.push_back(cell.global_id);
+    local_keys.push_back(cell_num_faces);
+    local_keys.push_back((raw.is_source_cell ? is_source_flag : 0) |
+                         (raw.is_exact_neighbor ? is_exact_neighbor_flag : 0) |
+                         (raw.integrated_exactly ? integrated_exactly_flag : 0));
+    for (size_t f = 0; f < cell_num_faces; ++f)
+    {
+      const auto& face = cell.faces[f];
+      const auto orientation = cell_face_orientations_[c][f];
+      local_keys.push_back(orientation == FOOUTGOING ? 2 : (orientation == FOINCOMING ? 1 : 0));
+      local_keys.push_back(
+        not face.has_neighbor and not IsReflectingBoundary(face.neighbor_id) ? 1 : 0);
+      local_keys.push_back(face.has_neighbor ? face.neighbor_id : no_neighbor);
+      local_keys.push_back(face.has_neighbor ? static_cast<std::uint64_t>(
+                                                 face.GetNeighborAdjacentFaceIndex(grid_.get()))
+                                             : 0);
+      for (size_t g = 0; g < num_groups_; ++g)
+        local_values.push_back(raw.leakage[f][g]);
+    }
+
+    const auto& IntV_shapeI = unit_cell_matrices_[c].intV_shapeI;
+    for (size_t g = 0; g < num_groups_; ++g)
+    {
+      double projected_integral = 0.0;
+      for (size_t i = 0; i < raw.phi[g].Rows(); ++i)
+        projected_integral += IntV_shapeI(i) * raw.phi[g](i);
+      local_values.push_back(projected_integral);
+    }
+    const auto& sigma_t = cell_transport_views_[c].GetXS().GetSigmaTotal();
+    for (size_t g = 0; g < num_groups_; ++g)
+      local_values.push_back(sigma_t[g]);
+    // Each cell of the source receives the fraction of the source emitted into the solid angle
+    // it subtends.
+    const double angle_fraction =
+      raw.is_source_cell ? SubtendedAngleFraction(cell, source_point.location) : 0.0;
+    for (size_t g = 0; g < num_groups_; ++g)
+      local_values.push_back(strength[g] * angle_fraction);
+    local_values.push_back(angle_fraction);
+
+    // The projected flux, which CorrectRayTracedCells scales.
+    for (size_t g = 0; g < num_groups_; ++g)
+      for (size_t i = 0; i < raw.phi[g].Rows(); ++i)
+        destination_phi_[sdm.MapDOFLocal(cell, i) * num_groups_ + g] = raw.phi[g](i);
+  }
+}
+
+void
+UncollidedProblem::CorrectRayTracedCells(const SourcePoint& source_point,
+                                         const PackedRayTracedCells& packed,
+                                         ConservationSummary& summary,
+                                         double& source_angle_fraction,
+                                         size_t& exact_neighbor_count,
+                                         size_t& exact_neighbor_fallback_count,
+                                         size_t& num_cells)
+{
+  CALI_CXX_MARK_SCOPE("CorrectRayTracedCells");
+
+  constexpr auto FOINCOMING = FaceOrientation::INCOMING;
+  constexpr auto FOOUTGOING = FaceOrientation::OUTGOING;
+  constexpr auto FOPARALLEL = FaceOrientation::PARALLEL;
+  constexpr std::uint64_t no_neighbor = std::numeric_limits<std::uint64_t>::max();
+
+  const size_t num_local_cells = near_spls_.size();
+
+  const auto keys = GatherOnRoot(packed.keys);
+  const auto values = GatherOnRoot(packed.values);
+  const int num_ranks = opensn::mpi_comm.size();
+  OpenSnLogicalErrorIf(num_local_cells * num_groups_ >
+                         static_cast<size_t>(std::numeric_limits<int>::max()),
+                       GetName() + ": too many cells and groups on one rank.");
+  std::vector<int> cells_per_rank(num_ranks, 0);
+  opensn::mpi_comm.all_gather(static_cast<int>(num_local_cells), cells_per_rank);
+
+  // Scale factor of each cell and group, in the gathered order.
+  std::vector<double> all_alpha;
+  RunOnRoot(
+    [&]()
+    {
+      struct TracedCell
+      {
+        std::uint64_t global_id = 0;
+        std::uint64_t flags = 0;
+        std::vector<FaceOrientation> orientations;
+        std::vector<bool> vacuum_boundary_faces;
+        std::vector<std::uint64_t> neighbors;
+        std::vector<size_t> neighbor_faces;
+        std::vector<std::vector<double>> leakage;
+        std::vector<double> projected_integral;
+        std::vector<double> sigma_t;
+        std::vector<double> source;
+        double angle_fraction = 0.0;
+        /// Number of incoming faces whose upwind cell has not been corrected yet.
+        size_t pending_inflows = 0;
+      };
+
+      std::vector<TracedCell> cells;
+      std::unordered_map<std::uint64_t, size_t> cell_index;
+      size_t key = 0;
+      size_t value = 0;
+      while (key < keys.size())
+      {
+        TracedCell cell;
+        cell.global_id = keys[key++];
+        const size_t cell_num_faces = keys[key++];
+        cell.flags = keys[key++];
+        cell.leakage.assign(cell_num_faces, std::vector<double>(num_groups_));
+        for (size_t f = 0; f < cell_num_faces; ++f)
+        {
+          const auto orientation = keys[key++];
+          cell.orientations.push_back(
+            orientation == 2 ? FOOUTGOING : (orientation == 1 ? FOINCOMING : FOPARALLEL));
+          cell.vacuum_boundary_faces.push_back(keys[key++] != 0);
+          cell.neighbors.push_back(keys[key++]);
+          cell.neighbor_faces.push_back(keys[key++]);
+          if (cell.orientations.back() == FOINCOMING and cell.neighbors.back() != no_neighbor)
+            ++cell.pending_inflows;
+          for (size_t g = 0; g < num_groups_; ++g)
+            cell.leakage[f][g] = values[value++];
+        }
+        for (auto* per_group : {&cell.projected_integral, &cell.sigma_t, &cell.source})
+          for (size_t g = 0; g < num_groups_; ++g)
+            per_group->push_back(values[value++]);
+        cell.angle_fraction = values[value++];
+        cell_index[cell.global_id] = cells.size();
+        cells.push_back(std::move(cell));
+      }
+      OpenSnLogicalErrorIf(key != keys.size() or value != values.size(),
+                           GetName() + ": the gathered ray-traced cells are inconsistent.");
+      num_cells = cells.size();
+
+      // Correct the cells from the source outward: a cell is ready once the cells upwind of it
+      // are corrected. Among the ready cells the lowest global id goes first, so that the order,
+      // and with it the round-off of the totals, does not depend on the partitioning.
+      using ReadyCell = std::pair<std::uint64_t, size_t>;
+      std::priority_queue<ReadyCell, std::vector<ReadyCell>, std::greater<>> ready;
+      for (size_t idx = 0; idx < cells.size(); ++idx)
+        if (cells[idx].pending_inflows == 0)
+          ready.emplace(cells[idx].global_id, idx);
+
+      all_alpha.assign(cells.size() * num_groups_, 1.0);
+      std::vector<double> alpha;
+      std::vector<char> leakage_fallback;
+      size_t num_corrected = 0;
+      while (not ready.empty())
+      {
+        const size_t idx = ready.top().second;
+        ready.pop();
+        auto& cell = cells[idx];
+        const size_t cell_num_faces = cell.orientations.size();
+
+        // Retrieve leakage in from incoming faces. Nothing enters through a boundary face.
+        for (size_t f = 0; f < cell_num_faces; ++f)
+          if (cell.orientations[f] == FOINCOMING and cell.neighbors[f] != no_neighbor)
+          {
+            const auto& upwind = cells[cell_index.at(cell.neighbors[f])];
+            OpenSnLogicalErrorIf(upwind.orientations.at(cell.neighbor_faces[f]) != FOOUTGOING,
+                                 GetName() + ": cells " + std::to_string(cell.global_id) + " and " +
+                                   std::to_string(upwind.global_id) +
+                                   " disagree on the orientation of their common face.");
+            cell.leakage[f] = upwind.leakage[cell.neighbor_faces[f]];
+          }
+
+        if ((cell.flags & is_exact_neighbor_flag) != 0)
+          ++((cell.flags & integrated_exactly_flag) != 0 ? exact_neighbor_count
+                                                         : exact_neighbor_fallback_count);
+        if ((cell.flags & is_source_flag) != 0)
+        {
+          source_angle_fraction += cell.angle_fraction;
+          if ((cell.flags & integrated_exactly_flag) == 0)
+            log.Log0Warning() << GetName() << ": cell " << cell.global_id
+                              << " containing the point source at "
+                              << source_point.location.PrintStr()
+                              << " has a face that is not directly visible from the source. Its "
+                                 "flux is projected from quadrature points, which is inaccurate "
+                                 "near the source.";
+        }
+
+        CorrectCellBalance(cell.global_id,
+                           cell.orientations,
+                           cell.vacuum_boundary_faces,
+                           cell.sigma_t,
+                           cell.projected_integral,
+                           cell.source,
+                           cell.leakage,
+                           alpha,
+                           leakage_fallback,
+                           summary,
+                           out_flow_);
+        for (size_t g = 0; g < num_groups_; ++g)
+          all_alpha[idx * num_groups_ + g] = alpha[g];
+        ++num_corrected;
+
+        for (size_t f = 0; f < cell_num_faces; ++f)
+          if (cell.orientations[f] == FOOUTGOING and cell.neighbors[f] != no_neighbor)
+          {
+            const size_t downwind = cell_index.at(cell.neighbors[f]);
+            if (--cells[downwind].pending_inflows == 0)
+              ready.emplace(cells[downwind].global_id, downwind);
+          }
+      }
+      OpenSnLogicalErrorIf(num_corrected != cells.size(),
+                           GetName() +
+                             ": the cells cannot be ordered outward from the point "
+                             "source at " +
+                             source_point.location.PrintStr() +
+                             " because their face orientations form a cycle.");
+    });
+
+  // Send each rank the scale factors of its cells.
+  std::vector<double> local_alpha(num_local_cells * num_groups_, 1.0);
+  constexpr int alpha_tag = 7651;
+  if (opensn::mpi_comm.rank() == 0)
+  {
+    size_t offset = 0;
+    for (int rank = 0; rank < num_ranks; ++rank)
+    {
+      const size_t count = static_cast<size_t>(cells_per_rank[rank]) * num_groups_;
+      if (rank == 0)
+        std::copy_n(all_alpha.begin(), count, local_alpha.begin());
+      else
+        opensn::mpi_comm.send(
+          rank, mpi::Tag{alpha_tag}, all_alpha.data() + offset, static_cast<int>(count));
+      offset += count;
+    }
+  }
+  else
+    opensn::mpi_comm.recv(
+      0, mpi::Tag{alpha_tag}, local_alpha.data(), static_cast<int>(local_alpha.size()));
+
+  // Apply the correction to the projected flux. Where the outgoing faces share the source
+  // equally the factor is one and the flux is kept.
+  const auto& sdm = *discretization_;
+  for (size_t n = 0; n < num_local_cells; ++n)
+  {
+    const Cell& cell = grid_->GetLocalCell(near_spls_[n]);
+    const size_t cell_num_nodes = sdm.GetCellNumNodes(cell);
+    for (size_t g = 0; g < num_groups_; ++g)
+    {
+      const double alpha = local_alpha[n * num_groups_ + g];
+      for (size_t i = 0; i < cell_num_nodes; ++i)
+        destination_phi_[sdm.MapDOFLocal(cell, i) * num_groups_ + g] *= alpha;
+    }
+  }
+}
+
+void
+UncollidedProblem::KeepRayTracedCells(const SourcePoint& source_point,
+                                      const size_t begin,
+                                      const std::vector<RawNearSourceCell>& raw_cells,
+                                      double& source_angle_fraction,
+                                      std::array<std::uint64_t, 3>& counts)
+{
+  const auto& sdm = *discretization_;
+  // Each rank works on its own cells and nothing but the totals leaves it.
+  counts[2] += raw_cells.size();
+  for (size_t k = 0; k < raw_cells.size(); ++k)
+  {
+    const size_t c = near_spls_[begin + k];
+    const Cell& cell = grid_->GetLocalCell(c);
+    const auto& raw = raw_cells[k];
+
+    if (raw.is_exact_neighbor)
+      ++counts[raw.integrated_exactly ? 0 : 1];
+    if (raw.is_source_cell)
+    {
+      source_angle_fraction += SubtendedAngleFraction(cell, source_point.location);
+      if (not raw.integrated_exactly)
+        log.LogAllWarning() << GetName() << ": cell " << cell.global_id
+                            << " containing the point source at "
+                            << source_point.location.PrintStr()
+                            << " has a face that is not directly visible from the source. Its "
+                               "flux is projected from quadrature points, which is inaccurate "
+                               "near the source.";
+    }
+
+    // What leaves the domain is the ray-traced leakage through the boundary, as it is.
+    for (size_t f = 0; f < cell.faces.size(); ++f)
+      if (cell_face_orientations_[c][f] == FaceOrientation::OUTGOING and
+          not cell.faces[f].has_neighbor and not IsReflectingBoundary(cell.faces[f].neighbor_id))
+        for (size_t g = 0; g < num_groups_; ++g)
+          out_flow_ += raw.leakage[f][g];
+
+    for (size_t g = 0; g < num_groups_; ++g)
+      for (size_t i = 0; i < raw.phi[g].Rows(); ++i)
+        destination_phi_[sdm.MapDOFLocal(cell, i) * num_groups_ + g] = raw.phi[g](i);
+  }
 }
 
 void
@@ -1530,7 +2168,7 @@ UncollidedProblem::TraceNearSourceCell(const SourcePoint& source_point,
             face_leakage[g] = exact_integrals->face_leakage[f][g];
           }
 
-      if (face.has_neighbor)
+      if (face.has_neighbor and not ray_trace_all_cells_)
       {
         size_t neighbor_id = face.GetNeighborLocalID(grid_.get());
 
@@ -1673,7 +2311,8 @@ void
 UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
 {
   CALI_CXX_MARK_SCOPE("RaytraceNearSourceRegion");
-  log.Log() << "\nRay-tracing near-source region\n";
+  log.Log() << (ray_trace_all_cells_ ? "\nRay-tracing all cells\n"
+                                     : "\nRay-tracing near-source region\n");
 
   const auto& sdm = *discretization_;
 
@@ -1686,6 +2325,7 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
   constexpr auto FOOUTGOING = FaceOrientation::OUTGOING;
 
   ConservationSummary summary;
+  summary.keep_cells = write_diagnostics_;
 
   // Total fraction of the source emitted into the source cells.
   double source_angle_fraction = 0.0;
@@ -1704,6 +2344,12 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
       const auto& vertex_ids = grid_->GetLocalCell(subscriber.cell_local_id).vertex_ids;
       source_vertex_ids.insert(source_vertex_ids.end(), vertex_ids.begin(), vertex_ids.end());
     }
+    // The cells of the source can be on other ranks.
+    if (opensn::mpi_comm.size() > 1)
+    {
+      source_vertex_ids = GatherOnRoot(source_vertex_ids);
+      opensn::mpi_comm.broadcast(source_vertex_ids, 0);
+    }
     std::sort(source_vertex_ids.begin(), source_vertex_ids.end());
     for (const size_t c : near_spls_)
     {
@@ -1720,219 +2366,290 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
     }
   }
 
-  // The near-source cells are traced and corrected in batches of at most batch_size cells, in
-  // sweep order, so that the ray-traced data of one batch only is held at a time. The ray-traced
-  // data of a cell does not depend on the other cells, so the cells of a batch are shared among
-  // the threads; each thread writes to the cells it takes. The batch is then corrected cell by
-  // cell, from the source outward: the corrected leakage out of a cell is the leakage into the
-  // cells downwind of it, which can be in a later batch, so that leakage is kept until the last
-  // of them has read it.
-  constexpr size_t batch_size = 16384;
+  Timer phase_timer;
   const size_t num_near_cells = near_spls_.size();
-
-  // Position of each near-source cell in the sweep order.
-  constexpr size_t not_near_source = std::numeric_limits<size_t>::max();
-  std::vector<size_t> near_index(grid_->GetLocalCellCount(), not_near_source);
-  for (size_t n = 0; n < num_near_cells; ++n)
-    near_index[near_spls_[n]] = n;
-
-  // Number of downwind cells that have not yet read the corrected leakage of each cell.
-  std::vector<size_t> pending_readers(num_near_cells, 0);
-  for (size_t n = 0; n < num_near_cells; ++n)
-  {
-    const size_t c = near_spls_[n];
-    const Cell& cell = grid_->GetLocalCell(c);
-    for (size_t f = 0; f < cell.faces.size(); ++f)
-      if (cell_face_orientations_[c][f] == FOINCOMING and cell.faces[f].has_neighbor)
-      {
-        const size_t upwind = near_index[cell.faces[f].GetNeighborLocalID(grid_.get())];
-        OpenSnLogicalErrorIf(upwind == not_near_source,
-                             GetName() + ": near-source cell " + std::to_string(cell.global_id) +
-                               " has an upwind cell outside the near-source region.");
-        OpenSnLogicalErrorIf(upwind >= n,
-                             GetName() + ": near-source cell " + std::to_string(cell.global_id) +
-                               " comes before an upwind cell in the sweep order.");
-        ++pending_readers[upwind];
-      }
-  }
-  // Corrected leakage of the cells that have downwind cells still to correct, [face][group].
-  std::vector<std::vector<std::vector<double>>> corrected_leakage(num_near_cells);
-
   const size_t num_threads =
     std::min<size_t>(std::max(1U, opensn_num_threads), std::max<size_t>(1, num_near_cells));
   if (num_threads > 1)
     log.Log() << "Tracing " << num_near_cells << " near-source cells with " << num_threads
               << " threads";
-  std::vector<RawNearSourceCell> raw_cells;
-  for (size_t begin = 0; begin < num_near_cells; begin += batch_size)
-  {
-    const size_t end = std::min(begin + batch_size, num_near_cells);
-    raw_cells.assign(end - begin, RawNearSourceCell{});
-    {
-      const size_t batch_threads = std::min(num_threads, end - begin);
-      std::atomic<size_t> next_cell = begin;
-      std::exception_ptr worker_exception;
-      std::mutex exception_mutex;
-      auto TraceCells = [&](const size_t /*thread_id*/)
-      {
-        try
-        {
-          for (size_t n = next_cell.fetch_add(1); n < end; n = next_cell.fetch_add(1))
-            TraceNearSourceCell(
-              source_point, near_spls_[n], is_exact_neighbor[near_spls_[n]], raw_cells[n - begin]);
-        }
-        catch (...)
-        {
-          // Let the other threads stop at their next cell.
-          next_cell.store(end);
-          std::scoped_lock lock(exception_mutex);
-          if (not worker_exception)
-            worker_exception = std::current_exception();
-        }
-      };
-      WorkerThreads workers(batch_threads - 1);
-      for (size_t thread_id = 1; thread_id < batch_threads; ++thread_id)
-        workers.Launch(TraceCells, thread_id);
-      TraceCells(0);
-      workers.JoinAll();
-      if (worker_exception)
-        std::rethrow_exception(worker_exception);
-    }
 
-    // Enforce conservation cell by cell, from the source outward.
-    for (size_t n = begin; n < end; ++n)
+  // Traces the near-source cells begin to end - 1 into raw_cells[0] to raw_cells[end - begin - 1].
+  // The ray-traced data of a cell does not depend on the other cells, so the cells are shared
+  // among the threads; each thread writes to the cells it takes.
+  const auto TraceCells =
+    [&](const size_t begin, const size_t end, std::vector<RawNearSourceCell>& raw_cells)
+  {
+    raw_cells.assign(end - begin, RawNearSourceCell{});
+    const size_t batch_threads = std::min(num_threads, std::max<size_t>(1, end - begin));
+    std::atomic<size_t> next_cell = begin;
+    std::exception_ptr worker_exception;
+    std::mutex exception_mutex;
+    auto TraceThreadCells = [&](const size_t /*thread_id*/)
+    {
+      try
+      {
+        for (size_t n = next_cell.fetch_add(1); n < end; n = next_cell.fetch_add(1))
+          TraceNearSourceCell(
+            source_point, near_spls_[n], is_exact_neighbor[near_spls_[n]], raw_cells[n - begin]);
+      }
+      catch (...)
+      {
+        // Let the other threads stop at their next cell.
+        next_cell.store(end);
+        std::scoped_lock lock(exception_mutex);
+        if (not worker_exception)
+          worker_exception = std::current_exception();
+      }
+    };
+    WorkerThreads workers(batch_threads - 1);
+    for (size_t thread_id = 1; thread_id < batch_threads; ++thread_id)
+      workers.Launch(TraceThreadCells, thread_id);
+    TraceThreadCells(0);
+    workers.JoinAll();
+    if (worker_exception)
+      std::rethrow_exception(worker_exception);
+  };
+
+  // Number of cells ray traced, over all ranks.
+  size_t num_traced_cells = num_near_cells;
+  if (ray_trace_all_cells_)
+  {
+    // The cells of this rank are traced in batches of at most batch_size cells. A batch is kept
+    // as projected or, with the correction, packed for CorrectRayTracedCells, and released: the
+    // projected flux goes to destination_phi_, which holds it anyway, and only the numbers the
+    // correction needs, a few per face and group, are kept for every cell.
+    constexpr size_t batch_size = 16384;
+    PackedRayTracedCells packed;
+    std::array<std::uint64_t, 3> counts = {0, 0, 0};
+    // The ranks trace different numbers of cells, and a path whose crossings are not consistent,
+    // or a worker that fails, stops generation on every rank before the next collective.
+    RunOnEveryRank(
+      [&]()
+      {
+        std::vector<RawNearSourceCell> raw_cells;
+        for (size_t begin = 0; begin < num_near_cells; begin += batch_size)
+        {
+          const size_t end = std::min(begin + batch_size, num_near_cells);
+          phase_timer.Reset();
+          TraceCells(begin, end, raw_cells);
+          timings_.ray_tracing += phase_timer.GetTime() / 1000.0;
+          phase_timer.Reset();
+          if (conservation_correction_)
+            PackRayTracedCells(source_point, begin, raw_cells, packed);
+          else
+            KeepRayTracedCells(source_point, begin, raw_cells, source_angle_fraction, counts);
+          timings_.conservation += phase_timer.GetTime() / 1000.0;
+        }
+      });
+
+    phase_timer.Reset();
+    if (conservation_correction_)
+      CorrectRayTracedCells(source_point,
+                            packed,
+                            summary,
+                            source_angle_fraction,
+                            exact_neighbor_count,
+                            exact_neighbor_fallback_count,
+                            num_traced_cells);
+    else
+    {
+      // Only these totals are exchanged between the ranks.
+      if (opensn::mpi_comm.size() > 1)
+      {
+        opensn::mpi_comm.all_reduce(source_angle_fraction, mpi::op::sum<double>());
+        for (auto& count : counts)
+          opensn::mpi_comm.all_reduce(count, mpi::op::sum<std::uint64_t>());
+      }
+      exact_neighbor_count += counts[0];
+      exact_neighbor_fallback_count += counts[1];
+      num_traced_cells = counts[2];
+    }
+    timings_.conservation += phase_timer.GetTime() / 1000.0;
+  }
+  else
+  {
+    // The near-source cells are traced and corrected in batches of at most batch_size cells, in
+    // sweep order, so that the ray-traced data of one batch only is held at a time. The batch is
+    // corrected cell by cell, from the source outward: the corrected leakage out of a cell is the
+    // leakage into the cells downwind of it, which can be in a later batch, so that leakage is
+    // kept until the last of them has read it.
+    constexpr size_t batch_size = 16384;
+
+    // Position of each near-source cell in the sweep order.
+    constexpr size_t not_near_source = std::numeric_limits<size_t>::max();
+    std::vector<size_t> near_index(grid_->GetLocalCellCount(), not_near_source);
+    for (size_t n = 0; n < num_near_cells; ++n)
+      near_index[near_spls_[n]] = n;
+
+    // Number of downwind cells that have not yet read the corrected leakage of each cell.
+    std::vector<size_t> pending_readers(num_near_cells, 0);
+    for (size_t n = 0; n < num_near_cells; ++n)
     {
       const size_t c = near_spls_[n];
-      auto& raw = raw_cells[n - begin];
       const Cell& cell = grid_->GetLocalCell(c);
-
-      const auto& cell_mapping = sdm.GetCellMapping(cell);
-      const size_t cell_num_faces = cell.faces.size();
-      const size_t cell_num_nodes = cell_mapping.GetNumNodes();
-      const bool is_source_cell = raw.is_source_cell;
-      auto& cell_bulk_rhs = raw.bulk_rhs;
-      const auto& bulk_face_rhs_weights = raw.bulk_face_rhs_weights;
-      auto& phi = raw.phi;
-      auto& cell_leakage = raw.leakage;
-
-      if (raw.is_exact_neighbor)
-        ++(raw.integrated_exactly ? exact_neighbor_count : exact_neighbor_fallback_count);
-      if (is_source_cell and not raw.integrated_exactly)
-        log.Log0Warning() << GetName() << ": cell " << cell.global_id
-                          << " containing the point source at " << pt_loc.PrintStr()
-                          << " has a face that is not directly visible from the source. Its "
-                             "flux is projected from quadrature points, which is inaccurate "
-                             "near the source.";
-
-      // Retrieve leakage in from incoming faces. Nothing enters through a boundary face, whose
-      // leakage stays zero. The leakage of an upwind cell is released once its last downwind
-      // cell has read it.
-      for (size_t f = 0; f < cell_num_faces; ++f)
+      for (size_t f = 0; f < cell.faces.size(); ++f)
         if (cell_face_orientations_[c][f] == FOINCOMING and cell.faces[f].has_neighbor)
         {
-          const size_t neigh_id = cell.faces[f].GetNeighborLocalID(grid_.get());
-          const size_t neigh_face_ind = cell.faces[f].GetNeighborAdjacentFaceIndex(grid_.get());
-          const size_t upwind = near_index[neigh_id];
-          cell_leakage[f] = corrected_leakage[upwind][neigh_face_ind];
-          if (--pending_readers[upwind] == 0)
-            std::vector<std::vector<double>>().swap(corrected_leakage[upwind]);
+          const size_t upwind = near_index[cell.faces[f].GetNeighborLocalID(grid_.get())];
+          OpenSnLogicalErrorIf(upwind == not_near_source,
+                               GetName() + ": near-source cell " + std::to_string(cell.global_id) +
+                                 " has an upwind cell outside the near-source region.");
+          OpenSnLogicalErrorIf(upwind >= n,
+                               GetName() + ": near-source cell " + std::to_string(cell.global_id) +
+                                 " comes before an upwind cell in the sweep order.");
+          ++pending_readers[upwind];
         }
+    }
+    // Corrected leakage of the cells that have downwind cells still to correct, [face][group].
+    std::vector<std::vector<std::vector<double>>> corrected_leakage(num_near_cells);
 
-      // Transport view
-      const auto& transport_view = cell_transport_views_[c];
-      const auto& xs = transport_view.GetXS();
-      const auto& sigma_t = xs.GetSigmaTotal();
+    std::vector<RawNearSourceCell> raw_cells;
+    for (size_t begin = 0; begin < num_near_cells; begin += batch_size)
+    {
+      const size_t end = std::min(begin + batch_size, num_near_cells);
+      phase_timer.Reset();
+      TraceCells(begin, end, raw_cells);
+      timings_.ray_tracing += phase_timer.GetTime() / 1000.0;
+      phase_timer.Reset();
 
-      const auto& fe_intgrl_values = unit_cell_matrices_[cell.local_id];
-      const auto& IntV_shapeI = fe_intgrl_values.intV_shapeI;
-
-      // Enforce conservation
-      std::vector<double> source(num_groups_, 0.);
-
-      // Use the point source subscriber list as the source of truth instead of
-      // re-testing geometry.  This matters for sources exactly on a face or
-      // vertex: subscriber discovery intentionally includes every incident cell,
-      // while a sharp point-in-cell test can reject some of those cells through
-      // roundoff.  The uncollided flux streams radially from the source, so each
-      // incident cell receives the fraction of the source emitted into the solid
-      // angle it subtends, not a volume-weighted share.
-      if (is_source_cell)
+      // Enforce conservation cell by cell, from the source outward.
+      for (size_t n = begin; n < end; ++n)
       {
-        const double angle_fraction = SubtendedAngleFraction(cell, pt_loc);
-        source_angle_fraction += angle_fraction;
-        for (size_t g = 0; g < num_groups_; ++g)
-          source[g] += strength[g] * angle_fraction;
-      }
+        const size_t c = near_spls_[n];
+        auto& raw = raw_cells[n - begin];
+        const Cell& cell = grid_->GetLocalCell(c);
 
-      // Integral of the projected flux, before the correction.
-      std::vector<double> projected_integral(num_groups_, 0.0);
-      for (size_t g = 0; g < num_groups_; ++g)
-        for (size_t i = 0; i < cell_num_nodes; ++i)
-          projected_integral[g] += IntV_shapeI(i) * phi[g](i);
+        const auto& cell_mapping = sdm.GetCellMapping(cell);
+        const size_t cell_num_faces = cell.faces.size();
+        const size_t cell_num_nodes = cell_mapping.GetNumNodes();
+        const bool is_source_cell = raw.is_source_cell;
+        auto& cell_bulk_rhs = raw.bulk_rhs;
+        const auto& bulk_face_rhs_weights = raw.bulk_face_rhs_weights;
+        auto& phi = raw.phi;
+        auto& cell_leakage = raw.leakage;
 
-      std::vector<bool> vacuum_boundary_faces(cell_num_faces, false);
-      for (size_t f = 0; f < cell_num_faces; ++f)
-        vacuum_boundary_faces[f] =
-          not cell.faces[f].has_neighbor and not IsReflectingBoundary(cell.faces[f].neighbor_id);
+        if (raw.is_exact_neighbor)
+          ++(raw.integrated_exactly ? exact_neighbor_count : exact_neighbor_fallback_count);
+        if (is_source_cell and not raw.integrated_exactly)
+          log.Log0Warning() << GetName() << ": cell " << cell.global_id
+                            << " containing the point source at " << pt_loc.PrintStr()
+                            << " has a face that is not directly visible from the source. Its "
+                               "flux is projected from quadrature points, which is inaccurate "
+                               "near the source.";
 
-      // Apply the cell-wise correction from Woodsford et al. (2026), Eqs. (24)-(25), to the
-      // leakages, then to the flux and to the bulk interface source.
-      std::vector<double> alpha;
-      std::vector<char> leakage_fallback;
-      CorrectCellBalance(cell.global_id,
-                         cell_face_orientations_[c],
-                         vacuum_boundary_faces,
-                         sigma_t,
-                         projected_integral,
-                         source,
-                         cell_leakage,
-                         alpha,
-                         leakage_fallback,
-                         summary,
-                         out_flow_);
-      for (size_t g = 0; g < num_groups_; ++g)
-      {
-        phi[g].Scale(alpha[g]);
-        if (leakage_fallback[g] != 0)
+        // Retrieve leakage in from incoming faces. Nothing enters through a boundary face, whose
+        // leakage stays zero. The leakage of an upwind cell is released once its last downwind
+        // cell has read it.
+        for (size_t f = 0; f < cell_num_faces; ++f)
+          if (cell_face_orientations_[c][f] == FOINCOMING and cell.faces[f].has_neighbor)
+          {
+            const size_t neigh_id = cell.faces[f].GetNeighborLocalID(grid_.get());
+            const size_t neigh_face_ind = cell.faces[f].GetNeighborAdjacentFaceIndex(grid_.get());
+            const size_t upwind = near_index[neigh_id];
+            cell_leakage[f] = corrected_leakage[upwind][neigh_face_ind];
+            if (--pending_readers[upwind] == 0)
+              std::vector<std::vector<double>>().swap(corrected_leakage[upwind]);
+          }
+
+        // Transport view
+        const auto& transport_view = cell_transport_views_[c];
+        const auto& xs = transport_view.GetXS();
+        const auto& sigma_t = xs.GetSigmaTotal();
+
+        const auto& fe_intgrl_values = unit_cell_matrices_[cell.local_id];
+        const auto& IntV_shapeI = fe_intgrl_values.intV_shapeI;
+
+        // Enforce conservation
+        std::vector<double> source(num_groups_, 0.);
+
+        // Use the point source subscriber list as the source of truth instead of
+        // re-testing geometry.  This matters for sources exactly on a face or
+        // vertex: subscriber discovery intentionally includes every incident cell,
+        // while a sharp point-in-cell test can reject some of those cells through
+        // roundoff.  The uncollided flux streams radially from the source, so each
+        // incident cell receives the fraction of the source emitted into the solid
+        // angle it subtends, not a volume-weighted share.
+        if (is_source_cell)
         {
-          // The outgoing faces share the source equally, as a uniform face flux.
-          for (auto& [jr, rhs_g] : cell_bulk_rhs)
-            rhs_g[g] = 0.0;
-          for (size_t f = 0; f < cell_num_faces; ++f)
-            if (cell_face_orientations_[c][f] == FOOUTGOING)
-              for (const auto& [jr, weight] : bulk_face_rhs_weights[f])
-                cell_bulk_rhs[jr][g] += cell_leakage[f][g] * weight;
+          const double angle_fraction = SubtendedAngleFraction(cell, pt_loc);
+          source_angle_fraction += angle_fraction;
+          for (size_t g = 0; g < num_groups_; ++g)
+            source[g] += strength[g] * angle_fraction;
         }
-        else
-          for (auto& [jr, rhs_g] : cell_bulk_rhs)
-            rhs_g[g] *= alpha[g];
-      }
 
-      // The bulk sweep receives the analytic ray-traced interface current.
-      for (const auto& [ir, rhs_g] : cell_bulk_rhs)
+        // Integral of the projected flux, before the correction.
+        std::vector<double> projected_integral(num_groups_, 0.0);
         for (size_t g = 0; g < num_groups_; ++g)
-          destination_phi_[ir * num_groups_ + g] += rhs_g[g];
+          for (size_t i = 0; i < cell_num_nodes; ++i)
+            projected_integral[g] += IntV_shapeI(i) * phi[g](i);
 
-      // Update flux solution
-      for (size_t i = 0; i < cell_num_nodes; ++i)
-      {
-        const auto ir = sdm.MapDOFLocal(cell, i);
+        std::vector<bool> vacuum_boundary_faces(cell_num_faces, false);
+        for (size_t f = 0; f < cell_num_faces; ++f)
+          vacuum_boundary_faces[f] =
+            not cell.faces[f].has_neighbor and not IsReflectingBoundary(cell.faces[f].neighbor_id);
+
+        // Apply the cell-wise correction from Woodsford et al. (2026), Eqs. (24)-(25), to the
+        // leakages, then to the flux and to the bulk interface source.
+        std::vector<double> alpha;
+        std::vector<char> leakage_fallback;
+        CorrectCellBalance(cell.global_id,
+                           cell_face_orientations_[c],
+                           vacuum_boundary_faces,
+                           sigma_t,
+                           projected_integral,
+                           source,
+                           cell_leakage,
+                           alpha,
+                           leakage_fallback,
+                           summary,
+                           out_flow_);
         for (size_t g = 0; g < num_groups_; ++g)
-          destination_phi_[ir * num_groups_ + g] = phi[g](i);
-      }
+        {
+          phi[g].Scale(alpha[g]);
+          if (leakage_fallback[g] != 0)
+          {
+            // The outgoing faces share the source equally, as a uniform face flux.
+            for (auto& [jr, rhs_g] : cell_bulk_rhs)
+              rhs_g[g] = 0.0;
+            for (size_t f = 0; f < cell_num_faces; ++f)
+              if (cell_face_orientations_[c][f] == FOOUTGOING)
+                for (const auto& [jr, weight] : bulk_face_rhs_weights[f])
+                  cell_bulk_rhs[jr][g] += cell_leakage[f][g] * weight;
+          }
+          else
+            for (auto& [jr, rhs_g] : cell_bulk_rhs)
+              rhs_g[g] *= alpha[g];
+        }
 
-      // Keep the corrected leakage for the downwind cells.
-      if (pending_readers[n] > 0)
-        corrected_leakage[n] = std::move(cell_leakage);
+        // The bulk sweep receives the analytic ray-traced interface current.
+        for (const auto& [ir, rhs_g] : cell_bulk_rhs)
+          for (size_t g = 0; g < num_groups_; ++g)
+            destination_phi_[ir * num_groups_ + g] += rhs_g[g];
+
+        // Update flux solution
+        for (size_t i = 0; i < cell_num_nodes; ++i)
+        {
+          const auto ir = sdm.MapDOFLocal(cell, i);
+          for (size_t g = 0; g < num_groups_; ++g)
+            destination_phi_[ir * num_groups_ + g] = phi[g](i);
+        }
+
+        // Keep the corrected leakage for the downwind cells.
+        if (pending_readers[n] > 0)
+          corrected_leakage[n] = std::move(cell_leakage);
+      }
+      timings_.conservation += phase_timer.GetTime() / 1000.0;
     }
   }
 
   // A source on the domain boundary emits part of its strength directly out of the domain.
   // Reflecting setups reject sources on faces, so this part always leaves through a
-  // non-reflecting boundary.
+  // non-reflecting boundary. Rank 0 holds the fraction emitted into the cells of all ranks.
   const double escaped_fraction = std::max(0.0, 1.0 - source_angle_fraction);
-  for (size_t g = 0; g < num_groups_; ++g)
-    out_flow_ += strength[g] * escaped_fraction;
+  if (opensn::mpi_comm.rank() == 0)
+    for (size_t g = 0; g < num_groups_; ++g)
+      out_flow_ += strength[g] * escaped_fraction;
 
   if (exact_near_source_leakage_)
     log.Log()
@@ -1941,33 +2658,75 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
       << " cells projected from quadrature points because they are non-convex or an outgoing face "
          "is not directly visible from the source";
 
-  const size_t near_source_pair_count = near_spls_.size() * num_groups_;
+  const size_t near_source_pair_count = num_traced_cells * num_groups_;
   const double mismatched_cell_fraction =
-    near_spls_.empty()
+    num_traced_cells == 0
       ? 0.0
-      : static_cast<double>(summary.mismatched_cell_count) / static_cast<double>(near_spls_.size());
+      : static_cast<double>(summary.mismatched_cell_count) / static_cast<double>(num_traced_cells);
   const double aggregate_relative_change =
     summary.original_outgoing_sum > 0.0
       ? summary.outgoing_change_sum / summary.original_outgoing_sum
       : 0.0;
-  log.Log() << std::setprecision(6) << std::scientific
-            << "Near-source consistency: " << summary.mismatched_cell_count << " / "
-            << near_spls_.size() << " cells required a conservation correction greater than 1%"
-            << " (aggregate correction " << aggregate_relative_change << ")";
-  log.Log0Verbose1() << " Near-source conservation correction:\n"
-                     << "  Corrected cells             = " << summary.mismatched_cell_count << " / "
-                     << near_spls_.size() << "\n"
-                     << "  Corrected cell-group pairs  = " << summary.mismatched_cell_group_count
-                     << " / " << near_source_pair_count << "\n"
-                     << std::setprecision(6) << std::scientific
-                     << "  Mismatched cell fraction     = " << mismatched_cell_fraction << "\n"
-                     << "  Aggregate relative mismatch  = " << aggregate_relative_change << "\n"
-                     << "  Maximum relative mismatch    = " << summary.max_relative_outgoing_change
-                     << "\n"
-                     << " NearSourceCurrentMismatchedCellFraction=" << mismatched_cell_fraction
-                     << "\n"
-                     << " NearSourceCurrentAggregateRelativeMismatch=" << aggregate_relative_change
-                     << "\n";
+  if (conservation_correction_)
+    log.Log() << std::setprecision(6) << std::scientific
+              << "Near-source consistency: " << summary.mismatched_cell_count << " / "
+              << num_traced_cells << " cells required a conservation correction greater than 1%"
+              << " (aggregate correction " << aggregate_relative_change << ")";
+  else
+    log.Log() << "Conservation correction: off. The " << num_traced_cells
+              << " ray-traced cells keep their projected flux; the balance of a cell is not "
+                 "enforced.";
+  if (conservation_correction_)
+    log.Log0Verbose1() << " Near-source conservation correction:\n"
+                       << "  Corrected cells             = " << summary.mismatched_cell_count
+                       << " / " << num_traced_cells << "\n"
+                       << "  Corrected cell-group pairs  = " << summary.mismatched_cell_group_count
+                       << " / " << near_source_pair_count << "\n"
+                       << std::setprecision(6) << std::scientific
+                       << "  Mismatched cell fraction     = " << mismatched_cell_fraction << "\n"
+                       << "  Aggregate relative mismatch  = " << aggregate_relative_change << "\n"
+                       << "  Maximum relative mismatch    = "
+                       << summary.max_relative_outgoing_change << "\n"
+                       << " NearSourceCurrentMismatchedCellFraction=" << mismatched_cell_fraction
+                       << "\n"
+                       << " NearSourceCurrentAggregateRelativeMismatch="
+                       << aggregate_relative_change << "\n";
+
+  if (summary.num_cells > 0)
+  {
+    std::ostringstream report;
+    report << std::setprecision(6) << std::scientific << "Conservation correction of "
+           << summary.num_cells << " cells in " << num_groups_ << " groups:\n"
+           << " Smallest scale factor alpha            = " << summary.min_alpha << "\n"
+           << " Largest scale factor alpha             = " << summary.max_alpha << "\n"
+           << " Cell-group pairs by |alpha - 1|        :";
+    for (size_t band = 0; band < summary.alpha_histogram.size(); ++band)
+    {
+      if (band < ConservationSummary::alpha_bands.size())
+        report << " below " << std::setprecision(0) << ConservationSummary::alpha_bands[band]
+               << ": ";
+      else
+        report << " above: ";
+      report << summary.alpha_histogram[band]
+             << (band + 1 < summary.alpha_histogram.size() ? "," : "");
+    }
+    report << std::setprecision(6) << "\n"
+           << " Pairs whose outgoing faces share source = " << summary.leakage_fallback_count
+           << "\n"
+           << " Largest cell balance residual          = " << summary.max_balance_residual << "\n";
+    if (summary.largest_change > 0.1)
+      report << " Largest correction                     : cell " << summary.largest_change_cell
+             << ", group " << summary.largest_change_group
+             << ", alpha = " << summary.largest_change_alpha << "\n";
+    log.Log() << report.str();
+  }
+  if (write_diagnostics_ and opensn::mpi_comm.rank() == 0)
+  {
+    auto& diagnostics = source_diagnostics_.emplace_back();
+    diagnostics.cell_ids = std::move(summary.cell_ids);
+    diagnostics.alphas = std::move(summary.cell_alphas);
+    diagnostics.residuals = std::move(summary.cell_residuals);
+  }
 
   constexpr double aggregate_current_change_warning = 0.5;
   if (aggregate_relative_change > aggregate_current_change_warning)
@@ -2313,11 +3072,15 @@ UncollidedProblem::SweepBulkRegion(const SourcePoint& source_point)
     log.Log() << "Bulk sweep will process " << num_groups_ << " groups over " << num_group_threads
               << " threads";
 
+  // Relative balance residual of each bulk cell and group, for the diagnostics file.
+  std::vector<double> bulk_residuals(write_diagnostics_ ? bulk_spls_.size() * num_groups_ : 0);
+
   auto SweepGroups = [&](const size_t thread_id)
   {
     // Sweep bulk region cells
-    for (size_t c : bulk_spls_)
+    for (size_t bulk_index = 0; bulk_index < bulk_spls_.size(); ++bulk_index)
     {
+      const size_t c = bulk_spls_[bulk_index];
       const Cell& cell = grid_->GetLocalCell(c);
 
       // Cell data
@@ -2448,6 +3211,7 @@ UncollidedProblem::SweepBulkRegion(const SourcePoint& source_point)
             Atemp(i, j) = Amat(i, j) + sigma_t[g] * mass_matrix(i, j);
 
         // Solve system
+        const Vector<double> rhs = phi;
         GaussElimination(Atemp, phi, static_cast<int>(cell_num_nodes));
 
         // Update flux solution
@@ -2455,6 +3219,23 @@ UncollidedProblem::SweepBulkRegion(const SourcePoint& source_point)
         {
           const auto ir = sdm.MapDOFLocal(cell, i);
           destination_phi_[ir * num_groups_ + g] = phi(i);
+        }
+
+        if (write_diagnostics_)
+        {
+          // The basis functions sum to one, so the equations of the cell sum to its balance:
+          // inflow = outflow + removal. Report what is left of it, relative to the inflow.
+          double inflow = 0.0;
+          double residual = 0.0;
+          for (size_t i = 0; i < cell_num_nodes; ++i)
+          {
+            inflow += rhs(i);
+            residual += rhs(i);
+            for (size_t j = 0; j < cell_num_nodes; ++j)
+              residual -= (Amat(i, j) + sigma_t[g] * mass_matrix(i, j)) * phi(j);
+          }
+          bulk_residuals[bulk_index * num_groups_ + g] =
+            inflow != 0.0 ? std::abs(residual / inflow) : 0.0;
         }
       }
     }
@@ -2486,6 +3267,53 @@ UncollidedProblem::SweepBulkRegion(const SourcePoint& source_point)
   workers.JoinAll();
   if (worker_exception)
     std::rethrow_exception(worker_exception);
+
+  if (write_diagnostics_)
+  {
+    // RaytraceNearSourceRegion has added the entry of this source.
+    auto& diagnostics = source_diagnostics_.back();
+    for (const size_t c : bulk_spls_)
+      diagnostics.bulk_cell_ids.push_back(grid_->GetLocalCell(c).global_id);
+    diagnostics.bulk_residuals = std::move(bulk_residuals);
+  }
+}
+
+void
+UncollidedProblem::WriteDiagnostics(const std::string& file_name) const
+{
+  RunOnRoot(
+    [this, &file_name]()
+    {
+      const auto raw_file = H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
+      OpenSnInvalidArgumentIf(raw_file < 0,
+                              GetName() + ": failed to create uncollided diagnostics file \"" +
+                                file_name + "\".");
+      const H5FileHandle file_handle(raw_file);
+      const auto file = file_handle.Id();
+
+      bool written =
+        H5CreateAttribute<unsigned int>(file, "num groups", num_groups_) and
+        H5CreateAttribute<uint64_t>(file, "num sources", source_diagnostics_.size()) and
+        H5CreateAttribute<unsigned int>(
+          file, "conservation correction", conservation_correction_ ? 1 : 0);
+      // Without the correction there are no scale factors, and no cell knows what enters it.
+      for (size_t source = 0;
+           source < source_diagnostics_.size() and written and conservation_correction_;
+           ++source)
+      {
+        const auto& diagnostics = source_diagnostics_[source];
+        const std::string suffix = " " + std::to_string(source);
+        written =
+          H5WriteDataset1D<uint64_t>(file, "cell ids" + suffix, diagnostics.cell_ids) and
+          H5WriteDataset1D<double>(file, "alpha" + suffix, diagnostics.alphas) and
+          H5WriteDataset1D<double>(file, "balance residual" + suffix, diagnostics.residuals) and
+          H5WriteDataset1D<uint64_t>(file, "bulk cell ids" + suffix, diagnostics.bulk_cell_ids) and
+          H5WriteDataset1D<double>(
+            file, "bulk balance residual" + suffix, diagnostics.bulk_residuals);
+      }
+      OpenSnLogicalErrorIf(not written,
+                           GetName() + ": failed to write the uncollided diagnostics file.");
+    });
 }
 
 UncollidedMatrices
@@ -2560,8 +3388,10 @@ UncollidedProblem::UpdateBalance(const SourcePoint& source_point)
   const Vector3& pt_loc = source_point.location;
   const std::vector<double>& strength = source_point.strength;
 
-  for (size_t g = 0; g < num_groups_; ++g)
-    production_ += strength[g];
+  // Each rank holds its share of the balance; the source is counted once.
+  if (opensn::mpi_comm.rank() == 0)
+    for (size_t g = 0; g < num_groups_; ++g)
+      production_ += strength[g];
 
   for (const auto& cell : grid_->GetLocalCells())
   {
@@ -2682,15 +3512,31 @@ UncollidedProblem::WriteFluxMoments(hid_t file)
 {
   CALI_CXX_MARK_SCOPE("WriteFluxMoments");
 
+  // On one rank the local vectors are written as they are, without a copy. On several ranks,
+  // rank 0 gathers one dataset at a time and releases it before gathering the next.
+  const auto write = [file](const std::string& name,
+                            const std::vector<double>& local_values,
+                            const std::string& message)
+  {
+    if (opensn::mpi_comm.size() == 1)
+    {
+      OpenSnLogicalErrorIf(not H5WriteDataset1D<double>(file, name, local_values), message);
+      return;
+    }
+    const auto gathered = GatherOnRoot(local_values);
+    RunOnRoot(
+      [file, &name, &gathered, &message]()
+      { OpenSnLogicalErrorIf(not H5WriteDataset1D<double>(file, name, gathered), message); });
+  };
   // The "0,0" dataset is the scalar flux in [local node][group] order (this problem has one
   // moment).
-  const auto scalar_flux = GetFluxMomentLayout().ToNodeMomentGroupOrder(phi_new_local_.Data());
-  OpenSnLogicalErrorIf(not H5WriteDataset1D<double>(file, "0,0", scalar_flux),
-                       GetName() + ": failed to write uncollided scalar flux.");
+  write("0,0",
+        GetFluxMomentLayout().ToNodeMomentGroupOrder(phi_new_local_.Data()),
+        GetName() + ": failed to write uncollided scalar flux.");
   for (size_t i = 0; i < moment_names_.size(); ++i)
-    OpenSnLogicalErrorIf(
-      not H5WriteDataset1D<double>(file, moment_names_[i], accumulated_moments_[i]),
-      GetName() + ": failed to write uncollided moment \"" + moment_names_[i] + "\".");
+    write(moment_names_[i],
+          accumulated_moments_[i],
+          GetName() + ": failed to write uncollided moment \"" + moment_names_[i] + "\".");
 }
 
 void
@@ -2698,20 +3544,32 @@ UncollidedProblem::FinalizeBalance(hid_t file)
 {
   CALI_CXX_MARK_SCOPE("FinalizeBalance");
 
+  // Every rank holds its share of the removal and of the outflow.
+  if (opensn::mpi_comm.size() > 1)
+    for (double* rate : {&production_, &physical_removal_, &reflected_removal_, &out_flow_})
+      opensn::mpi_comm.all_reduce(*rate, mpi::op::sum<double>());
+
+  // Without the correction, the removal of the projected flux can exceed the source.
   const double correction_scale = std::max(1.0, production_);
   const double total_removal = physical_removal_ + reflected_removal_;
   const double balance = production_ - (total_removal + out_flow_);
   const double conservation_error = (production_ == 0.0) ? 0.0 : (balance / production_);
 
   constexpr double balance_warning_tolerance = 1.0e-3;
-  if (std::abs(balance) > balance_warning_tolerance * correction_scale)
+  if (conservation_correction_ and std::abs(balance) > balance_warning_tolerance * correction_scale)
     log.Log0Warning() << GetName() << ": uncollided balance residual is " << std::setprecision(6)
                       << std::scientific << balance;
+  if (not conservation_correction_)
+    log.Log() << "\nThe conservation correction is off: the balance of a cell is not enforced. "
+                 "The table below is the balance of the uncorrected flux, with the removal of "
+                 "the projected flux and the ray-traced leakage through the boundary, and is "
+                 "not expected to close.";
 
   // The PWLD flux can be negative on the outgoing faces of optically thick boundary cells, so the
   // net outflow can be slightly negative and the removal can exceed the production while the
-  // balance holds. This is a discretization error, not a failure.
-  if (out_flow_ < -1.0e-10 * correction_scale)
+  // balance holds. This is a discretization error, not a failure. Without the correction, the
+  // table is not expected to close and this check does not apply.
+  if (conservation_correction_ and out_flow_ < -1.0e-10 * correction_scale)
     log.Log0Warning() << GetName() << ": the net uncollided outflow is negative ("
                       << std::setprecision(6) << std::scientific << out_flow_
                       << ") because the PWLD flux is negative on outgoing boundary faces. Refine "
@@ -2726,12 +3584,16 @@ UncollidedProblem::FinalizeBalance(hid_t file)
             << " Conservation error          = " << conservation_error << "\n\n";
 
   // Write balance parameters to h5
-  OpenSnLogicalErrorIf(not H5CreateAttribute<double>(file, "production", production_),
-                       GetName() + ": failed to write uncollided production rate.");
-  OpenSnLogicalErrorIf(not H5CreateAttribute<double>(file, "removal", total_removal),
-                       GetName() + ": failed to write uncollided removal rate.");
-  OpenSnLogicalErrorIf(not H5CreateAttribute<double>(file, "out-flow", out_flow_),
-                       GetName() + ": failed to write uncollided outflow rate.");
+  RunOnRoot(
+    [this, file, total_removal]()
+    {
+      OpenSnLogicalErrorIf(not H5CreateAttribute<double>(file, "production", production_),
+                           GetName() + ": failed to write uncollided production rate.");
+      OpenSnLogicalErrorIf(not H5CreateAttribute<double>(file, "removal", total_removal),
+                           GetName() + ": failed to write uncollided removal rate.");
+      OpenSnLogicalErrorIf(not H5CreateAttribute<double>(file, "out-flow", out_flow_),
+                           GetName() + ": failed to write uncollided outflow rate.");
+    });
 }
 
 } // namespace opensn

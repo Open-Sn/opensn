@@ -55,6 +55,30 @@
         "key": "UncollidedSweepHullLineMeanRelativeError=",
         "goldvalue": 0.01704424107794,
         "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedRayTraceLineMeanRelativeError=",
+        "goldvalue": 0.007780579037678,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedRayTraceLineMaxRelativeError=",
+        "goldvalue": 0.06620802129363,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedRayTraceNearSourceLineMeanRelativeError=",
+        "goldvalue": 0.01149882389688,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedRayTraceSampleRelativeError=",
+        "goldvalue": 0.02582177194493,
+        "rel_tol": 1e-08
       }
     ]
   },
@@ -90,6 +114,42 @@
         "type": "KeyValuePair",
         "key": "Collided fraction of line-integrated flux:",
         "goldvalue": 0.5838387573083,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Ray-traced total scalar flux at (0.024, 0.016, 0.008):",
+        "goldvalue": 407.1000112495,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Ray-traced total scalar-flux integral:",
+        "goldvalue": 0.02172530772057,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Ray-traced balance residual:",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Mean relative line difference, total:",
+        "goldvalue": 0.006176281855002,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Mean relative line difference, uncollided:",
+        "goldvalue": 0.01386601226844,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Mean relative line difference, collided:",
+        "goldvalue": 0.0005690775354222,
         "rel_tol": 1e-08
       }
     ]

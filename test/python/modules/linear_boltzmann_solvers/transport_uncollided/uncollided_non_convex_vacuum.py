@@ -6,16 +6,18 @@ extruded over z in [0, 2], of 0.5 cm hexahedra, filled with a pure absorber. A p
 the upper arm sees part of the right arm only through the missing corner. The path from a
 quadrature point there to the source leaves the mesh through a vacuum boundary, so the source
 contributes no uncollided flux at that point. Both ray tracers give zero flux there, count such
-paths, and warn with their number. Elsewhere the flux is the point kernel. The near-source region
-covers the whole domain, so every cell is ray traced and none is swept.
+paths, and warn with their number, summed over the ranks. Elsewhere the flux is the point
+kernel. tests.json runs the material-hull tracer on 4 ranks, the fewest on which more than one
+rank traces such paths.
 
-The argument ray_tracer selects "material_hull" (the default) or "cell_walk". With
-boundary_source=True the source lies on the vacuum face x = 2 of the upper arm, which faces the
-missing corner. Every point of the right arm then reaches the source from outside the mesh,
-through the missing corner, and has zero flux, while the points with x < 2 reach it from inside
-and have the point kernel. With reflecting=True the plane z = 0 is reflecting. The path to the
-image source of a hidden point then leaves the mesh too, which is an error for both tracers; the
-script prints whether the error was raised.
+The argument ray_tracer selects "material_hull" (the default) or "cell_walk". The material-hull
+tracer runs on any number of ranks, the cell walk on one. With boundary_source=True the source
+lies on the vacuum face x = 2 of the upper arm, which faces the missing corner. Every point of
+the right arm then reaches the source from outside the mesh, through the missing corner, and has
+zero flux, while the points with x < 2 reach it from inside and have the point kernel. With
+reflecting=True, on one rank, the plane z = 0 is reflecting. The path to the image source of a
+hidden point then leaves the mesh too, which is an error for both tracers; the script prints
+whether the error was raised.
 
 Prints:
   NonConvexHiddenMaxFlux: the largest scalar flux at points of cells that the source cannot see
@@ -23,7 +25,7 @@ Prints:
   NonConvexVisibleMaxRelativeError: the largest relative error against the point kernel at
     points of cells that the source sees entirely.
   NonConvexFluxSum: the sum of the scalar flux at all the sample points. The flux of a cell does
-    not depend, to round-off, on the tracer.
+    not depend on the partition or, to round-off, on the tracer.
   NonConvexImagePathRejected (reflecting=True only): 1 if generation failed with the error for a
     path to an image source that leaves the mesh.
 """
@@ -64,7 +66,9 @@ if "boundary_source" not in globals():
 
 
 if __name__ == "__main__":
-    if size != 1:
+    # The cell walk with method="ray_trace" runs on one rank. A path to an image source that
+    # leaves the mesh stops generation on the rank that traces it, so that case runs on one rank.
+    if (ray_tracer == "cell_walk" or reflecting) and size != 1:
         raise RuntimeError(f"Expected one process, got {size}.")
 
     grid = extruded_mesh(
@@ -107,9 +111,9 @@ if __name__ == "__main__":
         xs_map=[{"block_ids": [0], "xs": xs}],
         point_sources=[PointSource(location=list(source), strength=[1.0])],
         boundary_conditions=boundary_conditions,
-        near_source=[RPPLogicalVolume(infx=True, infy=True, infz=True)],
         exact_near_source_leakage=True,
         scattering_order=0,
+        method="ray_trace",
         ray_tracer=ray_tracer,
     )
     solver = UncollidedSolver(problem=problem, file_name=file_name)

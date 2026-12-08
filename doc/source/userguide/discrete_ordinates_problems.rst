@@ -703,6 +703,106 @@ meant for verification. See :ref:`material-hull-tracer` for the method.
 uncollided flux of a cube with both tracers and compares their results and
 their cost.
 
+Ray tracing every cell
+----------------------
+
+By default (``method="sweep"``) only the cells of the near-source regions are
+ray traced, and the uncollided flux in the other cells comes from a sweep of
+the advection-removal equation from the source outward. With
+``method="ray_trace"`` there is no sweep and no near-source region: every cell
+is ray traced and then corrected for conservation, from the source outward,
+exactly as the near-source cells are. ``near_source`` must then be omitted.
+
+.. code-block:: python
+
+   uncollided = UncollidedProblem(
+       mesh=mesh,
+       num_groups=1,
+       groupsets=[{"groups_from_to": [0, 0]}],
+       xs_map=xs_map,
+       point_sources=[point_source],
+       scattering_order=1,
+       method="ray_trace",
+       ray_tracer="material_hull",
+   )
+
+The flux in every cell is then the projection of the exact point kernel, scaled
+so that the cell balance closes, instead of the solution of a discretized
+equation. This removes the numerical diffusion of the sweep, at the cost of
+tracing every volume and face quadrature point of the mesh for every source:
+about 130 points for a tetrahedron and 340 for a hexahedron. Use it with
+``ray_tracer="material_hull"``, whose cost per path does not grow with the
+number of cells the path crosses.
+
+:doc:`../tutorials/workflows/data_reuse/uncollided/uncollided` compares this
+method with the default sweep against an analytic solution, and
+:doc:`../tutorials/workflows/data_reuse/uncollided/collided` shows the effect on
+the total flux of a collided solve.
+
+With ``ray_tracer="material_hull"`` this method runs on any number of MPI
+ranks. Each rank traces its own cells and no path is handed from one rank to
+another. The conservation correction, which couples each cell to the cells
+upwind of it, is done for all cells on rank 0 from a few numbers per face and
+group, and the output file is written by rank 0. The result does not depend on
+the partitioning. The other combinations of ``method`` and ``ray_tracer``
+require one rank. ``conservation_correction=False`` leaves the correction out;
+see `Without the conservation correction`_.
+
+Conservation report
+-------------------
+
+For each source the solver reports the conservation correction of the
+ray-traced cells: the smallest and largest scale factor :math:`\alpha`, the
+number of cell-group pairs in bands of :math:`|\alpha - 1|`, the number of
+pairs in which the removal vanishes and the outgoing faces share the source
+equally, and the largest balance residual left in a cell, relative to what
+enters the cell. The residual is at round-off, in voids too.
+
+The scale factor reconciles two quadratures of the same ray-traced field, the
+leakage through the faces and the removal in the volume. It is close to one
+where both resolve the flux. A factor far from one marks a cell where they do
+not: next to the source, in an optically thick cell, or in a cell cut by the
+shadow of a material edge, where the flux is discontinuous. The correction
+closes the balance of such a cell but does not recover the shape of the flux in
+it; refine the mesh there.
+
+Without the conservation correction
+-----------------------------------
+
+``conservation_correction=False``, which requires ``method="ray_trace"``, skips
+the correction: every cell keeps the flux projected from its ray-traced values,
+and the cells integrated exactly over direction keep their exact integrals. The
+flux is still the same, bit for bit, on any number of ranks and threads.
+
+What is lost is the balance. No cell balances what enters it, and the balance
+table of the solver, which then compares the source with the removal of the
+projected flux and the ray-traced leakage through the vacuum boundary, does not
+close: its residual is the quadrature error of the mesh, and the solver says
+that it is not expected to vanish. A collided problem that reads the file takes
+its first-collision source and the uncollided outflow from the uncorrected
+flux, so its own balance is off by the same amount.
+
+What is gained is that the flux of a cell depends on that cell alone. The
+correction passes the corrected leakage of a cell to the cells downwind of it
+as their inflow. A cell whose outgoing leakage is poor, such as a cell cut by
+the edge of a beam or by the shadow of a material edge, therefore changes the
+scale factors of the cells behind it, including cells whose projected flux was
+accurate. Without the correction that error stays in the cell where it arises.
+The pass over all cells on rank 0, with the gathering of their data and the
+return of the scale factors, also goes away.
+
+There is then no conservation report, and the diagnostics file holds neither
+scale factors nor balance residuals; its attribute ``conservation correction``
+is 0. With ``method="sweep"`` the switch is rejected, because the corrected
+leakage of the near-source cells is the inflow of the swept cells.
+
+``diagnostics_file`` on :py:class:`pyopensn.solver.UncollidedSolver` names a
+second HDF5 file that holds the scale factor and the balance residual of every
+ray-traced cell and the balance residual of every swept cell, for each source.
+The solver ends with the wall time spent in each phase: material hull, cell
+ordering, ray tracing, conservation correction, bulk sweep, image sources,
+balance and moments, and output.
+
 Source support
 --------------
 
@@ -722,9 +822,10 @@ mode, and only a collided problem in the same mode accepts it. A file written
 before the mode was recorded is read as a forward file. As for any problem,
 ``SetAdjoint`` clears the point sources.
 
-Every point source requires a corresponding entry in ``near_source``. The two
-lists are matched by position, so ``near_source`` is required whenever
-``point_sources`` is nonempty.
+With ``method="sweep"`` every point source requires a corresponding entry in
+``near_source``. The two lists are matched by position, so ``near_source`` is
+required whenever ``point_sources`` is nonempty. With ``method="ray_trace"``
+there is no near-source region.
 
 For now, uncollided generation requires each point source to belong to a single
 cell. A source located exactly on a face, edge, or vertex shared by more than
@@ -857,12 +958,17 @@ problem's :math:`S_n` angular quadrature.
 Serial generation and parallel reuse
 ------------------------------------
 
-Uncollided generation must run with exactly one MPI rank. The resulting HDF5
-file is partition-independent: every rank in the collided calculation reads
-the same serial file and extracts the cells it owns. Consequently, the
-collided calculation may use one or multiple MPI ranks.
+Uncollided generation must run with exactly one MPI rank, unless every cell is
+ray traced against the material hull (``method="ray_trace"`` with
+``ray_tracer="material_hull"``), which runs on any number of ranks; see
+`Ray tracing every cell`_. In both cases the resulting HDF5 file is
+partition-independent: every rank in the collided calculation reads the same
+file and extracts the cells it owns. Consequently, the collided calculation may
+use one or multiple MPI ranks, whatever the number of ranks that generated the
+file.
 
-For a parallel workflow, run the two stages separately:
+For a parallel workflow with a generation that requires one rank, run the two
+stages separately:
 
 1. Generate the HDF5 file with one rank.
 2. Run the collided input with the desired number of ranks.
