@@ -241,6 +241,68 @@ TEST(MaterialHullTest, DegenerateTriangleIsFoundAtItsPoints)
   EXPECT_TRUE(hull.FindTrianglesAt(Vector3(0.0, 1.5, 0.0)).empty());
 }
 
+TEST(MaterialHullTest, ClosestPointOfAZeroAreaTriangleIgnoresContraction)
+{
+  // The cross product of two equal edges is zero only if neither of its products is fused with
+  // the subtraction; the midpoint of AB is then on the segment the triangle reduces to.
+  const Vector3 a(0.0, 0.0, 0.0);
+  const Vector3 b(0.1, 0.2, 0.3);
+  const Vector3 midpoint = 0.5 * (a + b);
+  EXPECT_LE((ClosestPointOnTriangle(midpoint, a, b, b) - midpoint).Norm(), 1.0e-16);
+
+  HullTriangle triangle;
+  triangle.vertices = {a, b, b};
+  triangle.back_material = 0;
+  triangle.front_material = 1;
+  const MaterialHull hull({triangle}, {0});
+  EXPECT_EQ(hull.FindTrianglesAt(midpoint), std::vector<std::uint32_t>{0});
+}
+
+TEST(MaterialHullTest, ThinRotatedTriangleIsFoundAtItsEdgesAndInside)
+{
+  // A triangle 1.75 long and 1.63e-9 high in a rotated plane. The normal of such a triangle loses
+  // most of its digits to cancellation in the cross product, unless it is computed accurately.
+  const Vector3 u = Vector3(1.0, 2.0, 3.0).Normalized();
+  const Vector3 v = u.Cross(Vector3(0.3, -0.5, 0.8)).Normalized();
+  const Vector3 origin(0.2, -0.7, 0.4);
+  const auto InPlane = [&](const double x, const double y) { return origin + x * u + y * v; };
+  const Vector3 a = InPlane(0.0, 0.0);
+  const Vector3 b = InPlane(1.75, 0.0);
+  const Vector3 c = InPlane(0.6, 1.63e-9);
+
+  HullTriangle triangle;
+  triangle.vertices = {a, b, c};
+  triangle.back_material = 0;
+  triangle.front_material = 1;
+  const MaterialHull hull({triangle}, {0});
+  const std::vector<Vector3> points = {
+    0.5 * (a + b), 0.5 * (b + c), 0.5 * (c + a), (a + b + c) / 3.0, 0.25 * a + 0.75 * b};
+  for (const auto& point : points)
+  {
+    EXPECT_LE((ClosestPointOnTriangle(point, a, b, c) - point).Norm(), 1.0e-14)
+      << point.PrintStr();
+    EXPECT_EQ(hull.FindTrianglesAt(point), std::vector<std::uint32_t>{0}) << point.PrintStr();
+  }
+
+  // A point off the plane still projects onto it.
+  const Vector3 normal = u.Cross(v);
+  const Vector3 above = points[3] + 1.0e-3 * normal;
+  EXPECT_NEAR((ClosestPointOnTriangle(above, a, b, c) - above).Norm(), 1.0e-3, 1.0e-14);
+}
+
+TEST(MaterialHullTest, ClosestPointOfADistantPointIsOnTheNearestEdge)
+{
+  // Seen from 1e9 above the plane, the squared distances to the edges round to the same value;
+  // the closest point is still the projection of the point on edge CA.
+  const Vector3 closest = ClosestPointOnTriangle(Vector3(-0.5, -0.125, 1.0e9),
+                                                 Vector3(0.0, 0.0, 0.0),
+                                                 Vector3(1.0, 0.0, 0.0),
+                                                 Vector3(-1.0, 1.0, 0.0));
+  EXPECT_NEAR(closest.x, -0.1875, 1.0e-12);
+  EXPECT_NEAR(closest.y, 0.1875, 1.0e-12);
+  EXPECT_NEAR(closest.z, 0.0, 1.0e-12);
+}
+
 TEST(MaterialHullTest, EndPointExclusions)
 {
   const auto model = hull_test::MakeDoglegVoxelModel();

@@ -9,6 +9,7 @@
 #include "framework/runtime.h"
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <limits>
 #include <utility>
 #include <set>
@@ -58,6 +59,34 @@ LongestEdge(const HullTriangle& triangle)
 {
   const auto& v = triangle.vertices;
   return std::max({(v[1] - v[0]).Norm(), (v[2] - v[1]).Norm(), (v[0] - v[2]).Norm()});
+}
+
+/**
+ * Squared sine of the angle at the first vertex below which the normal of a triangle is computed
+ * with exact products. A cross product carries a round-off of about eps |ab| |ac| per component,
+ * which tilts the normal by about eps / sin(angle) and moves the projection of a point at a
+ * distance d from the vertex off the plane by d times that; at this sine, 1e-4, the tilt stays far
+ * below the tolerance of FindTrianglesAt.
+ */
+constexpr double thin_triangle_sine_squared = 1.0e-8;
+
+/// a b - c d to within a few units in the last place (Kahan's difference of products).
+double
+DifferenceOfProducts(const double a, const double b, const double c, const double d)
+{
+  const double cd = c * d;
+  // The rounding error of c d, recovered exactly.
+  const double error = std::fma(-c, d, cd);
+  return std::fma(a, b, -cd) + error;
+}
+
+/// Cross product with each component accurate to a few units in the last place.
+Vector3
+AccurateCross(const Vector3& u, const Vector3& v)
+{
+  return {DifferenceOfProducts(u.y, v.z, u.z, v.y),
+          DifferenceOfProducts(u.z, v.x, u.x, v.z),
+          DifferenceOfProducts(u.x, v.y, u.y, v.x)};
 }
 
 /// Point of the segment AB closest to P; A when the segment has zero length.
@@ -286,7 +315,13 @@ ClosestPointOnTriangle(const Vector3& P, const Vector3& A, const Vector3& B, con
 {
   const Vector3 ab = B - A;
   const Vector3 ac = C - A;
-  if (ab.Cross(ac).NormSquare() == 0.0)
+  // The normal of a thin triangle loses most of its digits to cancellation; it is then computed
+  // with exact products. This file is compiled without floating-point contraction, so that the
+  // normal of a triangle of zero area is exactly zero.
+  Vector3 normal = ab.Cross(ac);
+  if (normal.NormSquare() < thin_triangle_sine_squared * ab.NormSquare() * ac.NormSquare())
+    normal = AccurateCross(ab, ac);
+  if (normal.NormSquare() == 0.0)
   {
     // A triangle of zero area, where the divisions below can be 0 / 0, is a segment: its
     // longest edge, which holds the third vertex. Projecting on that edge avoids comparing
@@ -302,16 +337,19 @@ ClosestPointOnTriangle(const Vector3& P, const Vector3& A, const Vector3& B, con
   // The point projects into the triangle when it lies on the inner side of every edge, measured
   // with cross products that keep their relative accuracy on a thin triangle; the products of
   // dot products of the region test of Ericson cancel there.
-  const Vector3 normal = ab.Cross(ac);
   const Vector3 bc = C - B;
   const Vector3 ca = A - C;
   const double side_ab = normal.Dot(ab.Cross(P - A));
   const double side_bc = normal.Dot(bc.Cross(P - B));
   const double side_ca = normal.Dot(ca.Cross(P - C));
+  const Vector3 projection = P - (normal.Dot(P - A) / normal.NormSquare()) * normal;
   if (side_ab >= 0.0 and side_bc >= 0.0 and side_ca >= 0.0)
-    return P - (normal.Dot(P - A) / normal.NormSquare()) * normal;
+    return projection;
 
-  // Otherwise the closest point is on an edge that the point lies outside of.
+  // Otherwise the closest point is on an edge that the point lies outside of. The edges are
+  // compared by the distance of their closest point to the projection of the point on the plane:
+  // the distance from the point adds the same part normal to the plane to each of them, which,
+  // for a point far from the plane, rounds them to the same value.
   Vector3 closest;
   double closest_distance = std::numeric_limits<double>::infinity();
   const std::array<std::pair<Vector3, Vector3>, 3> edges = {
@@ -322,7 +360,7 @@ ClosestPointOnTriangle(const Vector3& P, const Vector3& A, const Vector3& B, con
     if (sides[e] >= 0.0)
       continue;
     const Vector3 candidate = ClosestPointOnSegment(P, edges[e].first, edges[e].second);
-    const double distance = (candidate - P).NormSquare();
+    const double distance = (candidate - projection).NormSquare();
     if (distance < closest_distance)
     {
       closest = candidate;
