@@ -515,62 +515,20 @@ template <typename Fn>
 void
 AAH_FLUDS::ForEachDelayedIncomingFace(const Fn& fn) const
 {
-  const auto& grid = *spds_.GetGrid();
-  const auto& spls = spds_.GetLocalSubgrid();
-  const auto& face_orientations = spds_.GetCellFaceOrientations();
-
-  // Visit the incoming faces in sweep order and count them like the sweep kernels do: local faces
-  // per cell, non-local faces over the whole ordering. These counters select the FLUDS slots.
-  int nonlocal_face_counter = -1;
-  for (std::size_t so_index = 0; so_index < spls.size(); ++so_index)
+  // Per-direction block stride, and the offset of each face node's group block within a direction
+  // block, as in UpwindPsi and NLUpwindPsi.
+  std::vector<std::size_t> node_offsets;
+  for (const auto& face : common_data_.delayed_incoming_faces_)
   {
-    const auto cell_local_id = static_cast<std::uint32_t>(spls[so_index]);
-    const auto& cell = grid.GetLocalCell(cell_local_id);
-    int local_face_counter = -1;
-    for (unsigned int f = 0; f < cell.faces.size(); ++f)
-    {
-      const auto& face = cell.faces[f];
-      if (face_orientations[cell_local_id][f] != FaceOrientation::INCOMING or not face.has_neighbor)
-        continue;
-
-      const auto num_face_nodes =
-        common_data_.GetFaceNodalMapping(cell_local_id, f).face_node_mapping_.size();
-      // Per-direction block stride, and the offset of each face node's group block within a
-      // direction block, as in UpwindPsi and NLUpwindPsi.
-      int delayed_prelocI = -1;
-      std::size_t block_stride = 0;
-      std::vector<std::size_t> node_offsets(num_face_nodes);
-      if (grid.IsCellLocal(face.neighbor_id))
-      {
-        ++local_face_counter;
-        const std::size_t k = common_data_.inco_face_offsets_[so_index] + local_face_counter;
-        if (common_data_.inco_face_categories_[k] >= 0)
-          continue;
-        const std::size_t slot = common_data_.inco_face_slots_[k];
-        const auto& upwind_dofs =
-          common_data_.GetFaceNodalMapping(cell_local_id, f).face_node_mapping_;
-        block_stride = delayed_local_psi_Gn_block_strideG_;
-        for (std::size_t fj = 0; fj < num_face_nodes; ++fj)
-          node_offsets[fj] = (slot * common_data_.delayed_local_psi_stride_ +
-                              static_cast<std::size_t>(upwind_dofs[fj])) *
-                             num_groups_;
-      }
-      else
-      {
-        ++nonlocal_face_counter;
-        if (common_data_.nonlocal_inc_face_prelocI_slot_dof_[nonlocal_face_counter].first >= 0)
-          continue;
-        const auto& [prelocI, slot_dofs] =
-          common_data_.delayed_nonlocal_inc_face_prelocI_slot_dof_[nonlocal_face_counter];
-        delayed_prelocI = static_cast<int>(prelocI);
-        block_stride = common_data_.delayed_prelocI_face_dof_count_[prelocI] * num_groups_;
-        for (std::size_t fj = 0; fj < num_face_nodes; ++fj)
-          node_offsets[fj] =
-            static_cast<std::size_t>(slot_dofs.first + slot_dofs.second[fj]) * num_groups_;
-      }
-
-      fn(cell_local_id, f, delayed_prelocI, block_stride, node_offsets);
-    }
+    const std::size_t block_stride =
+      face.prelocI < 0
+        ? delayed_local_psi_Gn_block_strideG_
+        : static_cast<std::size_t>(common_data_.delayed_prelocI_face_dof_count_[face.prelocI]) *
+            num_groups_;
+    node_offsets.resize(face.face_dofs.size());
+    for (std::size_t fj = 0; fj < face.face_dofs.size(); ++fj)
+      node_offsets[fj] = face.face_dofs[fj] * num_groups_;
+    fn(face.cell_local_id, face.face, face.prelocI, block_stride, node_offsets);
   }
 }
 

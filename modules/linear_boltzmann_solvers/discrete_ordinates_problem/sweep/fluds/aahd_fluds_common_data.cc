@@ -26,6 +26,54 @@ AAHD_FLUDSCommonData::AAHD_FLUDSCommonData(
   ComputeNodeIndexForDelayedLocalFaces(sdm);
   ComputeNodeIndexForNonLocalFaces(sdm);
   ComputeNodeIndexForParallelFaces(sdm);
+  ComputeDelayedIncomingNodes();
+}
+
+void
+AAHD_FLUDSCommonData::ComputeDelayedIncomingNodes()
+{
+  // Synthetic acceleration and the convergence test visit the delayed nodes every iteration.
+  // Listing them once avoids a search of every face node of the location on each visit. Boundary
+  // faces have no neighbor, so the boundary indexes added later do not change the list.
+  const Mesh& grid = *(spds_.GetGrid());
+  const auto& face_orientations = spds_.GetCellFaceOrientations();
+  const auto& nonlocal_offsets = nonlocal_delayed_incoming_node_offsets_;
+  for (const auto& cell : grid.GetLocalCells())
+  {
+    for (std::uint32_t f = 0; f < cell->faces.size(); ++f)
+    {
+      if (face_orientations[cell->local_id][f] != FaceOrientation::INCOMING or
+          not cell->faces[f].has_neighbor)
+        continue;
+      const auto num_face_nodes = grid_nodal_mappings_[cell->local_id][f].face_node_mapping_.size();
+      for (std::uint32_t fnode = 0; fnode < num_face_nodes; ++fnode)
+      {
+        const auto it = node_tracker_.find(FaceNode(cell->local_id, f, fnode));
+        if (it == node_tracker_.end())
+          continue;
+        const AAHD_NodeIndex& node_index = it->second;
+        if (node_index.IsBoundary() or node_index.IsOutgoing() or not node_index.IsDelayed())
+          continue;
+
+        AAHD_DelayedIncomingNode node;
+        node.cell_local_id = static_cast<std::uint32_t>(cell->local_id);
+        node.face = f;
+        node.face_node = fnode;
+        if (node_index.IsLocal())
+          node.node = node_index.GetIndex();
+        else
+        {
+          const auto loc = std::upper_bound(nonlocal_offsets.begin(),
+                                            nonlocal_offsets.end(),
+                                            node_index.GetIndex()) -
+                           nonlocal_offsets.begin() - 1;
+          node.location = static_cast<int>(loc);
+          node.node = node_index.GetIndex() - nonlocal_offsets[loc];
+        }
+        delayed_incoming_nodes_.push_back(node);
+      }
+    }
+  }
 }
 
 void
