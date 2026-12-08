@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/cbc_async_comm.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/sweep_send_window.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbc_fluds.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/spds.h"
 #include "framework/mpi/sweep_communicator.h"
@@ -100,13 +101,15 @@ CBC_AsynchronousCommunicator::CBC_AsynchronousCommunicator(
   FLUDS& fluds,
   int max_mpi_message_size,
   int delayed_message_size,
-  const SweepCommunicator& sweep_communicator)
+  const SweepCommunicator& sweep_communicator,
+  std::shared_ptr<SweepSendWindow> send_window)
   : AsynchronousCommunicator(fluds, groupset_id, angle_set_id, sweep_communicator),
     // Use tag offset zero for ordinary messages and offset one for delayed messages.
     message_tag_(BuildMessageTag(2, 0)),
     delayed_message_tag_(BuildMessageTag(2, 1)),
     receive_comm_(sweep_communicator.GetCommunicator()),
     cbc_fluds_(dynamic_cast<CBC_FLUDS&>(fluds)),
+    send_window_(std::move(send_window)),
     num_receive_sources_(receive_comm_.size()),
     remaining_incoming_faces_(cbc_fluds_.GetCommonData().NumIncomingFaces()),
     max_mpi_message_size_(std::max(CheckedMessageLimit(max_mpi_message_size),
@@ -145,7 +148,7 @@ CBC_AsynchronousCommunicator::BuildMessageStructure()
       if (slot != CBC_FLUDSCommonData::INVALID_FACE_SLOT)
         preloc_msg_data_[slot] = {
           sweep_communicator_.GetPeerRank(cell_ptr->faces[f].GetNeighborPartitionID(&grid)),
-          cbc_fluds_.GetIncomingNonlocalPsiSize(slot)};
+          cbc_fluds_.GetIncomingNonlocalPsiSize(cell_ptr->local_id, static_cast<unsigned int>(f))};
     }
   for (const auto& slot : preloc_msg_data_)
     if (slot.peer < 0 or slot.peer >= num_receive_sources_ or slot.size == 0)
@@ -158,17 +161,21 @@ CBC_AsynchronousCommunicator::GetOpenSendBuffer(std::size_t peer_index,
                                                 SendStream& stream)
 {
   // Cap buffer growth at the serialized message limit.
-  const auto ReserveRecord = [this, record_size](BufferItem& buffer) -> BufferItem&
+  auto& open_buffer_index = stream.open_buffer_indices[peer_index];
+  const auto ReserveRecord = [&](BufferItem& buffer) -> BufferItem&
   {
     const auto required = buffer.data.size() + record_size;
     if (required > buffer.data.capacity())
       buffer.data.reserve(
         std::min(max_mpi_message_size_,
                  std::max(required, buffer.data.capacity() + buffer.data.capacity())));
+    if (max_mpi_message_size_ - required < FACE_MESSAGE_HEADER_SIZE + sizeof(double))
+    {
+      has_closed_normal_send_buffer_ = true;
+      open_buffer_index = INVALID_BUFFER_INDEX;
+    }
     return buffer;
   };
-
-  auto& open_buffer_index = stream.open_buffer_indices[peer_index];
   if (open_buffer_index != INVALID_BUFFER_INDEX)
   {
     auto& buffer = stream.pending[open_buffer_index];
@@ -233,6 +240,9 @@ CBC_AsynchronousCommunicator::SendMessages(SendStream& stream,
     // Post buffers in queue order.
     while (stream.first_pending < stream.pending.size())
     {
+      if (send_window_ and not send_window_->TryAcquire(1))
+        break;
+
       auto& buffer = stream.pending[stream.first_pending];
       const auto num_posted = stream.posted.size();
       try
@@ -246,6 +256,8 @@ CBC_AsynchronousCommunicator::SendMessages(SendStream& stream,
       catch (...)
       {
         stream.posted.resize(num_posted);
+        if (send_window_)
+          send_window_->Release(1);
         throw;
       }
       auto& open_index = stream.open_buffer_indices[buffer.peer_index];
@@ -274,6 +286,8 @@ CBC_AsynchronousCommunicator::SendMessages(SendStream& stream,
       ++i;
       continue;
     }
+    if (send_window_)
+      send_window_->Release(1);
     if (i != stream.posted.size() - 1)
       stream.posted[i] = std::move(stream.posted.back());
     stream.posted.pop_back();
@@ -290,6 +304,8 @@ CBC_AsynchronousCommunicator::SendData()
     [&] { done = SendMessages(normal_sends_, send_peer_ranks_, message_tag_); },
     "CBC ordinary send",
     receive_comm_);
+  // A full send window can hold closed buffers in the queue. Keep the signal set until SendData
+  // posts them. The queue holds all open buffers, so each other queued buffer is a closed buffer.
   const auto num_open =
     std::ranges::count_if(normal_sends_.open_buffer_indices,
                           [](std::size_t index) { return index != INVALID_BUFFER_INDEX; });
@@ -316,13 +332,15 @@ CBC_AsynchronousCommunicator::FlushSendBuffers()
         const auto data = cbc_fluds_.GetDelayedRemoteSendRange(i);
         if (peer.posted_count != 0 and mpi::test(peer.request))
         {
+          if (send_window_)
+            send_window_->Release(1);
           peer.offset += peer.posted_count;
           peer.posted_count = 0;
         }
         if (peer.offset == data.size())
           continue;
         done = false;
-        if (peer.posted_count != 0)
+        if (peer.posted_count != 0 or (send_window_ and not send_window_->TryAcquire(1)))
           continue;
         if (peer.offset == 0)
           cbc_fluds_.OrderDelayedRemoteSendRange(i);

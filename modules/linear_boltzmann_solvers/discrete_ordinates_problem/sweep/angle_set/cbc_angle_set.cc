@@ -17,12 +17,18 @@ CBC_AngleSet::CBC_AngleSet(std::size_t id,
                            std::map<std::uint64_t, std::shared_ptr<SweepBoundary>>& boundaries,
                            int max_mpi_message_size,
                            int delayed_message_size,
-                           const SweepCommunicator& sweep_communicator)
+                           const SweepCommunicator& sweep_communicator,
+                           std::shared_ptr<SweepSendWindow> send_window)
   : AngleSet(id, groupset, spds, fluds, angle_indices, boundaries),
     cbc_spds_(dynamic_cast<const CBC_SPDS&>(spds_)),
     task_graph_(&cbc_spds_.PrepareHostTaskGraph()),
-    async_comm_(
-      groupset.id, id, *fluds, max_mpi_message_size, delayed_message_size, sweep_communicator)
+    async_comm_(groupset.id,
+                id,
+                *fluds,
+                max_mpi_message_size,
+                delayed_message_size,
+                sweep_communicator,
+                std::move(send_window))
 {
 }
 

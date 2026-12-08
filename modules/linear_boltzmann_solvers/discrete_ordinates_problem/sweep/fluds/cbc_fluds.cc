@@ -16,15 +16,26 @@ namespace
 {
 
 std::size_t
+CheckedOrdinarySize(std::size_t nodes, unsigned int groups, std::size_t angles)
+{
+  if (groups != 0 and angles > std::numeric_limits<std::size_t>::max() / groups)
+    throw std::length_error("CBC groups times directions exceeds the stride limit.");
+  const auto stride = groups * angles;
+  if (nodes != 0 and (stride == 0 or nodes > SimdVector<double>().max_size() / stride))
+    throw std::length_error("CBC ordinary flux exceeds the allocation limit.");
+  return nodes * stride;
+}
+
+std::size_t
 CheckedLaggedSize(const std::size_t nodes, const std::size_t stride)
 {
-  if (nodes != 0 and (stride == 0 or nodes > std::vector<double>().max_size() / stride))
+  if (nodes != 0 and (stride == 0 or nodes > SimdVector<double>().max_size() / stride))
     throw std::length_error("CBC lagged flux exceeds the allocation limit.");
   return nodes * stride;
 }
 
 void
-UpdateSpanVector(std::vector<std::vector<double>>& data, std::vector<std::span<double>>& views)
+UpdateSpanVector(std::vector<SimdVector<double>>& data, std::vector<std::span<double>>& views)
 {
   views.resize(data.size());
   for (std::size_t i = 0; i < data.size(); ++i)
@@ -38,36 +49,41 @@ CBC_FLUDS::CBC_FLUDS(unsigned int num_groups,
                      const CBC_FLUDSCommonData& common_data)
   : FLUDS(num_groups, num_angles, common_data.GetSPDS()),
     common_data_((common_data.CheckFinalized(), common_data)),
-    incoming_nonlocal_psi_offsets_(common_data.NumIncomingFaces() + 1, 0),
+    ordinary_psi_data_(
+      CheckedOrdinarySize(common_data.GetTotalOrdinaryFaceSlotNodes(), num_groups, num_angles)),
+    incoming_nonlocal_psi_offsets_(common_data.NumIncomingFaces()),
     incoming_psi_epoch_(common_data.NumIncomingFaces(), 0)
 {
-  const auto& grid = *spds_.GetGrid();
-  cell_psi_start_.resize(grid.GetLocalCellCount() + 1, 0);
-  for (const auto& cell_ptr : grid.GetLocalCells())
-  {
-    const auto& cell = *cell_ptr;
-    cell_psi_start_[cell.local_id + 1] = cell.vertex_ids.size() * num_groups_and_angles_;
-    for (std::size_t f = 0; f < cell.faces.size(); ++f)
-    {
-      const auto slot = common_data_.IncomingFaceSlot(cell.local_id, static_cast<unsigned int>(f));
-      if (slot == CBC_FLUDSCommonData::INVALID_FACE_SLOT)
-        continue;
-
-      incoming_nonlocal_psi_offsets_[slot + 1] =
-        common_data_.GetFaceNodalMapping(cell.local_id, static_cast<unsigned int>(f))
-          .face_node_mapping_.size() *
-        num_groups_and_angles_;
-    }
-  }
-
-  for (std::size_t cell = 0; cell < grid.GetLocalCellCount(); ++cell)
-    cell_psi_start_[cell + 1] += cell_psi_start_[cell];
-  local_psi_data_.resize(cell_psi_start_.back());
-  for (std::size_t slot = 0; slot + 1 < incoming_nonlocal_psi_offsets_.size(); ++slot)
-    incoming_nonlocal_psi_offsets_[slot + 1] += incoming_nonlocal_psi_offsets_[slot];
-  incoming_nonlocal_psi_.resize(incoming_nonlocal_psi_offsets_.back());
+  if (not incoming_nonlocal_psi_offsets_.empty())
+    for (const auto& cell : spds_.GetGrid()->GetLocalCells())
+      for (unsigned int f = 0; f < cell->faces.size(); ++f)
+      {
+        const auto slot = common_data_.IncomingFaceSlot(cell->local_id, f);
+        if (slot != CBC_FLUDSCommonData::INVALID_FACE_SLOT)
+          incoming_nonlocal_psi_offsets_[slot] =
+            common_data_.GetFaceSlotNodeOffset(cell->local_id, f) * num_groups_and_angles_;
+      }
   CBC_FLUDS::AllocateDelayedLocalPsi();
   CBC_FLUDS::AllocateDelayedPrelocIOutgoingPsi();
+}
+
+CBC_FLUDS::CBC_FLUDS(const CBC_FLUDS& other)
+  : FLUDS(other.num_groups_, other.num_angles_, other.spds_),
+    delayed_remote_sends_(other.delayed_remote_sends_),
+    common_data_(other.common_data_),
+    ordinary_psi_data_(other.ordinary_psi_data_),
+    incoming_nonlocal_psi_offsets_(other.incoming_nonlocal_psi_offsets_),
+    incoming_psi_epoch_(other.incoming_psi_epoch_),
+    current_psi_epoch_(other.current_psi_epoch_),
+    delayed_local_psi_(other.delayed_local_psi_),
+    delayed_local_psi_old_(other.delayed_local_psi_old_),
+    delayed_prelocI_outgoing_psi_(other.delayed_prelocI_outgoing_psi_),
+    delayed_prelocI_outgoing_psi_old_(other.delayed_prelocI_outgoing_psi_old_)
+{
+  delayed_local_psi_view_ = std::span<double>(delayed_local_psi_);
+  delayed_local_psi_old_view_ = std::span<double>(delayed_local_psi_old_);
+  UpdateSpanVector(delayed_prelocI_outgoing_psi_, delayed_prelocI_outgoing_psi_view_);
+  UpdateSpanVector(delayed_prelocI_outgoing_psi_old_, delayed_prelocI_outgoing_psi_old_view_);
 }
 
 const CBC_FLUDSCommonData&
@@ -77,11 +93,15 @@ CBC_FLUDS::GetCommonData() const
 }
 
 double*
-CBC_FLUDS::UpwindPsi(const Cell& face_neighbor, unsigned int adj_cell_node, std::size_t as_ss_idx)
+CBC_FLUDS::UpwindPsi(std::uint32_t cell_local_id,
+                     unsigned int face_id,
+                     unsigned int face_node_mapped,
+                     std::size_t as_ss_idx) noexcept
 {
-  const auto index = cell_psi_start_[face_neighbor.local_id] +
-                     adj_cell_node * num_groups_and_angles_ + as_ss_idx * num_groups_;
-  return &local_psi_data_[index];
+  const auto slot_node_offset = common_data_.GetFaceSlotNodeOffset(cell_local_id, face_id);
+  const auto index =
+    (slot_node_offset + face_node_mapped) * num_groups_and_angles_ + as_ss_idx * num_groups_;
+  return &ordinary_psi_data_[index];
 }
 
 double*
@@ -97,11 +117,15 @@ CBC_FLUDS::DelayedUpwindPsi(std::uint32_t cell_local_id,
 }
 
 double*
-CBC_FLUDS::OutgoingPsi(const Cell& cell, unsigned int cell_node, std::size_t as_ss_idx)
+CBC_FLUDS::OutgoingPsi(std::uint32_t cell_local_id,
+                       unsigned int face_id,
+                       unsigned int face_node,
+                       std::size_t as_ss_idx) noexcept
 {
+  const auto slot_node_offset = common_data_.GetFaceSlotNodeOffset(cell_local_id, face_id);
   const auto index =
-    cell_psi_start_[cell.local_id] + cell_node * num_groups_and_angles_ + as_ss_idx * num_groups_;
-  return &local_psi_data_[index];
+    (slot_node_offset + face_node) * num_groups_and_angles_ + as_ss_idx * num_groups_;
+  return &ordinary_psi_data_[index];
 }
 
 double*
@@ -130,7 +154,7 @@ CBC_FLUDS::NLUpwindPsi(std::size_t incoming_face_slot,
     face_node_mapped * num_groups_and_angles_ + //  Offset to start of data for face_node_mapped
     as_ss_idx * num_groups_;                    // Offset to start of data for angle_set_index
 
-  return &incoming_nonlocal_psi_[slot_offset + dof_map];
+  return &ordinary_psi_data_[slot_offset + dof_map];
 }
 
 double*
@@ -264,45 +288,30 @@ CBC_FLUDS::CorrectNewDelayedAngularFlux(const DelayedFluxCorrection& correction)
   if (delayed_local_psi_.empty() and delayed_prelocI_outgoing_psi_.empty())
     return;
 
-  const auto& grid = *spds_.GetGrid();
-  for (const auto& cell_ptr : grid.GetLocalCells())
+  for (const auto& face : common_data_.GetDelayedIncomingFaces())
   {
-    const auto cell_local_id = static_cast<std::uint32_t>(cell_ptr->local_id);
-    for (unsigned int f = 0; f < cell_ptr->faces.size(); ++f)
-    {
-      // Evaluate corrections in downwind node order. The local delayed bank uses upwind node order.
-      double* delayed_psi = nullptr;
-      std::size_t slot_address = 0;
-      const auto local = common_data_.IsDelayedLocalIncomingFace(cell_local_id, f);
-      if (local)
-      {
-        delayed_psi = delayed_local_psi_.data();
-        slot_address = common_data_.GetDelayedLocalFace(cell_local_id, f).slot_address;
-      }
-      else if (common_data_.IsDelayedNonlocalIncomingFace(cell_local_id, f))
-      {
-        const auto& info = common_data_.GetDelayedNonlocalFaceByLocalFace(cell_local_id, f);
-        delayed_psi = delayed_prelocI_outgoing_psi_[info.prelocI].data();
-        slot_address = info.slot_address;
-      }
-      else
-        continue;
+    // Evaluate corrections in downwind node order. The local delayed bank uses upwind node order.
+    const auto cell_local_id = face.cell_local_id;
+    const auto f = face.face;
+    const auto local = face.prelocI < 0;
+    double* delayed_psi =
+      local ? delayed_local_psi_.data() : delayed_prelocI_outgoing_psi_[face.prelocI].data();
+    const std::size_t slot_address = face.slot_address;
 
-      const auto& face_node_mapping =
-        common_data_.GetFaceNodalMapping(cell_local_id, f).face_node_mapping_;
-      for (unsigned int fj = 0; fj < face_node_mapping.size(); ++fj)
+    const auto& face_node_mapping =
+      common_data_.GetFaceNodalMapping(cell_local_id, f).face_node_mapping_;
+    for (unsigned int fj = 0; fj < face_node_mapping.size(); ++fj)
+    {
+      const auto node_offset =
+        (slot_address + (local ? static_cast<std::size_t>(face_node_mapping[fj]) : fj)) *
+        num_groups_and_angles_;
+      for (unsigned int g = 0; g < num_groups_; ++g)
       {
-        const auto node_offset =
-          (slot_address + (local ? static_cast<std::size_t>(face_node_mapping[fj]) : fj)) *
-          num_groups_and_angles_;
-        for (unsigned int g = 0; g < num_groups_; ++g)
-        {
-          const double delta = correction(cell_local_id, f, fj, g);
-          if (delta == 0.0)
-            continue;
-          for (std::size_t n = 0; n < num_angles_; ++n)
-            delayed_psi[node_offset + n * num_groups_ + g] += delta;
-        }
+        const double delta = correction(cell_local_id, f, fj, g);
+        if (delta == 0.0)
+          continue;
+        for (std::size_t n = 0; n < num_angles_; ++n)
+          delayed_psi[node_offset + n * num_groups_ + g] += delta;
       }
     }
   }
@@ -323,53 +332,38 @@ CBC_FLUDS::TallyDelayedIncomingCurrent(const AngularQuadrature& quadrature,
   const auto& omegas = quadrature.GetOmegas();
   const auto& weights = quadrature.GetWeights();
   std::vector<double> inward_weights(num_angles_);
-  for (const auto& cell_ptr : grid.GetLocalCells())
+  for (const auto& face : common_data_.GetDelayedIncomingFaces())
   {
-    const auto cell_local_id = static_cast<std::uint32_t>(cell_ptr->local_id);
-    for (unsigned int f = 0; f < cell_ptr->faces.size(); ++f)
+    const auto cell_local_id = face.cell_local_id;
+    const auto f = face.face;
+    const auto local = face.prelocI < 0;
+    const double* psi_new =
+      local ? delayed_local_psi_.data() : delayed_prelocI_outgoing_psi_[face.prelocI].data();
+    const double* psi_old = local ? delayed_local_psi_old_.data()
+                                  : delayed_prelocI_outgoing_psi_old_[face.prelocI].data();
+    const std::size_t slot_address = face.slot_address;
+
+    const auto& normal = grid.GetLocalCell(cell_local_id).faces[f].normal;
+    for (std::size_t n = 0; n < num_angles_; ++n)
+      inward_weights[n] = -weights[angle_indices[n]] * omegas[angle_indices[n]].Dot(normal);
+
+    const auto& face_node_mapping =
+      common_data_.GetFaceNodalMapping(cell_local_id, f).face_node_mapping_;
+    for (unsigned int fj = 0; fj < face_node_mapping.size(); ++fj)
     {
-      const double* psi_new = nullptr;
-      const double* psi_old = nullptr;
-      std::size_t slot_address = 0;
-      const auto local = common_data_.IsDelayedLocalIncomingFace(cell_local_id, f);
-      if (local)
+      const auto node_offset =
+        (slot_address + (local ? static_cast<std::size_t>(face_node_mapping[fj]) : fj)) *
+        num_groups_and_angles_;
+      for (unsigned int g = 0; g < num_groups_; ++g)
       {
-        psi_new = delayed_local_psi_.data();
-        psi_old = delayed_local_psi_old_.data();
-        slot_address = common_data_.GetDelayedLocalFace(cell_local_id, f).slot_address;
-      }
-      else if (common_data_.IsDelayedNonlocalIncomingFace(cell_local_id, f))
-      {
-        const auto& info = common_data_.GetDelayedNonlocalFaceByLocalFace(cell_local_id, f);
-        psi_new = delayed_prelocI_outgoing_psi_[info.prelocI].data();
-        psi_old = delayed_prelocI_outgoing_psi_old_[info.prelocI].data();
-        slot_address = info.slot_address;
-      }
-      else
-        continue;
-
-      const auto& normal = cell_ptr->faces[f].normal;
-      for (std::size_t n = 0; n < num_angles_; ++n)
-        inward_weights[n] = -weights[angle_indices[n]] * omegas[angle_indices[n]].Dot(normal);
-
-      const auto& face_node_mapping =
-        common_data_.GetFaceNodalMapping(cell_local_id, f).face_node_mapping_;
-      for (unsigned int fj = 0; fj < face_node_mapping.size(); ++fj)
-      {
-        const auto node_offset =
-          (slot_address + (local ? static_cast<std::size_t>(face_node_mapping[fj]) : fj)) *
-          num_groups_and_angles_;
-        for (unsigned int g = 0; g < num_groups_; ++g)
+        double current = 0.0;
+        for (std::size_t n = 0; n < num_angles_; ++n)
         {
-          double current = 0.0;
-          for (std::size_t n = 0; n < num_angles_; ++n)
-          {
-            const auto idx = node_offset + n * num_groups_ + g;
-            current +=
-              inward_weights[n] * (subtract_old ? psi_new[idx] - psi_old[idx] : psi_new[idx]);
-          }
-          tally(cell_local_id, f, fj, g, current);
+          const auto idx = node_offset + n * num_groups_ + g;
+          current +=
+            inward_weights[n] * (subtract_old ? psi_new[idx] - psi_old[idx] : psi_new[idx]);
         }
+        tally(cell_local_id, f, fj, g, current);
       }
     }
   }
@@ -382,15 +376,15 @@ CBC_FLUDS::PrepareIncomingNonlocalPsiBySlot(std::size_t incoming_face_slot, std:
 
   incoming_psi_epoch_[incoming_face_slot] = current_psi_epoch_;
 
-  return {std::span<double>(incoming_nonlocal_psi_.data() + slot_begin, data_size),
+  return {std::span<double>(ordinary_psi_data_.data() + slot_begin, data_size),
           common_data_.IncomingFaceCell(incoming_face_slot)};
 }
 
 std::size_t
-CBC_FLUDS::GetIncomingNonlocalPsiSize(const std::size_t incoming_face_slot) const noexcept
+CBC_FLUDS::GetIncomingNonlocalPsiSize(std::uint32_t cell_local_id, unsigned int face_id) const
 {
-  return incoming_nonlocal_psi_offsets_[incoming_face_slot + 1] -
-         incoming_nonlocal_psi_offsets_[incoming_face_slot];
+  return common_data_.GetFaceNodalMapping(cell_local_id, face_id).face_node_mapping_.size() *
+         num_groups_and_angles_;
 }
 
 } // namespace opensn

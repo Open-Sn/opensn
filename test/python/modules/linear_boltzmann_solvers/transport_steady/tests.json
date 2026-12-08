@@ -573,7 +573,7 @@
   },
   {
     "file": "aah_send_window.py",
-    "comment": "AAH sweep limited to 1 posted send per rank (max_mpi_outstanding_sends), with split messages and delayed successors from partition cycles, agrees bitwise with the unlimited run and conserves particles. CBC rejects the option.",
+    "comment": "The AAH sweep uses one posted send per rank (max_mpi_outstanding_sends), split messages, and delayed successors from partition cycles. It agrees bitwise with the unlimited run and conserves particles. GPU sweeps reject this option.",
     "outfileprefix": "aah_send_window_steady",
     "num_procs": 4,
     "args": [
@@ -583,7 +583,7 @@
       {"type": "KeyValuePair", "key": "SEND_WINDOW_PHI_MATCH=", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "SEND_WINDOW_LEAKAGE_MATCH=", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "SEND_WINDOW_RELATIVE_BALANCE=", "goldvalue": 0, "abs_tol": 1e-10},
-      {"type": "KeyValuePair", "key": "SEND_WINDOW_CBC_REJECTED=", "goldvalue": 1, "abs_tol": 0}
+      {"type": "KeyValuePair", "key": "SEND_WINDOW_GPU_REJECTED=", "goldvalue": 1, "abs_tol": 0}
     ]
   },
   {
@@ -4109,6 +4109,58 @@
     "comment": "Check group flux and particle balance on an acyclic sweep graph.",
     "outfileprefix": "cbc_no_lag_equilibrium",
     "args": ["-v 1"],
+    "num_procs": 4,
+    "checks": [
+      {"type": "IntCompareCheck", "key": "WGS groups [0-47] unknowns", "wordnum": 13, "gold": 0},
+      {"type": "IntCompareCheck", "key": "WGS groups [48-48] unknowns", "wordnum": 13, "gold": 0},
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_EQUILIBRIUM_ERROR=",
+        "goldvalue": 0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_EQUILIBRIUM_BALANCE=",
+        "goldvalue": 0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "cbc_no_lag_equilibrium.py",
+    "comment": "Check group flux and particle balance with split MPI messages.",
+    "outfileprefix": "cbc_fragment_equilibrium",
+    "args": [
+      "allow_cycles=True",
+      "max_mpi_outstanding_sends=1"
+    ],
+    "num_procs": 4,
+    "checks": [
+      {"type": "IntCompareCheck", "key": "WGS groups [0-47] unknowns", "wordnum": 13, "gold": 0},
+      {"type": "IntCompareCheck", "key": "WGS groups [48-48] unknowns", "wordnum": 13, "gold": 0},
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_EQUILIBRIUM_ERROR=",
+        "goldvalue": 0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_EQUILIBRIUM_BALANCE=",
+        "goldvalue": 0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "cbc_no_lag_equilibrium.py",
+    "comment": "Check group flux and particle balance with reflecting boundaries and a send limit.",
+    "outfileprefix": "cbc_reflecting_admission",
+    "args": [
+      "reflecting=True",
+      "max_mpi_outstanding_sends=1"
+    ],
     "num_procs": 4,
     "checks": [
       {"type": "IntCompareCheck", "key": "WGS groups [0-47] unknowns", "wordnum": 13, "gold": 0},

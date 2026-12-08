@@ -3,6 +3,8 @@
 
 #include "test/unit/common/mesh_builders.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbc_fluds_common_data.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/cbc.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep_runtime_builder.h"
 #include "framework/gpu/device_binding.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
@@ -112,8 +114,9 @@ MakeNodalMappings(const Mesh& grid)
   return mappings;
 }
 
+// GPU sweeps store CBC tasks as per-cell task objects, and CPU sweeps as a host graph.
 void
-ExpectSameSPDS(const SPDS& a, const SPDS& b)
+ExpectSameSPDS(const SPDS& a, const SPDS& b, bool use_gpus)
 {
   EXPECT_EQ(a.GetOmega().x, b.GetOmega().x);
   EXPECT_EQ(a.GetOmega().y, b.GetOmega().y);
@@ -128,6 +131,55 @@ ExpectSameSPDS(const SPDS& a, const SPDS& b)
   EXPECT_EQ(a.GetCellFaceOrientations().GetOffsets(), b.GetCellFaceOrientations().GetOffsets());
   EXPECT_TRUE(
     std::ranges::equal(a.GetCellFaceOrientations().GetAll(), b.GetCellFaceOrientations().GetAll()));
+
+  const auto* cbc_a = dynamic_cast<const CBC_SPDS*>(&a);
+  const auto* cbc_b = dynamic_cast<const CBC_SPDS*>(&b);
+  ASSERT_EQ(cbc_a == nullptr, cbc_b == nullptr);
+  if (cbc_a == nullptr)
+    return;
+  EXPECT_EQ(cbc_a->GetId(), cbc_b->GetId());
+  EXPECT_EQ(cbc_a->GetCellFaceOffsets(), cbc_b->GetCellFaceOffsets());
+  EXPECT_EQ(cbc_a->GetInitialTaskDependencyCounts(), cbc_b->GetInitialTaskDependencyCounts());
+  EXPECT_EQ(cbc_a->GetInitialReadyTasks(), cbc_b->GetInitialReadyTasks());
+  EXPECT_TRUE(std::ranges::equal(cbc_a->GetRemoteCycleFaces(), cbc_b->GetRemoteCycleFaces()));
+  if (use_gpus)
+  {
+    const auto& tasks_a = cbc_a->GetTaskList();
+    const auto& tasks_b = cbc_b->GetTaskList();
+    ASSERT_EQ(tasks_a.size(), tasks_b.size());
+    for (std::size_t i = 0; i < tasks_a.size(); ++i)
+    {
+      EXPECT_EQ(tasks_a[i].num_dependencies, tasks_b[i].num_dependencies);
+      EXPECT_EQ(tasks_a[i].successors, tasks_b[i].successors);
+      EXPECT_EQ(tasks_a[i].reference_id, tasks_b[i].reference_id);
+    }
+    return;
+  }
+  const auto& graph_a = cbc_a->GetHostTaskGraph();
+  const auto& graph_b = cbc_b->GetHostTaskGraph();
+  EXPECT_EQ(graph_a.successor_offsets, graph_b.successor_offsets);
+  EXPECT_EQ(graph_a.successors, graph_b.successors);
+}
+
+void
+ExpectSameFLUDSCommonData(const FLUDSCommonData& a, const FLUDSCommonData& b, const Mesh& grid)
+{
+  const auto* cbc_a = dynamic_cast<const CBC_FLUDSCommonData*>(&a);
+  const auto* cbc_b = dynamic_cast<const CBC_FLUDSCommonData*>(&b);
+  ASSERT_EQ(cbc_a == nullptr, cbc_b == nullptr);
+  if (cbc_a == nullptr)
+    return;
+  EXPECT_EQ(cbc_a->GetTotalOrdinaryFaceSlotNodes(), cbc_b->GetTotalOrdinaryFaceSlotNodes());
+  EXPECT_EQ(cbc_a->GetDelayedLayoutIdentifier(1, 1), cbc_b->GetDelayedLayoutIdentifier(1, 1));
+  for (const auto& cell : grid.GetLocalCells())
+    for (unsigned int f = 0; f < cell->faces.size(); ++f)
+    {
+      const auto id = static_cast<std::uint32_t>(cell->local_id);
+      EXPECT_EQ(cbc_a->GetFaceSlotNodeOffset(id, f), cbc_b->GetFaceSlotNodeOffset(id, f));
+      EXPECT_EQ(cbc_a->IsDelayedNonlocalOutgoingFace(id, f),
+                cbc_b->IsDelayedNonlocalOutgoingFace(id, f));
+      EXPECT_EQ(cbc_a->IsDelayedLocalOutgoingFace(id, f), cbc_b->IsDelayedLocalOutgoingFace(id, f));
+    }
 }
 
 // Build the sweep setup of the problem with one and with four setup threads. Collective.
@@ -158,7 +210,7 @@ ExpectSetupIndependentOfThreadCount(const DiscreteOrdinatesProblem& problem)
     ASSERT_EQ(spds_serial.size(), spds_threaded.size());
     ASSERT_GT(spds_serial.size(), 4U);
     for (std::size_t i = 0; i < spds_serial.size(); ++i)
-      ExpectSameSPDS(*spds_serial[i], *spds_threaded[i]);
+      ExpectSameSPDS(*spds_serial[i], *spds_threaded[i], problem.UseGPUs());
 
     const auto& fluds_serial = serial.quadrature_fluds_commondata_map.at(quadrature);
     const auto& fluds_threaded = threaded.quadrature_fluds_commondata_map.at(quadrature);
@@ -168,6 +220,7 @@ ExpectSetupIndependentOfThreadCount(const DiscreteOrdinatesProblem& problem)
     {
       EXPECT_EQ(&fluds_serial[i]->GetSPDS(), spds_serial[i].get());
       EXPECT_EQ(&fluds_threaded[i]->GetSPDS(), spds_threaded[i].get());
+      ExpectSameFLUDSCommonData(*fluds_serial[i], *fluds_threaded[i], *grid);
     }
   }
 }

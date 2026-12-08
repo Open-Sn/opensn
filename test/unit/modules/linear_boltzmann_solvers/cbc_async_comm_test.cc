@@ -2,16 +2,20 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/cbc_async_comm.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/sweep_send_window.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbc_fluds.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/cbc.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/runtime.h"
 #include "gtest/gtest.h"
 #include <algorithm>
+#include <array>
 #include <cstring>
+#include <chrono>
 #include <limits>
 #include <memory>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 using namespace opensn;
@@ -96,7 +100,8 @@ protected:
     }
     const auto face_info =
       std::make_shared<const SPDSFaceNeighborInfoVec>(BuildSPDSFaceNeighborInfo(*grid_));
-    spds_ = std::make_unique<CBC_SPDS>(0, Vector3{0.0, 0.0, 1.0}, grid_, face_info, true);
+    spds_ = std::make_unique<CBC_SPDS>(
+      0, Vector3{0.0, 0.0, 1.0}, grid_, face_info, true, CBC_SPDS::TaskStorage::HOST_CSR);
     if (Active())
       spds_->ApplyRemoteCycleFaces({1});
     mappings_.resize(grid_->GetLocalCellCount());
@@ -291,7 +296,9 @@ TEST_F(CBCAsyncComm, TransportWholeAndFragmentedRepeatedSweeps)
 {
   for (const int limit : {WHOLE_MESSAGE_BYTES, FRAGMENT_MESSAGE_BYTES})
   {
-    comm_ = std::make_unique<TestCommunicator>(0, 0, *fluds_, limit, limit, *sweep_comm_);
+    auto send_window = std::make_shared<SweepSendWindow>(1);
+    comm_ =
+      std::make_unique<TestCommunicator>(0, 0, *fluds_, limit, limit, *sweep_comm_, send_window);
     for (auto values : fluds_->DelayedPrelocIOutgoingPsiOld())
       std::ranges::fill(values, 0.0);
     for (int repeat = 0; repeat < 2; ++repeat)
@@ -319,9 +326,11 @@ TEST_F(CBCAsyncComm, TransportWholeAndFragmentedRepeatedSweeps)
         normal_received = normal_received or not cells_.empty();
         const bool sent = comm_->FlushSendBuffers();
         const bool delayed_received = comm_->ReceiveDelayedData();
+        EXPECT_LE(send_window->GetNumOutstanding(), 1);
         if (sent and delayed_received and normal_received)
           break;
       }
+      EXPECT_EQ(send_window->GetNumOutstanding(), 0);
       EXPECT_EQ(notifications, Active() ? 1U : 0U);
       if (Active())
         CheckValues(first);
@@ -344,6 +353,168 @@ TEST_F(CBCAsyncComm, TransportWholeAndFragmentedRepeatedSweeps)
         }
       }
       comm_->Reset();
+      mpi_comm.barrier();
+    }
+  }
+}
+
+TEST(CBCAsyncCommJointBank, ReceivesFragmentedFacesBeforeAReuse)
+{
+  if (mpi_comm.size() < 2)
+    GTEST_SKIP() << "Early nonlocal receives require two MPI ranks";
+
+  constexpr unsigned int nodes = 2, angles = 2, sets = 3;
+  constexpr unsigned int width = nodes * angles * GROUPS;
+  const auto rank = mpi_comm.rank();
+  auto grid = Mesh::New();
+  std::array<std::shared_ptr<Cell>, 3> cells;
+  for (unsigned int id = 0; id < cells.size(); ++id)
+  {
+    auto& cell = cells[id];
+    cell = std::make_shared<Cell>(CellType::SLAB, CellType::SLAB);
+    cell->global_id = id;
+    cell->partition_id = id == 0 ? 0 : 1;
+    grid->AddGlobalCell(cell);
+  }
+  // Rank 0 sends one face to each cell on rank 1. The first cell also writes a local face.
+  std::uint64_t vertex = 0;
+  for (const auto& [producer, reader] :
+       std::array{std::pair{0U, 1U}, std::pair{0U, 2U}, std::pair{1U, 2U}})
+  {
+    CellFace outgoing;
+    outgoing.has_neighbor = true;
+    outgoing.neighbor_id = reader;
+    outgoing.normal = Vector3{0.0, 0.0, 1.0};
+    outgoing.vertex_ids = {vertex, vertex + 1};
+    vertex += nodes;
+    auto incoming = outgoing;
+    incoming.neighbor_id = producer;
+    incoming.normal = Vector3{0.0, 0.0, -1.0};
+    std::ranges::reverse(incoming.vertex_ids);
+    cells[producer]->faces.push_back(outgoing);
+    cells[reader]->faces.push_back(incoming);
+  }
+
+  std::vector<CellFaceNodalMapping> mappings(grid->GetLocalCellCount());
+  for (const auto& cell : grid->GetLocalCells())
+    for (const auto& face : cell->faces)
+      mappings[cell->local_id].emplace_back(face.GetNeighborAdjacentFaceIndex(grid.get()),
+                                            std::vector<short>{1, 0},
+                                            std::vector<short>{0, 1});
+  const auto face_info =
+    std::make_shared<const SPDSFaceNeighborInfoVec>(BuildSPDSFaceNeighborInfo(*grid));
+  SweepCommunicator sweep_comm(mpi_comm, 1);
+  using Storage = CBC_SPDS::TaskStorage;
+  for (const auto& [storage, allow_cycles] : std::array{std::pair{Storage::HOST_CSR, false},
+                                                        std::pair{Storage::HOST_CSR, true},
+                                                        std::pair{Storage::DEVICE_TASKS, false},
+                                                        std::pair{Storage::DEVICE_TASKS, true}})
+  {
+    CBC_SPDS spds(0, Vector3{0.0, 0.0, 1.0}, grid, face_info, allow_cycles, storage);
+    auto common = CBC_FLUDSCommonData::MakeAlpha(spds, mappings);
+    common->FinalizeBeta();
+    EXPECT_EQ(common->GetTotalOrdinaryFaceSlotNodes(), rank == 1 ? 2 * nodes : 0);
+
+    std::array<std::unique_ptr<CBC_FLUDS>, sets> flux;
+    std::array<std::unique_ptr<TestCommunicator>, sets> comm;
+    for (unsigned int set = 0; set < sets; ++set)
+    {
+      flux[set] = std::make_unique<CBC_FLUDS>(GROUPS, angles, *common);
+      comm[set] = std::make_unique<TestCommunicator>(
+        0, set, *flux[set], FRAGMENT_MESSAGE_BYTES, FRAGMENT_MESSAGE_BYTES, sweep_comm);
+    }
+
+    for (unsigned int epoch = 0; epoch < 2; ++epoch)
+    {
+      const auto value = [epoch](unsigned int set, unsigned int face, unsigned int index)
+      { return static_cast<double>(1 + ((epoch * sets + set) * 2 + face) * width + index); };
+      if (rank == 0)
+        for (unsigned int set = 0; set < sets; ++set)
+          for (const unsigned int f : {1U, 0U})
+          {
+            std::array<double, width> payload{};
+            for (unsigned int i = 0; i < width; ++i)
+              payload[i] = value(set, f, i);
+            comm[set]->QueueDownwindMessage(
+              common->OutgoingPeerIndex(0, f), common->OutgoingFaceSlot(0, f), payload);
+          }
+
+      // Receive both faces in each angle set before the first local face write.
+      for (unsigned int set = 0; set < sets; ++set)
+      {
+        auto& channel = comm[set];
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+        std::vector<std::uint32_t> batch, received;
+        bool sent = false;
+        while (not sent or (rank == 1 and received.size() < 2))
+        {
+          channel->ReceiveData(batch);
+          received.insert(received.end(), batch.begin(), batch.end());
+          sent = channel->FlushSendBuffers();
+          if (std::chrono::steady_clock::now() >= deadline)
+          {
+            ADD_FAILURE() << "CBC angle set " << set << " timed out after " << received.size()
+                          << " face notifications.";
+            mpi_comm.abort(1);
+          }
+        }
+        if (rank == 1)
+        {
+          std::ranges::sort(received);
+          EXPECT_EQ(received, (std::vector<std::uint32_t>{0, 1}));
+        }
+      }
+
+      if (rank == 1)
+      {
+        const auto first = common->IncomingFaceSlot(0, 0);
+        const auto second = common->IncomingFaceSlot(1, 0);
+        for (unsigned int set = 0; set < sets; ++set)
+        {
+          auto& bank = *flux[set];
+          EXPECT_EQ(bank.NLUpwindPsi(first, 0, 0), bank.OutgoingPsi(0, 1, 0, 0));
+          for (unsigned int angle = 0; angle < angles; ++angle)
+          {
+            for (unsigned int node = 0; node < nodes; ++node)
+            {
+              const auto mapped = nodes - 1 - node;
+              const auto* input = bank.NLUpwindPsi(first, mapped, angle);
+              EXPECT_NE(input, nullptr);
+              if (input)
+                for (unsigned int group = 0; group < GROUPS; ++group)
+                  EXPECT_EQ(input[group],
+                            value(set, 0, (mapped * angles + angle) * GROUPS + group));
+            }
+            for (unsigned int node = 0; node < nodes; ++node)
+            {
+              auto* output = bank.OutgoingPsi(0, 1, node, angle);
+              for (unsigned int group = 0; group < GROUPS; ++group)
+                output[group] = -value(set, 0, (node * angles + angle) * GROUPS + group);
+            }
+          }
+          for (unsigned int node = 0; node < nodes; ++node)
+            for (unsigned int angle = 0; angle < angles; ++angle)
+            {
+              const auto* local = bank.UpwindPsi(1, 1, node, angle);
+              const auto* other = bank.NLUpwindPsi(second, node, angle);
+              EXPECT_NE(other, nullptr);
+              for (unsigned int group = 0; group < GROUPS; ++group)
+              {
+                const auto index = (node * angles + angle) * GROUPS + group;
+                EXPECT_EQ(local[group], -value(set, 0, index));
+                if (other)
+                  EXPECT_EQ(other[group], value(set, 1, index));
+              }
+            }
+        }
+      }
+      for (unsigned int set = 0; set < sets; ++set)
+      {
+        comm[set]->Reset();
+        flux[set]->ClearLocalAndReceivePsi();
+        if (rank == 1)
+          EXPECT_EQ(flux[set]->NLUpwindPsi(common->IncomingFaceSlot(0, 0), 0, 0), nullptr);
+      }
       mpi_comm.barrier();
     }
   }
@@ -384,8 +555,15 @@ TEST_F(CBCAsyncComm, SmallDelayedLimitKeepsOrdinaryFaceWhole)
     EXPECT_EQ(delayed.count<double>(), 1);
     while (not comm_->ReceiveDelayedData())
       continue;
-    EXPECT_TRUE(std::ranges::all_of(fluds_->DelayedPrelocIOutgoingPsi().front(),
-                                    [](double value) { return value == 3.0; }));
+    // Check the size first: all_of is true for an empty range.
+    const auto& delayed_psi = fluds_->DelayedPrelocIOutgoingPsi();
+    EXPECT_EQ(delayed_psi.size(), 1U);
+    if (delayed_psi.size() == 1)
+    {
+      EXPECT_EQ(delayed_psi.front().size(), FACE_VALUES);
+      EXPECT_TRUE(
+        std::ranges::all_of(delayed_psi.front(), [](double value) { return value == 3.0; }));
+    }
   }
   mpi_comm.barrier();
 }
@@ -395,7 +573,7 @@ TEST(CBCAsyncCommEmpty, ZeroWorkRank)
   const auto grid = Mesh::New();
   const auto face_info =
     std::make_shared<const SPDSFaceNeighborInfoVec>(BuildSPDSFaceNeighborInfo(*grid));
-  CBC_SPDS spds(0, Vector3{0.0, 0.0, 1.0}, grid, face_info, true);
+  CBC_SPDS spds(0, Vector3{0.0, 0.0, 1.0}, grid, face_info, true, CBC_SPDS::TaskStorage::HOST_CSR);
   const std::vector<CellFaceNodalMapping> mappings;
   auto common = CBC_FLUDSCommonData::MakeAlpha(spds, mappings);
   common->FinalizeBeta();

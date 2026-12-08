@@ -4,7 +4,6 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/avx_sweep_chunk_utils.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/cbc_sweep_chunk.h"
-#include "caliper/cali.h"
 
 namespace opensn
 {
@@ -24,6 +23,7 @@ CBCSweepChunk::CBCSweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& gro
                problem.GetNumMoments(),
                problem.GetMaxCellDOFCount(),
                problem.GetMinCellDOFCount()),
+    cell_data_(problem.GetAAHCellSweepData()),
     sweep_impl_(&CBCSweepChunk::Sweep_Generic)
 {
   if ((min_num_cell_dofs_ == max_num_cell_dofs_) and (min_num_cell_dofs_ >= 2) and
@@ -58,13 +58,12 @@ CBCSweepChunk::CBCSweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& gro
   }
 
   group_block_size_ = ComputeGroupBlockSize(groupset_.GetNumGroups());
+  EnableCompactGroupsetMoments(problem.GetFluxMomentLayout());
 }
 
 void
 CBCSweepChunk::SetAngleSet(AngleSet& angle_set)
 {
-  CALI_CXX_MARK_SCOPE("SetAngleSet");
-
   fluds_ = &dynamic_cast<CBC_FLUDS&>(angle_set.GetFLUDS());
   async_comm_ = &dynamic_cast<CBC_AsynchronousCommunicator&>(*angle_set.GetCommunicator());
 }
@@ -78,8 +77,6 @@ CBCSweepChunk::Sweep(AngleSet& angle_set)
 void
 CBCSweepChunk::Sweep_Generic(AngleSet& angle_set)
 {
-  CALI_CXX_MARK_SCOPE("Sweep_Generic");
-
   CBC_Sweep_Generic<false>(*this, angle_set);
 }
 

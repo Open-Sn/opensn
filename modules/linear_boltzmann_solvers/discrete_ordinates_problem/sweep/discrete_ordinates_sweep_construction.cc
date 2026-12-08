@@ -259,15 +259,17 @@ DiscreteOrdinatesProblem::InitFluxDataStructures(LBSGroupset& groupset)
           }
           else
           {
-            angle_set = std::make_shared<CBC_AngleSet>(angle_set_id++,
-                                                       groupset,
-                                                       *sweep_ordering,
-                                                       fluds,
-                                                       angle_indices,
-                                                       sweep_boundaries_,
-                                                       message_size,
-                                                       delayed_message_size,
-                                                       *sweep_communicator_);
+            angle_set = std::make_shared<CBC_AngleSet>(
+              angle_set_id++,
+              groupset,
+              *sweep_ordering,
+              fluds,
+              angle_indices,
+              sweep_boundaries_,
+              message_size,
+              delayed_message_size,
+              *sweep_communicator_,
+              options_.max_mpi_outstanding_sends > 0 ? send_window : nullptr);
           }
 
           groupset.angle_agg->GetAngleSetGroups().push_back(angle_set);

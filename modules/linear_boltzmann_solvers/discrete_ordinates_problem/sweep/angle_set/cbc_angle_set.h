@@ -31,6 +31,7 @@ public:
    * of a fragment header and one double.
    * \param delayed_message_size Agreed byte limit for delayed chunks.
    * \param sweep_communicator Sweep communication context, which must outlive the angle set.
+   * \param send_window Rank-local send limit for the groupset's angle sets, or null.
    */
   CBC_AngleSet(std::size_t id,
                const LBSGroupset& groupset,
@@ -40,7 +41,8 @@ public:
                std::map<std::uint64_t, std::shared_ptr<SweepBoundary>>& boundaries,
                int max_mpi_message_size,
                int delayed_message_size,
-               const SweepCommunicator& sweep_communicator);
+               const SweepCommunicator& sweep_communicator,
+               std::shared_ptr<SweepSendWindow> send_window = nullptr);
 
   /// Return the CBC asynchronous communicator.
   AsynchronousCommunicator* GetCommunicator() override;

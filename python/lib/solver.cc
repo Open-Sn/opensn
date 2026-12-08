@@ -1438,8 +1438,8 @@ WrapLBS(py::module& slv)
               transmit queue size when MPI runs out of transmit resources, for example below
               ``FI_CXI_DEFAULT_TX_SIZE`` on Slingshot when MPICH warns about rendezvous message
               resource exhaustion. The solution does not depend on it. 0 means no limit. Must
-              be at least 0. Requires ``sweep_type="AAH"`` and ``use_gpus=False`` when
-              positive.
+              be at least 0. This option applies to CPU AAH and CBC sweeps. A positive value
+              requires ``use_gpus=False``.
           - restart_writes_enabled: bool, default=False
               Enable restart dump writes for solvers that support restart output.
           - write_delayed_psi_to_restart: bool, default=True
@@ -2126,8 +2126,8 @@ WrapLBS(py::module& slv)
               transmit queue size when MPI runs out of transmit resources, for example below
               ``FI_CXI_DEFAULT_TX_SIZE`` on Slingshot when MPICH warns about rendezvous message
               resource exhaustion. The solution does not depend on it. 0 means no limit. Must
-              be at least 0. Requires ``sweep_type="AAH"`` and ``use_gpus=False`` when
-              positive.
+              be at least 0. This option applies to CPU AAH and CBC sweeps. A positive value
+              requires ``use_gpus=False``.
           - restart_writes_enabled: bool, default=False
               Enable restart dump writes for solvers that support restart output.
           - write_delayed_psi_to_restart: bool, default=True

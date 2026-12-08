@@ -19,6 +19,7 @@ namespace opensn
 namespace mpi = mpicpp_lite;
 
 class SweepCommunicator;
+class SweepSendWindow;
 class CBC_FLUDS;
 
 /// Host CBC asynchronous communicator.
@@ -37,6 +38,7 @@ public:
    * of a fragment header and one double.
    * \param delayed_message_size Agreed byte limit for delayed chunks. The minimum is one double.
    * \param sweep_communicator Communication context, which must outlive this object.
+   * \param send_window Limit for the groupset's angle sets, or null for unlimited sends.
    * \throw std::invalid_argument If a message size limit is negative.
    */
   explicit CBC_AsynchronousCommunicator(std::size_t groupset_id,
@@ -44,7 +46,8 @@ public:
                                         FLUDS& fluds,
                                         int max_mpi_message_size,
                                         int delayed_message_size,
-                                        const SweepCommunicator& sweep_communicator);
+                                        const SweepCommunicator& sweep_communicator,
+                                        std::shared_ptr<SweepSendWindow> send_window = nullptr);
 
   /**
    * Queue downwind nonlocal face psi for asynchronous send.
@@ -242,6 +245,8 @@ private:
   const mpi::Communicator& receive_comm_;
   /// CBC FLUDS.
   CBC_FLUDS& cbc_fluds_;
+  /// Optional rank-local send limit for all angle sets and both message streams.
+  std::shared_ptr<SweepSendWindow> send_window_;
   SendStream normal_sends_;
   std::vector<DelayedPeer> delayed_sends_;
   std::vector<DelayedPeer> delayed_receives_;

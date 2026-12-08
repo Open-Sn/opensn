@@ -964,15 +964,37 @@ BuildCBCCPUFludsCommonData(SweepRuntime& runtime,
         return;
 
       std::ranges::sort(work, {}, [](const WorkItem& item) { return item.spds->GetId(); });
-      const auto nthreads = SetupThreadCount(max_threads, work.size());
+      result.resize(work.size());
+      // An ordering with the opposite orientations can reuse the ordinary slots of an earlier
+      // ordering. One thread builds the earlier ordering and then the orderings that reuse it.
+      std::vector<const CBC_SPDS*> orderings;
+      orderings.reserve(work.size());
+      for (const auto& item : work)
+        orderings.push_back(item.spds.get());
+      const auto leaders = CBC_FLUDSCommonData::FindReversedOrderings(orderings);
+      std::vector<std::vector<std::size_t>> groups;
+      std::vector<std::size_t> group_of(work.size());
+      for (std::size_t i = 0; i < work.size(); ++i)
+        if (leaders[i] == i)
+        {
+          group_of[i] = groups.size();
+          groups.push_back({i});
+        }
+        else
+          groups[group_of[leaders[i]]].push_back(i);
+      const auto nthreads = SetupThreadCount(max_threads, groups.size());
       log.Log() << "FLUDS construction: " << work.size() << " angles (" << nthreads
                 << " thread(s))";
-      result.resize(work.size());
       ParallelFor(
-        work.size(),
+        groups.size(),
         nthreads,
-        [&](size_t i)
-        { result[i] = CBC_FLUDSCommonData::MakeAlpha(*work[i].spds, grid_nodal_mappings); });
+        [&](size_t j)
+        {
+          const auto leader = groups[j].front();
+          for (const auto i : groups[j])
+            result[i] = CBC_FLUDSCommonData::MakeAlpha(
+              *work[i].spds, grid_nodal_mappings, i == leader ? nullptr : result[leader].get());
+        });
     },
     "CBC");
   for (auto& fluds : result)
