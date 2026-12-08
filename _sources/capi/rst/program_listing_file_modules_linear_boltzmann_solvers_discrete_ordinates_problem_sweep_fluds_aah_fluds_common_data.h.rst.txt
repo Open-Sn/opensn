@@ -41,6 +41,19 @@ Program Listing for File aah_fluds_common_data.h
    
    class SPDS;
    
+   /// An incoming face of a local cell that reads delayed angular fluxes.
+   struct AAH_DelayedIncomingFace
+   {
+     /// Local ID of the reading (downwind) cell.
+     std::uint32_t cell_local_id = 0;
+     /// Face index in the reading cell.
+     unsigned int face = 0;
+     /// Index of the delayed predecessor location, or -1 for a cycle within this location.
+     int prelocI = -1;
+     /// Index of each face node in the delayed storage of a direction, before the groups.
+     std::vector<std::size_t> face_dofs;
+   };
+   
    class AAH_FLUDSCommonData : public FLUDSCommonData
    {
    public:
@@ -227,6 +240,18 @@ Program Listing for File aah_fluds_common_data.h
    
      std::vector<std::pair<int, std::pair<int64_t, std::vector<int64_t>>>>
        delayed_nonlocal_inc_face_prelocI_slot_dof_;
+   
+     /// Incoming faces of local cells that read delayed angular fluxes, in sweep order.
+     std::vector<AAH_DelayedIncomingFace> delayed_incoming_faces_;
+   
+   private:
+     /**
+      * Lists the incoming faces of local cells that read delayed angular fluxes, visiting the faces in
+      * sweep order and counting them as the sweep kernels do. Synthetic acceleration and the WGDSA
+      * residual visit these faces every iteration, and the list avoids a search of every face of the
+      * location on each visit.
+      */
+     void ComputeDelayedIncomingFaces(const SPDS& spds);
    
    public:
      /**

@@ -210,6 +210,12 @@
 </dd></dl>
 
 <dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn20AAHD_FLUDSCommonData23GetDelayedIncomingNodesEv">
+<span class="target" id="classopensn_1_1_a_a_h_d___f_l_u_d_s_common_data_1ae90e0f7142991535e4ed69e6c9a1a7b5"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="structopensn_1_1_a_a_h_d___delayed_incoming_node.html#_CPPv4N6opensn24AAHD_DelayedIncomingNodeE" title="opensn::AAHD_DelayedIncomingNode"><span class="n"><span class="pre">AAHD_DelayedIncomingNode</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetDelayedIncomingNodes</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn20AAHD_FLUDSCommonData23GetDelayedIncomingNodesEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Get the incoming face nodes of local cells that read delayed angular fluxes, ordered by local cell, face and face node. </p>
+</dd></dl>
+
+<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn20AAHD_FLUDSCommonData27GetNumNonLocalOutgoingNodesEv">
 <span class="target" id="classopensn_1_1_a_a_h_d___f_l_u_d_s_common_data_1aa19445b42247b6cbcc634af3b6706bd7"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetNumNonLocalOutgoingNodes</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn20AAHD_FLUDSCommonData27GetNumNonLocalOutgoingNodesEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Get sizes of the outgoing non-local face node banks. </p>
@@ -247,6 +253,12 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn20AAHD_FLUDSCommonData32ComputeNodeIndexForParallelFacesERK21SpatialDiscretization">
 <span class="target" id="classopensn_1_1_a_a_h_d___f_l_u_d_s_common_data_1ae08261b3cd6fa56792ac2c03b33652c8"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ComputeNodeIndexForParallelFaces</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_spatial_discretization.html#_CPPv4N6opensn21SpatialDiscretizationE" title="opensn::SpatialDiscretization"><span class="n"><span class="pre">SpatialDiscretization</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">sdm</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn20AAHD_FLUDSCommonData32ComputeNodeIndexForParallelFacesERK21SpatialDiscretization" title="Link to this definition"></a><br /></dt>
 <dd><p>Compute the index for parallel faces. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn20AAHD_FLUDSCommonData27ComputeDelayedIncomingNodesEv">
+<span class="target" id="classopensn_1_1_a_a_h_d___f_l_u_d_s_common_data_1afb37cf28ac3b17012f0c59d29c404daa"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ComputeDelayedIncomingNodes</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn20AAHD_FLUDSCommonData27ComputeDelayedIncomingNodesEv" title="Link to this definition"></a><br /></dt>
+<dd><p>List the incoming face nodes of local cells that read delayed angular fluxes. </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -317,6 +329,12 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn20AAHD_FLUDSCommonData21associated_anglesets_E">
 <span class="target" id="classopensn_1_1_a_a_h_d___f_l_u_d_s_common_data_1a9a954133aa4f696a44c688253dbab46e"></span><span class="k"><span class="pre">mutable</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_a_a_h_d___angle_set.html#_CPPv4N6opensn13AAHD_AngleSetE" title="opensn::AAHD_AngleSet"><span class="n"><span class="pre">AAHD_AngleSet</span></span></a><span class="p"><span class="pre">*</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">associated_anglesets_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn20AAHD_FLUDSCommonData21associated_anglesets_E" title="Link to this definition"></a><br /></dt>
 <dd><p>List of anglesets associated to this sweep ordering. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn20AAHD_FLUDSCommonData23delayed_incoming_nodes_E">
+<span class="target" id="classopensn_1_1_a_a_h_d___f_l_u_d_s_common_data_1a7db9a69859c363a703d239329633100d"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="structopensn_1_1_a_a_h_d___delayed_incoming_node.html#_CPPv4N6opensn24AAHD_DelayedIncomingNodeE" title="opensn::AAHD_DelayedIncomingNode"><span class="n"><span class="pre">AAHD_DelayedIncomingNode</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">delayed_incoming_nodes_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn20AAHD_FLUDSCommonData23delayed_incoming_nodes_E" title="Link to this definition"></a><br /></dt>
+<dd><p>Incoming face nodes of local cells that read delayed angular fluxes. </p>
 </dd></dl>
 
 </div>

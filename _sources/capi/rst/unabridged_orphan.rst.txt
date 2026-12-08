@@ -35,6 +35,11 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   structopensn_1_1_a_a_h___delayed_incoming_face.rst
+
+.. toctree::
+   :maxdepth: 1
+
    structopensn_1_1_a_a_h___f_l_u_d_s_common_data_1_1_lock_box.rst
 
 .. toctree::
@@ -66,6 +71,11 @@ Classes and Structs
    :maxdepth: 1
 
    structopensn_1_1_a_a_h_d___bank.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   structopensn_1_1_a_a_h_d___delayed_incoming_node.rst
 
 .. toctree::
    :maxdepth: 1

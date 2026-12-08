@@ -116,6 +116,19 @@
 
 <span class="k">class</span><span class="w"> </span><span class="nc">SPDS</span><span class="p">;</span>
 
+<span class="c1">/// An incoming face of a local cell that reads delayed angular fluxes.</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">AAH_DelayedIncomingFace</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Local ID of the reading (downwind) cell.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Face index in the reading cell.</span>
+<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Index of the delayed predecessor location, or -1 for a cycle within this location.</span>
+<span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">prelocI</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Index of each face node in the delayed storage of a direction, before the groups.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">face_dofs</span><span class="p">;</span>
+<span class="p">};</span>
+
 <span class="k">class</span><span class="w"> </span><span class="nc">AAH_FLUDSCommonData</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">FLUDSCommonData</span>
 <span class="p">{</span>
 <span class="k">public</span><span class="o">:</span>
@@ -302,6 +315,18 @@
 
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="kt">int64_t</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int64_t</span><span class="o">&gt;&gt;&gt;&gt;</span>
 <span class="w">    </span><span class="n">delayed_nonlocal_inc_face_prelocI_slot_dof_</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Incoming faces of local cells that read delayed angular fluxes, in sweep order.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">AAH_DelayedIncomingFace</span><span class="o">&gt;</span><span class="w"> </span><span class="n">delayed_incoming_faces_</span><span class="p">;</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Lists the incoming faces of local cells that read delayed angular fluxes, visiting the faces in</span>
+<span class="cm">   * sweep order and counting them as the sweep kernels do. Synthetic acceleration and the WGDSA</span>
+<span class="cm">   * residual visit these faces every iteration, and the list avoids a search of every face of the</span>
+<span class="cm">   * location on each visit.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">ComputeDelayedIncomingFaces</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">SPDS</span><span class="o">&amp;</span><span class="w"> </span><span class="n">spds</span><span class="p">);</span>
 
 <span class="k">public</span><span class="o">:</span>
 <span class="w">  </span><span class="cm">/**</span>
