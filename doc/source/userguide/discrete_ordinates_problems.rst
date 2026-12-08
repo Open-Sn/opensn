@@ -804,6 +804,87 @@ The solver ends with the wall time spent in each phase: material hull, cell
 ordering, ray tracing, conservation correction, bulk sweep, image sources,
 balance and moments, and output.
 
+Searching the material hull
+---------------------------
+
+With ``ray_tracer="material_hull"`` the cost of a path is that of finding the
+triangles of the hull it crosses. ``hull_tracer_search`` selects how they are
+found. The three choices give the same crossings and the same result to the
+last bit:
+
+* ``"segment"`` searches a bounding volume hierarchy of the hull for every
+  path. ``hull_tracer_leaf_size`` sets the largest number of triangles in a
+  leaf of the hierarchy.
+* ``"cell_shaft"`` searches the hierarchy once for all the paths from a cell to
+  a source and tests each of them against every triangle found. It pays off
+  only when few triangles lie between the cell and the source.
+* ``"source_directions"`` bins the triangles by direction seen from the source,
+  on the faces of a cube centered at the source. A path tests the triangles of
+  its direction that are not farther from the source than its start point.
+  There is no search, and the number of triangle tests per path does not grow
+  with the size of the hull. ``hull_tracer_direction_bins`` sets the number of
+  bins along each side of a face of the cube, 128 by default. Each rank builds
+  the table of a source before it traces its cells to that source, and holds
+  one table at a time. The memory of the table grows with the square of the
+  number of bins: at 4096 bins, a cube seen from its center needs about
+  :math:`2 \times 10^8` entries. The table is counted before it is allocated,
+  and a table that would need more than 2 GiB while it is built is not built:
+  that source uses ``"segment"`` instead, with a warning that gives the
+  estimate.
+
+The default, ``"auto"``, is ``"source_directions"`` with ``method="ray_trace"``
+and ``"segment"`` with ``method="sweep"``. A value given explicitly is used
+with either method.
+
+Paths to the images of a source in reflecting boundaries are folded at the
+boundaries and always use ``"segment"``.
+
+With every cell ray traced, ``"source_directions"`` with 128 bins took 2.3 to
+3.7 times less solver time than ``"segment"`` on the problems it was measured
+on (a dog-leg duct on 1 rank; two cubes of two materials and a target chamber
+of a million cells on 16 ranks), and 128 bins was within 7% of the best number
+of bins on each of them. The table does not help, or costs more than it saves,
+in these cases:
+
+* a small mesh on many ranks: every rank builds the table of the whole hull
+  for the few cells it owns (0.11 s with ``"segment"`` against 0.12 s on a
+  mesh of 4,800 cells on 16 ranks);
+* reflecting boundaries: the paths to the images, which are most of the paths,
+  do not use the table, so the time is that of ``"segment"`` and the memory of
+  the table is added;
+* ``method="sweep"``, where a table is built for each source and used for the
+  few cells of its near-source region only: no gain with one source, and a
+  ray-tracing phase about twice as long with eight. This is why ``"auto"``
+  keeps ``"segment"`` there.
+
+The table adds memory on every rank, and more with more bins: on a cube of two
+materials placed at random, on 16 ranks, the peak memory of the run was 3.7 GB
+with ``"segment"`` and 5.4, 7.8 and 15.4 GB with 64, 128 and 256 bins. Select
+``"segment"`` or fewer bins when memory is short.
+
+``hull_tracer_statistics=True`` adds a report of the work of the tracer, summed
+over the ranks and threads: the number of paths, of segments (a path folded at
+reflecting boundaries has several), of tests against a bound of triangles (a
+box of the hierarchy, or the rectangle of a triangle in the table of
+directions), of segment-triangle tests and of crossings; the number of
+candidate sets, of box tests made to collect them and of triangles in them;
+the time spent finding the crossings and the part of it spent building the
+candidate sets. The counts do not depend on the machine, which makes them the
+measure to compare the searches with. The search time is a sum over the
+threads, so it compares with the wall time of the ray-tracing phase only on one
+rank and one thread. The same numbers are attributes of the diagnostics file.
+
+The diagnostics file also receives the same numbers for each cell, summed over
+the sources and their images, which shows where in the mesh the search is
+expensive: ``hull tracer cell ids`` holds the global ids of all cells in
+increasing order, whatever the partitioning, and one dataset per number
+(``hull tracer cell paths``, ``hull tracer cell box tests``,
+``hull tracer cell triangle tests``, ``hull tracer cell crossings``,
+``hull tracer cell search time`` and so on) holds the values of the cells in
+that order. A cell that is not ray traced has zeros. The values of the cells add
+up to the totals, except for the table of directions of ``"source_directions"``,
+which is built once per source and rank and belongs to no cell.
+
 Source support
 --------------
 

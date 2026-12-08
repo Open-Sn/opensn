@@ -20,6 +20,8 @@
 #include "framework/runtime.h"
 #include "caliper/cali.h"
 #include <boost/graph/topological_sort.hpp>
+#include <cctype>
+#include <chrono>
 #include <iomanip>
 #include <numeric>
 #include <queue>
@@ -247,6 +249,45 @@ UncollidedProblem::GetInputParameters()
   params.ConstrainParameterRange("hull_tracer_backend",
                                  AllowableRangeList::New({"bvh", "brute_force"}));
 
+  params.AddOptionalParameter(
+    "hull_tracer_leaf_size",
+    4,
+    "Largest number of triangles in a leaf of the bounding volume hierarchy of "
+    "hull_tracer_backend = \"bvh\". Smaller leaves trade segment-triangle tests for "
+    "segment-box tests.");
+  params.ConstrainParameterRange("hull_tracer_leaf_size", AllowableRangeLowHighLimit::New(1, 64));
+
+  params.AddOptionalParameter(
+    "hull_tracer_search",
+    "auto",
+    "How the material-hull ray tracer finds the triangles a path can cross. \"segment\" searches "
+    "the hull for every path. \"cell_shaft\" searches it once for all the paths from a cell to "
+    "a source and tests each path against the triangles found. \"source_directions\" bins "
+    "the triangles by direction seen from each source, and a path tests the triangles of its "
+    "direction. \"auto\" is \"source_directions\" with method = \"ray_trace\", where every cell "
+    "is ray traced, and \"segment\" with method = \"sweep\", where the near-source cells can be "
+    "too few to repay the table of directions of each source. The crossings, and so the "
+    "results, are the same. Paths to the images of a source in reflecting boundaries always "
+    "use \"segment\".");
+  params.ConstrainParameterRange(
+    "hull_tracer_search",
+    AllowableRangeList::New({"auto", "segment", "cell_shaft", "source_directions"}));
+
+  params.AddOptionalParameter(
+    "hull_tracer_direction_bins",
+    128,
+    "Number of bins along each side of the six faces of the direction grid of "
+    "hull_tracer_search = \"source_directions\".");
+  params.ConstrainParameterRange("hull_tracer_direction_bins",
+                                 AllowableRangeLowHighLimit::New(1, 4096));
+
+  params.AddOptionalParameter(
+    "hull_tracer_statistics",
+    false,
+    "Report the work of the material-hull ray tracer: the number of paths, of segment-box and "
+    "segment-triangle tests and of crossings, and the time spent searching the hull. The "
+    "timing adds two clock readings per path.");
+
   return params;
 }
 
@@ -370,6 +411,19 @@ UncollidedProblem::IsOnDomainBoundary(const PointSource& point_source) const
   return on_boundary != 0;
 }
 
+UncollidedProblem::HullSearch
+UncollidedProblem::ResolveHullSearch(const std::string& search, const std::string& method)
+{
+  if (search == "segment")
+    return HullSearch::SEGMENT;
+  if (search == "cell_shaft")
+    return HullSearch::CELL_SHAFT;
+  if (search == "source_directions")
+    return HullSearch::SOURCE_DIRECTIONS;
+  // "auto": the table of directions of a source is repaid when every cell is traced to it.
+  return method == "ray_trace" ? HullSearch::SOURCE_DIRECTIONS : HullSearch::SEGMENT;
+}
+
 UncollidedProblem::UncollidedProblem(const InputParameters& params)
   : LBSProblem(params),
     ray_tracer_type_(params.GetParamValue<std::string>("ray_tracer") == "material_hull"
@@ -377,6 +431,11 @@ UncollidedProblem::UncollidedProblem(const InputParameters& params)
                        : RayTracerType::CELL_WALK),
     hull_tracer_backend_(params.GetParamValue<std::string>("hull_tracer_backend")),
     ray_trace_all_cells_(params.GetParamValue<std::string>("method") == "ray_trace"),
+    hull_search_(ResolveHullSearch(params.GetParamValue<std::string>("hull_tracer_search"),
+                                   params.GetParamValue<std::string>("method"))),
+    hull_direction_bins_(params.GetParamValue<unsigned int>("hull_tracer_direction_bins")),
+    hull_leaf_size_(params.GetParamValue<unsigned int>("hull_tracer_leaf_size")),
+    hull_tracer_statistics_(params.GetParamValue<bool>("hull_tracer_statistics")),
     ell_max_(params.GetParamValue<size_t>("scattering_order")),
     exact_near_source_leakage_(params.GetParamValue<bool>("exact_near_source_leakage")),
     conservation_correction_(params.GetParamValue<bool>("conservation_correction"))
@@ -919,9 +978,17 @@ UncollidedProblem::Execute(const std::string& file_name,
   out_flow_ = 0.0;
 
   rays_left_mesh_ = 0;
+  hull_statistics_ = HullStatistics();
+  ThreadHullStatistics() = HullStatistics();
   timings_ = PhaseTimings();
   write_diagnostics_ = not diagnostics_file_name.empty();
   source_diagnostics_.clear();
+  const bool keep_cell_statistics = hull_tracer_statistics_ and write_diagnostics_ and
+                                    ray_tracer_type_ == RayTracerType::MATERIAL_HULL;
+  hull_cell_statistics_.assign(keep_cell_statistics ? grid_->GetLocalCellCount() : 0,
+                               HullStatistics());
+  hull_cell_ids_.clear();
+  hull_cell_values_.clear();
   Timer phase_timer;
   if (ray_tracer_type_ == RayTracerType::MATERIAL_HULL)
     BuildMaterialHull();
@@ -1150,6 +1217,8 @@ UncollidedProblem::Execute(const std::string& file_name,
       opensn::mpi_comm.all_reduce(retraced_segments, mpi::op::sum<std::uint64_t>());
     log.Log() << "Material-hull ray tracing: " << retraced_segments
               << " paths were traced again from a displaced start point";
+    if (hull_tracer_statistics_)
+      ReportHullStatistics();
   }
   std::uint64_t rays_left_mesh = rays_left_mesh_.load();
   if (opensn::mpi_comm.size() > 1)
@@ -1336,7 +1405,9 @@ UncollidedProblem::BuildMaterialHull()
 
   Timer timer;
   hull_ = MaterialHull::Extract(*grid_);
-  hull_tracer_ = HullSegmentTracer::Create(hull_tracer_backend_, hull_);
+  hull_tracer_ = HullSegmentTracer::Create(hull_tracer_backend_, hull_, hull_leaf_size_);
+  static std::atomic<std::uint64_t> num_hulls_built = 0;
+  hull_generation_ = ++num_hulls_built;
 
   // Total cross section of each hull material; the exterior, the last material, is a void.
   const std::uint32_t num_materials = hull_->GetNumMaterials();
@@ -1412,6 +1483,12 @@ UncollidedProblem::BuildMaterialHull()
   log.Log() << "Material hull: " << triangles.size() << " triangles between " << num_materials
             << " materials and the exterior, " << hull_tracer_backend_ << " tracer, built in "
             << std::fixed << std::setprecision(3) << timer.GetTime() / 1000.0 << " s";
+  std::string search = "\"segment\"";
+  if (hull_search_ == HullSearch::CELL_SHAFT)
+    search = "\"cell_shaft\"";
+  else if (hull_search_ == HullSearch::SOURCE_DIRECTIONS)
+    search = "\"source_directions\" with " + std::to_string(hull_direction_bins_) + " bins";
+  log.Log() << "Material hull: search " << search;
 }
 
 void
@@ -1433,6 +1510,33 @@ UncollidedProblem::ComputeHullOpticalDepth(const Cell& cell,
   const std::uint32_t cell_material = cell_hull_materials_[cell.local_id];
   const Vector3 to_centroid = cell.centroid - qp_xyz;
   const Vector3 unfolded_direction = source_point.location - qp_xyz;
+  HullStatistics& statistics = ThreadHullStatistics();
+  ++statistics.paths;
+  const auto Now = [this]()
+  {
+    return hull_tracer_statistics_ ? std::chrono::steady_clock::now()
+                                   : std::chrono::steady_clock::time_point();
+  };
+  const auto Elapsed = [this](const std::chrono::steady_clock::time_point start) -> std::uint64_t
+  {
+    if (not hull_tracer_statistics_)
+      return 0;
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() -
+                                                                start)
+      .count();
+  };
+
+  // An unfolded path runs from the cell to the source, so the candidates of the cell hold
+  // every triangle it can cross.
+  const HullCandidateCache* candidates = nullptr;
+  if (hull_search_ == HullSearch::CELL_SHAFT and source_point.reflection_planes.empty())
+  {
+    const auto start = Now();
+    candidates = &GetHullCandidates(cell, source_point);
+    const std::uint64_t elapsed = Elapsed(start);
+    statistics.search_time += elapsed;
+    statistics.collection_time += elapsed;
+  }
 
   // The path must start in the material of the cell. A point on a face of the cell may also be
   // found on the far side of that face.
@@ -1472,7 +1576,34 @@ UncollidedProblem::ComputeHullOpticalDepth(const Cell& cell,
     if (attempt > 0)
       ++hull_retraced_segments_;
 
-    hull_tracer_->Trace(pieces, source_point.hull_excluded_triangles, crossings);
+    const auto start = Now();
+    // The direction grid is that of one physical source and its unfolded paths.
+    const DirectionGridTracer* direction_grid = hull_direction_grid_.get();
+    if (direction_grid != nullptr and (not source_point.reflection_planes.empty() or
+                                       direction_grid->GetApex().x != source_point.location.x or
+                                       direction_grid->GetApex().y != source_point.location.y or
+                                       direction_grid->GetApex().z != source_point.location.z))
+      direction_grid = nullptr;
+    // The candidates are those of the paths that start in the box of the cell and end at the
+    // source. Any other path searches the hull itself.
+    bool in_shaft = candidates != nullptr and pieces.size() == 1;
+    if (in_shaft)
+    {
+      const Vector3& piece_start = pieces.front().start;
+      const Vector3 end_offset = pieces.front().end - candidates->apex;
+      in_shaft = piece_start.x >= candidates->lower.x and piece_start.x <= candidates->upper.x and
+                 piece_start.y >= candidates->lower.y and piece_start.y <= candidates->upper.y and
+                 piece_start.z >= candidates->lower.z and piece_start.z <= candidates->upper.z and
+                 end_offset.Norm() <= 1.0e-12 * hull_->GetSize();
+    }
+    if (direction_grid != nullptr)
+      direction_grid->Trace(pieces, crossings, statistics.counters);
+    else if (in_shaft)
+      hull_tracer_->TraceCandidates(pieces, candidates->candidates, crossings, statistics.counters);
+    else
+      hull_tracer_->Trace(
+        pieces, source_point.hull_excluded_triangles, crossings, statistics.counters);
+    statistics.search_time += Elapsed(start);
 
     // The material at the end of the last piece is that of the source. The material at the
     // start of a piece is the material at the end of the piece before it.
@@ -1535,6 +1666,183 @@ UncollidedProblem::ComputeHullOpticalDepth(const Cell& cell,
         optical_depth[g] += hull_sigma_t_[m][g] * lengths[m];
 }
 
+const UncollidedProblem::HullCandidateCache&
+UncollidedProblem::GetHullCandidates(const Cell& cell, const SourcePoint& source_point)
+{
+  thread_local HullCandidateCache cache;
+  const Vector3& apex = source_point.location;
+  if (cache.hull_generation == hull_generation_ and cache.cell_local_id == cell.local_id and
+      cache.apex.x == apex.x and cache.apex.y == apex.y and cache.apex.z == apex.z)
+    return cache;
+
+  // The box of the vertices of the cell holds its quadrature points. It is enlarged so that a
+  // start point displaced by DisplaceStartPoint stays in it.
+  constexpr double max_value = std::numeric_limits<double>::max();
+  Vector3 lower(max_value, max_value, max_value);
+  Vector3 upper(-max_value, -max_value, -max_value);
+  for (const auto vertex_id : cell.vertex_ids)
+  {
+    const Vector3& vertex = grid_->GlobalVertex(vertex_id);
+    lower = Vector3(
+      std::min(lower.x, vertex.x), std::min(lower.y, vertex.y), std::min(lower.z, vertex.z));
+    upper = Vector3(
+      std::max(upper.x, vertex.x), std::max(upper.y, vertex.y), std::max(upper.z, vertex.z));
+  }
+  const double padding = 1.0e-8 * (upper - lower).Norm();
+  cache.lower = lower - Vector3(padding, padding, padding);
+  cache.upper = upper + Vector3(padding, padding, padding);
+  cache.hull_generation = hull_generation_;
+  cache.cell_local_id = cell.local_id;
+  cache.apex = apex;
+  hull_tracer_->CollectCandidates(cache.lower,
+                                  cache.upper,
+                                  apex,
+                                  source_point.hull_excluded_triangles,
+                                  cache.candidates,
+                                  ThreadHullStatistics().counters);
+  return cache;
+}
+
+void
+UncollidedProblem::BuildHullDirectionGrid(const SourcePoint& source_point)
+{
+  const auto start = std::chrono::steady_clock::now();
+  try
+  {
+    hull_direction_grid_ =
+      std::make_unique<const DirectionGridTracer>(hull_tracer_,
+                                                  source_point.location,
+                                                  source_point.hull_excluded_triangles,
+                                                  hull_direction_bins_);
+  }
+  catch (const DirectionGridTracer::TooLarge& error)
+  {
+    // Every rank builds the same grid from the same hull, so every rank falls back. The message
+    // of the exception holds one sentence or more, so the warning has several.
+    hull_direction_grid_.reset();
+    log.Log0Warning() << GetName() << ": " << error.what() << " The source at "
+                      << source_point.location.PrintStr()
+                      // terminal-output-ok: several sentences, the first from the exception
+                      << " is traced with the \"segment\" search instead.";
+    return;
+  }
+  const std::scoped_lock lock(hull_statistics_mutex_);
+  ++hull_statistics_.counters.candidate_sets;
+  hull_statistics_.counters.candidate_triangles += hull_direction_grid_->GetNumEntries();
+  if (hull_tracer_statistics_)
+  {
+    const auto elapsed = static_cast<std::uint64_t>(
+      std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start)
+        .count());
+    hull_statistics_.search_time += elapsed;
+    hull_statistics_.collection_time += elapsed;
+  }
+}
+
+UncollidedProblem::HullStatistics&
+UncollidedProblem::ThreadHullStatistics()
+{
+  thread_local HullStatistics statistics;
+  return statistics;
+}
+
+void
+UncollidedProblem::FlushHullThreadStatistics()
+{
+  HullStatistics& statistics = ThreadHullStatistics();
+  const std::scoped_lock lock(hull_statistics_mutex_);
+  hull_statistics_ += statistics;
+  statistics = HullStatistics();
+}
+
+void
+UncollidedProblem::AddHullCellStatistics(const size_t cell_local_id, HullStatistics before)
+{
+  if (hull_cell_statistics_.empty())
+    return;
+  const auto now = ThreadHullStatistics().Entries();
+  const auto then = before.Entries();
+  const auto of_cell = hull_cell_statistics_[cell_local_id].Entries();
+  for (size_t entry = 0; entry < now.size(); ++entry)
+    *of_cell[entry].second += *now[entry].second - *then[entry].second;
+}
+
+void
+UncollidedProblem::ReportHullStatistics()
+{
+  std::ostringstream report;
+  report << "Material-hull tracer statistics, summed over the ranks and threads:\n";
+  for (const auto& [name, value] : hull_statistics_.Entries())
+  {
+    if (opensn::mpi_comm.size() > 1)
+      opensn::mpi_comm.all_reduce(*value, mpi::op::sum<std::uint64_t>());
+    std::string label(name);
+    label[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(label[0])));
+    const bool is_time = label.ends_with("time");
+    if (is_time)
+      label += " (s)";
+    report << " " << std::left << std::setw(25) << label << "= ";
+    if (is_time)
+      report << std::fixed << std::setprecision(3) << 1.0e-9 * static_cast<double>(*value);
+    else
+      report << *value;
+    report << "\n";
+  }
+  log.Log() << report.str();
+  if (not write_diagnostics_)
+    return;
+
+  // The statistics of the cells of all ranks, gathered rank after rank and then put in the
+  // order of the global cell ids, which does not depend on the partitioning.
+  const size_t num_entries = hull_statistics_.Entries().size();
+  std::vector<std::uint64_t> local_ids;
+  std::vector<std::uint64_t> local_values;
+  local_ids.reserve(hull_cell_statistics_.size());
+  local_values.reserve(hull_cell_statistics_.size() * num_entries);
+  for (const auto& cell : grid_->GetLocalCells())
+  {
+    local_ids.push_back(cell->global_id);
+    for (const auto& [name, value] : hull_cell_statistics_[cell->local_id].Entries())
+      local_values.push_back(*value);
+  }
+  const auto ids = GatherOnRoot(local_ids);
+  const auto values = GatherOnRoot(local_values);
+  if (opensn::mpi_comm.rank() != 0)
+    return;
+
+  std::vector<size_t> order(ids.size());
+  std::iota(order.begin(), order.end(), size_t{0});
+  std::sort(
+    order.begin(), order.end(), [&ids](const size_t a, const size_t b) { return ids[a] < ids[b]; });
+  hull_cell_ids_.resize(ids.size());
+  hull_cell_values_.resize(values.size());
+  // Summary of what the file receives.
+  std::uint64_t num_traced_cells = 0;
+  std::uint64_t num_paths = 0;
+  std::uint64_t most_crossings = 0;
+  for (size_t n = 0; n < order.size(); ++n)
+  {
+    hull_cell_ids_[n] = ids[order[n]];
+    HullStatistics of_cell;
+    const auto entries = of_cell.Entries();
+    for (size_t entry = 0; entry < num_entries; ++entry)
+    {
+      *entries[entry].second = values[order[n] * num_entries + entry];
+      hull_cell_values_[n * num_entries + entry] = *entries[entry].second;
+    }
+    num_traced_cells += of_cell.paths > 0 ? 1 : 0;
+    num_paths += of_cell.paths;
+    most_crossings = std::max(most_crossings, of_cell.counters.crossings);
+  }
+  log.Log() << "Material-hull tracer statistics of the cells, written to the diagnostics file:\n"
+            << " " << std::left << std::setw(25) << "Cells with paths"
+            << "= " << num_traced_cells << "\n"
+            << " " << std::setw(25) << "Paths of the cells"
+            << "= " << num_paths << "\n"
+            << " " << std::setw(25) << "Most crossings in a cell"
+            << "= " << most_crossings << "\n";
+}
+
 void
 UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_interval)
 {
@@ -1573,6 +1881,7 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
       for (size_t cell_index = thread_id; cell_index < num_cells; cell_index += num_threads)
       {
         const auto& cell = grid_->GetLocalCell(cell_index);
+        const HullStatistics statistics_before = ThreadHullStatistics();
         const auto& cell_mapping = sdm.GetCellMapping(cell);
         const size_t cell_num_nodes = cell_mapping.GetNumNodes();
         const auto fe_vol_data = cell_mapping.MakeVolumetricFiniteElementData();
@@ -1694,6 +2003,7 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
             }
           }
 
+        AddHullCellStatistics(cell.local_id, statistics_before);
         const size_t completed = completed_cells.fetch_add(1, std::memory_order_relaxed) + 1;
         if (progress_interval > 0)
         {
@@ -1721,6 +2031,7 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
       }
       thread_removals[thread_id] = local_removal;
       thread_outflows[thread_id] = local_outflow;
+      FlushHullThreadStatistics();
     }
     catch (...)
     {
@@ -2484,6 +2795,10 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
   }
 
   Timer phase_timer;
+  if (ray_tracer_type_ == RayTracerType::MATERIAL_HULL and
+      hull_search_ == HullSearch::SOURCE_DIRECTIONS)
+    BuildHullDirectionGrid(source_point);
+  timings_.ray_tracing += phase_timer.GetTime() / 1000.0;
   const size_t num_near_cells = near_spls_.size();
   const size_t num_threads =
     std::min<size_t>(std::max(1U, opensn_num_threads), std::max<size_t>(1, num_near_cells));
@@ -2507,8 +2822,13 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
       try
       {
         for (size_t n = next_cell.fetch_add(1); n < end; n = next_cell.fetch_add(1))
+        {
+          const HullStatistics before = ThreadHullStatistics();
           TraceNearSourceCell(
             source_point, near_spls_[n], is_exact_neighbor[near_spls_[n]], raw_cells[n - begin]);
+          AddHullCellStatistics(near_spls_[n], before);
+        }
+        FlushHullThreadStatistics();
       }
       catch (...)
       {
@@ -2759,6 +3079,8 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
       timings_.conservation += phase_timer.GetTime() / 1000.0;
     }
   }
+
+  hull_direction_grid_.reset();
 
   // A source on the domain boundary emits part of its strength directly out of the domain.
   // Of the whole source, the fraction domain_fraction is emitted on the domain side of the
@@ -3438,6 +3760,42 @@ UncollidedProblem::WriteDiagnostics(const std::string& file_name) const
           H5WriteDataset1D<uint64_t>(file, "bulk cell ids" + suffix, diagnostics.bulk_cell_ids) and
           H5WriteDataset1D<double>(
             file, "bulk balance residual" + suffix, diagnostics.bulk_residuals);
+      }
+      if (written and hull_tracer_statistics_ and ray_tracer_type_ == RayTracerType::MATERIAL_HULL)
+      {
+        // WriteDiagnostics is const; Entries only hands out the values here.
+        auto statistics = hull_statistics_;
+        for (const auto& [name, value] : statistics.Entries())
+        {
+          const std::string attribute = "hull tracer " + std::string(name);
+          if (attribute.ends_with("time"))
+            written = written and H5CreateAttribute<double>(
+                                    file, attribute, 1.0e-9 * static_cast<double>(*value));
+          else
+            written = written and H5CreateAttribute<uint64_t>(file, attribute, *value);
+        }
+
+        // The same statistics for each cell, one dataset per entry.
+        const auto entries = statistics.Entries();
+        const size_t num_cells = hull_cell_ids_.size();
+        written =
+          written and H5WriteDataset1D<uint64_t>(file, "hull tracer cell ids", hull_cell_ids_);
+        for (size_t entry = 0; entry < entries.size() and written; ++entry)
+        {
+          const std::string dataset = "hull tracer cell " + std::string(entries[entry].first);
+          std::vector<std::uint64_t> counts(num_cells);
+          for (size_t n = 0; n < num_cells; ++n)
+            counts[n] = hull_cell_values_[n * entries.size() + entry];
+          if (dataset.ends_with("time"))
+          {
+            std::vector<double> seconds(num_cells);
+            for (size_t n = 0; n < num_cells; ++n)
+              seconds[n] = 1.0e-9 * static_cast<double>(counts[n]);
+            written = H5WriteDataset1D<double>(file, dataset, seconds);
+          }
+          else
+            written = H5WriteDataset1D<uint64_t>(file, dataset, counts);
+        }
       }
       OpenSnLogicalErrorIf(not written,
                            GetName() + ": failed to write the uncollided diagnostics file.");
