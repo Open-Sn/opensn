@@ -12,6 +12,10 @@ the points.
 
 The test checks that the near-source ray tracing, with and without the exact near-source
 leakage, completes, and that the outflow agrees with the exact escape fraction of the box.
+
+The optional argument ray_tracer="material_hull" traces the paths against the material hull instead
+of walking them through the cells. Every cell is ray traced, so it gives the outflow of the cell
+walk.
 """
 
 import importlib
@@ -37,6 +41,11 @@ mesh_path = uncollided_utils.mesh_path
 remove_file = uncollided_utils.remove_file
 uncollided_escape_3d_box = uncollided_utils.uncollided_escape_3d_box
 volume_integral = uncollided_utils.volume_integral
+
+# Optional argument. ray_tracer="material_hull" traces the paths against the material hull
+# instead of walking them through the cells.
+if "ray_tracer" not in globals():
+    ray_tracer = "cell_walk"
 
 
 def outflow_error(exact_near_source_leakage):
@@ -67,6 +76,7 @@ def outflow_error(exact_near_source_leakage):
         near_source=[whole_domain],
         exact_near_source_leakage=exact_near_source_leakage,
         scattering_order=0,
+        ray_tracer=ray_tracer,
     )
     solver = UncollidedSolver(problem=problem, file_name=file_name, progress_interval=0)
     solver.Initialize()

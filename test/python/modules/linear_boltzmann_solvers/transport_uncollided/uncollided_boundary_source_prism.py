@@ -52,6 +52,10 @@ uncollided_3d = uncollided_utils.uncollided_3d
 uncollided_escape_3d_box = uncollided_utils.uncollided_escape_3d_box
 volume_integral = uncollided_utils.volume_integral
 
+# Optional argument: the ray tracer of the uncollided problem.
+if "ray_tracer" not in globals():
+    ray_tracer = "cell_walk"
+
 
 if __name__ == "__main__":
     if size != 1:
@@ -88,6 +92,7 @@ if __name__ == "__main__":
         near_source=[whole_domain],
         exact_near_source_leakage=True,
         scattering_order=0,
+        ray_tracer=ray_tracer,
     )
     solver = UncollidedSolver(problem=problem, file_name=file_name)
     solver.Initialize()

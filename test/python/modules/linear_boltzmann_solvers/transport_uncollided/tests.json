@@ -82,6 +82,29 @@
     ]
   },
   {
+    "file": "uncollided_source_cell_average.py",
+    "comment": "Exact source-cell average flux for interior and vacuum-boundary sources, against an independent face-integral reference, with the material-hull ray tracer",
+    "num_procs": 1,
+    "args": [
+      "ray_tracer=\"material_hull\""
+    ],
+    "outfileprefix": "uncollided_source_cell_average_material_hull",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedSourceCellInteriorError=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedSourceCellBoundaryError=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      }
+    ]
+  },
+  {
     "file": "uncollided_boundary_source_prism.py",
     "comment": "Source on a vacuum boundary face of a prism mesh whose plane coordinate is not exactly representable, against the box escape probability and the point kernel. The gold out-flow rate is the reference the input computes by quadrature (first check); the flux error at the sample points is 1.6% on this mesh",
     "num_procs": 1,
@@ -119,9 +142,73 @@
     ]
   },
   {
+    "file": "uncollided_boundary_source_prism.py",
+    "comment": "Source on a vacuum boundary face of a prism mesh whose plane coordinate is not exactly representable, against the box escape probability and the point kernel, with the material-hull ray tracer. The gold out-flow rate is the reference the input computes by quadrature (first check); the flux error at the sample points is 1.6% on this mesh",
+    "num_procs": 1,
+    "args": [
+      "ray_tracer=\"material_hull\""
+    ],
+    "outfileprefix": "uncollided_boundary_source_prism_material_hull",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedBoundarySourcePrismReferenceOutflow=",
+        "goldvalue": 0.7389436939,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Out-flow rate               =",
+        "goldvalue": 0.7389436939,
+        "abs_tol": 7.4e-05
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedBoundarySourcePrismOutflowRelativeError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedBoundarySourcePrismMaxRelativeError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.02
+      }
+    ]
+  },
+  {
     "file": "uncollided_3d_exact_near_source_leakage.py",
     "comment": "Exact near-source leakage for a source close to a vertex of its cell, against the exact point-source solution",
     "num_procs": 1,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedExactLeakageRMSError=",
+        "goldvalue": 0.0164517,
+        "abs_tol": 0.003
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedExactLeakageMaxError=",
+        "goldvalue": 0.03689925,
+        "abs_tol": 0.006
+      }
+    ]
+  },
+  {
+    "file": "uncollided_3d_exact_near_source_leakage.py",
+    "comment": "Exact near-source leakage for a source close to a vertex of its cell, against the exact point-source solution, with the material-hull ray tracer",
+    "num_procs": 1,
+    "args": [
+      "ray_tracer=\"material_hull\""
+    ],
+    "outfileprefix": "uncollided_3d_exact_near_source_leakage_material_hull",
     "checks": [
       {
         "type": "KeyValuePair",
@@ -182,6 +269,41 @@
     ]
   },
   {
+    "file": "uncollided_3d_reflecting.py",
+    "comment": "Three reflecting symmetry planes against the exact image-source solution, with exact near-source leakage, with the material-hull ray tracer",
+    "num_procs": 1,
+    "args": [
+      "ray_tracer=\"material_hull\""
+    ],
+    "outfileprefix": "uncollided_3d_reflecting_material_hull",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedReflecting3DMaxAnalyticError=",
+        "goldvalue": 0.009516904,
+        "abs_tol": 0.003
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedReflecting3DRecombinationError=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedReflecting3DCombinedBalance=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedReflecting3DMismatchRejected=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      }
+    ]
+  },
+  {
     "file": "uncollided_3d_polyhedral_reflecting.py",
     "comment": "Reflected uncollided transport on a true polyhedral pMesh against the analytic image-source solution",
     "num_procs": 1,
@@ -205,9 +327,59 @@
     ]
   },
   {
+    "file": "uncollided_3d_polyhedral_reflecting.py",
+    "comment": "Reflected uncollided transport on a true polyhedral pMesh against the analytic image-source solution, with the material-hull ray tracer",
+    "num_procs": 1,
+    "env": {
+      "OPENSN_NUM_THREADS": 4
+    },
+    "weight_class": "intermediate",
+    "args": [
+      "ray_tracer=\"material_hull\""
+    ],
+    "outfileprefix": "uncollided_3d_polyhedral_reflecting_material_hull",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedPolyhedralVolumeError=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedPolyhedralReflectingMaxError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.01
+      }
+    ]
+  },
+  {
     "file": "uncollided_3d_structured_analytic.py",
     "comment": "3D hexahedral cell-average positivity and global outflow against the exact escape fraction",
     "num_procs": 1,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Uncollided3DStructuredNegativeCellAverageViolation=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-14
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Uncollided3DStructuredOutflowRelativeError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0005
+      }
+    ]
+  },
+  {
+    "file": "uncollided_3d_structured_analytic.py",
+    "comment": "3D hexahedral cell-average positivity and global outflow against the exact escape fraction, with the material-hull ray tracer",
+    "num_procs": 1,
+    "args": [
+      "ray_tracer=\"material_hull\""
+    ],
+    "outfileprefix": "uncollided_3d_structured_analytic_material_hull",
     "checks": [
       {
         "type": "KeyValuePair",
@@ -293,6 +465,47 @@
     ]
   },
   {
+    "file": "uncollided_3d_prism_analytic.py",
+    "comment": "3D prism scalar flux and P1 moments against the exact point-source solution, bulk positivity, and global outflow, with the material-hull ray tracer",
+    "num_procs": 1,
+    "args": [
+      "ray_tracer=\"material_hull\""
+    ],
+    "outfileprefix": "uncollided_3d_prism_analytic_material_hull",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Uncollided3DPrismMaxScalarRelativeError=",
+        "goldvalue": 0.02959326,
+        "abs_tol": 0.008
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Uncollided3DPrismMaxP1ScaledError=",
+        "goldvalue": 0.03488252,
+        "abs_tol": 0.008
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Uncollided3DPrismRecombinationError=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Uncollided3DPrismBulkMinimumScalarFlux=",
+        "goldvalue": 0.006443981,
+        "abs_tol": 0.001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Uncollided3DPrismOutflowRelativeError=",
+        "goldvalue": 0.0005795592,
+        "abs_tol": 0.0002
+      }
+    ]
+  },
+  {
     "file": "uncollided_3d_heterogeneous.py",
     "comment": "Attenuation across a planar material interface, as a ratio to a homogeneous solve and absolutely",
     "num_procs": 1,
@@ -312,9 +525,55 @@
     ]
   },
   {
+    "file": "uncollided_3d_heterogeneous.py",
+    "comment": "Attenuation across a planar material interface, as a ratio to a homogeneous solve and absolutely, with the material-hull ray tracer",
+    "num_procs": 1,
+    "args": [
+      "ray_tracer=\"material_hull\""
+    ],
+    "outfileprefix": "uncollided_3d_heterogeneous_material_hull",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Uncollided3DHeterogeneousRatioError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.01
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Uncollided3DHeterogeneousRelativeError=",
+        "goldvalue": 0.06944977,
+        "abs_tol": 0.015
+      }
+    ]
+  },
+  {
     "file": "uncollided_3d_oblique_layers.py",
     "comment": "Attenuation through oblique material layers on an extruded mesh, as a ratio to a homogeneous solve and absolutely",
     "num_procs": 1,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Uncollided3DObliqueLayersRatioError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.002
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Uncollided3DObliqueLayersError=",
+        "goldvalue": 0.1209062,
+        "abs_tol": 0.025
+      }
+    ]
+  },
+  {
+    "file": "uncollided_3d_oblique_layers.py",
+    "comment": "Attenuation through oblique material layers on an extruded mesh, as a ratio to a homogeneous solve and absolutely, with the material-hull ray tracer",
+    "num_procs": 1,
+    "args": [
+      "ray_tracer=\"material_hull\""
+    ],
+    "outfileprefix": "uncollided_3d_oblique_layers_material_hull",
     "checks": [
       {
         "type": "KeyValuePair",
@@ -369,10 +628,118 @@
     ]
   },
   {
+    "file": "uncollided_3d_multigroup_analytic.py",
+    "comment": "3D two-group attenuation: group decoupling and agreement with the exact solution, with the material-hull ray tracer",
+    "num_procs": 1,
+    "args": [
+      "ray_tracer=\"material_hull\""
+    ],
+    "outfileprefix": "uncollided_3d_multigroup_analytic_material_hull",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Uncollided3DMultigroupDecouplingDifference=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Uncollided3DMultigroupMaxError=",
+        "goldvalue": 0.03814459,
+        "abs_tol": 0.008
+      }
+    ]
+  },
+  {
+    "file": "uncollided_3d_void_layers.py",
+    "comment": "Flux through a void and a near-void layer against the point kernel, and the balance reported by the solver to round-off",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedVoidLayersMaxRelativeError=",
+        "goldvalue": 0.0110728,
+        "abs_tol": 0.004
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_3d_void_layers.py",
+    "comment": "Flux through a void and a near-void layer against the point kernel, and the balance reported by the solver to round-off, with the material-hull ray tracer",
+    "num_procs": 1,
+    "args": [
+      "ray_tracer=\"material_hull\""
+    ],
+    "outfileprefix": "uncollided_3d_void_layers_material_hull",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedVoidLayersMaxRelativeError=",
+        "goldvalue": 0.0110728,
+        "abs_tol": 0.004
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_tracer_equivalence.py",
+    "comment": "Cell-walk and material-hull ray tracers agree to round-off on a three-material problem with a reflecting boundary; the two hull tracer backends agree exactly",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTracerEquivalenceWalkHullMaxRelDiff=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-11
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTracerEquivalenceBackendMaxRelDiff=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTracerEquivalenceFluxNonzero=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      }
+    ]
+  },
+  {
     "file": "uncollided_3d_unstructured_analytic.py",
     "comment": "3D tetrahedral scalar-flux mesh convergence with exact near-source leakage",
     "num_procs": 1,
     "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Uncollided3DFineMaxError=",
+        "goldvalue": 0.005107384,
+        "abs_tol": 0.0015
+      }
+    ]
+  },
+  {
+    "file": "uncollided_3d_unstructured_analytic.py",
+    "comment": "3D tetrahedral scalar-flux mesh convergence with exact near-source leakage, with the material-hull ray tracer",
+    "num_procs": 1,
+    "weight_class": "intermediate",
+    "args": [
+      "ray_tracer=\"material_hull\""
+    ],
+    "outfileprefix": "uncollided_3d_unstructured_analytic_material_hull",
     "checks": [
       {
         "type": "KeyValuePair",
@@ -1203,7 +1570,312 @@
         "type": "KeyValuePair",
         "key": "UncollidedThickBoundaryOutflowError=",
         "goldvalue": 0.0,
-        "abs_tol": 1e-04
+        "abs_tol": 0.0001
+      }
+    ]
+  },
+  {
+    "file": "uncollided_non_convex_vacuum.py",
+    "comment": "Every cell of an L-shaped domain with vacuum boundaries ray traced against the material hull on 1 rank, with a near-source region that covers the mesh: zero flux where the path to the source leaves the mesh, the number of such paths, point kernel where the source is seen, same flux for both tracers, balance to round-off",
+    "num_procs": 1,
+    "args": [
+      "ray_tracer=\"material_hull\""
+    ],
+    "outfileprefix": "uncollided_non_convex_vacuum_hull_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexHiddenMaxFlux=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexVisibleMaxRelativeError=",
+        "goldvalue": 0.0658559105,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexFluxSum=",
+        "goldvalue": 0.0688998388553468,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "IntCompareCheck",
+        "key": "rays from quadrature points to point sources left the mesh",
+        "wordnum": 6,
+        "gold": 12103
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_non_convex_vacuum.py",
+    "comment": "Every cell of an L-shaped domain with vacuum boundaries ray traced with the cell walk on 1 rank, with a near-source region that covers the mesh: zero flux where the path to the source leaves the mesh, the number of such paths, point kernel where the source is seen, same flux for both tracers, balance to round-off",
+    "num_procs": 1,
+    "args": [
+      "ray_tracer=\"cell_walk\""
+    ],
+    "outfileprefix": "uncollided_non_convex_vacuum_cell_walk_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexHiddenMaxFlux=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexVisibleMaxRelativeError=",
+        "goldvalue": 0.0658559105,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexFluxSum=",
+        "goldvalue": 0.0688998388553468,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "IntCompareCheck",
+        "key": "rays from quadrature points to point sources left the mesh",
+        "wordnum": 6,
+        "gold": 12103
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_non_convex_vacuum.py",
+    "comment": "Every cell of an L-shaped domain with a reflecting plane ray traced against the material hull on 1 rank: a path to an image source that leaves the mesh is an error",
+    "num_procs": 1,
+    "args": [
+      "ray_tracer=\"material_hull\"",
+      "reflecting=True"
+    ],
+    "outfileprefix": "uncollided_non_convex_vacuum_hull_reflecting_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexImagePathRejected=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "uncollided_non_convex_vacuum.py",
+    "comment": "Every cell of an L-shaped domain with a reflecting plane ray traced with the cell walk on 1 rank: a path to an image source that leaves the mesh is an error",
+    "num_procs": 1,
+    "args": [
+      "ray_tracer=\"cell_walk\"",
+      "reflecting=True"
+    ],
+    "outfileprefix": "uncollided_non_convex_vacuum_cell_walk_reflecting_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexImagePathRejected=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "uncollided_non_convex_vacuum.py",
+    "comment": "Every cell of an L-shaped domain with vacuum boundaries ray traced against the material hull on 1 rank, with the source on the vacuum face that faces the missing corner: paths from the far arm reach the source from outside the mesh and give zero flux, the number of such paths, point kernel where the source is reached from inside, same flux as the cell walk, balance to round-off",
+    "num_procs": 1,
+    "args": [
+      "ray_tracer=\"material_hull\"",
+      "boundary_source=True"
+    ],
+    "outfileprefix": "uncollided_non_convex_vacuum_boundary_hull_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexHiddenMaxFlux=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexVisibleMaxRelativeError=",
+        "goldvalue": 0.049268379,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexFluxSum=",
+        "goldvalue": 0.0302073499390541,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "IntCompareCheck",
+        "key": "rays from quadrature points to point sources left the mesh",
+        "wordnum": 6,
+        "gold": 21888
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_non_convex_vacuum.py",
+    "comment": "Every cell of an L-shaped domain with vacuum boundaries ray traced with the cell walk on 1 rank, with the source on the vacuum face that faces the missing corner: paths from the far arm reach the source from outside the mesh and give zero flux, the number of such paths, point kernel where the source is reached from inside, same flux as the material hull, balance to round-off",
+    "num_procs": 1,
+    "args": [
+      "ray_tracer=\"cell_walk\"",
+      "boundary_source=True"
+    ],
+    "outfileprefix": "uncollided_non_convex_vacuum_boundary_cell_walk_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexHiddenMaxFlux=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexVisibleMaxRelativeError=",
+        "goldvalue": 0.049268379,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexFluxSum=",
+        "goldvalue": 0.0302073499390541,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "IntCompareCheck",
+        "key": "rays from quadrature points to point sources left the mesh",
+        "wordnum": 6,
+        "gold": 21888
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_edge_grazing_rays.py",
+    "comment": "Near-source ray tracing through rays that pass within roundoff of tetrahedron edges, against the exact escape fraction, with the material-hull tracer on 1 rank",
+    "num_procs": 1,
+    "args": [
+      "ray_tracer=\"material_hull\""
+    ],
+    "outfileprefix": "uncollided_edge_grazing_rays_hull",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedEdgeGrazingOutflowError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.002
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedEdgeGrazingExactOutflowError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0002
+      }
+    ]
+  },
+  {
+    "file": "uncollided_orthogonal_layered_rays.py",
+    "comment": "Uncollided ray tracing on an orthogonal grid, with rays through cell edges and vertices, across two materials, against the exact escape fraction, with the material-hull tracer on 1 rank",
+    "num_procs": 1,
+    "args": [
+      "ray_tracer=\"material_hull\""
+    ],
+    "outfileprefix": "uncollided_orthogonal_layered_rays_hull",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedOrthogonalLayeredOutflowError=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-05
+      }
+    ]
+  },
+  {
+    "file": "uncollided_thick_boundary_outflow.py",
+    "comment": "Generation completes when optically thick vacuum-boundary cells make the net PWLD outflow negative. The generator warns about its own negative outflow. The outflow matches the exact escape fraction of the box, with the material-hull tracer on 1 rank: the same sweep, the same warning and outflow",
+    "num_procs": 1,
+    "args": [
+      "ray_tracer=\"material_hull\""
+    ],
+    "outfileprefix": "uncollided_thick_boundary_outflow_hull",
+    "env": {
+      "OPENSN_NUM_THREADS": 4
+    },
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "the net uncollided outflow is negative"
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedThickBoundaryNegativeOutflow=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedThickBoundaryOutflowError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0001
+      }
+    ]
+  },
+  {
+    "file": "uncollided_adjoint_reciprocity.py",
+    "comment": "Forward and adjoint uncollided fluxes with first-collision sources match an independent single-scatter point-to-point integral and each other (reciprocity). The adjoint path uses the transposed scattering matrix, with the material-hull tracer on 1 rank",
+    "num_procs": 1,
+    "args": [
+      "ray_tracer=\"material_hull\""
+    ],
+    "outfileprefix": "uncollided_adjoint_reciprocity_hull",
+    "weight_class": "intermediate",
+    "env": {
+      "OPENSN_NUM_THREADS": 4
+    },
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedReciprocityForwardError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.03
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedReciprocityAdjointError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.03
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedReciprocityDifference=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.01
       }
     ]
   }

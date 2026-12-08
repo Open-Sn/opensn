@@ -18,6 +18,10 @@ Checks:
   UncollidedThickBoundaryNegativeOutflow: 1 if 1 - removal is negative, so the volume integral
     agrees with the sign of the recorded outflow.
   UncollidedThickBoundaryOutflowError: |(1 - removal) - exact escape fraction| (below 1e-4).
+
+The optional argument ray_tracer="material_hull" traces the paths against the material hull instead
+of walking them through the cells. The sweep from the near-source region gives the same flux with
+either tracer.
 """
 
 import importlib
@@ -42,6 +46,11 @@ uncollided_utils = importlib.import_module("uncollided_unstructured_utils")
 remove_file = uncollided_utils.remove_file
 uncollided_escape_3d_box = uncollided_utils.uncollided_escape_3d_box
 volume_integral = uncollided_utils.volume_integral
+
+# Optional argument. ray_tracer="material_hull" traces the paths against the material hull
+# instead of walking them through the cells.
+if "ray_tracer" not in globals():
+    ray_tracer = "cell_walk"
 
 
 if __name__ == "__main__":
@@ -76,6 +85,7 @@ if __name__ == "__main__":
         point_sources=[PointSource(location=list(source), strength=[1.0])],
         near_source=[near_source],
         scattering_order=0,
+        ray_tracer=ray_tracer,
     )
     solver = UncollidedSolver(problem=problem, file_name=file_name)
     solver.Initialize()

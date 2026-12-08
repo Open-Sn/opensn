@@ -192,8 +192,9 @@ The start material is only defined for a start point that does not lie on a
 facet between two materials. On such a facet, the crossing at fraction zero may
 be reported or not; the lengths are the same either way, but the returned start
 material is the material on either side of the facet. A caller that compares
-must then accept both. The end-point rule below does not apply to start points:
-a start point may lie inside any facet.
+must then accept both, as the uncollided problem does for its face quadrature
+points. The end-point rule below does not apply to start points: a start point
+may lie inside any facet.
 
 A start point on an edge or a vertex of the hull is different, because each of
 the facets that meet there rounds its own fraction. A segment that leaves the
@@ -268,6 +269,79 @@ triangle test, so their crossings are identical.
 tracer built on a third-party library would be a third implementation of the
 interface, enabled by its own CMake option.
 
+Use in the uncollided problem
+-----------------------------
+
+``UncollidedProblem`` uses the tracer when ``ray_tracer="material_hull"``. The
+hull, the tracer, the total cross section of each hull material and the hull
+material of each cell are built at the start of ``Execute``, once for all
+sources. For each source, ``FindEndPointExclusions`` gives the triangles to
+ignore and the material at the source is that of its cell.
+
+``RaytraceLineInto`` computes the optical depth of one path either with
+``ComputeCellWalkOpticalDepth`` or with ``ComputeHullOpticalDepth``. Everything
+else, the quadrature points, the projection, the exact integration next to the
+source and the conservation correction, is shared by the two tracers.
+
+The near-source cells are processed in batches of at most 16384 cells, taken in
+sweep order, and each batch in two passes. ``TraceNearSourceCell`` computes what
+a cell needs from ray tracing: the leakage through its outgoing faces, its
+projected flux, and the exact integrals of the cells next to the source. It
+reads nothing that another cell writes, so the cells of a batch are traced on
+``OPENSN_NUM_THREADS`` threads. ``CorrectCellBalance`` then applies the
+conservation correction to one cell of the batch at a time, in sweep order. Its
+inputs are the corrected leakage of the cells upwind and a few numbers of the
+cell itself: its raw leakages, the integral of its projected flux, its total
+cross section and the part of the source emitted into it. The ray-traced data of
+a batch is released once the batch is corrected; only the corrected leakage of a
+cell is kept, until the last cell downwind of it has read it. The memory of the
+ray-traced data is therefore that of one batch, whatever the size of the
+near-source region, and the result does not depend on the batch size: the cells
+are corrected in the same order and with the same arithmetic.
+
+``ComputeHullOpticalDepth`` checks every path:
+
+- The start material returned by ``ComputeMaterialLengths`` must be the material
+  of the cell the point belongs to. For a point on a face of the cell, the
+  material beyond that face is accepted too.
+- If the check fails, the start point is displaced into the cell by about
+  :math:`10^{-10}` of its distance to the cell centroid, slightly sideways so
+  that it also leaves any plane of symmetry, and the path is traced again, up
+  to four times. The number of retries is logged: a path traced again twice
+  counts twice.
+- A path to a physical source on a vacuum boundary can reach the source from the
+  exterior, through a vacuum region of a non-convex domain. It crosses one of
+  the excluded triangles at the source, so the material just before the source
+  is the exterior, and every attempt above fails. Its crossings are then
+  evaluated with the exterior as end material; when they are consistent the
+  path has a length in the exterior and gives zero flux, as below.
+- A path that still fails is an error.
+- A path to an image source with more than :math:`10^{-9}` of its length in the
+  exterior is an error: an image source must see every cell through the mesh.
+  A path to a physical source in that case gives zero flux, as described below.
+
+The path to an image source is folded at the reflecting planes. Its pieces are
+traced together and processed from the source end backwards: the material at the
+start of a piece is the material at the end of the piece before it. A folded
+path touches the reflecting boundaries without crossing them, so their triangles
+are excluded for image sources.
+
+The cell walk (``ray_tracer="cell_walk"``) does not use the hull. It follows a
+path from cell to cell with ``MeshSegmentTracer``
+(``framework/mesh/raytrace/mesh_segment_tracer.h``), which computes the exact
+interval of the fixed path in each cell and resolves paths through mesh edges
+and vertices without moving them. It is built only in that mode, so a
+material-hull run neither pays for it nor depends on the cells it accepts. A
+path to a physical source that leaves a non-convex domain through a vacuum
+boundary gives zero flux there and is counted in a warning. The material-hull
+tracer does the same when a path to a physical source has a length in the
+exterior material, more than 1e-9 of the path; the count is summed over the
+ranks before the warning. The threshold separates a path that only touches the
+boundary, whose length in the exterior is round-off, from a path that runs
+outside the mesh. A vacuum gap that a path crosses over less than 1e-9 of its
+length is therefore taken for a touch, and the path is attenuated as if the gap
+were not there.
+
 Verification
 ------------
 
@@ -282,3 +356,8 @@ the domain, a start point far from the origin, a segment in the plane of a
 triangle, tracing against every cell face, the cell-by-cell walk of
 ``RayTracer``, and every quadrature point of a regular mesh whose source is
 placed so that some paths pass exactly through mesh edges.
+
+The regression tests in
+``test/python/modules/linear_boltzmann_solvers/transport_uncollided`` run the
+analytic uncollided problems with both tracers against the same reference
+values, and compare the two tracers and the two tracer backends directly.
