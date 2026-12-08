@@ -236,12 +236,10 @@ GPU sweep kernels
 Device CBC requires a GPU that supports the block size and kernel-argument
 capacity of this build. OpenSn checks the limits the backend reports at setup.
 
-For each groupset and rank, GPU CBC selects a specialized kernel when all
-local cells have the same number of degrees of freedom (DOFs) and that count
-is 2, 3, 4, 6, or 8. Other ranks use a kernel that handles every supported
-count. OpenSn logs the choice at verbosity 1 (``-v 1``). The fused GPU
-``"AAH"`` scheduler (``fused_aao_sweep``) also uses a specialized kernel when
-all local cells have the same DOF count.
+Device CBC and fused device AAH can use fixed kernels on ranks with uniform
+cell sizes. The supported fixed sizes are 2, 3, 4, 6, and 8 spatial degrees of
+freedom (DOFs). Both sweep types can use runtime dispatch. OpenSn logs the
+choice at verbosity 1 (``-v 1``).
 
 GPU ``"AAH"`` and ``"CBC"`` sweeps can share geometry across energy groups in
 both MPI modes. This is available on CUDA devices with 32-lane warps, HIP

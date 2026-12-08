@@ -9,6 +9,7 @@
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/math/quadratures/angular/curvilinear_product_quadrature.h"
 #include "framework/logging/log.h"
+#include "framework/gpu/device_memory.h"
 #include "framework/runtime.h"
 #include <algorithm>
 #include <unordered_map>
@@ -259,14 +260,14 @@ SweepScheduler::ScheduleAlgoFIFO(SweepChunk& sweep_chunk)
 #ifndef __OPENSN_WITH_GPU__
 
 void
-SweepScheduler::ScheduleAlgoAAO(SweepChunk&)
+SweepScheduler::ScheduleAlgoAAO(SweepChunk& /*sweep_chunk*/)
 {
   throw std::runtime_error("SweepScheduler::ScheduleAlgoAAO: AAO scheduling is only "
                            "available for builds with GPU support.");
 }
 
 void
-SweepScheduler::ScheduleAlgoAsyncFIFO(SweepChunk&)
+SweepScheduler::ScheduleAlgoAsyncFIFO(SweepChunk& /*sweep_chunk*/)
 {
   throw std::runtime_error("SweepScheduler::ScheduleAlgoAsyncFIFO: ASYNC_FIFO scheduling is only "
                            "available for builds with GPU support.");
@@ -279,7 +280,7 @@ SweepScheduler::ScheduleAlgoAsyncFIFOLagged(SweepChunk& sweep_chunk)
 }
 
 void
-SweepScheduler::ScheduleAlgoAAOFused(SweepChunk&)
+SweepScheduler::ScheduleAlgoAAOFused(SweepChunk& /*sweep_chunk*/)
 {
   throw std::runtime_error("SweepScheduler::ScheduleAlgoAAOFused: ALL_AT_ONCE_FUSED scheduling "
                            "is only available for builds with GPU support.");
@@ -321,6 +322,12 @@ SweepScheduler::Sweep()
         mpi_comm.size() > 1)
       detail::RunSweepStepOrAbort([] { throw; }, "Host sweep preparation");
     throw;
+  }
+  if (not first_sweep_done_)
+  {
+    // The first sweep makes the runtime allocate its lazy memory, for example kernel scratch.
+    first_sweep_done_ = true;
+    LogDeviceMemoryCheck("after the first sweep");
   }
 
   // Deterministic sweeps have the angular flux and outflows available on the host.

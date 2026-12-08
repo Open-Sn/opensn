@@ -508,10 +508,14 @@ protected:
   void UploadDeviceBoundarySources(int groupset_id);
 
   /**
-   * Sort the angle indices within each angle set so that one set maps exactly to another under all
-   * reflected angle mappings.
+   * Sort the angle indices within each angle set to match the reflected angle sets.
+   *
+   * A set can map to itself when all its directions are tangent to the boundary.
+   *
+   * \return Largest absolute cosine with a local face normal for a self-reflected direction.
+   *         Zero if the rank has no such faces or directions.
    */
-  void SortAngleSetsAngleIndices();
+  double SortAngleSetsAngleIndices();
 
   void ResetBoundaryCarrier();
 
@@ -669,7 +673,7 @@ private:
                       std::vector<size_t>& angle_indices,
                       std::map<uint64_t, std::shared_ptr<SweepBoundary>>& boundaries,
                       int maximum_message_size,
-                      const SweepCommunicator& sweep_communicator);
+                      const SweepCommunicator& sweep_communicator) const;
   std::shared_ptr<SweepChunk> CreateAAHD_SweepChunk(LBSGroupset& groupset);
 
   std::shared_ptr<FLUDS> CreateCBCD_FLUDS(std::size_t num_groups,

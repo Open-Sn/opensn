@@ -145,6 +145,10 @@ Example:
    {"name": "xmin", "type": "reflecting"}
 
 Use reflecting boundaries for symmetry planes or to model an infinite medium.
+A quadrature direction tangent to a planar mirror carries zero normal current.
+A GPU angle set may reflect onto itself when each direction maps to itself.
+Each such direction must satisfy :math:`|\Omega \cdot n| \le 10^{-12}` for every face of the
+reflecting boundary.
 
 .. note::
 

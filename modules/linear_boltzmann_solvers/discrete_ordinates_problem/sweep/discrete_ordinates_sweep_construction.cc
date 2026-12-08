@@ -85,7 +85,7 @@ DiscreteOrdinatesProblem::CreateAAHD_AngleSet(
   std::vector<size_t>& angle_indices,
   std::map<uint64_t, std::shared_ptr<SweepBoundary>>& boundaries,
   int maximum_message_size,
-  const SweepCommunicator& sweep_communicator)
+  const SweepCommunicator& sweep_communicator) const
 {
   throw std::runtime_error(
     "DiscreteOrdinatesProblem::CreateAAHD_AngleSet : OPENSN_WITH_CUDA not enabled.");

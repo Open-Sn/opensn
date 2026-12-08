@@ -55,6 +55,9 @@ def load_xs(groups):
 
 
 if __name__ == "__main__":
+    sweep_type = globals().get("sweep_type", "CBC")
+    sweep_options = ({"fused_aao_sweep": globals().get("fused", False)} if sweep_type == "AAH"
+                     else {"gpu_cbc_sweep_workers": globals().get("gpu_cbc_sweep_workers", 1)})
     tetrahedra = globals().get("tetrahedra", False)
     quadrilaterals = globals().get("quadrilaterals", False)
     mesh_file = globals().get("mesh_file")
@@ -94,7 +97,7 @@ if __name__ == "__main__":
         groupsets=[dict(groups_from_to=group_range, angular_quadrature=quadrature,
                         angle_aggregation_type="single" if tetrahedra else "polar",
                         inner_linear_method="petsc_gmres",
-                        allow_cycles=globals().get("cycles", False),
+                        allow_cycles=globals().get("cycles", sweep_type == "AAH"),
                         l_abs_tol=1.e-12, l_max_its=100)
                    for group_range in ranges],
         xs_map=[dict(block_ids=[0], xs=xs)],
@@ -103,10 +106,10 @@ if __name__ == "__main__":
         boundary_conditions=[dict(name=name, type="reflecting") if name == reflecting_boundary
                              else dict(name=name, type="isotropic", group_strength=flux.tolist())
                              for name in boundaries],
-        use_gpus=True, sweep_type="CBC",
+        use_gpus=True, sweep_type=sweep_type,
         options=dict(save_angular_flux=True,
                      deterministic_sweeps=globals().get("deterministic", False),
-                     gpu_cbc_sweep_workers=globals().get("gpu_cbc_sweep_workers", 1)),
+                     **sweep_options),
     )
     solver = SteadyStateSourceSolver(problem=problem)
     solver.Initialize()

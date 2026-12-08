@@ -43,7 +43,8 @@ LBSProblem::InitializeLocalGPUExtras()
   LogDeviceMemoryCheck("before the problem GPU setup", true);
   // initialize carriers
   total_xs_carrier_ = std::make_shared<TotalXSCarrier>(*this);
-  outflow_carrier_ = std::make_shared<OutflowCarrier>(*this);
+  if (not outflow_carrier_)
+    outflow_carrier_ = std::make_shared<OutflowCarrier>(*this);
   mesh_carrier_ = std::make_shared<MeshCarrier>(*this, *total_xs_carrier_, *outflow_carrier_);
   // initialize pinners
   DeviceMemoryScope memory_scope(DeviceMemoryCategory::FLUX_MIRRORS);

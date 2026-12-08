@@ -6,7 +6,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/aahd_fluds.h"
 #include "framework/utils/caliper_scopes.h"
 #include "framework/utils/collective_error.h"
-#include <utility>
+#include "framework/gpu/device_memory.h"
 
 namespace opensn
 {
@@ -17,6 +17,7 @@ DiscreteOrdinatesProblem::InitializeBoundaryCarrier()
   if (not use_gpus_)
     return;
   CaliperRegionScope cali_gpu_setup_scope("GPUSetup", CaliperGPUSetupScopeDepth());
+  DeviceMemoryScope memory_scope(DeviceMemoryCategory::BOUNDARIES);
   boundary_carrier_ = std::make_shared<BoundaryCarrier>(boundary_bank_, groupsets_);
   if (sweep_type_ == "CBC")
     boundary_carrier_->SetUpCBCDTransfers(

@@ -22,6 +22,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/wgdsa.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/tgdsa.h"
 #include "framework/mesh/mesh/mesh.h"
+#include "framework/gpu/device_memory.h"
 #include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_discontinuous.h"
 #include "framework/logging/log.h"
 #include "framework/utils/error.h"
@@ -817,6 +818,8 @@ DiscreteOrdinatesProblem::BuildRuntimeData()
   RebuildBoundaryRuntimeData();
 
   InitializeSolverSchemes();
+  if (use_gpus_)
+    LogDeviceMemoryCheck("after problem setup", true);
 }
 
 void

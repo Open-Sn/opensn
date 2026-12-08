@@ -292,7 +292,9 @@ passes: with more than one groupset, or when more than one pass is allowed.
 Allowing cycles
 ---------------
 
-``allow_cycles`` permits cycle breaking if the sweep type supports it.
+The default, ``allow_cycles=True``, permits cycle breaking if the sweep type
+supports it. Groupsets that share a quadrature object must use the same
+``allow_cycles`` value.
 CBC cuts local cell dependencies and selected nonlocal faces in cell
 cycles. If the cell graph is acyclic, CBC needs no cuts even with rank cycles.
 Set ``allow_cycles=False`` to make CBC reject cell cycles during setup.

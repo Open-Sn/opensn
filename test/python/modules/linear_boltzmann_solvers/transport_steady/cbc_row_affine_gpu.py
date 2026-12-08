@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 The OpenSn Authors <https://open-sn.github.io/opensn/>
 # SPDX-License-Identifier: MIT
-"""Check every direction and node of an exact affine flux in device CBC.
+"""Check every direction and node of an exact affine flux in device AAH and CBC.
 
 With absorption only, let phi_g = a_g + b_g*x and Q_g = sigma_g*phi_g.
 Then psi_g = phi_g - b_g*omega_x/sigma_g solves the transport equation.
@@ -89,15 +89,19 @@ if __name__ == "__main__":
     transverse = ("ymin", "ymax") if quadrilateral else ("ymin", "ymax", "zmin", "zmax")
     boundaries.extend(dict(name=name, type="reflecting") for name in transverse)
 
+    sweep_type = globals().get("sweep_type", "CBC")
+    options = {"save_angular_flux": True}
+    if sweep_type == "AAH":
+        options["fused_aao_sweep"] = globals().get("fused", False)
     problem = DiscreteOrdinatesProblem(
-        mesh=grid, num_groups=len(groups), sweep_type="CBC", use_gpus=True,
+        mesh=grid, num_groups=len(groups), sweep_type=sweep_type, use_gpus=True,
         groupsets=[dict(groups_from_to=(0, len(groups) - 1), angular_quadrature=quadrature,
-                        angle_aggregation_type="polar", allow_cycles=False,
+                        angle_aggregation_type="polar", allow_cycles=sweep_type == "AAH",
                         inner_linear_method="petsc_gmres", l_abs_tol=1e-13, l_max_its=100)],
         xs_map=[dict(block_ids=[0], xs=make_xs(total))],
         volumetric_sources=[VolumetricSource(block_ids=[0], func=VectorSpatialFunction(source))],
         boundary_conditions=boundaries,
-        options=dict(save_angular_flux=True),
+        options=options,
     )
     solver = SteadyStateSourceSolver(problem=problem)
     solver.Initialize()
@@ -116,6 +120,6 @@ if __name__ == "__main__":
               for value in metrics]
     if rank == 0:
         for name, error in zip(("PHI", "PSI", "BALANCE"), errors):
-            print(f"CBC_AFFINE_{name}_ERROR={error:.16e}", flush=True)
+            print(f"{sweep_type}_AFFINE_{name}_ERROR={error:.16e}", flush=True)
     if not solver.IsConverged() or max(errors) > 1e-9:
         raise RuntimeError("The row sweep differs from the exact affine solution.")

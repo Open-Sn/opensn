@@ -5,6 +5,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/aahd_sweep_chunk.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/aahd_fluds.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/aah.h"
+#include "framework/gpu/device_memory.h"
 #include <algorithm>
 
 namespace opensn
@@ -19,7 +20,8 @@ AAHD_AngleSet::AAHD_AngleSet(size_t id,
                              std::vector<size_t>& angle_indices,
                              std::map<uint64_t, std::shared_ptr<SweepBoundary>>& boundaries,
                              int maximum_message_size,
-                             const SweepCommunicator& sweep_communicator)
+                             const SweepCommunicator& sweep_communicator,
+                             bool use_fused_aao)
   : AngleSet(id, groupset, spds, fluds, angle_indices, boundaries),
     async_comm_(*fluds,
                 groupset.id,
@@ -27,14 +29,21 @@ AAHD_AngleSet::AAHD_AngleSet(size_t id,
                 num_groups_,
                 angle_indices.size(),
                 maximum_message_size,
-                sweep_communicator),
-    device_angle_indices_(angles_.size())
+                sweep_communicator)
 {
-  stream_ = crb::Stream();
   auto aahd_fluds = std::dynamic_pointer_cast<AAHD_FLUDS>(fluds_);
-  aahd_fluds->GetStream() = stream_;
+  // The fused scheduler sets the copy stream before it uploads delayed flux.
+  if (not use_fused_aao)
+  {
+    stream_ = crb::Stream();
+    aahd_fluds->GetStream() = stream_;
+  }
+  {
+    DeviceMemoryScope memory_scope(DeviceMemoryCategory::LAUNCH_METADATA);
+    device_angle_indices_ = crb::DeviceMemory<std::uint32_t>(angles_.size());
+    AAHD_AngleSet::SyncDeviceAngleIndices();
+  }
   aahd_fluds->GetCommonData().AddAssociatedAngleSet(this);
-  AAHD_AngleSet::SyncDeviceAngleIndices();
 }
 
 void
@@ -65,6 +74,15 @@ bool
 AAHD_AngleSet::IsReady()
 {
   return (async_comm_.TestReceiveUpstreamPsi()) && (dependency_counter_ == 0);
+}
+
+bool
+AAHD_AngleSet::IsReadyForThreadedSweep()
+{
+  if (not async_comm_.TestReceiveUpstreamPsi())
+    return false;
+  std::scoped_lock lock(m);
+  return dependency_counter_ == 0;
 }
 
 AngleSetStatus
@@ -113,6 +131,7 @@ AAHD_AngleSet::CopyBoundaryOffsetToDevice()
     device_boundary_offsets_.reset();
     return;
   }
+  DeviceMemoryScope memory_scope(DeviceMemoryCategory::FACE_TABLES);
   device_boundary_offsets_ = crb::DeviceMemory<std::uint64_t>(host_boundary_offsets_.size());
   crb::copy(device_boundary_offsets_, host_boundary_offsets_, host_boundary_offsets_.size());
   host_boundary_offsets_.clear();

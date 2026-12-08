@@ -7,6 +7,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/cbcd_sweep_chunk.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/boundary_carrier.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep_setup_error.h"
 #include "framework/mpi/sweep_communicator.h"
 #include "framework/utils/error.h"
 #include "framework/logging/log.h"
@@ -42,29 +43,40 @@ SweepScheduler::ScheduleAlgoAAO(SweepChunk& sweep_chunk)
   pool_.AssignTask(
     [this, &sweep_chunk](std::size_t i)
     {
-      auto* aahd = dynamic_cast<AAHD_AngleSet*>(angle_agg_[i].get());
-      aahd->AngleSetAdvance(sweep_chunk, AngleSetStatus::EXECUTE);
+      detail::RunSweepStepOrAbort(
+        [&]
+        {
+          auto* aahd = dynamic_cast<AAHD_AngleSet*>(angle_agg_[i].get());
+          aahd->AngleSetAdvance(sweep_chunk, AngleSetStatus::EXECUTE);
+        },
+        "Device AAH worker");
     });
 
-  // poll for readiness and launch threads
-  while (!execution_order_.empty())
-  {
-    for (auto it = execution_order_.begin(); it != execution_order_.end();)
+  detail::RunSweepStepOrAbort(
+    [&]
     {
-      auto* angle_set = dynamic_cast<AAHD_AngleSet*>(angle_agg_[*it].get());
-      if (angle_set->IsReady())
+      // poll for readiness and launch threads
+      while (!execution_order_.empty())
       {
-        pool_.Run(*it);
-        std::swap(*it, execution_order_.back());
-        execution_order_.pop_back();
+        for (std::size_t pending = 0; pending < execution_order_.size();)
+        {
+          auto* angle_set =
+            dynamic_cast<AAHD_AngleSet*>(angle_agg_[execution_order_[pending]].get());
+          if (angle_set->IsReadyForThreadedSweep())
+          {
+            pool_.Run(execution_order_[pending]);
+            std::swap(execution_order_[pending], execution_order_.back());
+            execution_order_.pop_back();
+          }
+          else
+          {
+            ++pending;
+          }
+        }
       }
-      else
-      {
-        ++it;
-      }
-    }
-  }
-  pool_.WaitAll();
+      pool_.WaitAll();
+    },
+    "Device AAH sweep");
 
   // wait for sends and receive of delayed data
   for (auto& angle_set : angle_agg_)
@@ -218,74 +230,79 @@ SweepScheduler::ScheduleAlgoAsyncFIFOImpl(SweepChunk& sweep_chunk)
   const auto& comm = angle_sets.front()->GetSweepCommunicator().GetCommunicator();
   const auto work =
     [num_workers, num_angle_sets, &angle_sets, &cbcd_sweep_chunk, &comm](std::size_t worker_id)
+  {
+    const char* operation = "initialize worker angle sets";
+    const auto abort = [&comm]
     {
-      const char* operation = "initialize worker angle sets";
+      comm.abort(EXIT_FAILURE);
+      std::terminate();
+    };
+    try
+    {
+      std::vector<std::size_t> active_angle_set_ids;
+      active_angle_set_ids.reserve((num_angle_sets + num_workers - 1) / num_workers);
+      for (std::size_t i = 0; i < num_angle_sets; ++i)
+        if (CBCD_AngleSetWorker(i, num_workers) == worker_id)
+          active_angle_set_ids.push_back(i);
+
+      while (not active_angle_set_ids.empty())
+      {
+        operation = "poll lane";
+        cbcd_sweep_chunk.PollLane(worker_id);
+        bool any_work_done = false;
+        for (std::size_t i = 0; i < active_angle_set_ids.size();)
+        {
+          auto* angle_set = angle_sets[active_angle_set_ids[i]];
+          operation = "advance angle set";
+          if constexpr (lagged)
+            any_work_done |= angle_set->TryAdvanceLaggedStep(cbcd_sweep_chunk, worker_id);
+          else
+            any_work_done |= angle_set->TryAdvanceOneStep(cbcd_sweep_chunk, worker_id);
+
+          if (angle_set->IsSweepComplete())
+          {
+            active_angle_set_ids[i] = active_angle_set_ids.back();
+            active_angle_set_ids.pop_back();
+            continue;
+          }
+
+          ++i;
+        }
+        operation = "submit fused launch";
+        cbcd_sweep_chunk.SubmitFusedLaunch(worker_id);
+        if (not any_work_done)
+          std::this_thread::yield();
+      }
+    }
+    catch (const std::exception& error)
+    {
       try
       {
-        std::vector<std::size_t> active_angle_set_ids;
-        active_angle_set_ids.reserve((num_angle_sets + num_workers - 1) / num_workers);
-        for (std::size_t i = 0; i < num_angle_sets; ++i)
-          if (CBCD_AngleSetWorker(i, num_workers) == worker_id)
-            active_angle_set_ids.push_back(i);
-
-        while (not active_angle_set_ids.empty())
-        {
-          operation = "poll lane";
-          cbcd_sweep_chunk.PollLane(worker_id);
-          bool any_work_done = false;
-          for (std::size_t i = 0; i < active_angle_set_ids.size();)
-          {
-            auto* angle_set = angle_sets[active_angle_set_ids[i]];
-            operation = "advance angle set";
-            if constexpr (lagged)
-              any_work_done |= angle_set->TryAdvanceLaggedStep(cbcd_sweep_chunk, worker_id);
-            else
-              any_work_done |= angle_set->TryAdvanceOneStep(cbcd_sweep_chunk, worker_id);
-
-            if (angle_set->IsSweepComplete())
-            {
-              active_angle_set_ids[i] = active_angle_set_ids.back();
-              active_angle_set_ids.pop_back();
-              continue;
-            }
-
-            ++i;
-          }
-          operation = "submit fused launch";
-          cbcd_sweep_chunk.SubmitFusedLaunch(worker_id);
-          if (not any_work_done)
-            std::this_thread::yield();
-        }
-      }
-      catch (const std::exception& error)
-      {
-        try
-        {
-          log.LogAllError() << "Device CBC worker " << worker_id << " failed during " << operation
-                            << ": " << error.what();
-        }
-        catch (...)
-        {
-          // Abort even if the log fails.
-        }
-        comm.abort(EXIT_FAILURE);
-        std::terminate();
+        log.LogAllError() << "Device CBC worker " << worker_id << " failed during " << operation
+                          << ": " << error.what();
       }
       catch (...)
       {
-        try
-        {
-          log.LogAllError() << "Device CBC worker " << worker_id << " failed during " << operation
-                            << ": an unknown error occurred";
-        }
-        catch (...)
-        {
-          // Abort even if the log fails.
-        }
-        comm.abort(EXIT_FAILURE);
-        std::terminate();
+        // Abort even if the log fails.
+        abort();
       }
-    };
+      abort();
+    }
+    catch (...)
+    {
+      try
+      {
+        log.LogAllError() << "Device CBC worker " << worker_id << " failed during " << operation
+                          << ": an unknown error occurred";
+      }
+      catch (...)
+      {
+        // Abort even if the log fails.
+        abort();
+      }
+      abort();
+    }
+  };
   detail::RunSweepStepOrAbort(
     [&]
     {

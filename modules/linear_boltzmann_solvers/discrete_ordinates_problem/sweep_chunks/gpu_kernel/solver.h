@@ -395,6 +395,18 @@ ComputeSurfaceIntegral(double* sweep_matrix,
           CosineRoundingSecondProduct(direction, face),
           ReadPackedCBCFace<ndofs>(
             resolved, cell_edge_data + cell.num_faces, face_node_counter, face.num_face_nodes));
+      else if constexpr (k == SweepKind::AAH and register_resident and
+                         ndofs > max_register_resident_dofs)
+        AddIncomingFaceRegisterResident<ndofs>(
+          sweep_matrix,
+          psi,
+          face,
+          CosineRoundingSecondProduct(direction, face),
+          ReadAAHFace<ndofs>(args,
+                             cell_edge_data + face_node_counter,
+                             face.num_face_nodes,
+                             angle_group_idx,
+                             group_idx));
       else if constexpr (k == SweepKind::CBC)
       {
         const double mu = DirectionCosine(direction, face);

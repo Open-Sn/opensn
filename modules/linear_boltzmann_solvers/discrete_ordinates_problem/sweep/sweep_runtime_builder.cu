@@ -18,15 +18,11 @@
 namespace opensn::detail
 {
 
-namespace
-{
-
-template <typename T>
 void
-BuildGPUFludsCommonData(SweepRuntime& runtime,
-                        const SpatialDiscretization& discretization,
-                        const std::vector<CellFaceNodalMapping>& grid_nodal_mappings,
-                        std::size_t max_threads)
+BuildAAHGPUFludsCommonData(SweepRuntime& runtime,
+                           const SpatialDiscretization& discretization,
+                           const std::vector<CellFaceNodalMapping>& grid_nodal_mappings,
+                           std::size_t num_setup_threads)
 {
   struct WorkItem
   {
@@ -43,27 +39,20 @@ BuildGPUFludsCommonData(SweepRuntime& runtime,
   if (work.empty())
     return;
 
-  const auto nthreads = SetupThreadCount(max_threads, work.size());
+  const auto nthreads = SetupThreadCount(num_setup_threads, work.size());
   log.Log() << "FLUDS construction: " << work.size() << " angles (" << nthreads << " thread(s))";
-  std::vector<std::unique_ptr<T>> result(work.size());
+  const auto node_layout =
+    std::make_shared<AAHD_FaceNodeLayout>(*discretization.GetGrid(), discretization);
+  std::vector<std::unique_ptr<AAHD_FLUDSCommonData>> result(work.size());
   const auto construct = [&](std::size_t i)
-  { result[i] = std::make_unique<T>(*work[i].spds, grid_nodal_mappings, discretization); };
+  {
+    result[i] = std::make_unique<AAHD_FLUDSCommonData>(
+      *work[i].spds, grid_nodal_mappings, discretization, node_layout);
+  };
   ParallelFor(work.size(), nthreads, construct);
   for (std::size_t i = 0; i < work.size(); ++i)
     runtime.quadrature_fluds_commondata_map[work[i].quadrature].push_back(std::move(result[i]));
   log.Log() << "FLUDS construction done";
-}
-
-} // namespace
-
-void
-BuildAAHGPUFludsCommonData(SweepRuntime& runtime,
-                           const SpatialDiscretization& discretization,
-                           const std::vector<CellFaceNodalMapping>& grid_nodal_mappings,
-                           std::size_t num_setup_threads)
-{
-  BuildGPUFludsCommonData<AAHD_FLUDSCommonData>(
-    runtime, discretization, grid_nodal_mappings, num_setup_threads);
 }
 
 void

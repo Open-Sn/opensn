@@ -1507,8 +1507,6 @@ LBSProblem::InitializeParrays()
   }
 
   sweep_communicator_ = std::make_shared<SweepCommunicator>(mpi_comm, groupsets_.size());
-
-  opensn::mpi_comm.barrier();
   log.Log() << "Done with parallel arrays" << std::endl;
 }
 

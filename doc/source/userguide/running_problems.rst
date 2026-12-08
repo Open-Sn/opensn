@@ -58,7 +58,8 @@ from one rank, raise an exception or call ``MPI.COMM_WORLD.Abort()``.
    information, make sure that the run configuration is compatible with the
    intended decomposition.
 
-The ``max_mpi_message_size`` problem option sets the largest MPI message, in
+The minimum ``max_mpi_message_size`` is 1024 bytes, including the OpenSn message
+header where present. The option sets the largest MPI message, in
 bytes, for AAH and CBC on CPUs and GPUs. These sweeps split larger angular-flux
 transfers into messages within the limit. Ordinary host CBC messages use the
 sending rank's limit. Delayed host CBC chunks use the smallest limit across all
