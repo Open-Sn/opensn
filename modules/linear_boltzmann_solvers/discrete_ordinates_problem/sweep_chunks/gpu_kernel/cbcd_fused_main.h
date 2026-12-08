@@ -27,6 +27,21 @@ namespace opensn::gpu_kernel
 /// Sentinel selecting the kernel that dispatches every supported cell DOF count.
 inline constexpr std::uint32_t CBCD_ALL_CELL_DOFS = 0;
 
+/// HIP: smallest number of waves of the all-counts kernel on each execution unit (SIMD). The
+/// all-counts kernel compiles every cell DOF count up to LBSProblem::max_dofs_gpu, and the largest
+/// count sets its register count, also for blocks of smaller cells. Four waves is the budget that
+/// HIP Clang gives a kernel without a launch bound (1024 threads: 16 waves of 64 threads on the
+/// four execution units of a compute unit), which is 128 VGPRs per thread. The larger cell sizes
+/// then spill to scratch memory. On gfx942 with mixed tetrahedral and prismatic cells, this budget
+/// sweeps about twice as fast as the one wave that the full register count allows. Fixed-DOF
+/// kernels set no limit.
+inline constexpr unsigned int CBCD_ALL_COUNTS_MIN_WAVES_PER_EU = 4;
+
+/// HIP: smallest number of waves on each execution unit for the kernel of fixed_ndofs.
+template <std::uint32_t fixed_ndofs>
+inline constexpr unsigned int CBCD_MIN_WAVES_PER_EU =
+  fixed_ndofs == CBCD_ALL_CELL_DOFS ? CBCD_ALL_COUNTS_MIN_WAVES_PER_EU : 1U;
+
 inline constexpr unsigned int CBCD_DYNAMIC_SHARED_BYTES = 0;
 
 /// Explicit kernel argument layout for size and alignment checks.
@@ -220,7 +235,8 @@ CBCDSweepBlock(const crb::Index& index,
 ///
 /// The argument table and the saved-flux pointer table are separate read-only allocations.
 /// fixed_ndofs selects a register-resident system for that cell size. Zero dispatches per cell
-/// with the default register policy. Only dispatch a fixed count on a matching local mesh.
+/// and keeps CBCD_ALL_COUNTS_MIN_WAVES_PER_EU waves per execution unit on HIP. Only dispatch a
+/// fixed count on a matching local mesh.
 #if defined(__NVCC__) || defined(__HIPCC__)
 template <typename Launch,
           std::uint32_t fixed_ndofs,
@@ -228,17 +244,19 @@ template <typename Launch,
           bool packed_rows = false,
           bool quad = false>
 __CRB_GLOBAL_FUNC__ void
-CRB_LAUNCH_BOUNDS(threshold) CBCDFusedSweepKernel(
+CRB_MIN_WAVES_PER_EU(CBCD_MIN_WAVES_PER_EU<fixed_ndofs>) CRB_LAUNCH_BOUNDS(threshold)
+  CBCDFusedSweepKernel(
 #ifdef __NVCC__
-  crb::Index index,
+    crb::Index index,
 #endif
-  const CRB_GRID_CONSTANT Launch launch_parameter,
-  const Arguments<SweepKind::CBC>* __restrict__ arguments,
-  double* const* __restrict__ saved_psi,
-  // The kernel does not read num_blocks, because the grid has one block for each logical block.
-  // The parameter keeps the parameter list the same as CBCD_ExplicitArguments and the SYCL kernel.
-  // IsCBCDKernelSignatureMirrored and IsCBCDExplicitArgumentLayoutValid check this layout.
-  std::uint64_t /*num_blocks*/)
+    const CRB_GRID_CONSTANT Launch launch_parameter,
+    const Arguments<SweepKind::CBC>* __restrict__ arguments,
+    double* const* __restrict__ saved_psi,
+    // The kernel does not read num_blocks, because the grid has one block for each logical block.
+    // The parameter keeps the parameter list the same as CBCD_ExplicitArguments and the SYCL
+    // kernel. IsCBCDKernelSignatureMirrored and IsCBCDExplicitArgumentLayoutValid check this
+    // layout.
+    std::uint64_t /*num_blocks*/)
 {
 #ifdef __HIPCC__
   const crb::Index index{};
