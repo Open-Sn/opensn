@@ -16,7 +16,7 @@ namespace
 {
 
 inline void
-UpdateRange(std::vector<std::vector<double>>& target, std::vector<std::span<double>>& view)
+UpdateRange(std::vector<SimdVector<double>>& target, std::vector<std::span<double>>& view)
 {
   view.resize(target.size());
   for (std::size_t i = 0; i < target.size(); ++i)
@@ -370,9 +370,9 @@ void
 AAH_FLUDS::AllocateOutgoingPsi()
 {
   std::size_t num_loc_sucs = spds_.GetLocationSuccessors().size();
-  deplocI_outgoing_psi_.resize(num_loc_sucs, std::vector<double>());
+  deplocI_outgoing_psi_.resize(num_loc_sucs, SimdVector<double>());
   if (csda_enabled_)
-    deplocI_outgoing_psiE_.resize(num_loc_sucs, std::vector<double>());
+    deplocI_outgoing_psiE_.resize(num_loc_sucs, SimdVector<double>());
   for (size_t deplocI = 0; deplocI < num_loc_sucs; ++deplocI)
   {
     deplocI_outgoing_psi_[deplocI].resize(
@@ -411,9 +411,9 @@ void
 AAH_FLUDS::AllocatePrelocIOutgoingPsi()
 {
   std::size_t num_loc_deps = spds_.GetLocationDependencies().size();
-  prelocI_outgoing_psi_.resize(num_loc_deps, std::vector<double>());
+  prelocI_outgoing_psi_.resize(num_loc_deps, SimdVector<double>());
   if (csda_enabled_)
-    prelocI_outgoing_psiE_.resize(num_loc_deps, std::vector<double>());
+    prelocI_outgoing_psiE_.resize(num_loc_deps, SimdVector<double>());
   for (size_t prelocI = 0; prelocI < num_loc_deps; ++prelocI)
   {
     prelocI_outgoing_psi_[prelocI].resize(
