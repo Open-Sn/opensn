@@ -948,6 +948,14 @@ DiscreteOrdinatesProblem::GetAAHCellSweepData()
   return *aah_cell_sweep_data_;
 }
 
+std::shared_ptr<MassWeightedSourceStorage>
+DiscreteOrdinatesProblem::GetMassWeightedSourceStorage()
+{
+  if (not mass_weighted_source_storage_)
+    mass_weighted_source_storage_ = std::make_shared<MassWeightedSourceStorage>();
+  return mass_weighted_source_storage_;
+}
+
 void
 DiscreteOrdinatesProblem::ComputeFluxFromUncollided()
 {

@@ -19,7 +19,7 @@ Merge(const std::uint32_t& high, const std::uint32_t& low)
 } // namespace
 
 OutflowBank::OutflowBank(const Mesh& grid, unsigned int num_groups, bool include_internal_faces)
-  : views_(grid.GetLocalCellCount())
+  : views_(grid.GetLocalCellCount()), include_internal_faces_(include_internal_faces)
 {
   for (const auto& cell : grid.GetLocalCells())
     views_[cell->local_id] = CellOutflowView(cell->faces.size(), num_groups);

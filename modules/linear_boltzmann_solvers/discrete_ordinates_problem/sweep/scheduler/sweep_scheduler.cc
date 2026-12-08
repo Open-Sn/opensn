@@ -5,6 +5,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/aah.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/aah_fluds.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep_setup_error.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/math/quadratures/angular/curvilinear_product_quadrature.h"
 #include "framework/logging/log.h"
@@ -269,19 +270,34 @@ SweepScheduler::Sweep()
 {
   // Fetch the flux blocks on this thread before any kernel runs, and before BeginSweep reads
   // them; a solver may have redirected them.
-  sweep_chunk_.FetchFluxBlocks();
-  sweep_chunk_.BeginSweep();
-  if (scheduler_type_ == SchedulingAlgorithm::ASYNC_FIFO)
-    ScheduleAlgoAsyncFIFO(sweep_chunk_);
-  else if (scheduler_type_ == SchedulingAlgorithm::FIRST_IN_FIRST_OUT)
-    ScheduleAlgoFIFO(sweep_chunk_);
-  else if (scheduler_type_ == SchedulingAlgorithm::ALL_AT_ONCE)
-    ScheduleAlgoAAO(sweep_chunk_);
-  else if (scheduler_type_ == SchedulingAlgorithm::ALL_AT_ONCE_FUSED)
-    ScheduleAlgoAAOFused(sweep_chunk_);
-  else if (scheduler_type_ == SchedulingAlgorithm::DEPTH_OF_GRAPH)
-    ScheduleAlgoDOG(sweep_chunk_);
-  sweep_chunk_.EndSweep();
+  bool prepared = false;
+  try
+  {
+    sweep_chunk_.FetchFluxBlocks();
+    sweep_chunk_.BeginSweep();
+    prepared = true;
+    if (scheduler_type_ == SchedulingAlgorithm::ASYNC_FIFO)
+      ScheduleAlgoAsyncFIFO(sweep_chunk_);
+    else if (scheduler_type_ == SchedulingAlgorithm::FIRST_IN_FIRST_OUT)
+      ScheduleAlgoFIFO(sweep_chunk_);
+    else if (scheduler_type_ == SchedulingAlgorithm::ALL_AT_ONCE)
+      ScheduleAlgoAAO(sweep_chunk_);
+    else if (scheduler_type_ == SchedulingAlgorithm::ALL_AT_ONCE_FUSED)
+      ScheduleAlgoAAOFused(sweep_chunk_);
+    else if (scheduler_type_ == SchedulingAlgorithm::DEPTH_OF_GRAPH)
+      ScheduleAlgoDOG(sweep_chunk_);
+    sweep_chunk_.EndSweep();
+  }
+  catch (...)
+  {
+    sweep_chunk_.ReleaseMassWeightedSource();
+    if (not prepared and
+        (scheduler_type_ == SchedulingAlgorithm::FIRST_IN_FIRST_OUT or
+         scheduler_type_ == SchedulingAlgorithm::DEPTH_OF_GRAPH) and
+        mpi_comm.size() > 1)
+      detail::RunSweepStepOrAbort([] { throw; }, "Host sweep preparation");
+    throw;
+  }
 
   // Every scheduler has left the scalar flux moments, outflows, and angular flux on the host.
   if (deterministic_sweeps_)
