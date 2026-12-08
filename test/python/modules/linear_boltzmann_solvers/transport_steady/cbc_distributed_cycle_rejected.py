@@ -51,6 +51,7 @@ if __name__ == "__main__":
         DiscreteOrdinatesProblem(
             mesh=grid, num_groups=len(groupsets), groupsets=groupsets,
             xs_map=[{"block_ids": [0], "xs": xs}], sweep_type="CBC",
+            use_gpus=globals().get("use_gpus", False),
         )
     except RuntimeError as error:
         message = str(error)

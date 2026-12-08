@@ -58,12 +58,12 @@ from one rank, raise an exception or call ``MPI.COMM_WORLD.Abort()``.
    information, make sure that the run configuration is compatible with the
    intended decomposition.
 
-The minimum ``max_mpi_message_size`` is 1024 bytes, including the OpenSn message
-header where present. The option sets the largest MPI message, in
-bytes, that an AAH sweep sends, on the CPU and on the GPU, and that a CBC sweep
-sends on the CPU. Larger angular-flux transfers are split into messages of at
-most this size. Ordinary host CBC messages use the sending rank's limit. Delayed
-host CBC chunks use the smallest limit across all ranks. The default, 4194304
+The ``max_mpi_message_size`` problem option sets the largest MPI message, in
+bytes, for AAH and CBC on CPUs and GPUs. These sweeps split larger angular-flux
+transfers into messages within the limit. Ordinary host CBC messages use the
+sending rank's limit. Delayed host CBC chunks use the smallest limit across all
+ranks. All ranks must use the same limit for device CBC. The limit applies
+separately to each control message and each payload chunk. The default, 4194304
 bytes (4 MiB), sends most transfers whole. Small limits split large transfers
 into many messages, and each one adds posting, matching, and polling work. With
 a 32 KiB limit, GPU sweeps on a few nodes ran up to 2.8 times slower. Messages
@@ -120,6 +120,8 @@ Practical guidance:
   possible.
 * If a GPU run fails immediately, check the build configuration, and whether the
   problem is steady-state or transient.
+* See :doc:`discrete_ordinates_problems` for GPU CBC worker and sweep setup
+  options, MPI requirements, and host-buffer support.
 
 Each MPI rank selects its GPU at startup:
 
@@ -159,12 +161,18 @@ Each MPI rank selects its GPU at startup:
    formulation. The same mesh, materials, groupsets, sources, and solver setup
    should usually be validated on CPU first.
 
+Device CBC shares face metadata across compatible angle sets and groupsets.
+Each angle set keeps its own local face flux.
+
 GPU-aware MPI
 -------------
 
-With ``-DOPENSN_USE_GPU_AWARE_MPI=ON``, AAH sweeps on the GPU pass device
-buffers directly to MPI instead of copying them through host memory. The MPI
-library must support the GPU backend. CMake checks the library when it can:
+With ``-DOPENSN_USE_GPU_AWARE_MPI=ON``, GPU AAH and CBC pass device
+angular-flux buffers directly to MPI. The MPI library must support the GPU
+backend. With the option disabled, AAH stages angular flux through host memory.
+Device CBC uses the same device storage in both MPI modes. With the option
+disabled, it copies ordinary and lagged values through pinned host buffers at
+MPI transfers. CMake's checks depend on the MPI library.
 
 * Cray MPICH: CMake links the GPU Transport Layer library (``libmpi_gtl_hsa``
   for HIP, ``libmpi_gtl_cuda`` for CUDA). Set ``MPICH_GPU_SUPPORT_ENABLED=1``

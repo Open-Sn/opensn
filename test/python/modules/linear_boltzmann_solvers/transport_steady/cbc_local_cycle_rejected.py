@@ -19,6 +19,7 @@ from pyopensn.xs import MultiGroupXS
 from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
 
 if __name__ == "__main__":
+    gpu = globals().get("use_gpus", False)
     if size != 2:
         sys.exit("This test requires two ranks.")
     grid = ExtruderMeshGenerator(
@@ -41,7 +42,7 @@ if __name__ == "__main__":
                 "allow_cycles": False,
             }],
             xs_map=[{"block_ids": [0], "xs": xs}],
-            sweep_type="CBC",
+            sweep_type="CBC", use_gpus=gpu,
         )
         SteadyStateSourceSolver(problem=problem).Initialize()
     except RuntimeError as error:

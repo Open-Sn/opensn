@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <span>
 #include <numeric>
@@ -497,6 +498,175 @@ BuildMinimumLocalFaceSlotPlan(const std::vector<std::uint32_t>& successor_rank_o
   return planner.Solve(face_slot_ids);
 }
 
+std::vector<std::uint32_t>
+BuildCBCUniformIncomingLocalFacePredecessors(std::uint32_t num_tasks,
+                                             std::span<const CBCOrdinaryFace> faces,
+                                             std::uint32_t num_receives)
+{
+  using IDs = std::vector<std::uint32_t>;
+  if (num_receives > faces.size())
+    throw std::invalid_argument("Device CBC handoff has an invalid receive count.");
+  if (faces.empty())
+    return {};
+  CheckFaceCount(faces.size());
+  CheckCBCFlowNetworkSize(std::uint64_t{num_tasks} + 2, 0);
+
+  const auto source = num_tasks;
+  const auto sink = source + 1;
+  IDs local_heads(num_tasks, CBC_NO_FACE), receive_heads(num_tasks, CBC_NO_FACE);
+  IDs writers(num_tasks + 1), local_counts(num_tasks), receive_counts(num_tasks);
+  IDs next(faces.size());
+  for (std::size_t i = faces.size(); i-- > 0;)
+  {
+    const auto& face = faces[i];
+    if (face.reader >= num_tasks or face.nodes == 0 or face.nodes != faces.front().nodes or
+        (i < num_receives ? face.producer != CBC_NO_FACE : face.producer >= face.reader))
+      throw std::invalid_argument("Device CBC handoff has an invalid face endpoint.");
+    if (i < num_receives)
+    {
+      next[i] = std::exchange(receive_heads[face.reader], static_cast<std::uint32_t>(i));
+      ++receive_counts[face.reader];
+    }
+    else
+    {
+      next[i] = std::exchange(local_heads[face.reader], static_cast<std::uint32_t>(i));
+      ++local_counts[face.reader];
+      ++writers[face.producer + 1];
+    }
+  }
+  writers.front() = num_receives;
+  std::partial_sum(writers.begin(), writers.end(), writers.begin());
+  for (std::size_t id = num_receives; id < faces.size(); ++id)
+    if (id < writers[faces[id].producer] or id >= writers[faces[id].producer + 1])
+      throw std::invalid_argument("Device CBC handoff faces are outside producer order.");
+
+  // Without a local face, no receive can save a private slot.
+  IDs predecessors(faces.size(), CBC_NO_FACE);
+  if (num_receives == faces.size())
+    return predecessors;
+
+  IDs offsets(std::size_t{num_tasks} + 3);
+  std::uint64_t num_arc_pairs = 0;
+  const auto count_arc = [&](auto from, auto to)
+  {
+    ++offsets[from + 1];
+    ++offsets[to + 1];
+    ++num_arc_pairs;
+  };
+  for (std::size_t id = num_receives; id < faces.size(); ++id)
+    count_arc(faces[id].producer, faces[id].reader);
+  IDs next_writer = writers;
+  const auto take = [&](auto& head) { return std::exchange(head, next[head]); };
+  for (std::uint32_t task = 0; task < num_tasks; ++task)
+  {
+    // Pair a local release and a writer at the same task. Paths through this task can
+    // exchange their ends, so this pair does not reduce the maximum number of handoffs.
+    while (local_counts[task] != 0 and next_writer[task] < writers[task + 1])
+    {
+      predecessors[next_writer[task]++] = take(local_heads[task]);
+      --local_counts[task];
+    }
+    if (local_counts[task] != 0 or receive_counts[task] != 0)
+      count_arc(source, task);
+    if (next_writer[task] < writers[task + 1])
+      count_arc(task, sink);
+  }
+  CheckCBCFlowNetworkSize(std::uint64_t{num_tasks} + 2, num_arc_pairs);
+
+  std::partial_sum(offsets.begin(), offsets.end(), offsets.begin());
+  std::vector<FlowArc> arcs(offsets.back());
+  IDs cursor = offsets;
+  const auto add_arc = [&](auto from, auto to, auto capacity)
+  {
+    const auto arc = cursor[from]++;
+    const auto reverse = cursor[to]++;
+    arcs[arc] = {to, reverse, capacity};
+    arcs[reverse] = {from, arc, 0};
+    return arc;
+  };
+  IDs supplies(num_tasks, CBC_NO_FACE), demands(num_tasks, CBC_NO_FACE);
+  IDs dependencies(faces.size() - num_receives);
+  for (std::uint32_t task = 0; task < num_tasks; ++task)
+  {
+    if (local_counts[task] != 0 or receive_counts[task] != 0)
+      supplies[task] = add_arc(source, task, local_counts[task]);
+    if (next_writer[task] < writers[task + 1])
+      demands[task] = add_arc(task, sink, writers[task + 1] - next_writer[task]);
+    for (auto id = writers[task]; id < writers[task + 1]; ++id)
+      dependencies[id - num_receives] =
+        add_arc(task, faces[id].reader, static_cast<std::uint32_t>(faces.size()));
+  }
+
+  IDs capacities(arcs.size());
+  TaskNetwork network{offsets.data(), arcs.data(), num_tasks + 2};
+  const auto augment = [&]
+  {
+    std::ranges::transform(arcs, capacities.begin(), &FlowArc::residual);
+    return boost::boykov_kolmogorov_max_flow(
+      network,
+      boost::make_iterator_property_map(capacities.cbegin(), VertexIndexMap{}),
+      ResidualCapacityMap{arcs.data()},
+      ReverseEdgeMap{arcs.data()},
+      VertexIndexMap{},
+      source,
+      sink);
+  };
+
+  // Complete the local matching first. Add receives to its residual network. Each new
+  // link replaces a private head, and every matched local release stays matched.
+  const auto local_flow = augment();
+  const auto paired =
+    std::ranges::count_if(predecessors, [](auto id) { return id != CBC_NO_FACE; });
+  for (std::uint32_t task = 0; task < num_tasks; ++task)
+    if (supplies[task] != CBC_NO_FACE)
+    {
+      auto& residual = arcs[supplies[task]].residual;
+      local_counts[task] -= residual;
+      residual = receive_counts[task];
+    }
+  const auto receive_flow = num_receives != 0 ? augment() : 0;
+  // Check the final private bank. Before the receive stage, the bank can exceed this range.
+  const std::uint64_t private_slots =
+    faces.size() - num_receives - paired - local_flow - receive_flow;
+  if (private_slots * faces.front().nodes > CBC_NO_FACE)
+    throw std::length_error("CBC local face slot nodes exceed their 32-bit offset range.");
+
+  // Follow the flow on forward arcs. A sink unit identifies an unused writer.
+  // Each path from a release to a writer proves that the slot can pass between them.
+  cursor = writers;
+  const auto flow = [&](auto face_id) -> auto&
+  { return arcs[arcs[dependencies[face_id - num_receives]].reverse].residual; };
+  IDs sink_units(num_tasks);
+  for (std::uint32_t task = 0; task < num_tasks; ++task)
+    if (demands[task] != CBC_NO_FACE)
+      sink_units[task] = writers[task + 1] - next_writer[task] - arcs[demands[task]].residual;
+  for (std::uint32_t task = 0; task < num_tasks; ++task)
+    if (supplies[task] != CBC_NO_FACE)
+    {
+      const auto from_local = local_counts[task];
+      const auto from_receive = receive_counts[task] - arcs[supplies[task]].residual;
+      for (std::uint32_t i = 0; i < from_local + from_receive; ++i)
+      {
+        const auto released = take(i < from_local ? local_heads[task] : receive_heads[task]);
+        auto writer_task = task;
+        while (sink_units[writer_task] == 0)
+        {
+          auto& id = cursor[writer_task];
+          const auto end = writers[writer_task + 1];
+          while (id < end and flow(id) == 0)
+            ++id;
+          if (id == end)
+            throw std::logic_error("Device CBC handoff flow has no path to a writer.");
+          --flow(id);
+          writer_task = faces[id].reader;
+        }
+        --sink_units[writer_task];
+        predecessors[next_writer[writer_task]++] = released;
+      }
+    }
+  return predecessors;
+}
+
 CBCOrdinaryFacePlan
 BuildCBCIncomingLocalFaceSlotPlan(std::uint32_t num_tasks, std::span<const CBCOrdinaryFace> faces)
 {
@@ -561,6 +731,217 @@ BuildCBCIncomingLocalFaceSlotPlan(std::uint32_t num_tasks, std::span<const CBCOr
   std::partial_sum(
     plan.slot_node_offsets.begin(), plan.slot_node_offsets.end(), plan.slot_node_offsets.begin());
   return plan;
+}
+
+// The fitting pairs form a bipartite graph. The sets of slots that receives can cover are the
+// independent sets of a transversal matroid. Taking the slots in order of decreasing width and
+// keeping each slot that can still be covered gives the maximum covered width (Edmonds 1971). All
+// widths are positive, so the result is also a maximum matching.
+//
+// A flow network finds the cover for each width in turn. Level k is a copy of the task graph for
+// the k-th widest slot width. A receive enters at the level of the widest slot that it fits, and
+// an arc at each task goes to the next narrower level. A slot leaves at its level and first writer
+// task. Before level k is solved, its sink arcs open. Boost BK augments the residual network of
+// the previous levels. An augmenting path never passes through the sink, so a covered slot stays
+// covered.
+std::vector<std::uint32_t>
+CoverCBCSlotsWithReceives(std::uint32_t num_tasks,
+                          std::span<const CBCOrdinaryFace> faces,
+                          std::uint32_t num_receives,
+                          std::span<const CBCPrivateSlot> slots)
+{
+  using IDs = std::vector<std::uint32_t>;
+  IDs cover(slots.size(), CBC_NO_FACE);
+  if (num_receives > faces.size())
+    throw std::invalid_argument("CBC slot cover has an invalid receive count.");
+  if (num_receives == 0 or slots.empty())
+    return cover;
+  CheckFaceCount(faces.size());
+  if (slots.size() >= CBC_NO_FACE)
+    throw std::length_error("CBC slot cover has too many slots.");
+
+  std::vector<std::uint16_t> widths;
+  widths.reserve(slots.size());
+  for (const auto& slot : slots)
+  {
+    if (slot.first_writer >= num_tasks or slot.width == 0)
+      throw std::invalid_argument("CBC slot cover has an invalid slot.");
+    widths.push_back(slot.width);
+  }
+  std::ranges::sort(widths, std::greater{});
+  widths.erase(std::unique(widths.begin(), widths.end()), widths.end());
+  const auto num_levels = static_cast<std::uint32_t>(widths.size());
+  // The level of the widest slot width that does not exceed `width`, or num_levels.
+  const auto level = [&](std::uint16_t width)
+  {
+    return static_cast<std::uint32_t>(std::ranges::lower_bound(widths, width, std::greater{}) -
+                                      widths.begin());
+  };
+  const auto num_layer_vertices = std::uint64_t{num_levels} * num_tasks;
+  CheckCBCFlowNetworkSize(num_layer_vertices + 2, 0);
+  const auto vertex = [&](std::uint32_t k, std::uint32_t task) { return k * num_tasks + task; };
+  const auto source = static_cast<std::uint32_t>(num_layer_vertices);
+  const auto sink = source + 1;
+
+  // Receives by entry vertex and slots by exit vertex, in ID order.
+  using Entry = std::pair<std::uint32_t, std::uint32_t>;
+  std::vector<Entry> heads, tails;
+  for (std::uint32_t id = 0; id < num_receives; ++id)
+  {
+    const auto& face = faces[id];
+    if (face.producer != CBC_NO_FACE or face.reader >= num_tasks)
+      throw std::invalid_argument("CBC slot cover has an invalid received face.");
+    if (const auto k = level(face.nodes); k < num_levels)
+      heads.emplace_back(vertex(k, face.reader), id);
+  }
+  if (heads.empty())
+    return cover;
+  for (std::uint32_t id = 0; id < slots.size(); ++id)
+    tails.emplace_back(vertex(level(slots[id].width), slots[id].first_writer), id);
+  std::ranges::sort(heads);
+  std::ranges::sort(tails);
+
+  // Distinct task dependencies of the local faces.
+  std::vector<Entry> dependencies;
+  {
+    IDs last_producer(num_tasks, CBC_NO_FACE);
+    for (auto id = num_receives; id < faces.size(); ++id)
+    {
+      const auto& face = faces[id];
+      if (face.producer >= face.reader or face.reader >= num_tasks)
+        throw std::invalid_argument("CBC slot cover has an invalid local face.");
+      if (std::exchange(last_producer[face.reader], face.producer) != face.producer)
+        dependencies.emplace_back(face.producer, face.reader);
+    }
+  }
+
+  IDs offsets(num_layer_vertices + 3, 0);
+  std::uint64_t num_arc_pairs = 0;
+  const auto count_arc = [&](std::uint32_t from, std::uint32_t to)
+  {
+    ++offsets[from + 1];
+    ++offsets[to + 1];
+    ++num_arc_pairs;
+  };
+  const auto for_each_group = [](const std::vector<Entry>& entries, const auto& visit)
+  {
+    for (std::size_t begin = 0; begin != entries.size();)
+    {
+      auto end = begin + 1;
+      while (end != entries.size() and entries[end].first == entries[begin].first)
+        ++end;
+      visit(entries[begin].first, begin, end);
+      begin = end;
+    }
+  };
+  for_each_group(heads, [&](auto v, auto, auto) { count_arc(source, v); });
+  for_each_group(tails, [&](auto v, auto, auto) { count_arc(v, sink); });
+  for (std::uint32_t k = 0; k < num_levels; ++k)
+  {
+    for (const auto& [producer, reader] : dependencies)
+      count_arc(vertex(k, producer), vertex(k, reader));
+    if (k + 1 < num_levels)
+      for (std::uint32_t task = 0; task < num_tasks; ++task)
+        count_arc(vertex(k, task), vertex(k + 1, task));
+  }
+  CheckCBCFlowNetworkSize(num_layer_vertices + 2, num_arc_pairs);
+  std::partial_sum(offsets.begin(), offsets.end(), offsets.begin());
+
+  std::vector<FlowArc> arcs(offsets.back());
+  IDs cursor(offsets.begin(), offsets.end() - 1);
+  const auto add_arc = [&](std::uint32_t from, std::uint32_t to, std::uint32_t capacity)
+  {
+    const auto arc = cursor[from]++;
+    const auto reverse = cursor[to]++;
+    arcs[arc] = {to, reverse, capacity};
+    arcs[reverse] = {from, arc, 0};
+    return arc;
+  };
+  IDs source_arcs, sink_arcs, sink_capacities;
+  for_each_group(
+    heads,
+    [&](auto v, auto begin, auto end)
+    { source_arcs.push_back(add_arc(source, v, static_cast<std::uint32_t>(end - begin))); });
+  // Sink arcs open when their level is solved.
+  for_each_group(tails,
+                 [&](auto v, auto begin, auto end)
+                 {
+                   sink_arcs.push_back(add_arc(v, sink, 0));
+                   sink_capacities.push_back(static_cast<std::uint32_t>(end - begin));
+                 });
+  for (std::uint32_t k = 0; k < num_levels; ++k)
+  {
+    for (const auto& [producer, reader] : dependencies)
+      add_arc(vertex(k, producer), vertex(k, reader), num_receives);
+    if (k + 1 < num_levels)
+      for (std::uint32_t task = 0; task < num_tasks; ++task)
+        add_arc(vertex(k, task), vertex(k + 1, task), num_receives);
+  }
+  // Arcs between task vertices, before any flow.
+  std::vector<bool> internal(arcs.size());
+  for (std::size_t a = 0; a < arcs.size(); ++a)
+    internal[a] = arcs[a].residual != 0 and arcs[arcs[a].reverse].to != source;
+
+  IDs capacities(arcs.size());
+  TaskNetwork network{offsets.data(), arcs.data(), source + 2};
+  std::size_t next_tail_group = 0;
+  for (std::uint32_t k = 0; k < num_levels; ++k)
+  {
+    for (; next_tail_group != sink_arcs.size() and
+           arcs[arcs[sink_arcs[next_tail_group]].reverse].to / num_tasks == k;
+         ++next_tail_group)
+      arcs[sink_arcs[next_tail_group]].residual = sink_capacities[next_tail_group];
+    std::ranges::transform(arcs, capacities.begin(), &FlowArc::residual);
+    boost::boykov_kolmogorov_max_flow(
+      network,
+      boost::make_iterator_property_map(capacities.cbegin(), VertexIndexMap{}),
+      ResidualCapacityMap{arcs.data()},
+      ReverseEdgeMap{arcs.data()},
+      VertexIndexMap{},
+      source,
+      sink);
+  }
+
+  // Follow the flow from each used receive to a slot. The forward residuals give the terminal
+  // flows. The reverse residuals give the flows on the other arcs.
+  IDs sink_units(source, 0), next_tail(source, 0);
+  for (std::size_t g = 0; g < sink_arcs.size(); ++g)
+    sink_units[arcs[arcs[sink_arcs[g]].reverse].to] =
+      sink_capacities[g] - arcs[sink_arcs[g]].residual;
+  for_each_group(
+    tails, [&](auto v, auto begin, auto) { next_tail[v] = static_cast<std::uint32_t>(begin); });
+  std::vector<Entry> assignments;
+  assignments.reserve(heads.size());
+  cursor.assign(offsets.begin(), offsets.end() - 1);
+  std::size_t group = 0;
+  for_each_group(heads,
+                 [&](auto entry, auto begin, auto end)
+                 {
+                   const auto flow =
+                     static_cast<std::uint32_t>(end - begin) - arcs[source_arcs[group++]].residual;
+                   for (auto i = begin; i != begin + flow; ++i)
+                   {
+                     auto v = entry;
+                     while (sink_units[v] == 0)
+                     {
+                       auto& a = cursor[v];
+                       while (a < offsets[v + 1] and
+                              (not internal[a] or arcs[arcs[a].reverse].residual == 0))
+                         ++a;
+                       if (a == offsets[v + 1])
+                         throw std::logic_error("CBC slot cover flow has no path to a slot.");
+                       --arcs[arcs[a].reverse].residual;
+                       v = arcs[a].to;
+                     }
+                     --sink_units[v];
+                     assignments.emplace_back(v, heads[i].second);
+                   }
+                 });
+  // Number slots at each terminal in receive ID order, independent of the path taken.
+  std::ranges::sort(assignments);
+  for (const auto& [vertex, receive] : assignments)
+    cover[tails[next_tail[vertex]++].second] = receive;
+  return cover;
 }
 
 } // namespace opensn::detail

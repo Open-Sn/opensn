@@ -3,6 +3,7 @@
 
 #include "test/unit/common/mesh_builders.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/cbcd_async_comm.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbc_fluds_common_data.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/cbc.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep_runtime_builder.h"
@@ -31,6 +32,7 @@ struct ProblemSettings
   std::string sweep_type = "AAH";
   bool use_gpus = false;
   int sweep_setup_threads = -2;
+  int gpu_cbc_sweep_workers = -2;
 };
 
 // A one-group problem with one ordering for each of the eight directions. Option values of -2 are
@@ -59,6 +61,8 @@ MakeProblem(const std::shared_ptr<Mesh>& grid, const ProblemSettings& settings)
   options.AddParameter("verbose_inner_iterations", false);
   if (settings.sweep_setup_threads != -2)
     options.AddParameter("sweep_setup_threads", settings.sweep_setup_threads);
+  if (settings.gpu_cbc_sweep_workers != -2)
+    options.AddParameter("gpu_cbc_sweep_workers", settings.gpu_cbc_sweep_workers);
 
   ParameterBlock params;
   params.AddParameter("mesh", grid);
@@ -195,6 +199,8 @@ ExpectSetupIndependentOfThreadCount(const DiscreteOrdinatesProblem& problem)
                              grid,
                              problem.GetSweepType(),
                              problem.UseGPUs(),
+                             problem.GetOptions().max_mpi_message_size,
+                             problem.GetGPUCBCSweepWorkers(),
                              problem.GetSpatialDiscretization(),
                              mappings,
                              num_setup_threads);
@@ -274,4 +280,63 @@ TEST(SweepSetupThreads, DeviceSetupDoesNotDependOnThreadCount)
     ExpectSetupIndependentOfThreadCount(
       *MakeProblem(grid, {.sweep_type = sweep_type, .use_gpus = true}));
   }
+}
+
+TEST(GPUCBCSweepWorkers, CountIsTheOptionLimitedByTheAngleSets)
+{
+  EXPECT_EQ(CBCD_NumSweepWorkers(8, 1), 1U);
+  EXPECT_EQ(CBCD_NumSweepWorkers(8, 3), 3U);
+  EXPECT_EQ(CBCD_NumSweepWorkers(8, 8), 8U);
+  EXPECT_EQ(CBCD_NumSweepWorkers(2, 4), 2U);
+  EXPECT_EQ(CBCD_NumSweepWorkers(1, 1), 1U);
+}
+
+TEST(GPUCBCSweepWorkers, DefaultIsOneWorker)
+{
+  const auto grid = MakeBoxMesh();
+  EXPECT_EQ(MakeProblem(grid, {.sweep_type = "CBC"})->GetGPUCBCSweepWorkers(), 1U);
+  EXPECT_EQ(
+    MakeProblem(grid, {.sweep_type = "CBC", .gpu_cbc_sweep_workers = 3})->GetGPUCBCSweepWorkers(),
+    3U);
+}
+
+TEST(GPUCBCSweepWorkers, RejectsCountsBelowOne)
+{
+  const auto grid = MakeBoxMesh();
+  for (const int workers : {0, -1})
+    EXPECT_THROW(MakeProblem(grid, {.sweep_type = "CBC", .gpu_cbc_sweep_workers = workers}),
+                 std::invalid_argument);
+}
+
+TEST(GPUCBCSweepWorkers, IgnoredWithoutGPUCBC)
+{
+  // The value differs between ranks. Only GPU CBC requires the same value on all ranks.
+  const int workers = 2 + mpi_comm.rank();
+  const auto grid = MakeBoxMesh();
+  for (const std::string sweep_type : {"AAH", "CBC"})
+  {
+    SCOPED_TRACE(sweep_type);
+    EXPECT_NO_THROW(
+      MakeProblem(grid, {.sweep_type = sweep_type, .gpu_cbc_sweep_workers = workers}));
+  }
+  int gpu_ranks = 0;
+  mpi_comm.all_reduce(HasGPU() ? 1 : 0, gpu_ranks, mpi::op::sum<int>());
+  if (gpu_ranks == mpi_comm.size())
+    EXPECT_NO_THROW(
+      MakeProblem(grid, {.sweep_type = "AAH", .use_gpus = true, .gpu_cbc_sweep_workers = workers}));
+}
+
+TEST(GPUCBCSweepWorkers, GPUCBCRequiresTheSameCountOnAllRanks)
+{
+  int gpu_ranks = 0;
+  mpi_comm.all_reduce(HasGPU() ? 1 : 0, gpu_ranks, mpi::op::sum<int>());
+  if (gpu_ranks != mpi_comm.size())
+    GTEST_SKIP() << "GPU CBC requires a GPU on every rank.";
+  if (mpi_comm.size() < 2)
+    GTEST_SKIP() << "Different counts require at least two ranks.";
+  const auto grid = MakeBoxMesh();
+  EXPECT_THROW(
+    MakeProblem(
+      grid, {.sweep_type = "CBC", .use_gpus = true, .gpu_cbc_sweep_workers = 1 + mpi_comm.rank()}),
+    std::logic_error);
 }

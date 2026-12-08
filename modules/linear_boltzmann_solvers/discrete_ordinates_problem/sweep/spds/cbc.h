@@ -6,6 +6,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/spds.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep.h"
 #include <cstddef>
+#include <array>
 #include <cstdint>
 #include <limits>
 #include <memory>
@@ -41,6 +42,15 @@ public:
     std::vector<std::uint32_t> successors;
   };
 
+  /// Local successor rows or ready-cell levels for device CBC.
+  struct DeviceTaskRows
+  {
+    /// Offset of each row and the final end offset.
+    std::vector<std::uint32_t> offsets;
+    /// Local cell IDs of each row in sweep order.
+    std::vector<std::uint32_t> cells;
+  };
+
   /// Task representation that sweep setup selects.
   enum class TaskStorage
   {
@@ -60,7 +70,7 @@ public:
   };
 
   /**
-   * Cell-by-cell sweep ordering for one direction and mesh.
+   * Cell-by-cell sweep ordering for a representative direction and mesh.
    *
    * \param id Process-independent CBC SPDS ordinal.
    * \param omega The angular direction vector.
@@ -154,6 +164,19 @@ public:
   const std::vector<Task>& GetTaskList() const;
 
   /**
+   * Prepare shared task rows during device angle set setup.
+   *
+   * Call after cycle cuts and before sweep workers start.
+   *
+   * \param local_levels True for ready-cell levels. Use them only for an angle set that has no
+   * ordinary MPI or reflecting inputs.
+   * \return Rows owned by this SPDS until its tasks rebuild.
+   * \throw std::logic_error If device tasks are unavailable or local levels omit a cell.
+   * \throw std::length_error If the row indices exceed their storage range.
+   */
+  const DeviceTaskRows& PrepareDeviceTaskRows(bool local_levels) const;
+
+  /**
    * Prepare the host CSR graph during angle set construction.
    * A device-task SPDS caches a CSR graph for host callers. Call only during setup.
    * Keep task rebuilds and sweeps separate from this call.
@@ -237,6 +260,8 @@ protected:
   TaskStorage task_storage_;
   /// Per-cell tasks. Host CSR uses no per-cell task list.
   std::vector<Task> task_list_;
+  /// Shared successor rows and local levels, with each form built on first use.
+  mutable std::array<DeviceTaskRows, 2> device_task_rows_;
   /// Host CSR arrays. A device ordering creates them only for host callers.
   mutable HostTaskGraph host_task_graph_;
   /// Contiguous initial dependency counts for each angle set to copy at sweep reset.

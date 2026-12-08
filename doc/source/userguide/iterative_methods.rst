@@ -454,7 +454,7 @@ Reasonable values:
 ----------------
 
 ``allow_cycles`` permits cycle breaking if the sweep type supports it.
-For cell cycles, host CBC adds lagged angular unknowns on cut faces.
+For cell cycles, CBC adds lagged angular unknowns on cut faces.
 Of each pair of opposing reflecting boundaries, AAH and CBC also lag the
 incoming angular flux of one. This does not depend on ``allow_cycles``.
 The iterative solver updates the delayed angular unknowns and the flux

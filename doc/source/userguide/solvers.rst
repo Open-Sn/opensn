@@ -200,7 +200,9 @@ Problem options available in Python include:
 * ``field_function_prefix``
 * ``fused_aao_sweep`` and ``fused_aao_lanes`` for GPU ``"AAH"`` sweeps (see
   :doc:`discrete_ordinates_problems`)
-* ``sweep_setup_threads`` for sweep ordering and supported FLUDS setup (see
+* ``sweep_setup_threads`` for the sweep setup of all sweep types (see
+  :doc:`discrete_ordinates_problems`)
+* ``gpu_cbc_sweep_workers`` for GPU ``"CBC"`` sweeps (see
   :doc:`discrete_ordinates_problems`)
 
 ``use_precursors`` controls whether delayed-neutron precursor treatment is kept

@@ -4,184 +4,75 @@
 #pragma once
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/fluds_structs.h"
+#include <limits>
+#include <type_traits>
 
 namespace opensn
 {
 
-/**
- * Node index specific to CBCD FLUDS.
- * Does not support delayed nodes. Reclaims the delayed bit for indices.
- * - Bit 63: Incoming/outgoing bit.
- * - Bit 62: Boundary bit.
- * - Bit 61: Local bit.
- * - Bits 0-60: Index bits (capacity ~2.3e18).
- */
-class CBCD_NodeIndex : public NodeIndex
+/// Address, stride and flags for one incoming boundary face.
+struct CBCD_BoundaryFaceAddress
 {
-public:
-  /// Default constructor.
-  constexpr CBCD_NodeIndex() = default;
+  static constexpr auto reflecting = std::uint64_t{1}
+                                     << (std::numeric_limits<std::uint64_t>::digits - 1);
+  static constexpr auto angle_dependent = reflecting >> 1;
+  static constexpr auto stride_mask = ~(reflecting | angle_dependent);
 
-  /// Direct assign core value.
-  constexpr CBCD_NodeIndex(const std::uint64_t& value) : NodeIndex(value) {}
-
-  /**
-   * Construct a non-boundary node index.
-   * \param index Index into the corresponding bank. Cannot exceed 2^61 - 1.
-   * \param is_outgoing Flag indicating if the node corresponds to an outgoing face.
-   * \param is_local Flag indicating if the index is in a local bank.
-   */
-  CBCD_NodeIndex(std::uint64_t index, bool is_outgoing, bool is_local)
-  {
-    if (index >= (std::uint64_t{1} << 61) - 1)
-      throw std::runtime_error("Cannot hold an index greater than 2^61.");
-    SetInOut(is_outgoing);
-    SetLocal(is_local);
-    SetBoundary(false);
-    SetIndex(index);
-  }
-
-  /**
-   * Construct a boundary node index.
-   * \param index Index into the corresponding bank. Cannot exceed 2^61 - 1.
-   * \param is_outgoing Flag indicating if the node corresponds to an outgoing face.
-   */
-  CBCD_NodeIndex(std::uint64_t index, bool is_outgoing)
-  {
-    if (index >= (std::uint64_t{1} << 61) - 1)
-      throw std::runtime_error("Cannot hold an index greater than 2^61.");
-    SetInOut(is_outgoing);
-    SetLocal(true);
-    SetBoundary(true);
-    SetIndex(index);
-  }
-
-  /// Check if the current index corresponds to a local bank.
-  constexpr bool IsLocal() const noexcept { return (value_ & local_bit_mask) != 0; }
-
-  /// Get the index into the bank.
-  constexpr std::uint64_t GetIndex() const noexcept { return value_ & index_bit_mask; }
-
-private:
-  /// \name Local bit
-  /// \{
-  /// Third bit mask (``001`` followed by 61 zeros) - Bit 61.
-  static constexpr std::uint64_t local_bit_mask = std::uint64_t{1} << (64 - 3);
-  /// Encode the value as local.
-  constexpr void SetLocal(bool is_local) noexcept
-  {
-    if (is_local)
-      value_ |= local_bit_mask;
-    else
-      value_ &= ~local_bit_mask;
-  }
-  /// \}
-
-  /// \name Index bits
-  /// \{
-  /// Index bit mask (``1`` at the last 61 bits).
-  static constexpr std::uint64_t index_bit_mask = (std::uint64_t{1} << (64 - 3)) - 1;
-  /// Encode the index.
-  constexpr void SetIndex(std::uint64_t index) noexcept
-  {
-    value_ &= ~index_bit_mask;
-    value_ |= (index & index_bit_mask);
-  }
-  /// \}
+  std::uint64_t offset = 0;
+  std::uint64_t stride_and_flags = 0;
 };
+// Boundary face tables are copied to device memory as bytes.
+static_assert(sizeof(CBCD_BoundaryFaceAddress) == 16 and
+              std::is_trivially_copyable_v<CBCD_BoundaryFaceAddress>);
+
+/// Mark an outgoing face that has no reflecting flux.
+inline constexpr auto CBCD_NONREFLECTING_OUTPUT = std::numeric_limits<std::uint64_t>::max();
 
 /**
- * Set of device pointers to local, boundary, and non-local buffers for CBCD FLUDS.
+ * Borrowed device views of CBC angular fluxes and per-cell face offsets.
+ * Offsets count doubles. Group varies fastest within the angle/group stride.
+ * Retain the FLUDS and banks through kernel completion. The kernel supplies the
+ * per-cell offset arrays from its launch metadata.
  */
 struct CBCD_FLUDSPointerSet : public FLUDSPointerSet
 {
-  /// Pointer to incoming boundary angular fluxes.
-  double* __restrict__ incoming_boundary_psi = nullptr;
-  /// Pointer to outgoing boundary angular fluxes.
-  double* __restrict__ outgoing_boundary_psi = nullptr;
-
-  /// Get pointer to the incoming angular flux (if the face is not incoming, a nullptr is returned).
-  constexpr double* GetIncomingFluxPointer(const CBCD_NodeIndex& node_index,
-                                           unsigned int angle_group_idx) const noexcept
-  {
-    // Undefined case (corresponds to a parallel face)
-    if (node_index.IsUndefined())
-      return nullptr;
-
-    // Outgoing case : nullptr
-    if (node_index.IsOutgoing())
-      return nullptr;
-
-    // Incoming boundary case
-    if (node_index.IsBoundary())
-    {
-      return incoming_boundary_psi + node_index.GetIndex() * stride_size + angle_group_idx;
-    }
-    // Incoming local case
-    if (node_index.IsLocal())
-    {
-      return local_psi + node_index.GetIndex() * stride_size + angle_group_idx;
-    }
-    // Incoming non-local case
-    else
-    {
-      return nonlocal_incoming_psi + node_index.GetIndex() * stride_size + angle_group_idx;
-    }
-  }
-
-  /// Get pointer to the outgoing angular flux (if the face is not outgoing, a nullptr is returned).
-  constexpr double* GetOutgoingFluxPointer(const CBCD_NodeIndex& node_index,
-                                           unsigned int angle_group_idx) const noexcept
-  {
-    // Undefined case (corresponds to a parallel face)
-    if (node_index.IsUndefined())
-      return nullptr;
-
-    // Incoming case : nullptr
-    if (!node_index.IsOutgoing())
-      return nullptr;
-
-    // Outgoing boundary case
-    if (node_index.IsBoundary())
-    {
-      return outgoing_boundary_psi + node_index.GetIndex() * stride_size + angle_group_idx;
-    }
-    // Outgoing local case
-    if (node_index.IsLocal())
-    {
-      return local_psi + node_index.GetIndex() * stride_size + angle_group_idx;
-    }
-    // Outgoing non-local case
-    else
-    {
-      return nonlocal_outgoing_psi + node_index.GetIndex() * stride_size + angle_group_idx;
-    }
-  }
+  /// Offsets into the incoming bank, indexed by the cell's incoming nonlocal face.
+  const std::uint64_t* __restrict__ incoming_payload_offsets = nullptr;
+  /// Offsets into the outgoing bank, indexed by the cell's outgoing nonlocal face.
+  const std::uint64_t* __restrict__ outgoing_payload_offsets = nullptr;
+  /// Incoming addresses indexed by boundary face number.
+  const CBCD_BoundaryFaceAddress* __restrict__ incoming_boundary_map = nullptr;
+  /// Outgoing offsets stored as 64-bit entries. Entries for faces with multiple nodes also store a
+  /// stride.
+  const std::uint64_t* __restrict__ outgoing_boundary_map = nullptr;
 };
 
-/**
- * Metadata for boundary face nodes.
- */
-struct BoundaryNodeInfo
+/// Host metadata for one incoming or outgoing boundary face.
+struct CBCD_BoundaryFace
 {
-  std::uint64_t cell_local_id;
-  unsigned int face_id;
-  size_t face_node;
-  std::uint64_t storage_index;
-  std::uint64_t boundary_id;
+  std::uint64_t boundary_id = 0;
+  std::uint32_t cell_local_id = 0;
+  unsigned int face_id = 0;
+  std::uint16_t num_face_nodes = 0;
 };
 
-/**
- * Metadata for non-local face nodes.
- */
-struct NonlocalNodeInfo
+/// Host metadata for one incoming nonlocal face.
+struct CBCD_IncomingNonlocalFace
 {
-  std::uint64_t cell_local_id;
-  std::uint64_t cell_global_id;
-  unsigned int face_id;
-  size_t face_node;
-  short face_node_mapped;
-  std::uint64_t storage_index;
+  /// Index of the face among the incoming nonlocal faces in local-cell and face order.
+  std::uint32_t face_index = 0;
+  std::uint32_t cell_local_id = 0;
+  std::uint16_t num_face_nodes = 0;
+};
+
+/// Host metadata for one outgoing nonlocal face.
+struct CBCD_OutgoingNonlocalFace
+{
+  /// Index into the destination-partition array.
+  std::uint32_t destination_index = 0;
+  /// Index of the face among the faces sent to the destination.
+  std::uint32_t destination_face_index = 0;
+  std::uint16_t num_face_nodes = 0;
 };
 
 } // namespace opensn

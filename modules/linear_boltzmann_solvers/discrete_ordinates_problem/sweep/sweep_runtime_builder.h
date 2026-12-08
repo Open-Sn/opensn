@@ -5,6 +5,7 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/angle_aggregation.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/fluds_common_data.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/spds.h"
 #include <cstddef>
 #include <map>
 #include <memory>
@@ -38,6 +39,8 @@ struct SweepRuntime
  *
  * Collective on mpi_comm. All ranks call it with the same groupsets and settings.
  *
+ * \param gpu_cbc_sweep_workers Requested number of sweep workers for GPU CBC. GPU CBC setup throws
+ * std::logic_error on all ranks if the ranks request different counts.
  * \param num_setup_threads Maximum number of host threads for the independent per-ordering work
  * for sweep orderings, host FLUDS common data and device AAH FLUDS common data. Each ordering
  * writes its own result. MPI calls stay on the calling thread. Zero requests one thread.
@@ -47,6 +50,8 @@ SweepRuntime BuildSweepRuntime(const std::string& problem_name,
                                const std::shared_ptr<Mesh>& grid,
                                const std::string& sweep_type,
                                bool use_gpus,
+                               int max_mpi_message_size,
+                               unsigned int gpu_cbc_sweep_workers,
                                const SpatialDiscretization& discretization,
                                const std::vector<CellFaceNodalMapping>& grid_nodal_mappings,
                                std::size_t num_setup_threads);
@@ -92,9 +97,20 @@ void BuildAAHGPUFludsCommonData(SweepRuntime& runtime,
                                 const std::vector<CellFaceNodalMapping>& grid_nodal_mappings,
                                 std::size_t num_setup_threads);
 
+/**
+ * Build the device CBC FLUDS common data of all sweep orderings.
+ *
+ * \param runtime Sweep runtime with the SPDS of all orderings. Receives the FLUDS common data.
+ * \param discretization Spatial discretization of the problem.
+ * \param grid_nodal_mappings Face-node mappings of the local cells.
+ * \param neighbors Face neighbor information of the local cells. The face storage plan uses it.
+ * \param num_setup_threads Maximum number of host threads. Zero requests one thread.
+ */
 void BuildCBCGPUFludsCommonData(SweepRuntime& runtime,
                                 const SpatialDiscretization& discretization,
-                                const std::vector<CellFaceNodalMapping>& grid_nodal_mappings);
+                                const std::vector<CellFaceNodalMapping>& grid_nodal_mappings,
+                                const SPDSFaceNeighborInfoVec& neighbors,
+                                std::size_t num_setup_threads);
 
 } // namespace detail
 

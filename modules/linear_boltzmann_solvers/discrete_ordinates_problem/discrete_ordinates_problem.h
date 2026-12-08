@@ -108,9 +108,19 @@ public:
    */
   unsigned int GetSweepSetupThreads() const;
 
+  /**
+   * Return the requested number of sweep workers for each groupset of a GPU CBC sweep.
+   *
+   * \return The `gpu_cbc_sweep_workers` option. A groupset uses at most one worker per angle set.
+   */
+  unsigned int GetGPUCBCSweepWorkers() const { return options_.gpu_cbc_sweep_workers; }
+
   std::pair<std::uint64_t, std::uint64_t> GetNumPhiIterativeUnknowns() override;
 
   std::shared_ptr<AGSLinearSolver> GetAGSSolver();
+
+  /// Reject a sweep while the runtime needs a successful rebuild.
+  void CheckSweepRuntime() const;
 
   std::shared_ptr<LinearSolver> GetWGSSolver(size_t groupset_id);
   size_t GetNumWGSSolvers();
@@ -503,6 +513,8 @@ protected:
   void InitializeFCS();
 
 private:
+  bool sweep_rebuild_incomplete_ = false;
+
   /**
    * @name Angular flux field-function helpers
    * @{
@@ -534,11 +546,8 @@ private:
 
   std::shared_ptr<FLUDS> CreateCBCD_FLUDS(std::size_t num_groups,
                                           std::size_t num_angles,
-                                          std::size_t num_local_cells,
                                           const FLUDSCommonData& common_data,
-                                          const UnknownManager& psi_uk_man,
-                                          const SpatialDiscretization& sdm,
-                                          bool save_angular_flux);
+                                          const SpatialDiscretization& sdm);
 
   std::shared_ptr<AngleSet>
   CreateCBCD_AngleSet(size_t id,

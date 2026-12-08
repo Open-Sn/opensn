@@ -83,7 +83,7 @@ What is the safest default sweep type?
 
 ``AAH`` is the general default and is the safer choice for most users.
 
-On CPUs, AAH and CBC can break cycles. CBC uses lagged angular flux on
+AAH and CBC can break cycles on CPUs and GPUs. CBC uses lagged angular flux on
 selected faces in cell cycles.
 
 See :doc:`discrete_ordinates_problems` for sweep scheduling and GPU support.

@@ -140,6 +140,7 @@ SweepWGSContext::PreSolveCallback()
 void
 SweepWGSContext::ApplyInverseTransportOperator(SourceFlags scope)
 {
+  do_problem.CheckSweepRuntime();
   CaliperRegionScope cali_sweep_region("Sweep", CaliperSweepScopeDepth());
 
   ++counter_applications_of_inv_op;

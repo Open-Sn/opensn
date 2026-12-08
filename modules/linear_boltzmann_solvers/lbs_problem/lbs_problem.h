@@ -435,6 +435,9 @@ public:
    * This flag enables fast non-copy path for AAH sweep. Data are transferred between MPI ranks
    * without copied back from the host. This acceleration significantly reduces sweep time for
    * intra-node GPU data transfers.
+   * Device CBC uses the progress thread for ordinary MPI traffic. The caller thread exchanges
+   * lagged values after ordinary traffic finishes. Both modes use the same device buffers.
+   * Without GPU-aware MPI, both exchanges copy data through pinned host buffers.
    * \note Memory error will be thrown when MPI library is not compiled with GPU support.
    */
   static constexpr bool use_gpu_aware_mpi =

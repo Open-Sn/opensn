@@ -104,9 +104,8 @@ structure. If a problem behaves strangely in parallel:
 
 .. note::
 
-   Host ``CBC`` breaks cell cycles with ``allow_cycles=True``.
+   ``CBC`` breaks cell cycles with ``allow_cycles=True`` on CPUs and GPUs.
    If the cell graph is acyclic, CBC needs no cuts even with rank cycles.
-   GPU ``CBC`` requires an acyclic cell graph.
 
 If imported cross sections behave unexpectedly
 ==============================================

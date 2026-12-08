@@ -98,6 +98,8 @@ struct LBSOptions
   unsigned int fused_aao_lanes = 8;
   /// Number of host threads on each rank for sweep setup, or 0 for the OpenSn thread count.
   unsigned int sweep_setup_threads = 0;
+  /// Requested number of sweep workers on each rank for each groupset of a GPU CBC sweep.
+  unsigned int gpu_cbc_sweep_workers = 1;
 
   std::string field_function_prefix_option = "prefix";
   std::string field_function_prefix; // Default is empty

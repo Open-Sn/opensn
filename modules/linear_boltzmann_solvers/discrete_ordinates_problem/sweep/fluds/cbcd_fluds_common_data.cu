@@ -2,162 +2,435 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_fluds_common_data.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_face_rows.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_face_slot_plan.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/cbc.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbc_slot_planner.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/spds.h"
 #include "framework/math/spatial_discretization/spatial_discretization.h"
 #include "framework/mesh/mesh/mesh.h"
-#include "caribou/main.hpp"
-#include <cinttypes>
-
-namespace crb = caribou;
+#include "framework/gpu/device_memory.h"
+#include <algorithm>
+#include <cstddef>
+#include <limits>
+#include <stdexcept>
+#include <string>
+#include <tuple>
+#include <unordered_map>
+#include <utility>
 
 namespace opensn
 {
 
-void
-CBCD_FLUDSCommonData::CopyFlattenedNodeIndexToDevice(const SpatialDiscretization& sdm)
+std::size_t
+CBCD_FLUDSCommonData::BuildLocalFaceSlots(const CBC_SPDS& spds,
+                                          std::vector<std::uint32_t>& slot_offsets,
+                                          const LocalFaceSlots* reversed) const
 {
-  const Mesh& grid = *(spds_.GetGrid());
-  const std::size_t num_local_cells = grid.GetLocalCellCount();
-  std::uint64_t total_face_nodes = 0;
-  for (const auto& cell : grid.GetLocalCells())
-    for (std::uint32_t f = 0; f < cell->faces.size(); ++f)
-      total_face_nodes += sdm.GetCellMapping(*cell).GetNumFaceNodes(f);
-  std::vector<std::size_t> cell_spatial_dof_offsets(num_local_cells);
-  std::size_t current_dof_offset = 0;
-  for (const auto& cell : grid.GetLocalCells())
+  const auto& grid = *spds.GetGrid();
+  const auto& order = spds.GetLocalSubgrid();
+  const auto& face_offsets = spds.GetCellFaceOffsets();
+  const auto& orientations = spds.GetCellFaceOrientations();
+  std::vector<std::uint32_t> task_by_cell(order.size());
+  for (std::uint32_t task = 0; task < order.size(); ++task)
+    task_by_cell[order[task]] = task;
+
+  std::vector<detail::CBCOrdinaryFace> faces;
+  slot_offsets.assign(face_offsets.back(), INVALID_LOCAL_SLOT);
+  for (const auto cell_id : order)
   {
-    cell_spatial_dof_offsets[cell->local_id] = current_dof_offset;
-    current_dof_offset += sdm.GetCellMapping(*cell).GetNumNodes();
-  }
-  const std::size_t offsets_size = 2 * num_local_cells;
-  const std::size_t total_size = offsets_size + total_face_nodes;
-  std::vector<std::uint64_t> local_map(total_size);
-  std::uint64_t* cell_offsets_ptr = local_map.data();
-  std::uint64_t* indices_ptr = local_map.data() + offsets_size;
-  std::uint64_t current_index_offset = offsets_size;
-  std::uint64_t local_indices_filled = 0;
-  // Iterate over cells to fill the map and populate metadata structures
-  for (const auto& cell : grid.GetLocalCells())
-  {
-    cell_offsets_ptr[static_cast<std::size_t>(2) * cell->local_id] = current_index_offset;
-    std::uint64_t num_cell_nodes = 0;
-    for (std::size_t f = 0; f < cell->faces.size(); ++f)
+    const auto& cell = grid.GetLocalCell(cell_id);
+    for (unsigned int f = 0; f < cell.faces.size(); ++f)
     {
-      const CellFace& face = cell->faces[f];
-      const FaceOrientation& orientation = spds_.GetCellFaceOrientations()[cell->local_id][f];
-      const FaceNodalMapping& face_nodal_mapping = grid_nodal_mappings_[cell->local_id][f];
-      const std::size_t num_face_nodes = sdm.GetCellMapping(*cell).GetNumFaceNodes(f);
-      const bool is_outgoing_face = (orientation == FaceOrientation::OUTGOING);
-      const bool is_incoming_face = (orientation == FaceOrientation::INCOMING);
-      const bool is_local_face = face.IsNeighborLocal(&grid);
-      const bool is_boundary_face = not face.has_neighbor;
+      const auto& face = cell.faces[f];
+      if (orientations[cell_id][f] != FaceOrientation::OUTGOING or not face.has_neighbor or
+          not face.IsNeighborLocal(&grid))
+        continue;
+      const auto reader = face.GetNeighborLocalID(&grid);
+      if (spds.IsDelayedLocalDependency(cell_id, reader))
+        continue;
 
-      if ((not is_local_face) and (not is_boundary_face))
+      const auto& mapping = GetFaceNodalMapping(cell_id, f);
+      const auto adjacent = mapping.associated_face_;
+      if (adjacent < 0 or
+          std::cmp_greater_equal(adjacent, face_offsets[reader + 1] - face_offsets[reader]))
+        throw std::logic_error("Device CBC: an ordinary local face has an invalid neighbor face.");
+      const auto nodes = face.vertex_ids.size();
+      if (nodes == 0 or nodes > std::numeric_limits<std::uint16_t>::max() or
+          nodes != mapping.face_node_mapping_.size())
+        throw std::logic_error("Device CBC: an ordinary local face has an invalid node count.");
+      const auto id = static_cast<std::uint32_t>(faces.size());
+      faces.push_back(
+        {task_by_cell[cell_id], task_by_cell[reader], static_cast<std::uint16_t>(nodes)});
+      slot_offsets[face_offsets[cell_id] + f] = id;
+      slot_offsets[face_offsets[reader] + static_cast<std::uint32_t>(adjacent)] = id;
+    }
+  }
+
+  // The reverse of each slot chain of the opposite ordering is a slot chain of this ordering.
+  if (reversed != nullptr and reversed->spds != nullptr and
+      CBC_FLUDSCommonData::CopyReversedLocalFaceSlots(
+        slot_offsets,
+        orientations.GetAll(),
+        reversed->offsets,
+        reversed->spds->GetCellFaceOrientations().GetAll()))
+    return reversed->nodes;
+
+  const auto plan =
+    detail::BuildCBCIncomingLocalFaceSlotPlan(static_cast<std::uint32_t>(order.size()), faces);
+  const auto nodes = plan.slot_node_offsets.back();
+  if (nodes > INVALID_LOCAL_SLOT)
+    throw std::length_error("Device CBC: local face slot nodes exceed their 32-bit offset range.");
+  for (auto& offset : slot_offsets)
+    if (offset != INVALID_LOCAL_SLOT)
+      offset = static_cast<std::uint32_t>(plan.slot_node_offsets[plan.slots[offset]]);
+  return nodes;
+}
+
+CBCD_FLUDSCommonData::CBCD_FLUDSCommonData(
+  const SPDS& spds,
+  const std::vector<CellFaceNodalMapping>& grid_nodal_mappings,
+  const SpatialDiscretization& sdm,
+  const SPDSFaceNeighborInfoVec& neighbors,
+  LocalFaceSlots* local_slots)
+  : FLUDSCommonData(spds, grid_nodal_mappings),
+    layout_(std::make_shared<Layout>(
+      *this, dynamic_cast<const CBC_SPDS&>(spds), sdm, neighbors, local_slots))
+{
+}
+CBCD_FLUDSCommonData::Layout::Layout(const CBCD_FLUDSCommonData& common,
+                                     const CBC_SPDS& cbc_spds,
+                                     const SpatialDiscretization& sdm,
+                                     const SPDSFaceNeighborInfoVec& neighbors,
+                                     LocalFaceSlots* local_slots)
+{
+  using cbcd_rows::Word;
+  const Mesh& grid = *cbc_spds.GetGrid();
+  const std::size_t num_local_cells = grid.GetLocalCellCount();
+  const auto& face_orientations = cbc_spds.GetCellFaceOrientations();
+  const auto& cell_face_offsets = cbc_spds.GetCellFaceOffsets();
+  lagged_layout_ = CBC_FLUDSCommonData::BuildLaggedLayout(cbc_spds, common);
+
+  const auto remote_faces = [&](const auto& faces)
+  {
+    std::unordered_map<std::uint32_t, std::size_t> indices;
+    for (std::size_t i = 0; i < faces.size(); ++i)
+      indices.emplace(cell_face_offsets[faces[i].cell] + faces[i].face, i);
+    return indices;
+  };
+  const auto incoming_lagged = remote_faces(lagged_layout_.incoming);
+  const auto outgoing_lagged = remote_faces(lagged_layout_.outgoing);
+  if (not lagged_layout_.sources.empty())
+    lagged_receive_peer_offsets_.push_back(0);
+  for (const auto& source : lagged_layout_.sources)
+  {
+    const auto begin = lagged_receive_peer_offsets_.back();
+    if (source.nodes > std::numeric_limits<std::size_t>::max() - begin)
+      throw std::length_error("Device CBC: the lagged node count exceeds its limit.");
+    lagged_receive_peer_offsets_.push_back(begin + source.nodes);
+  }
+  constexpr auto max_words = std::numeric_limits<std::ptrdiff_t>::max() / sizeof(Word);
+  const auto add_words = [](std::size_t& total, std::size_t count)
+  {
+    if (count > max_words - total)
+      throw std::length_error("Device CBC: the face table exceeds its size limit.");
+    total += count;
+  };
+  if (num_local_cells > max_words)
+    throw std::length_error("Device CBC: the face table exceeds its size limit.");
+  std::size_t next_row = num_local_cells;
+  std::size_t table_words = next_row;
+  for (const auto& cell_ptr : grid.GetLocalCells())
+  {
+    const auto& cell_mapping = sdm.GetCellMapping(*cell_ptr);
+    std::size_t num_cell_face_nodes = 0;
+    for (std::size_t f = 0; f < cell_ptr->faces.size(); ++f)
+    {
+      const auto width = cell_mapping.GetNumFaceNodes(f);
+      if (width == 0 or width > cbcd_rows::node_mask)
+        throw std::length_error("Device CBC: a face node count is outside the range 1 to 65535.");
+      add_words(num_cell_face_nodes, width);
+    }
+    add_words(table_words, cell_ptr->faces.size());
+    add_words(table_words, cbcd_rows::PermutationWords(num_cell_face_nodes));
+  }
+  std::vector<Word> face_rows(table_words);
+
+  cell_to_incoming_nonlocal_face_offsets_.assign(num_local_cells + 1, 0);
+  cell_to_outgoing_nonlocal_face_offsets_.assign(num_local_cells + 1, 0);
+
+  const auto PeerIndex =
+    [](std::unordered_map<int, std::uint32_t>& indices, std::vector<int>& partitions, int partition)
+  {
+    const auto [it, inserted] =
+      indices.try_emplace(partition, static_cast<std::uint32_t>(partitions.size()));
+    if (inserted)
+      partitions.push_back(partition);
+    return it->second;
+  };
+  std::unordered_map<int, std::uint32_t> source_indices;
+  std::unordered_map<int, std::uint32_t> destination_indices;
+
+  // Both peers order shared faces by the downwind cell's global ID and face index.
+  using FaceKey = std::tuple<std::uint32_t, std::uint64_t, unsigned int>;
+  struct PeerFace
+  {
+    FaceKey key;
+    std::uint32_t face_index;
+  };
+  std::vector<detail::CBCDReceiveFace> receives;
+  std::vector<PeerFace> incoming_faces;
+  std::vector<PeerFace> outgoing_faces;
+  struct LaggedCellFace
+  {
+    Word* address;
+    bool outgoing;
+  };
+  std::vector<LaggedCellFace> lagged_cell_faces;
+
+  for (const auto& cell_ptr : grid.GetLocalCells())
+  {
+    const auto& cell = *cell_ptr;
+    const auto cell_local_id = static_cast<std::uint32_t>(cell.local_id);
+    const auto& cell_face_orientations = face_orientations[cell_local_id];
+    const auto& cell_mapping = sdm.GetCellMapping(cell);
+    face_rows[cell_local_id] = next_row;
+    auto* row = face_rows.data() + next_row;
+    auto* packed = row + cell.faces.size();
+    std::size_t next_node = 0;
+    std::uint32_t num_cell_incoming_faces = 0;
+    std::uint32_t num_cell_outgoing_faces = 0;
+    for (unsigned int f = 0; f < cell.faces.size(); ++f)
+    {
+      const auto& face = cell.faces[f];
+      const auto orientation = cell_face_orientations[f];
+      const auto& face_node_mapping =
+        common.grid_nodal_mappings_[cell_local_id][f].face_node_mapping_;
+      const auto num_face_nodes = cell_mapping.GetNumFaceNodes(f);
+      const auto first_node = next_node;
+      next_node += num_face_nodes;
+
+      if (orientation != FaceOrientation::INCOMING and orientation != FaceOrientation::OUTGOING)
       {
-        if (is_incoming_face)
-          ++num_incoming_nonlocal_faces_;
-        else if (is_outgoing_face)
-          ++num_outgoing_nonlocal_faces_;
+        row[f] = cbcd_rows::parallel;
+        continue;
       }
-
+      const bool outgoing = orientation == FaceOrientation::OUTGOING;
+      const bool local = face.has_neighbor and face.IsNeighborLocal(&grid);
+      // Local slots use upwind node order. Remote payloads use downwind node order.
+      const bool permute = face.has_neighbor and (outgoing != local);
       for (std::size_t fn = 0; fn < num_face_nodes; ++fn)
       {
-        CBCD_NodeIndex node_index;
+        const auto position =
+          permute ? std::int64_t{face_node_mapping[fn]} : static_cast<std::int64_t>(fn);
+        if (position < 0 or std::cmp_greater_equal(position, num_face_nodes))
+          throw std::logic_error("Device CBC: invalid face node position on cell " +
+                                 std::to_string(cell.global_id) + ", face " + std::to_string(f) +
+                                 ".");
+        cbcd_rows::PackPermutation(packed, first_node + fn, position);
+      }
 
-        if (is_incoming_face)
+      if (not face.has_neighbor)
+      {
+        auto& faces = outgoing ? outgoing_boundary_faces_ : incoming_boundary_faces_;
+        const auto offset = outgoing ? num_outgoing_boundary_words_ : faces.size();
+        row[f] = cbcd_rows::Face(cbcd_rows::FaceKind::BOUNDARY, offset, outgoing);
+        if (outgoing)
+          add_words(num_outgoing_boundary_words_, cbcd_rows::BoundaryOutputWords(num_face_nodes));
+        faces.push_back(
+          {face.neighbor_id, cell_local_id, f, static_cast<std::uint16_t>(num_face_nodes)});
+      }
+      else if (not local)
+      {
+        const int partition = grid.GetGlobalCell(face.neighbor_id).partition_id;
+        const auto& lagged = outgoing ? outgoing_lagged : incoming_lagged;
+        if (not lagged.empty())
+          if (const auto found = lagged.find(cell_face_offsets[cell_local_id] + f);
+              found != lagged.end())
+          {
+            const auto index = found->second;
+            const auto& cut = (outgoing ? lagged_layout_.outgoing : lagged_layout_.incoming)[index];
+            if (num_face_nodes != cut.nodes)
+              throw std::logic_error("Device CBC: lagged face node counts differ.");
+            auto& indices = outgoing ? lagged_outgoing_indices_ : lagged_incoming_indices_;
+            auto& cells = outgoing ? lagged_outgoing_cells_ : lagged_incoming_cells_;
+            indices.push_back(index);
+            cells.push_back(cell_local_id);
+            lagged_cell_faces.push_back({row + f, outgoing});
+            continue;
+          }
+        if (outgoing)
         {
-          if (is_local_face)
-          {
-            std::uint32_t nbr_local_idx = face.GetNeighborLocalID(&grid);
-            std::uint32_t adj_cell_node = face_nodal_mapping.cell_node_mapping_[fn];
-            const std::uint64_t index = cell_spatial_dof_offsets[nbr_local_idx] + adj_cell_node;
-            node_index = CBCD_NodeIndex(index, is_outgoing_face, is_local_face);
-          }
-          else if (not is_boundary_face)
-          {
-            node_index =
-              CBCD_NodeIndex(num_incoming_nonlocal_nodes_, is_outgoing_face, is_local_face);
-            cell_to_incoming_nonlocal_nodes_[cell->local_id].emplace_back(
-              NonlocalNodeInfo{cell->local_id,
-                               cell->global_id,
-                               static_cast<unsigned int>(f),
-                               fn,
-                               face_nodal_mapping.face_node_mapping_[fn],
-                               static_cast<std::uint64_t>(num_incoming_nonlocal_nodes_)});
-            ++num_incoming_nonlocal_nodes_;
-          }
-          else
-          {
-            node_index = CBCD_NodeIndex(num_incoming_boundary_nodes_, is_outgoing_face);
-            incoming_boundary_node_map_.emplace_back(
-              BoundaryNodeInfo{cell->local_id,
-                               static_cast<unsigned int>(f),
-                               fn,
-                               static_cast<std::uint64_t>(num_incoming_boundary_nodes_),
-                               face.neighbor_id});
-            ++num_incoming_boundary_nodes_;
-          }
-        }
-        else if (is_outgoing_face)
-        {
-          if (is_local_face)
-          {
-            const int cell_node = sdm.GetCellMapping(*cell).MapFaceNode(f, fn);
-            const std::uint64_t index = cell_spatial_dof_offsets[cell->local_id] + cell_node;
-            node_index = CBCD_NodeIndex(index, is_outgoing_face, is_local_face);
-          }
-          else if (not is_boundary_face)
-          {
-            node_index =
-              CBCD_NodeIndex(num_outgoing_nonlocal_nodes_, is_outgoing_face, is_local_face);
-            cell_to_outgoing_nonlocal_nodes_[cell->local_id].emplace_back(
-              NonlocalNodeInfo{cell->local_id,
-                               cell->global_id,
-                               static_cast<unsigned int>(f),
-                               fn,
-                               face_nodal_mapping.face_node_mapping_[fn],
-                               static_cast<std::uint64_t>(num_outgoing_nonlocal_nodes_)});
-            ++num_outgoing_nonlocal_nodes_;
-          }
-          else
-          {
-            node_index = CBCD_NodeIndex(num_outgoing_boundary_nodes_, is_outgoing_face);
-            cell_to_outgoing_boundary_nodes_[cell->local_id].emplace_back(
-              BoundaryNodeInfo{cell->local_id,
-                               static_cast<unsigned int>(f),
-                               fn,
-                               static_cast<std::uint64_t>(num_outgoing_boundary_nodes_),
-                               face.neighbor_id});
-            ++num_outgoing_boundary_nodes_;
-          }
+          const auto destination =
+            PeerIndex(destination_indices, destination_partitions_, partition);
+          outgoing_faces.push_back(
+            {{destination,
+              face.neighbor_id,
+              static_cast<unsigned int>(
+                common.grid_nodal_mappings_[cell_local_id][f].associated_face_)},
+             static_cast<std::uint32_t>(outgoing_nonlocal_faces_.size())});
+          outgoing_nonlocal_faces_.push_back(
+            {destination, 0, static_cast<std::uint16_t>(num_face_nodes)});
+          row[f] = cbcd_rows::Face(cbcd_rows::FaceKind::WIRE, num_cell_outgoing_faces, true);
+          ++num_cell_outgoing_faces;
         }
         else
         {
-          node_index = CBCD_NodeIndex();
+          const auto source = PeerIndex(source_indices, incoming_source_partitions_, partition);
+          const auto face_index =
+            cell_to_incoming_nonlocal_face_offsets_[cell_local_id] + num_cell_incoming_faces;
+          receives.push_back(
+            {cell_face_offsets[cell_local_id] + f,
+             {face_index, cell_local_id, static_cast<std::uint16_t>(num_face_nodes)}});
+          incoming_faces.push_back({{source, cell.global_id, f}, face_index});
+          num_incoming_nonlocal_nodes_ += num_face_nodes;
+          row[f] = cbcd_rows::Face(cbcd_rows::FaceKind::WIRE, num_cell_incoming_faces, false);
+          ++num_cell_incoming_faces;
         }
-        indices_ptr[local_indices_filled++] = node_index.GetCoreValue();
       }
-      num_cell_nodes += num_face_nodes;
     }
-    cell_offsets_ptr[2 * cell->local_id + 1] = num_cell_nodes;
-    current_index_offset += num_cell_nodes;
+    // The launch lists ordinary faces first and lagged faces last in each direction.
+    std::uint64_t next_incoming = num_cell_incoming_faces;
+    std::uint64_t next_outgoing = num_cell_outgoing_faces;
+    for (const auto& lagged : lagged_cell_faces)
+    {
+      const auto ordinal = lagged.outgoing ? next_outgoing++ : next_incoming++;
+      *lagged.address = cbcd_rows::Face(cbcd_rows::FaceKind::WIRE, ordinal, lagged.outgoing);
+    }
+    lagged_cell_faces.clear();
+    next_row += cell.faces.size() + cbcd_rows::PermutationWords(next_node);
+    cell_to_incoming_nonlocal_face_offsets_[cell_local_id + 1] =
+      cell_to_incoming_nonlocal_face_offsets_[cell_local_id] + num_cell_incoming_faces;
+    cell_to_outgoing_nonlocal_face_offsets_[cell_local_id + 1] =
+      cell_to_outgoing_nonlocal_face_offsets_[cell_local_id] + num_cell_outgoing_faces;
   }
-  if (local_map.empty())
-    return;
-  crb::HostVector<std::uint64_t> host_mem(local_map.begin(), local_map.end());
-  crb::DeviceMemory<std::uint64_t> device_mem(local_map.size());
-  crb::copy(device_mem, host_mem, host_mem.size());
-  device_cell_face_node_map_ = device_mem.release();
+
+  using cbcd_rows::FaceKind;
+  const auto place_ordinary_local_faces = [&]
+  {
+    if (receives.empty())
+    {
+      // Received faces start chains, so only plans without them reverse exactly.
+      const bool store = local_slots != nullptr and local_slots->spds == nullptr;
+      std::vector<std::uint32_t> slots;
+      lagged_local_begin_ = common.BuildLocalFaceSlots(cbc_spds, slots, local_slots);
+      for (const auto& cell : grid.GetLocalCells())
+      {
+        const auto c = cell->local_id;
+        auto* row = face_rows.data() + face_rows[c];
+        for (unsigned int f = 0; f < cell->faces.size(); ++f)
+        {
+          const auto offset = slots[cell_face_offsets[c] + f];
+          if (offset != INVALID_LOCAL_SLOT)
+            row[f] = cbcd_rows::Face(
+              FaceKind::LOCAL, offset, face_orientations[c][f] == FaceOrientation::OUTGOING);
+        }
+      }
+      if (store)
+        *local_slots = {&cbc_spds, std::move(slots), lagged_local_begin_};
+      return;
+    }
+
+    // Use the same ordinary receive numbers as the launch data.
+    const auto& order = cbc_spds.GetLocalSubgrid();
+    auto inputs = detail::CollectCBCDFaceSlotInputs(cbc_spds,
+                                                    common.grid_nodal_mappings_,
+                                                    receives,
+                                                    cell_to_incoming_nonlocal_face_offsets_,
+                                                    &neighbors);
+    const auto num_tasks = static_cast<std::uint32_t>(order.size());
+    const auto build_plan = [&]
+    {
+      auto joint = detail::TryBuildUniformCBCDFaceSlotPlan(num_tasks, inputs);
+      if (joint)
+        return std::move(*joint);
+
+      const auto local_nodes = detail::CBCDHasUniformFaceWidth(inputs)
+                                 ? 0
+                                 : detail::BuildCBCDFacePrivateSlots(num_tasks, inputs);
+      return detail::BuildCBCDFaceSlotPlan(num_tasks, inputs, local_nodes);
+    };
+    const auto plan = build_plan();
+    num_received_chains_ = plan.received_chains.size();
+    lagged_local_begin_ = plan.private_nodes;
+    const auto row_word = [&](std::uint32_t cell, std::uint32_t incidence) -> Word&
+    { return face_rows[face_rows[cell] + (incidence - cell_face_offsets[cell])]; };
+
+    for (std::size_t chain = 0; chain < num_received_chains_; ++chain)
+    {
+      const auto& head = plan.received_chains[chain];
+      row_word(head.cell, inputs[head.head].reader_incidence) =
+        cbcd_rows::IncomingHead(static_cast<std::uint32_t>(chain), head.incoming_ordinal);
+    }
+    for (std::size_t i = receives.size(); i < inputs.size(); ++i)
+    {
+      const auto& input = inputs[i];
+      const auto& slot = plan.faces[i];
+      const auto writer = order[input.face.producer];
+      auto& output = row_word(writer, input.writer_incidence);
+      auto& reader = row_word(input.reader_cell, input.reader_incidence);
+      if (slot.received_chain == detail::CBC_NO_FACE)
+      {
+        output = cbcd_rows::Face(FaceKind::LOCAL, slot.private_node_offset, true);
+        reader = cbcd_rows::Face(FaceKind::LOCAL, slot.private_node_offset, false);
+      }
+      else
+      {
+        output =
+          slot.writer_uses_launch_offset
+            ? cbcd_rows::SameCellWriter(plan.received_chains[slot.received_chain].incoming_ordinal)
+            : cbcd_rows::Face(FaceKind::ROOTED, slot.received_chain, true);
+        reader = cbcd_rows::Face(FaceKind::ROOTED, slot.received_chain, false);
+      }
+    }
+  };
+  place_ordinary_local_faces();
+
+  const auto local_nodes = lagged_layout_.local_nodes;
+  if (local_nodes > (std::numeric_limits<std::size_t>::max() - lagged_local_begin_) / 2)
+    throw std::length_error("Device CBC: the local node count exceeds its limit.");
+  local_bank_nodes_ = lagged_local_begin_ + 2 * local_nodes;
+
+  for (const auto& face : lagged_layout_.local)
+  {
+    const auto producer = grid.GetGlobalCell(face.producer).local_id;
+    face_rows[face_rows[face.cell] + face.face] =
+      cbcd_rows::Face(FaceKind::LOCAL, lagged_local_begin_ + face.node_offset, false);
+    face_rows[face_rows[producer] + face.producer_face] = cbcd_rows::Face(
+      FaceKind::LOCAL, (lagged_local_begin_ + lagged_layout_.local_nodes) + face.node_offset, true);
+  }
+
+  std::ranges::sort(incoming_faces, {}, &PeerFace::key);
+  source_to_incoming_face_offsets_.assign(incoming_source_partitions_.size() + 1, 0);
+  incoming_nonlocal_faces_.reserve(incoming_faces.size());
+  for (const auto& incoming : incoming_faces)
+  {
+    ++source_to_incoming_face_offsets_[std::get<0>(incoming.key) + 1];
+    incoming_nonlocal_faces_.push_back(receives[incoming.face_index].launch);
+  }
+  for (std::size_t i = 0; i < incoming_source_partitions_.size(); ++i)
+    source_to_incoming_face_offsets_[i + 1] += source_to_incoming_face_offsets_[i];
+
+  std::ranges::sort(outgoing_faces, {}, &PeerFace::key);
+  std::vector<std::uint32_t> num_destination_faces(destination_partitions_.size(), 0);
+  for (const auto& outgoing : outgoing_faces)
+    outgoing_nonlocal_faces_[outgoing.face_index].destination_face_index =
+      num_destination_faces[std::get<0>(outgoing.key)]++;
+
+  if (not face_rows.empty())
+  {
+    DeviceMemoryScope memory_scope(DeviceMemoryCategory::FACE_TABLES);
+    device_face_rows_ = crb::DeviceMemory<Word>(face_rows.size());
+    crb::copy(device_face_rows_, face_rows, face_rows.size());
+  }
 }
 
-void
-CBCD_FLUDSCommonData::DeallocateDeviceMemory()
+std::pair<std::size_t, std::size_t>
+CBCD_FLUDSCommonData::GetLaggedRemoteFaceRange(bool outgoing, std::uint32_t cell) const
 {
-  if (device_cell_face_node_map_ != nullptr)
-  {
-    crb::DeviceMemory<std::uint64_t> device_cell_face_node_map(device_cell_face_node_map_);
-    device_cell_face_node_map.reset();
-    device_cell_face_node_map_ = nullptr;
-  }
+  const auto& cells = outgoing ? layout_->lagged_outgoing_cells_ : layout_->lagged_incoming_cells_;
+  const auto range = std::ranges::equal_range(cells, cell);
+  return {range.begin() - cells.begin(), range.end() - cells.begin()};
 }
+
 } // namespace opensn

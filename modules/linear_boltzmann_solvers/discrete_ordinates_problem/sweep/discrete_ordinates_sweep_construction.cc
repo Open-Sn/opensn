@@ -54,6 +54,8 @@ DiscreteOrdinatesProblem::InitializeSweepDataStructures()
                                          grid_,
                                          sweep_type_,
                                          use_gpus_,
+                                         options_.max_mpi_message_size,
+                                         options_.gpu_cbc_sweep_workers,
                                          *discretization_,
                                          grid_nodal_mappings_,
                                          GetSweepSetupThreads());
@@ -101,11 +103,8 @@ DiscreteOrdinatesProblem::CreateAAHD_SweepChunk(LBSGroupset& groupset)
 std::shared_ptr<FLUDS>
 DiscreteOrdinatesProblem::CreateCBCD_FLUDS(std::size_t num_groups,
                                            std::size_t num_angles,
-                                           std::size_t num_local_cells,
                                            const FLUDSCommonData& common_data,
-                                           const UnknownManager& psi_uk_man,
-                                           const SpatialDiscretization& sdm,
-                                           bool save_angular_flux)
+                                           const SpatialDiscretization& sdm)
 {
   throw std::runtime_error(
     "DiscreteOrdinatesProblem::CreateCBCD_FLUDS : OPENSN_WITH_CUDA not enabled.");
@@ -149,10 +148,10 @@ DiscreteOrdinatesProblem::InitFluxDataStructures(LBSGroupset& groupset)
   const size_t gs_num_grps = groupset.GetNumGroups();
 
   const auto sweep_kind = ParseSweepKind(sweep_type_, GetName());
-  const bool host_cbc = sweep_kind == SweepKind::CBC and not use_gpus_;
+  const bool cbc = sweep_kind == SweepKind::CBC;
   const int message_size = options_.max_mpi_message_size;
   int delayed_message_size = message_size;
-  if (host_cbc)
+  if (cbc and not use_gpus_)
   {
     // Use one byte limit for delayed messages between any pair of ranks in this groupset.
     mpi_comm.all_reduce(message_size, delayed_message_size, mpi::op::min<int>());
@@ -164,7 +163,7 @@ DiscreteOrdinatesProblem::InitFluxDataStructures(LBSGroupset& groupset)
       groupset, sweep_boundaries_, groupset.quadrature, grid_, options_.csda_enabled);
     send_window = std::make_shared<SweepSendWindow>(options_.max_mpi_outstanding_sends);
   };
-  if (host_cbc)
+  if (cbc)
     detail::RunSweepSetupCollectively(build_aggregation, "CBC");
   else
     build_aggregation();
@@ -230,13 +229,8 @@ DiscreteOrdinatesProblem::InitFluxDataStructures(LBSGroupset& groupset)
           std::shared_ptr<FLUDS> fluds;
           if (use_gpus_)
           {
-            fluds = CreateCBCD_FLUDS(gs_num_grps,
-                                     angle_indices.size(),
-                                     grid_->GetLocalCellCount(),
-                                     fluds_common_data,
-                                     groupset.psi_uk_man_,
-                                     *discretization_,
-                                     (not GetPsiNewLocal()[groupset.id].empty()));
+            fluds = CreateCBCD_FLUDS(
+              gs_num_grps, angle_indices.size(), fluds_common_data, *discretization_);
           }
           else
           {
@@ -278,7 +272,7 @@ DiscreteOrdinatesProblem::InitFluxDataStructures(LBSGroupset& groupset)
       }
     };
 
-    if (host_cbc and groupset.angleagg_method == AngleAggregationType::SINGLE and
+    if (cbc and groupset.angleagg_method == AngleAggregationType::SINGLE and
         unique_so_groupings.size() < groupset.quadrature->GetNumAngles())
     {
       // Share the ordering but keep one angle set per direction in quadrature order.
@@ -291,7 +285,7 @@ DiscreteOrdinatesProblem::InitFluxDataStructures(LBSGroupset& groupset)
 
     groupset.angle_agg->BuildDirnumToAnglesetMap();
   };
-  if (host_cbc)
+  if (cbc)
     detail::RunSweepSetupCollectively(build_angle_sets, "CBC");
   else
     build_angle_sets();

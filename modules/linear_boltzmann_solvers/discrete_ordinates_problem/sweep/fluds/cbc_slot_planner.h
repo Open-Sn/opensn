@@ -80,4 +80,43 @@ std::size_t BuildMinimumLocalFaceSlotPlan(const std::vector<std::uint32_t>& succ
  */
 void CheckCBCFlowNetworkSize(std::uint64_t num_vertices, std::uint64_t num_arc_pairs);
 
+/**
+ * Find the weak reuse chains for a uniform-width device bank.
+ * Received faces come first. Local faces are in upwind task order.
+ * Complete the local matching before adding received heads to its residual network.
+ * This maximizes the number of handoffs while using only received heads that save a private slot.
+ */
+std::vector<std::uint32_t> BuildCBCUniformIncomingLocalFacePredecessors(
+  std::uint32_t num_tasks, std::span<const CBCOrdinaryFace> faces, std::uint32_t num_receives);
+
+/// Private slot for CoverCBCSlotsWithReceives: its width and the task of its first writer.
+struct CBCPrivateSlot
+{
+  std::uint32_t first_writer;
+  std::uint16_t width;
+};
+
+/**
+ * Give fixed private slots to received faces. A received face fits a slot if it has at least
+ * the slot width and its reader task reaches the first writer task of the slot, or is that
+ * task. Each received face covers at most one slot, and each slot takes at most one received
+ * face.
+ *
+ * The cover has the maximum covered width. It also has the maximum number of covered slots.
+ * For each covered slot, the received face is the one with the lowest ID that the flow gives
+ * to the first writer task of the slot.
+ *
+ * \param num_tasks Number of local tasks in topological order.
+ * \param faces Received faces first, then local faces in upwind task order, as for
+ * BuildCBCUniformIncomingLocalFacePredecessors. Local faces give the task dependencies.
+ * \param num_receives Number of received faces at the start of `faces`.
+ * \param slots Private slots.
+ * \return The received face ID for each slot, or CBC_NO_FACE.
+ * \throw std::length_error If the flow network exceeds its 32-bit index range.
+ */
+std::vector<std::uint32_t> CoverCBCSlotsWithReceives(std::uint32_t num_tasks,
+                                                     std::span<const CBCOrdinaryFace> faces,
+                                                     std::uint32_t num_receives,
+                                                     std::span<const CBCPrivateSlot> slots);
+
 } // namespace opensn::detail

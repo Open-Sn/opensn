@@ -89,7 +89,7 @@ public:
   /// Resets all the outgoing intra-location and inter-location cyclic interfaces.
   void ZeroOutgoingDelayedPsi();
 
-  /// Resets all the incoming intra-location and inter-location cyclic interfaces.
+  /// Zeros the incoming intra-location and inter-location cyclic angular flux.
   void ZeroIncomingDelayedPsi();
 
   /// Resets dependencies between anglesets.
@@ -140,7 +140,13 @@ public:
   /// Gets the current values of the angular unknowns as an STL vector.
   std::vector<double> GetOldDelayedAngularDOFsAsSTLVector();
 
-  /// Gets the current values of the angular unknowns as an STL vector.
+  /**
+   * Sets the previous delayed angular flux from a vector in the local delayed-DOF order.
+   *
+   * Cache the delayed DOF counts on every rank before using this function in rank-local work.
+   *
+   * \param stl_vector Previous delayed angular flux values for this rank.
+   */
   void SetOldDelayedAngularDOFsFromSTLVector(const std::vector<double>& stl_vector);
 
   /**
@@ -188,17 +194,51 @@ public:
   std::vector<double>
   MapNodalValuesToDelayedAngularDOFs(const FLUDS::DelayedFluxCorrection& nodal_value);
 
+  class DeviceDelayedFlux
+  {
+  public:
+    virtual std::size_t Count() const = 0;
+    virtual bool HasAngleSetValues(std::size_t angle_set) const = 0;
+    /// Clear OLD if `old` is true. Otherwise clear NEW.
+    virtual void Clear(bool old) = 0;
+    /// Copy OLD if `old` is true. Otherwise copy NEW. `destination` holds Count() host doubles.
+    virtual void Read(bool old, double* destination) const = 0;
+    /// Write OLD if `old` is true. Otherwise write NEW. `source` holds Count() host doubles.
+    virtual void Write(bool old, const double* source) = 0;
+    /// Copy NEW to OLD if `to_old` is true. Otherwise copy OLD to NEW.
+    virtual void CopyVersion(bool to_old) = 0;
+    /// Apply the correction to NEW.
+    virtual void Correct(const FLUDS::DelayedFluxCorrection& correction) = 0;
+    /// Tally NEW, or the difference between NEW and OLD if `subtract_old` is true.
+    virtual void Tally(const AngularQuadrature& quadrature,
+                       bool subtract_old,
+                       const FLUDS::DelayedCurrentTally& tally) const = 0;
+    virtual ~DeviceDelayedFlux() = default;
+  };
+
+  /// Set the device storage and invalidate the delayed count. Call on every device CBC rank.
+  void SetDeviceDelayedFlux(std::unique_ptr<DeviceDelayedFlux> storage);
+
 private:
+  std::size_t GetLocalNumDelayedAngularDOFs() const;
+
   int groupset_id_;
   bool num_ang_unknowns_avail_;
   std::pair<size_t, size_t> number_angular_unknowns_;
-  bool csda_enabled_;
+  enum class DelayedLayout : unsigned char
+  {
+    STANDARD,
+    CSDA,
+    DEVICE
+  };
+  DelayedLayout delayed_layout_;
   std::shared_ptr<Mesh> grid_;
   std::shared_ptr<AngularQuadrature> quadrature_;
   std::map<uint64_t, std::shared_ptr<SweepBoundary>>& boundaries_;
   std::vector<std::shared_ptr<AngleSet>> angle_set_groups_;
   std::map<std::uint32_t, AngleSet*> dir_to_angleset_;
   std::map<AngleSet*, std::set<AngleSet*>> following_angle_sets_map_;
+  std::unique_ptr<DeviceDelayedFlux> device_delayed_flux_;
 };
 
 } // namespace opensn

@@ -37,8 +37,13 @@ With ``sweep_setup_threads=N``, the first copy uses one sweep setup thread and t
 uses N. The setup builds the same sweep orderings and FLUDS data for each thread count, so the
 bitwise checks also apply to the thread count.
 
-Options: ``case``, ``sweep_type`` ("AAH" or "CBC"), ``use_gpus``, ``fused_aao_sweep``, and
-``sweep_setup_threads``.
+With ``gpu_cbc_sweep_workers=N``, the first copy uses one GPU CBC sweep worker. The second copy
+and the solve without the option use N. The worker count changes only the order of the cell
+solves. Each angular flux value has the same inputs and operations, so the copies must agree
+bitwise. The solve without the option must agree with them to the convergence level.
+
+Options: ``case``, ``sweep_type`` ("AAH" or "CBC"), ``use_gpus``, ``fused_aao_sweep``,
+``sweep_setup_threads``, and ``gpu_cbc_sweep_workers``.
 """
 
 import hashlib
@@ -84,6 +89,7 @@ SWEEP_TYPE = get_option("sweep_type", "AAH")
 USE_GPUS = get_option("use_gpus", False)
 FUSED = get_option("fused_aao_sweep", False)
 SETUP_THREADS = get_option("sweep_setup_threads", None)
+WORKERS = get_option("gpu_cbc_sweep_workers", None)
 TIME_STEP = 0.1
 
 
@@ -236,6 +242,9 @@ if __name__ == "__main__":
     if SETUP_THREADS is not None:
         first_options["sweep_setup_threads"] = 1
         second_options["sweep_setup_threads"] = SETUP_THREADS
+    if WORKERS is not None:
+        first_options["gpu_cbc_sweep_workers"] = 1
+        second_options["gpu_cbc_sweep_workers"] = WORKERS
 
     first = solve(True, sweep_options=first_options)
     second = solve(True, sweep_options=second_options)

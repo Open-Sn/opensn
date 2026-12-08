@@ -273,9 +273,18 @@ DiscreteOrdinatesProblem::GetNumPhiIterativeUnknowns()
   return {num_local_dofs, num_global_dofs};
 }
 
+void
+DiscreteOrdinatesProblem::CheckSweepRuntime() const
+{
+  if (sweep_rebuild_incomplete_)
+    throw std::logic_error(
+      "The sweep runtime requires a successful rebuild before it can be used.");
+}
+
 std::shared_ptr<AGSLinearSolver>
 DiscreteOrdinatesProblem::GetAGSSolver()
 {
+  CheckSweepRuntime();
   assert(ags_solver_ and "AGS solver requested before solver schemes were initialized.");
   return ags_solver_;
 }
@@ -283,6 +292,7 @@ DiscreteOrdinatesProblem::GetAGSSolver()
 std::shared_ptr<LinearSolver>
 DiscreteOrdinatesProblem::GetWGSSolver(size_t groupset_id)
 {
+  CheckSweepRuntime();
   assert(not wgs_solvers_.empty() and
          "WGS solver requested before solver schemes were initialized.");
   assert(wgs_solvers_.size() == groupsets_.size() and
@@ -303,6 +313,7 @@ DiscreteOrdinatesProblem::GetNumWGSSolvers()
 WGSContext&
 DiscreteOrdinatesProblem::GetWGSContext(int groupset_id)
 {
+  CheckSweepRuntime();
   assert(not wgs_contexts_.empty() and
          "WGS context requested before solver schemes were initialized.");
   assert(wgs_contexts_.size() == groupsets_.size() and
@@ -801,9 +812,13 @@ DiscreteOrdinatesProblem::RebuildRuntimeObjects()
       types.emplace(bid, boundary->GetType());
     return types;
   };
-  const auto old_boundary_types = get_boundary_types();
-  const auto saved_delayed_psi_old = SaveOldDelayedPsi(groupsets_);
+  const bool can_restore = not sweep_rebuild_incomplete_;
+  const auto old_boundary_types =
+    can_restore ? get_boundary_types() : decltype(get_boundary_types()){};
+  const auto saved_delayed_psi_old =
+    can_restore ? SaveOldDelayedPsi(groupsets_) : std::vector<SavedDelayedPsi>{};
 
+  sweep_rebuild_incomplete_ = true;
   LBSProblem::RebuildRuntimeObjects();
   UpdateAngularFluxStorage();
   InitializeSourceFunction();
@@ -823,10 +838,11 @@ DiscreteOrdinatesProblem::RebuildRuntimeObjects()
   // New time-dependent boundaries are evaluated at time zero; evaluate them at the problem time.
   SetTime(time_);
 
-  bool same_boundary_types = get_boundary_types() == old_boundary_types;
+  bool same_boundary_types = can_restore and get_boundary_types() == old_boundary_types;
   mpi_comm.all_reduce(same_boundary_types, mpi::op::logical_and<bool>());
   if (same_boundary_types)
     RestoreOldDelayedPsi(groupsets_, saved_delayed_psi_old);
+  sweep_rebuild_incomplete_ = false;
 }
 
 void

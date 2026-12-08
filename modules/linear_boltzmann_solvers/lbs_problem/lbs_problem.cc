@@ -734,15 +734,21 @@ LBSProblem::GetOptionsBlock()
   params.AddOptionalParameter(
     "sweep_setup_threads",
     0,
-    "Number of host threads on each rank for sweep ordering setup and "
-    "AAH FLUDS on CPUs and GPUs and host CBC FLUDS setup. "
-    "0 uses the OpenSn thread count (OPENSN_NUM_THREADS). The setup result does not depend "
-    "on this value.");
+    "Number of host threads on each rank for the sweep setup. The setup builds the sweep orderings "
+    "and the FLUDS data of all sweep types, on CPUs and GPUs. 0 uses the OpenSn thread count "
+    "(OPENSN_NUM_THREADS). The setup result does not depend on this value.");
+  params.AddOptionalParameter(
+    "gpu_cbc_sweep_workers",
+    1,
+    "Number of sweep worker threads on each rank for each groupset of a GPU CBC sweep. The number "
+    "of angle sets limits it. Each worker uses its own GPU stream. Must have the same value on all "
+    "MPI ranks. OpenSn ignores it unless sweep_type is \"CBC\" and use_gpus is true.");
 
   params.ConstrainParameterRange("max_mpi_message_size", AllowableRangeLowLimit::New(1024));
   params.ConstrainParameterRange("max_mpi_outstanding_sends", AllowableRangeLowLimit::New(0));
   params.ConstrainParameterRange("fused_aao_lanes", AllowableRangeLowLimit::New(1));
   params.ConstrainParameterRange("sweep_setup_threads", AllowableRangeLowLimit::New(0));
+  params.ConstrainParameterRange("gpu_cbc_sweep_workers", AllowableRangeLowLimit::New(1));
   params.ConstrainParameterRange("write_restart_time_interval", AllowableRangeLowLimit::New(0));
   params.ConstrainParameterRange("max_ags_iterations", AllowableRangeLowLimit::New(0));
   params.ConstrainParameterRange("ags_tolerance", AllowableRangeLowLimit::New(1.0e-18));
@@ -857,6 +863,9 @@ LBSProblem::ParseOptions(const InputParameters& input)
     {"sweep_setup_threads",
      [this](const ParameterBlock& spec)
      { options_.sweep_setup_threads = static_cast<unsigned int>(spec.GetValue<int>()); }},
+    {"gpu_cbc_sweep_workers",
+     [this](const ParameterBlock& spec)
+     { options_.gpu_cbc_sweep_workers = static_cast<unsigned int>(spec.GetValue<int>()); }},
   };
 
   for (const auto& spec : specified_params.GetParameters())

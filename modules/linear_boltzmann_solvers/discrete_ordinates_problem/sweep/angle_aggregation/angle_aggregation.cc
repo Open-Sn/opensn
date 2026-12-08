@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/angle_aggregation.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep_setup_error.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/logging/log.h"
@@ -10,10 +11,23 @@
 #include "framework/math/quadratures/angular/curvilinear_product_quadrature.h"
 #include "caliper/cali.h"
 #include <algorithm>
+#include <string_view>
 #include <unordered_map>
 
 namespace opensn
 {
+
+namespace
+{
+
+template <typename Function>
+void
+RunDeviceFluxStep(const Function& function, std::string_view phase)
+{
+  detail::RunSweepStepOrAbort(function, phase);
+}
+
+} // namespace
 
 AngleAggregation::AngleAggregation(const LBSGroupset& groupset,
                                    std::map<uint64_t, std::shared_ptr<SweepBoundary>>& boundaries,
@@ -22,7 +36,7 @@ AngleAggregation::AngleAggregation(const LBSGroupset& groupset,
                                    bool csda_enabled)
   : groupset_id_(groupset.id),
     num_ang_unknowns_avail_(false),
-    csda_enabled_(csda_enabled),
+    delayed_layout_(csda_enabled ? DelayedLayout::CSDA : DelayedLayout::STANDARD),
     grid_(grid),
     quadrature_(quadrature),
     boundaries_(boundaries)
@@ -40,7 +54,7 @@ AngleAggregation::ZeroOutgoingDelayedPsi()
   for (auto& angset : angle_set_groups_)
     for (auto& delayed_data : angset->GetFLUDS().DelayedPrelocIOutgoingPsi())
       std::fill(delayed_data.begin(), delayed_data.end(), 0.0);
-  if (csda_enabled_)
+  if (delayed_layout_ == DelayedLayout::CSDA)
     for (auto& angset : angle_set_groups_)
       for (auto& delayed_data : angset->GetFLUDS().DelayedPrelocIOutgoingPsiE())
         std::fill(delayed_data.begin(), delayed_data.end(), 0.0);
@@ -49,11 +63,18 @@ AngleAggregation::ZeroOutgoingDelayedPsi()
     std::fill(angset->GetFLUDS().DelayedLocalPsi().begin(),
               angset->GetFLUDS().DelayedLocalPsi().end(),
               0.0);
-  if (csda_enabled_)
-    for (auto& angset : angle_set_groups_)
-      std::fill(angset->GetFLUDS().DelayedLocalPsiE().begin(),
-                angset->GetFLUDS().DelayedLocalPsiE().end(),
-                0.0);
+  if (delayed_layout_ != DelayedLayout::STANDARD)
+  {
+    if (delayed_layout_ == DelayedLayout::DEVICE)
+    {
+      device_delayed_flux_->Clear(false);
+    }
+    else
+      for (auto& angset : angle_set_groups_)
+        std::fill(angset->GetFLUDS().DelayedLocalPsiE().begin(),
+                  angset->GetFLUDS().DelayedLocalPsiE().end(),
+                  0.0);
+  }
 }
 
 void
@@ -69,7 +90,7 @@ AngleAggregation::ZeroIncomingDelayedPsi()
     std::fill(angle_set->GetFLUDS().DelayedLocalPsiOld().begin(),
               angle_set->GetFLUDS().DelayedLocalPsiOld().end(),
               0.0);
-  if (csda_enabled_)
+  if (delayed_layout_ == DelayedLayout::CSDA)
     for (auto& angle_set : angle_set_groups_)
       std::fill(angle_set->GetFLUDS().DelayedLocalPsiEOld().begin(),
                 angle_set->GetFLUDS().DelayedLocalPsiEOld().end(),
@@ -79,10 +100,18 @@ AngleAggregation::ZeroIncomingDelayedPsi()
   for (auto& angle_set : angle_set_groups_)
     for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiOld())
       std::fill(loc_vector.begin(), loc_vector.end(), 0.0);
-  if (csda_enabled_)
-    for (auto& angle_set : angle_set_groups_)
-      for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiEOld())
-        std::fill(loc_vector.begin(), loc_vector.end(), 0.0);
+  if (delayed_layout_ != DelayedLayout::STANDARD)
+  {
+    if (delayed_layout_ == DelayedLayout::DEVICE)
+    {
+      RunDeviceFluxStep([&] { device_delayed_flux_->Clear(true); },
+                        "Device CBC delayed flux OLD clear");
+    }
+    else
+      for (auto& angle_set : angle_set_groups_)
+        for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiEOld())
+          std::fill(loc_vector.begin(), loc_vector.end(), 0.0);
+  }
 }
 
 void
@@ -155,36 +184,50 @@ AngleAggregation::SetupAngleSetDependencies()
   }
 }
 
-std::pair<size_t, size_t>
-AngleAggregation::GetNumDelayedAngularDOFs()
+std::size_t
+AngleAggregation::GetLocalNumDelayedAngularDOFs() const
 {
-
-  // Check if this is already developed
   if (num_ang_unknowns_avail_)
-    return number_angular_unknowns_;
+    return number_angular_unknowns_.first;
 
-  // If not developed
-  size_t local_ang_unknowns = 0;
+  std::size_t local_ang_unknowns = 0;
 
   for (const auto& [bid, bndry] : boundaries_)
     local_ang_unknowns += bndry->CountDelayedAngularDOFsNew(groupset_id_);
 
   // Intra-cell cycles
-  for (auto& angle_set : angle_set_groups_)
+  for (const auto& angle_set : angle_set_groups_)
     local_ang_unknowns += angle_set->GetFLUDS().DelayedLocalPsi().size();
-  if (csda_enabled_)
-    for (auto& angle_set : angle_set_groups_)
+  if (delayed_layout_ == DelayedLayout::CSDA)
+    for (const auto& angle_set : angle_set_groups_)
       local_ang_unknowns += angle_set->GetFLUDS().DelayedLocalPsiE().size();
 
   // Inter location cycles
-  for (auto& angle_set : angle_set_groups_)
+  for (const auto& angle_set : angle_set_groups_)
     for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsi())
       local_ang_unknowns += loc_vector.size();
-  if (csda_enabled_)
-    for (auto& angle_set : angle_set_groups_)
-      for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiE())
-        local_ang_unknowns += loc_vector.size();
+  if (delayed_layout_ != DelayedLayout::STANDARD)
+  {
+    if (delayed_layout_ == DelayedLayout::DEVICE)
+    {
+      local_ang_unknowns += device_delayed_flux_->Count();
+    }
+    else
+      for (const auto& angle_set : angle_set_groups_)
+        for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiE())
+          local_ang_unknowns += loc_vector.size();
+  }
 
+  return local_ang_unknowns;
+}
+
+std::pair<size_t, size_t>
+AngleAggregation::GetNumDelayedAngularDOFs()
+{
+  if (num_ang_unknowns_avail_)
+    return number_angular_unknowns_;
+
+  const auto local_ang_unknowns = GetLocalNumDelayedAngularDOFs();
   size_t global_ang_unknowns = 0;
   mpi_comm.all_reduce(local_ang_unknowns, global_ang_unknowns, mpi::op::sum<size_t>());
 
@@ -208,7 +251,7 @@ AngleAggregation::AppendNewDelayedAngularDOFsToArray(int64_t& index, double* x_r
       index++;
       x_ref[index] = val;
     }
-  if (csda_enabled_)
+  if (delayed_layout_ == DelayedLayout::CSDA)
     for (auto& angle_set : angle_set_groups_)
       for (auto val : angle_set->GetFLUDS().DelayedLocalPsiE())
       {
@@ -224,14 +267,23 @@ AngleAggregation::AppendNewDelayedAngularDOFsToArray(int64_t& index, double* x_r
         index++;
         x_ref[index] = val;
       }
-  if (csda_enabled_)
-    for (auto& angle_set : angle_set_groups_)
-      for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiE())
-        for (auto val : loc_vector)
-        {
-          index++;
-          x_ref[index] = val;
-        }
+  if (delayed_layout_ != DelayedLayout::STANDARD)
+  {
+    if (delayed_layout_ == DelayedLayout::DEVICE)
+    {
+      RunDeviceFluxStep([&] { device_delayed_flux_->Read(false, x_ref + (index + 1)); },
+                        "Device CBC delayed flux NEW read");
+      index += static_cast<std::int64_t>(device_delayed_flux_->Count());
+    }
+    else
+      for (auto& angle_set : angle_set_groups_)
+        for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiE())
+          for (auto val : loc_vector)
+          {
+            index++;
+            x_ref[index] = val;
+          }
+  }
 }
 
 void
@@ -248,7 +300,7 @@ AngleAggregation::AppendOldDelayedAngularDOFsToArray(int64_t& index, double* x_r
       index++;
       x_ref[index] = val;
     }
-  if (csda_enabled_)
+  if (delayed_layout_ == DelayedLayout::CSDA)
     for (auto& angle_set : angle_set_groups_)
       for (auto val : angle_set->GetFLUDS().DelayedLocalPsiEOld())
       {
@@ -264,14 +316,23 @@ AngleAggregation::AppendOldDelayedAngularDOFsToArray(int64_t& index, double* x_r
         index++;
         x_ref[index] = val;
       }
-  if (csda_enabled_)
-    for (auto& angle_set : angle_set_groups_)
-      for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiEOld())
-        for (auto val : loc_vector)
-        {
-          index++;
-          x_ref[index] = val;
-        }
+  if (delayed_layout_ != DelayedLayout::STANDARD)
+  {
+    if (delayed_layout_ == DelayedLayout::DEVICE)
+    {
+      RunDeviceFluxStep([&] { device_delayed_flux_->Read(true, x_ref + (index + 1)); },
+                        "Device CBC delayed flux OLD read");
+      index += static_cast<std::int64_t>(device_delayed_flux_->Count());
+    }
+    else
+      for (auto& angle_set : angle_set_groups_)
+        for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiEOld())
+          for (auto val : loc_vector)
+          {
+            index++;
+            x_ref[index] = val;
+          }
+  }
 }
 
 void
@@ -288,7 +349,7 @@ AngleAggregation::SetOldDelayedAngularDOFsFromArray(int64_t& index, const double
       index++;
       val = x_ref[index];
     }
-  if (csda_enabled_)
+  if (delayed_layout_ == DelayedLayout::CSDA)
     for (auto& angle_set : angle_set_groups_)
       for (auto& val : angle_set->GetFLUDS().DelayedLocalPsiEOld())
       {
@@ -304,14 +365,23 @@ AngleAggregation::SetOldDelayedAngularDOFsFromArray(int64_t& index, const double
         index++;
         val = x_ref[index];
       }
-  if (csda_enabled_)
-    for (auto& angle_set : angle_set_groups_)
-      for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiEOld())
-        for (auto& val : loc_vector)
-        {
-          index++;
-          val = x_ref[index];
-        }
+  if (delayed_layout_ != DelayedLayout::STANDARD)
+  {
+    if (delayed_layout_ == DelayedLayout::DEVICE)
+    {
+      RunDeviceFluxStep([&] { device_delayed_flux_->Write(true, x_ref + (index + 1)); },
+                        "Device CBC delayed flux OLD write");
+      index += static_cast<std::int64_t>(device_delayed_flux_->Count());
+    }
+    else
+      for (auto& angle_set : angle_set_groups_)
+        for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiEOld())
+          for (auto& val : loc_vector)
+          {
+            index++;
+            val = x_ref[index];
+          }
+  }
 }
 
 void
@@ -328,7 +398,7 @@ AngleAggregation::SetNewDelayedAngularDOFsFromArray(int64_t& index, const double
       index++;
       val = x_ref[index];
     }
-  if (csda_enabled_)
+  if (delayed_layout_ == DelayedLayout::CSDA)
     for (auto& angle_set : angle_set_groups_)
       for (auto& val : angle_set->GetFLUDS().DelayedLocalPsiE())
       {
@@ -344,14 +414,23 @@ AngleAggregation::SetNewDelayedAngularDOFsFromArray(int64_t& index, const double
         index++;
         val = x_ref[index];
       }
-  if (csda_enabled_)
-    for (auto& angle_set : angle_set_groups_)
-      for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiE())
-        for (auto& val : loc_vector)
-        {
-          index++;
-          val = x_ref[index];
-        }
+  if (delayed_layout_ != DelayedLayout::STANDARD)
+  {
+    if (delayed_layout_ == DelayedLayout::DEVICE)
+    {
+      RunDeviceFluxStep([&] { device_delayed_flux_->Write(false, x_ref + (index + 1)); },
+                        "Device CBC delayed flux NEW write");
+      index += static_cast<std::int64_t>(device_delayed_flux_->Count());
+    }
+    else
+      for (auto& angle_set : angle_set_groups_)
+        for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiE())
+          for (auto& val : loc_vector)
+          {
+            index++;
+            val = x_ref[index];
+          }
+  }
 }
 
 std::vector<double>
@@ -360,8 +439,12 @@ AngleAggregation::GetNewDelayedAngularDOFsAsSTLVector()
 
   std::vector<double> psi_vector;
 
-  auto psi_size = GetNumDelayedAngularDOFs();
-  psi_vector.reserve(psi_size.first);
+  const auto size = GetLocalNumDelayedAngularDOFs();
+  const auto reserve = [&] { psi_vector.reserve(size); };
+  if (delayed_layout_ == DelayedLayout::DEVICE)
+    RunDeviceFluxStep(reserve, "Device CBC delayed flux NEW allocation");
+  else
+    reserve();
 
   for (auto& [bid, bndry] : boundaries_)
     bndry->AppendNewDelayedAngularDOFsToVector(groupset_id_, psi_vector);
@@ -370,7 +453,7 @@ AngleAggregation::GetNewDelayedAngularDOFsAsSTLVector()
   for (auto& angle_set : angle_set_groups_)
     for (auto val : angle_set->GetFLUDS().DelayedLocalPsi())
       psi_vector.push_back(val);
-  if (csda_enabled_)
+  if (delayed_layout_ == DelayedLayout::CSDA)
     for (auto& angle_set : angle_set_groups_)
       for (auto val : angle_set->GetFLUDS().DelayedLocalPsiE())
         psi_vector.push_back(val);
@@ -380,11 +463,25 @@ AngleAggregation::GetNewDelayedAngularDOFsAsSTLVector()
     for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsi())
       for (auto val : loc_vector)
         psi_vector.push_back(val);
-  if (csda_enabled_)
-    for (auto& angle_set : angle_set_groups_)
-      for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiE())
-        for (auto val : loc_vector)
-          psi_vector.push_back(val);
+  if (delayed_layout_ != DelayedLayout::STANDARD)
+  {
+    if (delayed_layout_ == DelayedLayout::DEVICE)
+    {
+      const auto begin = psi_vector.size();
+      RunDeviceFluxStep(
+        [&]
+        {
+          psi_vector.resize(begin + device_delayed_flux_->Count());
+          device_delayed_flux_->Read(false, psi_vector.data() + begin);
+        },
+        "Device CBC delayed flux NEW read");
+    }
+    else
+      for (auto& angle_set : angle_set_groups_)
+        for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiE())
+          for (auto val : loc_vector)
+            psi_vector.push_back(val);
+  }
 
   return psi_vector;
 }
@@ -393,9 +490,7 @@ void
 AngleAggregation::SetNewDelayedAngularDOFsFromSTLVector(const std::vector<double>& stl_vector)
 {
 
-  auto psi_size = GetNumDelayedAngularDOFs();
-  size_t stl_size = stl_vector.size();
-  if (stl_size != psi_size.first)
+  if (stl_vector.size() != GetLocalNumDelayedAngularDOFs())
     throw std::logic_error(std::string(__FUNCTION__) +
                            ": STL-vector size "
                            "is incompatible with number angular unknowns stored "
@@ -409,7 +504,7 @@ AngleAggregation::SetNewDelayedAngularDOFsFromSTLVector(const std::vector<double
   for (auto& angle_set : angle_set_groups_)
     for (auto& val : angle_set->GetFLUDS().DelayedLocalPsi())
       val = stl_vector[index++];
-  if (csda_enabled_)
+  if (delayed_layout_ == DelayedLayout::CSDA)
     for (auto& angle_set : angle_set_groups_)
       for (auto& val : angle_set->GetFLUDS().DelayedLocalPsiE())
         val = stl_vector[index++];
@@ -419,11 +514,29 @@ AngleAggregation::SetNewDelayedAngularDOFsFromSTLVector(const std::vector<double
     for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsi())
       for (auto& val : loc_vector)
         val = stl_vector[index++];
-  if (csda_enabled_)
-    for (auto& angle_set : angle_set_groups_)
-      for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiE())
-        for (auto& val : loc_vector)
-          val = stl_vector[index++];
+  if (delayed_layout_ != DelayedLayout::STANDARD)
+  {
+    if (delayed_layout_ == DelayedLayout::DEVICE)
+    {
+      RunDeviceFluxStep([&] { device_delayed_flux_->Write(false, stl_vector.data() + index); },
+                        "Device CBC delayed flux NEW write");
+    }
+    else
+      for (auto& angle_set : angle_set_groups_)
+        for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiE())
+          for (auto& val : loc_vector)
+            val = stl_vector[index++];
+  }
+}
+
+void
+AngleAggregation::SetDeviceDelayedFlux(std::unique_ptr<DeviceDelayedFlux> storage)
+{
+  if (delayed_layout_ == DelayedLayout::CSDA)
+    throw std::logic_error("Device CBC: the lagged flux layout cannot use CSDA.");
+  device_delayed_flux_ = std::move(storage);
+  delayed_layout_ = device_delayed_flux_ ? DelayedLayout::DEVICE : DelayedLayout::STANDARD;
+  num_ang_unknowns_avail_ = false;
 }
 
 std::uint64_t
@@ -440,7 +553,7 @@ AngleAggregation::GetDelayedAngularDOFLayoutFingerprint() const
     }
   };
 
-  add(csda_enabled_ ? 1 : 0);
+  add(delayed_layout_ == DelayedLayout::CSDA ? 1 : 0);
 
   add(grid_->GetLocalCellCount());
   for (const auto& cell : grid_->GetLocalCells())
@@ -459,14 +572,17 @@ AngleAggregation::GetDelayedAngularDOFLayoutFingerprint() const
       add(slot);
   }
 
-  // Angle sets without delayed unknowns add nothing to the layout.
-  for (const auto& angle_set : angle_set_groups_)
+  // Angle sets without delayed unknowns add nothing to the layout. Device CBC keeps its delayed
+  // unknowns in the device storage.
+  for (std::size_t i = 0; i < angle_set_groups_.size(); ++i)
   {
+    const auto& angle_set = angle_set_groups_[i];
     auto& fluds = angle_set->GetFLUDS();
     size_t num_delayed = fluds.DelayedLocalPsiOld().size();
     for (const auto& loc_vector : fluds.DelayedPrelocIOutgoingPsiOld())
       num_delayed += loc_vector.size();
-    if (num_delayed == 0)
+    if (num_delayed == 0 and
+        not(device_delayed_flux_ and device_delayed_flux_->HasAngleSetValues(i)))
       continue;
 
     const auto& angles = angle_set->GetAngleIndices();
@@ -496,7 +612,7 @@ AngleAggregation::GetDelayedAngularDOFLayoutFingerprint() const
     add(fluds.DelayedPrelocIOutgoingPsiOld().size());
     for (const auto& loc_vector : fluds.DelayedPrelocIOutgoingPsiOld())
       add(loc_vector.size());
-    if (csda_enabled_)
+    if (delayed_layout_ == DelayedLayout::CSDA)
     {
       add(fluds.DelayedLocalPsiEOld().size());
       for (const auto& loc_vector : fluds.DelayedPrelocIOutgoingPsiEOld())
@@ -513,8 +629,12 @@ AngleAggregation::GetOldDelayedAngularDOFsAsSTLVector()
 
   std::vector<double> psi_vector;
 
-  auto psi_size = GetNumDelayedAngularDOFs();
-  psi_vector.reserve(psi_size.first);
+  const auto size = GetLocalNumDelayedAngularDOFs();
+  const auto reserve = [&] { psi_vector.reserve(size); };
+  if (delayed_layout_ == DelayedLayout::DEVICE)
+    RunDeviceFluxStep(reserve, "Device CBC delayed flux OLD allocation");
+  else
+    reserve();
 
   for (auto& [bid, bndry] : boundaries_)
     bndry->AppendOldDelayedAngularDOFsToVector(groupset_id_, psi_vector);
@@ -523,7 +643,7 @@ AngleAggregation::GetOldDelayedAngularDOFsAsSTLVector()
   for (auto& angle_set : angle_set_groups_)
     for (auto val : angle_set->GetFLUDS().DelayedLocalPsiOld())
       psi_vector.push_back(val);
-  if (csda_enabled_)
+  if (delayed_layout_ == DelayedLayout::CSDA)
     for (auto& angle_set : angle_set_groups_)
       for (auto val : angle_set->GetFLUDS().DelayedLocalPsiEOld())
         psi_vector.push_back(val);
@@ -533,11 +653,25 @@ AngleAggregation::GetOldDelayedAngularDOFsAsSTLVector()
     for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiOld())
       for (auto val : loc_vector)
         psi_vector.push_back(val);
-  if (csda_enabled_)
-    for (auto& angle_set : angle_set_groups_)
-      for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiEOld())
-        for (auto val : loc_vector)
-          psi_vector.push_back(val);
+  if (delayed_layout_ != DelayedLayout::STANDARD)
+  {
+    if (delayed_layout_ == DelayedLayout::DEVICE)
+    {
+      const auto begin = psi_vector.size();
+      RunDeviceFluxStep(
+        [&]
+        {
+          psi_vector.resize(begin + device_delayed_flux_->Count());
+          device_delayed_flux_->Read(true, psi_vector.data() + begin);
+        },
+        "Device CBC delayed flux OLD read");
+    }
+    else
+      for (auto& angle_set : angle_set_groups_)
+        for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiEOld())
+          for (auto val : loc_vector)
+            psi_vector.push_back(val);
+  }
 
   return psi_vector;
 }
@@ -546,9 +680,7 @@ void
 AngleAggregation::SetOldDelayedAngularDOFsFromSTLVector(const std::vector<double>& stl_vector)
 {
 
-  auto psi_size = GetNumDelayedAngularDOFs();
-  size_t stl_size = stl_vector.size();
-  if (stl_size != psi_size.first)
+  if (stl_vector.size() != GetLocalNumDelayedAngularDOFs())
     throw std::logic_error(std::string(__FUNCTION__) +
                            ": STL-vector size "
                            "is incompatible with number angular unknowns stored "
@@ -562,7 +694,7 @@ AngleAggregation::SetOldDelayedAngularDOFsFromSTLVector(const std::vector<double
   for (auto& angle_set : angle_set_groups_)
     for (auto& val : angle_set->GetFLUDS().DelayedLocalPsiOld())
       val = stl_vector[index++];
-  if (csda_enabled_)
+  if (delayed_layout_ == DelayedLayout::CSDA)
     for (auto& angle_set : angle_set_groups_)
       for (auto& val : angle_set->GetFLUDS().DelayedLocalPsiEOld())
         val = stl_vector[index++];
@@ -572,11 +704,19 @@ AngleAggregation::SetOldDelayedAngularDOFsFromSTLVector(const std::vector<double
     for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiOld())
       for (auto& val : loc_vector)
         val = stl_vector[index++];
-  if (csda_enabled_)
-    for (auto& angle_set : angle_set_groups_)
-      for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiEOld())
-        for (auto& val : loc_vector)
-          val = stl_vector[index++];
+  if (delayed_layout_ != DelayedLayout::STANDARD)
+  {
+    if (delayed_layout_ == DelayedLayout::DEVICE)
+    {
+      RunDeviceFluxStep([&] { device_delayed_flux_->Write(true, stl_vector.data() + index); },
+                        "Device CBC delayed flux OLD write");
+    }
+    else
+      for (auto& angle_set : angle_set_groups_)
+        for (auto& loc_vector : angle_set->GetFLUDS().DelayedPrelocIOutgoingPsiEOld())
+          for (auto& val : loc_vector)
+            val = stl_vector[index++];
+  }
 }
 
 void
@@ -593,6 +733,9 @@ AngleAggregation::SetDelayedPsiOld2New()
   // Inter location cycles
   for (auto& angle_set : angle_set_groups_)
     angle_set->GetFLUDS().SetDelayedOutgoingPsiOldToNew();
+  if (device_delayed_flux_)
+    RunDeviceFluxStep([&] { device_delayed_flux_->CopyVersion(false); },
+                      "Device CBC delayed flux OLD to NEW copy");
 }
 
 void
@@ -609,6 +752,9 @@ AngleAggregation::SetDelayedPsiNew2Old()
   // Inter location cycles
   for (auto& angle_set : angle_set_groups_)
     angle_set->GetFLUDS().SetDelayedOutgoingPsiNewToOld();
+  if (device_delayed_flux_)
+    RunDeviceFluxStep([&] { device_delayed_flux_->CopyVersion(true); },
+                      "Device CBC delayed flux NEW to OLD copy");
 }
 
 void
@@ -620,6 +766,9 @@ AngleAggregation::CorrectNewDelayedAngularFlux(const FLUDS::DelayedFluxCorrectio
   // Intra-location and inter-location cycles
   for (auto& angle_set : angle_set_groups_)
     angle_set->GetFLUDS().CorrectNewDelayedAngularFlux(correction);
+  if (device_delayed_flux_)
+    RunDeviceFluxStep([&] { device_delayed_flux_->Correct(correction); },
+                      "Device CBC delayed flux NEW correction");
 }
 
 bool
@@ -631,7 +780,7 @@ AngleAggregation::HasLocalDelayedAngularFlux() const
   for (const auto& angle_set : angle_set_groups_)
     if (angle_set->GetFLUDS().HasDelayedAngularFlux())
       return true;
-  return false;
+  return delayed_layout_ == DelayedLayout::DEVICE;
 }
 
 void
@@ -645,6 +794,9 @@ AngleAggregation::TallyDelayedIncomingCurrent(const bool subtract_old,
   for (const auto& angle_set : angle_set_groups_)
     angle_set->GetFLUDS().TallyDelayedIncomingCurrent(
       *quadrature_, angle_set->GetAngleIndices(), subtract_old, tally);
+  if (device_delayed_flux_)
+    RunDeviceFluxStep([&] { device_delayed_flux_->Tally(*quadrature_, subtract_old, tally); },
+                      "Device CBC delayed flux current tally");
 }
 
 std::vector<double>
@@ -654,7 +806,15 @@ AngleAggregation::MapNodalValuesToDelayedAngularDOFs(
   // Add the nodal values to zeroed delayed storage, so that each lands where the sweep reads it,
   // then restore the delayed angular fluxes.
   const auto saved = GetNewDelayedAngularDOFsAsSTLVector();
-  SetNewDelayedAngularDOFsFromSTLVector(std::vector<double>(saved.size(), 0.0));
+  {
+    std::vector<double> zeroes;
+    const auto allocate = [&] { zeroes.resize(saved.size(), 0.0); };
+    if (delayed_layout_ == DelayedLayout::DEVICE)
+      RunDeviceFluxStep(allocate, "Device CBC delayed flux correction allocation");
+    else
+      allocate();
+    SetNewDelayedAngularDOFsFromSTLVector(zeroes);
+  }
   for (const auto& [bid, bndry] : boundaries_)
   {
     bndry->CorrectNewDelayedAngularFlux(groupset_id_, nodal_value);
@@ -665,6 +825,9 @@ AngleAggregation::MapNodalValuesToDelayedAngularDOFs(
     angle_set->GetFLUDS().CorrectNewDelayedAngularFlux(nodal_value);
     angle_set->GetFLUDS().AddToNewDelayedAngularSlope(nodal_value);
   }
+  if (device_delayed_flux_)
+    RunDeviceFluxStep([&] { device_delayed_flux_->Correct(nodal_value); },
+                      "Device CBC delayed flux NEW correction");
   auto values = GetNewDelayedAngularDOFsAsSTLVector();
   SetNewDelayedAngularDOFsFromSTLVector(saved);
   return values;

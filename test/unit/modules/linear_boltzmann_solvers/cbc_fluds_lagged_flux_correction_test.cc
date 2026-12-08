@@ -3,8 +3,11 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/angle_aggregation.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/cbc.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/angle_set.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbc_fluds.h"
+#include "framework/gpu/device_binding.h"
 #include "framework/graphs/kba_graph_partitioner.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
@@ -20,6 +23,7 @@
 #include <memory>
 #include <numeric>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -30,6 +34,21 @@ namespace
 {
 
 constexpr unsigned int NUM_GROUPS = 2;
+
+class SchemeRebuildProblem : public DiscreteOrdinatesProblem
+{
+public:
+  using DiscreteOrdinatesProblem::ReinitializeSolverSchemes;
+
+  static std::shared_ptr<SchemeRebuildProblem> Create(const ParameterBlock& params)
+  {
+    return Build(std::shared_ptr<SchemeRebuildProblem>(new SchemeRebuildProblem(
+      MakeInputParameters<DiscreteOrdinatesProblem>("lbs::DiscreteOrdinatesProblem", params))));
+  }
+
+private:
+  using DiscreteOrdinatesProblem::DiscreteOrdinatesProblem;
+};
 
 // The extruded mesh from transport_3d_4_cycles_1 has local cell cycles.
 // With a 2 x 2 KBA partition on four ranks, the mesh also has cycles across ranks.
@@ -90,11 +109,14 @@ MakeXS()
 
 // This CBC problem has two groups in one or two groupsets. With the default four polar points,
 // each angle set has two directions.
-std::shared_ptr<DiscreteOrdinatesProblem>
+template <class Problem = DiscreteOrdinatesProblem>
+std::shared_ptr<Problem>
 MakeProblem(std::shared_ptr<Mesh> grid = {},
             bool separate_groupsets = false,
             int polar_points = 4,
-            int message_size = LBSOptions{}.max_mpi_message_size)
+            int message_size = LBSOptions{}.max_mpi_message_size,
+            bool use_gpus = false,
+            bool save_angular_flux = false)
 {
   const std::shared_ptr<AngularQuadrature> quadrature =
     std::make_shared<GLCProductQuadrature3DXYZ>(polar_points, 8, 0);
@@ -130,10 +152,13 @@ MakeProblem(std::shared_ptr<Mesh> grid = {},
   params.AddParameter(groupsets);
   params.AddParameter(xs_map);
   params.AddParameter("sweep_type", std::string("CBC"));
+  params.AddParameter("use_gpus", use_gpus);
   ParameterBlock options("options");
   options.AddParameter("max_mpi_message_size", message_size);
+  if (save_angular_flux)
+    options.AddParameter("save_angular_flux", true);
   params.AddParameter(options);
-  return DiscreteOrdinatesProblem::Create(params);
+  return Problem::Create(params);
 }
 
 std::shared_ptr<Mesh>
@@ -390,4 +415,97 @@ TEST(CBCFLUDSLaggedFluxCorrection, RuntimeAgreesOnDelayedChunks)
   bool fragmented_send = false;
   mpi_comm.all_reduce(local_fragmented_send, fragmented_send, mpi::op::logical_or<bool>());
   EXPECT_TRUE(fragmented_send);
+}
+
+namespace
+{
+bool
+AllRanksHaveGPUs()
+{
+  bool all_have_gpus = not GetVisibleGPUIDs().empty();
+  mpi_comm.all_reduce(all_have_gpus, mpi::op::logical_and<bool>());
+  return all_have_gpus;
+}
+} // namespace
+
+TEST(CBCDSetup, RejectUnequalMessageLimits)
+{
+  if (mpi_comm.size() != 2 or not AllRanksHaveGPUs())
+    GTEST_SKIP() << "This test requires GPU support on two ranks.";
+
+  const int message_size = 1024 + 1024 * mpi_comm.rank();
+  try
+  {
+    MakeProblem(MakeBoxSplitAlongX(), false, 2, message_size, true);
+    ADD_FAILURE() << "Device CBC accepted different message limits.";
+  }
+  catch (const std::logic_error& error)
+  {
+    EXPECT_NE(std::string_view(error.what()).find("differ across MPI ranks"),
+              std::string_view::npos);
+  }
+}
+
+namespace
+{
+
+std::shared_ptr<Mesh>
+MakeTwoRankCycleMesh(const std::string& filename, int num_layers = 1)
+{
+  ParameterBlock file_block;
+  file_block.AddParameter("filename", filename);
+  auto file_params = FromFileMeshGenerator::GetInputParameters();
+  file_params.AssignParameters(file_block);
+  const std::shared_ptr<MeshGenerator> from_file =
+    std::make_shared<FromFileMeshGenerator>(file_params);
+
+  ParameterBlock inputs("inputs");
+  inputs.ChangeToArray();
+  inputs.AddParameter(ParameterBlock("0", from_file));
+  ParameterBlock layer("0");
+  layer.AddParameter("z", 0.25 * num_layers);
+  layer.AddParameter("n", num_layers);
+  ParameterBlock layers("layers");
+  layers.ChangeToArray();
+  layers.AddParameter(layer);
+  ParameterBlock partition;
+  partition.AddParameter("ny", 2);
+  partition.AddParameter("ycuts", std::vector<double>{0.6});
+  auto partition_params = KBAGraphPartitioner::GetInputParameters();
+  partition_params.AssignParameters(partition);
+
+  ParameterBlock block;
+  block.AddParameter(inputs);
+  block.AddParameter(layers);
+  block.AddParameter(
+    "partitioner",
+    std::shared_ptr<GraphPartitioner>(std::make_shared<KBAGraphPartitioner>(partition_params)));
+  auto params = ExtruderMeshGenerator::GetInputParameters();
+  params.AssignParameters(block);
+  const auto grid = ExtruderMeshGenerator(params).Execute();
+  grid->SetUniformBlockID(0);
+
+  return grid;
+}
+
+} // namespace
+
+TEST(CBCDSetup, DelayedCountAfterSchemeRebuild)
+{
+  if (mpi_comm.size() != 2 or not AllRanksHaveGPUs())
+    GTEST_SKIP() << "This test requires GPU support on two ranks.";
+
+  const auto grid = MakeTwoRankCycleMesh(
+    std::string(OPENSN_TEST_ROOT) +
+    "/python/modules/linear_boltzmann_solvers/transport_steady/cbc_distributed_cycle.obj");
+  const auto problem = MakeProblem<SchemeRebuildProblem>(grid, false, 2, 1024, true);
+  auto& aggregation = *problem->GetGroupsets().front().angle_agg;
+  const auto before = aggregation.GetNumDelayedAngularDOFs();
+  int ranks_with_lag = before.first != 0;
+  mpi_comm.all_reduce(ranks_with_lag, mpi::op::sum<int>());
+  ASSERT_EQ(ranks_with_lag, 1);
+  ASSERT_GT(before.second, 0U);
+
+  problem->ReinitializeSolverSchemes();
+  EXPECT_EQ(aggregation.GetNumDelayedAngularDOFs(), before);
 }

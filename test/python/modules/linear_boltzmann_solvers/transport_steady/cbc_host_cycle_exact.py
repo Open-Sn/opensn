@@ -52,7 +52,7 @@ def grid_inputs(assets, here):
     raise ValueError("Use one, two or four MPI ranks.")
 
 
-def solve(linear, xs_path, grid, ends, points, multi, near_zero, bicgstab):
+def solve(linear, xs_path, grid, ends, points, multi, near_zero, bicgstab, use_gpus):
     intercept, slope = ((2., 3.), (.1, .2)) if linear else ((1., 2.), (0., 0.))
     total = np.asarray([1., 1.5])
     scatter = np.asarray([[.2, .1], [.2, .3]])
@@ -98,12 +98,12 @@ def solve(linear, xs_path, grid, ends, points, multi, near_zero, bicgstab):
             for span in ranges]
     xs_map = [dict(block_ids=[0], xs=xs)]
     problem = DiscreteOrdinatesProblem(
-        mesh=grid, num_groups=2, sweep_type="CBC", groupsets=sets,
+        mesh=grid, num_groups=2, sweep_type="CBC", use_gpus=use_gpus, groupsets=sets,
         xs_map=xs_map,
         volumetric_sources=[VolumetricSource(block_ids=[0], func=VectorSpatialFunction(source))],
         boundary_conditions=boundaries,
         options=dict(save_angular_flux=True, max_mpi_message_size=1024, max_ags_iterations=200,
-                     max_mpi_outstanding_sends=1, ags_tolerance=1e-12))
+                     max_mpi_outstanding_sends=0 if use_gpus else 1, ags_tolerance=1e-12))
     solver = SteadyStateSourceSolver(problem=problem)
     solver.Initialize()
     solver.Execute()
@@ -175,8 +175,10 @@ if __name__ == "__main__":
     multi = globals().get("multi", False)
     near_zero = globals().get("near_zero", False)
     bicgstab = globals().get("bicgstab", False)
-    for linear in ((True,) if multi or near_zero or bicgstab else (False, True)):
+    use_gpus = globals().get("use_gpus", False)
+    affine_only = near_zero or bicgstab or (multi and not use_gpus)
+    for linear in ((True,) if affine_only else (False, True)):
         if rank == 0:
             print(f"CBC_EXACT_CASE {int(linear)}", flush=True)
         solve(linear, assets / "xs" / "cbc_cycles_2g.xs", grid, ends, points,
-              multi, near_zero, bicgstab)
+              multi, near_zero, bicgstab, use_gpus)

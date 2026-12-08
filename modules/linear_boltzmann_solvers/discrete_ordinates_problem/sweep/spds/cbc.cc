@@ -40,7 +40,7 @@ std::uint32_t
 CheckedCBCTaskCount(std::uint32_t count, std::size_t increment)
 {
   if (increment > std::numeric_limits<std::uint32_t>::max() - count)
-    throw std::length_error("CBC host task count exceeds its 32-bit storage range.");
+    throw std::length_error("CBC task count exceeds its 32-bit storage range.");
   return count + static_cast<std::uint32_t>(increment);
 }
 
@@ -230,9 +230,9 @@ CBC_SPDS::CBC_SPDS(int id,
     }
     catch (const boost::not_a_dag&)
     {
-      throw std::logic_error("CBC_SPDS: Cyclic dependencies found in the local cell graph.\n"
-                             "Host CBC breaks cycles with allow_cycles=True. GPU CBC cannot "
-                             "break cycles.");
+      throw std::logic_error(
+        "CBC_SPDS: Cyclic dependencies found in the local cell graph.\n"
+        "Set allow_cycles=True in the groupset to lag the faces that close the cycles.");
     }
     std::reverse(spls_.begin(), spls_.end());
   }
@@ -276,6 +276,7 @@ CBC_SPDS::RemoveLocalCellCycles(Graph& graph, const std::vector<LocalFaceEdge>& 
 void
 CBC_SPDS::PublishTasks(PendingTasks pending) noexcept
 {
+  device_task_rows_ = {};
   task_list_ = std::move(pending.tasks);
   host_task_graph_ = std::move(pending.host_graph);
   initial_task_dependency_counts_ = std::move(pending.dependency_counts);
@@ -454,6 +455,48 @@ CBC_SPDS::GetTaskList() const
   if (task_storage_ != TaskStorage::DEVICE_TASKS)
     throw std::logic_error("CBC_SPDS::GetTaskList requires DEVICE_TASKS storage.");
   return task_list_;
+}
+
+const CBC_SPDS::DeviceTaskRows&
+CBC_SPDS::PrepareDeviceTaskRows(bool local_levels) const
+{
+  const auto& tasks = GetTaskList();
+  auto& cached = device_task_rows_[local_levels];
+  if (not cached.offsets.empty())
+    return cached;
+
+  DeviceTaskRows rows{{0}, {}};
+  if (local_levels)
+  {
+    // Match the order in which the last predecessor releases each cell during a sweep.
+    auto dependencies = initial_task_dependency_counts_;
+    CheckedCBCTaskCount(0, tasks.size());
+    rows.cells.reserve(tasks.size());
+    rows.cells = initial_ready_tasks_;
+    for (std::size_t first = 0; first < rows.cells.size();)
+    {
+      const auto end = rows.cells.size();
+      rows.offsets.push_back(static_cast<std::uint32_t>(end));
+      for (; first < end; ++first)
+        for (const auto cell : tasks[rows.cells[first]].successors)
+          if (--dependencies[cell] == 0)
+            rows.cells.push_back(cell);
+    }
+    if (rows.cells.size() != tasks.size())
+      throw std::logic_error("Device CBC could not order every cell of a local angle set.");
+  }
+  else
+  {
+    std::uint32_t count = 0;
+    for (const auto& task : tasks)
+    {
+      count = CheckedCBCTaskCount(count, task.successors.size());
+      rows.cells.insert(rows.cells.end(), task.successors.begin(), task.successors.end());
+      rows.offsets.push_back(count);
+    }
+  }
+  cached = std::move(rows);
+  return cached;
 }
 
 void

@@ -34,6 +34,7 @@ from pyopensn.xs import MultiGroupXS
 SOLVER_TOL = 1.0e-11
 NUM_GROUPS = 2
 ASSETS = "../../../../assets"
+USE_GPUS = globals().get("use_gpus", False)
 
 
 def solve(grid, xs_map, sweep_type, allow_cycles):
@@ -54,6 +55,7 @@ def solve(grid, xs_map, sweep_type, allow_cycles):
         volumetric_sources=[VolumetricSource(block_ids=[0], group_strength=[1.0, 0.4])],
         options={"verbose_inner_iterations": True, "deterministic_sweeps": True},
         sweep_type=sweep_type,
+        use_gpus=USE_GPUS,
     )
     solver = SteadyStateSourceSolver(problem=problem)
     solver.Initialize()
