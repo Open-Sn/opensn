@@ -2809,6 +2809,46 @@
   },
   {
     "file": "transport_anisotropic_scattering_verification.py",
+    "comment": "P3 anisotropic scattering in a slab vs an independent diamond-difference reference (Richardson-extrapolated), with PWLD order and a 3D reflecting-sides slab matching 1D (Galerkin 1D quadrature, AAH)",
+    "outfileprefix": "transport_anisotropic_scattering_verification_galerkin_aah",
+    "num_procs": 2,
+    "args": [
+      "sweep_type=\"AAH\"",
+      "operator_method=\"galerkin_one\""
+    ],
+    "checks": [
+      {"type": "KeyValuePair", "key": "ANISO_QUAD_DIFF", "goldvalue": 0, "abs_tol": 1e-13},
+      {"type": "KeyValuePair", "key": "ANISO_REF_BALANCE", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "ANISO_R_ERR", "goldvalue": 0, "abs_tol": 3e-06},
+      {"type": "KeyValuePair", "key": "ANISO_T_ERR", "goldvalue": 0, "abs_tol": 3e-06},
+      {"type": "KeyValuePair", "key": "ANISO_A_ERR", "goldvalue": 0, "abs_tol": 5e-06},
+      {"type": "KeyValuePair", "key": "ANISO_R_ORDER", "goldvalue": 2.8, "abs_tol": 0.3},
+      {"type": "KeyValuePair", "key": "ANISO_T_ORDER", "goldvalue": 2.8, "abs_tol": 0.3},
+      {"type": "KeyValuePair", "key": "ANISO_3D_DIFF", "goldvalue": 0, "abs_tol": 1e-10}
+    ]
+  },
+  {
+    "file": "transport_anisotropic_scattering_verification.py",
+    "comment": "P3 anisotropic scattering in a slab vs an independent diamond-difference reference (Richardson-extrapolated), with PWLD order and a 3D reflecting-sides slab matching 1D (Galerkin 1D quadrature, CBC)",
+    "outfileprefix": "transport_anisotropic_scattering_verification_galerkin_cbc",
+    "num_procs": 2,
+    "args": [
+      "sweep_type=\"CBC\"",
+      "operator_method=\"galerkin_one\""
+    ],
+    "checks": [
+      {"type": "KeyValuePair", "key": "ANISO_QUAD_DIFF", "goldvalue": 0, "abs_tol": 1e-13},
+      {"type": "KeyValuePair", "key": "ANISO_REF_BALANCE", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "ANISO_R_ERR", "goldvalue": 0, "abs_tol": 3e-06},
+      {"type": "KeyValuePair", "key": "ANISO_T_ERR", "goldvalue": 0, "abs_tol": 3e-06},
+      {"type": "KeyValuePair", "key": "ANISO_A_ERR", "goldvalue": 0, "abs_tol": 5e-06},
+      {"type": "KeyValuePair", "key": "ANISO_R_ORDER", "goldvalue": 2.8, "abs_tol": 0.3},
+      {"type": "KeyValuePair", "key": "ANISO_T_ORDER", "goldvalue": 2.8, "abs_tol": 0.3},
+      {"type": "KeyValuePair", "key": "ANISO_3D_DIFF", "goldvalue": 0, "abs_tol": 1e-10}
+    ]
+  },
+  {
+    "file": "transport_anisotropic_scattering_verification.py",
     "comment": "P3 anisotropic scattering in a slab vs an independent diamond-difference reference (Richardson-extrapolated), with PWLD order and a 3D reflecting-sides slab matching 1D (GPU AAH sweeps)",
     "outfileprefix": "transport_anisotropic_scattering_verification_gpu",
     "num_procs": 2,

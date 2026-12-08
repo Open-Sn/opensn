@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "framework/runtime.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/avx_sweep_chunk_utils.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/cbc_sweep_chunk_td.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/cbc_sweep_kernels.h"
@@ -28,6 +29,7 @@ CBCSweepChunkTD::CBCSweepChunkTD(DiscreteOrdinatesProblem& problem, LBSGroupset&
     problem_(problem),
     psi_old_(problem.GetPsiOldLocal()[groupset.id]),
     cell_data_(problem.GetAAHCellSweepData()),
+    outflow_bank_(problem.GetOutflowBank()),
     sweep_impl_td_(&CBCSweepChunkTD::Sweep_Generic)
 {
   if (problem.UseGPUs())
@@ -66,6 +68,7 @@ CBCSweepChunkTD::CBCSweepChunkTD(DiscreteOrdinatesProblem& problem, LBSGroupset&
 
   group_block_size_ = ComputeGroupBlockSize(groupset_.GetNumGroups());
   EnableCompactGroupsetMoments(problem.GetFluxMomentLayout());
+  EnableMassWeightedSource(problem.GetMassWeightedSourceStorage(), opensn_num_threads);
 }
 
 void

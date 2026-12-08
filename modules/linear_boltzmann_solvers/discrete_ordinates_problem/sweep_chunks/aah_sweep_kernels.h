@@ -44,7 +44,7 @@ struct AAHSweepData
   bool include_rhs_time_term;
   DiscreteOrdinatesProblem& problem;
   const SimdVector<double>* psi_old; // nullptr for steady sweeps
-  unsigned int group_block_size;     // used by fixed-N/AVX path
+  unsigned int group_block_size;      // used by fixed-N/AVX path
   /**
    * Cell data of the fixed-N and unified kernels.
    * The time-dependent generic kernel reads the cells, their mappings, and their unit matrices

@@ -2351,5 +2351,85 @@
         "abs_tol": 1e-10
       }
     ]
+  },
+  {
+    "file": "transient_multigroup_absorption.py",
+    "outfileprefix": "transient_multigroup_absorption_aah_hex",
+    "comment": "Backward-Euler steps of a 17-group infinite-medium absorber compared with the closed-form recurrence, AAH, fixed-node kernels",
+    "num_procs": 2,
+    "weight_class": "short",
+    "args": [
+      "sweep_type=\"AAH\"",
+      "mesh=\"hex\""
+    ],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "MULTIGROUP_TRANSIENT_ERROR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 2e-10
+      }
+    ]
+  },
+  {
+    "file": "transient_multigroup_absorption.py",
+    "outfileprefix": "transient_multigroup_absorption_aah_poly",
+    "comment": "Backward-Euler steps of a 17-group infinite-medium absorber compared with the closed-form recurrence, AAH, generic and fixed-node kernels",
+    "num_procs": 2,
+    "weight_class": "short",
+    "args": [
+      "sweep_type=\"AAH\"",
+      "mesh=\"poly\""
+    ],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "MULTIGROUP_TRANSIENT_ERROR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 2e-10
+      }
+    ]
+  },
+  {
+    "file": "transient_multigroup_absorption.py",
+    "outfileprefix": "transient_multigroup_absorption_cbc_hex",
+    "comment": "Backward-Euler steps of a 17-group infinite-medium absorber compared with the closed-form recurrence, CBC, fixed-node kernels",
+    "num_procs": 2,
+    "weight_class": "short",
+    "args": [
+      "sweep_type=\"CBC\"",
+      "mesh=\"hex\""
+    ],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "MULTIGROUP_TRANSIENT_ERROR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 2e-10
+      }
+    ]
+  },
+  {
+    "file": "transient_multigroup_absorption.py",
+    "outfileprefix": "transient_multigroup_absorption_cbc_poly",
+    "comment": "Backward-Euler steps of a 17-group infinite-medium absorber compared with the closed-form recurrence, CBC, generic and fixed-node kernels",
+    "num_procs": 2,
+    "weight_class": "short",
+    "args": [
+      "sweep_type=\"CBC\"",
+      "mesh=\"poly\""
+    ],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "MULTIGROUP_TRANSIENT_ERROR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 2e-10
+      }
+    ]
   }
 ]

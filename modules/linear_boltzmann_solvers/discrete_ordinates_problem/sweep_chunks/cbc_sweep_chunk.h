@@ -30,6 +30,8 @@ protected:
 
   /// Cell data shared by the problem's host sweep chunks.
   const AAHCellSweepData& cell_data_;
+  /// Outflow bank of the problem. The problem keeps this object when it rebuilds the storage.
+  const OutflowBank& outflow_bank_;
   CBC_FLUDS* fluds_ = nullptr;
   CBC_AsynchronousCommunicator* async_comm_ = nullptr;
 
