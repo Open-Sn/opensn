@@ -153,5 +153,227 @@
         "rel_tol": 1e-08
       }
     ]
+  },
+  {
+    "file": "dog_leg_duct.py",
+    "comment": "Uncollided flux of a point source in the Kobayashi dog-leg duct: sweep vs every cell ray traced against the material hull, against the exact solution on the centerline",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "ErrorCode",
+        "error_code": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DogLegSweepHullMaxDifferenceFromCellWalk=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DogLegSWLeg1MeanRelativeError=",
+        "goldvalue": 0.02460972224246,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DogLegSWLeg2MeanRelativeError=",
+        "goldvalue": 0.04543819622152,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DogLegSWLeg3MeanRelativeError=",
+        "goldvalue": 0.08677888899964,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DogLegSWLeg4MeanRelativeError=",
+        "goldvalue": 0.3938255970238,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DogLegSWCenterlineMeanRelativeError=",
+        "goldvalue": 0.1389048494831,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DogLegSWEndRatio=",
+        "goldvalue": 0.5455673865045,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DogLegTHLeg1MeanRelativeError=",
+        "goldvalue": 0.01525816747196,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DogLegTHLeg2MeanRelativeError=",
+        "goldvalue": 0.02035922409403,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DogLegTHLeg3MeanRelativeError=",
+        "goldvalue": 0.01739277213703,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DogLegTHLeg4MeanRelativeError=",
+        "goldvalue": 0.142796393099,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DogLegTHCenterlineMeanRelativeError=",
+        "goldvalue": 0.05048067650305,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DogLegTHEndRatio=",
+        "goldvalue": 0.8030963721488,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DogLegSWFineLeg4MeanRelativeError=",
+        "goldvalue": 0.229133195002,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DogLegSWFineEndRatio=",
+        "goldvalue": 0.6462821645181,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DogLegTHFineLeg1MeanRelativeError=",
+        "goldvalue": 0.00880854201285,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DogLegTHFineLeg2MeanRelativeError=",
+        "goldvalue": 0.007257568911187,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DogLegTHFineLeg3MeanRelativeError=",
+        "goldvalue": 0.01655286750654,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DogLegTHFineLeg4MeanRelativeError=",
+        "goldvalue": 0.05349033817023,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DogLegTHFineEndRatio=",
+        "goldvalue": 0.9433584249014,
+        "rel_tol": 1e-08
+      }
+    ]
+  },
+  {
+    "file": "symmetry_planes.py",
+    "comment": "Point source at the corner of three reflecting planes: octant model against the full cube, production 1/8, images of a source off the planes",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "ErrorCode",
+        "error_code": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SymmetryOctantFullMaxRelativeDifference=",
+        "goldvalue": 8.741792458982e-07,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SymmetryOctantExactMaxRelativeError=",
+        "goldvalue": 0.04795158617384,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SymmetryOctantToFullIntegralRatio=",
+        "goldvalue": 0.1250000039469,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SymmetrySharedCellsIntegralRelativeDifference=",
+        "goldvalue": -3.122190815443e-07,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SymmetryOctantProductionRatio=",
+        "goldvalue": 0.125,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SymmetryOctantRemovalRatio=",
+        "goldvalue": 0.1250000039469,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SymmetryOctantOutflowRatio=",
+        "goldvalue": 0.1249999550709,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SymmetryOctantBalanceResidual=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Skipped ",
+        "goldvalue": 7.0,
+        "abs_tol": 0.0,
+        "skip_lines_until": "Generate the octant model"
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SymmetryImageMaxRelativeError=",
+        "goldvalue": 0.02970304154034,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SymmetryImageMaxDifferenceFromSingleKernel=",
+        "goldvalue": 2.687152141004,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SymmetryImageProduction=",
+        "goldvalue": 1.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Added ",
+        "goldvalue": 7.0,
+        "abs_tol": 0.0,
+        "skip_lines_until": "Generate the octant model with a source off the planes"
+      }
+    ]
   }
 ]
