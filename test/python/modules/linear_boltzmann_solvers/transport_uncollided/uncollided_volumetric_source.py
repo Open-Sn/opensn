@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Verify a volumetric uncollided source against its exact flux.
+
+The unit cube [0, 1]^3 (block 1) emits 1 /cm^3/s in the octant [0, 3]^3 of a homogeneous absorber
+(sigma_t = 0.5 /cm in blocks 0 and 1), with reflecting planes x = 0, y = 0, z = 0 and vacuum
+elsewhere. Unfolded, the source is the cube [-1, 1]^3, and in this convex domain the flux is that
+of an infinite medium: phi(r) = int_cube exp(-sigma |r - r'|) / (4 pi |r - r'|^2) dV', whose values
+at the four points below were computed independently (pyramid quadrature with the point as
+apex, converged to 1e-11). Two points are inside the source. The flux is computed cell by cell, so
+it does not depend on the partitioning.
+"""
+
+import importlib
+import os
+import sys
+
+from mpi4py import MPI
+
+rank = MPI.COMM_WORLD.rank
+size = MPI.COMM_WORLD.size
+
+if "opensn_console" not in globals():
+    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+    from pyopensn.fieldfunc import (
+        FieldFunctionInterpolationPoint,
+        FieldFunctionInterpolationVolume,
+    )
+    from pyopensn.logvol import RPPLogicalVolume
+    from pyopensn.math import Vector3
+    from pyopensn.mesh import OrthogonalMeshGenerator
+    from pyopensn.solver import UncollidedProblem, UncollidedSolver
+    from pyopensn.source import VolumetricSource
+    from pyopensn.xs import MultiGroupXS
+
+sys.path.append(os.path.dirname(__file__))
+uncollided_utils = importlib.import_module("uncollided_unstructured_utils")
+point_value = uncollided_utils.point_value
+remove_file = uncollided_utils.remove_file
+volume_integral = uncollided_utils.volume_integral
+
+REFERENCE = [
+    ((0.3, 0.4, 0.2), 8.5214700224e-01),
+    ((0.85, 0.6, 0.35), 6.2293637195e-01),
+    ((1.6, 0.6, 0.35), 1.0955507590e-01),
+    ((2.6, 2.3, 2.45), 4.6946791471e-03),
+]
+
+if __name__ == "__main__":
+    nodes = [0.5 * i for i in range(7)]
+    grid = OrthogonalMeshGenerator(node_sets=[nodes, nodes, nodes]).Execute()
+    grid.SetUniformBlockID(0)
+    grid.SetBlockIDFromLogicalVolume(
+        RPPLogicalVolume(xmin=0.0, xmax=1.0, ymin=0.0, ymax=1.0, zmin=0.0, zmax=1.0), 1, True
+    )
+    grid.SetOrthogonalBoundaries()
+
+    xs_map = []
+    for block_id in (0, 1):
+        xs = MultiGroupXS()
+        xs.CreateSimpleOneGroup(sigma_t=0.5, c=0.0)
+        xs_map.append({"block_ids": [block_id], "xs": xs})
+
+    file_name = f"uncollided_volumetric_source_np{size}.h5"
+    remove_file(file_name)
+    problem = UncollidedProblem(
+        mesh=grid,
+        num_groups=1,
+        groupsets=[{"groups_from_to": [0, 0]}],
+        xs_map=xs_map,
+        volumetric_sources=[VolumetricSource(block_ids=[1], group_strength=[1.0])],
+        boundary_conditions=[
+            {"name": "xmin", "type": "reflecting"},
+            {"name": "ymin", "type": "reflecting"},
+            {"name": "zmin", "type": "reflecting"},
+        ],
+        method="ray_trace",
+        ray_tracer="material_hull",
+        # Fewer directions than the default keep the test short.
+        volumetric_source_directions=[12, 24, 8, 16],
+        scattering_order=1,
+    )
+    solver = UncollidedSolver(problem=problem, file_name=file_name)
+    solver.Initialize()
+    solver.Execute()
+
+    scalar_flux = problem.GetScalarFluxFieldFunction()[0]
+    max_error = 0.0
+    for point, reference in REFERENCE:
+        value = point_value(scalar_flux, point, FieldFunctionInterpolationPoint, Vector3)
+        max_error = max(max_error, abs(value / reference - 1.0))
+    whole = RPPLogicalVolume(infx=True, infy=True, infz=True)
+    flux_sum = volume_integral(scalar_flux, whole, FieldFunctionInterpolationVolume)
+
+    if rank == 0:
+        print(f"VolumetricSourceMaxRelativeError={max_error:.9f}")
+        print(f"VolumetricSourceFluxSum={flux_sum:.15e}")
+        sys.stdout.flush()
+    remove_file(file_name)

@@ -962,11 +962,19 @@ point sources. For example, a quadrature approximation uses
 
    Q_{g,q} = q_g(\mathbf{x}_q) J_q w_q
 
-and passes the resulting weighted points through ``point_sources``. The
-uncollided generator does not consume :py:class:`pyopensn.source.VolumetricSource`
-objects directly. Choose the source quadrature and mesh together so that the
-weighted points lie well inside their cells. Verify convergence with respect
-to both the source quadrature and the mesh.
+and passes the resulting weighted points through ``point_sources``. Choose the
+source quadrature and mesh together so that the weighted points lie well inside
+their cells. Verify convergence with respect to both the source quadrature and
+the mesh. Inside the source this converges slowly, because each point source is
+singular where the true source is smooth.
+
+With ``method="ray_trace"`` and ``ray_tracer="material_hull"``, a source that is
+constant in each block can instead be given directly as
+:py:class:`pyopensn.source.VolumetricSource` objects with ``block_ids`` and
+``group_strength``. Each quadrature point then integrates the emission along
+rays over an angular quadrature (``volumetric_source_directions``), exactly
+along each ray, so the flux inside the source is as accurate as outside. This
+flux is not corrected for conservation.
 
 Reflecting boundaries
 ---------------------

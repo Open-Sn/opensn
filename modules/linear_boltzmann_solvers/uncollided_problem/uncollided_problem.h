@@ -266,6 +266,7 @@ protected:
     double conservation = 0.0;
     double bulk_sweep = 0.0;
     double image_sources = 0.0;
+    double volumetric_sources = 0.0;
     double moments = 0.0;
     double output = 0.0;
   };
@@ -470,6 +471,49 @@ protected:
                            RawNearSourceCell& raw);
 
   void ProjectReflectedImageSources(unsigned int progress_interval);
+
+  /**
+   * Sets the emission rate of each hull material from the volumetric sources and the bounding
+   * sphere of the emitting cells and of their images across the reflecting planes. Collective.
+   */
+  void BuildVolumetricSources();
+
+  /**
+   * Uncollided angular flux at @p point, in a cell of hull material @p start_material, in the
+   * direction of travel -@p toward_source, by group: the emission of the volumetric sources
+   * along the ray from @p point towards @p toward_source, over @p length, attenuated to the
+   * point. The emission and the total cross section are constant between hull crossings, so the
+   * integral along each piece is exact. The ray is folded at the reflecting planes and stops
+   * where it leaves the domain through a vacuum boundary. @p excluded_triangles are the sorted
+   * hull triangles that the ray may touch without crossing (the reflecting planes, and the
+   * boundary triangles at a start point on the boundary). Returns false when the crossings stay
+   * inconsistent from every displaced start point; @p psi is then zero.
+   */
+  bool TraceVolumetricRay(const Cell& cell,
+                          const Vector3& point,
+                          const Vector3& toward_source,
+                          double length,
+                          std::uint32_t start_material,
+                          const std::vector<std::uint32_t>& excluded_triangles,
+                          std::vector<double>& psi);
+
+  /**
+   * Directions of travel and weights of the angular quadrature at @p point for the volumetric
+   * sources, and the length of the ray to trace in each direction: the whole sphere near or
+   * inside the bounding sphere of the sources, otherwise only the cone that holds it. Directions
+   * whose ray misses the bounding sphere are left out.
+   */
+  void VolumetricDirections(const Vector3& point,
+                            std::vector<Vector3>& directions,
+                            std::vector<double>& weights,
+                            std::vector<double>& lengths) const;
+
+  /**
+   * Adds the uncollided flux and moments of the volumetric sources to every local cell, with
+   * the removal, production and outflow they bring to the balance. Not corrected for
+   * conservation. Makes no MPI call.
+   */
+  void ProjectVolumetricSources(unsigned int progress_interval);
 
   /// Uncollided flux at @p qp_xyz, a point of @p cell. @p face_index is the face of the cell
   /// the point lies on, or -1 for a point inside the cell.
@@ -680,6 +724,27 @@ protected:
   std::unique_ptr<const DirectionGridTracer> hull_direction_grid_;
   /// Memory of the largest direction grid built in this generation, in bytes.
   std::size_t max_direction_grid_bytes_ = 0;
+  /// Hull triangles on reflecting boundaries, sorted: a path folded there touches them without
+  /// crossing them.
+  std::vector<std::uint32_t> hull_reflecting_triangles_;
+
+  /// Emission rate of the volumetric sources in each hull material, /cm^3/s, indexed
+  /// [material][group]; the exterior emits nothing. Empty without volumetric sources.
+  std::vector<std::vector<double>> hull_source_;
+  /// Bounding sphere of the emitting cells and of their images across the reflecting planes.
+  Vector3 volumetric_source_center_;
+  double volumetric_source_radius_ = 0.0;
+  /// Polar and azimuthal numbers of directions of the angular quadrature, near (or inside) the
+  /// bounding sphere and far from it.
+  std::array<unsigned int, 2> volumetric_near_directions_ = {32, 64};
+  std::array<unsigned int, 2> volumetric_far_directions_ = {16, 32};
+  /// Gauss-Legendre points and weights on [-1, 1] of the polar quadratures, near and far.
+  std::array<std::vector<double>, 2> volumetric_polar_points_;
+  std::array<std::vector<double>, 2> volumetric_polar_weights_;
+  /// Rays of the volumetric sources traced again from a displaced start point, and rays left
+  /// out because their crossings stayed inconsistent.
+  std::atomic<size_t> volumetric_retraced_rays_ = 0;
+  std::atomic<size_t> volumetric_dropped_rays_ = 0;
 
   /// Total cross section of each hull material, indexed [material][group]. The last material is
   /// the exterior, a void.

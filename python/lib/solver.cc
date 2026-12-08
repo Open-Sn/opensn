@@ -1169,7 +1169,8 @@ WrapLBS(py::module& slv)
         reflecting plane. No image is made across a reflecting plane that
         contains a source.
     point_sources : List[pyopensn.source.PointSource], default=[]
-        Explicit point sources. At least one point source is required. Inside
+        Explicit point sources. At least one point or volumetric source is
+        required. Inside
         the domain a source must belong to a single cell; sources exactly on
         faces, edges, or vertices shared by more than one cell are rejected.
         A source on the domain boundary may be shared by several cells, for
@@ -1183,6 +1184,30 @@ WrapLBS(py::module& slv)
         reflecting planes, give the strength of the whole source; the
         production rate is one eighth of it. A source within :math:`10^{-6}` of
         a reflecting boundary but not on it is rejected.
+    volumetric_sources : List[pyopensn.source.VolumetricSource], default=[]
+        Volumetric sources, given by ``block_ids`` and ``group_strength`` only
+        (no logical volume and no function): a constant emission rate per unit
+        volume in each group, in every cell of the listed blocks. They require
+        ``method='ray_trace'`` and ``ray_tracer='material_hull'``. At every
+        volume quadrature point, rays are traced towards the sources over an
+        angular quadrature (see ``volumetric_source_directions``), folded at
+        the reflecting boundaries, and the emission along each ray is
+        integrated exactly, piece by piece between hull crossings; the
+        scalar flux and the moments follow from the angular quadrature. The
+        flux inside a source is then as accurate as outside, unlike point
+        sources placed at quadrature points of the source. The flux of the
+        volumetric sources is not corrected for conservation, whatever
+        ``conservation_correction``: the balance table includes it as
+        projected and does not close to round-off.
+    volumetric_source_directions : List[int], default=[32, 64, 16, 32]
+        Angular quadrature of the volumetric sources: the numbers of polar
+        (Gauss-Legendre) and azimuthal (uniform) directions over the whole
+        sphere at points within 1.25 radii of the centre of the sphere that
+        bounds the emitting cells and their images across the reflecting
+        boundaries, then the numbers over the cone that holds that sphere at
+        points farther away. The cost of the volumetric sources is
+        proportional to the number of directions; the error is that of the
+        angular quadrature of a flux with the edges of the sources in it.
     near_source : List[pyopensn.logvol.LogicalVolume]
         Near-source ray-traced region for each point source, in the same order
         as ``point_sources``. With ``method='sweep'`` this list is required
@@ -1297,8 +1322,8 @@ WrapLBS(py::module& slv)
 
     Notes
     -----
-    Only explicit point sources are supported by the uncollided generator.
-    Uncollided generation must run on a Cartesian three-dimensional mesh. It
+    Point sources and volumetric sources given by blocks are supported by the
+    uncollided generator. Uncollided generation must run on a Cartesian three-dimensional mesh. It
     requires exactly one MPI rank, except with ``method='ray_trace'`` and
     ``ray_tracer='material_hull'``, which run on any number of ranks and give
     a result that does not depend on the partitioning.
@@ -1311,10 +1336,12 @@ WrapLBS(py::module& slv)
     near-source correction does not guarantee that the local flux shape is
     resolved; monitor the reported correction and verify mesh convergence.
 
-    A volumetric source may be approximated externally by multiple weighted
-    point sources, as in the Kobayashi benchmark example. Choose the source
+    A volumetric source may also be approximated by weighted point sources, as
+    in the Kobayashi benchmark example, with any method. Choose the source
     quadrature and mesh together so that those points lie well inside their
-    cells, and verify convergence with respect to both discretizations.
+    cells, and verify convergence with respect to both discretizations; the
+    flux inside the source converges slowly that way, because each point
+    source is singular. ``volumetric_sources`` avoids that error.
 
     With ``options={'adjoint': True}`` the point sources are adjoint sources (for
     example, point detectors) and the file holds their adjoint uncollided flux for an

@@ -470,6 +470,14 @@ UncollidedProblem::GetInputParameters()
     "quadrature. This improves accuracy when a source lies close to an edge or vertex of its "
     "cell, at the cost of additional ray tracing.");
 
+  params.AddOptionalParameterArray(
+    "volumetric_source_directions",
+    std::vector<unsigned int>{32, 64, 16, 32},
+    "Numbers of directions of the angular quadrature of the volumetric sources, as [polar, "
+    "azimuthal] near or inside the bounding sphere of the emitting cells (the whole sphere of "
+    "directions), then [polar, azimuthal] farther away (the cone that holds the bounding "
+    "sphere).");
+
   params.AddOptionalParameter(
     "ray_tracer",
     "cell_walk",
@@ -570,10 +578,23 @@ UncollidedProblem::CheckConfigurationErrors(std::vector<std::string>& errors) co
     errors.emplace_back("only three-dimensional meshes are supported.");
   if (grid_->GetCoordinateSystem() != CoordinateSystemType::CARTESIAN)
     errors.emplace_back("only Cartesian meshes are supported.");
-  if (not GetVolumetricSources().empty())
-    errors.emplace_back("only point sources are supported.");
-  if (GetPointSources().empty())
-    errors.emplace_back("at least one point source is required.");
+  // A volumetric source is ray traced from every quadrature point, through the hull, so that its
+  // emission changes only where a ray crosses a hull triangle: it must be given by blocks.
+  if (not GetVolumetricSources().empty() and
+      (not ray_trace_all_cells_ or ray_tracer_type_ != RayTracerType::MATERIAL_HULL))
+    errors.emplace_back("volumetric sources require method = \"ray_trace\" and ray_tracer = "
+                        "\"material_hull\".");
+  for (size_t i = 0; i < GetVolumetricSources().size(); ++i)
+  {
+    const auto& source = GetVolumetricSources()[i];
+    if (source->GetLogicalVolume() or source->GetBlockIDs().empty() or source->HasFunction() or
+        source->GetStrength().empty())
+      errors.emplace_back("volumetric source " + std::to_string(i) +
+                          " must be given by block_ids and group_strength only, without a "
+                          "logical volume or a function.");
+  }
+  if (GetPointSources().empty() and GetVolumetricSources().empty())
+    errors.emplace_back("at least one point source or volumetric source is required.");
   // The near-source list is indexed one-to-one with the point-source list.
   const auto planes = ComputeReflectionPlanes(errors);
   // A source on a reflecting plane coincides with its image across that plane: it has no image
@@ -698,6 +719,16 @@ UncollidedProblem::UncollidedProblem(const InputParameters& params)
     conservation_correction_(params.GetParamValue<bool>("conservation_correction"))
 {
   num_moments_ = 1;
+
+  const auto directions = params.GetParamVectorValue<unsigned int>("volumetric_source_directions");
+  OpenSnInvalidArgumentIf(directions.size() != 4 or
+                            std::any_of(directions.begin(),
+                                        directions.end(),
+                                        [](const unsigned int n) { return n == 0 or n > 4096; }),
+                          GetName() + ": volumetric_source_directions must hold four numbers "
+                                      "between 1 and 4096.");
+  volumetric_near_directions_ = {directions[0], directions[1]};
+  volumetric_far_directions_ = {directions[2], directions[3]};
 
   const auto& near_source_param = params.GetParam("near_source");
   near_source_param.RequireBlockTypeIs(ParameterBlockType::ARRAY);
@@ -1236,6 +1267,8 @@ UncollidedProblem::Execute(const std::string& file_name,
 
   rays_left_mesh_ = 0;
   max_direction_grid_bytes_ = 0;
+  volumetric_retraced_rays_ = 0;
+  volumetric_dropped_rays_ = 0;
   hull_statistics_ = HullStatistics();
   ThreadHullStatistics() = HullStatistics();
   timings_ = PhaseTimings();
@@ -1250,6 +1283,8 @@ UncollidedProblem::Execute(const std::string& file_name,
   Timer phase_timer;
   if (ray_tracer_type_ == RayTracerType::MATERIAL_HULL)
     BuildMaterialHull();
+  if (not GetVolumetricSources().empty())
+    BuildVolumetricSources();
   timings_.material_hull = phase_timer.GetTime() / 1000.0;
 
   // Create the h5 file. Every rank writes its part of it with MPI-IO when HDF5 supports it;
@@ -1462,6 +1497,29 @@ UncollidedProblem::Execute(const std::string& file_name,
                    { ProjectReflectedImageSources(progress_interval); });
   timings_.image_sources = phase_timer.GetTime() / 1000.0;
 
+  phase_timer.Reset();
+  if (not hull_source_.empty())
+    // A failure on one rank stops generation on every rank.
+    RunOnEveryRank([this, progress_interval]() { ProjectVolumetricSources(progress_interval); });
+  timings_.volumetric_sources = phase_timer.GetTime() / 1000.0;
+  if (not hull_source_.empty())
+  {
+    std::uint64_t retraced = volumetric_retraced_rays_.load();
+    std::uint64_t dropped = volumetric_dropped_rays_.load();
+    if (opensn::mpi_comm.size() > 1)
+    {
+      opensn::mpi_comm.all_reduce(retraced, mpi::op::sum<std::uint64_t>());
+      opensn::mpi_comm.all_reduce(dropped, mpi::op::sum<std::uint64_t>());
+    }
+    log.Log() << "Volumetric sources: " << retraced
+              << " rays traced again from a displaced start point, " << dropped
+              << " rays left out because their hull crossings were inconsistent";
+    if (dropped > 0)
+      log.Log0Warning() << GetName() << ": " << dropped
+                        << " rays of the volumetric sources were left out because their hull "
+                           "crossings stayed inconsistent from every displaced start point";
+  }
+
   if (ray_tracer_type_ == RayTracerType::MATERIAL_HULL)
   {
     std::uint64_t retraced_segments = hull_retraced_segments_.load();
@@ -1510,6 +1568,7 @@ UncollidedProblem::Execute(const std::string& file_name,
             << " Conservation correction  = " << timings_.conservation << "\n"
             << " Bulk sweep               = " << timings_.bulk_sweep << "\n"
             << " Image sources            = " << timings_.image_sources << "\n"
+            << " Volumetric sources       = " << timings_.volumetric_sources << "\n"
             << " Balance and moments      = " << timings_.moments << "\n"
             << " Output                   = " << timings_.output << "\n";
 }
@@ -1689,6 +1748,7 @@ UncollidedProblem::BuildMaterialHull()
     if (triangles[t].front_material == hull_->GetExteriorIndex() and
         IsReflectingBoundary(triangles[t].boundary_id))
       reflecting_triangles.push_back(static_cast<std::uint32_t>(t));
+  hull_reflecting_triangles_ = reflecting_triangles;
 
   for (size_t i = 0; i < source_points_.size(); ++i)
   {
@@ -1767,6 +1827,7 @@ UncollidedProblem::ComputeHullOpticalDepth(const Cell& cell,
   thread_local HullCrossings crossings;
   thread_local std::vector<double> lengths;
   thread_local std::vector<double> piece_lengths;
+  thread_local std::vector<double> displaced_breakpoints;
 
   const std::uint32_t exterior = hull_->GetExteriorIndex();
   const std::uint32_t num_materials = exterior + 1;
@@ -1821,19 +1882,42 @@ UncollidedProblem::ComputeHullOpticalDepth(const Cell& cell,
   for (size_t attempt = 0; attempt <= num_start_displacements and not consistent; ++attempt)
   {
     // The pieces of the path between the reflecting planes, each folded back into the domain.
-    // A displaced start point changes the first piece only.
-    pieces.clear();
-    for (size_t interval = 0; interval + 1 < breakpoints.size(); ++interval)
+    // A displaced start point moves the whole unfolded path, and with it the points where the
+    // path meets the reflecting planes: one of them can lie on the edge where a material
+    // interface meets a reflecting plane, which a displaced first piece alone would not leave.
+    Vector3 path_start = qp_xyz;
+    Vector3 path_direction = unfolded_direction;
+    const std::vector<double>* path_breakpoints = &breakpoints;
+    if (attempt > 0)
     {
-      auto [piece_start, piece_end] = FoldSegment(qp_xyz,
-                                                  unfolded_direction,
-                                                  breakpoints[interval],
-                                                  breakpoints[interval + 1],
-                                                  source_point.reflection_planes);
+      path_start = DisplaceStartPoint(qp_xyz, to_centroid, attempt);
+      path_direction = source_point.location - path_start;
+      if (not source_point.reflection_planes.empty())
+      {
+        displaced_breakpoints.assign({0.0, 1.0});
+        for (const auto& plane : source_point.reflection_planes)
+        {
+          const double denominator = plane.normal.Dot(path_direction);
+          if (denominator == 0.0)
+            continue;
+          const double t = (plane.offset - plane.normal.Dot(path_start)) / denominator;
+          if (t > tolerance and t < 1.0 - tolerance)
+            displaced_breakpoints.push_back(t);
+        }
+        std::sort(displaced_breakpoints.begin(), displaced_breakpoints.end());
+        path_breakpoints = &displaced_breakpoints;
+      }
+    }
+    pieces.clear();
+    for (size_t interval = 0; interval + 1 < path_breakpoints->size(); ++interval)
+    {
+      const auto [piece_start, piece_end] = FoldSegment(path_start,
+                                                        path_direction,
+                                                        (*path_breakpoints)[interval],
+                                                        (*path_breakpoints)[interval + 1],
+                                                        source_point.reflection_planes);
       if ((piece_end - piece_start).Norm() <= tolerance)
         continue;
-      if (pieces.empty() and attempt > 0)
-        piece_start = DisplaceStartPoint(piece_start, to_centroid, attempt);
       pieces.push_back({piece_start, piece_end});
     }
     if (attempt > 0)
@@ -2316,6 +2400,508 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
 
   reflected_removal_ += std::accumulate(thread_removals.begin(), thread_removals.end(), 0.0);
   out_flow_ += std::accumulate(thread_outflows.begin(), thread_outflows.end(), 0.0);
+}
+
+void
+UncollidedProblem::BuildVolumetricSources()
+{
+  CALI_CXX_MARK_SCOPE("BuildVolumetricSources");
+
+  const std::uint32_t exterior = hull_->GetExteriorIndex();
+  hull_source_.assign(static_cast<size_t>(exterior) + 1, std::vector<double>(num_groups_, 0.0));
+  for (const auto& source : GetVolumetricSources())
+    for (const auto block_id : source->GetBlockIDs())
+    {
+      const auto& block_ids = hull_->GetBlockIDs();
+      OpenSnInvalidArgumentIf(not std::binary_search(block_ids.begin(), block_ids.end(), block_id),
+                              GetName() + ": volumetric source block " + std::to_string(block_id) +
+                                " is not a block of the mesh.");
+      const std::uint32_t material = hull_->GetMaterialIndex(block_id);
+      const auto& strength = source->GetStrength();
+      for (size_t g = 0; g < num_groups_; ++g)
+        hull_source_[material][g] += strength[g];
+    }
+
+  // Bounding box of the emitting cells of all ranks.
+  constexpr double big = std::numeric_limits<double>::max();
+  std::array<double, 3> lower = {big, big, big};
+  std::array<double, 3> upper = {-big, -big, -big};
+  for (const auto& cell : grid_->GetLocalCells())
+  {
+    const auto& source = hull_source_[cell_hull_materials_[cell->local_id]];
+    if (std::all_of(source.begin(), source.end(), [](const double q) { return q == 0.0; }))
+      continue;
+    for (const auto vertex_id : cell->vertex_ids)
+    {
+      const auto& vertex = grid_->GlobalVertex(vertex_id);
+      const std::array<double, 3> xyz = {vertex.x, vertex.y, vertex.z};
+      for (size_t d = 0; d < 3; ++d)
+      {
+        lower[d] = std::min(lower[d], xyz[d]);
+        upper[d] = std::max(upper[d], xyz[d]);
+      }
+    }
+  }
+  if (opensn::mpi_comm.size() > 1)
+    for (size_t d = 0; d < 3; ++d)
+    {
+      opensn::mpi_comm.all_reduce(lower[d], mpi::op::min<double>());
+      opensn::mpi_comm.all_reduce(upper[d], mpi::op::max<double>());
+    }
+  OpenSnInvalidArgumentIf(lower[0] > upper[0],
+                          GetName() + ": the volumetric sources emit in no cell of the mesh.");
+
+  // The images of the box across every combination of the reflecting planes: the rays are
+  // folded at the planes, so the emitting region they see is the box with its images.
+  auto image_lower = lower;
+  auto image_upper = upper;
+  const size_t num_planes = reflection_planes_.size();
+  for (size_t mask = 1; mask < (size_t{1} << num_planes); ++mask)
+    for (size_t corner = 0; corner < 8; ++corner)
+    {
+      Vector3 point((corner & 1) != 0 ? upper[0] : lower[0],
+                    (corner & 2) != 0 ? upper[1] : lower[1],
+                    (corner & 4) != 0 ? upper[2] : lower[2]);
+      for (size_t p = 0; p < num_planes; ++p)
+        if ((mask & (size_t{1} << p)) != 0)
+        {
+          const auto& plane = reflection_planes_[p];
+          point = point - 2.0 * (plane.normal.Dot(point) - plane.offset) * plane.normal;
+        }
+      const std::array<double, 3> xyz = {point.x, point.y, point.z};
+      for (size_t d = 0; d < 3; ++d)
+      {
+        image_lower[d] = std::min(image_lower[d], xyz[d]);
+        image_upper[d] = std::max(image_upper[d], xyz[d]);
+      }
+    }
+  const Vector3 box_lower(image_lower[0], image_lower[1], image_lower[2]);
+  const Vector3 box_upper(image_upper[0], image_upper[1], image_upper[2]);
+  volumetric_source_center_ = 0.5 * (box_lower + box_upper);
+  // A little larger, so that a ray that grazes the box still reaches its far side.
+  volumetric_source_radius_ = 0.5 * (box_upper - box_lower).Norm() * (1.0 + 1.0e-9);
+
+  for (size_t k = 0; k < 2; ++k)
+  {
+    const GaussLegendreQuadrature polar(k == 0 ? volumetric_near_directions_[0]
+                                               : volumetric_far_directions_[0]);
+    volumetric_polar_points_[k].clear();
+    for (const auto& point : polar.qpoints)
+      volumetric_polar_points_[k].push_back(point.x);
+    volumetric_polar_weights_[k] = polar.weights;
+  }
+
+  size_t num_emitting_materials = 0;
+  for (const auto& source : hull_source_)
+    if (std::any_of(source.begin(), source.end(), [](const double q) { return q != 0.0; }))
+      ++num_emitting_materials;
+  log.Log() << "Volumetric sources: " << num_emitting_materials
+            << " emitting materials, bounding sphere of radius " << std::setprecision(6)
+            << volumetric_source_radius_ << " centred at " << volumetric_source_center_.PrintStr()
+            << " (with the images across " << num_planes << " reflecting planes); "
+            << volumetric_near_directions_[0] << " x " << volumetric_near_directions_[1]
+            << " directions near it, " << volumetric_far_directions_[0] << " x "
+            << volumetric_far_directions_[1] << " in the cone that holds it farther away";
+}
+
+void
+UncollidedProblem::VolumetricDirections(const Vector3& point,
+                                        std::vector<Vector3>& directions,
+                                        std::vector<double>& weights,
+                                        std::vector<double>& lengths) const
+{
+  directions.clear();
+  weights.clear();
+  lengths.clear();
+  const Vector3 to_center = volumetric_source_center_ - point;
+  const double distance = to_center.Norm();
+  const double radius = volumetric_source_radius_;
+  // Within this multiple of the radius the cone of the bounding sphere is too wide to pay.
+  constexpr double near_factor = 1.25;
+  const bool near = distance <= near_factor * radius;
+
+  // Axis and frame of the polar angle: the z axis near the sources, the direction to the centre
+  // of the bounding sphere farther away. The polar cosine runs over [lowest_cosine, 1].
+  Vector3 axis(0.0, 0.0, 1.0);
+  double lowest_cosine = -1.0;
+  if (not near)
+  {
+    axis = to_center / distance;
+    lowest_cosine = std::sqrt(std::max(0.0, 1.0 - (radius / distance) * (radius / distance)));
+  }
+  const Vector3 helper = std::abs(axis.x) < 0.9 ? Vector3(1.0, 0.0, 0.0) : Vector3(0.0, 1.0, 0.0);
+  const Vector3 e1 = axis.Cross(helper).Normalized();
+  const Vector3 e2 = axis.Cross(e1);
+
+  const auto& polar_points = volumetric_polar_points_[near ? 0 : 1];
+  const auto& polar_weights = volumetric_polar_weights_[near ? 0 : 1];
+  const unsigned int num_azimuthal =
+    near ? volumetric_near_directions_[1] : volumetric_far_directions_[1];
+  const double half_width = 0.5 * (1.0 - lowest_cosine);
+  const double azimuthal_weight = 2.0 * M_PI / static_cast<double>(num_azimuthal);
+  for (size_t i = 0; i < polar_points.size(); ++i)
+  {
+    const double mu = lowest_cosine + half_width * (polar_points[i] + 1.0);
+    const double sine = std::sqrt(std::max(0.0, 1.0 - mu * mu));
+    for (unsigned int j = 0; j < num_azimuthal; ++j)
+    {
+      const double angle = (static_cast<double>(j) + 0.5) * azimuthal_weight;
+      // The ray runs towards the sources; the particles travel the other way.
+      const Vector3 toward = mu * axis + sine * (std::cos(angle) * e1 + std::sin(angle) * e2);
+      // Distance to the far side of the bounding sphere along the ray, if the ray meets it.
+      const double along = toward.Dot(to_center);
+      const double discriminant = radius * radius - (distance * distance - along * along);
+      if (discriminant <= 0.0)
+        continue;
+      const double length = along + std::sqrt(discriminant);
+      if (length <= 0.0)
+        continue;
+      directions.push_back(-1.0 * toward);
+      weights.push_back(polar_weights[i] * half_width * azimuthal_weight);
+      lengths.push_back(length);
+    }
+  }
+}
+
+bool
+UncollidedProblem::TraceVolumetricRay(const Cell& cell,
+                                      const Vector3& point,
+                                      const Vector3& toward_source,
+                                      const double length,
+                                      const std::uint32_t start_material,
+                                      const std::vector<std::uint32_t>& excluded_triangles,
+                                      std::vector<double>& psi)
+{
+  thread_local std::vector<double> breakpoints;
+  thread_local std::vector<HullSegment> pieces;
+  thread_local HullCrossings crossings;
+  thread_local std::vector<int> net;
+  thread_local std::vector<double> optical_depth;
+
+  const std::uint32_t exterior = hull_->GetExteriorIndex();
+  const std::uint32_t num_materials = exterior + 1;
+  const Vector3 unfolded = length * toward_source;
+  const Vector3 to_centroid = cell.centroid - point;
+  constexpr double tolerance = 1.0e-12;
+  HullStatistics& statistics = ThreadHullStatistics();
+
+  for (size_t attempt = 0; attempt <= num_start_displacements; ++attempt)
+  {
+    // The pieces of the ray between the reflecting planes, each folded back into the domain. A
+    // displaced start point moves the whole unfolded ray, its end excepted, and with it the
+    // points where the ray meets the reflecting planes: one of them can lie on the edge where a
+    // material interface meets a reflecting plane.
+    const Vector3 ray_start = attempt > 0 ? DisplaceStartPoint(point, to_centroid, attempt) : point;
+    const Vector3 ray = attempt > 0 ? (point + unfolded) - ray_start : unfolded;
+    breakpoints.assign({0.0, 1.0});
+    for (const auto& plane : reflection_planes_)
+    {
+      const double denominator = plane.normal.Dot(ray);
+      if (std::abs(denominator) <= tolerance * length)
+        continue;
+      const double t = (plane.offset - plane.normal.Dot(ray_start)) / denominator;
+      if (t > tolerance and t < 1.0 - tolerance)
+        breakpoints.push_back(t);
+    }
+    std::sort(breakpoints.begin(), breakpoints.end());
+
+    pieces.clear();
+    for (size_t interval = 0; interval + 1 < breakpoints.size(); ++interval)
+    {
+      const auto [piece_start, piece_end] = FoldSegment(
+        ray_start, ray, breakpoints[interval], breakpoints[interval + 1], reflection_planes_);
+      pieces.push_back({piece_start, piece_end});
+    }
+    ++statistics.paths;
+    hull_tracer_->Trace(pieces, excluded_triangles, crossings, statistics.counters);
+
+    // Walk the ray from the point. The crossings at one position (an edge or a vertex of the
+    // hull) are taken together: the material after them is the one that the walk enters once,
+    // net, which does not depend on their order.
+    psi.assign(num_groups_, 0.0);
+    optical_depth.assign(num_groups_, 0.0);
+    std::uint32_t material = start_material;
+    bool consistent = true;
+    bool left_domain = false;
+    const auto AddSegment = [&](const double segment_length)
+    {
+      if (material == exterior)
+      {
+        // The ray leaves the domain through a vacuum boundary; nothing comes back.
+        left_domain = true;
+        return;
+      }
+      const auto& source = hull_source_[material];
+      const auto& sigma_t = hull_sigma_t_[material];
+      for (size_t g = 0; g < num_groups_; ++g)
+      {
+        const double optical_length = sigma_t[g] * segment_length;
+        if (source[g] != 0.0)
+        {
+          const double emitted = optical_length > 1.0e-8
+                                   ? -std::expm1(-optical_length) / sigma_t[g]
+                                   : segment_length * (1.0 - 0.5 * optical_length);
+          psi[g] += source[g] * std::exp(-optical_depth[g]) * emitted;
+        }
+        optical_depth[g] += optical_length;
+      }
+    };
+    for (size_t p = 0; p < pieces.size() and consistent and not left_domain; ++p)
+    {
+      const double piece_length = (pieces[p].end - pieces[p].start).Norm();
+      const HullCrossing* crossing = crossings.Begin(p);
+      const HullCrossing* const end = crossings.End(p);
+      double position = 0.0;
+      while (crossing != end and consistent and not left_domain)
+      {
+        const double fraction = crossing->fraction;
+        AddSegment(std::max(0.0, fraction - position) * piece_length);
+        if (left_domain)
+          break;
+        position = std::max(position, fraction);
+        net.assign(num_materials, 0);
+        net[material] = 1;
+        for (; crossing != end and crossing->fraction <= fraction + tolerance; ++crossing)
+        {
+          if (crossing->before >= num_materials or crossing->after >= num_materials)
+          {
+            consistent = false;
+            break;
+          }
+          --net[crossing->before];
+          ++net[crossing->after];
+        }
+        std::uint32_t next = HullSegmentTracer::INVALID_MATERIAL;
+        for (std::uint32_t m = 0; m < num_materials and consistent; ++m)
+        {
+          if (net[m] == 0)
+            continue;
+          if (net[m] != 1 or next != HullSegmentTracer::INVALID_MATERIAL)
+            consistent = false;
+          else
+            next = m;
+        }
+        consistent = consistent and next != HullSegmentTracer::INVALID_MATERIAL;
+        if (consistent)
+          material = next;
+      }
+      if (consistent and not left_domain)
+        AddSegment(std::max(0.0, 1.0 - position) * piece_length);
+    }
+    if (consistent)
+    {
+      for (auto& value : psi)
+        value /= 4.0 * M_PI;
+      if (attempt > 0)
+        ++volumetric_retraced_rays_;
+      return true;
+    }
+  }
+  psi.assign(num_groups_, 0.0);
+  ++volumetric_dropped_rays_;
+  return false;
+}
+
+void
+UncollidedProblem::ProjectVolumetricSources(const unsigned int progress_interval)
+{
+  CALI_CXX_MARK_SCOPE("ProjectVolumetricSources");
+
+  const auto& sdm = *discretization_;
+  const size_t num_cells = grid_->GetLocalCellCount();
+  const size_t num_threads =
+    std::min<size_t>(std::max(1U, opensn_num_threads), std::max<size_t>(1, num_cells));
+  const size_t num_moments = accumulated_moments_.size();
+  // Totals of each cell, summed in cell order afterwards so that they do not depend on the
+  // threads.
+  std::vector<double> cell_production(num_cells, 0.0);
+  std::vector<double> cell_removal(num_cells, 0.0);
+  std::vector<double> cell_outflow(num_cells, 0.0);
+  std::atomic<size_t> next_cell = 0;
+  std::atomic<size_t> completed_cells = 0;
+  std::atomic<unsigned int> next_progress_percent = progress_interval;
+  std::exception_ptr worker_exception;
+  std::mutex exception_mutex;
+  Timer progress_timer;
+
+  log.Log() << "Projecting the volumetric sources over " << num_cells << " cells with "
+            << num_threads << " threads";
+
+  auto ProjectCells = [&](const size_t /*thread_id*/)
+  {
+    try
+    {
+      std::vector<Vector3> directions;
+      std::vector<double> weights;
+      std::vector<double> lengths;
+      std::vector<double> psi(num_groups_, 0.0);
+      std::vector<std::uint32_t> excluded;
+      for (size_t cell_index = next_cell.fetch_add(1); cell_index < num_cells;
+           cell_index = next_cell.fetch_add(1))
+      {
+        const auto& cell = grid_->GetLocalCell(cell_index);
+        const HullStatistics statistics_before = ThreadHullStatistics();
+        const auto& cell_mapping = sdm.GetCellMapping(cell);
+        const size_t cell_num_nodes = cell_mapping.GetNumNodes();
+        const auto fe_vol_data = cell_mapping.MakeVolumetricFiniteElementData();
+        const auto& unit_matrices = unit_cell_matrices_[cell.local_id];
+        const auto& intV_shapeI = unit_matrices.intV_shapeI;
+        const auto& sigma_t = cell_transport_views_[cell.local_id].GetXS().GetSigmaTotal();
+        const std::uint32_t material = cell_hull_materials_[cell.local_id];
+        std::vector<Vector<double>> cell_phi(num_groups_, Vector<double>(cell_num_nodes, 0.0));
+        std::vector<std::vector<Vector<double>>> moment_rhs(
+          num_moments,
+          std::vector<Vector<double>>(num_groups_, Vector<double>(cell_num_nodes, 0.0)));
+
+        // The scalar flux and the moments at each quadrature point, from the angular flux in
+        // each direction, projected on the cell.
+        for (const auto& qp : fe_vol_data.GetQuadraturePointIndices())
+        {
+          const auto& qp_xyz = fe_vol_data.QPointXYZ(qp);
+          VolumetricDirections(qp_xyz, directions, weights, lengths);
+          for (size_t d = 0; d < directions.size(); ++d)
+          {
+            TraceVolumetricRay(cell,
+                               qp_xyz,
+                               -1.0 * directions[d],
+                               lengths[d],
+                               material,
+                               hull_reflecting_triangles_,
+                               psi);
+            const Vector3& omega = directions[d];
+            const double theta = std::acos(std::clamp(omega.z, -1.0, 1.0));
+            const double varphi = std::atan2(omega.y, omega.x);
+            for (size_t i = 0; i < cell_num_nodes; ++i)
+            {
+              const double weight =
+                weights[d] * fe_vol_data.ShapeValue(i, qp) * fe_vol_data.JxW(qp);
+              for (size_t g = 0; g < num_groups_; ++g)
+                cell_phi[g](i) += psi[g] * weight;
+            }
+            for (size_t moment_index = 0; moment_index < num_moments; ++moment_index)
+            {
+              const auto& moment = moments_[moment_index];
+              const double harmonic = Ylm(moment.ell, moment.m, varphi, theta);
+              for (size_t i = 0; i < cell_num_nodes; ++i)
+              {
+                const double weight =
+                  weights[d] * harmonic * fe_vol_data.ShapeValue(i, qp) * fe_vol_data.JxW(qp);
+                for (size_t g = 0; g < num_groups_; ++g)
+                  moment_rhs[moment_index][g](i) += psi[g] * weight;
+              }
+            }
+          }
+        }
+
+        double volume = 0.0;
+        for (size_t i = 0; i < cell_num_nodes; ++i)
+          volume += intV_shapeI(i);
+        for (size_t g = 0; g < num_groups_; ++g)
+        {
+          cell_production[cell_index] += hull_source_[material][g] * volume;
+          auto mass_matrix = unit_matrices.intV_shapeI_shapeJ;
+          GaussElimination(mass_matrix, cell_phi[g], static_cast<int>(cell_num_nodes));
+          for (size_t i = 0; i < cell_num_nodes; ++i)
+          {
+            cell_removal[cell_index] += sigma_t[g] * intV_shapeI(i) * cell_phi[g](i);
+            phi_new_local_.Data()[cell_transport_views_[cell.local_id].MapDOF(i, 0, g)] +=
+              cell_phi[g](i);
+          }
+        }
+        for (size_t moment_index = 0; moment_index < num_moments; ++moment_index)
+          for (size_t g = 0; g < num_groups_; ++g)
+          {
+            auto mass_matrix = unit_matrices.intV_shapeI_shapeJ;
+            GaussElimination(
+              mass_matrix, moment_rhs[moment_index][g], static_cast<int>(cell_num_nodes));
+            for (size_t i = 0; i < cell_num_nodes; ++i)
+              accumulated_moments_[moment_index][sdm.MapDOFLocal(cell, i) * num_groups_ + g] +=
+                moment_rhs[moment_index][g](i);
+          }
+
+        // What leaves through the vacuum boundary faces of the cell. A ray from a point of such a
+        // face starts on the boundary, so the boundary triangles there are excluded.
+        for (size_t f = 0; f < cell.faces.size(); ++f)
+        {
+          const auto& face = cell.faces[f];
+          if (face.has_neighbor or IsReflectingBoundary(face.neighbor_id))
+            continue;
+          const auto fe_srf_data = cell_mapping.MakeSurfaceFiniteElementData(f);
+          for (const auto& qp : fe_srf_data.GetQuadraturePointIndices())
+          {
+            const auto& qp_xyz = fe_srf_data.QPointXYZ(qp);
+            excluded.clear();
+            const auto at_point = hull_->FindEndPointExclusions(qp_xyz);
+            std::set_union(at_point.begin(),
+                           at_point.end(),
+                           hull_reflecting_triangles_.begin(),
+                           hull_reflecting_triangles_.end(),
+                           std::back_inserter(excluded));
+            VolumetricDirections(qp_xyz, directions, weights, lengths);
+            for (size_t d = 0; d < directions.size(); ++d)
+            {
+              const double cosine = directions[d].Dot(face.normal);
+              if (cosine <= 0.0)
+                continue;
+              TraceVolumetricRay(
+                cell, qp_xyz, -1.0 * directions[d], lengths[d], material, excluded, psi);
+              for (size_t g = 0; g < num_groups_; ++g)
+                cell_outflow[cell_index] += weights[d] * cosine * psi[g] * fe_srf_data.JxW(qp);
+            }
+          }
+        }
+
+        AddHullCellStatistics(cell.local_id, statistics_before);
+        const size_t completed = completed_cells.fetch_add(1, std::memory_order_relaxed) + 1;
+        if (progress_interval > 0)
+        {
+          const auto completed_percent =
+            static_cast<unsigned int>(100 * completed / std::max<size_t>(1, num_cells));
+          auto next_percent = next_progress_percent.load(std::memory_order_relaxed);
+          while (completed_percent >= next_percent and next_percent <= 100)
+            if (next_progress_percent.compare_exchange_weak(
+                  next_percent,
+                  std::min(101U, next_percent + progress_interval),
+                  std::memory_order_relaxed))
+            {
+              const double elapsed_seconds = progress_timer.GetTime() / 1000.0;
+              const double remaining_seconds = elapsed_seconds *
+                                               static_cast<double>(num_cells - completed) /
+                                               static_cast<double>(completed);
+              log.Log() << std::fixed << std::setprecision(1)
+                        << "Volumetric projection progress: " << completed << " / " << num_cells
+                        << " cells (" << completed_percent << "%), elapsed "
+                        << FormatDuration(elapsed_seconds) << ", ETA "
+                        << FormatDuration(remaining_seconds);
+              break;
+            }
+        }
+      }
+      FlushHullThreadStatistics();
+    }
+    catch (...)
+    {
+      // Let the other threads stop at their next cell.
+      next_cell.store(num_cells);
+      std::scoped_lock lock(exception_mutex);
+      if (not worker_exception)
+        worker_exception = std::current_exception();
+    }
+  };
+
+  WorkerThreads workers(num_threads > 0 ? num_threads - 1 : 0);
+  for (size_t thread_id = 1; thread_id < num_threads; ++thread_id)
+    workers.Launch(ProjectCells, thread_id);
+  ProjectCells(0);
+  workers.JoinAll();
+  if (worker_exception)
+    std::rethrow_exception(worker_exception);
+
+  const double production = std::accumulate(cell_production.begin(), cell_production.end(), 0.0);
+  production_ += production;
+  source_strength_ += production;
+  physical_removal_ += std::accumulate(cell_removal.begin(), cell_removal.end(), 0.0);
+  out_flow_ += std::accumulate(cell_outflow.begin(), cell_outflow.end(), 0.0);
 }
 
 void
@@ -4755,9 +5341,15 @@ UncollidedProblem::FinalizeBalance(hid_t file)
   const double conservation_error = (production_ == 0.0) ? 0.0 : (balance / production_);
 
   constexpr double balance_warning_tolerance = 1.0e-3;
-  if (conservation_correction_ and std::abs(balance) > balance_warning_tolerance * correction_scale)
+  // The volumetric sources are not corrected, so with them the balance is not expected to close.
+  const bool corrected = conservation_correction_ and hull_source_.empty();
+  if (corrected and std::abs(balance) > balance_warning_tolerance * correction_scale)
     log.Log0Warning() << GetName() << ": uncollided balance residual is " << std::setprecision(6)
                       << std::scientific << balance;
+  if (conservation_correction_ and not hull_source_.empty())
+    log.Log() << "\nThe volumetric sources are not corrected for conservation: the table below "
+                 "includes their flux as projected, with its quadrature error, and is not "
+                 "expected to close";
   if (not conservation_correction_)
     log.Log() << "\nThe conservation correction is off: the balance of a cell is not enforced. "
                  "The table below is the balance of the uncorrected flux, with the removal of "
@@ -4768,7 +5360,7 @@ UncollidedProblem::FinalizeBalance(hid_t file)
   // net outflow can be slightly negative and the removal can exceed the production while the
   // balance holds. This is a discretization error, not a failure. Without the correction, the
   // table is not expected to close and this check does not apply.
-  if (conservation_correction_ and out_flow_ < -1.0e-10 * correction_scale)
+  if (corrected and out_flow_ < -1.0e-10 * correction_scale)
     log.Log0Warning() << GetName() << ": the net uncollided outflow is negative ("
                       << std::setprecision(6) << std::scientific << out_flow_
                       << ") because the PWLD flux is negative on outgoing boundary faces. Refine "

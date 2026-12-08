@@ -45,7 +45,9 @@ if __name__ == "__main__":
             near_source=[whole_domain],
         )
     except Exception as error:
-        missing_point_source_rejected = "at least one point source is required" in str(error)
+        missing_point_source_rejected = (
+            "at least one point source or volumetric source is required" in str(error)
+        )
 
     near_source_mismatch_rejected = False
     try:

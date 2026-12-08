@@ -485,7 +485,7 @@
   },
   {
     "file": "uncollided_volumetric_rejected.py",
-    "comment": "Uncollided generation supports only explicit point sources",
+    "comment": "Volumetric sources are rejected with method sweep and with a logical volume",
     "num_procs": 1,
     "checks": [
       {
@@ -5225,6 +5225,46 @@
         "key": "UncollidedReciprocityDifference=",
         "goldvalue": 0.0,
         "abs_tol": 0.01
+      }
+    ]
+  },
+  {
+    "file": "uncollided_volumetric_source.py",
+    "comment": "Volumetric source (unit cube, reflecting octant) against its exact flux inside and outside the source on 1 rank; partition-independent flux",
+    "num_procs": 1,
+    "outfileprefix": "uncollided_volumetric_source_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "VolumetricSourceMaxRelativeError=",
+        "goldvalue": 0.028783225,
+        "abs_tol": 0.003
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "VolumetricSourceFluxSum=",
+        "goldvalue": 1.641026046699901,
+        "rel_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "uncollided_volumetric_source.py",
+    "comment": "Volumetric source (unit cube, reflecting octant) against its exact flux inside and outside the source on 4 ranks; partition-independent flux",
+    "num_procs": 4,
+    "outfileprefix": "uncollided_volumetric_source_np4",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "VolumetricSourceMaxRelativeError=",
+        "goldvalue": 0.028783225,
+        "abs_tol": 0.003
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "VolumetricSourceFluxSum=",
+        "goldvalue": 1.641026046699901,
+        "rel_tol": 1e-10
       }
     ]
   }

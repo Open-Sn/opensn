@@ -392,7 +392,10 @@ rank 0 and orders them by global cell id.
 - If the check fails, the start point is displaced into the cell by about
   :math:`10^{-10}` of its distance to the cell centroid, slightly sideways so
   that it also leaves any plane of symmetry, and the path is traced again, up
-  to four times. The number of retries is logged: a path traced again twice
+  to four times. For an image source, the whole unfolded path is moved with
+  its start point, so the points where it meets the reflecting planes move
+  too: one of them can lie on the edge where a material interface meets a
+  reflecting plane. The number of retries is logged: a path traced again twice
   counts twice.
 - A path to a physical source on a vacuum boundary can reach the source from the
   exterior, through a vacuum region of a non-convex domain. It crosses one of
@@ -527,6 +530,44 @@ inflow of the swept cells, and ``CheckConfigurationErrors`` rejects it. The
 diagnostics file then has no scale factors and no balance residuals. A
 residual of the uncorrected flux would need, for each cell, the leakage of the
 cells upwind of it, which on a partition boundary belong to another rank.
+
+Volumetric sources
+------------------
+
+A source that is constant in each block, :math:`q_{m,g}` in hull material
+:math:`m`, is not split into point sources. At a point :math:`\mathbf{x}` the
+uncollided angular flux in the direction of travel :math:`\boldsymbol\Omega` is
+the emission along the ray from :math:`\mathbf{x}` towards
+:math:`-\boldsymbol\Omega`, attenuated to the point. Between two hull crossings
+the material, and with it :math:`q` and :math:`\sigma_t`, is constant, so the
+integral along each piece :math:`k` of length :math:`L_k` is exact:
+
+.. math::
+
+   \psi_g(\mathbf{x}, \boldsymbol\Omega) = \frac{1}{4\pi} \sum_k q_{m_k,g}\,
+   e^{-\tau_{k,g}} \, \frac{1 - e^{-\sigma_{t,m_k,g} L_k}}{\sigma_{t,m_k,g}},
+
+where :math:`\tau_{k,g}` is the optical depth from the point to the start of
+piece :math:`k`. The walk along the crossings takes the crossings at one
+position together, as for the lengths per material, and stops where the ray
+leaves the domain through a vacuum boundary. At a reflecting boundary the ray
+is folded, as the paths to image sources are, and the triangles of the
+reflecting boundaries are excluded from the search.
+
+The scalar flux and the moments at each volume quadrature point follow from an
+angular quadrature, and are projected on the cell as the flux of the image
+sources is. Near the sources (within 1.25 radii of the centre of the sphere
+that bounds the emitting cells and their images) the quadrature covers the
+sphere of directions; farther away it covers the cone that holds the bounding
+sphere, which is all a ray can see of the sources. Each direction costs one
+traced path, so the cost is that of a point source per direction. The outflow
+through the vacuum boundary is integrated in the same way at the face
+quadrature points.
+
+This flux is not corrected for conservation: inside and near a volume source,
+the flux crosses a face both ways, so the cells have no order from the source
+outward. The balance table therefore does not close to round-off; on the
+Kobayashi dog-leg it closes to :math:`4\times10^{-4}` of the production.
 
 Verification
 ------------
