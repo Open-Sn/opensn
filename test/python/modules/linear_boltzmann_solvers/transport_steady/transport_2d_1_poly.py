@@ -4,6 +4,7 @@
 """
 2D PWLD transport test with vacuum and Incident-isotropic bundary conditions
 Test: Max-value=0.50758 and 2.52527e-04
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -100,7 +101,8 @@ if __name__ == "__main__":
         ],
         options={
             "max_ags_iterations": 1
-        }
+        },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
     ss_solver = SteadyStateSourceSolver(problem=phys)
     ss_solver.Initialize()

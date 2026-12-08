@@ -14,6 +14,7 @@ REL_DIFF < 0.05 is a robustness threshold: the dt_large solution should be
 within 5% of dt_small.
 TRANSIENT_OK requires positive finite response, matching t_end, and relative
 difference < 5% between dt_small and dt_large.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import math
@@ -72,6 +73,7 @@ def run_transient(dt, t_end, xs_crit, xs_super):
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     keigen = PowerIterationKEigenSolver(problem=phys)

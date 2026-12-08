@@ -38,6 +38,30 @@
     ]
   },
   {
+    "file": "transport_1d_1.py",
+    "outfileprefix": "transport_1d_1_cbc",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "comment": "1D LinearBSolver Test - PWLD (CBC)",
+    "num_procs": 3,
+    "weight_class": "intermediate",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Max-value1=",
+        "goldvalue": 0.49903,
+        "abs_tol": 0.0001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Max-value2=",
+        "goldvalue": 0.000718243,
+        "abs_tol": 0.0001
+      }
+    ]
+  },
+  {
     "file": "transport_1d_1_gpu.py",
     "comment": "1D LinearBSolver Test - PWLD",
     "num_procs": 3,
@@ -81,6 +105,30 @@
     "file": "transport_2d_1_poly.py",
     "comment": "2D LinearBSolver Test - PWLD",
     "num_procs": 4,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Max-value1=",
+        "goldvalue": 0.50758,
+        "abs_tol": 0.0001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Max-value2=",
+        "goldvalue": 0.000252527,
+        "abs_tol": 0.0001
+      }
+    ]
+  },
+  {
+    "file": "transport_2d_1_poly.py",
+    "outfileprefix": "transport_2d_1_poly_cbc",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "comment": "2D LinearBSolver Test - PWLD (CBC)",
+    "num_procs": 4,
+    "weight_class": "intermediate",
     "checks": [
       {
         "type": "KeyValuePair",
@@ -855,6 +903,30 @@
     ]
   },
   {
+    "file": "transport_3d_1_poly_parmetis.py",
+    "outfileprefix": "transport_3d_1_poly_parmetis_cbc",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "comment": "3D LinearBSolver Test Ortho Grid Parmetis - PWLD (CBC)",
+    "num_procs": 4,
+    "weight_class": "intermediate",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Max-value1=",
+        "goldvalue": 0.52745,
+        "abs_tol": 0.0001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Max-value2=",
+        "goldvalue": 0.000376339,
+        "abs_tol": 0.0001
+      }
+    ]
+  },
+  {
     "file": "transport_3d_1_poly_parmetis_crichardson.py",
     "comment": "3D LinearBSolver Test Ortho Grid Parmetis with Classic Richardson- PWLD",
     "num_procs": 4,
@@ -1192,6 +1264,23 @@
     ]
   },
   {
+    "file": "restart_repartition.py",
+    "outfileprefix": "restart_repartition_cbc",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "comment": "Steady-state restart remaps flux moments across different MPI partitions (CBC)",
+    "num_procs": 4,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RESTART_REPARTITION_PASS=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
     "file": "transport_3d_6a_split_mesh.py",
     "comment": "3D LinearBSolver Test Split mesh configuration A",
     "num_procs": 4,
@@ -1364,7 +1453,11 @@
     ]
   },
   {
-    "file": "reed_balance_cbc.py",
+    "file": "reed_balance.py",
+    "outfileprefix": "reed_balance_cbc",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
     "comment": "1D LinearBSolver Reed problem with balance printout (CBC)",
     "num_procs": 1,
     "weight_class": "short",
@@ -1461,6 +1554,41 @@
   {
     "file": "hdpe_balance.py",
     "comment": "1D 172-group infinite with balance",
+    "num_procs": 3,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Absorption=",
+        "goldvalue": 1000.0,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Production=",
+        "goldvalue": 1000.0,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "InFlow=",
+        "goldvalue": 12365.98,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "OutFlow=",
+        "goldvalue": 12365.98,
+        "abs_tol": 1e-06
+      }
+    ]
+  },
+  {
+    "file": "hdpe_balance.py",
+    "outfileprefix": "hdpe_balance_cbc",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "comment": "1D 172-group infinite with balance (CBC)",
     "num_procs": 3,
     "checks": [
       {
@@ -2263,6 +2391,25 @@
   },
   {
     "file": "transport_dsa_reflecting_residual.py",
+    "comment": "The 3D cases of the WGDSA lagged-flux residual test on 4 ranks, limited to 4 iterations. The sweep also lags fluxes between partitions, whose change WGDSA takes as a face source like that of the lagged reflecting boundaries. Without that source the error is 1.5% to 3.5%. (CBC)",
+    "outfileprefix": "transport_dsa_reflecting_residual_3d_np4_cbc",
+    "num_procs": 4,
+    "args": [
+      "case_set=\"3d\"",
+      "sweep_type=\"CBC\""
+    ],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "DSA_REFLECTING_RESIDUAL_MAX_REL_ERR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 5e-05
+      }
+    ]
+  },
+  {
+    "file": "transport_dsa_reflecting_residual.py",
     "comment": "WGDSA residual of the fluxes lagged at broken sweep cycles. The thin infinite medium is solved on a square and a cube partitioned by cell number, which gives cycles between the 2 ranks, and on non-convex quadrilaterals, which have cycles within a rank, with classic/PETSc Richardson and GMRES limited to 4 iterations. Without the residual the error is 0.34% to 1.2%.",
     "outfileprefix": "transport_dsa_reflecting_residual_cycles",
     "num_procs": 2,
@@ -2302,6 +2449,24 @@
   {
     "file": "transport_tgdsa_two_group_infinite_medium.py",
     "comment": "TGDSA spectrum (Perron eigenvector when the Jacobi matrix has eigenvalues +/-rho), computed over the accelerated groupset only, and convergence of TGDSA alone and WGDSA+TGDSA: 2-group infinite medium, classic Richardson, exact phi from (Sigma_t - S) phi = Q",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "TGDSA_TWO_GROUP_MAX_REL_ERR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-07
+      }
+    ]
+  },
+  {
+    "file": "transport_tgdsa_two_group_infinite_medium.py",
+    "outfileprefix": "transport_tgdsa_two_group_infinite_medium_cbc",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "comment": "TGDSA spectrum (Perron eigenvector when the Jacobi matrix has eigenvalues +/-rho), computed over the accelerated groupset only, and convergence of TGDSA alone and WGDSA+TGDSA: 2-group infinite medium, classic Richardson, exact phi from (Sigma_t - S) phi = Q (CBC)",
     "num_procs": 2,
     "checks": [
       {
@@ -2484,7 +2649,7 @@
   },
   {
     "file": "transport_nonfinite_flux_check.py",
-    "comment": "A NaN source must stop the solve after the within-group solve (Krylov and Richardson) and NaN source strengths must be rejected (CBC sweeps)",
+    "comment": "A NaN source must stop the solve after the within-group solve (Krylov and Richardson) and NaN source strengths must be rejected (CBC)",
     "outfileprefix": "transport_nonfinite_flux_check_cbc",
     "num_procs": 2,
     "args": [
@@ -2529,7 +2694,7 @@
   },
   {
     "file": "transport_fixed_source_verification.py",
-    "comment": "Fixed-source verification: isotropic slab inflow/absorption/outflow vs discrete-ordinates exponentials with PWLD order, 1D/2D/3D two-group infinite medium, arbitrary vs isotropic boundary, and point-source balance (CBC sweeps)",
+    "comment": "Fixed-source verification: isotropic slab inflow/absorption/outflow vs discrete-ordinates exponentials with PWLD order, 1D/2D/3D two-group infinite medium, arbitrary vs isotropic boundary, and point-source balance (CBC)",
     "outfileprefix": "transport_fixed_source_verification_cbc",
     "num_procs": 2,
     "args": [
@@ -2601,7 +2766,7 @@
   },
   {
     "file": "transport_anisotropic_scattering_verification.py",
-    "comment": "P3 anisotropic scattering in a slab vs an independent diamond-difference reference (Richardson-extrapolated), with PWLD order and a 3D reflecting-sides slab matching 1D (CBC sweeps)",
+    "comment": "P3 anisotropic scattering in a slab vs an independent diamond-difference reference (Richardson-extrapolated), with PWLD order and a 3D reflecting-sides slab matching 1D (CBC)",
     "outfileprefix": "transport_anisotropic_scattering_verification_cbc",
     "num_procs": 2,
     "args": [
@@ -2670,7 +2835,7 @@
   },
   {
     "file": "transport_dsa_lagged_interface.py",
-    "comment": "Source iteration with WGDSA (1G, c=0.999) and WGDSA+TGDSA (3G up- and downscatter) in a 3D infinite medium on 4 ranks, where AAH lags angular fluxes between partitions. Phi must match the exact uniform solution (CBC sweeps)",
+    "comment": "Source iteration with WGDSA (1G, c=0.999) and WGDSA+TGDSA (3G up- and downscatter) in a 3D infinite medium on 4 ranks, where AAH lags angular fluxes between partitions. Phi must match the exact uniform solution (CBC)",
     "outfileprefix": "transport_dsa_lagged_interface_cbc",
     "num_procs": 4,
     "args": [
@@ -2706,7 +2871,7 @@
   },
   {
     "file": "ags_inexact_inner_solves.py",
-    "comment": "Three groupsets with up- and downscattering in an infinite medium, each within-group solve limited to one iteration: the across-groupset iteration must still converge to the exact solution (GMRES and Richardson inner solvers, CBC sweeps)",
+    "comment": "Three groupsets with up- and downscattering in an infinite medium, each within-group solve limited to one iteration: the across-groupset iteration must still converge to the exact solution (GMRES and Richardson inner solvers) (CBC)",
     "outfileprefix": "ags_inexact_inner_solves_cbc",
     "num_procs": 2,
     "args": [
@@ -2732,7 +2897,7 @@
   },
   {
     "file": "transport_dsa_lagged_interface.py",
-    "comment": "Flexible GMRES with the inexact WGDSA (1G, c=0.999) and WGDSA+TGDSA (3G up- and downscatter) preconditioner in a 3D infinite medium on 4 ranks, with angular fluxes lagged between partitions as Krylov unknowns. Phi must match the exact uniform solution (CBC sweeps)",
+    "comment": "Flexible GMRES with the inexact WGDSA (1G, c=0.999) and WGDSA+TGDSA (3G up- and downscatter) preconditioner in a 3D infinite medium on 4 ranks, with angular fluxes lagged between partitions as Krylov unknowns. Phi must match the exact uniform solution (CBC)",
     "outfileprefix": "transport_dsa_lagged_interface_fgmres_cbc",
     "num_procs": 4,
     "args": [
@@ -2771,7 +2936,7 @@
   },
   {
     "file": "iteration_tolerance_verification.py",
-    "comment": "Classic Richardson (l_abs_tol=1e-12), the pointwise across-groupset iteration (ags_tolerance=1e-12), and the l2 across-groupset iteration (ags_tolerance=1e-8, rho 0.95) in infinite media must reach their tolerances against the exact solution (CBC sweeps)",
+    "comment": "Classic Richardson (l_abs_tol=1e-12), the pointwise across-groupset iteration (ags_tolerance=1e-12), and the l2 across-groupset iteration (ags_tolerance=1e-8, rho 0.95) in infinite media must reach their tolerances against the exact solution (CBC)",
     "outfileprefix": "iteration_tolerance_verification_cbc",
     "num_procs": 2,
     "args": [

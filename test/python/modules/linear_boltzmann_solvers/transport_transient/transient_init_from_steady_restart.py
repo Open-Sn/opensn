@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# The option sweep_type selects "AAH" (default) or "CBC".
 
 import os
 import sys
@@ -39,6 +40,7 @@ def build_problem_options(grid, xs, source, quadrature, options, time_dependent=
         ],
         "options": options,
         "time_dependent": time_dependent,
+        "sweep_type": globals().get("sweep_type", "AAH"),
     }
 
 

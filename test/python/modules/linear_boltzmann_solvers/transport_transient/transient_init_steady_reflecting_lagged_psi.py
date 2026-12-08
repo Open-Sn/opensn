@@ -19,6 +19,7 @@ the only coupling between the two ends:
    vacuum-like incoming flux at the lagged end and phi would drop there by O(1).
 
 STEADY_DEVIATION and TRANSIENT_DEVIATION are max |phi - Q/sigma_a| / (Q/sigma_a) over the slab.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -90,6 +91,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     steady = SteadyStateSourceSolver(problem=phys)

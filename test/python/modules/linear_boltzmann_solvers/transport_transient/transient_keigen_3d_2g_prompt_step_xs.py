@@ -9,6 +9,7 @@ couples groups so the transient response is not strictly monotonic.
 
 FP_RATIO_ACTUAL = 1.2 from scaling both groups' sigma_f by 1.2 (0.144/0.120).
 TRANSIENT_OK checks positive response and reasonable step ratios (0.5 < r < 2).
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -77,6 +78,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     keigen = PowerIterationKEigenSolver(problem=phys)

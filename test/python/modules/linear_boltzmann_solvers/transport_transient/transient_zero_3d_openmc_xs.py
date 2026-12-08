@@ -9,6 +9,7 @@
 # OpenSn time-dependent solution: 51.057722
 # OpenSn steady-state solution: 51.057722
 # OpenMC steady-state solution: 50.96678
+# The option sweep_type selects "AAH" (default) or "CBC".
 
 import os
 import sys
@@ -71,6 +72,7 @@ if __name__ == "__main__":
         ],
         volumetric_sources=[src1],
         options={"save_angular_flux": True},
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     monitor_volume = RPPLogicalVolume(infx=True, infy=True, infz=True)
