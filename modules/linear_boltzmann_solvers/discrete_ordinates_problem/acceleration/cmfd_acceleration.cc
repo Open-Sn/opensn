@@ -1417,6 +1417,13 @@ CMFDAcceleration::BuildHomogenizedXS(std::span<const double> phi, const bool use
     }
   }
 
+  // The diffusion coefficients of the acceleration methods, which are V / S in void groups. They
+  // follow the current cross sections, so they are evaluated for every assembly.
+  std::map<const MultiGroupXS*, std::vector<double>> dsa_diffusion_coeff;
+  for (const auto& [block_id, xs] : xs_map)
+    if (not dsa_diffusion_coeff.contains(xs.get()))
+      dsa_diffusion_coeff.emplace(xs.get(), do_problem_.GetDSADiffusionCoefficient(*xs));
+
   // Normalize each coarse group's flux integrals into weights. Signed weights preserve the
   // transport reaction rates exactly, so the CMFD fixed point matches the transport solution;
   // volume weights are used only where the signed coarse-group flux is zero, non-finite, or lost
@@ -1489,7 +1496,7 @@ CMFDAcceleration::BuildHomogenizedXS(std::span<const double> phi, const bool use
           const double weight = std::fabs(material.weights[g]);
           group_weight += weight;
           transport_rate += xs.GetSigmaTransport(adjoint)[g] * weight;
-          dsa_diffusion_rate += do_problem_.GetDSADiffusionCoefficient(xs)[g] * weight;
+          dsa_diffusion_rate += dsa_diffusion_coeff.at(&xs)[g] * weight;
         }
         if (group_weight == 0.0)
           continue;

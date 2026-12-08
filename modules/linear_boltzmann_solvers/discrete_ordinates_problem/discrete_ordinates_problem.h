@@ -82,13 +82,19 @@ public:
    * Returns the diffusion coefficient of a material for the diffusion acceleration methods (WGDSA,
    * TGDSA, SCDSA, SMM, and CMFD), indexed by group. It is the material's own coefficient of the
    * problem's mode (MultiGroupXS::GetDiffusionCoefficient), except in void groups, whose transport
-   * cross section of that mode is below the option dsa_void_sigma_tr
+   * cross section of that mode is below the option dsa_void_sigma_tr in magnitude
    * (LBSOptions::dsa_void_sigma_tr). There it is the largest V / S of the connected regions of the
-   * material's cells, with V the volume of a region and S the area of its faces that border another
-   * material or a boundary that is not reflecting. The reference stays valid until the runtime
-   * objects of the problem are rebuilt.
+   * material's cells. V is the volume of a region and S is the area of its faces that border
+   * another material or a boundary that is not reflecting. Both carry the radial weight of the
+   * coordinate system, so V / S is the physical ratio in r-z and 1D spherical geometry. A material
+   * none of whose regions has such faces keeps its own coefficient.
+   *
+   * The void groups follow the current cross sections. The regions and their V / S are found when
+   * the runtime objects are built, for the materials that have a void group then. A material that
+   * becomes void through a change in place (MultiGroupXS::Scale) keeps its own coefficient until
+   * the cross-section map is set again (SetBlockID2XSMap).
    */
-  const std::vector<double>& GetDSADiffusionCoefficient(const MultiGroupXS& xs) const;
+  std::vector<double> GetDSADiffusionCoefficient(const MultiGroupXS& xs) const;
 
   /**
    * Rebuilds the WGDSA/TGDSA operators if the time absorption 1/(v theta dt) of the current
@@ -358,8 +364,8 @@ protected:
   /// Time-absorption scale 1/(theta dt) for the current mode, time step, and theta (0 when steady).
   double ComputeDSATimeAbsorptionScale() const;
   /**
-   * Builds the volume-to-surface diffusion coefficients of the materials that have void groups
-   * (see GetDSADiffusionCoefficient). Collective.
+   * Finds the volume-to-surface ratio V / S of the materials that have void groups (see
+   * GetDSADiffusionCoefficient). Collective.
    */
   void BuildDSAVoidDiffusionCoefficients();
   /// Rebuild WGS/AGS solver schemes after runtime configuration changes.
@@ -442,9 +448,9 @@ protected:
   const std::string sweep_type_;
   /// Time-absorption scale 1/(theta dt) of the current DSA operators (0 when steady).
   double dsa_time_absorption_scale_ = 0.0;
-  /// DSA diffusion coefficients of the materials that differ from their own (see
+  /// V / S of the materials that had void groups when the runtime objects were built (see
   /// GetDSADiffusionCoefficient).
-  std::map<const MultiGroupXS*, std::vector<double>> dsa_void_diffusion_coeff_;
+  std::map<const MultiGroupXS*, double> dsa_void_length_;
   /** @} */
 
   /**

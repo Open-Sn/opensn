@@ -670,8 +670,7 @@ MultiGroupXS::ComputeDiffusionParameters()
 
   if (num_limited_groups > 0)
     log.Log0Verbose1() << "Transport cross section below " << TRANSPORT_XS_TOLERANCE
-                       << " (void) in " << num_limited_groups << " of " << num_groups_
-                       << " groups.";
+                       << " (void) in " << num_limited_groups << " of " << num_groups_ << " groups";
 
   diffusion_initialized_ = true;
 }

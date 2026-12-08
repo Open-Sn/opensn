@@ -1284,18 +1284,25 @@ DiscreteOrdinatesProblem::ComputeDSATimeAbsorptionScale() const
   return IsTimeDependent() ? 1.0 / (GetTheta() * GetTimeStep()) : 0.0;
 }
 
-const std::vector<double>&
+std::vector<double>
 DiscreteOrdinatesProblem::GetDSADiffusionCoefficient(const MultiGroupXS& xs) const
 {
-  const auto it = dsa_void_diffusion_coeff_.find(&xs);
-  return it != dsa_void_diffusion_coeff_.end() ? it->second
-                                               : xs.GetDiffusionCoefficient(options_.adjoint);
+  auto diffusion_coeff = xs.GetDiffusionCoefficient(options_.adjoint);
+  const auto it = dsa_void_length_.find(&xs);
+  if (it == dsa_void_length_.end())
+    return diffusion_coeff;
+  // The void groups are taken from the current cross sections, which can change in place.
+  const auto& sigma_tr = xs.GetSigmaTransport(options_.adjoint);
+  for (size_t g = 0; g < diffusion_coeff.size(); ++g)
+    if (std::fabs(sigma_tr[g]) < options_.dsa_void_sigma_tr)
+      diffusion_coeff[g] = it->second;
+  return diffusion_coeff;
 }
 
 void
 DiscreteOrdinatesProblem::BuildDSAVoidDiffusionCoefficients()
 {
-  dsa_void_diffusion_coeff_.clear();
+  dsa_void_length_.clear();
 
   // The materials, numbered in the order of their first block id so that every rank agrees.
   std::vector<const MultiGroupXS*> materials;
@@ -1412,7 +1419,10 @@ DiscreteOrdinatesProblem::BuildDSAVoidDiffusionCoefficients()
 
   // Volume of each region, and the area of its faces that border another material or a boundary
   // that is not reflecting. Each rank adds the faces of its own cells, so every face of a material
-  // interface is counted once for each side.
+  // interface is counted once for each side. The unit integrals carry the radial weight of the
+  // coordinate system in both measures (the cell volume and face area of the mesh do not agree in
+  // 1D spherical geometry), so V / S is the physical ratio in every geometry.
+  const auto& unit_cell_matrices = GetUnitCellMatrices();
   std::map<uint64_t, std::array<double, 3>> local_regions; // label -> (material, V, S)
   for (const auto& cell : local_cells)
   {
@@ -1423,9 +1433,13 @@ DiscreteOrdinatesProblem::BuildDSAVoidDiffusionCoefficients()
                      .try_emplace(label[find(cell->local_id)],
                                   std::array<double, 3>{static_cast<double>(m), 0.0, 0.0})
                      .first->second;
-    region[1] += cell->volume;
-    for (const auto& face : cell->faces)
+    const auto& cell_matrices = unit_cell_matrices[cell->local_id];
+    const size_t num_nodes = discretization_->GetCellMapping(*cell).GetNumNodes();
+    for (size_t i = 0; i < num_nodes; ++i)
+      region[1] += cell_matrices.intV_shapeI(i);
+    for (size_t f = 0; f < cell->faces.size(); ++f)
     {
+      const auto& face = cell->faces[f];
       bool wall = false;
       if (face.has_neighbor)
         wall = material_of(grid_->GetGlobalCell(face.neighbor_id)) != m;
@@ -1435,7 +1449,8 @@ DiscreteOrdinatesProblem::BuildDSAVoidDiffusionCoefficients()
         wall = it == sweep_boundaries_.end() or not it->second->IsReflecting();
       }
       if (wall)
-        region[2] += face.area;
+        for (size_t i = 0; i < num_nodes; ++i)
+          region[2] += cell_matrices.intS_shapeI[f](i);
     }
   }
 
@@ -1501,19 +1516,15 @@ DiscreteOrdinatesProblem::BuildDSAVoidDiffusionCoefficients()
     const auto& xs = *materials[m];
     const double length = max_length[m];
     const auto& sigma_tr = xs.GetSigmaTransport(options_.adjoint);
-    auto diffusion_coeff = xs.GetDiffusionCoefficient(options_.adjoint);
-    unsigned int num_void_groups = 0;
-    for (size_t g = 0; g < diffusion_coeff.size(); ++g)
-      if (std::fabs(sigma_tr[g]) < sigma_tr_min)
-      {
-        diffusion_coeff[g] = length;
-        ++num_void_groups;
-      }
+    const auto num_void_groups =
+      std::count_if(sigma_tr.begin(),
+                    sigma_tr.end(),
+                    [sigma_tr_min](double value) { return std::fabs(value) < sigma_tr_min; });
     log.Log0Verbose1() << "DSA void diffusion: material " << m << " (" << num_regions[m]
                        << " regions, V / S from " << min_length[m] << " to " << max_length[m]
                        << ") uses D = " << length << " in " << num_void_groups
-                       << " groups with sigma_tr below " << sigma_tr_min << ".";
-    dsa_void_diffusion_coeff_.emplace(&xs, std::move(diffusion_coeff));
+                       << " groups with sigma_tr below " << sigma_tr_min;
+    dsa_void_length_.emplace(&xs, length);
   }
 }
 

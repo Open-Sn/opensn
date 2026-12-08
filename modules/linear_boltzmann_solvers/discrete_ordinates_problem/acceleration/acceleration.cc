@@ -65,7 +65,7 @@ PackGroupsetXS(const DiscreteOrdinatesProblem& do_problem,
     std::vector<double> sigma_r(num_gs_groups, 0.0);
 
     unsigned int g = 0;
-    const auto& diffusion_coeff = do_problem.GetDSADiffusionCoefficient(*xs);
+    const auto diffusion_coeff = do_problem.GetDSADiffusionCoefficient(*xs);
     const auto& sigma_removal = xs->GetSigmaRemoval();
     const auto& inv_velocity = xs->GetInverseVelocity();
     OpenSnLogicalErrorIf(time_absorption_scale > 0.0 and inv_velocity.size() < last_group_index + 1,

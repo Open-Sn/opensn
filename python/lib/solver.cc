@@ -1514,20 +1514,25 @@ WrapLBS(py::module& slv)
             groups. All materials must supply identical per-group energy bounds
             or omit them; at least one material must supply the shared structure.
           - dsa_void_sigma_tr: float, default=1e-12
-            Transport cross section (1/cm) below which a group of a material is void for the
-            diffusion acceleration methods (WGDSA, TGDSA, SCDSA, and CMFD). In such groups they
-            use the diffusion coefficient ``V/S`` instead of ``1/(3 sigma_tr)``: the largest,
-            over the connected regions of the material's cells, of a region's volume over the
-            area of its faces that border another material or a non-reflecting boundary.
-            Regions without such faces, such as a void enclosed by reflecting boundaries, are
+            Transport cross section (1/cm) below which, in magnitude, a group of a material is
+            void for the diffusion acceleration methods (WGDSA, TGDSA, SCDSA, and CMFD). In such
+            groups they use the diffusion coefficient ``V/S`` instead of ``1/(3 sigma_tr)``: the
+            largest, over the connected regions of the material's cells, of a region's volume
+            over the area of its faces that border another material or a non-reflecting
+            boundary. In r-z and 1D spherical geometry the volume and area are those of the
+            revolved region. Regions without such faces, such as a void enclosed by reflecting boundaries, are
             skipped, and a material with no other region keeps ``1/(3 sigma_tr)``, which is
             limited to ``1/(3e-12)``. CMFD instead compares the transport cross section of a
             coarse cell, homogenized over its materials, with the threshold. Below it, CMFD
             uses the weighted average of the materials' coefficients described above.
             Otherwise it uses ``1/(3 sigma_tr)`` of the homogenized cross section. SMM rejects
             a problem with a void group, or a group with a zero transport cross section, in the
-            accelerated groupset. Must be at least 0. With 0 no group is void. The option
-            changes only the convergence of the iterations, not the converged solution.
+            accelerated groupset. Must be at least 0. With 0 no group is void. The void groups
+            follow the current cross sections, but the regions are found when the problem is
+            built or ``SetXSMap`` is called. A material that becomes void through
+            ``MultiGroupXS.Scale`` after that keeps ``1/(3 sigma_tr)`` until ``SetXSMap`` is
+            called. The option changes only the convergence of the iterations, not the converged
+            solution.
           - verbose_inner_iterations: bool, default=True
             Print inner iteration details, including WGS and AGS iterations.
           - verbose_outer_iterations: bool, default=True
@@ -2197,20 +2202,25 @@ WrapLBS(py::module& slv)
             ``csda_format=True``. CSDA is not supported for this curvilinear
             problem class.
           - dsa_void_sigma_tr: float, default=1e-12
-            Transport cross section (1/cm) below which a group of a material is void for the
-            diffusion acceleration methods (WGDSA, TGDSA, SCDSA, and CMFD). In such groups they
-            use the diffusion coefficient ``V/S`` instead of ``1/(3 sigma_tr)``: the largest,
-            over the connected regions of the material's cells, of a region's volume over the
-            area of its faces that border another material or a non-reflecting boundary.
-            Regions without such faces, such as a void enclosed by reflecting boundaries, are
+            Transport cross section (1/cm) below which, in magnitude, a group of a material is
+            void for the diffusion acceleration methods (WGDSA, TGDSA, SCDSA, and CMFD). In such
+            groups they use the diffusion coefficient ``V/S`` instead of ``1/(3 sigma_tr)``: the
+            largest, over the connected regions of the material's cells, of a region's volume
+            over the area of its faces that border another material or a non-reflecting
+            boundary. In r-z and 1D spherical geometry the volume and area are those of the
+            revolved region. Regions without such faces, such as a void enclosed by reflecting boundaries, are
             skipped, and a material with no other region keeps ``1/(3 sigma_tr)``, which is
             limited to ``1/(3e-12)``. CMFD instead compares the transport cross section of a
             coarse cell, homogenized over its materials, with the threshold. Below it, CMFD
             uses the weighted average of the materials' coefficients described above.
             Otherwise it uses ``1/(3 sigma_tr)`` of the homogenized cross section. SMM rejects
             a problem with a void group, or a group with a zero transport cross section, in the
-            accelerated groupset. Must be at least 0. With 0 no group is void. The option
-            changes only the convergence of the iterations, not the converged solution.
+            accelerated groupset. Must be at least 0. With 0 no group is void. The void groups
+            follow the current cross sections, but the regions are found when the problem is
+            built or ``SetXSMap`` is called. A material that becomes void through
+            ``MultiGroupXS.Scale`` after that keeps ``1/(3 sigma_tr)`` until ``SetXSMap`` is
+            called. The option changes only the convergence of the iterations, not the converged
+            solution.
           - verbose_inner_iterations: bool, default=True
             Print inner iteration details, including WGS and AGS iterations.
           - verbose_outer_iterations: bool, default=True

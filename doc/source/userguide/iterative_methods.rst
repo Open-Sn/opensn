@@ -871,10 +871,11 @@ with associated controls:
 - ``tgdsa_h_perp_convention``
 
 In void groups, whose transport cross section is below the problem option
-``dsa_void_sigma_tr`` (default ``1e-12`` 1/cm), every diffusion acceleration
+``dsa_void_sigma_tr`` (default ``1e-12`` 1/cm) in magnitude, every diffusion acceleration
 method uses the diffusion coefficient ``V/S``, with ``V`` the volume of a
 connected region of the material's cells and ``S`` the area of its faces that
-border another material or a boundary that is not reflecting. A void region
+border another material or a boundary that is not reflecting. In r-z and 1D
+spherical geometry, ``V`` and ``S`` are those of the revolved region. A void region
 bounded by scattering walls carries the error by streaming over a distance of
 the size of the region, which ``V/S`` represents. Real materials, including thin
 gases, use ``1/(3 sigma_tr)``. Raise ``dsa_void_sigma_tr`` to treat a thin

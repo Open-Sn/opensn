@@ -1019,6 +1019,27 @@
     ]
   },
   {
+    "file": "transport_1d_spherical_dsa_void_shell.py",
+    "comment": "A void shell from r = 12 to 18 cm between scattering regions of a sphere. WGDSA uses V / S = 2.92308 cm, with both measures weighted by r^2, and source iteration converges within the limit of 20 (12 iterations). The slab length of the shell over the area of its spherical walls makes it diverge. On 2 ranks the shell region is joined across partitions.",
+    "num_procs": 2,
+    "args": [
+      "wgs_max_its=20"
+    ],
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "status = converged"
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BALANCE_REL=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      }
+    ]
+  },
+  {
     "file": "transport_3d_3a_dsa_ortho.py",
     "comment": "3D LinearBSolver test of a block of graphite with an air cavity. DSA and TG. One AGS pass (max_ags_iterations=1); Max-value1 (group 39) and Max-value2 (group 120) are checked against the fully converged values 0.0949528 and 0.0944793 (AGS tolerance 1e-10, FGMRES, WGDSA and TGDSA tolerances 1e-10, 4 ranks), Max-value2 within the one-pass error, which is below 0.2% for the DSA boundary closures and penalty lengths tested",
     "num_procs": 4,

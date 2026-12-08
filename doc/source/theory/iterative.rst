@@ -393,8 +393,15 @@ of them, which only slows the convergence in its smaller regions. Separate
 regions of very different sizes converge best as separate materials. Regions
 without such faces are ignored, and a material whose regions all lack them
 keeps :math:`D_g = 1/(3\sigma_{tr,g})`, which is limited to
-:math:`1/(3 \cdot 10^{-12})`. In one and two dimensions, :math:`V` and :math:`S`
-are the measures of the mesh cells and faces. CMFD applies the void test to the
+:math:`1/(3 \cdot 10^{-12})`. In Cartesian geometry, :math:`V` and :math:`S`
+are the measures of the mesh cells and faces in the mesh dimension. In r-z and
+1D spherical geometry, they are integrals with the radial weight :math:`r` or
+:math:`r^2` of the discretization, :math:`V_r = \int_r w\,dA` and
+:math:`S_r = \int_{\partial r} w\,dl`. These are the volume and area of the
+revolved region divided by :math:`2\pi` or :math:`4\pi`, so :math:`V_r/S_r` is
+the ratio of the revolved region. For a spherical shell between radii
+:math:`r_1` and :math:`r_2` with walls at both radii, it is
+:math:`(r_2^3 - r_1^3)/\big(3(r_1^2 + r_2^2)\big)`. CMFD applies the void test to the
 transport cross section of each coarse cell, homogenized over its materials, as
 described with its coarse cross sections below. The diffusion coefficient
 changes only the convergence of the iteration, not the converged solution. SMM
