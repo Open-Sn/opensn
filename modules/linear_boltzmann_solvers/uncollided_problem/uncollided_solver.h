@@ -26,6 +26,7 @@ protected:
 
   std::shared_ptr<UncollidedProblem> problem_;
   std::string file_name_;
+  /// Name of the diagnostics HDF5 file; none is written when empty.
   std::string diagnostics_file_name_;
   unsigned int progress_interval_ = 5;
 

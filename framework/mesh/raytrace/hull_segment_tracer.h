@@ -79,25 +79,33 @@ struct HullCrossings
   }
 };
 
-/// Counts of the work done by a segment tracer, for monitoring. A tracer adds to them.
+/**
+ * Counts of the work done by a segment tracer, for monitoring.
+ * A tracer adds to them.
+ */
 struct HullTraceCounters
 {
-  /// Segments traced.
+  /// Number of segments traced.
   std::uint64_t segments = 0;
-  /// Tests of a segment against a bound of triangles: a box of a hierarchy, or the rectangle
-  /// of a triangle in a direction grid.
+  /// Number of tests against a box of a hierarchy or the rectangle of a direction-grid entry.
   std::uint64_t box_tests = 0;
-  /// Tests of a segment against a triangle.
+  /// Number of tests of a segment against a triangle.
   std::uint64_t triangle_tests = 0;
-  /// Crossings found, the excluded triangles left out.
+  /// Number of crossings found, the excluded triangles left out.
   std::uint64_t crossings = 0;
-  /// Candidate sets collected with CollectCandidates.
+  /// Number of candidate sets collected with CollectCandidates.
   std::uint64_t candidate_sets = 0;
-  /// Tests of a box of the hierarchy while the candidate sets were collected.
+  /// Number of tests of a box of the hierarchy while the candidate sets were collected.
   std::uint64_t candidate_box_tests = 0;
-  /// Triangles in the candidate sets.
+  /// Number of triangles in the candidate sets.
   std::uint64_t candidate_triangles = 0;
 
+  /**
+   * Add the counts of another set of counters.
+   *
+   * \param other Counts to add.
+   * \return This set of counters.
+   */
   HullTraceCounters& operator+=(const HullTraceCounters& other)
   {
     segments += other.segments;
@@ -260,7 +268,12 @@ public:
                                  std::vector<std::uint32_t>& candidates,
                                  HullTraceCounters& counters) const;
 
-  /// Memory held by the search structure of the tracer, in bytes, without the hull it shares.
+  /**
+   * Return the memory held by the search structure of the tracer.
+   *
+   * \return Memory in bytes, without the hull the tracer shares; zero for a tracer without a
+   *         search structure.
+   */
   virtual std::size_t GetMemoryBytes() const { return 0; }
 
   /**

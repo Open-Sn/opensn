@@ -2110,8 +2110,8 @@ UncollidedProblem::BuildHullDirectionGrid(const SourcePoint& source_point, const
     log.Log0Warning() << GetName() << ": " << error.what() << " The "
                       << (unfolded ? "images of the source" : "source") << " at "
                       << source_point.location.PrintStr()
-                      // terminal-output-ok: several sentences, the first from the exception
                       << (unfolded ? " are" : " is")
+                      // terminal-output-ok: several sentences, the first from the exception
                       << " traced with the \"segment\" search instead.";
     return;
   }
@@ -3111,9 +3111,9 @@ UncollidedProblem::CorrectCellBalance(const std::uint64_t cell_global_id,
 namespace
 {
 /// Flags of a cell in PackedRayTracedCells.
-constexpr std::uint64_t is_source_flag = 1;
-constexpr std::uint64_t is_exact_neighbor_flag = 2;
-constexpr std::uint64_t integrated_exactly_flag = 4;
+constexpr std::uint64_t IS_SOURCE_FLAG = 1;
+constexpr std::uint64_t IS_EXACT_NEIGHBOR_FLAG = 2;
+constexpr std::uint64_t INTEGRATED_EXACTLY_FLAG = 4;
 
 /// Number of ranks that correct the ray-traced cells, each in a contiguous range of groups.
 size_t
@@ -3173,9 +3173,9 @@ UncollidedProblem::PackRayTracedCells(const SourcePoint& source_point,
 
     local_keys.push_back(cell.global_id);
     local_keys.push_back(cell_num_faces);
-    local_keys.push_back((raw.is_source_cell ? is_source_flag : 0) |
-                         (raw.is_exact_neighbor ? is_exact_neighbor_flag : 0) |
-                         (raw.integrated_exactly ? integrated_exactly_flag : 0));
+    local_keys.push_back((raw.is_source_cell ? IS_SOURCE_FLAG : 0) |
+                         (raw.is_exact_neighbor ? IS_EXACT_NEIGHBOR_FLAG : 0) |
+                         (raw.integrated_exactly ? INTEGRATED_EXACTLY_FLAG : 0));
     for (size_t f = 0; f < cell_num_faces; ++f)
     {
       const auto& face = cell.faces[f];
@@ -3488,13 +3488,13 @@ UncollidedProblem::CorrectRayTracedCells(const SourcePoint& source_point,
         if (rank == 0)
         {
           const auto cell_flags = static_cast<std::uint64_t>(flags[n]);
-          if ((cell_flags & is_exact_neighbor_flag) != 0)
-            ++((cell_flags & integrated_exactly_flag) != 0 ? exact_neighbor_count
+          if ((cell_flags & IS_EXACT_NEIGHBOR_FLAG) != 0)
+            ++((cell_flags & INTEGRATED_EXACTLY_FLAG) != 0 ? exact_neighbor_count
                                                            : exact_neighbor_fallback_count);
-          if ((cell_flags & is_source_flag) != 0)
+          if ((cell_flags & IS_SOURCE_FLAG) != 0)
           {
             source_angle_fraction += per_group[3 * num_groups];
-            if ((cell_flags & integrated_exactly_flag) == 0)
+            if ((cell_flags & INTEGRATED_EXACTLY_FLAG) == 0)
               log.Log0Warning() << GetName() << ": cell " << global_ids[n]
                                 << " containing the point source at "
                                 << source_point.location.PrintStr()

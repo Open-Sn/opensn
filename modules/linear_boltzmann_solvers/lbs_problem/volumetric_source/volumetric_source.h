@@ -57,9 +57,9 @@ public:
   const std::vector<std::uint32_t>& GetSubscribers() const { return subscribers_; }
   std::shared_ptr<LogicalVolume> GetLogicalVolume() const { return logvol_; }
   const std::vector<unsigned int>& GetBlockIDs() const { return block_ids_; }
-  /// Group strengths; empty when the source is given by a function.
+  /// Return the group strengths; empty when the source is given by a function.
   const std::vector<double>& GetStrength() const { return strength_; }
-  /// True when the source is given by a spatial function or a strength function.
+  /// Check whether the source is given by a spatial function or a strength function.
   bool HasFunction() const { return function_ != nullptr or strength_function_ != nullptr; }
   bool IsActive(double time) const;
 

@@ -18,11 +18,11 @@ namespace
 /// Enlargement of the outline of a triangle on a face of the cube, in the coordinates of the
 /// face, which run from -1 to 1. It exceeds the largest angle, 1e-6, between a segment that
 /// DirectionGridTracer accepts and the direction of its start point seen from the apex.
-constexpr double outline_padding = 1.0e-5;
+constexpr double OUTLINE_PADDING = 1.0e-5;
 
 /// An outline is kept when its vertices lie within this distance of the center of the face, in
 /// the coordinates of the face. Their rounding to single precision is then below 1e-6.
-constexpr double outline_reach = 8.0;
+constexpr double OUTLINE_REACH = 8.0;
 
 /// A point in the frame of a face of the cube: w along the axis of the face, positive towards
 /// it, and (u, v) across it. The face is the square |u| <= w, |v| <= w.
@@ -151,7 +151,7 @@ DirectionGridTracer::DirectionGridTracer(std::shared_ptr<const HullSegmentTracer
       }
       const FacePolygon whole_triangle = polygon;
       // The part of the triangle seen through the face, the face slightly enlarged.
-      const double scale = 1.0 + outline_padding;
+      const double scale = 1.0 + OUTLINE_PADDING;
       polygon = Clip(polygon, -1.0, 0.0, scale);
       polygon = Clip(polygon, 1.0, 0.0, scale);
       polygon = Clip(polygon, 0.0, -1.0, scale);
@@ -186,21 +186,21 @@ DirectionGridTracer::DirectionGridTracer(std::shared_ptr<const HullSegmentTracer
       }
       // The rectangle is enlarged twice: for the round-off of the outline, and for its own
       // rounding to single precision, which is below 1e-7 here.
-      lower_u -= outline_padding;
-      upper_u += outline_padding;
-      lower_v -= outline_padding;
-      upper_v += outline_padding;
+      lower_u -= OUTLINE_PADDING;
+      upper_u += OUTLINE_PADDING;
+      lower_v -= OUTLINE_PADDING;
+      upper_v += OUTLINE_PADDING;
       // The outline of the whole triangle on the plane of the face. The projection maps the
       // triangle onto the triangle of its projected vertices when the three are in front of
       // the apex. An outline thinner than its enlargement is of no use.
-      std::uint32_t outline_index = no_outline;
+      std::uint32_t outline_index = NO_OUTLINE;
       Outline outline{};
       bool has_outline = true;
       for (int k = 0; k < 3 and has_outline; ++k)
       {
         const FacePoint& point = whole_triangle.points[k];
-        has_outline = point.w > 0.0 and std::abs(point.u) <= outline_reach * point.w and
-                      std::abs(point.v) <= outline_reach * point.w;
+        has_outline = point.w > 0.0 and std::abs(point.u) <= OUTLINE_REACH * point.w and
+                      std::abs(point.v) <= OUTLINE_REACH * point.w;
         if (has_outline)
         {
           outline.u[k] = static_cast<float>(point.u / point.w);
@@ -216,7 +216,7 @@ DirectionGridTracer::DirectionGridTracer(std::shared_ptr<const HullSegmentTracer
         const double area = edge_u[0] * edge_v[1] - edge_v[0] * edge_u[1];
         const double extent =
           std::abs(edge_u[0]) + std::abs(edge_v[0]) + std::abs(edge_u[1]) + std::abs(edge_v[1]);
-        if (std::abs(area) > 8.0 * outline_padding * extent)
+        if (std::abs(area) > 8.0 * OUTLINE_PADDING * extent)
         {
           if (area < 0.0)
           {
@@ -228,10 +228,10 @@ DirectionGridTracer::DirectionGridTracer(std::shared_ptr<const HullSegmentTracer
         }
       }
       const Entry entry = {listed_distance,
-                           static_cast<float>(lower_u - outline_padding),
-                           static_cast<float>(upper_u + outline_padding),
-                           static_cast<float>(lower_v - outline_padding),
-                           static_cast<float>(upper_v + outline_padding),
+                           static_cast<float>(lower_u - OUTLINE_PADDING),
+                           static_cast<float>(upper_u + OUTLINE_PADDING),
+                           static_cast<float>(lower_v - OUTLINE_PADDING),
+                           static_cast<float>(upper_v + OUTLINE_PADDING),
                            t,
                            outline_index};
       const std::size_t first_u = BinAlong(lower_u);
@@ -292,7 +292,7 @@ DirectionGridTracer::IsOutside(const Outline& outline, const double u, const dou
     const double edge_u = static_cast<double>(outline.u[next]) - outline.u[k];
     const double edge_v = static_cast<double>(outline.v[next]) - outline.v[k];
     const double side = edge_u * (v - outline.v[k]) - edge_v * (u - outline.u[k]);
-    if (side < -outline_padding * (std::abs(edge_u) + std::abs(edge_v)))
+    if (side < -OUTLINE_PADDING * (std::abs(edge_u) + std::abs(edge_v)))
       return true;
   }
   return false;
@@ -361,7 +361,7 @@ DirectionGridTracer::Trace(const std::vector<HullSegment>& segments,
         ++rectangle_tests;
         if (u < entry->lower_u or u > entry->upper_u or v < entry->lower_v or v > entry->upper_v)
           continue;
-        if (entry->outline != no_outline and IsOutside(outlines_[entry->outline], u, v))
+        if (entry->outline != NO_OUTLINE and IsOutside(outlines_[entry->outline], u, v))
           continue;
         ++triangle_tests;
         tracer_->TestTriangle(frame, entry->triangle, no_excluded_triangles, crossings.crossings);

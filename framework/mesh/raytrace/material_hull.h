@@ -37,10 +37,7 @@ struct HullTriangle
   std::uint64_t owner_cell = 0;
   /// Face index in the owner cell.
   std::uint32_t face = 0;
-  /**
-   * Index of the triangle in the face, from face vertices side and side + 1 and the centroid, or
-   * 0 for a face with three vertices, kept whole.
-   */
+  /// Index of the side triangle in the face; 0 for a face with three vertices, kept whole.
   std::uint32_t side = 0;
 };
 
@@ -125,7 +122,11 @@ public:
   /// Return the diagonal of the bounding box of the hull.
   double GetSize() const { return size_; }
 
-  /// Memory held by the hull, in bytes.
+  /**
+   * Return the memory held by the hull.
+   *
+   * \return Memory of the triangles and block ids, in bytes.
+   */
   std::size_t GetMemoryBytes() const
   {
     return triangles_.capacity() * sizeof(HullTriangle) +
