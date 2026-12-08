@@ -128,7 +128,14 @@ private:
     std::vector<gpu_kernel::CBCD_Launch> launches;
     std::size_t num_launches = 0;
     std::uint32_t row_blocks = 0;
-    std::vector<std::uint64_t> destination_values;
+    struct Destination
+    {
+      std::uint64_t values = 0;
+      /// Unpublished queue entries for the in-flight submission.
+      CBCD_OutgoingFaceRecord* next_face = nullptr;
+      const CBCD_OutgoingFaceRecord* end = nullptr;
+    };
+    std::vector<Destination> destinations;
     std::vector<std::size_t> destination_peers;
     // Every appended face aggregate supplies all four fields in AddBatchSlot.
     struct OutgoingFace // NOLINT(cppcoreguidelines-pro-type-member-init)
@@ -139,11 +146,11 @@ private:
       std::uint32_t data_entry;
       /// Outgoing-bank range index, also indexing the communicator's destination peers.
       std::size_t destination_peer;
-      /// The face as published once the launch completes; its offset is set at submission.
+      /// The face record. Submission assigns the payload offset.
       CBCD_OutgoingFaceRecord record;
     };
     std::vector<OutgoingFace> outgoing_faces;
-    std::vector<OutgoingFace> submitted_faces;
+    std::vector<std::size_t> submitted_destination_peers;
     bool in_flight = false;
     bool completed = false;
     /// Device source evaluation that the lane's stream waited for last.

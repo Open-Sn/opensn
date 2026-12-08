@@ -12,6 +12,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/io/discrete_ordinates_problem_io.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/sweep_wgs_context.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/angle_aggregation.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/lock_free_spsc_queue.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_face_rows.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_face_slot_plan.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/cbc.h"
@@ -366,10 +367,11 @@ SendOrReceiveOneFace(CBCD_AsynchronousCommunicator& comm,
       for (const auto angle : set.angle_set->GetAngleIndices())
         payload.push_back(IncomingValue(peer_face, node, angle, group));
     auto stream = crb::Stream::get_null_stream();
+    auto outgoing = comm.GetOutgoingFaceSpace(destination, 0);
+    outgoing.front() = {static_cast<std::uint32_t>(set_index), peer_face, begin, size};
     crb::copy_h2d(bank.GetData() + begin, payload.data(), size, stream);
     stream.synchronize();
-    comm.PublishFace(
-      destination, 0, {static_cast<std::uint32_t>(set_index), peer_face, begin, size});
+    comm.PublishFaces(destination, 0, outgoing.data() + 1);
     std::uint32_t received_face = 0;
     mpi_comm.recv(1, ack, &received_face, 1);
     EXPECT_EQ(received_face, peer_face);
@@ -1120,6 +1122,32 @@ TEST(CBCDFaceRows, PrivateRowsWithoutReceivesMatchPlanner)
                       reach[uses[y].reader][uses[x].writer]);
   }
   EXPECT_TRUE(mixed);
+}
+
+TEST(CBCDOutgoingFaceQueue, PublishesOnlyCompletedEntries)
+{
+  LockFreeSPSCQueue<int> queue(3);
+  auto space = queue.GetAppendSpace();
+  ASSERT_EQ(space.size(), 3U);
+  space[0] = 1;
+  space[1] = 2;
+  EXPECT_TRUE(queue.Take().empty());
+
+  queue.PublishThrough(space.data() + 2);
+  const auto first = queue.Take();
+  EXPECT_TRUE(std::ranges::equal(first, std::array{1, 2}));
+
+  space = queue.GetAppendSpace();
+  ASSERT_EQ(space.size(), 1U);
+  space.front() = 3;
+  EXPECT_TRUE(queue.Take().empty());
+  queue.PublishThrough(space.data() + 1);
+  EXPECT_TRUE(std::ranges::equal(queue.Take(), std::array{3}));
+  EXPECT_TRUE(std::ranges::equal(first, std::array{1, 2}));
+
+  queue.Reset();
+  EXPECT_EQ(queue.GetAppendSpace().size(), 3U);
+  EXPECT_TRUE(queue.Take().empty());
 }
 
 } // namespace opensn::test

@@ -43,6 +43,20 @@ public:
     published_.store(size + 1, std::memory_order_release);
   }
 
+  /// Borrow unused entries for the sole producer until its next publication.
+  std::span<T> GetAppendSpace()
+  {
+    return std::span<T>(elements_).subspan(published_.load(std::memory_order_relaxed));
+  }
+
+  /// Publish the producer's writes through the entry before end.
+  void PublishThrough(const T* end)
+  {
+    assert(end >= elements_.data() + published_.load(std::memory_order_relaxed) and
+           end <= elements_.data() + elements_.size());
+    published_.store(static_cast<std::size_t>(end - elements_.data()), std::memory_order_release);
+  }
+
   /// Acquire entries published since the sole consumer's previous call, with preceding producer
   /// writes. The returned span borrows storage and remains valid until Reset or destruction.
   std::span<const T> Take()

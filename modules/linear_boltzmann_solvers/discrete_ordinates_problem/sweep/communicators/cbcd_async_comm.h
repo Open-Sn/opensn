@@ -110,14 +110,39 @@ public:
   /// Destination peers use the same indices as the outgoing-bank ranges.
   std::size_t GetNumDestinationPeers() const { return destination_peers_.size(); }
 
-  /// Publish a nonlocal face from its owning sweep worker after the producing kernel completes.
-  /// Publish in increasing payload-offset order within each worker/peer queue. Reservations
-  /// are monotone and each worker retires its submissions in order.
-  void PublishFace(std::size_t destination_peer,
-                   std::size_t worker_id,
-                   const CBCD_OutgoingFaceRecord& face)
+  /**
+   * Borrow the unpublished queue suffix for the next submission's outgoing faces.
+   *
+   * The owning worker is the sole producer for this queue. It must publish the records from
+   * this borrow after the device completion event and before it borrows the next suffix.
+   *
+   * \param destination_peer Index of the destination in the outgoing-bank peer ranges.
+   * \param worker_id Index of the owning sweep worker.
+   * \return Unpublished suffix of the worker's queue for this peer.
+   */
+  std::span<CBCD_OutgoingFaceRecord> GetOutgoingFaceSpace(std::size_t destination_peer,
+                                                          std::size_t worker_id)
   {
-    destination_peers_[destination_peer].worker_queues[worker_id]->Push(face);
+    return destination_peers_[destination_peer].worker_queues[worker_id]->GetAppendSpace();
+  }
+
+  /**
+   * Publish the prepared faces after their submission completes.
+   *
+   * The owning worker publishes after the device completion event and before its next borrow.
+   * It appends faces in increasing payload-offset order and publishes submissions in order.
+   * The queue's release and acquire operations synchronize publication with the MPI progress
+   * thread.
+   *
+   * \param destination_peer Index of the destination in the outgoing-bank peer ranges.
+   * \param worker_id Index of the owning sweep worker and sole producer for this queue.
+   * \param end One past the last prepared record in the borrowed unpublished suffix.
+   */
+  void PublishFaces(std::size_t destination_peer,
+                    std::size_t worker_id,
+                    const CBCD_OutgoingFaceRecord* end)
+  {
+    destination_peers_[destination_peer].worker_queues[worker_id]->PublishThrough(end);
   }
 
   /// Take newly received downwind-cell local IDs on the owning worker. Queue acquisition makes

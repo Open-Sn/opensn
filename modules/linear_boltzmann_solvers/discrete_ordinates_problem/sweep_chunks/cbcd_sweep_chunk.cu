@@ -290,7 +290,7 @@ CBCDSweepChunk::CBCDSweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& g
   for (std::size_t worker = 0; worker < num_workers; ++worker)
   {
     lanes_.push_back(std::make_unique<FusedLane>());
-    lanes_.back()->destination_values.assign(num_destination_peers, 0);
+    lanes_.back()->destinations.resize(num_destination_peers);
   }
 
   const auto limits = crb::get_launch_limits(lanes_.front()->stream);
@@ -333,14 +333,14 @@ CBCDSweepChunk::PollLane(const std::size_t worker_id)
 {
   auto& lane = *lanes_[worker_id];
   lane.Poll();
-  if (not lane.completed or lane.submitted_faces.empty())
+  if (not lane.completed or lane.submitted_destination_peers.empty())
     return;
 
   CALI_CXX_MARK_SCOPE("CBCDSweepChunk::PublishCompletedFaces");
   auto& comm = *async_comm_;
-  for (const auto& face : lane.submitted_faces)
-    comm.PublishFace(face.destination_peer, worker_id, face.record);
-  lane.submitted_faces.clear();
+  for (const auto peer : lane.submitted_destination_peers)
+    comm.PublishFaces(peer, worker_id, lane.destinations[peer].next_face);
+  lane.submitted_destination_peers.clear();
 }
 
 void
@@ -514,7 +514,7 @@ CBCDSweepChunk::AddBatchSlotImpl(const std::size_t worker_id,
         {
           const auto& face = outgoing_faces[f];
           const auto destination_peer = fluds.GetOutgoingBankRange(face.destination_index);
-          auto& values = lane.destination_values[destination_peer];
+          auto& values = lane.destinations[destination_peer].values;
           if (values == 0)
             lane.destination_peers.push_back(destination_peer);
           outgoing_payload_offsets[first_outgoing] = values;
@@ -574,19 +574,32 @@ CBCDSweepChunk::SubmitFusedLaunch(const std::size_t worker_id)
   auto& lane = *lanes_[worker_id];
   if (lane.in_flight or lane.num_launches == 0)
     return;
-  assert(lane.submitted_faces.empty());
+  assert(lane.submitted_destination_peers.empty());
   CALI_CXX_MARK_SCOPE("CBCDSweepChunk::SubmitFusedLaunch");
   // Reserve one contiguous span per destination for all faces in this submission.
   auto& outgoing_bank = *angle_set_launches_.front().fluds->GetNonLocalOutgoingPsiBank();
-  for (const auto destination_peer : lane.destination_peers)
-    lane.destination_values[destination_peer] =
-      outgoing_bank.Reserve(destination_peer, lane.destination_values[destination_peer]);
-  for (auto& face : lane.outgoing_faces)
-    face.record.offset = (lane.launches[face.launch].entries[face.data_entry] +=
-                          lane.destination_values[face.destination_peer]);
-  for (const auto destination_peer : lane.destination_peers)
-    lane.destination_values[destination_peer] = 0;
-  lane.destination_peers.clear();
+  for (const auto peer : lane.destination_peers)
+  {
+    auto& destination = lane.destinations[peer];
+    destination.values = outgoing_bank.Reserve(peer, destination.values);
+    const auto space = async_comm_->GetOutgoingFaceSpace(peer, worker_id);
+    destination.next_face = space.data();
+    destination.end = space.data() + space.size();
+  }
+  for (const auto& face : lane.outgoing_faces)
+  {
+    auto& destination = lane.destinations[face.destination_peer];
+    auto& payload_offset = lane.launches[face.launch].entries[face.data_entry];
+    payload_offset += destination.values;
+    auto record = face.record;
+    record.offset = payload_offset;
+    assert(destination.next_face != destination.end);
+    *destination.next_face = record;
+    ++destination.next_face;
+  }
+  lane.outgoing_faces.clear();
+  for (const auto peer : lane.destination_peers)
+    lane.destinations[peer].values = 0;
   const auto* arguments = device_arguments_.get();
   const auto* saved_psi = device_saved_psi_.get();
   // The device source does not make the host wait. The lane's stream waits for it before the
@@ -647,7 +660,7 @@ CBCDSweepChunk::SubmitFusedLaunch(const std::size_t worker_id)
   }
   // Record after the final launch so retirement can publish its flux buffers to MPI.
   lane.stream.record_event(lane.completion_event);
-  lane.submitted_faces.swap(lane.outgoing_faces);
+  lane.submitted_destination_peers.swap(lane.destination_peers);
   lane.num_launches = 0;
   lane.in_flight = true;
 }
