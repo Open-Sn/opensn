@@ -5,6 +5,7 @@
 
 #include "modules/linear_boltzmann_solvers/lbs_problem/io/lbs_problem_io.h"
 #include "framework/data_types/vector3.h"
+#include "framework/simd/simd_allocator.h"
 #include "hdf5.h"
 #include <array>
 #include <memory>
@@ -61,7 +62,7 @@ public:
   static void WriteAngularFluxes(
     DiscreteOrdinatesProblem& do_problem,
     const std::string& file_base,
-    std::optional<const std::reference_wrapper<std::vector<std::vector<double>>>> opt_src =
+    std::optional<const std::reference_wrapper<std::vector<SimdVector<double>>>> opt_src =
       std::nullopt,
     FluxSolutionRole role = FluxSolutionRole::UNSPECIFIED,
     AdjointFluxOrientation orientation = AdjointFluxOrientation::UNSPECIFIED);
@@ -84,7 +85,7 @@ public:
   static void ReadAngularFluxes(
     DiscreteOrdinatesProblem& do_problem,
     const std::string& file_base,
-    std::optional<std::reference_wrapper<std::vector<std::vector<double>>>> opt_dest = std::nullopt,
+    std::optional<std::reference_wrapper<std::vector<SimdVector<double>>>> opt_dest = std::nullopt,
     FluxSolutionRole expected_role = FluxSolutionRole::UNSPECIFIED,
     AdjointFluxOrientation expected_orientation = AdjointFluxOrientation::UNSPECIFIED);
 

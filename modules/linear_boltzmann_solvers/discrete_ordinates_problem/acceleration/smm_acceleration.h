@@ -26,7 +26,7 @@ private:
   void ComputeBoundaryFactors();
   void AssembleDiffusionBCs() const;
 
-  void ComputeClosures(const std::vector<std::vector<double>>& psi);
+  void ComputeClosures(const std::vector<SimdVector<double>>& psi);
   std::vector<double> ComputeSourceCorrection() const;
 
   void SetNodalDiffusionFissionSource(const std::vector<double>& phi0,
@@ -38,7 +38,7 @@ private:
   /// Spatial discretization method, from parameters
   const std::string sdm_;
 
-  std::vector<std::vector<double>>& psi_new_local_;
+  std::vector<SimdVector<double>>& psi_new_local_;
 
   /// Grid dimension, set in Initialize()
   unsigned int dimension_;

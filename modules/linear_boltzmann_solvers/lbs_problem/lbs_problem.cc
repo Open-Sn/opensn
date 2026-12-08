@@ -1359,7 +1359,7 @@ LBSProblem::InitializeParrays()
     FluxMomentLayout(local_node_count_, num_moments_, num_groups_, groupset_ranges);
 
   // Compute num of unknowns
-  size_t local_unknown_count = flux_moment_layout_.GetNumLocalDOFs();
+  size_t local_unknown_count = flux_moment_layout_.GetNumLocalUnknowns();
   log.LogAllVerbose1() << "LBS Number of phi unknowns: " << local_unknown_count;
 
   // Size local vectors

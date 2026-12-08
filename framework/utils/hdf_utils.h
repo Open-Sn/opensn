@@ -5,6 +5,7 @@
 
 #include "hdf5.h"
 #include <cstdint>
+#include <memory>
 #include <vector>
 #include <string>
 #include <type_traits>
@@ -218,9 +219,9 @@ H5CreateGroup(hid_t id, const std::string& name)
   return true;
 }
 
-template <typename T>
+template <typename T, typename Allocator = std::allocator<T>>
 bool
-H5WriteDataset1D(hid_t id, const std::string& name, const std::vector<T>& data)
+H5WriteDataset1D(hid_t id, const std::string& name, const std::vector<T, Allocator>& data)
 {
   static_assert(
     !std::is_same_v<T, bool>,
@@ -276,9 +277,9 @@ H5CreateAttribute(hid_t id, const std::string& name, const T& data)
   return success;
 }
 
-template <typename T>
+template <typename T, typename Allocator = std::allocator<T>>
 bool
-H5ReadDataset1D(hid_t id, const std::string& name, std::vector<T>& data)
+H5ReadDataset1D(hid_t id, const std::string& name, std::vector<T, Allocator>& data)
 {
   static_assert(
     !std::is_same_v<T, bool>,

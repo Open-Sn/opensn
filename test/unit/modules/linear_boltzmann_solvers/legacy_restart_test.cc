@@ -122,12 +122,21 @@ ExpectLegacyOrder(const DiscreteOrdinatesProblem& problem,
                   const std::vector<double>& legacy)
 {
   const auto& layout = problem.GetFluxMomentLayout();
-  ASSERT_EQ(stored.size(), legacy.size());
+  // A legacy file holds the unknowns only; the stored vector also holds zero pad entries.
+  ASSERT_EQ(legacy.size(), layout.GetNumLocalUnknowns());
+  ASSERT_EQ(stored.size(), layout.GetNumLocalDOFs());
+  std::vector<bool> is_mapped(stored.size(), false);
   for (std::uint64_t node = 0; node < layout.GetNumLocalNodes(); ++node)
     for (unsigned int m = 0; m < layout.GetNumMoments(); ++m)
       for (unsigned int g = 0; g < kGroups; ++g)
+      {
         EXPECT_EQ(stored[layout.MapDOF(node, m, g)],
                   legacy[(node * layout.GetNumMoments() + m) * kGroups + g]);
+        is_mapped[layout.MapDOF(node, m, g)] = true;
+      }
+  for (std::size_t i = 0; i < stored.size(); ++i)
+    if (not is_mapped[i])
+      EXPECT_EQ(stored[i], 0.0) << "pad entry " << i;
 }
 
 } // namespace
@@ -139,8 +148,8 @@ TEST(LegacyRestartTest, RawFluxIsReorderedIntoTheGroupsetLayout)
   ASSERT_FALSE(layout.IsNodeMomentGroupOrder());
   ASSERT_GT(layout.GetNumMoments(), 1U);
 
-  const auto legacy_old = MakeLegacyValues(layout.GetNumLocalDOFs(), 1.0);
-  const auto legacy_new = MakeLegacyValues(layout.GetNumLocalDOFs(), -1.0e3);
+  const auto legacy_old = MakeLegacyValues(layout.GetNumLocalUnknowns(), 1.0);
+  const auto legacy_new = MakeLegacyValues(layout.GetNumLocalUnknowns(), -1.0e3);
   const auto path = RankPath("opensn_legacy_restart");
   WriteLegacyRestart(path, legacy_old, &legacy_new);
   mpi_comm.barrier();
@@ -157,7 +166,7 @@ TEST(LegacyRestartTest, MissingNewFluxIsTheOldFlux)
 {
   auto problem = MakeProblem();
   const auto& layout = problem->GetFluxMomentLayout();
-  const auto legacy_old = MakeLegacyValues(layout.GetNumLocalDOFs(), 0.5);
+  const auto legacy_old = MakeLegacyValues(layout.GetNumLocalUnknowns(), 0.5);
   const auto path = RankPath("opensn_legacy_restart_old_only");
   WriteLegacyRestart(path, legacy_old, nullptr);
   mpi_comm.barrier();

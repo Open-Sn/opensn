@@ -441,7 +441,7 @@ SMMAcceleration::AssembleDiffusionBCs() const
 }
 
 void
-SMMAcceleration::ComputeClosures(const std::vector<std::vector<double>>& psi)
+SMMAcceleration::ComputeClosures(const std::vector<SimdVector<double>>& psi)
 {
   const auto& grid = do_problem_.GetGrid();
   const auto& pwld = do_problem_.GetSpatialDiscretization();

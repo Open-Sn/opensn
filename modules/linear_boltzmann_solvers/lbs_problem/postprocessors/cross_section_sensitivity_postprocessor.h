@@ -6,6 +6,7 @@
 #include "framework/data_types/ndarray.h"
 #include "framework/mesh/logical_volume/logical_volume.h"
 #include "framework/parameters/input_parameters.h"
+#include "framework/simd/simd_allocator.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include <memory>
 #include <optional>
@@ -36,14 +37,14 @@ private:
   std::vector<std::uint32_t> GetLogicalVolumeCellIDs(std::shared_ptr<LogicalVolume> log_vol) const;
   void CreateScatteringMomentRestriction();
 
-  void LoadAngularFluxes(std::vector<std::vector<double>>& forward_psi,
-                         std::vector<std::vector<double>>& adjoint_psi);
+  void LoadAngularFluxes(std::vector<SimdVector<double>>& forward_psi,
+                         std::vector<SimdVector<double>>& adjoint_psi);
   void LoadFluxMoments(std::vector<double>& forward_phi, std::vector<double>& adjoint_phi);
 
   std::vector<double>
   ComputeTotalSensitivity(const std::vector<std::uint32_t>& cell_local_ids,
-                          const std::vector<std::vector<double>>& forward_psi,
-                          const std::vector<std::vector<double>>& adjoint_psi) const;
+                          const std::vector<SimdVector<double>>& forward_psi,
+                          const std::vector<SimdVector<double>>& adjoint_psi) const;
 
   std::vector<double> ComputeScatterSensitivity(const std::vector<std::uint32_t>& cell_local_ids,
                                                 const std::vector<double>& forward_phi,

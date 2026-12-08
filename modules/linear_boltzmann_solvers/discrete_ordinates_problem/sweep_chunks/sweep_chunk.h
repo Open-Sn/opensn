@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "framework/simd/simd_allocator.h"
 #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/angle_aggregation.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
@@ -33,7 +34,7 @@ public:
    * fetches it with FetchFluxBlocks at the start of each sweep, because a solver may redirect it.
    */
   SweepChunk(GroupsetBlockedVector& destination_phi,
-             std::vector<double>& destination_psi,
+             SimdVector<double>& destination_psi,
              const std::shared_ptr<Mesh>& grid,
              const SpatialDiscretization& discretization,
              const std::vector<UnitCellMatrices>& unit_cell_matrices,
@@ -192,7 +193,7 @@ protected:
    * \param psi Angular flux laid out like destination_psi_.
    */
   void ComputeDestinationsFromAngularFlux(const AngleAggregation& angle_agg,
-                                          const std::vector<double>& psi);
+                                          std::span<const double> psi);
 
   /**
    * Overwrite the scalar flux moments and outflows of a time-dependent sweep.
@@ -205,7 +206,7 @@ protected:
    * \param theta Time-integration parameter of the theta scheme.
    */
   void ComputeTimeDependentDestinationsFromAngularFlux(const AngleAggregation& angle_agg,
-                                                       const std::vector<double>& psi_old,
+                                                       std::span<const double> psi_old,
                                                        double theta);
 
   const std::shared_ptr<Mesh> grid_;
@@ -227,9 +228,9 @@ protected:
   const std::size_t flux_block_;
   /// Groupset block of the scalar flux moments, set by FetchFluxBlocks.
   std::span<double> destination_phi_;
-  std::vector<double>& destination_psi_;
+  SimdVector<double>& destination_psi_;
   /// Angular flux at time n + theta, used by ComputeTimeDependentDestinationsFromAngularFlux.
-  std::vector<double> psi_theta_;
+  SimdVector<double> psi_theta_;
   bool surface_source_active_ = false;
   bool include_rhs_time_term_ = true;
   const Cell* cell_;
@@ -242,8 +243,8 @@ private:
   /// Distance between consecutive moments of one group, from the flux-moment layout.
   std::size_t moment_stride_ = 0;
   bool compact_groupset_moments_ = false;
-  std::vector<double> compact_source_;
-  std::vector<double> compact_phi_;
+  SimdVector<double> compact_source_;
+  SimdVector<double> compact_phi_;
 };
 
 /**

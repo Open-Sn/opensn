@@ -312,25 +312,25 @@ DiscreteOrdinatesProblem::GetWGSContext(int groupset_id)
   return *wgs_context_ptr;
 }
 
-std::vector<std::vector<double>>&
+std::vector<SimdVector<double>>&
 DiscreteOrdinatesProblem::GetPsiNewLocal()
 {
   return psi_new_local_;
 }
 
-const std::vector<std::vector<double>>&
+const std::vector<SimdVector<double>>&
 DiscreteOrdinatesProblem::GetPsiNewLocal() const
 {
   return psi_new_local_;
 }
 
-std::vector<std::vector<double>>&
+std::vector<SimdVector<double>>&
 DiscreteOrdinatesProblem::GetPsiOldLocal()
 {
   return psi_old_local_;
 }
 
-const std::vector<std::vector<double>>&
+const std::vector<SimdVector<double>>&
 DiscreteOrdinatesProblem::GetPsiOldLocal() const
 {
   return psi_old_local_;
@@ -1375,7 +1375,7 @@ DiscreteOrdinatesProblem::UpdateAngularFluxStorage()
     }
     else
     {
-      std::vector<double>().swap(psi_new);
+      SimdVector<double>().swap(psi_new);
       ClearBoundaryInflow();
     }
 
@@ -1385,7 +1385,7 @@ DiscreteOrdinatesProblem::UpdateAngularFluxStorage()
         psi_old.assign(num_ang_unknowns, 0.0);
     }
     else
-      std::vector<double>().swap(psi_old);
+      SimdVector<double>().swap(psi_old);
   }
 }
 
@@ -1475,7 +1475,7 @@ DiscreteOrdinatesProblem::RecordBoundaryInflow()
   ClearBoundaryInflow();
   if (std::any_of(psi_new_local_.begin(),
                   psi_new_local_.end(),
-                  [](const std::vector<double>& psi) { return psi.empty(); }))
+                  [](const SimdVector<double>& psi) { return psi.empty(); }))
     return;
 
   std::size_t num_slots = 0;

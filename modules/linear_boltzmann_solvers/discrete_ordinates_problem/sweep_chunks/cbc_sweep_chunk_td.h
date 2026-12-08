@@ -38,7 +38,7 @@ protected:
   void Sweep_FixedN(AngleSet& angle_set);
 
   DiscreteOrdinatesProblem& problem_;
-  const std::vector<double>& psi_old_;
+  const SimdVector<double>& psi_old_;
 
   CBC_FLUDS* fluds_ = nullptr;
   CBC_AsynchronousCommunicator* async_comm_ = nullptr;

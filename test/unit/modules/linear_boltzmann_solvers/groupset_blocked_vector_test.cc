@@ -3,10 +3,12 @@
 
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset_blocked_vector.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/flux_moment_layout.h"
+#include "framework/simd/simd_allocator.h"
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <stdexcept>
 #include <utility>
@@ -22,13 +24,33 @@ using ScopedBlockOverride = GroupsetBlockedVector::ScopedBlockOverride;
 /// Three blocks, the middle one empty, as on a groupset whose block a rank does not hold.
 const std::vector<std::size_t> kBlockSizes = {3, 0, 5};
 
-/// Fills `vector` with 1, 2, 3, ... in storage order.
+/// Fills the blocks of `vector` with 1, 2, 3, ... in storage order. The pad entries stay zero.
 void
 FillWithIndices(GroupsetBlockedVector& vector)
 {
-  const auto data = vector.Data();
-  for (std::size_t i = 0; i < data.size(); ++i)
-    data[i] = 1.0 + static_cast<double>(i);
+  double value = 1.0;
+  for (std::size_t b = 0; b < vector.GetNumBlocks(); ++b)
+    for (auto& entry : vector.Block(b))
+      entry = value++;
+}
+
+/// `index` rounded up to a multiple of the block alignment, computed here independently.
+std::size_t
+Aligned(std::size_t index)
+{
+  const std::size_t alignment = SimdAllocator<double>::alignment / sizeof(double);
+  return (index + alignment - 1) / alignment * alignment;
+}
+
+/// True when whole-vector index `index` of `vector` is in no block.
+bool
+IsPad(const GroupsetBlockedVector& vector, std::size_t index)
+{
+  for (std::size_t b = 0; b < vector.GetNumBlocks(); ++b)
+    if (index >= vector.GetBlockOffset(b) and
+        index < vector.GetBlockOffset(b) + vector.GetBlockSize(b))
+      return false;
+  return true;
 }
 
 } // namespace
@@ -37,11 +59,11 @@ TEST(GroupsetBlockedVectorTest, ResizeSetsBlocksAndZeroes)
 {
   GroupsetBlockedVector vector(kBlockSizes);
   ASSERT_EQ(vector.GetNumBlocks(), 3U);
-  EXPECT_EQ(vector.Size(), 8U);
+  EXPECT_EQ(vector.Size(), Aligned(3) + 5);
   EXPECT_FALSE(vector.Empty());
   EXPECT_EQ(vector.GetBlockOffset(0), 0U);
-  EXPECT_EQ(vector.GetBlockOffset(1), 3U);
-  EXPECT_EQ(vector.GetBlockOffset(2), 3U);
+  EXPECT_EQ(vector.GetBlockOffset(1), Aligned(3));
+  EXPECT_EQ(vector.GetBlockOffset(2), Aligned(3));
   for (std::size_t b = 0; b < kBlockSizes.size(); ++b)
   {
     EXPECT_EQ(vector.GetBlockSize(b), kBlockSizes[b]);
@@ -84,18 +106,24 @@ TEST(GroupsetBlockedVectorTest, WholeVectorOperationsKeepTheBuffer)
 
   vector.Fill(2.0);
   vector.Scale(-1.5);
-  for (const double value : std::as_const(vector).Data())
-    EXPECT_EQ(value, -3.0);
+  const auto data = std::as_const(vector).Data();
+  for (std::size_t i = 0; i < data.size(); ++i)
+    EXPECT_EQ(data[i], IsPad(vector, i) ? 0.0 : -3.0) << "entry " << i;
 
+  // Assign copies the block entries only; the pad entries stay zero.
   std::vector<double> values(vector.Size());
   for (std::size_t i = 0; i < values.size(); ++i)
-    values[i] = 0.25 * static_cast<double>(i);
+    values[i] = 0.25 * static_cast<double>(i + 1);
   vector.Assign(values);
-  EXPECT_EQ(std::vector<double>(vector.Data().begin(), vector.Data().end()), values);
+  std::vector<double> expected = values;
+  for (std::size_t i = 0; i < expected.size(); ++i)
+    if (IsPad(vector, i))
+      expected[i] = 0.0;
+  EXPECT_EQ(std::vector<double>(vector.Data().begin(), vector.Data().end()), expected);
 
   // Assigning the vector its own buffer leaves it unchanged.
   vector.Assign(std::as_const(vector).Data());
-  EXPECT_EQ(std::vector<double>(vector.Data().begin(), vector.Data().end()), values);
+  EXPECT_EQ(std::vector<double>(vector.Data().begin(), vector.Data().end()), expected);
 
   EXPECT_EQ(vector.Data().data(), address);
   EXPECT_EQ(vector.GetGeneration(), generation);
@@ -115,7 +143,7 @@ TEST(GroupsetBlockedVectorTest, WritableOverrideRedirectsTheBlock)
     EXPECT_TRUE(vector.IsRedirected());
     EXPECT_EQ(vector.Block(2).data(), target.data());
     EXPECT_EQ(std::as_const(vector).Block(2).data(), target.data());
-    EXPECT_EQ(vector.OwnedBlock(2).data(), vector.OwnedBlock(0).data() + 3);
+    EXPECT_EQ(vector.OwnedBlock(2).data(), vector.OwnedBlock(0).data() + vector.GetBlockOffset(2));
     // Other blocks are not redirected.
     EXPECT_EQ(vector.Block(0).data(), vector.OwnedBlock(0).data());
 
@@ -257,10 +285,10 @@ TEST(GroupsetBlockedVectorTest, WholeVectorOperationsExcludeTheTail)
   const auto tail = with_tail.subspan(kBlockSizes[2]);
   std::fill(tail.begin(), tail.end(), -1.0);
 
-  EXPECT_EQ(vector.Size(), 8U);
+  EXPECT_EQ(vector.Size(), Aligned(3) + 5);
   EXPECT_FALSE(vector.Empty());
-  EXPECT_EQ(vector.Data().size(), 8U);
-  EXPECT_EQ(std::as_const(vector).Data().size(), 8U);
+  EXPECT_EQ(vector.Data().size(), Aligned(3) + 5);
+  EXPECT_EQ(std::as_const(vector).Data().size(), Aligned(3) + 5);
 
   vector.Fill(2.0);
   vector.Scale(3.0);
@@ -284,7 +312,7 @@ TEST(GroupsetBlockedVectorTest, ResizeKeepsTheTailCapacity)
   vector.OwnedBlockWithTail(2, 3).back() = 1.0;
 
   vector.Resize({2, 6});
-  EXPECT_EQ(vector.Size(), 8U);
+  EXPECT_EQ(vector.Size(), Aligned(2) + 6);
   EXPECT_EQ(vector.GetTailCapacity(), 3U);
   for (const double value : vector.OwnedBlockWithTail(1, 3))
     EXPECT_EQ(value, 0.0);
@@ -373,4 +401,72 @@ TEST(GroupsetBlockedSpanTest, CapturesTheCurrentBlocksOfAVector)
   ASSERT_EQ(blocks.GetNumBlocks(), kBlockSizes.size());
   EXPECT_EQ(blocks.Block(0).data(), vector.OwnedBlock(0).data());
   EXPECT_EQ(blocks.Block(2).data(), target.data());
+}
+
+TEST(GroupsetBlockedVectorTest, BlocksStartOnSimdBoundariesAndPadsStayZero)
+{
+  // Groupsets of 1, 3, 5 and 8 groups with one node and one moment: every block after the first
+  // needs pad entries before it at any SIMD width of 2 or more.
+  const std::vector<std::size_t> block_sizes = {1, 3, 5, 8, 0, 2};
+  GroupsetBlockedVector vector(block_sizes);
+  ASSERT_EQ(vector.GetNumBlocks(), block_sizes.size());
+  std::size_t end = 0;
+  for (std::size_t b = 0; b < block_sizes.size(); ++b)
+  {
+    EXPECT_EQ(vector.GetBlockOffset(b), Aligned(end)) << "block " << b;
+    EXPECT_EQ(vector.GetBlockSize(b), block_sizes[b]);
+    // The buffer starts on a SIMD-width boundary, so every block does too.
+    const auto block = vector.OwnedBlock(b);
+    void* storage = block.data();
+    const auto bytes = block.size_bytes();
+    auto space = bytes;
+    EXPECT_EQ(std::align(SimdAllocator<double>::alignment, bytes, storage, space), block.data())
+      << "block " << b;
+    end = vector.GetBlockOffset(b) + block_sizes[b];
+  }
+  // No pad entries after the last block.
+  EXPECT_EQ(vector.Size(), end);
+  EXPECT_EQ(vector.Size(), FluxMomentLayout::ComputeBlockOffsets(block_sizes).back());
+
+  // Every whole-vector operation keeps the pad entries zero.
+  vector.Fill(3.0);
+  vector.Scale(-2.0);
+  std::vector<double> values(vector.Size(), 4.0);
+  const auto check = [&vector](double block_value)
+  {
+    const auto data = std::as_const(vector).Data();
+    for (std::size_t i = 0; i < data.size(); ++i)
+      EXPECT_EQ(data[i], IsPad(vector, i) ? 0.0 : block_value) << "entry " << i;
+  };
+  check(-6.0);
+  vector.Assign(values);
+  check(4.0);
+  vector.ReserveTail(5);
+  check(4.0);
+  vector.Resize(block_sizes);
+  check(0.0);
+}
+
+TEST(GroupsetBlockedVectorTest, BlockViewsHaveTheExactBlockSize)
+{
+  // A solver aliases one block as a vector of its groupset's unknowns, so a block view must not
+  // include pad entries.
+  const std::vector<std::size_t> block_sizes = {3, 5, 1};
+  GroupsetBlockedVector vector(block_sizes);
+  vector.ReserveTail(2);
+  for (std::size_t b = 0; b < block_sizes.size(); ++b)
+  {
+    EXPECT_EQ(vector.Block(b).size(), block_sizes[b]);
+    EXPECT_EQ(vector.OwnedBlock(b).size(), block_sizes[b]);
+    EXPECT_EQ(vector.ConstBlocks().Block(b).size(), block_sizes[b]);
+    std::vector<double> exact(block_sizes[b], 1.0);
+    std::vector<double> with_pad(Aligned(block_sizes[b]) + 1, 1.0);
+    EXPECT_NO_THROW(ScopedBlockOverride(vector, b, std::span<double>(exact)));
+    EXPECT_THROW(ScopedBlockOverride(vector, b, std::span<double>(with_pad)),
+                 std::invalid_argument);
+  }
+  // The tail follows the last block directly.
+  const auto with_tail = vector.OwnedBlockWithTail(2, 2);
+  EXPECT_EQ(with_tail.data(), vector.OwnedBlock(2).data());
+  EXPECT_EQ(with_tail.size(), block_sizes[2] + 2);
 }

@@ -240,7 +240,7 @@ CrossSectionSensitivityPostprocessor::ValidateSelectedCoefficient() const
 
 void
 CrossSectionSensitivityPostprocessor::LoadAngularFluxes(
-  std::vector<std::vector<double>>& forward_psi, std::vector<std::vector<double>>& adjoint_psi)
+  std::vector<SimdVector<double>>& forward_psi, std::vector<SimdVector<double>>& adjoint_psi)
 {
   // The angular flux of a problem with an uncollided flux, forward or adjoint, holds only the
   // collided part.
@@ -342,8 +342,8 @@ CrossSectionSensitivityPostprocessor::Execute()
 {
   if (sensitivity_type_ == SensitivityType::SIGMA_T)
   {
-    std::vector<std::vector<double>> forward_psi;
-    std::vector<std::vector<double>> adjoint_psi;
+    std::vector<SimdVector<double>> forward_psi;
+    std::vector<SimdVector<double>> adjoint_psi;
     LoadAngularFluxes(forward_psi, adjoint_psi);
 
     for (size_t i = 0; i < cell_local_ids_.size(); ++i)
@@ -396,8 +396,8 @@ CrossSectionSensitivityPostprocessor::ApplyKEigenvalueScaling(const double k_eff
 std::vector<double>
 CrossSectionSensitivityPostprocessor::ComputeTotalSensitivity(
   const std::vector<std::uint32_t>& cell_local_ids,
-  const std::vector<std::vector<double>>& forward_psi,
-  const std::vector<std::vector<double>>& adjoint_psi) const
+  const std::vector<SimdVector<double>>& forward_psi,
+  const std::vector<SimdVector<double>>& adjoint_psi) const
 {
   const auto& grid = do_problem_->GetGrid();
   const auto& discretization = do_problem_->GetSpatialDiscretization();

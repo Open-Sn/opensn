@@ -63,7 +63,7 @@ SweepChunk::SetDestinationsFromAngularFlux(const AngleAggregation& angle_agg)
 
 void
 SweepChunk::ComputeDestinationsFromAngularFlux(const AngleAggregation& angle_agg,
-                                               const std::vector<double>& psi)
+                                               std::span<const double> psi)
 {
   OpenSnLogicalErrorIf(psi.empty(),
                        "Rebuilding sweep destinations requires stored angular fluxes.");
@@ -137,7 +137,7 @@ SweepChunk::ComputeDestinationsFromAngularFlux(const AngleAggregation& angle_agg
 
 void
 SweepChunk::ComputeTimeDependentDestinationsFromAngularFlux(const AngleAggregation& angle_agg,
-                                                            const std::vector<double>& psi_old,
+                                                            std::span<const double> psi_old,
                                                             const double theta)
 {
   OpenSnLogicalErrorIf(psi_old.size() != destination_psi_.size(),
@@ -191,8 +191,8 @@ SweepChunk::EndSweep()
   for (std::size_t k = 0; k < num_node_moments_; ++k)
     std::copy_n(
       &compact_phi_[k * gs_size], gs_size, &destination_phi_[groupset_base_ + k * moment_stride_]);
-  std::vector<double>().swap(compact_source_);
-  std::vector<double>().swap(compact_phi_);
+  SimdVector<double>().swap(compact_source_);
+  SimdVector<double>().swap(compact_phi_);
 }
 
 SweepChunk::GroupsetMoments

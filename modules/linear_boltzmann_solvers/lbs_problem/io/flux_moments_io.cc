@@ -50,8 +50,11 @@ LBSSolverIO::WriteFluxMoments(
   auto num_groups = lbs_problem.GetNumGroups();
   auto num_local_cells = grid->GetLocalCellCount();
   auto num_local_nodes = discretization.GetNumLocalNodes();
+  // The file holds the unknowns in [node][moment][group] order. The vector also holds the zero pad
+  // entries of the flux-moment layout, which the file does not store.
   auto num_local_dofs = num_local_nodes * num_moments * num_groups;
-  OpenSnLogicalErrorIf(src.size() != num_local_dofs, "Incompatible flux moments vector provided.");
+  OpenSnLogicalErrorIf(src.size() != lbs_problem.GetFluxMomentLayout().GetNumLocalDOFs(),
+                       "Incompatible flux moments vector provided.");
 
   // Open file only after the arguments are validated, since H5F_ACC_TRUNC discards existing data
   std::string file_name = file_base + std::to_string(opensn::mpi_comm.rank()) + ".h5";
