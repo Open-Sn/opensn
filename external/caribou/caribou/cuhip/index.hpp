@@ -16,9 +16,10 @@ namespace caribou::impl {
 
 /** @brief CUDA/HIP execution index (empty, indices are read from the built-in variables).*/
 struct Index {
+    /** @brief Dynamic shared memory, aligned to caribou::shared_mem_alignment bytes.*/
     __device__ inline char * get_shared_mem(void) const {
-        extern __shared__ char crb_shared_mem[];
-        return crb_shared_mem;
+        extern __shared__ SharedMemUnit crb_shared_mem[];
+        return reinterpret_cast<char *>(crb_shared_mem);
     }
 };
 
@@ -138,5 +139,22 @@ __device__ inline void sync_block(const Index & idx) {
     }
     __syncthreads();
 }
+
+// The mask of __syncwarp names only the lanes that synchronize. The other lanes of the warp do not call it.
+inline constexpr bool sync_lanes_needs_sub_group = false;
+
+__device__ inline void sync_lanes(const Index & idx, std::uint32_t first_lane, std::uint32_t width) {
+#if defined(__NVCC__)
+    // A CUDA warp has 32 lanes.
+    __syncwarp((~0U >> (32U - width)) << first_lane);
+#else
+    // The lanes of a wavefront run in lock step. __syncwarp orders their memory accesses.
+    static_cast<void>(first_lane);
+    static_cast<void>(width);
+    __syncwarp();
+#endif
+}
+
+__device__ inline void sync_sub_group(const Index & idx) { __syncwarp(); }
 
 }  // namespace caribou::impl

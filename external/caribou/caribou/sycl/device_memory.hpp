@@ -5,17 +5,27 @@
  */
 #pragma once
 
+#include <new>  // std::bad_alloc
+
 #include "caribou/backend.hpp"
 #include "caribou/sycl/stream.hpp"  // caribou::impl::get_null_stream_handle, caribou::impl::get_owner_stream_handle
 
 namespace caribou::impl {
 
+inline void zero_device_memory(void * ptr, std::size_t bytes, StreamNativeHandle stream) {
+    stream.memset(ptr, 0, bytes);
+}
+
 template <typename T>
 T * malloc_device(std::size_t count) {
+    if (count == 0) {
+        return nullptr;
+    }
     StreamNativeHandle & null_stream = get_null_stream_handle();
     T * result = ::sycl::aligned_alloc_device<T>(256, count, null_stream);
-    null_stream.memset(result, 0, count * sizeof(T));
-    null_stream.wait_and_throw();
+    if (result == nullptr) {
+        throw std::bad_alloc();
+    }
     return result;
 }
 

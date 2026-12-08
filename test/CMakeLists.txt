@@ -2,6 +2,28 @@
 file(GLOB_RECURSE UNIT_TEST_SRCS CONFIGURE_DEPENDS unit/*.cc)
 add_executable(opensn-unit ${UNIT_TEST_SRCS})
 
+if(OPENSN_WITH_GPU)
+  set(CARIBOU_TESTS
+    unit/framework/gpu/caribou_event_test.cu
+    unit/framework/gpu/caribou_copy_query_test.cu)
+  target_sources(opensn-unit PRIVATE ${CARIBOU_TESTS})
+  target_link_libraries(opensn-unit PRIVATE libcaribou)
+  if(OPENSN_WITH_CUDA)
+    set_source_files_properties(${CARIBOU_TESTS} PROPERTIES LANGUAGE CUDA)
+    target_compile_features(opensn-unit PRIVATE cuda_std_20)
+  elseif(OPENSN_WITH_HIP)
+    set_source_files_properties(${CARIBOU_TESTS} PROPERTIES LANGUAGE HIP)
+    set_target_properties(opensn-unit PROPERTIES HIP_STANDARD 20 HIP_STANDARD_REQUIRED ON)
+    if(HIP_ON_NVIDIA)
+      target_compile_options(opensn-unit PRIVATE $<$<COMPILE_LANGUAGE:HIP>:-ccbin=${CMAKE_CXX_COMPILER}>)
+    endif()
+  elseif(OPENSN_WITH_SYCL)
+    set_source_files_properties(${CARIBOU_TESTS} PROPERTIES
+      LANGUAGE CXX COMPILE_OPTIONS "${OPENSN_SYCL_COMPILE_OPTIONS}")
+    target_link_options(opensn-unit PRIVATE ${OPENSN_SYCL_LINK_OPTIONS})
+  endif()
+endif()
+
 include(GoogleTest)
 
 target_include_directories(opensn-unit
@@ -39,4 +61,4 @@ if(OPENSN_WITH_PYTHON)
   target_compile_definitions(opensn-unit PRIVATE OPENSN_WITH_PYTHON)
 endif()
 
-target_compile_options(opensn-unit PRIVATE ${OPENSN_CXX_FLAGS})
+target_compile_options(opensn-unit PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${OPENSN_CXX_FLAGS}>")
