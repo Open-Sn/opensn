@@ -452,23 +452,38 @@ one batch at a time.
 inputs are the corrected leakage of the cells upwind and a few numbers of the
 cell itself: its raw leakages, the integral of its projected flux, its total
 cross section and the part of the source emitted into it.
-``CorrectRayTracedCells`` gathers these numbers from all ranks on rank 0, where
-the cells of the whole mesh are corrected from the source outward: a cell is
-ready when the cells upwind of it are done, and among the ready cells the lowest
-global id goes first. The scale factors are then sent back to the ranks, which
-scale their fluxes. The order depends only on the mesh, so the fluxes, and the
-round-off of the totals, do not depend on the partitioning. Rank 0 holds
-:math:`O(\text{faces} \times \text{groups})` numbers during the correction,
-which is less than the flux moments it gathers to write the output file.
+The cells must be corrected one after the other, from the source outward: a
+cell is ready when the cells upwind of it are done, and among the ready cells
+the lowest global id goes first. The groups, however, are independent: the
+correction of a group reads nothing of the other groups. ``CorrectRayTracedCells``
+therefore splits the groups into contiguous ranges over the first
+:math:`\min(\text{groups}, \text{ranks})` ranks. Each of these ranks receives
+the face data of every cell (orientation, neighbor, whether the face is on a
+vacuum boundary) and the numbers of every cell in its own groups, corrects the
+whole mesh in its groups, and sends each rank the scale factors of its cells,
+which scale their fluxes. With 64 groups on 64 ranks or more, each of 64 ranks
+corrects one group: the serial work and the memory of the correction are
+divided by 64. The order depends only on the mesh and the arithmetic of a group
+is the same whichever rank does it, so the fluxes do not depend on the
+partitioning or on the number of ranks; only the totals that are summed over
+groups for the report (the outflow, the sums of the summary) change in the last
+digits. Rank 0 keeps the totals that do not depend on the group, and gathers
+the summary and, when a diagnostics file is written, the scale factors of every
+cell and group.
 
-Two more things make the run collective:
+More things make the run collective:
 
 - The orientation of a face is decided by the cell with the lower global id. On
   a partition boundary that cell can be a ghost; the rank then decides from the
   ghost's copy of the face, which has the same vertices and therefore the same
   centroid and normal as on the rank that owns it.
-- Rank 0 creates and writes the output file. A failure there is rethrown on
-  every rank, so that no rank waits for a rank that has stopped.
+- When HDF5 is built with MPI-IO, every rank writes its own cells into the
+  output file, with collective writes at offsets that follow from the cell
+  counts of the lower ranks, so the file holds the cells of all ranks, rank
+  after rank, and nothing is gathered. Otherwise rank 0 creates and writes the
+  file, gathering one dataset at a time, and a failure there is rethrown on
+  every rank, so that no rank waits for a rank that has stopped. The file is
+  the same either way.
 - The work of a rank on its own cells makes no MPI call: the tracing, the
   projection of the image sources and the accumulation of the moments. A
   failure in it on one rank, such as a path with inconsistent crossings, is
@@ -505,8 +520,8 @@ the projected flux and the uncorrected leakage through the boundary, states
 that this balance is not expected to close, and does not treat a removal above
 the source as an error. What is gained is that the leakage error of a cell is
 no longer handed to the cells downwind of it as inflow, where it changes the
-scale factor of cells whose projected flux was accurate, and that the pass on
-rank 0 over all cells is gone. The switch requires ``method="ray_trace"``:
+scale factor of cells whose projected flux was accurate, and that the pass over
+all cells is gone. The switch requires ``method="ray_trace"``:
 with the default method the corrected leakage of the near-source cells is the
 inflow of the swept cells, and ``CheckConfigurationErrors`` rejects it. The
 diagnostics file then has no scale factors and no balance residuals. A

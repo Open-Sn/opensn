@@ -1222,8 +1222,8 @@ WrapLBS(py::module& slv)
         flux and of the ray-traced leakage through the boundary, does not
         close. In return the flux of a cell depends on that cell alone: a
         cell with a poor outgoing leakage, for instance one cut by the edge of
-        a beam, no longer changes the cells downwind of it, and no pass over
-        all cells runs on rank 0.
+        a beam, no longer changes the cells downwind of it, and the
+        correction's pass over all cells is not made.
     ray_tracer : {'cell_walk', 'material_hull'}, default='cell_walk'
         How the optical depth between a point and a source is computed.
         ``'cell_walk'`` follows the path from cell to cell, at a cost
@@ -2377,8 +2377,10 @@ WrapUncollidedSolver(py::module& slv)
     (``method='ray_trace'``, ``ray_tracer='material_hull'``), which runs on
     any number of ranks. :meth:`Initialize` and :meth:`Execute` are then
     collective: call both on every rank, in the same order and with the same
-    arguments, not only on rank 0. Rank 0 alone writes the HDF5 files, with
-    the data of the other ranks gathered there. The generated HDF5 file does
+    arguments, not only on rank 0. When HDF5 is built with MPI-IO, every
+    rank writes its own cells into the flux file; otherwise rank 0 writes it,
+    with the data of the other ranks gathered there. Rank 0 writes the
+    diagnostics file. The generated HDF5 file does
     not depend on the partitioning and may be reused by a serial or parallel
     collided calculation on the same mesh. :meth:`Execute` uses the problem's point
     sources as they are when it runs, including sources replaced after

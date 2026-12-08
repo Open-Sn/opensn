@@ -81,6 +81,15 @@ public:
   /// Longest list of a bin.
   std::size_t GetMaxBinSize() const;
 
+  /// Memory held by the grid, in bytes, without the tracer and the hull it shares.
+  std::size_t GetMemoryBytes() const
+  {
+    return near_triangles_.capacity() * sizeof(std::uint32_t) +
+           offsets_.capacity() * sizeof(std::size_t) + entries_.capacity() * sizeof(Entry) +
+           outlines_.capacity() * sizeof(Outline) +
+           excluded_triangles_.capacity() * sizeof(std::uint32_t);
+  }
+
 private:
   /// A triangle in the list of a bin.
   struct Entry

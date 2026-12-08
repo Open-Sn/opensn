@@ -743,8 +743,11 @@ the total flux of a collided solve.
 With ``ray_tracer="material_hull"`` this method runs on any number of MPI
 ranks. Each rank traces its own cells and no path is handed from one rank to
 another. The conservation correction, which couples each cell to the cells
-upwind of it, is done for all cells on rank 0 from a few numbers per face and
-group, and the output file is written by rank 0. The result does not depend on
+upwind of it, is split by energy group: each of the first
+:math:`\min(\text{groups}, \text{ranks})` ranks corrects all cells in its own
+groups, from a few numbers per face and group. When HDF5 is built with MPI-IO,
+every rank writes its own cells into the output file; otherwise rank 0 writes
+it. The result does not depend on
 the partitioning. The other combinations of ``method`` and ``ray_tracer``
 require one rank. ``conservation_correction=False`` leaves the correction out;
 see `Without the conservation correction`_.
@@ -789,8 +792,8 @@ as their inflow. A cell whose outgoing leakage is poor, such as a cell cut by
 the edge of a beam or by the shadow of a material edge, therefore changes the
 scale factors of the cells behind it, including cells whose projected flux was
 accurate. Without the correction that error stays in the cell where it arises.
-The pass over all cells on rank 0, with the gathering of their data and the
-return of the scale factors, also goes away.
+The pass over all cells, with the exchange of their data and the return of the
+scale factors, also goes away.
 
 There is then no conservation report, and the diagnostics file holds neither
 scale factors nor balance residuals; its attribute ``conservation correction``

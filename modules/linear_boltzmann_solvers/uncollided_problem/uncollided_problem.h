@@ -354,6 +354,9 @@ protected:
    *
    * @param orientations Orientation of each face with respect to the source.
    * @param vacuum_boundary_faces True for the boundary faces that are not reflecting.
+   * The vectors by group hold a contiguous range of groups, starting at @p first_group, which
+   * numbers the groups in messages and in @p summary.
+   *
    * @param sigma_t Total cross section of the cell, by group.
    * @param projected_integral Integral of the projected flux over the cell, by group.
    * @param source In: rate at which the point source emits into the cell, by group. Out: that
@@ -367,6 +370,7 @@ protected:
    * @param summary Totals to which this cell is added.
    * @param out_flow Total to which the corrected leakage through the vacuum boundary faces is
    *        added.
+   * @param first_group Group of the first entry of the vectors by group.
    */
   void CorrectCellBalance(std::uint64_t cell_global_id,
                           const std::vector<FaceOrientation>& orientations,
@@ -378,7 +382,8 @@ protected:
                           std::vector<double>& alpha,
                           std::vector<char>& leakage_fallback,
                           ConservationSummary& summary,
-                          double& out_flow) const;
+                          double& out_flow,
+                          size_t first_group = 0) const;
 
   /**
    * Ray traces the near-source region of a source and enforces conservation cell by cell.
@@ -390,13 +395,16 @@ protected:
 
   /**
    * What the conservation correction of method = "ray_trace" needs from the ray-traced cells of
-   * this rank, in the order of near_spls_: a few numbers per face and group and per group. See
-   * PackRayTracedCells.
+   * this rank, in the order of near_spls_: a few numbers per face and per cell (keys), and a few
+   * per face and group and per group (values). The groups are split into contiguous ranges, one
+   * for each rank that corrects them (see CorrectRayTracedCells), and values holds the numbers of
+   * each range. See PackRayTracedCells.
    */
   struct PackedRayTracedCells
   {
     std::vector<std::uint64_t> keys;
-    std::vector<double> values;
+    /// By rank that corrects a range of groups.
+    std::vector<std::vector<double>> values;
   };
 
   /**
@@ -414,17 +422,22 @@ protected:
    * Conservation correction of the ray-traced cells of all ranks, for method = "ray_trace".
    *
    * The correction of a cell needs the corrected leakage of the cells upwind of it, which can be
-   * on other ranks. What each cell contributes, @p packed, is gathered on rank 0, which corrects
-   * the cells of the whole mesh from the source outward with CorrectCellBalance and sends each
-   * rank the scale factors of its cells, which scale their flux in destination_phi_. The order
-   * depends only on the mesh, so the result does not depend on the partitioning. Collective.
+   * on other ranks, so the cells of the whole mesh are corrected one after the other, from the
+   * source outward. The groups are independent: the groups are split into contiguous ranges over
+   * the first min(groups, ranks) ranks, and each of these ranks receives what the cells of every
+   * rank contribute in its groups, @p packed, corrects the whole mesh in its groups with
+   * CorrectCellBalance and sends each rank the scale factors of its cells, which scale their flux
+   * in destination_phi_. The order depends only on the mesh and the arithmetic of a group does
+   * not involve the other groups, so the fluxes depend neither on the partitioning nor on the
+   * number of ranks. @p packed is taken over and released once sent. Collective.
    *
    * Rank 0 adds the totals of all cells to @p summary, @p source_angle_fraction and the two
-   * counts, sets @p num_cells to the number of cells of all ranks, and adds the corrected
-   * leakage through the vacuum boundary to out_flow_.
+   * counts; every rank sets @p num_cells to the number of cells of all ranks; the ranks that
+   * correct groups add the corrected leakage through the vacuum boundary in their groups to
+   * out_flow_, which FinalizeBalance sums over the ranks.
    */
   void CorrectRayTracedCells(const SourcePoint& source_point,
-                             const PackedRayTracedCells& packed,
+                             PackedRayTracedCells&& packed,
                              ConservationSummary& summary,
                              double& source_angle_fraction,
                              size_t& exact_neighbor_count,
@@ -665,6 +678,8 @@ protected:
   /// The triangles of the hull by direction seen from the physical source being traced, with
   /// hull_tracer_search = "source_directions".
   std::unique_ptr<const DirectionGridTracer> hull_direction_grid_;
+  /// Memory of the largest direction grid built in this generation, in bytes.
+  std::size_t max_direction_grid_bytes_ = 0;
 
   /// Total cross section of each hull material, indexed [material][group]. The last material is
   /// the exterior, a void.

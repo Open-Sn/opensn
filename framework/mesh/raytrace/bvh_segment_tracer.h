@@ -58,6 +58,11 @@ public:
    */
   std::size_t GetNumNodes() const { return nodes_.size(); }
 
+  std::size_t GetMemoryBytes() const override
+  {
+    return nodes_.capacity() * sizeof(Node) + triangle_ids_.capacity() * sizeof(std::uint32_t);
+  }
+
 private:
   /// Box of the hierarchy, a leaf or an interior node.
   struct Node

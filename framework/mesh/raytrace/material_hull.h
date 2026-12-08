@@ -5,6 +5,7 @@
 
 #include "framework/data_types/vector3.h"
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <memory>
@@ -119,6 +120,13 @@ public:
 
   /// Return the diagonal of the bounding box of the hull.
   double GetSize() const { return size_; }
+
+  /// Memory held by the hull, in bytes.
+  std::size_t GetMemoryBytes() const
+  {
+    return triangles_.capacity() * sizeof(HullTriangle) +
+           block_ids_.capacity() * sizeof(unsigned int);
+  }
 
   /**
    * Find the triangles that contain a point.
