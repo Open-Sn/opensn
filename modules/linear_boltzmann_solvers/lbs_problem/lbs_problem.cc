@@ -730,7 +730,7 @@ LBSProblem::GetOptionsBlock()
     "sweep_setup_threads",
     0,
     "Number of host threads on each rank for sweep ordering setup and "
-    "AAH FLUDS on CPUs and GPUs setup. "
+    "AAH FLUDS on CPUs and GPUs and host CBC FLUDS setup. "
     "0 uses the OpenSn thread count (OPENSN_NUM_THREADS). The setup result does not depend "
     "on this value.");
 

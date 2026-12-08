@@ -38,7 +38,7 @@ LBSGroupset::GetInputParameters()
                               "If this inner linear solver is gmres, sets the number of "
                               "iterations before a restart occurs.");
   params.AddOptionalParameter(
-    "allow_cycles", true, "Flag indicating whether cycles are to be allowed or not");
+    "allow_cycles", true, "Permit the sweep to break cycles. Device CBC requires false.");
 
   // WG DSA options
   params.AddOptionalParameter("apply_wgdsa",

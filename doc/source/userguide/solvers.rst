@@ -360,9 +360,9 @@ This problem type is experimental, and it should be treated that way in
 production workflows.
 
 CPU RZ and 1D spherical curvilinear solves support both ``sweep_type="AAH"`` and
-``sweep_type="CBC"``. Use ``AAH`` as the default, particularly when cyclic sweep
-dependencies are possible. Choose ``CBC`` only for problems whose sweep graph
-satisfies CBC's acyclicity requirements.
+``sweep_type="CBC"``. Both sweep types break cycles in the sweep graph with
+``allow_cycles=True``, as in Cartesian geometry. A 1D spherical mesh has no
+cell cycles. An RZ mesh with non-convex cells can have them.
 
 .. note::
 

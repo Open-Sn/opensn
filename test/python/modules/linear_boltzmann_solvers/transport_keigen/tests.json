@@ -416,7 +416,7 @@
     ],
     "outfileprefix": "keigenvalue_transport_2d_cmfd_overlay_reactor_lattice"
   },
-  {
+      {
     "file": "keigenvalue_transport_2d_cmfd_overlay.py",
     "comment": "2D 3x3 UO2 pin lattice on 4 ranks, CMFD on a logical-volume pin overlay agrees with unaccelerated PI",
     "num_procs": 4,
@@ -849,7 +849,7 @@
   },
   {
     "file": "keigenvalue_transport_2d_1a_qblock_cmfd.py",
-    "comment": "One early correction may be skipped by the sign-change guard. 2D 2G keigenvalue test using power iteration with CMFD acceleration and CBC sweeps",
+    "comment": "One early correction may be skipped by the sign-change guard. 2D 2G keigenvalue test using power iteration with CMFD acceleration and CBC sweeps. CBC lags no unknowns, so it can skip one more coarse correction than AAH on 4 ranks.",
     "num_procs": 4,
     "args": [
       "sweep_type=\"CBC\""
@@ -903,7 +903,7 @@
   },
   {
     "file": "keigenvalue_transport_2d_1a_qblock_cmfd_agg.py",
-    "comment": "2D 2G keigenvalue test using power iteration with aggregated CMFD acceleration and CBC sweeps. On 4 ranks the unlagged CBC iteration history reaches an early transport iterate with negative scalar flux. A correction that only rescales it is applied, and one early correction that would flip a coarse flux sign may be skipped",
+    "comment": "2D 2G keigenvalue test using power iteration with aggregated CMFD acceleration and CBC sweeps. On 4 ranks the unlagged CBC iteration history reaches an early transport iterate with negative scalar flux. A correction that only rescales it is applied, and one early correction that would flip a coarse flux sign may be skipped. CBC lags no unknowns, so it can skip one more coarse correction than AAH on 4 ranks.",
     "num_procs": 4,
     "args": [
       "sweep_type=\"CBC\""
@@ -930,7 +930,7 @@
     ],
     "outfileprefix": "keigenvalue_transport_2d_1a_qblock_cmfd_agg_cbc"
   },
-  {
+    {
     "file": "keigenvalue_transport_3d_openmcxs_U235.py",
     "comment": "3D 172G keigenvalue test using OpenMX MGXS cross-sections and power iteration",
     "num_procs": 4,
@@ -1593,7 +1593,7 @@
   },
   {
     "file": "keigenvalue_transport_3d_2g_qblock_cmfd_agg.py",
-    "comment": "One early correction may be skipped: the first CBC sweep from the flat start can leave negative coarse fluxes, and the update-0 coarse eigenproblem then has no positive solution. 3D 2G heterogeneous qblock k-eigenvalue benchmark using aggregated CMFD acceleration and CBC sweeps",
+    "comment": "One early correction may be skipped: the first CBC sweep from the flat start can leave negative coarse fluxes, and the update-0 coarse eigenproblem then has no positive solution. 3D 2G heterogeneous qblock k-eigenvalue benchmark using aggregated CMFD acceleration and CBC sweeps. CBC lags no unknowns, so it can skip one more coarse correction than AAH on 4 ranks.",
     "num_procs": 4,
     "args": [
       "sweep_type=\"CBC\""
@@ -1805,7 +1805,7 @@
   },
   {
     "file": "keigenvalue_transport_3d_2g_qblock_8rank_cmfd_agg.py",
-    "comment": "One early correction may be skipped: the first CBC sweep from the flat start can leave negative coarse fluxes, and the update-0 coarse eigenproblem then has no positive solution. 8-rank 3D 2G heterogeneous qblock benchmark using aggregated CMFD acceleration and CBC sweeps",
+    "comment": "One early correction may be skipped: the first CBC sweep from the flat start can leave negative coarse fluxes, and the update-0 coarse eigenproblem then has no positive solution. 8-rank 3D 2G heterogeneous qblock benchmark using aggregated CMFD acceleration and CBC sweeps. CBC lags no unknowns, so it can skip one more coarse correction than AAH on 4 ranks.",
     "num_procs": 8,
     "args": [
       "sweep_type=\"CBC\""
@@ -2046,14 +2046,14 @@
   },
   {
     "file": "keigen_acceleration_requirements.py",
-    "comment": "k-eigenvalue acceleration requirements (SCDSA/SMM single groupset, SMM P0, stored psi, and vacuum/reflecting boundaries, AAH sweep count, acceleration built for another problem, NLKE DSA single groupset, CMFD and SCDSA-pwlc rejected in 1D spherical, invalid reactor-lattice overlays, and mixed-material aggregation on a non-aggregation mesh) raise ValueError on every rank at Initialize(); neighboring valid configurations, including CMFD in RZ, SCDSA-pwld in 1D spherical, and a 2-by-2 reactor lattice, are accepted",
+    "comment": "K-eigenvalue acceleration accepts valid configurations. At initialization, it collectively rejects invalid groupsets, sweep counts, boundaries, geometries, and CMFD coarse meshes.",
     "num_procs": 2,
     "checks": [
       {
         "type": "FloatCompare",
         "key": "KEIGEN_ACCELERATION_REQUIREMENTS_PASSED",
         "wordnum": 1,
-        "gold": 18,
+        "gold": 24,
         "abs_tol": 1e-12
       }
     ]
@@ -2188,7 +2188,7 @@
       {"type": "KeyValuePair", "key": "CMFD_CUBE_FIELD_ERROR", "goldvalue": 0, "abs_tol": 1e-06}
     ]
   },
-  {
+        {
     "file": "keigenvalue_transport_2d_cmfd_conservation.py",
     "comment": "Every column sum of the condensed CMFD loss matrix must equal the cell absorption (exact neutron balance for any trial vector)",
     "outfileprefix": "keigenvalue_transport_2d_cmfd_conservation",

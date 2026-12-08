@@ -2261,5 +2261,95 @@
         "abs_tol": 1e-10
       }
     ]
+  },
+  {
+    "file": "cbc_spatial_restart.py",
+    "outfileprefix": "cbc_spatial_restart_1",
+    "comment": "Check a CBC transient restart with two groupsets on a mesh with a cell cycle.",
+    "num_procs": 1,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "CBC_SPATIAL_RESTART_LOAD_ERROR",
+        "wordnum": 1,
+        "gold": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBC_SPATIAL_RESTART_RESUME_ERROR",
+        "wordnum": 1,
+        "gold": 0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBC_SPATIAL_RESTART_EXACT_ERROR",
+        "wordnum": 1,
+        "gold": 0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "cbc_spatial_restart.py",
+    "outfileprefix": "cbc_spatial_restart_2",
+    "comment": "Check a CBC transient restart with two groupsets on a mesh with a cell cycle.",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "CBC_SPATIAL_RESTART_LOAD_ERROR",
+        "wordnum": 1,
+        "gold": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBC_SPATIAL_RESTART_RESUME_ERROR",
+        "wordnum": 1,
+        "gold": 0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBC_SPATIAL_RESTART_EXACT_ERROR",
+        "wordnum": 1,
+        "gold": 0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "cbc_spatial_restart.py",
+    "outfileprefix": "cbc_spatial_restart_4",
+    "comment": "Check a CBC transient restart with two groupsets on a mesh with a cell cycle.",
+    "num_procs": 4,
+    "weight_class": "intermediate",
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "CBC_SPATIAL_RESTART_LOAD_ERROR",
+        "wordnum": 1,
+        "gold": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBC_SPATIAL_RESTART_RESUME_ERROR",
+        "wordnum": 1,
+        "gold": 0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBC_SPATIAL_RESTART_EXACT_ERROR",
+        "wordnum": 1,
+        "gold": 0,
+        "abs_tol": 1e-10
+      }
+    ]
   }
 ]

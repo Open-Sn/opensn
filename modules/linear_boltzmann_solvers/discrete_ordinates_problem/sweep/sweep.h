@@ -59,7 +59,8 @@ enum class AngleSetStatus
   EXECUTE = 4,
   NO_EXEC_IF_READY = 5,
   MESSAGES_SENT = 6,
-  MESSAGES_PENDING = 7
+  MESSAGES_PENDING = 7,
+  EXECUTED_CELLS = 8 ///< Ran one or more ready cells and still has work or sends pending.
 };
 
 struct Task

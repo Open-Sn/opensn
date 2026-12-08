@@ -542,10 +542,9 @@ problem type and a compatible quadrature. Generate ``mesh`` with
    solver.Initialize()
    solver.Execute()
 
-The curvilinear problem supports CPU ``AAH`` and ``CBC`` sweep types. Use
-``AAH`` as the default, particularly when cyclic sweep dependencies are
-possible, and choose ``CBC`` only when the sweep graph satisfies CBC's acyclicity
-requirements.
+The curvilinear problem supports CPU ``AAH`` and ``CBC`` sweep types. Both
+break cycles in the sweep graph with ``allow_cycles=True``, as in Cartesian
+geometry.
 
 Example 9: Updating a Problem In Place
 ======================================
