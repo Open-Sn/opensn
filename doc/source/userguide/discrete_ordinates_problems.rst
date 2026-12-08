@@ -370,6 +370,23 @@ only when ``save_angular_flux`` is set, as time-dependent problems require.
 Results still depend on the MPI rank count and partition, and they differ from
 those of the default mode by round-off.
 
+Sweep setup threads
+-------------------
+
+OpenSn uses host threads to build sweep orderings and supported flux data
+(FLUDS). The ``sweep_setup_threads`` option requests the number of threads
+on each MPI rank. Rebuilds that recreate sweep data use the same setting.
+
+.. code-block:: python
+
+   options={"sweep_setup_threads": 4}
+
+The default, ``0``, uses the OpenSn thread count, which the environment
+variable ``OPENSN_NUM_THREADS`` sets (default ``1``). The option applies to
+sweep ordering setup and CPU and GPU AAH flux-data setup. The calling thread
+handles MPI communication. The thread count does not affect the ordering,
+flux data, or results.
+
 Setting options after construction
 ----------------------------------
 

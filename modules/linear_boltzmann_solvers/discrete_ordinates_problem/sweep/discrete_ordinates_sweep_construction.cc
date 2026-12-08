@@ -17,6 +17,7 @@
 #include "framework/utils/caliper_scopes.h"
 #include "framework/runtime.h"
 #include "caliper/cali.h"
+#include <algorithm>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -35,13 +36,26 @@ ParseSweepKind(const std::string& sweep_type, const std::string& problem_name)
   OpenSnInvalidArgument(problem_name + ": Unsupported sweep type \"" + sweep_type + "\"");
 }
 
+unsigned int
+DiscreteOrdinatesProblem::GetSweepSetupThreads() const
+{
+  return options_.sweep_setup_threads > 0 ? options_.sweep_setup_threads
+                                          : std::max(1U, opensn_num_threads);
+}
+
 void
 DiscreteOrdinatesProblem::InitializeSweepDataStructures()
 {
   CALI_CXX_MARK_SCOPE("SweepDataStructures");
 
-  auto sweep_runtime = BuildSweepRuntime(
-    GetName(), groupsets_, grid_, sweep_type_, use_gpus_, *discretization_, grid_nodal_mappings_);
+  auto sweep_runtime = BuildSweepRuntime(GetName(),
+                                         groupsets_,
+                                         grid_,
+                                         sweep_type_,
+                                         use_gpus_,
+                                         *discretization_,
+                                         grid_nodal_mappings_,
+                                         GetSweepSetupThreads());
 
   quadrature_unq_so_grouping_map_ = std::move(sweep_runtime.quadrature_unq_so_grouping_map);
   quadrature_spds_map_ = std::move(sweep_runtime.quadrature_spds_map);

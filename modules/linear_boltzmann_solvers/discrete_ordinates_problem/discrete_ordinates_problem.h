@@ -99,6 +99,14 @@ public:
 
   unsigned int GetFusedAAOLanes() const { return options_.fused_aao_lanes; }
 
+  /**
+   * Return the number of host threads that sweep setup uses on this rank.
+   *
+   * \return The `sweep_setup_threads` option, or the OpenSn thread count (`OPENSN_NUM_THREADS`,
+   * at least 1) when the option is 0.
+   */
+  unsigned int GetSweepSetupThreads() const;
+
   std::pair<std::uint64_t, std::uint64_t> GetNumPhiIterativeUnknowns() override;
 
   std::shared_ptr<AGSLinearSolver> GetAGSSolver();

@@ -25,6 +25,22 @@ enum class FaceOrientation : short
   OUTGOING = 1
 };
 
+/**
+ * Classify a face from the direction projected onto its outward unit normal.
+ *
+ * \param projection Dot product of the unit direction and the unit normal.
+ * \return The face orientation. Projections within the face tolerance are parallel.
+ */
+constexpr FaceOrientation
+ClassifyFaceOrientation(double projection)
+{
+  if (projection > FACE_ORIENTATION_TOLERANCE)
+    return FaceOrientation::OUTGOING;
+  if (projection < -FACE_ORIENTATION_TOLERANCE)
+    return FaceOrientation::INCOMING;
+  return FaceOrientation::PARALLEL;
+}
+
 enum class SweepKind
 {
   AAH,

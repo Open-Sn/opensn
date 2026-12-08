@@ -5,6 +5,7 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/angle_aggregation.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/fluds_common_data.h"
+#include <cstddef>
 #include <map>
 #include <memory>
 #include <string>
@@ -32,13 +33,23 @@ struct SweepRuntime
     quadrature_fluds_commondata_map;
 };
 
+/**
+ * Build the sweep orderings (SPDS) and the FLUDS common data for all groupsets.
+ *
+ * Collective on mpi_comm. All ranks call it with the same groupsets and settings.
+ *
+ * \param num_setup_threads Maximum number of host threads for the independent per-ordering work
+ * for sweep orderings, host FLUDS common data and device AAH FLUDS common data. Each ordering
+ * writes its own result. MPI calls stay on the calling thread. Zero requests one thread.
+ */
 SweepRuntime BuildSweepRuntime(const std::string& problem_name,
                                const std::vector<LBSGroupset>& groupsets,
                                const std::shared_ptr<Mesh>& grid,
                                const std::string& sweep_type,
                                bool use_gpus,
                                const SpatialDiscretization& discretization,
-                               const std::vector<CellFaceNodalMapping>& grid_nodal_mappings);
+                               const std::vector<CellFaceNodalMapping>& grid_nodal_mappings,
+                               std::size_t num_setup_threads);
 
 namespace detail
 {
@@ -68,9 +79,18 @@ Vector3 SweepOrderingOmega(const AngularQuadrature& quadrature,
                            const DirIDs& so_grouping,
                            AngleAggregationType agg_type);
 
+/**
+ * Build the device AAH FLUDS common data of all sweep orderings.
+ *
+ * \param runtime Sweep runtime with the SPDS of all orderings. Receives the FLUDS common data.
+ * \param discretization Spatial discretization of the problem.
+ * \param grid_nodal_mappings Face-node mappings of the local cells.
+ * \param num_setup_threads Maximum number of host threads. Zero requests one thread.
+ */
 void BuildAAHGPUFludsCommonData(SweepRuntime& runtime,
                                 const SpatialDiscretization& discretization,
-                                const std::vector<CellFaceNodalMapping>& grid_nodal_mappings);
+                                const std::vector<CellFaceNodalMapping>& grid_nodal_mappings,
+                                std::size_t num_setup_threads);
 
 void BuildCBCGPUFludsCommonData(SweepRuntime& runtime,
                                 const SpatialDiscretization& discretization,

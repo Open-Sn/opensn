@@ -1536,6 +1536,9 @@ WrapLBS(py::module& slv)
             With ``fused_aao_sweep=True``, the number of fused runs (each a batch of angle
             sets on its own GPU stream) that may be in flight at once on each rank. Must be at
             least 1. Ignored unless ``fused_aao_sweep=True``.
+          - sweep_setup_threads: int, default=0
+            Requested host threads per rank for sweep ordering and supported flux-data setup.
+            Use a nonnegative integer. Zero uses the OpenSn thread count, which defaults to one.
 
         These options are applied at problem creation.
     sweep_type : str, default="AAH"
@@ -2193,6 +2196,9 @@ WrapLBS(py::module& slv)
           - power_default_kappa: float, default=3.20435e-11
           - field_function_prefix_option: {'prefix', 'solver_name'}, default='prefix'
           - field_function_prefix: str, default=''
+          - sweep_setup_threads: int, default=0
+            Requested host threads per rank for sweep ordering and supported flux-data setup.
+            Use a nonnegative integer. Zero uses the OpenSn thread count, which defaults to one.
     sweep_type : str, optional
         The sweep type to use: ``AAH`` (the default) or ``CBC`` in RZ and 1D spherical
         geometry on the CPU. CBC requires an acyclic spatial sweep graph. Both use the
