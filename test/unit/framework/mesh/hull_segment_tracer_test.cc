@@ -12,6 +12,7 @@
 #include "framework/math/spatial_discretization/cell_mappings/cell_mapping.h"
 #include "framework/runtime.h"
 #include <filesystem>
+#include <limits>
 #include <cmath>
 #include <random>
 
@@ -630,6 +631,51 @@ TEST(HullSegmentTracerTest, ExcludedTrianglesAreIgnored)
     // Without the triangle through which it leaves, no start material is consistent.
     const auto without_exit = TraceOne(*tracer, start, end, 1, {all.crossings.back().triangle});
     EXPECT_EQ(without_exit.start_material, HullSegmentTracer::INVALID_MATERIAL);
+  }
+}
+
+TEST(HullSegmentTracerTest, SegmentsWithNonFiniteCoordinatesAreInvalid)
+{
+  const hull_test::VoxelModel model(1, 1, 1, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  const std::vector<HullSegment> segments = {{Vector3(0.5, 0.5, 0.5), Vector3(1.0, nan, 0.5)},
+                                             {Vector3(0.5, 0.5, 0.5), Vector3(1.0, 0.5, inf)},
+                                             {Vector3(nan, 0.5, 0.5), Vector3(0.5, 0.5, 0.5)},
+                                             {Vector3(-inf, 0.5, 0.5), Vector3(0.5, 0.5, 0.5)}};
+  for (const auto* backend : backends)
+  {
+    const auto tracer = HullSegmentTracer::Create(backend, model.Hull(false));
+    HullCrossings crossings;
+    std::vector<double> lengths;
+    std::vector<std::uint32_t> start_materials;
+    tracer->TraceLengths(segments, {}, 0, lengths, start_materials, crossings);
+    ASSERT_EQ(start_materials.size(), segments.size());
+    for (std::size_t s = 0; s < segments.size(); ++s)
+    {
+      EXPECT_EQ(start_materials[s], HullSegmentTracer::INVALID_MATERIAL) << "segment " << s;
+      EXPECT_EQ(crossings.Begin(s), crossings.End(s)) << "segment " << s;
+    }
+    for (const double length : lengths)
+      EXPECT_EQ(length, 0.0);
+  }
+}
+
+TEST(HullSegmentTracerTest, UnsortedExclusionsAreRejected)
+{
+  const hull_test::VoxelModel model(1, 1, 1, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
+  const std::vector<HullSegment> segments = {{Vector3(0.3, 0.4, -1.0), Vector3(0.3, 0.4, 2.0)}};
+  for (const auto* backend : backends)
+  {
+    const auto tracer = HullSegmentTracer::Create(backend, model.Hull(false));
+    HullCrossings crossings;
+    EXPECT_THROW(tracer->Trace(segments, {5, 2}, crossings), std::invalid_argument);
+    std::vector<double> lengths;
+    std::vector<std::uint32_t> start_materials;
+    EXPECT_THROW(tracer->TraceLengths(segments, {5, 2}, 1, lengths, start_materials, crossings),
+                 std::invalid_argument);
+    // Repeated indices are sorted.
+    EXPECT_NO_THROW(tracer->Trace(segments, {2, 2, 5}, crossings));
   }
 }
 

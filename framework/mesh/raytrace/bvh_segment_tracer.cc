@@ -230,6 +230,7 @@ BVHSegmentTracer::Trace(const std::vector<HullSegment>& segments,
                         const std::vector<std::uint32_t>& excluded_triangles,
                         HullCrossings& crossings) const
 {
+  CheckExcludedTriangles(excluded_triangles);
   crossings.crossings.clear();
   crossings.offsets.assign(1, 0);
 

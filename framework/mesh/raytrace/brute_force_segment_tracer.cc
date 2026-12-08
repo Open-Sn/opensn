@@ -16,6 +16,7 @@ BruteForceSegmentTracer::Trace(const std::vector<HullSegment>& segments,
                                const std::vector<std::uint32_t>& excluded_triangles,
                                HullCrossings& crossings) const
 {
+  CheckExcludedTriangles(excluded_triangles);
   const auto num_triangles = static_cast<std::uint32_t>(hull_->GetTriangles().size());
 
   crossings.crossings.clear();

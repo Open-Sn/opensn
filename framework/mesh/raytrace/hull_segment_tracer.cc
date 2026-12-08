@@ -98,11 +98,16 @@ HullSegmentFrame::HullSegmentFrame(const HullSegment& segment)
     start(segment.start),
     end(segment.end)
 {
+  // A coordinate that is not finite would give no crossing and a length that is not finite; the
+  // segment is invalid, and TraceLengths reports it.
+  for (int axis = 0; axis < 3; ++axis)
+    if (not std::isfinite(origin[axis]) or not std::isfinite(direction[axis]))
+      return;
   int largest = 0;
   for (int axis = 1; axis < 3; ++axis)
     if (std::abs(direction[axis]) > std::abs(direction[largest]))
       largest = axis;
-  if (direction[largest] == 0.0 or not std::isfinite(direction[largest]))
+  if (direction[largest] == 0.0)
     return;
 
   kz = largest;
@@ -186,6 +191,13 @@ HullSegmentTracer::TestTriangle(const HullSegmentFrame& frame,
 }
 
 void
+HullSegmentTracer::CheckExcludedTriangles(const std::vector<std::uint32_t>& excluded_triangles)
+{
+  OpenSnInvalidArgumentIf(not std::is_sorted(excluded_triangles.begin(), excluded_triangles.end()),
+                          "The excluded triangles must be sorted.");
+}
+
+void
 HullSegmentTracer::SortCrossings(std::vector<HullCrossing>& crossings, const std::size_t first)
 {
   std::sort(
@@ -242,7 +254,7 @@ ComputeMaterialLengths(const HullCrossing* begin,
   thread_local std::vector<int> net;
   net.assign(num_materials, 0);
   std::fill(lengths, lengths + num_materials, 0.0);
-  if (end_material >= num_materials)
+  if (end_material >= num_materials or not std::isfinite(segment_length))
     return HullSegmentTracer::INVALID_MATERIAL;
 
   lengths[end_material] = segment_length;

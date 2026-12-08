@@ -73,7 +73,8 @@ struct HullSegmentFrame
   double sx = 0.0;
   double sy = 0.0;
   double sz = 0.0;
-  /// False for a segment of zero length, which crosses nothing.
+  /// False for a segment of zero length or with a coordinate that is not finite: it crosses
+  /// nothing.
   bool valid = false;
 };
 
@@ -125,7 +126,8 @@ public:
 
   /**
    * Finds every crossing of each segment with the hull. Triangles listed in excluded_triangles,
-   * which must be sorted, are ignored. The output is overwritten.
+   * which must be sorted (std::invalid_argument is thrown otherwise), are ignored. The output is
+   * overwritten.
    */
   virtual void Trace(const std::vector<HullSegment>& segments,
                      const std::vector<std::uint32_t>& excluded_triangles,
@@ -142,7 +144,8 @@ public:
    * being the exterior. end_material is the material at the end point of every segment.
    * start_materials receives the material at the start point of each segment, or
    * INVALID_MATERIAL when the crossings of the segment are not consistent, in which case the
-   * lengths of the segment are all zero and must not be used; see ComputeMaterialLengths.
+   * lengths of the segment are all zero and must not be used; see ComputeMaterialLengths. A
+   * segment with a coordinate that is not finite is reported as INVALID_MATERIAL too.
    */
   void TraceLengths(const std::vector<HullSegment>& segments,
                     const std::vector<std::uint32_t>& excluded_triangles,
@@ -167,6 +170,9 @@ protected:
 
   /// Sorts the crossings from first on by fraction and then by triangle.
   static void SortCrossings(std::vector<HullCrossing>& crossings, std::size_t first);
+
+  /// Throws std::invalid_argument when excluded_triangles is not sorted.
+  static void CheckExcludedTriangles(const std::vector<std::uint32_t>& excluded_triangles);
 
   const std::shared_ptr<const MaterialHull> hull_;
 };
@@ -197,8 +203,9 @@ protected:
  * can still miss errors: a segment that enters a material and leaves it again, with both
  * crossings missed, passes them with the length inside assigned to the material around it.
  *
- * end_material and the materials of the crossings must be below num_materials. The function
- * returns HullSegmentTracer::INVALID_MATERIAL, with zero lengths, when one is not.
+ * end_material and the materials of the crossings must be below num_materials, and
+ * segment_length must be finite. The function returns HullSegmentTracer::INVALID_MATERIAL, with
+ * zero lengths, when one is not.
  */
 std::uint32_t ComputeMaterialLengths(const HullCrossing* begin,
                                      const HullCrossing* end,
