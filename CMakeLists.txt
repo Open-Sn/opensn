@@ -448,7 +448,7 @@ if (OPENSN_WITH_GPU)
       $<BUILD_INTERFACE:${PETSC_INCLUDE_DIR}>
       $<BUILD_INTERFACE:${Boost_INCLUDE_DIRS}>
   )
-  target_link_libraries(libopensngpu PRIVATE MPI::MPI_CXX)
+  target_link_libraries(libopensngpu PRIVATE MPI::MPI_CXX mpicpp-lite::mpicpp-lite)
 endif()
 
 target_link_libraries(libopensn
