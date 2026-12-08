@@ -92,6 +92,8 @@ private:
   SweepChunk& sweep_chunk_;
   /// Whether each sweep ends by rebuilding its destinations from the stored angular flux.
   const bool deterministic_sweeps_;
+  /// Whether Sweep() completed once. The first sweep logs a device memory check.
+  bool first_sweep_done_ = false;
 
   std::vector<RuleValues> rule_values_;
 

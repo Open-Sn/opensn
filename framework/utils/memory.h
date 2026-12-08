@@ -37,6 +37,23 @@ std::optional<std::uint64_t> GetPeakDeviceMemoryUsageBytes();
 std::optional<std::uint64_t> GetTotalPeakDeviceMemoryUsageBytes();
 
 /**
+ * Logs the GPU memory of each memory category (see DeviceMemoryCategory) at the end of the run.
+ *
+ * Calls LogDeviceMemoryCheck() with the point "at the end" first. Then each rank logs, at
+ * verbosity 1 and with the rank prefix, one line per category with memory on that rank: the live
+ * device bytes of the category at the device peak, the device peak of the category, and the peaks
+ * of the pinned and the registered host memory of the category. Rank 0 then logs one line per
+ * category with memory on any rank, with the maximum and the sum over the ranks of each value.
+ * Values are in decimal GB (10^9 bytes). A rank that uses more than one GPU adds the values of its
+ * GPUs. The values are exact only after every allocating thread has a happens-before link to the
+ * calling thread.
+ *
+ * Collective over all ranks in GPU builds: every rank does two reductions to rank 0 in the same
+ * order, also a rank without GPU memory. Logs nothing and does no collective in CPU-only builds.
+ */
+void LogDeviceMemoryCategoryReport();
+
+/**
  * Returns the end-of-run lines that report the total peak host and device memory usage, followed
  * by other aligned lines.
  *

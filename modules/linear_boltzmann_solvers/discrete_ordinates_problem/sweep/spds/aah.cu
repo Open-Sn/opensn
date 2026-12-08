@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/aah.h"
+#include "framework/gpu/device_memory.h"
 #include "caribou/main.hpp"
 
 namespace crb = caribou;
@@ -12,6 +13,7 @@ namespace opensn
 void
 AAH_SPDS::CopySPLSDataOnDevice()
 {
+  DeviceMemoryScope memory_scope(DeviceMemoryCategory::LAUNCH_METADATA);
   // compute offset and total size to allocate on GPU
   contiguous_offset_.reserve(levelized_spls_.size());
   std::size_t total_size = 0;

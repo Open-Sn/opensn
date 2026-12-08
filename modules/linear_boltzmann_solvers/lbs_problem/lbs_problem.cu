@@ -8,6 +8,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/outflow/outflow_carrier.h"
 #include "framework/utils/error.h"
 #include "framework/utils/collective_error.h"
+#include "framework/gpu/device_memory.h"
 #include "framework/utils/caliper_scopes.h"
 
 #include "caribou/main.hpp"
@@ -39,11 +40,13 @@ void
 LBSProblem::InitializeLocalGPUExtras()
 {
   CaliperRegionScope cali_gpu_setup_scope("GPUSetup", CaliperGPUSetupScopeDepth());
+  LogDeviceMemoryCheck("before the problem GPU setup", true);
   // initialize carriers
   total_xs_carrier_ = std::make_shared<TotalXSCarrier>(*this);
   outflow_carrier_ = std::make_shared<OutflowCarrier>(*this);
   mesh_carrier_ = std::make_shared<MeshCarrier>(*this, *total_xs_carrier_, *outflow_carrier_);
   // initialize pinners
+  DeviceMemoryScope memory_scope(DeviceMemoryCategory::FLUX_MIRRORS);
   source_pinner_ = std::make_shared<DeviceVectorMirror<double>>(q_moments_local_);
   phi_pinner_ = std::make_shared<DeviceVectorMirror<double>>(phi_new_local_);
 }

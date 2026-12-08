@@ -3,6 +3,7 @@
 
 #include "modules/linear_boltzmann_solvers/lbs_problem/device/carrier/total_xs_carrier.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h"
+#include "framework/gpu/device_memory.h"
 
 namespace opensn
 {
@@ -11,6 +12,7 @@ namespace opensn
 
 TotalXSCarrier::TotalXSCarrier(LBSProblem& lbs_problem)
 {
+  DeviceMemoryScope memory_scope(DeviceMemoryCategory::CARRIERS);
   std::uint64_t size = ComputeSize(lbs_problem);
   host_memory_.reserve(size);
   host_memory_.resize(size);

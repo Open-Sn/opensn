@@ -5,7 +5,8 @@ add_executable(opensn-unit ${UNIT_TEST_SRCS})
 if(OPENSN_WITH_GPU)
   set(CARIBOU_TESTS
     unit/framework/gpu/caribou_event_test.cu
-    unit/framework/gpu/caribou_copy_query_test.cu)
+    unit/framework/gpu/caribou_copy_query_test.cu
+    unit/framework/gpu/caribou_memory_test.cu)
   target_sources(opensn-unit PRIVATE ${CARIBOU_TESTS})
   target_link_libraries(opensn-unit PRIVATE libcaribou)
   if(OPENSN_WITH_CUDA)

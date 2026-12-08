@@ -2,9 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/utils/memory.h"
+#include "framework/gpu/device_memory.h"
+#include "framework/logging/log.h"
 #include "framework/runtime.h"
 #include <sys/resource.h>
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <iomanip>
 #include <sstream>
 #include <string>
@@ -60,7 +64,7 @@ std::optional<std::uint64_t>
 GetPeakDeviceMemoryUsageBytes()
 {
 #ifdef __OPENSN_WITH_GPU__
-  return caribou::impl::device_memory_usage.peak_bytes();
+  return caribou::get_device_memory_usage().peak_bytes;
 #else
   return std::nullopt;
 #endif
@@ -79,6 +83,79 @@ GetTotalPeakDeviceMemoryUsageBytes()
   return total_peak_bytes;
 #else
   return std::nullopt;
+#endif
+}
+
+void
+LogDeviceMemoryCategoryReport()
+{
+#ifdef __OPENSN_WITH_GPU__
+  // Every rank registers the categories in the same order, so an index names the same category on
+  // every rank.
+  RegisterDeviceMemoryCategories();
+  LogDeviceMemoryCheck("at the end");
+
+  // Per category: live device bytes at the device peak, device peak of the category, pinned host
+  // peak, registered host peak. Each value is the sum over the device slots of this rank.
+  constexpr std::size_t num_values = 4;
+  constexpr std::size_t num_categories = caribou::max_memory_categories;
+  const std::size_t num_registered = caribou::get_num_memory_categories();
+  std::vector<std::uint64_t> local(num_categories * num_values, 0);
+  for (std::size_t c = 0; c < num_registered; ++c)
+  {
+    const caribou::MemoryCategory category{static_cast<std::uint16_t>(c)};
+    for (std::uint32_t device = 0; device <= caribou::max_memory_devices; ++device)
+    {
+      auto* values = local.data() + c * num_values;
+      values[0] += caribou::get_live_bytes_at_peak(caribou::MemoryKind::device, device, category);
+      values[1] +=
+        caribou::get_memory_usage(caribou::MemoryKind::device, device, category).peak_bytes;
+      values[2] +=
+        caribou::get_memory_usage(caribou::MemoryKind::pinned_host, device, category).peak_bytes;
+      values[3] += caribou::get_memory_usage(caribou::MemoryKind::registered_host, device, category)
+                     .peak_bytes;
+    }
+  }
+
+  const auto gigabytes = [](std::uint64_t bytes) { return static_cast<double>(bytes) / 1.0e9; };
+  const auto has_values = [](const std::uint64_t* values)
+  { return std::any_of(values, values + num_values, [](std::uint64_t v) { return v != 0; }); };
+  for (std::size_t c = 0; c < num_registered; ++c)
+  {
+    const auto* values = local.data() + c * num_values;
+    if (not has_values(values))
+      continue;
+    log.LogAllVerbose1() << "GPU memory of "
+                         << caribou::get_memory_category_name({static_cast<std::uint16_t>(c)})
+                         << ": " << gigabytes(values[0]) << " GB live at the device peak, "
+                         << gigabytes(values[1]) << " GB device peak, " << gigabytes(values[2])
+                         << " GB pinned host peak, " << gigabytes(values[3])
+                         << " GB registered host peak";
+  }
+
+  // All ranks take part, also ranks without GPU memory.
+  std::vector<std::uint64_t> max_values;
+  std::vector<std::uint64_t> sum_values;
+  mpi_comm.reduce(local, max_values, mpi::op::max<std::uint64_t>(), 0);
+  mpi_comm.reduce(local, sum_values, mpi::op::sum<std::uint64_t>(), 0);
+  if (mpi_comm.rank() != 0)
+    return;
+  const auto num_ranks = mpi_comm.size();
+  for (std::size_t c = 0; c < num_registered; ++c)
+  {
+    const auto* max = max_values.data() + c * num_values;
+    const auto* sum = sum_values.data() + c * num_values;
+    if (not has_values(sum))
+      continue;
+    log.Log() << "GPU memory of "
+              << caribou::get_memory_category_name({static_cast<std::uint16_t>(c)})
+              << ", max and sum over " << num_ranks << (num_ranks == 1 ? " rank" : " ranks")
+              << ": live at the device peak " << gigabytes(max[0]) << " and " << gigabytes(sum[0])
+              << " GB, device peak " << gigabytes(max[1]) << " and " << gigabytes(sum[1])
+              << " GB, pinned host peak " << gigabytes(max[2]) << " and " << gigabytes(sum[2])
+              << " GB, registered host peak " << gigabytes(max[3]) << " and " << gigabytes(sum[3])
+              << " GB";
+  }
 #endif
 }
 

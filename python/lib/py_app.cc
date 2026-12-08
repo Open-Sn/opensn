@@ -45,6 +45,7 @@ PyApp::Run(int argc, char** argv)
     if (opensn::use_caliper)
       opensn::log.Log() << no_prefix << "\n";
 
+    LogDeviceMemoryCategoryReport();
     std::ostringstream summary;
     summary << "\n";
     summary

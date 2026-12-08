@@ -425,9 +425,15 @@ class HostMemoryTable {
     std::unordered_map<const void *, TrackedMemory> blocks_;
 };
 
+inline constinit std::atomic<HostMemoryTable *> active_host_memory_table{nullptr};
+
 /// Table of this process. It is never destroyed, so a static host vector can free its block at exit.
 inline HostMemoryTable & host_memory_table() {
-    static auto * table = new HostMemoryTable;
+    static auto * table = [] {
+        auto * result = new HostMemoryTable;
+        active_host_memory_table.store(result, std::memory_order_release);
+        return result;
+    }();
     return *table;
 }
 
@@ -447,7 +453,11 @@ inline void track_host_memory(const void * ptr, MemoryReservationGuard & guard) 
 
 /// Remove a host block from the counters. Call this before the backend frees the block.
 inline void untrack_host_memory(const void * ptr) noexcept {
-    if (const auto memory = host_memory_table().erase(ptr)) {
+    auto * table = active_host_memory_table.load(std::memory_order_acquire);
+    if (table == nullptr) {
+        return;
+    }
+    if (const auto memory = table->erase(ptr)) {
         release_tracked_memory(*memory);
     }
 }
@@ -511,8 +521,8 @@ class MemoryCategoryScope {
 
 /**
  * @brief Get the live and peak requested device bytes of this process, over all devices and categories.
- * @details The values are exact only after every allocating thread has a happens-before link to the calling thread.
- * A thread join or a stream synchronization makes such a link.
+ * @details Quiesce all allocating and freeing host threads, for example by joining them, before reading these
+ * counters for a consistent result. Synchronizing a GPU stream does not synchronize host allocation threads.
  */
 inline MemoryUsage get_device_memory_usage(void) noexcept {
     return {impl::device_memory_usage.live_bytes(), impl::device_memory_usage.peak_bytes()};

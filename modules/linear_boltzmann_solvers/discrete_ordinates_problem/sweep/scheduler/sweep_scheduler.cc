@@ -9,6 +9,7 @@
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/math/quadratures/angular/curvilinear_product_quadrature.h"
 #include "framework/logging/log.h"
+#include "framework/gpu/device_memory.h"
 #include "framework/runtime.h"
 #include <algorithm>
 #include <unordered_map>
@@ -308,6 +309,12 @@ SweepScheduler::Sweep()
         mpi_comm.size() > 1)
       detail::RunSweepStepOrAbort([] { throw; }, "Host sweep preparation");
     throw;
+  }
+  if (not first_sweep_done_)
+  {
+    // The first sweep makes the runtime allocate its lazy memory, for example kernel scratch.
+    first_sweep_done_ = true;
+    LogDeviceMemoryCheck("after the first sweep");
   }
 
   // Every scheduler has left the scalar flux moments, outflows, and angular flux on the host.

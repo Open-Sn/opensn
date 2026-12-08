@@ -232,6 +232,13 @@ Caliper records the per-rank values in bytes as
 ``opensn.memory.device.highwatermark_bytes``. In GPU builds, every rank records
 the device value, which is 0 on a rank without device allocations.
 
+For each allocation category with activity, the console reports the maximum
+and sum across ranks in decimal GB. It includes device bytes at the device
+peak and peaks for device, pinned host, and registered host allocations.
+At verbosity 1, the console also reports each rank's category values. It
+compares the current device's tracked bytes with runtime use if the backend
+supplies that value.
+
 Typical execution pattern
 =========================
 
