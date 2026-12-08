@@ -51,6 +51,9 @@ public:
         destination.data(), device_.get() + host_.GetBlockOffset(block), destination.size());
   }
 
+  /// Returns the allocated device extent in elements.
+  std::size_t GetSize() const { return device_.size(); }
+
   /// Get pointer to device memory.
   T* GetDevicePtr() { return device_.get(); }
 

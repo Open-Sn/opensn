@@ -3,13 +3,22 @@
 
 #pragma once
 #include "modules/linear_boltzmann_solvers/lbs_problem/outflow/cell_outflow_view.h"
+#include <functional>
 #include <map>
+#include <memory>
 #include <utility>
 
 namespace opensn
 {
 
 class Mesh;
+
+/// Active face-group entries in a device bank. The groupset supplies the layout.
+struct DeviceOutflowSlice
+{
+  double* data = nullptr;
+  std::size_t count = 0;
+};
 
 /**
  * Contiguous storage manager for local face outflow tallies.
@@ -21,6 +30,8 @@ class OutflowBank
 {
 public:
   OutflowBank() = default;
+  OutflowBank(OutflowBank&&) noexcept = default;
+  OutflowBank& operator=(OutflowBank&&) noexcept = default;
 
   /**
    * Construct outflow storage and cell-local views for a mesh.
@@ -39,8 +50,23 @@ public:
    */
   std::vector<CellOutflowView> GetCellOutflowViews() { return std::move(views_); }
 
-  /// Return read/write access to the contiguous outflow values.
-  std::vector<double>& GetOutflowData() { return outflows_; }
+  /// Return a writable borrow of the fixed-size storage, valid until the next solver operation.
+  std::vector<double>& GetOutflowData()
+  {
+    if (host_access_ and *host_access_)
+      (*host_access_)(true);
+    return outflows_;
+  }
+
+  /// Publish pending values for a host reader without marking the host copy writable.
+  void Publish() const
+  {
+    if (host_access_ and *host_access_)
+      (*host_access_)(false);
+  }
+
+  /// Stable hook shared with a device carrier; moving the bank preserves view hook addresses.
+  std::shared_ptr<std::function<void(bool)>> GetHostAccessCallback() const { return host_access_; }
 
   /**
    * Return the first group offset for a face.
@@ -70,6 +96,9 @@ public:
   std::size_t GetSize() const { return outflows_.size(); }
 
 private:
+  std::shared_ptr<std::function<void(bool)>> host_access_ =
+    std::make_shared<std::function<void(bool)>>();
+
   /**
    * Group-wise outflow values for all local faces.
    * Energy groups are the most contiguous index.

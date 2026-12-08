@@ -358,13 +358,18 @@ ReflectingBoundary::ZeroOpposingDelayedAngularFluxOld(int groupset_id)
   ForEachDelayedAngularSlope<true>(groupset_id, [](double& val) { val = 0.0; });
 }
 
+std::size_t
+ReflectingBoundary::GetAngularFluxFieldSize(int groupset_id) const
+{
+  return extra_data_[groupset_id].old_stride * bank_[groupset_id].groupset_size;
+}
+
 size_t
 ReflectingBoundary::CountDelayedAngularDOFsNew(int groupset_id) const
 {
   if (not opposing_reflected_)
     return 0;
-  const auto& extra_data = extra_data_[groupset_id];
-  const auto field_size = extra_data.old_stride * bank_[groupset_id].groupset_size;
+  const auto field_size = GetAngularFluxFieldSize(groupset_id);
   return delayed_angular_slope_enabled_ ? 2 * field_size : field_size;
 }
 

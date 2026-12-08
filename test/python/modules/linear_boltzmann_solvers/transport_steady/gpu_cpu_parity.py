@@ -47,6 +47,7 @@ def solve(sweep_type, use_gpus, fused_aao_sweep=False):
                 "inner_linear_method": "petsc_gmres",
                 "l_abs_tol": 1.0e-12,
                 "l_max_its": 200,
+                "allow_cycles": sweep_type == "AAH",
             }
         ],
         xs_map=[{"block_ids": [0], "xs": xs}],
@@ -62,7 +63,10 @@ def solve(sweep_type, use_gpus, fused_aao_sweep=False):
     solver = SteadyStateSourceSolver(problem=problem, compute_balance=True)
     solver.Initialize()
     solver.Execute()
-    return list(problem.GetPhiNewLocal()), solver.ComputeBalanceTable()["balance"]
+    leakage = None
+    if use_gpus and sweep_type == "CBC":
+        leakage = problem.ComputeLeakage(["ymin"])["ymin"][0]
+    return list(problem.GetPhiNewLocal()), solver.ComputeBalanceTable()["balance"], leakage
 
 
 def compare(reference, candidate):
@@ -82,11 +86,13 @@ if __name__ == "__main__":
     for label, sweep_type, fused in (("AAH", "AAH", False),
                                      ("CBC", "CBC", False),
                                      ("AAH_FUSED", "AAH", True)):
-        cpu_phi, cpu_balance = solve(sweep_type, False)
-        gpu_phi, gpu_balance = solve(sweep_type, True, fused)
+        cpu_phi, cpu_balance, _ = solve(sweep_type, False)
+        gpu_phi, gpu_balance, leakage = solve(sweep_type, True, fused)
         max_abs, relative_l2 = compare(cpu_phi, gpu_phi)
 
         if rank == 0:
             print(f"{label}_GPU_CPU_MAX_ABS_DIFF={max_abs:.16e}")
             print(f"{label}_GPU_CPU_REL_L2_DIFF={relative_l2:.16e}")
             print(f"{label}_GPU_CPU_BALANCE_DIFF={abs(cpu_balance - gpu_balance):.16e}")
+            if leakage is not None:
+                print(f"CBC_REFLECTING_NET_LEAKAGE={leakage:.16e}")

@@ -547,10 +547,8 @@ TEST(CBCDArrivalChain, SplitFacesArriveInBothOrders)
 
     CBCD_AsynchronousCommunicator comm(
       fluds, groupset.id, sets.front().angle_set->GetSweepCommunicator(), 1, message_bytes);
-    problem->CopyPhiAndSrcToDevice(chunk.GetFluxBlock());
-    if (chunk.NeedsBoundaryUpload())
-      problem->TransferDeviceBoundaryData(groupset.id, true);
-    chunk.RefreshKernelArguments();
+    problem->PrepareDeviceSweep(groupset, false);
+    chunk.PrepareDeviceSweep();
     for (const bool reverse : {false, true})
     {
       std::array<std::vector<unsigned int>, 2> pending;

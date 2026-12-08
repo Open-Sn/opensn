@@ -10,6 +10,7 @@
 #include <ostream>
 #include <limits>
 #include <map>
+#include <memory>
 #include <unordered_map>
 #include <stdexcept>
 
@@ -155,7 +156,16 @@ protected:
 
   /// \name Device storage for node indexes
   /// \{
-  /// Device storage for node indexes.
+  /**
+   * Owner of the device storage for node indexes.
+   *
+   * In GPU builds, CopyFlattenNodeIndexToDevice() sets it to a
+   * caribou::DeviceMemory<std::uint64_t>. caribou frees the memory and removes its bytes from the
+   * device memory count when the last owner is released. The type is erased so that CPU-only builds
+   * can compile this header without caribou.
+   */
+  std::shared_ptr<void> device_node_indexes_memory_;
+  /// Device storage for node indexes. Non-owning pointer into device_node_indexes_memory_.
   std::uint64_t* device_node_indexes_ = nullptr;
   /// Construct flatten node index structure and copy it to device.
   void CopyFlattenNodeIndexToDevice(const SpatialDiscretization& sdm);

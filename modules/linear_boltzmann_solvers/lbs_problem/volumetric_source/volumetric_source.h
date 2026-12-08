@@ -58,6 +58,8 @@ public:
   std::shared_ptr<LogicalVolume> GetLogicalVolume() const { return logvol_; }
   const std::vector<unsigned int>& GetBlockIDs() const { return block_ids_; }
   bool IsActive(double time) const;
+  /// Whether evaluating strength invokes a user-supplied spatial or time function.
+  bool HasFunction() const { return function_ or strength_function_; }
 
 private:
   int id_;

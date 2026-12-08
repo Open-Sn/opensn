@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 #include "framework/data_types/sparse_matrix/sparse_matrix.h"
 #include <map>
 #include <memory>
@@ -121,6 +123,9 @@ public:
   /// Returns contiguous half-open ranges of groups with nonzero stopping power.
   std::vector<std::pair<unsigned int, unsigned int>> GetStoppingPowerGroupRanges() const;
 
+  /// Revision of this object's forward and adjoint transfer matrices.
+  std::uint64_t GetTransferRevision() const { return transfer_revision_.value; }
+
   /// Returns the transfer matrices in the mode set by SetAdjointMode.
   const std::vector<SparseMatrix>& GetTransferMatrices() const
   {
@@ -237,6 +242,28 @@ public:
   const std::vector<double>* GetByName(const std::string& xs_name) const;
 
 private:
+  // First member so a partly failed memberwise assignment also invalidates cached matrices.
+  struct TransferRevision
+  {
+    std::uint64_t value = 0;
+
+    TransferRevision() = default;
+    TransferRevision(const TransferRevision& /*other*/) noexcept {}
+    TransferRevision(TransferRevision&& other) noexcept { ++other.value; }
+    TransferRevision& operator=(const TransferRevision& /*other*/) noexcept
+    {
+      ++value;
+      return *this;
+    }
+    TransferRevision& operator=(TransferRevision&& other) noexcept
+    {
+      ++value;
+      ++other.value;
+      return *this;
+    }
+  };
+  TransferRevision transfer_revision_;
+
   /// Total number of groups
   unsigned int num_groups_;
   /// Legendre scattering order

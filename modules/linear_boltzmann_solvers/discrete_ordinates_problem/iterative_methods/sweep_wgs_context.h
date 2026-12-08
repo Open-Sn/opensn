@@ -34,6 +34,11 @@ struct SweepWGSContext : public WGSContext
   void PreSolveCallback() override;
 
   void ApplyInverseTransportOperator(SourceFlags scope) override;
+  void AssembleAndSweep(SourceFlags scope,
+                        bool require_host_moments = false,
+                        std::optional<bool> rhs_time_term = std::nullopt,
+                        bool zero_base = false,
+                        std::optional<double> fission_scale = std::nullopt) override;
 
   /**
    * True for the methods whose PostSolveCallback sweeps with the converged phi to recover the
@@ -50,6 +55,13 @@ struct SweepWGSContext : public WGSContext
   std::shared_ptr<SweepChunk> sweep_chunk;
   SweepScheduler sweep_scheduler;
   SweepStats sweep_stats_;
+
+private:
+  void RunSweep(SourceFlags scope,
+                std::optional<bool> require_host_moments,
+                std::optional<bool> rhs_time_term,
+                bool zero_base,
+                std::optional<double> fission_scale = std::nullopt);
 };
 
 } // namespace opensn

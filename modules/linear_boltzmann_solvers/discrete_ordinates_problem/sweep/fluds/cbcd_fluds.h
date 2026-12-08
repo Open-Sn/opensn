@@ -162,12 +162,11 @@ public:
   /// rebuilt.
   void SetSaveAngularFlux(bool save);
 
-  /// Build device offsets and flags for the angle set's boundary nodes. Repeat after a boundary
-  /// rebuild.
-  void BuildBoundaryMaps(AngleSet& angle_set);
-
-  /// Build the maps of one groupset after boundary setup. Vacuum and isotropic nodes can
-  /// share one read-only input map across angle sets with the same ordered boundary faces.
+  /**
+   * Build the boundary maps after boundary setup, with no sweep in progress.
+   * Angle sets with equal static incoming maps share one device allocation.
+   * \param angle_sets Angle sets of one groupset.
+   */
   static void BuildGroupsetBoundaryMaps(const std::vector<CBCD_AngleSet*>& angle_sets);
   /// \}
 

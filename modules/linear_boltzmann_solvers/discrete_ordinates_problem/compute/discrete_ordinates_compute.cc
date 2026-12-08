@@ -70,31 +70,22 @@ GetInflow(const Cell& cell,
   return inflow;
 }
 
-/**
- * The absorption rate that closes the particle balance of the adjoint problem. The adjoint
- * equation scatters with the transposed transfer matrix, so the rate removed from group g summed
- * over groups is sigma_t[g] minus the column-g sum of the transposed P0 transfer matrix. That is
- * the forward scattering into g, not the forward scattering out of g that defines sigma_a.
- */
+/// Subtract P0 scatter into the represented groups to get the loss that closes balance.
 std::vector<double>
-ComputeAdjointAbsorption(const MultiGroupXS& xs)
+ComputeEffectiveAbsorption(const MultiGroupXS& xs, unsigned int groups, bool adjoint)
 {
-  auto sigma_a = xs.GetSigmaTotal();
+  const auto& total = xs.GetSigmaTotal();
+  std::vector<double> sigma_a(total.begin(), total.begin() + groups);
   if (xs.GetTransferMatrices(false).empty())
     return sigma_a;
 
-  const auto& transfer_matrices = xs.GetTransferMatrices(true);
+  const auto& transfer_matrices = xs.GetTransferMatrices(adjoint);
   OpenSnLogicalErrorIf(transfer_matrices.empty(),
                        "ComputeBalanceTable: adjoint transfer matrices were not built.");
-
-  const auto& S0 = transfer_matrices.front();
-  for (size_t row = 0; row < S0.GetNumRows(); ++row)
-  {
-    const auto& cols = S0.rowI_indices[row];
-    const auto& vals = S0.rowI_values[row];
-    for (size_t t = 0; t < cols.size(); ++t)
-      sigma_a.at(cols[t]) -= vals[t];
-  }
+  for (unsigned int g = 0; g < groups; ++g)
+    for (const auto& [row, gp, value] : transfer_matrices.front().Row(g))
+      if (gp < groups)
+        sigma_a[gp] -= value;
   return sigma_a;
 }
 
@@ -107,6 +98,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
                     const std::vector<double>* final_phi)
 {
   opensn::mpi_comm.barrier();
+  do_problem.PublishOutflowForHost();
 
   const auto& grid = do_problem.GetGrid();
   const auto& discretization = do_problem.GetSpatialDiscretization();
@@ -144,9 +136,9 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
                          APPLY_FIXED_SOURCES | APPLY_AGS_FISSION_SOURCES |
                            APPLY_WGS_FISSION_SOURCES | APPLY_PREVIOUS_PRECURSOR_SOURCES);
 
-  // Adjoint absorption per cross-section object, built on first use.
+  // Recompute absorption for adjoint or truncated group systems.
   const bool adjoint = do_problem.IsAdjoint();
-  std::map<const MultiGroupXS*, std::vector<double>> adjoint_sigma_a;
+  std::map<const MultiGroupXS*, std::vector<double>> effective_sigma_a;
 
   // Compute absorption, material-source and in-flow
   double local_out_flow = 0.0;
@@ -272,9 +264,11 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
 
     // Absorption and sources
     const auto& xs = transport_view.GetXS();
-    if (adjoint and not adjoint_sigma_a.contains(&xs))
-      adjoint_sigma_a[&xs] = ComputeAdjointAbsorption(xs);
-    const auto& sigma_a = adjoint ? adjoint_sigma_a.at(&xs) : xs.GetSigmaAbsorption();
+    const bool effective_absorption = adjoint or xs.GetNumGroups() > num_groups;
+    if (effective_absorption and not effective_sigma_a.contains(&xs))
+      effective_sigma_a[&xs] = ComputeEffectiveAbsorption(xs, num_groups, adjoint);
+    const auto& sigma_a =
+      effective_absorption ? effective_sigma_a.at(&xs) : xs.GetSigmaAbsorption();
     const auto& inv_vel = xs.GetInverseVelocity();
     const auto& stopping_power = xs_data->GetStoppingPower();
     for (size_t i = 0; i < num_nodes; ++i)
@@ -617,10 +611,12 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem,
                const uint64_t boundary_id)
 {
   OpenSnInvalidArgumentIf(groupset_id >= do_problem.GetNumGroupsets(), "Invalid groupset id.");
+  do_problem.PublishOutflowForHost();
 
   const auto& grid = do_problem.GetGrid();
   const auto& sdm = do_problem.GetSpatialDiscretization();
   const auto& groupset = do_problem.GetGroupset(groupset_id);
+  do_problem.SynchronizeCBCDReflectingFlux(groupset.id, std::span(&boundary_id, 1));
   const auto& cell_transport_views = do_problem.GetCellTransportViews();
   const auto& cell_outflow_views = do_problem.GetCellOutflowViews();
   const auto& unit_cell_matrices = do_problem.GetUnitCellMatrices();
@@ -678,6 +674,7 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem, const std::vector<uint64_t>
   for (const auto& bid : boundary_ids)
     OpenSnInvalidArgumentIf(std::find(uniq.begin(), uniq.end(), bid) == uniq.end(),
                             "Boundary id " + std::to_string(bid) + " not found on grid.");
+  do_problem.PublishOutflowForHost();
 
   const auto num_groups = do_problem.GetNumGroups();
   const auto& sdm = do_problem.GetSpatialDiscretization();
@@ -695,6 +692,7 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem, const std::vector<uint64_t>
 
   for (const auto& groupset : groupsets)
   {
+    do_problem.SynchronizeCBCDReflectingFlux(groupset.id, boundary_ids);
     const auto& quad = groupset.quadrature;
 
     for (const auto& cell : grid->GetLocalCells())

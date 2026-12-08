@@ -2,8 +2,14 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/reflecting_boundary.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/steady_state_solver.h"
+#include "framework/gpu/device_binding.h"
+#include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/math/quadratures/angular/curvilinear_product_quadrature.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
+#include "framework/runtime.h"
+#include "test/unit/common/mesh_builders.h"
 #include "gtest/gtest.h"
 #include <algorithm>
 #include <cmath>
@@ -137,4 +143,120 @@ TEST(ReflectingBoundaryTest, RejectsQuadratureWithoutMirrorDirection)
                                                           Vector3(0.0, 0.0, 1.0),
                                                           CoordinateSystemType::CARTESIAN),
                std::logic_error);
+}
+
+TEST(ReflectingBoundaryTest, DeviceCBCBoundaryTransferPreservesLeakage)
+{
+  if (mpi_comm.size() != 1 or GetVisibleGPUIDs().empty())
+    GTEST_SKIP() << "This test requires one rank with a GPU.";
+
+  auto mesh = BuildBoxMesh(1.0, 2, 0.0);
+  mesh->SetUniformBlockID(0);
+
+  ParameterBlock groupset("0");
+  groupset.AddParameter(ParameterBlock("groups_from_to", std::vector<int>{0, 0}));
+  const std::shared_ptr<AngularQuadrature> quadrature =
+    std::make_shared<GLCProductQuadrature3DXYZ>(2, 4, 0);
+  groupset.AddParameter("angular_quadrature", quadrature);
+  groupset.AddParameter("inner_linear_method", std::string("classic_richardson"));
+  groupset.AddParameter("allow_cycles", false);
+  ParameterBlock groupsets("groupsets");
+  groupsets.ChangeToArray();
+  groupsets.AddParameter(groupset);
+
+  ParameterBlock material("0");
+  material.AddParameter(ParameterBlock("block_ids", std::vector<int>{0}));
+  material.AddParameter(
+    "xs", std::make_shared<MultiGroupXS>(MultiGroupXS::CreateSimpleOneGroup(1.0, 0.0)));
+  ParameterBlock xs_map("xs_map");
+  xs_map.ChangeToArray();
+  xs_map.AddParameter(material);
+
+  ParameterBlock boundaries("boundary_conditions");
+  boundaries.ChangeToArray();
+  for (const std::string name : {"xmin", "xmax", "ymin", "zmax"})
+  {
+    const bool is_source = name == "zmax";
+    ParameterBlock boundary(std::to_string(boundaries.GetNumParameters()));
+    boundary.AddParameter("name", name);
+    boundary.AddParameter("type", std::string(is_source ? "isotropic" : "reflecting"));
+    if (is_source)
+      boundary.AddParameter(ParameterBlock("group_strength", std::vector<double>{1.0}));
+    boundaries.AddParameter(boundary);
+  }
+
+  ParameterBlock params;
+  params.AddParameter("mesh", mesh);
+  params.AddParameter("num_groups", 1);
+  params.AddParameter("sweep_type", std::string("CBC"));
+  params.AddParameter("use_gpus", true);
+  params.AddParameter(groupsets);
+  params.AddParameter(xs_map);
+  params.AddParameter(boundaries);
+  ParameterBlock options("options");
+  options.AddParameter("save_angular_flux", true);
+  params.AddParameter(options);
+  auto problem = DiscreteOrdinatesProblem::Create(params);
+
+  ParameterBlock solve_params;
+  solve_params.AddParameter("problem", std::shared_ptr<Problem>(problem));
+  auto solver = SteadyStateSourceSolver::Create(solve_params);
+  solver->Initialize();
+  solver->Execute();
+  ASSERT_TRUE(solver->IsConverged());
+
+  const auto xmax = problem->FindBoundaryID("xmax").value();
+  problem->TransferDeviceBoundaryData(0, true, true);
+  const auto leakage = ComputeLeakage(*problem, 0, xmax).at(0);
+  EXPECT_NEAR(leakage, 0.0, 1.0e-12);
+  EXPECT_DOUBLE_EQ(ComputeLeakage(*problem, 0, xmax).at(0), leakage);
+
+  const auto& boundaries_by_id = problem->GetSweepBoundaries();
+  const auto xmin = problem->FindBoundaryID("xmin").value();
+  auto& lagged = *boundaries_by_id.at(xmin);
+  ASSERT_GT(lagged.CountDelayedAngularDOFsOld(0), 0U);
+  std::vector<double> old_flux(lagged.CountDelayedAngularDOFsOld(0), 2.0);
+  std::vector<double> new_flux(lagged.CountDelayedAngularDOFsNew(0), 3.0);
+  std::size_t index = 0;
+  lagged.SetOldDelayedAngularDOFsFromVector(0, old_flux, index);
+  index = 0;
+  lagged.SetNewDelayedAngularDOFsFromVector(0, new_flux, index);
+  const auto zmax = problem->FindBoundaryID("zmax").value();
+  auto* source = boundaries_by_id.at(zmax)->GetBoundaryFlux(0);
+  *source = 4.0;
+
+  problem->TransferDeviceBoundaryData(0, false);
+
+  std::vector<double> actual_old;
+  std::vector<double> actual_new;
+  lagged.AppendOldDelayedAngularDOFsToVector(0, actual_old);
+  lagged.AppendNewDelayedAngularDOFsToVector(0, actual_new);
+  EXPECT_EQ(actual_old, old_flux);
+  EXPECT_EQ(actual_new, new_flux);
+  EXPECT_DOUBLE_EQ(*source, 4.0);
+
+  // Compare the host range with the inflow record from the saved device angular flux.
+  ASSERT_TRUE(problem->HasBoundaryInflow());
+  const auto ymin = problem->FindBoundaryID("ymin").value();
+  auto& mirror = *boundaries_by_id.at(ymin);
+  double max_inflow = 0.0;
+  for (const auto& cell : mesh->GetLocalCells())
+    for (unsigned int f = 0; f < cell->faces.size(); ++f)
+    {
+      const auto& face = cell->faces[f];
+      if (face.has_neighbor or face.neighbor_id != ymin)
+        continue;
+      for (unsigned int n = 0; n < quadrature->GetNumAngles(); ++n)
+        if (quadrature->GetOmega(n).Dot(face.normal) < 0.0)
+          for (unsigned int fi = 0; fi < face.vertex_ids.size(); ++fi)
+          {
+            const auto expected = problem->GetBoundaryInflow(0, cell->local_id, f, fi, n, 0);
+            EXPECT_DOUBLE_EQ(*mirror.PsiIncoming(cell->local_id, f, fi, n, 0, 0), expected);
+            max_inflow = std::max(max_inflow, expected);
+          }
+    }
+  EXPECT_GT(max_inflow, 0.0);
+
+  problem->TransferDeviceBoundaryData(0, true);
+  EXPECT_DOUBLE_EQ(ComputeLeakage(*problem, 0, xmax).at(0), leakage);
 }

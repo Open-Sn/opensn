@@ -119,6 +119,9 @@ public:
 
   virtual bool IsTimeDependent() const { return false; }
 
+  /// Prepare chunk-specific device inputs after the problem's device preparation.
+  virtual void PrepareDeviceSweep() {}
+
   /**
    * Overwrite this groupset's scalar flux moments and outflows with sums over the stored angular
    * flux in a fixed order: angle sets in aggregation order, then their directions.

@@ -81,6 +81,7 @@ MeshCarrier::ComputeSize(LBSProblem& lbs_problem)
 void
 MeshCarrier::Assemble(LBSProblem& lbs_problem, TotalXSCarrier& xs, OutflowCarrier& outflow)
 {
+  const bool tally_outflow = lbs_problem.TalliesOutflowOnDevice();
   // get information
   Mesh& mesh = *(lbs_problem.GetGrid());
   const std::vector<UnitCellMatrices>& unit_cell_matrices = lbs_problem.GetUnitCellMatrices();
@@ -195,7 +196,8 @@ MeshCarrier::Assemble(LBSProblem& lbs_problem, TotalXSCarrier& xs, OutflowCarrie
       // pointer to outflow
       double** outflow_data = reinterpret_cast<double**>(face_data);
       double* face_outflow = nullptr;
-      if (outflow.GetDevicePtr() != nullptr and outflow.HasOffset(cell->local_id, f))
+      if (tally_outflow and outflow.GetDevicePtr() != nullptr and
+          outflow.HasOffset(cell->local_id, f))
         face_outflow = outflow.GetDevicePtr() + outflow.GetOffset(cell->local_id, f);
       *(outflow_data++) = face_outflow;
       face_data = reinterpret_cast<char*>(outflow_data);

@@ -11,6 +11,7 @@
 #include <vector>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <petscksp.h>
 
@@ -77,6 +78,13 @@ struct WGSContext : public LinearSystemContext
    * vector x's underlying implementing is always LBS's q_moments_local vextor.
    */
   virtual void ApplyInverseTransportOperator(SourceFlags scope) = 0;
+
+  /// Assemble the source and apply the transport sweep with one preparation agreement.
+  virtual void AssembleAndSweep(SourceFlags scope,
+                                bool require_host_moments = false,
+                                std::optional<bool> rhs_time_term = std::nullopt,
+                                bool zero_base = false,
+                                std::optional<double> fission_scale = std::nullopt) = 0;
 
   virtual void PostSolveCallback() {};
 

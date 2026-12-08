@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_fluds.h"
-#include "framework/gpu/device_memory.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_face_rows.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/cbcd_angle_set.h"
@@ -11,6 +10,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/device/carrier/mesh_carrier.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
 #include "framework/mesh/mesh/mesh.h"
+#include "framework/gpu/device_memory.h"
 #include "framework/math/unknown_manager/unknown_manager.h"
 #include "framework/math/spatial_discretization/spatial_discretization.h"
 #include "caliper/cali.h"
@@ -299,9 +299,9 @@ CBCD_FLUDS::CBCD_FLUDS(std::size_t num_groups,
 void
 CBCD_FLUDS::SetSaveAngularFlux(bool save)
 {
-  DeviceMemoryScope memory_scope(DeviceMemoryCategory::SWEEP_BANKS);
   if (save == save_angular_flux_)
     return;
+  DeviceMemoryScope memory_scope(DeviceMemoryCategory::SWEEP_BANKS);
   host_saved_psi_ =
     save ? crb::HostVector<double>(num_saved_psi_values_) : crb::HostVector<double>();
   device_saved_psi_ =
@@ -310,13 +310,13 @@ CBCD_FLUDS::SetSaveAngularFlux(bool save)
 }
 
 void
-CBCD_FLUDS::BuildBoundaryMaps(AngleSet& angle_set)
+CBCD_FLUDS::BuildGroupsetBoundaryMaps(const std::vector<CBCD_AngleSet*>& angle_sets)
 {
-  const auto& boundaries = angle_set.GetBoundaries();
-
+  DeviceMemoryScope memory_scope(DeviceMemoryCategory::FACE_TABLES);
   // Reflecting boundaries assign consecutive IDs to the nodes of each face.
   // Other boundary types give all nodes of a face the same value.
-  const auto address = [&](const CBCD_BoundaryFace& face, SweepBoundary& boundary, bool outgoing)
+  const auto address =
+    [](const CBCD_BoundaryFace& face, SweepBoundary& boundary, AngleSet& angle_set, bool outgoing)
   {
     const auto node_offset = [&](unsigned int node)
     {
@@ -348,82 +348,89 @@ CBCD_FLUDS::BuildBoundaryMaps(AngleSet& angle_set)
     if (not host.empty())
       crb::copy(device, host, host.size());
   };
-  {
-    const auto& faces = common_data_.GetIncomingBoundaryFaces();
-    std::vector<CBCD_BoundaryFaceAddress> addresses;
-    addresses.reserve(faces.size());
-    for (const auto& face : faces)
-    {
-      auto& boundary = *boundaries.at(face.boundary_id);
-      const auto [offset, stride] = address(face, boundary, false);
-      addresses.push_back(
-        {offset,
-         stride | (boundary.IsReflecting() ? CBCD_BoundaryFaceAddress::reflecting : 0) |
-           (boundary.IsAngleDependent() ? CBCD_BoundaryFaceAddress::angle_dependent : 0)});
-    }
-    crb::DeviceMemory<CBCD_BoundaryFaceAddress> incoming;
-    Upload(incoming, addresses);
-    incoming_boundary_map_ = std::move(incoming);
-  }
-
-  std::vector<std::uint64_t> addresses;
-  std::size_t next = 0;
-  for (const auto& face : common_data_.GetOutgoingBoundaryFaces())
-  {
-    auto& boundary = *boundaries.at(face.boundary_id);
-    if (boundary.IsReflecting())
-    {
-      if (addresses.empty())
-        addresses.resize(common_data_.GetNumOutgoingBoundaryWords(), CBCD_NONREFLECTING_OUTPUT);
-      const auto [offset, stride] = address(face, boundary, true);
-      addresses[next] = offset;
-      if (face.num_face_nodes > 1)
-        addresses[next + 1] = stride;
-    }
-    next += cbcd_rows::BoundaryOutputWords(face.num_face_nodes);
-  }
-  Upload(outgoing_boundary_map_, addresses);
-}
-
-void
-CBCD_FLUDS::BuildGroupsetBoundaryMaps(const std::vector<CBCD_AngleSet*>& angle_sets)
-{
-  DeviceMemoryScope memory_scope(DeviceMemoryCategory::FACE_TABLES);
-  if (angle_sets.empty())
-    return;
-  const auto& boundaries = angle_sets.front()->GetBoundaries();
-  const bool uniform = std::ranges::all_of(boundaries,
-                                           [](const auto& entry)
-                                           {
-                                             const auto type = entry.second->GetType();
-                                             return type == LBSBoundaryType::VACUUM or
-                                                    type == LBSBoundaryType::ISOTROPIC;
-                                           });
-  using Faces = std::span<const CBCD_BoundaryFace>;
-  // Each face contributes one identical input per node. Cell IDs and face ordinals do not
-  // affect vacuum or isotropic boundary offsets within a groupset.
-  const auto less = [](Faces a, Faces b)
-  {
-    const auto key = [](const auto& face)
-    { return std::pair{face.boundary_id, face.num_face_nodes}; };
-    return std::ranges::lexicographical_compare(a, b, {}, key, key);
-  };
-  std::map<Faces, CBCD_FLUDS*, decltype(less)> maps;
+  // A static run records its end face index and its source offset in the boundary bank.
+  using Run = std::pair<std::size_t, std::uint64_t>;
+  std::map<std::vector<Run>, std::shared_ptr<CBCD_BoundaryFaceAddress>> static_inputs;
+  std::vector<Run> runs;
   for (auto* angle_set : angle_sets)
   {
     auto& fluds = dynamic_cast<CBCD_FLUDS&>(angle_set->GetFLUDS());
-    if (uniform)
+    const auto& boundaries = angle_set->GetBoundaries();
+    const auto& incoming = fluds.common_data_.GetIncomingBoundaryFaces();
+
+    runs.clear();
+    std::size_t end = 0;
+    for (const auto& face : incoming)
     {
-      const auto [it, inserted] =
-        maps.try_emplace(fluds.common_data_.GetIncomingBoundaryFaces(), &fluds);
-      if (not inserted)
-      {
-        fluds.incoming_boundary_map_ = it->second->incoming_boundary_map_;
-        fluds.outgoing_boundary_map_.reset();
-        continue;
-      }
+      auto& boundary = *boundaries.at(face.boundary_id);
+      const auto type = boundary.GetType();
+      if (type != LBSBoundaryType::VACUUM and type != LBSBoundaryType::ISOTROPIC)
+        break;
+
+      const auto offset = boundary.GetOffsetToAngleset(
+        FaceNode(face.cell_local_id, face.face_id, 0), *angle_set, false);
+      ++end;
+      if (not runs.empty() and runs.back().second == offset)
+        runs.back().first = end;
+      else
+        runs.emplace_back(end, offset);
     }
-    fluds.BuildBoundaryMaps(*angle_set);
+
+    if (end == incoming.size())
+    {
+      const auto [entry, inserted] = static_inputs.try_emplace(runs);
+      if (inserted)
+      {
+        std::vector<CBCD_BoundaryFaceAddress> addresses;
+        addresses.reserve(incoming.size());
+        std::size_t begin = 0;
+        for (const auto& [run_end, offset] : entry->first)
+        {
+          addresses.insert(addresses.end(), run_end - begin, {offset, 0});
+          begin = run_end;
+        }
+        crb::DeviceMemory<CBCD_BoundaryFaceAddress> device;
+        Upload(device, addresses);
+        entry->second = std::move(device);
+      }
+      fluds.incoming_boundary_map_ = entry->second;
+    }
+    else
+    {
+      std::vector<CBCD_BoundaryFaceAddress> addresses;
+      addresses.reserve(incoming.size());
+      for (const auto& face : incoming)
+      {
+        auto& boundary = *boundaries.at(face.boundary_id);
+        const auto [offset, stride] = address(face, boundary, *angle_set, false);
+        addresses.push_back(
+          {offset,
+           stride | (boundary.IsReflecting() ? CBCD_BoundaryFaceAddress::reflecting : 0) |
+             (boundary.IsAngleDependent() ? CBCD_BoundaryFaceAddress::angle_dependent : 0)});
+      }
+      crb::DeviceMemory<CBCD_BoundaryFaceAddress> device;
+      Upload(device, addresses);
+      fluds.incoming_boundary_map_ = std::move(device);
+    }
+
+    std::vector<std::uint64_t> addresses;
+    std::size_t next = 0;
+    for (const auto& face : fluds.common_data_.GetOutgoingBoundaryFaces())
+    {
+      auto& boundary = *boundaries.at(face.boundary_id);
+      if (boundary.IsReflecting())
+      {
+        if (addresses.empty())
+          addresses.resize(fluds.common_data_.GetNumOutgoingBoundaryWords(),
+                           CBCD_NONREFLECTING_OUTPUT);
+        const auto [offset, stride] = address(face, boundary, *angle_set, true);
+        addresses[next] = offset;
+        if (face.num_face_nodes > 1)
+          addresses[next + 1] = stride;
+      }
+      next += cbcd_rows::BoundaryOutputWords(face.num_face_nodes);
+    }
+    Upload(fluds.outgoing_boundary_map_, addresses);
   }
 }
 

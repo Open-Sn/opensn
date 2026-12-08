@@ -317,6 +317,7 @@ MultiGroupXS::Combine(
 void
 MultiGroupXS::Reset()
 {
+  ++transfer_revision_.value;
   num_groups_ = 0;
   scattering_order_ = 0;
   num_precursors_ = 0;
@@ -672,6 +673,7 @@ MultiGroupXS::ComputeDiffusionParameters()
 void
 MultiGroupXS::Scale(const double factor)
 {
+  ++transfer_revision_.value;
   InitializeBaseXS();
   scaling_factor_ = factor;
 
@@ -761,6 +763,7 @@ MultiGroupXS::InitializeBaseXS()
 void
 MultiGroupXS::TransposeTransferAndProduction()
 {
+  ++transfer_revision_.value;
   transposed_transfer_matrices_.clear();
   transposed_production_matrix_.clear();
 

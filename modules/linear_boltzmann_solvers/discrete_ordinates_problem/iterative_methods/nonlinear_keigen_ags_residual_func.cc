@@ -52,8 +52,6 @@ NLKEigenResidualFunction(SNES snes, Vec phi, Vec r, void* ctx)
   OpenSnLogicalErrorIf(not do_problem,
                        "NLKEigenResidualFunction: requires a DiscreteOrdinatesProblem.");
 
-  auto active_set_source_function = lbs_problem->GetActiveSetSourceFunction();
-
   const auto& groupset_ids = nl_context_ptr->groupset_ids;
   auto& phi_old = lbs_problem->GetPhiOldLocal();
   auto& phi_new = lbs_problem->GetPhiNewLocal();
@@ -86,54 +84,30 @@ NLKEigenResidualFunction(SNES snes, Vec phi, Vec r, void* ctx)
       offset += GetLocalGroupsetVectorSize(*lbs_problem, groupset);
     }
 
-    // Compute 1/k F phi
-    lbs_problem->ZeroQMoments();
-    for (const auto& groupset : lbs_problem->GetGroupsets())
-    {
-      CALI_CXX_MARK_SCOPE("Source");
-      active_set_source_function(groupset,
-                                 lbs_problem->GetQMomentsLocal().Blocks(),
-                                 lbs_problem->GetPhiOldLocal().ConstBlocks(),
-                                 APPLY_AGS_FISSION_SOURCES | APPLY_WGS_FISSION_SOURCES);
-    }
-
     k_eff = ComputeFissionProduction(*lbs_problem, lbs_problem->GetPhiOldLocal().ConstBlocks());
-    if (k_eff > 0.0 and std::isfinite(k_eff))
+    const double inverse_k = 1.0 / k_eff;
+    if (k_eff > 0.0 and std::isfinite(k_eff) and std::isfinite(inverse_k))
     {
-      lbs_problem->ScaleQMoments(1.0 / k_eff);
-
       CALI_CXX_MARK_SCOPE("LinearSolve");
 
-      // Now add MS phi
-      for (const auto& groupset : lbs_problem->GetGroupsets())
-      {
-        auto& wgs_context = do_problem->GetWGSContext(groupset.id);
-        const bool supress_wgs = wgs_context.GetLHSSourceScope() & SUPPRESS_WG_SCATTER;
-        SourceFlags source_flags = APPLY_AGS_SCATTER_SOURCES | APPLY_WGS_SCATTER_SOURCES;
-        if (supress_wgs)
-          source_flags |= SUPPRESS_WG_SCATTER;
-        {
-          CALI_CXX_MARK_SCOPE("Source");
-          active_set_source_function(groupset,
-                                     lbs_problem->GetQMomentsLocal().Blocks(),
-                                     lbs_problem->GetPhiOldLocal().ConstBlocks(),
-                                     source_flags);
-        }
-      }
-
-      // Sweep all the groupsets, each directly into its segment of r.
+      // Sweep all the groupsets, each directly into its segment of r. The source of each sweep is
+      // MS phi + 1/k F phi of the SNES iterate, built for the swept groupset from a zero base.
       // After this r = DLinv(MSD phi + 1/k FD phi)
       offset = 0;
       for (const auto groupset_id : groupset_ids)
       {
         const auto& groupset = lbs_problem->GetGroupsets().at(groupset_id);
         auto& wgs_context = do_problem->GetWGSContext(groupset.id);
+        auto scope = APPLY_AGS_SCATTER_SOURCES | APPLY_WGS_SCATTER_SOURCES |
+                     APPLY_AGS_FISSION_SOURCES | APPLY_WGS_FISSION_SOURCES;
+        if (wgs_context.GetLHSSourceScope() & SUPPRESS_WG_SCATTER)
+          scope |= SUPPRESS_WG_SCATTER;
         const auto block = lbs_problem->GetFluxBlock(groupset);
         const auto block_size = phi_new.GetBlockSize(block);
         {
           const GroupsetBlockedVector::ScopedBlockOverride phi_new_override(
             phi_new, block, std::span<double>(r_array + offset, block_size));
-          wgs_context.ApplyInverseTransportOperator(SourceFlags());
+          wgs_context.AssembleAndSweep(scope, false, std::nullopt, true, inverse_k);
         }
         if (groupset.angle_agg)
         {
@@ -143,6 +117,8 @@ NLKEigenResidualFunction(SNES snes, Vec phi, Vec r, void* ctx)
         offset += GetLocalGroupsetVectorSize(*lbs_problem, groupset);
       }
     }
+    else
+      k_eff = 0.0;
   }
   r_checkout.Restore();
   phi_checkout.Restore();

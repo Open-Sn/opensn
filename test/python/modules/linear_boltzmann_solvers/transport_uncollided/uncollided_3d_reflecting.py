@@ -149,6 +149,7 @@ if __name__ == "__main__":
         xs_map=[{"block_ids": [0], "xs": xs}],
         boundary_conditions=boundary_conditions,
         uncollided_flux=file_name,
+        use_gpus=globals().get("use_gpu", False),
     )
     solver = SteadyStateSourceSolver(problem=problem, compute_balance=True)
     solver.Initialize()

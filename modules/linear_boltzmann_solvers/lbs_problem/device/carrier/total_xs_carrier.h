@@ -6,7 +6,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/device/carrier/carrier.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
 #include <cstdint>
-#include <limits>
+#include <vector>
 #include <map>
 
 namespace opensn
@@ -23,24 +23,21 @@ public:
   /// Constructor from a fully constructed LBS problem.
   TotalXSCarrier(LBSProblem& lbs_problem);
 
-  /// Retrive the pointer to the total cross section data on GPU for a given block ID.
+  /// Refresh in-place updates without changing the device addresses held by the mesh.
+  void Refresh(const LBSProblem& lbs_problem);
+
+  /// Retrieve the pointer to the total cross section data on GPU for a given block ID.
   double* GetXSGPUData(int block_id);
 
-  /// Number of groups.
-  std::size_t num_groups = std::numeric_limits<std::size_t>::max();
-  /// Number of block IDs.
-  std::uint32_t num_block_ids = 0;
-  /// Map from block ID to flatten index.
-  std::map<int, std::uint32_t> block_id_to_index;
-
-protected:
-  /// Compute the memory size (in bytes) to allocate on the GPU to copy the cross section data over.
-  std::uint64_t ComputeSize(LBSProblem& lbs_problem);
+private:
+  const std::size_t num_groups_;
+  std::map<int, std::size_t> block_id_to_index_;
+  std::vector<std::uint64_t> revisions_;
   /**
    * Gather the total cross sections into a contiguous chunk of memory on the host before copying
    * the data to the device.
    */
-  void Assemble(LBSProblem& lbs_problem);
+  void Upload(const LBSProblem& lbs_problem);
 };
 
 } // namespace opensn

@@ -9,6 +9,8 @@
 #include "framework/mesh/mesh/mesh.h"
 #include "caribou/main.hpp"
 #include <cinttypes>
+#include <memory>
+#include <utility>
 
 namespace crb = caribou;
 
@@ -122,21 +124,12 @@ AAHD_FLUDSCommonData::CopyFlattenNodeIndexToDevice(const SpatialDiscretization& 
   }
   // copy data to GPU
   DeallocateDeviceMemory();
-  crb::DeviceMemory<std::uint64_t> device_mem_ptr(cell_offset.size() + data.size());
-  crb::copy(device_mem_ptr, cell_offset, cell_offset.size());
-  crb::copy(device_mem_ptr, data, data.size(), 0, cell_offset.size());
-  device_node_indexes_ = device_mem_ptr.release();
-}
-
-void
-AAHD_FLUDSCommonData::DeallocateDeviceMemory()
-{
-  if (device_node_indexes_)
-  {
-    crb::DeviceMemory<std::uint64_t> device_mem_ptr(device_node_indexes_);
-    device_mem_ptr.reset();
-    device_node_indexes_ = nullptr;
-  }
+  auto device_memory =
+    std::make_shared<crb::DeviceMemory<std::uint64_t>>(cell_offset.size() + data.size());
+  crb::copy(*device_memory, cell_offset, cell_offset.size());
+  crb::copy(*device_memory, data, data.size(), 0, cell_offset.size());
+  device_node_indexes_ = device_memory->get();
+  device_node_indexes_memory_ = std::move(device_memory);
 }
 
 } // namespace opensn

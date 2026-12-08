@@ -5,6 +5,7 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <span>
 #include <vector>
 
@@ -30,6 +31,9 @@ public:
     : num_faces_(num_faces), num_groups_(num_groups)
   {
   }
+
+  /// Attach the bank's stable host-observation hook; the bank must outlive this view.
+  void SetHostAccessCallback(const std::function<void(bool)>* callback) { host_access_ = callback; }
 
   /// Return whether the view was initialized with at least one face or group.
   bool IsInitialized() const { return num_faces_ > 0 or num_groups_ > 0; }
@@ -73,13 +77,17 @@ public:
   {
     const auto offset = GetOffset(f, g);
     if (offset >= 0)
+    {
+      ObserveHost(true);
       outflow_[offset] = 0.0;
+    }
   }
 
   /**
    * Borrow a face's contiguous group slice for immediate writes, or an empty view if absent.
    * The requested range must be within the cell's groups. The borrow is valid until the next
-   * solver operation or outflow storage rebuild.
+   * solver operation or outflow storage rebuild. A writable borrow synchronizes locally and
+   * makes the host copy authoritative.
    *
    * \param f Face index local to the cell.
    * \param first_group First energy group in the slice.
@@ -94,6 +102,7 @@ public:
       return {};
     if (count > num_groups_ - first_group)
       return {};
+    ObserveHost(true);
     return {outflow_ + offset, count};
   }
 
@@ -108,7 +117,10 @@ public:
   double* GetFaceOutflow(std::size_t f, unsigned int g)
   {
     const auto offset = GetOffset(f, g);
-    return offset >= 0 ? outflow_ + offset : nullptr;
+    if (offset < 0)
+      return nullptr;
+    ObserveHost(true);
+    return outflow_ + offset;
   }
 
   /**
@@ -121,7 +133,10 @@ public:
   {
     const auto offset = GetOffset(f, g);
     if (offset >= 0)
+    {
+      ObserveHost(true);
       outflow_[offset] += intS_mu_psi;
+    }
   }
 
   /**
@@ -133,10 +148,21 @@ public:
   double Get(std::size_t f, unsigned int g) const
   {
     const auto offset = GetOffset(f, g);
-    return offset >= 0 ? outflow_[offset] : 0.0;
+    if (offset < 0)
+      return 0.0;
+    ObserveHost(false);
+    return outflow_[offset];
   }
 
 private:
+  void ObserveHost(bool writable) const
+  {
+    if (host_access_ and *host_access_)
+      (*host_access_)(writable);
+  }
+
+  const std::function<void(bool)>* host_access_ = nullptr;
+
   /**
    * Return the storage offset for a face-group pair, or a negative value when storage is absent.
    * \param f Face index local to the viewed cell.

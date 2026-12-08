@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <array>
 #include <cmath>
+#include <map>
 #include <vector>
 
 namespace crb = caribou;
@@ -89,9 +90,17 @@ private:
     crb::HostVector<gpu_kernel::AAHD_BatchSlot> host_slots;
     /// Device copy of the run's batch slots.
     crb::DeviceMemory<gpu_kernel::AAHD_BatchSlot> device_slots;
+    /// Device source evaluation that the lane's stream waited for last.
+    std::uint64_t source_wait = 0;
   };
   /// Lanes for concurrent fused runs.
   std::vector<FusedLane> lanes_;
+  /**
+   * Device source evaluation that the stream of each angle set waited for last, by angle set ID.
+   * The constructor makes all entries, so that concurrent sweeps of angle sets do not change the
+   * map.
+   */
+  std::map<std::size_t, std::uint64_t> source_waits_;
   /**
    * Fused-kernel launch parameters.
    * They are derived once from the device's warp (wavefront) size and compute-unit count, so the

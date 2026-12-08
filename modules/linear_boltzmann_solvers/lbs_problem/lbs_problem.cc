@@ -385,7 +385,10 @@ void
 LBSProblem::RebuildRuntimeObjects()
 {
   InitializeMaterials();
+  // The bank layout and its device tally state survive this rebuild.
+  auto outflow = std::move(outflow_carrier_);
   ResetGPUCarriers();
+  outflow_carrier_ = std::move(outflow);
   InitializeGPUExtras();
 }
 
@@ -482,7 +485,7 @@ LBSProblem::GetQMomentsLocal() const
 const std::vector<double>&
 LBSProblem::GetExtSrcMomentsLocal() const
 {
-  return ext_src_moments_local_;
+  return ext_src_moments_local_.Get();
 }
 
 void
@@ -493,7 +496,7 @@ LBSProblem::CheckExtSrcMomentsSize(std::size_t size) const
       size != phi_old_local_.Size(),
       "SetExtSrcMomentsFrom size mismatch. Provided size=" + std::to_string(size) +
         ", expected local DOFs=" + std::to_string(phi_old_local_.Size()) + ".");
-  assert((ext_src_moments_local_.empty() or size == ext_src_moments_local_.size()) &&
+  assert((ext_src_moments_local_.Get().empty() or size == ext_src_moments_local_.Get().size()) &&
          "SetExtSrcMomentsFrom size mismatch.");
 }
 
@@ -501,14 +504,14 @@ void
 LBSProblem::SetExtSrcMomentsFrom(const std::vector<double>& ext_src_moments)
 {
   CheckExtSrcMomentsSize(ext_src_moments.size());
-  ext_src_moments_local_ = ext_src_moments;
+  ext_src_moments_local_.Mutable() = ext_src_moments;
 }
 
 void
 LBSProblem::SetExtSrcMomentsFrom(std::vector<double>&& ext_src_moments)
 {
   CheckExtSrcMomentsSize(ext_src_moments.size());
-  ext_src_moments_local_ = std::move(ext_src_moments);
+  ext_src_moments_local_.Mutable() = std::move(ext_src_moments);
 }
 
 void
@@ -517,7 +520,7 @@ LBSProblem::RequireSourceMoments() const
   if (not options_.use_src_moments)
     return;
   // A rank without cells has no moments either; reduce so that every rank reports the error.
-  const int local_missing = ext_src_moments_local_.size() != phi_old_local_.Size() ? 1 : 0;
+  const int local_missing = ext_src_moments_local_.Get().size() != phi_old_local_.Size() ? 1 : 0;
   int missing = 0;
   mpi_comm.all_reduce(local_missing, missing, mpi::op::max<int>());
   if (missing != 0)
@@ -1686,13 +1689,14 @@ LBSProblem::ZeroPrecursors()
 void
 LBSProblem::ZeroExtSrcMoments()
 {
-  std::fill(ext_src_moments_local_.begin(), ext_src_moments_local_.end(), 0.0);
+  auto& values = ext_src_moments_local_.Mutable();
+  std::fill(values.begin(), values.end(), 0.0);
 }
 
 void
 LBSProblem::ScaleExtSrcMoments(double factor)
 {
-  for (auto& value : ext_src_moments_local_)
+  for (auto& value : ext_src_moments_local_.Mutable())
     value *= factor;
 }
 
@@ -1713,7 +1717,7 @@ LBSProblem::SetAdjoint(bool adjoint)
   point_sources_.clear();
   volumetric_sources_.clear();
   ClearBoundarySources();
-  ext_src_moments_local_.clear();
+  ext_src_moments_local_.Mutable().clear();
 
   // Rebuild the materials, and everything that depends on them, in the new mode.
   RebuildRuntimeObjects();

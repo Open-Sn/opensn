@@ -1,5 +1,79 @@
 [
   {
+    "file": "device_source_fission.py",
+    "comment": "Forward device fission with fixed source, PI and NL on aah",
+    "num_procs": 2,
+    "requires_gpu": "True",
+    "args": [
+      "use_gpu=True"
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "DEVICE_FISSION_REFERENCE_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 2e-08
+      }
+    ],
+    "outfileprefix": "device_source_fission_aah"
+  },
+  {
+    "file": "device_source_fission.py",
+    "comment": "Forward device fission with fixed source, PI and NL on fused",
+    "num_procs": 2,
+    "requires_gpu": "True",
+    "args": [
+      "use_gpu=True",
+      "fused=True"
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "DEVICE_FISSION_REFERENCE_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 2e-08
+      }
+    ],
+    "outfileprefix": "device_source_fission_fused"
+  },
+  {
+    "file": "device_source_fission.py",
+    "comment": "Forward device fission with fixed source, PI and NL on cbc",
+    "num_procs": 2,
+    "requires_gpu": "True",
+    "args": [
+      "use_gpu=True",
+      "sweep=\"CBC\""
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "DEVICE_FISSION_REFERENCE_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 2e-08
+      }
+    ],
+    "outfileprefix": "device_source_fission_cbc"
+  },
+  {
+    "file": "device_source_fission.py",
+    "comment": "Compare heterogeneous fission flux and vacuum balance on CPU and GPU",
+    "num_procs": 2,
+    "requires_gpu": "True",
+    "args": [
+      "case=\"balance\""
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "DEVICE_FISSION_REFERENCE_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 2e-08
+      }
+    ],
+    "outfileprefix": "device_source_fission_heterogeneous"
+  },
+  {
     "file": "keigenvalue_transport_1d_1g_cmfd_state.py",
     "comment": "CMFD inactive/rejected transport updates and WGS settings across reinitialization",
     "num_procs": 1,

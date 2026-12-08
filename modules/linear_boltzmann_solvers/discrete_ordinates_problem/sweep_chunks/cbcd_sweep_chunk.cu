@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/cbcd_sweep_chunk.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/boundary_carrier.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/cbcd_fused_main.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/row_selection.h"
 #include "framework/logging/log.h"
@@ -175,12 +176,9 @@ CBCDSweepChunk::CBCDSweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& g
   device_saved_psi_ = crb::DeviceMemory<double*>(num_angle_sets);
   crb::copy(device_saved_psi_, saved_psi, saved_psi.size());
 
-  const auto& boundaries = problem_.GetSweepBoundaries();
-  needs_boundary_upload_ =
-    std::any_of(boundaries.begin(),
-                boundaries.end(),
-                [&groupset](const auto& entry)
-                { return entry.second->CountDelayedAngularDOFsOld(groupset.id) != 0; });
+  const auto& boundary_carrier = *problem_.GetBoundaryCarrier();
+  has_delayed_boundary_flux_ = boundary_carrier.HasCBCDDelayedFlux(groupset.id);
+  has_reflecting_boundary_flux_ = boundary_carrier.HasCBCDReflectingFlux(groupset.id);
 
   using namespace gpu_kernel;
   static_assert(CBCD_NUM_LAUNCH_CLASSES == 3);
@@ -338,6 +336,14 @@ CBCDSweepChunk::PollLane(const std::size_t worker_id)
   for (const auto& face : lane.submitted_faces)
     comm.PublishFace(face.destination_peer, worker_id, face.record);
   lane.submitted_faces.clear();
+}
+
+void
+CBCDSweepChunk::PrepareDeviceSweep()
+{
+  if (has_delayed_boundary_flux_)
+    problem_.GetBoundaryCarrier()->UploadCBCDDelayedFlux(groupset_.id);
+  RefreshKernelArguments();
 }
 
 void
@@ -578,6 +584,9 @@ CBCDSweepChunk::SubmitFusedLaunch(const std::size_t worker_id)
   lane.destination_peers.clear();
   const auto* arguments = device_arguments_.get();
   const auto* saved_psi = device_saved_psi_.get();
+  // The device source does not make the host wait. The lane's stream waits for it before the
+  // first launch after each source evaluation.
+  problem_.WaitForDeviceSource(lane.stream, lane.source_wait);
 #if defined(SYCL_LANGUAGE_VERSION) && defined(__INTEL_LLVM_COMPILER)
   if (lane.device_launch.get() == nullptr)
   {

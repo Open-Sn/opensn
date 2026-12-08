@@ -1865,5 +1865,269 @@
         "abs_tol": 1e-09
       }
     ]
+  },
+  {
+    "file": "adjoint_mode_shared_xs.py",
+    "comment": "Device AAH uses updated cross sections in the forward and adjoint fixed-source solves.",
+    "num_procs": 2,
+    "args": [
+      "scenario=\"reload\"",
+      "use_gpu=True",
+      "sweep=\"AAH\""
+    ],
+    "outfileprefix": "adjoint_mode_shared_xs_reload_gpu",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_RELOAD_ADJ_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_RELOAD_FWD_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_RELOAD_FISSION_ADJ_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_RELOAD_FISSION_FWD_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_RELOAD_ONE_GROUP_ADJ_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_RELOAD_OPENMC_ADJ_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_RELOAD_CEPXS_ADJ_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      }
+    ],
+    "weight_class": "short",
+    "requires_gpu": true
+  },
+  {
+    "file": "adjoint_mode_shared_xs.py",
+    "comment": "Device CBC matches the infinite-medium eigenvalue and production-to-fission ratios with shared cross sections.",
+    "num_procs": 2,
+    "args": [
+      "scenario=\"keigen\"",
+      "use_gpu=True",
+      "sweep=\"CBC\""
+    ],
+    "outfileprefix": "adjoint_mode_shared_xs_keigen_gpu",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_KEIGEN_FA_K_FWD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_KEIGEN_FA_RATIO_FWD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_KEIGEN_FA_K_ADJ_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_KEIGEN_FA_RATIO_ADJ_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_KEIGEN_AF_K_FWD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_KEIGEN_AF_RATIO_FWD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_KEIGEN_AF_K_ADJ_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_KEIGEN_AF_RATIO_ADJ_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      }
+    ],
+    "weight_class": "short",
+    "requires_gpu": true
+  },
+  {
+    "file": "adjoint_keigen_delayed_infinite_medium.py",
+    "comment": "Device AAH uses transposed delayed production in adjoint mode.",
+    "num_procs": 2,
+    "args": [
+      "scenario=\"production\"",
+      "use_gpu=True",
+      "sweep=\"AAH\""
+    ],
+    "outfileprefix": "adjoint_keigen_delayed_production_gpu",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_PRODUCTION_K_FWD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_PRODUCTION_K_ADJ_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_PRODUCTION_RATIO_FWD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_PRODUCTION_RATIO_ADJ_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      }
+    ],
+    "weight_class": "short",
+    "requires_gpu": true
+  },
+  {
+    "file": "adjoint_keigen_delayed_infinite_medium.py",
+    "comment": "Device CBC matches the prompt-only references when precursor production is disabled.",
+    "num_procs": 2,
+    "args": [
+      "scenario=\"no_precursors\"",
+      "use_gpu=True",
+      "sweep=\"CBC\""
+    ],
+    "outfileprefix": "adjoint_keigen_delayed_no_precursors_gpu",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_NO_PRECURSORS_K_FWD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_NO_PRECURSORS_K_ADJ_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_NO_PRECURSORS_RATIO_FWD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_NO_PRECURSORS_RATIO_ADJ_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      }
+    ],
+    "weight_class": "short",
+    "requires_gpu": true
+  },
+  {
+    "file": "adjoint_keigen_delayed_infinite_medium.py",
+    "comment": "Device CBC matches the infinite-medium eigenvalue with delayed production and two groupsets.",
+    "num_procs": 2,
+    "args": [
+      "scenario=\"two_groupsets\"",
+      "use_gpu=True",
+      "sweep=\"CBC\""
+    ],
+    "outfileprefix": "adjoint_keigen_delayed_two_groupsets_gpu",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_TWO_GROUPSETS_K_FWD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_TWO_GROUPSETS_K_ADJ_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      }
+    ],
+    "weight_class": "short",
+    "requires_gpu": true
+  },
+  {
+    "file": "adjoint_keigen_delayed_infinite_medium.py",
+    "comment": "Device AAH matches the fixed-source references with two materials and different delayed data.",
+    "num_procs": 2,
+    "args": [
+      "scenario=\"two_materials_source\"",
+      "use_gpu=True",
+      "sweep=\"AAH\""
+    ],
+    "outfileprefix": "adjoint_keigen_delayed_two_materials_source_gpu",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_TWO_MATERIALS_SOURCE_PHI_FWD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_TWO_MATERIALS_SOURCE_PHI_ADJ_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_TWO_MATERIALS_SOURCE_RATIO_FWD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_TWO_MATERIALS_SOURCE_RATIO_ADJ_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      }
+    ],
+    "weight_class": "short",
+    "requires_gpu": true
   }
 ]

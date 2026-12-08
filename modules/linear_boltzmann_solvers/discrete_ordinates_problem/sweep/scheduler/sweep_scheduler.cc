@@ -259,14 +259,14 @@ SweepScheduler::ScheduleAlgoFIFO(SweepChunk& sweep_chunk)
 #ifndef __OPENSN_WITH_GPU__
 
 void
-SweepScheduler::ScheduleAlgoAAO(SweepChunk& sweep_chunk)
+SweepScheduler::ScheduleAlgoAAO(SweepChunk&)
 {
   throw std::runtime_error("SweepScheduler::ScheduleAlgoAAO: AAO scheduling is only "
                            "available for builds with GPU support.");
 }
 
 void
-SweepScheduler::ScheduleAlgoAsyncFIFO(SweepChunk& sweep_chunk)
+SweepScheduler::ScheduleAlgoAsyncFIFO(SweepChunk&)
 {
   throw std::runtime_error("SweepScheduler::ScheduleAlgoAsyncFIFO: ASYNC_FIFO scheduling is only "
                            "available for builds with GPU support.");
@@ -279,7 +279,7 @@ SweepScheduler::ScheduleAlgoAsyncFIFOLagged(SweepChunk& sweep_chunk)
 }
 
 void
-SweepScheduler::ScheduleAlgoAAOFused(SweepChunk& sweep_chunk)
+SweepScheduler::ScheduleAlgoAAOFused(SweepChunk&)
 {
   throw std::runtime_error("SweepScheduler::ScheduleAlgoAAOFused: ALL_AT_ONCE_FUSED scheduling "
                            "is only available for builds with GPU support.");
@@ -323,7 +323,7 @@ SweepScheduler::Sweep()
     throw;
   }
 
-  // Every scheduler has left the scalar flux moments, outflows, and angular flux on the host.
+  // Deterministic sweeps have the angular flux and outflows available on the host.
   if (deterministic_sweeps_)
     sweep_chunk_.SetDestinationsFromAngularFlux(angle_agg_);
 }

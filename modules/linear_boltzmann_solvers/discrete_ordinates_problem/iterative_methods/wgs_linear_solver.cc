@@ -312,30 +312,24 @@ WGSLinearSolver::SetRHS()
   const auto block_size = phi_new.GetBlockSize(block);
   {
     // Sources go to scratch, so q is left unchanged, and the sweep writes the flux part of the
-    // right-hand side directly. The sources do not use the right-hand side, so its array is checked
-    // out only for the sweep.
+    // right-hand side directly. The sources read phi_old, not the right-hand side. The guard
+    // restores the array if the sweep or the append throws; it outlives the override, which is
+    // released first.
     const auto q_override = gs_context_ptr->RedirectSourceMoments(false);
-    {
-      CALI_CXX_MARK_SCOPE("Source");
-      gs_context_ptr->set_source_function(groupset,
-                                          do_problem.GetQMomentsLocal().Blocks(),
-                                          do_problem.GetPhiOldLocal().ConstBlocks(),
-                                          scope);
-    }
 
     // Enable RHS time (tau*psi^n)
-    auto sweep_ctx = std::dynamic_pointer_cast<SweepWGSContext>(gs_context_ptr);
-    if (not single_richardson and sweep_ctx and sweep_ctx->sweep_chunk->IsTimeDependent())
-      sweep_ctx->sweep_chunk->IncludeRHSTimeTerm(true);
+    const auto* sweep_ctx = dynamic_cast<const SweepWGSContext*>(gs_context_ptr.get());
+    const auto rhs_time_term =
+      not single_richardson and sweep_ctx and sweep_ctx->sweep_chunk->IsTimeDependent()
+        ? std::optional<bool>{true}
+        : std::nullopt;
 
-    // Apply transport operator. The guard restores the array if the sweep or the append throws;
-    // it outlives the override, which is released first.
     ScopedVecArray<false> rhs_checkout(rhs);
     PetscScalar* rhs_array = rhs_checkout.Get();
     {
       const GroupsetBlockedVector::ScopedBlockOverride phi_new_override(
         phi_new, block, std::span<double>(rhs_array, block_size));
-      gs_context_ptr->ApplyInverseTransportOperator(scope);
+      gs_context_ptr->AssembleAndSweep(scope, false, rhs_time_term);
     }
 
     if (groupset.angle_agg)

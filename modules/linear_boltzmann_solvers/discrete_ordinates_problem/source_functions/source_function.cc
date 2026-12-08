@@ -148,7 +148,7 @@ SourceFunction::operator()(const LBSGroupset& groupset,
             // Add Across GroupSet Scattering (AGS)
             if (apply_ags_scatter_src_)
               for (const auto& [_, gp, sigma_sm] : S_ell.Row(g))
-                if (gp < gs_i_ or gp > gs_f_)
+                if (gp <= last_grp_ and (gp < gs_i_ or gp > gs_f_))
                   rhs += sigma_sm * phi_group_blocks_[gp][transport_view.MapBlockDOF(i, m, gp)];
 
             // Add Within GroupSet Scattering (WGS)
@@ -295,7 +295,7 @@ SourceFunction::AddVolumetricSources(const LBSGroupset& groupset,
       {
         const auto& cell = grid->GetLocalCell(local_id);
         const auto& transport_view = cell_transport_views[local_id];
-        const auto nodes = discretization.GetCellNodeLocations(cell);
+        const auto& nodes = discretization.GetCellNodeLocations(cell);
         const auto num_cell_nodes = discretization.GetCellNumNodes(cell);
 
         // Go through each of the cell nodes

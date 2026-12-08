@@ -26,6 +26,13 @@ This section covers:
 Overview
 ========
 
+Steady problems with device AAH or CBC sweeps assemble eligible scattering,
+fixed sources and fission on CUDA, HIP and SYCL. Adjoint sweeps use transposed
+scattering and fission. Arbitrary fixed source functions use host assembly.
+See :doc:`../devguide/device_source` for supported source inputs and fallback
+behavior.
+
+
 OpenSn handles boundaries and sources through the problem constructor and the
 corresponding problem-level setter methods. The following interfaces are
 available for specifying boundary conditions and sources:

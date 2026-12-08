@@ -96,6 +96,7 @@ TEST(MeshCarrierLayout, HostDecodeMatchesMixedMesh)
   const auto& transport_views = problem->GetCellTransportViews();
   const auto num_moments = problem->GetNumMoments();
   ASSERT_EQ(num_moments, 4U);
+  const bool tally_outflow = problem->TalliesOutflowOnDevice();
 
   MeshView mesh(data);
   ASSERT_EQ(mesh.num_cells, grid.GetLocalCellCount());
@@ -148,7 +149,7 @@ TEST(MeshCarrierLayout, HostDecodeMatchesMixedMesh)
       ASSERT_EQ(face.num_face_nodes, num_face_nodes) << "cell " << c << " face " << f;
 
       double* expected_outflow = nullptr;
-      if (outflow.GetDevicePtr() != nullptr and outflow.HasOffset(c, f))
+      if (tally_outflow and outflow.GetDevicePtr() != nullptr and outflow.HasOffset(c, f))
         expected_outflow = outflow.GetDevicePtr() + outflow.GetOffset(c, f);
       EXPECT_EQ(face.outflow, expected_outflow);
       EXPECT_EQ(face.normal[0], mesh_face.normal.x);

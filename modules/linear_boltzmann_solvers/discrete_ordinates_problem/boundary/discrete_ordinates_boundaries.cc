@@ -10,6 +10,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/angle_aggregation.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/utils/caliper_scopes.h"
+#include "framework/utils/collective_error.h"
 #include "framework/utils/error.h"
 #include "framework/runtime.h"
 #include "caliper/cali.h"
@@ -210,7 +211,10 @@ DiscreteOrdinatesProblem::RebuildBoundaryRuntimeData()
     boundary->InitializeAngleDependent(groupsets_);
   boundary_bank_.ShrinkToFit();
   boundary_bank_.DisableAllocation();
-  InitializeBoundaryCarrier();
+  if (use_gpus_ and sweep_type_ == "CBC")
+    RunWithCollectiveErrors([this] { InitializeBoundaryCarrier(); });
+  else
+    InitializeBoundaryCarrier();
   if (sweep_type_ == "AAH" and use_gpus_)
     UpdateAAHD_FLUDSCommonDataWithBoundary();
   for (auto& groupset : groupsets_)
@@ -407,6 +411,17 @@ void
 DiscreteOrdinatesProblem::TransferDeviceBoundaryData(int groupset_id,
                                                      bool host_to_device,
                                                      bool force)
+{
+}
+
+void
+DiscreteOrdinatesProblem::UploadDeviceBoundarySources(int groupset_id)
+{
+}
+
+void
+DiscreteOrdinatesProblem::SynchronizeCBCDReflectingFlux(int groupset_id,
+                                                        std::span<const uint64_t> boundary_ids)
 {
 }
 

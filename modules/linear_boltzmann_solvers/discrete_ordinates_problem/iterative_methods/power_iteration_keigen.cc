@@ -12,6 +12,7 @@
 #include "framework/logging/log.h"
 #include "framework/utils/caliper_scopes.h"
 #include "caliper/cali.h"
+#include <utility>
 
 namespace opensn
 {
@@ -43,7 +44,6 @@ PowerIterationKEigen(LBSProblem& lbs_problem,
   const auto& phi_new_local = lbs_problem.GetPhiNewLocal();
   auto ags_solver = do_problem->GetAGSSolver();
   const auto& groupsets = lbs_problem.GetGroupsets();
-  auto active_set_source_function = lbs_problem.GetActiveSetSourceFunction();
 
   k_eff = 1.0;
   double k_eff_prev = 1.0;
@@ -61,20 +61,11 @@ PowerIterationKEigen(LBSProblem& lbs_problem,
   {
     CALI_CXX_MARK_LOOP_ITERATION(pi_iteration, nit);
 
-    lbs_problem.ZeroQMoments();
-    for (const auto& groupset : groupsets)
     {
-      CALI_CXX_MARK_SCOPE("Source");
-      active_set_source_function(groupset,
-                                 lbs_problem.GetQMomentsLocal().Blocks(),
-                                 phi_old_local.ConstBlocks(),
-                                 APPLY_AGS_FISSION_SOURCES | APPLY_WGS_FISSION_SOURCES);
+      const auto fission_source =
+        do_problem->BeginPIFissionSource(std::as_const(phi_old_local).Data(), 1.0 / k_eff);
+      ags_solver->Solve();
     }
-
-    lbs_problem.ScaleQMoments(1.0 / k_eff);
-
-    // This solves the inners for transport
-    ags_solver->Solve();
 
     // Recompute k-eigenvalue
     double F_new = ComputeFissionProduction(lbs_problem, phi_new_local.ConstBlocks());

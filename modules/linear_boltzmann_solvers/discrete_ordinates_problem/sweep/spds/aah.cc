@@ -240,12 +240,15 @@ void
 AAH_SPDS::CopySPLSDataOnDevice()
 {
 }
+#endif
 
 void
 AAH_SPDS::FreeDeviceData()
 {
+  device_levelized_spls_ = nullptr;
+  device_levelized_spls_memory_.reset();
+  contiguous_offset_.clear();
 }
-#endif
 
 AAH_SPDS::~AAH_SPDS()
 {

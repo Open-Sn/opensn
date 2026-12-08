@@ -5,6 +5,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/aahd_angle_set.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/aahd_sweep_chunk.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/cbcd_sweep_chunk.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/boundary_carrier.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "framework/mpi/sweep_communicator.h"
 #include "framework/utils/error.h"
@@ -23,11 +24,8 @@ namespace opensn
 void
 SweepScheduler::ScheduleAlgoAAO(SweepChunk& sweep_chunk)
 {
-  // copy phi and src moments to device
   auto& aah_sweep_chunk = dynamic_cast<AAHDSweepChunk&>(sweep_chunk);
   int groupset_id = angle_agg_.GetGroupsetID();
-  aah_sweep_chunk.GetProblem().CopyPhiAndSrcToDevice(aah_sweep_chunk.GetFluxBlock());
-  aah_sweep_chunk.GetProblem().TransferDeviceBoundaryData(groupset_id, true);
 
   // reset dependency counters and pre-post receives for all anglesets
   std::size_t num_anglesets = angle_agg_.GetNumAngleSets();
@@ -75,13 +73,13 @@ SweepScheduler::ScheduleAlgoAAO(SweepChunk& sweep_chunk)
     aahd_angle_set->WaitForDownstreamAndDelayed();
   }
 
-  // copy boundary, phi and outflow data back to host
+  // Copy boundary and sweep results needed by the host.
   aah_sweep_chunk.GetProblem().TransferDeviceBoundaryData(groupset_id, false);
-  aah_sweep_chunk.GetProblem().CopyPhiAndOutflowBackToHost(aah_sweep_chunk.GetFluxBlock());
 
   // reset all anglesets
   for (auto& angle_set : angle_agg_)
     angle_set->ResetSweepBuffers();
+  aah_sweep_chunk.GetProblem().FinishDeviceSweep(aah_sweep_chunk.GetGroupset());
 }
 
 void
@@ -89,8 +87,6 @@ SweepScheduler::ScheduleAlgoAAOFused(SweepChunk& sweep_chunk)
 {
   auto& aah_sweep_chunk = dynamic_cast<AAHDSweepChunk&>(sweep_chunk);
   int groupset_id = angle_agg_.GetGroupsetID();
-  aah_sweep_chunk.GetProblem().CopyPhiAndSrcToDevice(aah_sweep_chunk.GetFluxBlock());
-  aah_sweep_chunk.GetProblem().TransferDeviceBoundaryData(groupset_id, true);
 
   // Every lane's stream is idle here. The delayed-psi uploads in PrepostReceives go on lane 0. A
   // run may use another lane, so lane 0 is synchronized before any run starts.
@@ -168,13 +164,13 @@ SweepScheduler::ScheduleAlgoAAOFused(SweepChunk& sweep_chunk)
     aahd_angle_set->WaitForDownstreamAndDelayed();
   }
 
-  // Copy boundary, phi and outflow data back to host
+  // Copy boundary and sweep results needed by the host.
   aah_sweep_chunk.GetProblem().TransferDeviceBoundaryData(groupset_id, false);
-  aah_sweep_chunk.GetProblem().CopyPhiAndOutflowBackToHost(aah_sweep_chunk.GetFluxBlock());
 
   // Reset all angle sets
   for (auto& angle_set : angle_agg_)
     angle_set->ResetSweepBuffers();
+  aah_sweep_chunk.GetProblem().FinishDeviceSweep(aah_sweep_chunk.GetGroupset());
 }
 
 void
@@ -205,11 +201,8 @@ SweepScheduler::ScheduleAlgoAsyncFIFOImpl(SweepChunk& sweep_chunk)
   CALI_CXX_MARK_SCOPE("SweepScheduler::ScheduleAlgoAsyncFIFO");
 
   auto& cbcd_sweep_chunk = dynamic_cast<CBCDSweepChunk&>(sweep_chunk);
-  cbcd_sweep_chunk.GetProblem().CopyPhiAndSrcToDevice(cbcd_sweep_chunk.GetFluxBlock());
-  const auto groupset_id = angle_agg_.GetGroupsetID();
-  if (cbcd_sweep_chunk.NeedsBoundaryUpload())
-    cbcd_sweep_chunk.GetProblem().TransferDeviceBoundaryData(groupset_id, true);
-  cbcd_sweep_chunk.RefreshKernelArguments();
+  auto& problem = cbcd_sweep_chunk.GetProblem();
+  const auto& groupset = cbcd_sweep_chunk.GetGroupset();
 
   const auto& angle_sets = cbcd_sweep_chunk.GetAngleSets();
   const auto num_angle_sets = angle_sets.size();
@@ -306,8 +299,9 @@ SweepScheduler::ScheduleAlgoAsyncFIFOImpl(SweepChunk& sweep_chunk)
   if constexpr (lagged)
     cbcd_sweep_chunk.ExchangeLaggedFaces();
 
-  cbcd_sweep_chunk.GetProblem().TransferDeviceBoundaryData(groupset_id, false);
-  cbcd_sweep_chunk.GetProblem().CopyPhiAndOutflowBackToHost(cbcd_sweep_chunk.GetFluxBlock());
+  if (cbcd_sweep_chunk.HasReflectingBoundaryFlux())
+    problem.GetBoundaryCarrier()->CompleteCBCDBoundarySweep(groupset.id);
+  problem.FinishDeviceSweep(groupset);
 }
 
 } // namespace opensn

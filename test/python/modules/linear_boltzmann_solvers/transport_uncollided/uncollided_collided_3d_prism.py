@@ -100,6 +100,8 @@ if __name__ == "__main__":
         xs_map=[{"block_ids": [0], "xs": xs}],
         uncollided_flux=file_name,
         sweep_type=globals().get("sweep_type", "AAH"),
+        use_gpus=globals().get("use_gpu", False),
+        options={"fused_aao_sweep": globals().get("fused", False)},
     )
     solver = SteadyStateSourceSolver(problem=problem, compute_balance=True)
     solver.Initialize()

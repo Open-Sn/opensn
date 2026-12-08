@@ -4,9 +4,11 @@
 #pragma once
 
 #include "framework/simd/simd_allocator.h"
+#include <atomic>
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <type_traits>
 #include <vector>
@@ -120,10 +122,41 @@ public:
   /// True while any block is redirected.
   bool IsRedirected() const { return num_redirected_ > 0; }
 
+  /**
+   * Content token of block `block`, for copies of the block that live elsewhere, such as on a GPU.
+   *
+   * Each call that gives write access to the block's owned storage first gives the block a new
+   * token: the non-const Block, OwnedBlock, OwnedBlockWithTail, Data and Blocks, and Fill, Scale,
+   * Assign, Resize and ReserveTail, and the installation and removal of a ScopedBlockOverride.
+   * CopyBlockFrom gives the block the token of its source. Tokens come from one counter for the
+   * whole process, so two blocks with the same nonzero token hold the same values. A redirected
+   * block has token 0, because the vector does not own its storage.
+   *
+   * The guarantee holds when code writes through a span only before the next call that reads a
+   * token of the block. Code that keeps a span from a non-const access and writes through it later
+   * breaks the guarantee.
+   */
+  std::uint64_t GetBlockRevision(std::size_t block) const
+  {
+    assert(block < GetNumBlocks() && "GroupsetBlockedVector: block out of range.");
+    return redirect_[block].active ? 0 : revision_[block].load(std::memory_order_relaxed);
+  }
+
+  /**
+   * Copies block `block` of `source`, in its current storage, to the current storage of block
+   * `block`. The block then has the token of the source block. The two vectors must have the same
+   * size of block `block`; otherwise throws std::invalid_argument.
+   */
+  void CopyBlockFrom(const GroupsetBlockedVector& source, std::size_t block);
+
+  /// Returns a token that no block had before.
+  static std::uint64_t NewRevision();
+
   /// Current storage of block `block`. Throws std::logic_error under a read-only override.
   std::span<double> Block(std::size_t block)
   {
     assert(block < GetNumBlocks() && "GroupsetBlockedVector: block out of range.");
+    Touch(block);
     const auto& redirect = redirect_[block];
     if (not redirect.active)
       return {data_.data() + block_offset_[block], GetBlockSize(block)};
@@ -146,6 +179,7 @@ public:
   std::span<double> OwnedBlock(std::size_t block)
   {
     assert(block < GetNumBlocks() && "GroupsetBlockedVector: block out of range.");
+    Touch(block);
     return {data_.data() + block_offset_[block], GetBlockSize(block)};
   }
 
@@ -171,6 +205,7 @@ public:
   {
     if (IsRedirected())
       ThrowRedirected("Data");
+    TouchAll();
     return {data_.data(), Size()};
   }
 
@@ -234,6 +269,16 @@ private:
   std::vector<Redirect> redirect_;
   std::size_t num_redirected_ = 0;
   std::uint64_t generation_ = 0;
+  /// Content token of each block.
+  std::unique_ptr<std::atomic<std::uint64_t>[]> revision_;
+
+  /// Gives block `block` a new token.
+  void Touch(std::size_t block)
+  {
+    revision_[block].store(NewRevision(), std::memory_order_relaxed);
+  }
+  /// Gives every block a new token.
+  void TouchAll();
 };
 
 /**

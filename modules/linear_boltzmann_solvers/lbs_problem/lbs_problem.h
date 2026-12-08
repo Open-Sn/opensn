@@ -230,6 +230,9 @@ public:
   TotalXSCarrier* GetTotalXSCarrier() { return total_xs_carrier_.get(); }
   const TotalXSCarrier* GetTotalXSCarrier() const { return total_xs_carrier_.get(); }
 
+  /// Whether sweep kernels should accumulate into the device outflow bank.
+  virtual bool TalliesOutflowOnDevice() const { return true; }
+
   OutflowCarrier* GetOutflowCarrier() { return outflow_carrier_.get(); }
   const OutflowCarrier* GetOutflowCarrier() const { return outflow_carrier_.get(); }
 
@@ -593,8 +596,30 @@ protected:
   std::uint64_t global_node_count_ = 0;
 
   GroupsetBlockedVector q_moments_local_;
+  /**
+   * Values with a content token. Get gives read access. Mutable gives write access and first gives
+   * the values a new token from the counter of GroupsetBlockedVector::NewRevision, so a device copy
+   * with the old token is not used again. Code must not keep the reference from Mutable for writes
+   * after a later token read.
+   */
+  class RevisedValues
+  {
+  public:
+    const std::vector<double>& Get() const { return values_; }
+    std::vector<double>& Mutable()
+    {
+      revision_ = GroupsetBlockedVector::NewRevision();
+      return values_;
+    }
+    std::uint64_t GetRevision() const { return revision_; }
+
+  private:
+    std::vector<double> values_;
+    std::uint64_t revision_ = GroupsetBlockedVector::NewRevision();
+  };
+
   /// External source moments in the flux-moment layout; never redirected, so a plain vector.
-  std::vector<double> ext_src_moments_local_;
+  RevisedValues ext_src_moments_local_;
   GroupsetBlockedVector phi_new_local_, phi_old_local_;
   std::vector<double> precursor_new_local_, precursor_old_local_;
 

@@ -1295,5 +1295,363 @@
       "use_gpus=True",
       "gpu_cbc_sweep_workers=3"
     ]
+  },
+  {
+    "file": "uncollided_3d_prism_analytic.py",
+    "comment": "Device AAH on the zero-scatter analytic prism",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "use_gpu=True"
+    ],
+    "outfileprefix": "uncollided_3d_prism_analytic_gpu",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Uncollided3DPrismMaxScalarRelativeError=",
+        "goldvalue": 0.02959326,
+        "abs_tol": 0.008
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Uncollided3DPrismMaxP1ScaledError=",
+        "goldvalue": 0.03488252,
+        "abs_tol": 0.008
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Uncollided3DPrismRecombinationError=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Uncollided3DPrismBulkMinimumScalarFlux=",
+        "goldvalue": 0.006443981,
+        "abs_tol": 0.001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Uncollided3DPrismOutflowRelativeError=",
+        "goldvalue": 0.0005795592,
+        "abs_tol": 0.0002
+      }
+    ]
+  },
+  {
+    "file": "uncollided_collided_3d_prism.py",
+    "comment": "Fused device AAO on the scattering prism",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "use_gpu=True",
+      "fused=True"
+    ],
+    "outfileprefix": "uncollided_collided_3d_prism_gpu",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UnstructuredCombinedBalance=",
+        "goldvalue": 0.0,
+        "abs_tol": 2e-05
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UnstructuredCollidedFraction=",
+        "goldvalue": 0.2988837,
+        "abs_tol": 0.01
+      }
+    ]
+  },
+  {
+    "file": "uncollided_3d_reflecting.py",
+    "comment": "Device AAH with reflecting boundaries and uncollided outflow",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "use_gpu=True"
+    ],
+    "outfileprefix": "uncollided_3d_reflecting_gpu",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedReflecting3DMaxAnalyticError=",
+        "goldvalue": 0.009516904,
+        "abs_tol": 0.003
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedReflecting3DRecombinationError=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedReflecting3DCombinedBalance=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedReflecting3DMismatchRejected=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      }
+    ],
+    "env": {
+      "OPENSN_NUM_THREADS": 4
+    }
+  },
+  {
+    "file": "uncollided_kobayashi_case_ii_coarse.py",
+    "comment": "Device CBC on the scattering Kobayashi case II",
+    "num_procs": 1,
+    "weight_class": "intermediate",
+    "requires_gpu": true,
+    "args": [
+      "use_gpu=True"
+    ],
+    "outfileprefix": "uncollided_kobayashi_case_ii_coarse_gpu",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "KobayashiCoarseCaseII_3A_1=",
+        "goldvalue": 5.794039787503701,
+        "abs_tol": 5.794039787503701e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KobayashiCoarseCaseII_3A_2=",
+        "goldvalue": 2.140988946896137,
+        "abs_tol": 2.140988946896137e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KobayashiCoarseCaseII_3A_3=",
+        "goldvalue": 0.893714124212381,
+        "abs_tol": 8.937141242123809e-07
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KobayashiCoarseCaseII_3A_4=",
+        "goldvalue": 0.4750971275139873,
+        "abs_tol": 4.750971275139873e-07
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KobayashiCoarseCaseII_3A_5=",
+        "goldvalue": 0.28668090367549665,
+        "abs_tol": 2.866809036754966e-07
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KobayashiCoarseCaseII_3A_6=",
+        "goldvalue": 0.19244143848474726,
+        "abs_tol": 1.9244143848474726e-07
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KobayashiCoarseCaseII_3A_7=",
+        "goldvalue": 0.10449370166094803,
+        "abs_tol": 1.0449370166094802e-07
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KobayashiCoarseCaseII_3A_8=",
+        "goldvalue": 0.03266284711663605,
+        "abs_tol": 3.2662847116636047e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KobayashiCoarseCaseII_3A_9=",
+        "goldvalue": 0.010740863192609392,
+        "abs_tol": 1.074086319260939e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KobayashiCoarseCaseII_3A_10=",
+        "goldvalue": 0.003359945975437431,
+        "abs_tol": 3.3599459754374306e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KobayashiCoarseCaseII_3B_1=",
+        "goldvalue": 0.19244143848474726,
+        "abs_tol": 1.9244143848474726e-07
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KobayashiCoarseCaseII_3B_2=",
+        "goldvalue": 0.06510943154150807,
+        "abs_tol": 6.510943154150806e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KobayashiCoarseCaseII_3B_3=",
+        "goldvalue": 0.022093625980071994,
+        "abs_tol": 2.2093625980071994e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KobayashiCoarseCaseII_3B_4=",
+        "goldvalue": 0.009830345229280519,
+        "abs_tol": 9.830345229280518e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KobayashiCoarseCaseII_3B_5=",
+        "goldvalue": 0.003416247859279388,
+        "abs_tol": 3.4162478592793876e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KobayashiCoarseCaseII_3B_6=",
+        "goldvalue": 0.0010264659165333454,
+        "abs_tol": 1.0264659165333453e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KobayashiCoarseCaseII_3C_1=",
+        "goldvalue": 0.0003362378448669309,
+        "abs_tol": 3.3623784486693087e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KobayashiCoarseCaseII_3C_2=",
+        "goldvalue": 0.00027967603776026407,
+        "abs_tol": 2.7967603776026404e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KobayashiCoarseCaseII_3C_3=",
+        "goldvalue": 0.00021288896096451085,
+        "abs_tol": 2.1288896096451084e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KobayashiCoarseCaseII_3C_4=",
+        "goldvalue": 0.00024162854170797004,
+        "abs_tol": 2.4162854170797e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KobayashiCoarseCaseII_3C_5=",
+        "goldvalue": 0.00011001257921056696,
+        "abs_tol": 1.1001257921056695e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KobayashiCoarseCaseII_3C_6=",
+        "goldvalue": 4.392413262259531e-05,
+        "abs_tol": 1e-10
+      }
+    ],
+    "env": {
+      "OPENSN_NUM_THREADS": 4
+    }
+  },
+  {
+    "file": "uncollided_delayed_fission_source.py",
+    "comment": "Device AAH with prompt and delayed fission",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "use_gpu=True"
+    ],
+    "outfileprefix": "uncollided_delayed_fission_source_gpu",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedDelayedTotalMaxRelDiff=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedDelayedPromptMaxRelDiff=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedDelayedBalance=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "uncollided_adjoint_reciprocity.py",
+    "comment": "Device AAH against the single-scatter integral",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "use_gpus=True"
+    ],
+    "outfileprefix": "uncollided_adjoint_reciprocity_gpu",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedReciprocityForwardError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.03
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedReciprocityAdjointError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.03
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedReciprocityDifference=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.01
+      }
+    ],
+    "env": {
+      "OPENSN_NUM_THREADS": 4
+    }
+  },
+  {
+    "file": "uncollided_parallel_generate_gpu_input.py",
+    "comment": "Serial uncollided input for the device CBC MPI test",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedParallelFileGenerated=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      }
+    ],
+    "weight_class": "short",
+    "requires_gpu": true
+  },
+  {
+    "file": "uncollided_parallel.py",
+    "comment": "Two-rank device CBC reads the serial uncollided file",
+    "num_procs": 2,
+    "args": [
+      "use_gpu=True",
+      "sweep=\"CBC\""
+    ],
+    "outfileprefix": "uncollided_parallel_cbc_gpu_2",
+    "dependency": "uncollided_parallel_generate_gpu_input.py",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "ParallelEquivalentIntegral=",
+        "goldvalue": 1.115364082,
+        "abs_tol": 1e-08
+      }
+    ],
+    "weight_class": "short",
+    "requires_gpu": true
   }
 ]

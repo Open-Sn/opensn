@@ -65,6 +65,8 @@ void
 SweepChunk::ComputeDestinationsFromAngularFlux(const AngleAggregation& angle_agg,
                                                std::span<const double> psi)
 {
+  if (grid_->GetLocalCells().empty())
+    return;
   OpenSnLogicalErrorIf(psi.empty(),
                        "Rebuilding sweep destinations requires stored angular fluxes.");
   FetchFluxBlocks();

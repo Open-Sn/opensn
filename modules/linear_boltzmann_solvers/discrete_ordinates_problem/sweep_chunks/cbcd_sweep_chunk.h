@@ -37,8 +37,10 @@ public:
 
   const std::vector<CBCD_AngleSet*>& GetAngleSets() const { return angle_sets_; }
 
-  /// Return true when lagged boundary angular fluxes must be uploaded before each sweep.
-  bool NeedsBoundaryUpload() const { return needs_boundary_upload_; }
+  void PrepareDeviceSweep() override;
+
+  /// Return true if this groupset and rank have a reflecting boundary range.
+  bool HasReflectingBoundaryFlux() const { return has_reflecting_boundary_flux_; }
 
   /// Return the number of lanes, one per sweep worker, which is CBCD_NumSweepWorkers of the
   /// number of angle sets and DiscreteOrdinatesProblem::GetGPUCBCSweepWorkers.
@@ -144,6 +146,8 @@ private:
     std::vector<OutgoingFace> submitted_faces;
     bool in_flight = false;
     bool completed = false;
+    /// Device source evaluation that the lane's stream waited for last.
+    std::uint64_t source_wait = 0;
 
     void Poll()
     {
@@ -190,7 +194,9 @@ private:
   std::uint32_t row_selection_limit_ = 0;
   std::atomic_flag logged_row_selection_{};
   /// True when a boundary has lagged angular fluxes for this groupset.
-  bool needs_boundary_upload_ = false;
+  bool has_delayed_boundary_flux_ = false;
+  /// True if any local boundary reflects flux for this groupset.
+  bool has_reflecting_boundary_flux_ = false;
   std::unique_ptr<CBCD_AsynchronousCommunicator> async_comm_;
   /// Borrowed angle sets, owned by the groupset's angle aggregation.
   std::vector<CBCD_AngleSet*> angle_sets_;

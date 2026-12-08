@@ -64,6 +64,7 @@ public:
                  SweepChunk& sweep_chunk,
                  bool deterministic_sweeps);
 
+  /// Run a prepared sweep.
   void Sweep();
 
   void PrepareForSweep(bool use_boundary_source, bool zero_incoming_delayed_psi);

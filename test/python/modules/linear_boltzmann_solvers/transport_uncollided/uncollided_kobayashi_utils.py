@@ -240,6 +240,7 @@ def run_kobayashi_case(
     uncollided_filename,
     results_filename,
     require_existing_uncollided=False,
+    use_gpu=False,
 ):
     uncollided_path = LOCAL_DIR / uncollided_filename
     results_path = LOCAL_DIR / results_filename
@@ -278,6 +279,8 @@ def run_kobayashi_case(
         ],
         xs_map=xs_map,
         uncollided_flux=str(uncollided_path),
+        use_gpus=use_gpu,
+        sweep_type="CBC" if use_gpu else "AAH",
         boundary_conditions=make_boundary_conditions(),
         options={
             "verbose_inner_iterations": True,
