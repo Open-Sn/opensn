@@ -180,7 +180,11 @@ protected:
  *   length_m = L [m = end_material] + sum_k t_k ([before_k = m] - [after_k = m]).
  *
  * This does not depend on the order of the crossings, and a crossing near the start point,
- * such as that of a facet on which the start point lies, carries a weight near zero.
+ * such as that of a facet inside which the start point lies, carries a weight near zero. For a
+ * start point on an edge or a vertex of the hull, the facets that meet there round their
+ * fractions independently, so a crossing at the start point can be kept by one facet and dropped
+ * by the other: INVALID_MATERIAL can then be returned although the lengths are well defined, and
+ * the caller must handle it.
  *
  * lengths must have num_materials entries (the exterior included) and is overwritten. Returns
  * the material at the start point, which is the only material m with

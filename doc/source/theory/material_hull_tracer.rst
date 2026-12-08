@@ -164,7 +164,7 @@ material :math:`B` at its midpoint, :math:`t_1 = 1` and the formula gives
 The sum does not depend on the order of the crossings, so they do not have to be
 sorted or paired. It is anchored at the end point for a reason: a crossing at the
 start point has :math:`t_k \approx 0` and weighs nothing. A start point that lies
-on a hull facet, which is the case of every face quadrature point on a material
+inside a hull facet, which is the case of every face quadrature point on a material
 interface, therefore needs no special treatment. Whether or not round-off reports
 the facet, the lengths are the same.
 
@@ -194,14 +194,25 @@ be reported or not; the lengths are the same either way, but the returned start
 material is the material on either side of the facet. A caller that compares
 must then accept both, as the uncollided problem does for its face quadrature
 points. The end-point rule below does not apply to start points: a start point
-may lie on any facet.
+may lie inside any facet.
+
+A start point on an edge or a vertex of the hull is different, because each of
+the facets that meet there rounds its own fraction. A segment that leaves the
+edge of a region tangentially touches the region and crosses either no facet or
+two, both at fractions within round-off of zero; if one of them rounds into
+:math:`[0, 1]` and the other does not, the crossings are inconsistent and
+``INVALID_MATERIAL`` is returned, although the lengths are well defined. The same
+holds on an edge where three materials meet. A caller whose start points can lie
+on an edge of the hull must therefore handle ``INVALID_MATERIAL``, for instance
+by moving the start point slightly into its cell and tracing again.
 
 The end point
 ~~~~~~~~~~~~~
 
 A crossing at the end point has the full weight :math:`L`, so the end point must
 not lie on a facet that can be reported. ``MaterialHull::FindEndPointExclusions``
-handles this once per end point:
+handles this once per end point, not per segment: it tests every triangle of the
+hull, at a cost proportional to the size of the hull.
 
 - a point inside a material touches no triangle;
 - a point on the domain boundary returns the boundary triangles that contain it.

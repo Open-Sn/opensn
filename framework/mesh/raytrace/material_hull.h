@@ -111,7 +111,8 @@ public:
 
   /**
    * Returns the sorted indices of the triangles that contain a point, to within relative_tolerance
-   * times the longest edge of the triangle.
+   * times the longest edge of the triangle. Every triangle is tested, so the cost is proportional
+   * to the size of the hull.
    */
   std::vector<std::uint32_t> FindTrianglesAt(const Vector3& point,
                                              double relative_tolerance = 1.0e-10) const;
