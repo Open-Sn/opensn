@@ -1680,7 +1680,7 @@
       {
         "type": "KeyValuePair",
         "key": "Crossings                =",
-        "goldvalue": 2565368.0,
+        "goldvalue": 2566106.0,
         "abs_tol": 0.0
       },
       {
@@ -1764,7 +1764,7 @@
       {
         "type": "KeyValuePair",
         "key": "Crossings                =",
-        "goldvalue": 2565368.0,
+        "goldvalue": 2566106.0,
         "abs_tol": 0.0
       },
       {
@@ -1842,7 +1842,7 @@
       {
         "type": "KeyValuePair",
         "key": "Crossings                =",
-        "goldvalue": 19144.0,
+        "goldvalue": 19168.0,
         "abs_tol": 0.0
       },
       {
@@ -1920,7 +1920,7 @@
       {
         "type": "KeyValuePair",
         "key": "Crossings                =",
-        "goldvalue": 19144.0,
+        "goldvalue": 19168.0,
         "abs_tol": 0.0
       },
       {
@@ -1980,13 +1980,13 @@
       {
         "type": "KeyValuePair",
         "key": "Segments                 =",
-        "goldvalue": 3975840.0,
+        "goldvalue": 2095776.0,
         "abs_tol": 0.0
       },
       {
         "type": "KeyValuePair",
         "key": "Crossings                =",
-        "goldvalue": 51827.0,
+        "goldvalue": 51651.0,
         "abs_tol": 0.0
       },
       {
@@ -2010,7 +2010,7 @@
       {
         "type": "KeyValuePair",
         "key": "Most crossings in a cell =",
-        "goldvalue": 227.0,
+        "goldvalue": 226.0,
         "abs_tol": 0.0
       }
     ]
@@ -2046,19 +2046,19 @@
       {
         "type": "KeyValuePair",
         "key": "Segments                 =",
-        "goldvalue": 3975840.0,
+        "goldvalue": 2095776.0,
         "abs_tol": 0.0
       },
       {
         "type": "KeyValuePair",
         "key": "Crossings                =",
-        "goldvalue": 51827.0,
+        "goldvalue": 51651.0,
         "abs_tol": 0.0
       },
       {
         "type": "KeyValuePair",
         "key": "Candidate sets           =",
-        "goldvalue": 2.0,
+        "goldvalue": 4.0,
         "abs_tol": 0.0
       },
       {
@@ -2076,7 +2076,7 @@
       {
         "type": "KeyValuePair",
         "key": "Most crossings in a cell =",
-        "goldvalue": 227.0,
+        "goldvalue": 226.0,
         "abs_tol": 0.0
       }
     ]

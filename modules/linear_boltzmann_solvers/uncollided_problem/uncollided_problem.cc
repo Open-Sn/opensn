@@ -532,8 +532,9 @@ UncollidedProblem::GetInputParameters()
     "direction. \"auto\" is \"source_directions\" with method = \"ray_trace\", where every cell "
     "is ray traced, and \"segment\" with method = \"sweep\", where the near-source cells can be "
     "too few to repay the table of directions of each source. The crossings, and so the "
-    "results, are the same. Paths to the images of a source in reflecting boundaries always "
-    "use \"segment\".");
+    "results, are the same. The paths to the images of a source in reflecting boundaries are "
+    "traced from every cell with either method, so with \"auto\" they use "
+    "\"source_directions\".");
   params.ConstrainParameterRange(
     "hull_tracer_search",
     AllowableRangeList::New({"auto", "segment", "cell_shaft", "source_directions"}));
@@ -711,6 +712,8 @@ UncollidedProblem::UncollidedProblem(const InputParameters& params)
     ray_trace_all_cells_(params.GetParamValue<std::string>("method") == "ray_trace"),
     hull_search_(ResolveHullSearch(params.GetParamValue<std::string>("hull_tracer_search"),
                                    params.GetParamValue<std::string>("method"))),
+    hull_image_search_(
+      ResolveHullSearch(params.GetParamValue<std::string>("hull_tracer_search"), "ray_trace")),
     hull_direction_bins_(params.GetParamValue<unsigned int>("hull_tracer_direction_bins")),
     hull_leaf_size_(params.GetParamValue<unsigned int>("hull_tracer_leaf_size")),
     hull_tracer_statistics_(params.GetParamValue<bool>("hull_tracer_statistics")),
@@ -1536,6 +1539,12 @@ UncollidedProblem::Execute(const std::string& file_name,
               << static_cast<double>(hull_tracer_->GetMemoryBytes()) / bytes_per_megabyte
               << ", largest direction grid "
               << static_cast<double>(max_direction_grid_bytes_) / bytes_per_megabyte;
+    if (unfolded_hull_)
+      log.Log() << "Unfolded material hull memory on each rank (MB): hull " << std::fixed
+                << std::setprecision(1)
+                << static_cast<double>(unfolded_hull_->GetMemoryBytes()) / bytes_per_megabyte
+                << ", tracer "
+                << static_cast<double>(unfolded_tracer_->GetMemoryBytes()) / bytes_per_megabyte;
     if (hull_tracer_statistics_)
       ReportHullStatistics();
   }
@@ -1610,8 +1619,7 @@ UncollidedProblem::RaytraceLineInto(const Cell& cell,
   std::sort(scratch_bp.begin(), scratch_bp.end());
 
   if (ray_tracer_type_ == RayTracerType::MATERIAL_HULL)
-    ComputeHullOpticalDepth(
-      cell, qp_xyz, source_point, scratch_bp, face_index, scratch_mfp, tolerance);
+    ComputeHullOpticalDepth(cell, qp_xyz, source_point, face_index, scratch_mfp);
   else
     ComputeCellWalkOpticalDepth(
       cell, qp_xyz, source_point, scratch_segs, scratch_bp, scratch_mfp, tolerance);
@@ -1635,6 +1643,15 @@ UncollidedProblem::DisplaceStartPoint(const Vector3& point,
     Vector3(-0.734, -0.291, 0.613)};
   return point + static_cast<double>(attempt) * 1.0e-10 * to_centroid +
          1.0e-11 * to_centroid.Norm() * sideways.at(attempt - 1);
+}
+
+Vector3
+UncollidedProblem::MirrorPoint(const Vector3& point, const std::vector<ReflectionPlane>& planes)
+{
+  Vector3 mirrored = point;
+  for (const auto& plane : planes)
+    mirrored -= 2.0 * (plane.normal.Dot(mirrored) - plane.offset) * plane.normal;
+  return mirrored;
 }
 
 std::pair<Vector3, Vector3>
@@ -1750,12 +1767,54 @@ UncollidedProblem::BuildMaterialHull()
       reflecting_triangles.push_back(static_cast<std::uint32_t>(t));
   hull_reflecting_triangles_ = reflecting_triangles;
 
+  // The unfolded hull: the hull mirrored across every combination of the reflecting planes,
+  // which are mutually orthogonal, without the triangles on the planes, whose two sides are then
+  // the same material. Every rank builds the same one.
+  unfolded_hull_.reset();
+  unfolded_tracer_.reset();
+  if (not reflection_planes_.empty())
+  {
+    const size_t num_masks = size_t{1} << reflection_planes_.size();
+    std::vector<HullTriangle> unfolded;
+    unfolded.reserve(num_masks * (triangles.size() - reflecting_triangles.size()));
+    std::vector<ReflectionPlane> planes;
+    for (size_t mask = 0; mask < num_masks; ++mask)
+    {
+      planes.clear();
+      for (size_t p = 0; p < reflection_planes_.size(); ++p)
+        if ((mask & (size_t{1} << p)) != 0)
+          planes.push_back(reflection_planes_[p]);
+      for (size_t t = 0; t < triangles.size(); ++t)
+      {
+        if (std::binary_search(reflecting_triangles.begin(),
+                               reflecting_triangles.end(),
+                               static_cast<std::uint32_t>(t)))
+          continue;
+        HullTriangle mirrored = triangles[t];
+        for (auto& vertex : mirrored.vertices)
+          vertex = MirrorPoint(vertex, planes);
+        // An odd number of reflections reverses the orientation of the vertices. Swapping two
+        // keeps the normal pointing from the back material to the front material.
+        if (planes.size() % 2 == 1)
+          std::swap(mirrored.vertices[1], mirrored.vertices[2]);
+        unfolded.push_back(mirrored);
+      }
+    }
+    unfolded_hull_ =
+      std::make_shared<const MaterialHull>(std::move(unfolded), hull_->GetBlockIDs());
+    unfolded_tracer_ =
+      HullSegmentTracer::Create(hull_tracer_backend_, unfolded_hull_, hull_leaf_size_);
+  }
+
   for (size_t i = 0; i < source_points_.size(); ++i)
   {
     auto& source_point = source_points_[i];
     try
     {
       source_point.hull_excluded_triangles = hull_->FindEndPointExclusions(source_point.location);
+      if (unfolded_hull_)
+        source_point.unfolded_excluded_triangles =
+          unfolded_hull_->FindEndPointExclusions(source_point.location);
     }
     catch (const std::invalid_argument&)
     {
@@ -1788,52 +1847,59 @@ UncollidedProblem::BuildMaterialHull()
     source_point.hull_material = lowest_material;
   }
 
-  // The folded path of an image source ends at its physical source. A source on a reflecting
-  // plane has fewer images than the others.
+  // The path of an image source is traced in the unfolded hull, where it ends at its physical
+  // source. A source on a reflecting plane has fewer images than the others.
   for (auto& image_source : reflected_source_points_)
   {
     const auto& physical_source = source_points_.at(image_source.physical_source_index);
     image_source.hull_material = physical_source.hull_material;
     image_source.hull_excluded_triangles.clear();
-    std::set_union(physical_source.hull_excluded_triangles.begin(),
-                   physical_source.hull_excluded_triangles.end(),
-                   reflecting_triangles.begin(),
-                   reflecting_triangles.end(),
-                   std::back_inserter(image_source.hull_excluded_triangles));
+    image_source.unfolded_excluded_triangles = physical_source.unfolded_excluded_triangles;
   }
 
   hull_retraced_segments_ = 0;
   log.Log() << "Material hull: " << triangles.size() << " triangles between " << num_materials
             << " materials and the exterior, " << hull_tracer_backend_ << " tracer, built in "
             << std::fixed << std::setprecision(3) << timer.GetTime() / 1000.0 << " s";
+  if (unfolded_hull_)
+    log.Log() << "Material hull: unfolded across " << reflection_planes_.size()
+              << " reflecting planes for the image sources, "
+              << unfolded_hull_->GetTriangles().size() << " triangles";
   std::string search = "\"segment\"";
   if (hull_search_ == HullSearch::CELL_SHAFT)
     search = "\"cell_shaft\"";
   else if (hull_search_ == HullSearch::SOURCE_DIRECTIONS)
     search = "\"source_directions\" with " + std::to_string(hull_direction_bins_) + " bins";
   log.Log() << "Material hull: search " << search;
+  if (unfolded_hull_ and hull_image_search_ != hull_search_)
+    log.Log() << "Material hull: search of the paths to image sources \""
+              << (hull_image_search_ == HullSearch::SOURCE_DIRECTIONS ? "source_directions"
+                                                                      : "segment")
+              << "\"";
 }
 
 void
 UncollidedProblem::ComputeHullOpticalDepth(const Cell& cell,
                                            const Vector3& qp_xyz,
                                            const SourcePoint& source_point,
-                                           const std::vector<double>& breakpoints,
                                            const int face_index,
-                                           std::vector<double>& optical_depth,
-                                           const double tolerance)
+                                           std::vector<double>& optical_depth)
 {
   thread_local std::vector<HullSegment> pieces;
   thread_local HullCrossings crossings;
   thread_local std::vector<double> lengths;
   thread_local std::vector<double> piece_lengths;
-  thread_local std::vector<double> displaced_breakpoints;
 
   const std::uint32_t exterior = hull_->GetExteriorIndex();
   const std::uint32_t num_materials = exterior + 1;
   const std::uint32_t cell_material = cell_hull_materials_[cell.local_id];
   const Vector3 to_centroid = cell.centroid - qp_xyz;
-  const Vector3 unfolded_direction = source_point.location - qp_xyz;
+  // The path to an image source ends at its physical source in the unfolded hull.
+  const bool unfolded = not source_point.reflection_planes.empty();
+  OpenSnLogicalErrorIf(unfolded and unfolded_tracer_ == nullptr,
+                       GetName() + ": an image source has no unfolded material hull.");
+  const Vector3& apex =
+    unfolded ? source_points_[source_point.physical_source_index].location : source_point.location;
   HullStatistics& statistics = ThreadHullStatistics();
   ++statistics.paths;
   const auto Now = [this]()
@@ -1881,55 +1947,25 @@ UncollidedProblem::ComputeHullOpticalDepth(const Cell& cell,
   double total_length = 0.0;
   for (size_t attempt = 0; attempt <= num_start_displacements and not consistent; ++attempt)
   {
-    // The pieces of the path between the reflecting planes, each folded back into the domain.
-    // A displaced start point moves the whole unfolded path, and with it the points where the
-    // path meets the reflecting planes: one of them can lie on the edge where a material
-    // interface meets a reflecting plane, which a displaced first piece alone would not leave.
-    Vector3 path_start = qp_xyz;
-    Vector3 path_direction = unfolded_direction;
-    const std::vector<double>* path_breakpoints = &breakpoints;
-    if (attempt > 0)
-    {
-      path_start = DisplaceStartPoint(qp_xyz, to_centroid, attempt);
-      path_direction = source_point.location - path_start;
-      if (not source_point.reflection_planes.empty())
-      {
-        displaced_breakpoints.assign({0.0, 1.0});
-        for (const auto& plane : source_point.reflection_planes)
-        {
-          const double denominator = plane.normal.Dot(path_direction);
-          if (denominator == 0.0)
-            continue;
-          const double t = (plane.offset - plane.normal.Dot(path_start)) / denominator;
-          if (t > tolerance and t < 1.0 - tolerance)
-            displaced_breakpoints.push_back(t);
-        }
-        std::sort(displaced_breakpoints.begin(), displaced_breakpoints.end());
-        path_breakpoints = &displaced_breakpoints;
-      }
-    }
+    // The path to a physical source is one segment. The path to an image source is traced in
+    // the unfolded hull, as the straight segment from the mirrored point to the physical source.
+    const Vector3 path_start =
+      attempt > 0 ? DisplaceStartPoint(qp_xyz, to_centroid, attempt) : qp_xyz;
     pieces.clear();
-    for (size_t interval = 0; interval + 1 < path_breakpoints->size(); ++interval)
-    {
-      const auto [piece_start, piece_end] = FoldSegment(path_start,
-                                                        path_direction,
-                                                        (*path_breakpoints)[interval],
-                                                        (*path_breakpoints)[interval + 1],
-                                                        source_point.reflection_planes);
-      if ((piece_end - piece_start).Norm() <= tolerance)
-        continue;
-      pieces.push_back({piece_start, piece_end});
-    }
+    if (unfolded)
+      pieces.push_back({MirrorPoint(path_start, source_point.reflection_planes), apex});
+    else
+      pieces.push_back({path_start, path_start + (source_point.location - path_start)});
     if (attempt > 0)
       ++hull_retraced_segments_;
 
     const auto start = Now();
-    // The direction grid is that of one physical source and its unfolded paths.
-    const DirectionGridTracer* direction_grid = hull_direction_grid_.get();
-    if (direction_grid != nullptr and (not source_point.reflection_planes.empty() or
-                                       direction_grid->GetApex().x != source_point.location.x or
-                                       direction_grid->GetApex().y != source_point.location.y or
-                                       direction_grid->GetApex().z != source_point.location.z))
+    // The direction grid is that of one physical source, in the hull or in the unfolded hull.
+    const DirectionGridTracer* direction_grid =
+      unfolded ? unfolded_direction_grid_.get() : hull_direction_grid_.get();
+    if (direction_grid != nullptr and
+        (direction_grid->GetApex().x != apex.x or direction_grid->GetApex().y != apex.y or
+         direction_grid->GetApex().z != apex.z))
       direction_grid = nullptr;
     // The candidates are those of the paths that start in the box of the cell and end at the
     // source. Any other path searches the hull itself.
@@ -1947,6 +1983,9 @@ UncollidedProblem::ComputeHullOpticalDepth(const Cell& cell,
       direction_grid->Trace(pieces, crossings, statistics.counters);
     else if (in_shaft)
       hull_tracer_->TraceCandidates(pieces, candidates->candidates, crossings, statistics.counters);
+    else if (unfolded)
+      unfolded_tracer_->Trace(
+        pieces, source_point.unfolded_excluded_triangles, crossings, statistics.counters);
     else
       hull_tracer_->Trace(
         pieces, source_point.hull_excluded_triangles, crossings, statistics.counters);
@@ -2051,33 +2090,35 @@ UncollidedProblem::GetHullCandidates(const Cell& cell, const SourcePoint& source
 }
 
 void
-UncollidedProblem::BuildHullDirectionGrid(const SourcePoint& source_point)
+UncollidedProblem::BuildHullDirectionGrid(const SourcePoint& source_point, const bool unfolded)
 {
   const auto start = std::chrono::steady_clock::now();
+  auto& grid = unfolded ? unfolded_direction_grid_ : hull_direction_grid_;
   try
   {
-    hull_direction_grid_ =
-      std::make_unique<const DirectionGridTracer>(hull_tracer_,
-                                                  source_point.location,
-                                                  source_point.hull_excluded_triangles,
-                                                  hull_direction_bins_);
+    grid = std::make_unique<const DirectionGridTracer>(
+      unfolded ? unfolded_tracer_ : hull_tracer_,
+      source_point.location,
+      unfolded ? source_point.unfolded_excluded_triangles : source_point.hull_excluded_triangles,
+      hull_direction_bins_);
   }
   catch (const DirectionGridTracer::TooLarge& error)
   {
     // Every rank builds the same grid from the same hull, so every rank falls back. The message
     // of the exception holds one sentence or more, so the warning has several.
-    hull_direction_grid_.reset();
-    log.Log0Warning() << GetName() << ": " << error.what() << " The source at "
+    grid.reset();
+    log.Log0Warning() << GetName() << ": " << error.what() << " The "
+                      << (unfolded ? "images of the source" : "source") << " at "
                       << source_point.location.PrintStr()
                       // terminal-output-ok: several sentences, the first from the exception
-                      << " is traced with the \"segment\" search instead.";
+                      << (unfolded ? " are" : " is")
+                      << " traced with the \"segment\" search instead.";
     return;
   }
   const std::scoped_lock lock(hull_statistics_mutex_);
-  max_direction_grid_bytes_ =
-    std::max(max_direction_grid_bytes_, hull_direction_grid_->GetMemoryBytes());
+  max_direction_grid_bytes_ = std::max(max_direction_grid_bytes_, grid->GetMemoryBytes());
   ++hull_statistics_.counters.candidate_sets;
-  hull_statistics_.counters.candidate_triangles += hull_direction_grid_->GetNumEntries();
+  hull_statistics_.counters.candidate_triangles += grid->GetNumEntries();
   if (hull_tracer_statistics_)
   {
     const auto elapsed = static_cast<std::uint64_t>(
@@ -2210,10 +2251,28 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
   std::mutex exception_mutex;
   Timer progress_timer;
 
+  // With the "source_directions" search, the images of one physical source at a time are
+  // traced with the direction grid of that source in the unfolded hull, whose paths all end at
+  // the physical source. Otherwise the cells are taken once, with all the images.
+  const bool by_physical_source = ray_tracer_type_ == RayTracerType::MATERIAL_HULL and
+                                  hull_image_search_ == HullSearch::SOURCE_DIRECTIONS;
+  std::vector<std::pair<size_t, size_t>> image_ranges;
+  for (size_t i = 0; i < reflected_source_points_.size(); ++i)
+    if (image_ranges.empty() or
+        (by_physical_source and reflected_source_points_[i].physical_source_index !=
+                                  reflected_source_points_[i - 1].physical_source_index))
+      image_ranges.emplace_back(i, i + 1);
+    else
+      image_ranges.back().second = i + 1;
+  const size_t num_cell_passes = image_ranges.size() * num_cells;
+
   log.Log() << "Directly projecting " << reflected_source_points_.size()
             << " reflected image sources over " << num_cells << " cells with " << num_threads
-            << " threads";
+            << " threads"
+            << (by_physical_source ? ", one physical source at a time in the unfolded hull" : "");
 
+  size_t images_begin = 0;
+  size_t images_end = 0;
   auto ProjectCells = [&](const size_t thread_id)
   {
     try
@@ -2242,8 +2301,9 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
           num_moments,
           std::vector<Vector<double>>(num_groups_, Vector<double>(cell_num_nodes, 0.0)));
 
-        for (const auto& source_point : reflected_source_points_)
+        for (size_t image = images_begin; image < images_end; ++image)
         {
+          const auto& source_point = reflected_source_points_[image];
           std::vector<Vector<double>> image_phi(num_groups_, Vector<double>(cell_num_nodes, 0.0));
           for (const auto& qp : fe_vol_data.GetQuadraturePointIndices())
           {
@@ -2357,7 +2417,7 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
         if (progress_interval > 0)
         {
           const auto completed_percent =
-            static_cast<unsigned int>(100 * completed / std::max<size_t>(1, num_cells));
+            static_cast<unsigned int>(100 * completed / std::max<size_t>(1, num_cell_passes));
           auto next_percent = next_progress_percent.load(std::memory_order_relaxed);
           while (completed_percent >= next_percent and next_percent <= 100)
             if (next_progress_percent.compare_exchange_weak(
@@ -2367,19 +2427,19 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
             {
               const double elapsed_seconds = progress_timer.GetTime() / 1000.0;
               const double remaining_seconds = elapsed_seconds *
-                                               static_cast<double>(num_cells - completed) /
+                                               static_cast<double>(num_cell_passes - completed) /
                                                static_cast<double>(completed);
               log.Log() << std::fixed << std::setprecision(1)
-                        << "Reflected projection progress: " << completed << " / " << num_cells
-                        << " cells (" << completed_percent << "%), elapsed "
+                        << "Reflected projection progress: " << completed << " / "
+                        << num_cell_passes << " cells (" << completed_percent << "%), elapsed "
                         << FormatDuration(elapsed_seconds) << ", ETA "
                         << FormatDuration(remaining_seconds);
               break;
             }
         }
       }
-      thread_removals[thread_id] = local_removal;
-      thread_outflows[thread_id] = local_outflow;
+      thread_removals[thread_id] += local_removal;
+      thread_outflows[thread_id] += local_outflow;
       FlushHullThreadStatistics();
     }
     catch (...)
@@ -2390,13 +2450,22 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
     }
   };
 
-  WorkerThreads workers(num_threads > 0 ? num_threads - 1 : 0);
-  for (size_t thread_id = 1; thread_id < num_threads; ++thread_id)
-    workers.Launch(ProjectCells, thread_id);
-  ProjectCells(0);
-  workers.JoinAll();
-  if (worker_exception)
-    std::rethrow_exception(worker_exception);
+  for (const auto& [begin, end] : image_ranges)
+  {
+    images_begin = begin;
+    images_end = end;
+    if (by_physical_source)
+      BuildHullDirectionGrid(
+        source_points_.at(reflected_source_points_[begin].physical_source_index), true);
+    WorkerThreads workers(num_threads > 0 ? num_threads - 1 : 0);
+    for (size_t thread_id = 1; thread_id < num_threads; ++thread_id)
+      workers.Launch(ProjectCells, thread_id);
+    ProjectCells(0);
+    workers.JoinAll();
+    unfolded_direction_grid_.reset();
+    if (worker_exception)
+      std::rethrow_exception(worker_exception);
+  }
 
   reflected_removal_ += std::accumulate(thread_removals.begin(), thread_removals.end(), 0.0);
   out_flow_ += std::accumulate(thread_outflows.begin(), thread_outflows.end(), 0.0);

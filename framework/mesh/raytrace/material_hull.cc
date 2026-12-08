@@ -163,18 +163,30 @@ MaterialHull::Extract(const Mesh& grid, const FaceSelection selection)
           OpenSnLogicalErrorIf(num_vertices < 3,
                                "Cell " + std::to_string(cell->global_id) + " face " +
                                  std::to_string(f) + " has fewer than three vertices.");
-          // One triangle per edge of the face around the face centroid: the side triangles of the
-          // piecewise-linear discretization, for a face with three vertices too.
-          for (std::size_t side = 0; side < num_vertices; ++side)
-            Emit(grid.GlobalVertex(vertex_ids[side]),
-                 grid.GlobalVertex(vertex_ids[(side + 1) % num_vertices]),
-                 face.centroid,
+          // A face with three vertices is planar and is kept whole. Any other face gives one
+          // triangle per edge around the face centroid: the side triangles of the piecewise-linear
+          // discretization.
+          if (num_vertices == 3)
+            Emit(grid.GlobalVertex(vertex_ids[0]),
+                 grid.GlobalVertex(vertex_ids[1]),
+                 grid.GlobalVertex(vertex_ids[2]),
                  cell->block_id,
                  front_block,
                  boundary_id,
                  cell->global_id,
                  f,
-                 side);
+                 0);
+          else
+            for (std::size_t side = 0; side < num_vertices; ++side)
+              Emit(grid.GlobalVertex(vertex_ids[side]),
+                   grid.GlobalVertex(vertex_ids[(side + 1) % num_vertices]),
+                   face.centroid,
+                   cell->block_id,
+                   front_block,
+                   boundary_id,
+                   cell->global_id,
+                   f,
+                   side);
         }
 
       constexpr auto max_count = static_cast<std::size_t>(std::numeric_limits<int>::max());

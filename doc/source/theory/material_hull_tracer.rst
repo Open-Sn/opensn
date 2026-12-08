@@ -55,17 +55,18 @@ faces of the mesh and keeps a face when
 - it is a domain-boundary face. Its far side is the *exterior*, a material of its
   own with a zero cross section.
 
-A kept face is turned into triangles in the same way the piecewise-linear
-spatial discretization defines the surface of a cell: it is split into one
-triangle per edge around the face centroid, which is the average of the face
-vertices. The tracer therefore sees the faceted geometry of the solver,
-including for non-planar faces, and each hull triangle is a side triangle of the
-discretization, identified by its cell, face and side.
+A kept face with more than three vertices is turned into triangles in the same
+way the piecewise-linear spatial discretization defines the surface of a cell:
+it is split into one triangle per edge around the face centroid, which is the
+average of the face vertices. The tracer therefore sees the faceted geometry of
+the solver, including for non-planar faces, and each such hull triangle is a
+side triangle of the discretization, identified by its cell, face and side.
 
-A face with three vertices is planar, so splitting it does not change the
-surface. It is split all the same: the rule is then the same for every face, at
-the cost of three times as many triangles on tetrahedral meshes and of about one
-fifth more tracing time there.
+A face with three vertices is planar, so splitting it would not change the
+surface: it is kept as one triangle, with side 0. On a tetrahedral mesh this
+gives a third of the triangles of the split, and no edges or vertices inside a
+face for a segment to pass through. Two neighboring faces share their mesh
+edges whether or not they are split, so the hull stays closed.
 
 Each triangle stores its three vertices, the material on each side, the boundary
 id of a boundary face, and the cell, face and side it comes from. The normal
@@ -351,12 +352,13 @@ else, the quadrature points, the projection, the exact integration next to the
 source and the conservation correction, is shared by the two tracers.
 
 ``hull_tracer_search`` selects how ``ComputeHullOpticalDepth`` finds the
-crossings of a path that is not folded, which runs from a point of a cell to a
-physical source. Its default, ``"auto"``, is resolved by ``ResolveHullSearch``
+crossings of a path. Its default, ``"auto"``, is resolved by ``ResolveHullSearch``
 when the problem is constructed: ``"source_directions"`` with
 ``method="ray_trace"``, where the table of a source serves every cell, and
 ``"segment"`` with ``method="sweep"``, where it would serve the near-source
-cells only. ``BuildMaterialHull`` logs the search in use.
+cells only. The paths to image sources are traced from every cell with either
+method, so for them ``"auto"`` is always ``"source_directions"``.
+``BuildMaterialHull`` logs the searches in use.
 
 - ``"segment"``: ``Trace``, for every path.
 - ``"cell_shaft"``: each thread keeps the candidates of the cell and source it
@@ -372,8 +374,11 @@ cells only. ``BuildMaterialHull`` logs the search in use.
   default. The problem then traces the paths to that source with ``Trace``, and
   warns.
 
-A path to an image source is folded into pieces that do not end at a common
-point, and always uses ``Trace``.
+For a path to an image source, ``"source_directions"`` uses the grid of its
+physical source in the unfolded hull (below): ``ProjectReflectedImageSources``
+then takes the images of one physical source at a time and builds that grid
+before their cells are traced. ``"segment"`` and ``"cell_shaft"`` use ``Trace``
+on the unfolded hull.
 
 ``hull_tracer_statistics`` gathers a ``HullTraceCounters`` and the time of the
 searches in each thread; the threads add them to those of the problem when they
@@ -392,10 +397,7 @@ rank 0 and orders them by global cell id.
 - If the check fails, the start point is displaced into the cell by about
   :math:`10^{-10}` of its distance to the cell centroid, slightly sideways so
   that it also leaves any plane of symmetry, and the path is traced again, up
-  to four times. For an image source, the whole unfolded path is moved with
-  its start point, so the points where it meets the reflecting planes move
-  too: one of them can lie on the edge where a material interface meets a
-  reflecting plane. The number of retries is logged: a path traced again twice
+  to four times. The number of retries is logged: a path traced again twice
   counts twice.
 - A path to a physical source on a vacuum boundary can reach the source from the
   exterior, through a vacuum region of a non-convex domain. It crosses one of
@@ -408,17 +410,29 @@ rank 0 and orders them by global cell id.
   exterior is an error: an image source must see every cell through the mesh.
   A path to a physical source in that case gives zero flux, as described below.
 
-The path to an image source is folded at the reflecting planes. Its pieces are
-traced together and processed from the source end backwards: the material at the
-start of a piece is the material at the end of the piece before it. A folded
-path touches the reflecting boundaries without crossing them, so their triangles
-are excluded for image sources.
+The path to an image source is not folded at the reflecting planes. When the
+mesh has reflecting boundaries, ``BuildMaterialHull`` also builds the *unfolded
+hull*: the hull mirrored across every combination of the reflecting planes,
+which are mutually orthogonal, without the triangles on the planes, whose two
+sides are then the same material. A mirrored triangle keeps its materials; after
+an odd number of reflections two of its vertices are swapped, so that its normal
+still points from the back material to the front material. The path from a
+point to an image source, unfolded, is the mirror image of the straight segment
+from the mirrored point (``MirrorPoint``) to the physical source, and that
+segment is traced in the unfolded hull, with the triangles of the unfolded hull
+at the physical source excluded (``SourcePoint::unfolded_excluded_triangles``).
+Every image of a source thus ends at the same point, and one direction grid
+serves the source and all its images. The unfolded hull has :math:`2^p` times
+the triangles of the hull, less those on the planes, for :math:`p` reflecting
+planes. Tracing a straight segment also avoids the points where a folded path
+meets the planes, which can lie on the edge where a material interface meets a
+reflecting plane.
 
 A source on reflecting planes has no image across them
 (``SourcePoint::on_plane_mask``), so sources can have different numbers of
 images. Each image records the index of its physical source
 (``physical_source_index``), from which ``BuildMaterialHull`` takes its end
-material and its excluded triangles.
+material and its excluded triangles in the unfolded hull.
 
 The cell walk (``ray_tracer="cell_walk"``) does not use the hull. It follows a
 path from cell to cell with ``MeshSegmentTracer``

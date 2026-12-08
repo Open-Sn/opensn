@@ -839,8 +839,9 @@ The default, ``"auto"``, is ``"source_directions"`` with ``method="ray_trace"``
 and ``"segment"`` with ``method="sweep"``. A value given explicitly is used
 with either method.
 
-Paths to the images of a source in reflecting boundaries are folded at the
-boundaries and always use ``"segment"``.
+Paths to the images of a source in reflecting boundaries are straight segments
+in the hull mirrored across the reflecting planes. They are traced from every
+cell with either method, so with ``"auto"`` they use ``"source_directions"``.
 
 With every cell ray traced, ``"source_directions"`` with 128 bins took 2.3 to
 3.7 times less solver time than ``"segment"`` on the problems it was measured

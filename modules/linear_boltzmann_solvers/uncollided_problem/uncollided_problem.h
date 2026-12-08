@@ -95,11 +95,13 @@ protected:
     std::shared_ptr<LogicalVolume> near_source_logvol;
     std::vector<ReflectionPlane> reflection_planes;
     /// Material-hull ray tracer only: the hull material at the source, and the sorted hull
-    /// triangles that a path ending at the source ignores. For an image source these are the
-    /// material of its physical source, where its folded path ends, and the triangles at that
-    /// source and on the reflecting boundaries.
+    /// triangles that a path ending at the source ignores. For an image source, the material is
+    /// that of its physical source, where its path ends.
     std::uint32_t hull_material = 0;
     std::vector<std::uint32_t> hull_excluded_triangles;
+    /// Material-hull ray tracer with reflecting boundaries only: the sorted triangles of the
+    /// unfolded hull at the physical source, which the paths to it and to its images ignore.
+    std::vector<std::uint32_t> unfolded_excluded_triangles;
     /// Bit p is set when reflection_planes_[p] contains the physical source. Such a plane has no
     /// image across it: the image coincides with the source, whose strength is that of the whole
     /// source, and the source emits domain_fraction = 2^-k of it into the domain, with k the
@@ -594,22 +596,30 @@ protected:
    *
    * A path to a physical source that leaves a non-convex domain, through the exterior material
    * of the hull, gets an infinite optical depth and is counted in rays_left_mesh_, as with the
-   * cell walk; a path to an image source that leaves the mesh is an error. Thread-safe.
+   * cell walk; a path to an image source that leaves the mesh is an error.
+   *
+   * The path to an image source is traced in the unfolded hull: it is the mirror image, across
+   * the reflecting planes of the image, of the straight path from the mirrored point to the
+   * physical source. Thread-safe.
    */
   void ComputeHullOpticalDepth(const Cell& cell,
                                const Vector3& qp_xyz,
                                const SourcePoint& source_point,
-                               const std::vector<double>& breakpoints,
                                int face_index,
-                               std::vector<double>& optical_depth,
-                               double tolerance);
+                               std::vector<double>& optical_depth);
 
   /// Builds the material hull, its tracer and the hull data of the source points. Collective.
   void BuildMaterialHull();
 
   /// Builds the direction grid of a physical source, with hull_tracer_search =
-  /// "source_directions". Not thread-safe.
-  void BuildHullDirectionGrid(const SourcePoint& source_point);
+  /// "source_directions": on the hull into hull_direction_grid_, or, when unfolded is true, on
+  /// the unfolded hull into unfolded_direction_grid_, for the images of the source. Not
+  /// thread-safe.
+  void BuildHullDirectionGrid(const SourcePoint& source_point, bool unfolded = false);
+
+  /// Returns the mirror image of a point across each of the planes, which are mutually
+  /// orthogonal, so the order does not matter.
+  static Vector3 MirrorPoint(const Vector3& point, const std::vector<ReflectionPlane>& planes);
 
   /// Integrals of the uncollided flux of a point source over a cell.
   struct ExactCellIntegrals
@@ -709,6 +719,9 @@ protected:
   /// (method = "ray_trace").
   bool ray_trace_all_cells_ = false;
   HullSearch hull_search_ = HullSearch::SEGMENT;
+  /// Search of the paths to image sources, which every cell is traced to whatever the method:
+  /// "auto" is resolved as for method = "ray_trace".
+  HullSearch hull_image_search_ = HullSearch::SEGMENT;
   /// Number of bins along each side of a face of the direction grid.
   unsigned int hull_direction_bins_ = 0;
   /// Largest number of triangles in a leaf of the hierarchy of the "bvh" tracer.
@@ -727,6 +740,15 @@ protected:
   /// Hull triangles on reflecting boundaries, sorted: a path folded there touches them without
   /// crossing them.
   std::vector<std::uint32_t> hull_reflecting_triangles_;
+  /// With reflecting boundaries: the hull mirrored across every combination of the reflecting
+  /// planes, without the triangles on the planes, and its tracer. The path from a point to an
+  /// image source is the mirror image of the straight path from the mirrored point to the
+  /// physical source, which is traced in this hull.
+  std::shared_ptr<const MaterialHull> unfolded_hull_;
+  std::shared_ptr<const HullSegmentTracer> unfolded_tracer_;
+  /// The triangles of the unfolded hull by direction seen from the physical source whose images
+  /// are being traced, with hull_tracer_search = "source_directions".
+  std::unique_ptr<const DirectionGridTracer> unfolded_direction_grid_;
 
   /// Emission rate of the volumetric sources in each hull material, /cm^3/s, indexed
   /// [material][group]; the exterior emits nothing. Empty without volumetric sources.

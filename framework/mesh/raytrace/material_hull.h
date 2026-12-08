@@ -37,7 +37,10 @@ struct HullTriangle
   std::uint64_t owner_cell = 0;
   /// Face index in the owner cell.
   std::uint32_t face = 0;
-  /// Index of the triangle in the face, from face vertices side and side + 1 and the centroid.
+  /**
+   * Index of the triangle in the face, from face vertices side and side + 1 and the centroid, or
+   * 0 for a face with three vertices, kept whole.
+   */
   std::uint32_t side = 0;
 };
 
@@ -49,10 +52,11 @@ struct HullTriangle
  * surfaces as triangles: a face is kept when its two cells have different block ids or when it is
  * a domain-boundary face, whose far side is the exterior.
  *
- * Every face is split into one triangle per edge around the face centroid. These are the side
- * triangles of the piecewise-linear spatial discretization, so the hull is the surface the solver
- * uses, including for non-planar faces, and a hull triangle is identified by the (cell, face,
- * side) of a side triangle. A face with three vertices is split too, for uniformity.
+ * A face with more than three vertices is split into one triangle per edge around the face
+ * centroid. These are the side triangles of the piecewise-linear spatial discretization, so the
+ * hull is the surface the solver uses, including for non-planar faces, and a hull triangle is
+ * identified by the (cell, face, side) of a side triangle. A face with three vertices is planar
+ * and is one triangle, with side 0: splitting it would not change the surface.
  *
  * The hull of the whole mesh is replicated on every MPI rank and its triangles are sorted by
  * (owner cell global id, face, side), so it does not depend on the partitioning. Its memory cost

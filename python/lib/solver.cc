@@ -1273,7 +1273,9 @@ WrapLBS(py::module& slv)
         result to the last bit; they differ in cost and memory.
 
         ``'auto'`` is ``'source_directions'`` with ``method='ray_trace'`` and
-        ``'segment'`` with ``method='sweep'``.
+        ``'segment'`` with ``method='sweep'``, except for the paths to image
+        sources, which are traced from every cell with either method and use
+        ``'source_directions'``.
 
         ``'segment'`` searches the hull for every path.
 
@@ -1290,12 +1292,14 @@ WrapLBS(py::module& slv)
         of the hull. Each rank holds one table per source at a time, whose
         size grows with ``hull_tracer_direction_bins``, and building it takes
         about as long as tracing a few thousand paths. It does not pay off
-        for a small mesh on many ranks, for the paths to the images of a
-        source, or for the few near-source cells of ``method='sweep'`` with
-        many sources.
+        for a small mesh on many ranks, or for the few near-source cells of
+        ``method='sweep'`` with many sources.
 
-        Paths to the images of a source in reflecting boundaries are folded
-        and always use ``'segment'``.
+        With reflecting boundaries, the paths to the images of a source are
+        traced as straight paths to the source in the hull mirrored across the
+        reflecting planes; ``'source_directions'`` then builds a second table
+        for the source in that hull, and ``'cell_shaft'`` uses ``'segment'``
+        for them.
     hull_tracer_direction_bins : int, default=128
         Number of bins along each side of the six faces of the cube of
         directions of ``hull_tracer_search='source_directions'``, between 1
@@ -1307,13 +1311,13 @@ WrapLBS(py::module& slv)
     hull_tracer_statistics : bool, default=False
         Report the work of the ``'material_hull'`` ray tracer at the end of
         :meth:`UncollidedSolver.Execute`, summed over the ranks and threads:
-        the number of paths; of segments, a path folded at reflecting
-        boundaries having several; of tests of a segment against a bound of
+        the number of paths; of segments, a ray of a volumetric source folded
+        at reflecting boundaries having several; of tests of a segment against a bound of
         triangles, which is a box of the hierarchy or the rectangle of a
         triangle in the table of directions; of segment-triangle tests; of
         crossings; of candidate sets, one per cell and source with
         ``'cell_shaft'`` and one per source and rank with
-        ``'source_directions'``; of box tests made to collect them and of
+        ``'source_directions'``, two with reflecting boundaries; of box tests made to collect them and of
         triangles in them; the time spent finding the crossings; and the part
         of it spent building the candidate sets. The counts do not depend on
         the machine. The timing adds two clock readings per path. The same
