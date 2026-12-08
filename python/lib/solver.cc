@@ -1579,7 +1579,8 @@ WrapLBS(py::module& slv)
     use_gpus : bool, default=False
         A flag specifying whether GPU acceleration is used for the sweep. Both
         ```AAH``` and ```CBC``` sweep types support GPU acceleration.
-        The value must be the same on all MPI ranks.
+        The value must be the same on all MPI ranks. Setup raises ``RuntimeError`` on all
+        ranks if a GPU mesh cell has more than 10 spatial degrees of freedom.
 
     Notes
     -----

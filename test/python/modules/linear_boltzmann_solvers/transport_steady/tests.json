@@ -4399,5 +4399,14 @@
         "abs_tol": 1e-11
       }
     ]
+  },
+  {
+    "file": "gpu_cell_dof_limit.py",
+    "comment": "Both ranks reject the 11-DOF cell with a runtime error.",
+    "num_procs": 2,
+    "requires_gpu": true,
+    "checks": [
+      {"type": "KeyValuePair", "key": "GPU_DOF_LIMIT_REJECTED_RANKS=", "goldvalue": 2, "abs_tol": 0}
+    ]
   }
 ]

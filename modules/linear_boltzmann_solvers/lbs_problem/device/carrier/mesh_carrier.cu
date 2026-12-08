@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/lbs_problem/device/carrier/mesh_carrier.h"
+#include <array>
 #include <format>
+#include <stdexcept>
+#include <utility>
 
 namespace opensn
 {
@@ -91,7 +94,8 @@ MeshCarrier::Assemble(LBSProblem& lbs_problem, TotalXSCarrier& xs, OutflowCarrie
   std::uint64_t* offset_cell_data = reinterpret_cast<std::uint64_t*>(data);
   data = reinterpret_cast<char*>(offset_cell_data + num_cells);
   std::uint64_t saved_psi_index = 0;
-  for (char* cell_data = data; const auto& cell : mesh.GetLocalCells())
+  char* cell_data = data;
+  for (const auto& cell : mesh.GetLocalCells())
   {
     std::size_t cell_num_faces = cell->faces.size();
     const CellMapping& cell_mapping = discretization.GetCellMapping(*cell);
@@ -159,6 +163,31 @@ MeshCarrier::Assemble(LBSProblem& lbs_problem, TotalXSCarrier& xs, OutflowCarrie
       // number of face node
       std::uint64_t* num_face_nodes_data = reinterpret_cast<std::uint64_t*>(face_data);
       std::size_t num_face_nodes = face_node_mappings[f].size();
+      // The device sweep holds a face's per-node data in arrays of the cell's DOF count.
+      if (num_face_nodes > cell_num_nodes)
+      {
+        throw std::runtime_error(
+          std::format("GPU acceleration error: face {} of cell local ID {} has {} nodes, more than "
+                      "the {} nodes of its cell.",
+                      f,
+                      cell->local_id,
+                      num_face_nodes,
+                      cell_num_nodes));
+      }
+      // Register-resident face assembly requires a unique face node for each mapped cell node.
+      std::array<bool, LBSProblem::max_dofs_gpu> on_face{};
+      for (const int node : face_node_mappings[f])
+      {
+        if (node < 0 or std::cmp_greater_equal(node, cell_num_nodes) or on_face[node])
+          throw std::runtime_error(
+            std::format("GPU acceleration error: face {} of cell local ID {} maps a face node to "
+                        "cell node {}, which is out of range or repeated (the cell has {} nodes).",
+                        f,
+                        cell->local_id,
+                        node,
+                        cell_num_nodes));
+        on_face[node] = true;
+      }
       *(num_face_nodes_data++) = num_face_nodes;
       face_data = reinterpret_cast<char*>(num_face_nodes_data);
       // pointer to outflow
@@ -210,6 +239,14 @@ MeshCarrier::Assemble(LBSProblem& lbs_problem, TotalXSCarrier& xs, OutflowCarrie
   }
   // store total number of cell nodes
   num_nodes_total = saved_psi_index;
+  // ComputeSize and this writer must give the same layout. The device views decode the data with
+  // the same layout (see mesh_view.h).
+  const auto written = static_cast<std::uint64_t>(cell_data - host_memory_.data());
+  if (written != host_memory_.size())
+    throw std::logic_error(std::format("MeshCarrier::Assemble wrote {} bytes of device mesh data, "
+                                       "but MeshCarrier::ComputeSize gave {} bytes.",
+                                       written,
+                                       host_memory_.size()));
 }
 
 // NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast, modernize-use-auto)

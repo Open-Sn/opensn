@@ -194,7 +194,9 @@ upstream inputs and angle-set boundary dependencies are ready.
 ``use_gpus``
 ------------
 
-This requests GPU acceleration where supported.
+This requests GPU acceleration where supported. GPU sweeps support up to 10
+spatial degrees of freedom per cell. If a cell exceeds this limit on any GPU
+rank, problem construction reports the largest such count on every rank.
 
 Fused GPU scheduling options
 ----------------------------
