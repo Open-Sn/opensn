@@ -59,7 +59,10 @@ LBSProblem::GetInputParameters()
   params.AddOptionalParameterBlock(
     "options", ParameterBlock(), "Block of options. See \"OptionsBlock\".");
 
-  params.AddOptionalParameter("use_gpus", false, "Offload the sweep computation to GPUs.");
+  params.AddOptionalParameter(
+    "use_gpus",
+    false,
+    "Offload the sweep computation to GPUs. Must have the same value on all MPI ranks.");
 
   return params;
 }
@@ -656,7 +659,8 @@ LBSProblem::GetOptionsBlock()
     "Flag for making sweeps bitwise reproducible: the scalar flux moments and outflows are summed "
     "on the host from stored angular fluxes in a fixed angle order, independent of MPI message "
     "timing and GPU thread scheduling. Requires host memory for the angular flux; GPU sweeps also "
-    "copy it to the host after every sweep.");
+    "copy it to the host after every sweep. With GPU sweeps, this option must have the same "
+    "value on all MPI ranks.");
   params.AddOptionalParameter(
     "adjoint", false, "Flag for enabling adjoint mode on Cartesian geometries.");
   params.AddOptionalParameter(
@@ -957,6 +961,24 @@ LBSProblem::InitializeRuntimeCore()
 void
 LBSProblem::ValidateConfiguration() const
 {
+  // Agree on GPU options before any rank enters problem-specific validation or setup.
+  int gpu_rank_count = 0;
+  mpi_comm.all_reduce(use_gpus_ ? 1 : 0, gpu_rank_count, mpi::op::sum<int>());
+  if (gpu_rank_count != 0 and gpu_rank_count != mpi_comm.size())
+    throw std::invalid_argument(GetName() +
+                                ": use_gpus must have the same value on all MPI ranks.");
+
+  if (gpu_rank_count != 0)
+  {
+    int deterministic_rank_count = 0;
+    mpi_comm.all_reduce(
+      options_.deterministic_sweeps ? 1 : 0, deterministic_rank_count, mpi::op::sum<int>());
+    if (deterministic_rank_count != 0 and deterministic_rank_count != gpu_rank_count)
+      throw std::invalid_argument(
+        GetName() + ": deterministic_sweeps must have the same value on all MPI ranks "
+                    "when use_gpus is true.");
+  }
+
   std::vector<std::string> errors;
   CheckConfigurationErrors(errors);
   ThrowConfigurationErrors(GetName(), errors);

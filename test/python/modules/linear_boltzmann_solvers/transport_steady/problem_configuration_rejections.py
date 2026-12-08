@@ -27,14 +27,17 @@ violated rule:
     every rank must raise),
 14. both `read_restart_path` and `read_initial_condition_path` (alternatives; the files need not
     exist because the rule rejects the problem before anything is read),
-15. TGDSA on a single-group groupset (two-grid acceleration needs groups to couple).
+15. TGDSA on a single-group groupset (two-grid acceleration needs groups to couple),
+16. GPU sweeps enabled on rank 0 only,
+17. GPU sweeps enabled on rank 1 only,
+18. GPU sweeps enabled on both ranks with different `deterministic_sweeps` values.
 
 Finally, SetBoundaryOptions must reject a reflecting rmax boundary on an RZ problem (reflecting
 axis), and a non-planar reflecting boundary on an XY problem, before the boundaries change: a
 fixed-source solve afterwards must reproduce the solve of an identical fresh problem to round-off.
 
 Checks:
-  CONFIG_REJECTIONS_PASSED: number of cases (of 17) that behave as described.
+  CONFIG_REJECTIONS_PASSED: number of cases (of 20) that behave as described.
   CONFIG_RZ_REJECTED_MAX_DIFF: max |phi - phi_fresh| after the rejected RZ boundary change.
   CONFIG_NONPLANAR_REJECTED_MAX_DIFF: max |phi - phi_fresh| after the rejected XY boundary change.
 """
@@ -71,13 +74,14 @@ from pyopensn.source import VolumetricSource
 from pyopensn.xs import MultiGroupXS
 
 
-def xy_problem(grid, xs, num_groups, groupsets, options=None):
+def xy_problem(grid, xs, num_groups, groupsets, options=None, *, use_gpus=False):
     return DiscreteOrdinatesProblem(
         mesh=grid,
         num_groups=num_groups,
         groupsets=groupsets,
         xs_map=[{"block_ids": [0], "xs": xs}],
         options=options or {},
+        use_gpus=use_gpus,
     )
 
 
@@ -211,6 +215,21 @@ if __name__ == "__main__":
         lambda: xy_problem(grid, xs1, 1, [dict(groupset(0, 0), apply_tgdsa=True)]),
         "Groupset 0: apply_tgdsa requires at least two groups",
     )
+
+    for gpu_rank in (0, 1):
+        local_ok = rejected(
+            lambda: xy_problem(grid, xs1, 1, [groupset(0, 0)], use_gpus=rank == gpu_rank),
+            "use_gpus must have the same value on all MPI ranks",
+        )
+        passed += int(MPIAllReduce(int(local_ok), "min"))
+
+    local_ok = rejected(
+        lambda: xy_problem(
+            grid, xs1, 1, [groupset(0, 0)], {"deterministic_sweeps": rank == 0}, use_gpus=True
+        ),
+        "deterministic_sweeps must have the same value on all MPI ranks",
+    )
+    passed += int(MPIAllReduce(int(local_ok), "min"))
 
     rz_grid = OrthogonalMeshGenerator(node_sets=[nodes, nodes], coord_sys="cylindrical").Execute()
     rz_grid.SetUniformBlockID(0)
