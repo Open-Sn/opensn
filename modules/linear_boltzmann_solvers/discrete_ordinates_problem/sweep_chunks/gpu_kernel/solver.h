@@ -199,6 +199,18 @@ ComputeSurfaceIntegral(double* sweep_matrix,
   }
 }
 
+/// Call the same device callable as an lvalue with compile-time indices in [begin, end).
+template <std::uint32_t begin, std::uint32_t end, class F>
+__CRB_DEVICE_FUNC__ void
+StaticFor(F&& f) // NOLINT(cppcoreguidelines-missing-std-forward)
+{
+  if constexpr (begin < end)
+  {
+    f(std::integral_constant<std::uint32_t, begin>{});
+    StaticFor<begin + 1, end>(f);
+  }
+}
+
 /// Gaussian elimination
 template <std::size_t ndofs>
 __CRB_DEVICE_FUNC__ void
