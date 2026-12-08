@@ -16,14 +16,16 @@
 namespace opensn
 {
 
-/// A straight segment traced from its start point to its end point.
+/// Straight segment traced from its start point to its end point.
 struct HullSegment
 {
+  /// Start point of the segment.
   Vector3 start;
+  /// End point of the segment.
   Vector3 end;
 };
 
-/// A point where a segment crosses a hull triangle.
+/// Point where a segment crosses a hull triangle.
 struct HullCrossing
 {
   /// Position along the segment, 0 at the start point and 1 at the end point.
@@ -32,23 +34,45 @@ struct HullCrossing
   std::uint32_t triangle = 0;
   /// Material the segment leaves, as a material index of the hull.
   std::uint32_t before = 0;
-  /// Material the segment enters.
+  /// Material the segment enters, as a material index of the hull.
   std::uint32_t after = 0;
 };
 
-/// The crossings of a batch of segments.
+/// Crossings of a batch of segments.
 struct HullCrossings
 {
-  /// The crossings of segment i are crossings[offsets[i]] to crossings[offsets[i + 1] - 1],
-  /// sorted by fraction and then by triangle.
+  /**
+   * Start of the crossings of each segment in crossings, followed by their total number.
+   * The crossings of segment i are crossings[offsets[i]] to crossings[offsets[i + 1] - 1].
+   */
   std::vector<std::size_t> offsets;
+  /// Crossings of all segments, those of each segment sorted by fraction and then by triangle.
   std::vector<HullCrossing> crossings;
 
+  /**
+   * Return the number of segments in the batch.
+   *
+   * \return Number of segments; zero before a batch is traced.
+   */
   std::size_t GetNumSegments() const { return offsets.empty() ? 0 : offsets.size() - 1; }
+
+  /**
+   * Return the first crossing of a segment.
+   *
+   * \param segment Index of the segment in the batch.
+   * \return Pointer to the first crossing of the segment.
+   */
   const HullCrossing* Begin(std::size_t segment) const
   {
     return crossings.data() + offsets[segment];
   }
+
+  /**
+   * Return the end of the crossings of a segment.
+   *
+   * \param segment Index of the segment in the batch.
+   * \return Pointer past the last crossing of the segment.
+   */
   const HullCrossing* End(std::size_t segment) const
   {
     return crossings.data() + offsets[segment + 1];
@@ -58,28 +82,39 @@ struct HullCrossings
 /// Prepared form of a segment for the segment-triangle test.
 struct HullSegmentFrame
 {
+  /**
+   * Frame of a segment.
+   *
+   * \param segment Segment to prepare.
+   */
   explicit HullSegmentFrame(const HullSegment& segment);
 
+  /// Coordinates of the start point.
   double origin[3];
+  /// Vector from the start point to the end point.
   double direction[3];
-  /// The end points as given, for the exact coplanarity check of a reported crossing.
+  /// Start point as given, for the exact coplanarity check of a reported crossing.
   Vector3 start;
+  /// End point as given, for the exact coplanarity check of a reported crossing.
   Vector3 end;
-  /// Axis along which the direction is largest (kz) and the two other axes.
+  /// First axis transverse to the segment in the sheared frame.
   int kx = 0;
+  /// Second axis transverse to the segment in the sheared frame.
   int ky = 1;
+  /// Axis along which the direction is largest.
   int kz = 2;
-  /// Shear that maps the direction onto the kz axis.
+  /// Shear along kx that maps the direction onto the kz axis.
   double sx = 0.0;
+  /// Shear along ky that maps the direction onto the kz axis.
   double sy = 0.0;
+  /// Inverse of the kz component of the direction.
   double sz = 0.0;
-  /// False for a segment of zero length or with a coordinate that is not finite: it crosses
-  /// nothing.
+  /// Validity flag, false for a segment of zero length or with a coordinate that is not finite.
   bool valid = false;
 };
 
 /**
- * Tests whether a segment crosses a triangle.
+ * Test whether a segment crosses a triangle.
  *
  * The test is the edge-function test of Woop, Benthin and Wald (Journal of Computer Graphics
  * Techniques 2(1), 2013) in double precision: the triangle is sheared into a frame in which the
@@ -95,15 +130,22 @@ struct HullSegmentFrame
  *
  * A segment that passes through an edge or a vertex of a closed surface is therefore reported by
  * the triangles that the displaced segment would cross, and by no others. A triangle seen
- * edge-on is not crossed.
+ * edge-on is not crossed, and an invalid frame crosses nothing.
  *
- * On a crossing, fraction is its position along the segment and forward is true when the segment
- * runs from the back side of the triangle to its front side. Crossings with fraction outside
- * [0, 1] are not reported. The fraction is computed relative to the start point and carries a
- * round-off of a few units in the last place, so a triangle within about 1e-16 of the segment
- * length from an end point can be reported or missed, on either side of that end point. The end
- * point of a segment must therefore be farther than this round-off, about 1e-15 times the segment
- * length, from every triangle that is not excluded; see MaterialHull::FindEndPointExclusions.
+ * \note The fraction is computed relative to the start point and carries a round-off of a few
+ *       units in the last place, so a triangle within about 1e-16 of the segment length from an
+ *       end point can be reported or missed, on either side of that end point. The end point of a
+ *       segment must therefore be farther than this round-off, about 1e-15 times the segment
+ *       length, from every triangle that is not excluded; see
+ *       MaterialHull::FindEndPointExclusions.
+ *
+ * \param frame Segment, prepared.
+ * \param triangle Vertices of the triangle.
+ * \param fraction Position of the crossing along the segment, in [0, 1]; meaningful only when
+ *        true is returned.
+ * \param forward True when the segment runs from the back side of the triangle to its front
+ *        side; meaningful only when true is returned.
+ * \return True when the segment crosses the triangle at a fraction in [0, 1].
  */
 bool IntersectSegmentTriangle(const HullSegmentFrame& frame,
                               const std::array<Vector3, 3>& triangle,
@@ -111,7 +153,7 @@ bool IntersectSegmentTriangle(const HullSegmentFrame& frame,
                               bool& forward);
 
 /**
- * Finds where segments cross a material hull.
+ * Base of the tracers that find where segments cross a material hull.
  *
  * A tracer is built once from a hull and then only read, so Trace may be called from several
  * threads at the same time, each with its own output.
@@ -119,30 +161,47 @@ bool IntersectSegmentTriangle(const HullSegmentFrame& frame,
 class HullSegmentTracer
 {
 public:
+  /**
+   * Tracer of a hull.
+   *
+   * \param hull Hull to trace, shared with the tracer.
+   * \throw std::invalid_argument If hull is null.
+   */
   explicit HullSegmentTracer(std::shared_ptr<const MaterialHull> hull);
   virtual ~HullSegmentTracer() = default;
 
+  /// Return the traced hull.
   const MaterialHull& GetHull() const { return *hull_; }
 
   /**
-   * Finds every crossing of each segment with the hull. Triangles listed in excluded_triangles,
-   * which must be sorted (std::invalid_argument is thrown otherwise), are ignored. The output is
-   * overwritten.
+   * Find every crossing of each segment with the hull.
+   *
+   * \param segments Segments to trace.
+   * \param excluded_triangles Sorted indices of triangles to ignore, such as those returned by
+   *        MaterialHull::FindEndPointExclusions.
+   * \param crossings Crossings of the segments, overwritten.
+   * \throw std::invalid_argument If excluded_triangles is not sorted.
    */
   virtual void Trace(const std::vector<HullSegment>& segments,
                      const std::vector<std::uint32_t>& excluded_triangles,
                      HullCrossings& crossings) const = 0;
 
   /**
-   * Computes the length of each segment in each material.
+   * Compute the length of each segment in each material.
    *
-   * lengths is resized to segments.size() * (GetNumMaterials() + 1): entry
-   * [s * (GetNumMaterials() + 1) + m] is the length of segment s in material m, the last index
-   * being the exterior. end_material is the material at the end point of every segment.
-   * start_materials receives the material at the start point of each segment, or
-   * INVALID_MATERIAL when the crossings of the segment are not consistent, in which case the
-   * lengths of the segment are all zero and must not be used; see ComputeMaterialLengths. A
-   * segment with a coordinate that is not finite is reported as INVALID_MATERIAL too.
+   * \param segments Segments to trace.
+   * \param excluded_triangles Sorted indices of triangles to ignore.
+   * \param end_material Material index at the end point of every segment.
+   * \param lengths Resized to segments.size() * (GetNumMaterials() + 1): entry
+   *        [s * (GetNumMaterials() + 1) + m] is the length of segment s in material m, the last
+   *        index being the exterior. The lengths of a segment whose start material is
+   *        INVALID_MATERIAL are all zero and must not be used.
+   * \param start_materials Resized to segments.size(): the material at the start point of each
+   *        segment, or INVALID_MATERIAL when its crossings are not consistent (see
+   *        ComputeMaterialLengths) or a coordinate is not finite.
+   * \param scratch Crossings of the segments, overwritten.
+   * \throw std::invalid_argument If end_material is not a material index of the hull or the
+   *        exterior, or excluded_triangles is not sorted.
    */
   void TraceLengths(const std::vector<HullSegment>& segments,
                     const std::vector<std::uint32_t>& excluded_triangles,
@@ -152,35 +211,59 @@ public:
                     HullCrossings& scratch) const;
 
 protected:
-  /// Tests one triangle and appends the crossing, if any, to crossings.
+  /**
+   * Test one triangle against a segment and append the crossing, if any.
+   *
+   * \param frame Segment, prepared.
+   * \param triangle Index of the triangle in the hull.
+   * \param excluded_triangles Sorted indices of triangles to ignore.
+   * \param crossings Crossings to which the crossing is appended.
+   */
   void TestTriangle(const HullSegmentFrame& frame,
                     std::uint32_t triangle,
                     const std::vector<std::uint32_t>& excluded_triangles,
                     std::vector<HullCrossing>& crossings) const;
 
+  /// Traced hull.
   const std::shared_ptr<const MaterialHull> hull_;
 
 public:
   /**
-   * Creates a tracer. backend is "bvh" (bounding volume hierarchy) or "brute_force" (every
-   * triangle is tested, for verification).
+   * Create a tracer.
+   *
+   * \param backend "bvh" (bounding volume hierarchy) or "brute_force" (every triangle is tested,
+   *        for verification).
+   * \param hull Hull to trace.
+   * \return Tracer of the hull.
+   * \throw std::invalid_argument If backend is unknown or hull is null.
    */
   static std::unique_ptr<HullSegmentTracer> Create(const std::string& backend,
                                                    std::shared_ptr<const MaterialHull> hull);
 
-  /// Marks a segment whose crossings are not consistent in TraceLengths.
+  /// Start material of a segment whose crossings are not consistent.
   static constexpr std::uint32_t INVALID_MATERIAL = std::numeric_limits<std::uint32_t>::max();
 
 protected:
-  /// Sorts the crossings from first on by fraction and then by triangle.
+  /**
+   * Sort the crossings of a segment by fraction and then by triangle.
+   *
+   * \param crossings Crossings of a batch.
+   * \param first Position of the first crossing of the segment; the crossings from there to the
+   *        end are sorted.
+   */
   static void SortCrossings(std::vector<HullCrossing>& crossings, std::size_t first);
 
-  /// Throws std::invalid_argument when excluded_triangles is not sorted.
+  /**
+   * Check that a list of excluded triangles is sorted.
+   *
+   * \param excluded_triangles Indices of triangles to ignore.
+   * \throw std::invalid_argument If excluded_triangles is not sorted.
+   */
   static void CheckExcludedTriangles(const std::vector<std::uint32_t>& excluded_triangles);
 };
 
 /**
- * Computes the length of a segment in each material from its crossings.
+ * Compute the length of a segment in each material from its crossings.
  *
  * The material at the end point is known, so the lengths are anchored there: with L the length
  * of the segment and t_k = fraction_k L the distance of crossing k from the start point,
@@ -188,26 +271,31 @@ protected:
  *   length_m = L [m = end_material] + sum_k t_k ([before_k = m] - [after_k = m]).
  *
  * This does not depend on the order of the crossings, and a crossing near the start point,
- * such as that of a facet inside which the start point lies, carries a weight near zero. For a
- * start point on an edge or a vertex of the hull, the facets that meet there round their
- * fractions independently, so a crossing at the start point can be kept by one facet and dropped
- * by the other: INVALID_MATERIAL can then be returned although the lengths are well defined, and
- * the caller must handle it.
+ * such as that of a facet inside which the start point lies, carries a weight near zero.
  *
- * lengths must have num_materials entries (the exterior included) and is overwritten. Returns
- * the material at the start point, which is the only material m with
+ * The material at the start point is the only material m with
  * [m = end_material] + sum_k ([before_k = m] - [after_k = m]) = 1 while the sum is zero for
- * every other material. Returns HullSegmentTracer::INVALID_MATERIAL when the crossings do not
- * satisfy this, which means a crossing was missed or counted twice, and when a length is
- * negative by more than 1e-9 L, which means crossings were missed in pairs; the lengths are then
- * all zero. A consistent segment can still hold a length between -1e-9 L and zero, from crossings
- * close to each other whose fractions round out of order, and its lengths sum to L. These checks
- * can still miss errors: a segment that enters a material and leaves it again, with both
- * crossings missed, passes them with the length inside assigned to the material around it.
+ * every other material. When the crossings do not satisfy this, a crossing was missed or counted
+ * twice; when a length is negative by more than 1e-9 L, crossings were missed in pairs. A
+ * consistent segment can still hold a length between -1e-9 L and zero, from crossings close to
+ * each other whose fractions round out of order, and its lengths sum to L. These checks can still
+ * miss errors: a segment that enters a material and leaves it again, with both crossings missed,
+ * passes them with the length inside assigned to the material around it.
  *
- * end_material and the materials of the crossings must be below num_materials, and
- * segment_length must be finite. The function returns HullSegmentTracer::INVALID_MATERIAL, with
- * zero lengths, when one is not.
+ * \note For a start point on an edge or a vertex of the hull, the facets that meet there round
+ *       their fractions independently, so a crossing at the start point can be kept by one facet
+ *       and dropped by the other: HullSegmentTracer::INVALID_MATERIAL can then be returned
+ *       although the lengths are well defined, and the caller must handle it.
+ *
+ * \param begin First crossing of the segment.
+ * \param end Pointer past the last crossing of the segment.
+ * \param segment_length Length L of the segment.
+ * \param end_material Material index at the end point.
+ * \param num_materials Number of material indices, the exterior included.
+ * \param lengths Array of num_materials lengths, overwritten.
+ * \return Material index at the start point, or HullSegmentTracer::INVALID_MATERIAL, with all
+ *         lengths zero, when the crossings are not consistent, when end_material or a material
+ *         of a crossing is not below num_materials, or when segment_length is not finite.
  */
 std::uint32_t ComputeMaterialLengths(const HullCrossing* begin,
                                      const HullCrossing* end,

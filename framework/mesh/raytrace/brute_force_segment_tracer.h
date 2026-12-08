@@ -12,6 +12,12 @@ namespace opensn
 class BruteForceSegmentTracer : public HullSegmentTracer
 {
 public:
+  /**
+   * Tracer of a hull.
+   *
+   * \param hull Hull to trace, shared with the tracer.
+   * \throw std::invalid_argument If hull is null.
+   */
   explicit BruteForceSegmentTracer(std::shared_ptr<const MaterialHull> hull);
 
   void Trace(const std::vector<HullSegment>& segments,
