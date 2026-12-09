@@ -218,6 +218,14 @@ public:
   std::pair<double, double> GetEnergyGroupBounds(unsigned int g) const;
 
   /**
+   * Returns true when two (upper, lower) group energy bounds agree to a relative tolerance of
+   * 1e-5. Import formats store energies with different precision, so bitwise equality could
+   * reject identical group structures.
+   */
+  static bool EnergyGroupBoundsMatch(const std::pair<double, double>& a,
+                                     const std::pair<double, double>& b);
+
+  /**
    * Resolves one energy group structure from a collection of material cross sections.
    * Materials may omit their group structure, but all supplied structures must have
    * identical per-group bounds. At least one complete structure is required.
