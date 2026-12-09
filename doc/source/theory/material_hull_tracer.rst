@@ -576,7 +576,12 @@ sphere of directions; farther away it covers the cone that holds the bounding
 sphere, which is all a ray can see of the sources. Each direction costs one
 traced path, so the cost is that of a point source per direction. The outflow
 through the vacuum boundary is integrated in the same way at the face
-quadrature points.
+quadrature points. A ray from such a point ignores the boundary triangles at the
+point on its first piece only, where it cannot cross them again; a piece folded
+back at a reflecting plane can reach the same triangle, and leaves the domain
+there. These triangles are found among those of the face alone
+(``MaterialHull::FindFaceEndPointExclusions``), so their cost does not grow
+with the size of the hull.
 
 This flux is not corrected for conservation: inside and near a volume source,
 the flux crosses a face both ways, so the cells have no order from the source

@@ -2415,9 +2415,10 @@ WrapUncollidedSolver(py::module& slv)
     arguments, not only on rank 0. When HDF5 is built with MPI-IO, every
     rank writes its own cells into the flux file; otherwise rank 0 writes it,
     with the data of the other ranks gathered there. Rank 0 writes the
-    diagnostics file. The generated HDF5 file does
-    not depend on the partitioning and may be reused by a serial or parallel
-    collided calculation on the same mesh. :meth:`Execute` uses the problem's point
+    diagnostics file. The file stores the cells rank after rank, each with
+    its global id, so the order of its datasets depends on the partitioning
+    but the values of each cell do not, and the file may be reused by a serial
+    or parallel collided calculation on the same mesh. :meth:`Execute` uses the problem's point
     sources as they are when it runs, including sources replaced after
     :meth:`Initialize`.
 

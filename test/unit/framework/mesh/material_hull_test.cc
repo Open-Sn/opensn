@@ -332,3 +332,37 @@ TEST(MaterialHullTest, EndPointExclusions)
   EXPECT_EQ(two.FindTrianglesAt(shared).size(), 2U);
   EXPECT_EQ(two.FindEndPointExclusions(shared), std::vector<std::uint32_t>{1});
 }
+
+TEST(MaterialHullTest, FaceEndPointExclusionsMatchTheWholeHull)
+{
+  // Points inside a face, as face quadrature points are: the triangles of the face alone give
+  // the exclusions of a search of the whole hull.
+  const auto grid = BuildDoglegMesh();
+  const auto hull = MaterialHull::Extract(*grid);
+  const auto& triangles = hull->GetTriangles();
+  size_t num_boundary_points = 0;
+  for (const auto& triangle : triangles)
+  {
+    const auto& v = triangle.vertices;
+    for (const auto& point : {(v[0] + v[1] + v[2]) / 3.0, 0.7 * v[0] + 0.2 * v[1] + 0.1 * v[2]})
+    {
+      if (triangle.front_material == hull->GetExteriorIndex())
+      {
+        const auto expected = hull->FindEndPointExclusions(point);
+        EXPECT_FALSE(expected.empty());
+        EXPECT_EQ(hull->FindFaceEndPointExclusions(point, triangle.owner_cell, triangle.face),
+                  expected);
+        ++num_boundary_points;
+      }
+      else
+      {
+        EXPECT_THROW(hull->FindEndPointExclusions(point), std::invalid_argument);
+        EXPECT_THROW(hull->FindFaceEndPointExclusions(point, triangle.owner_cell, triangle.face),
+                     std::invalid_argument);
+      }
+    }
+  }
+  EXPECT_GT(num_boundary_points, 0U);
+  // A face without triangles in the hull, such as one between two cells of one material.
+  EXPECT_TRUE(hull->FindFaceEndPointExclusions(triangles.front().vertices[0], 1U << 30, 0).empty());
+}

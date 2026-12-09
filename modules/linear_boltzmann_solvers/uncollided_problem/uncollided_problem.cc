@@ -989,7 +989,8 @@ UncollidedProblem::BuildSourcePoints()
       constexpr double min_relative_face_distance = 0.1;
       if (centroid_clearance > 0.0 and
           min_face_dist < min_relative_face_distance * centroid_clearance)
-        log.Log0Warning()
+        // Only the rank that owns the source cell gets here.
+        log.LogAllWarning()
           << GetName() << ": point source " << source_index << " at " << loc.PrintStr()
           << " lies only " << min_face_dist << " from a face of its containing cell (global id "
           << source_cell.global_id << ", centroid " << source_cell.centroid.PrintStr()
@@ -2648,7 +2649,7 @@ UncollidedProblem::TraceVolumetricRay(const Cell& cell,
                                       const Vector3& toward_source,
                                       const double length,
                                       const std::uint32_t start_material,
-                                      const std::vector<std::uint32_t>& excluded_triangles,
+                                      const std::vector<std::uint32_t>& start_triangles,
                                       std::vector<double>& psi)
 {
   thread_local std::vector<double> breakpoints;
@@ -2692,7 +2693,31 @@ UncollidedProblem::TraceVolumetricRay(const Cell& cell,
       pieces.push_back({piece_start, piece_end});
     }
     ++statistics.paths;
-    hull_tracer_->Trace(pieces, excluded_triangles, crossings, statistics.counters);
+    hull_tracer_->Trace(pieces, hull_reflecting_triangles_, crossings, statistics.counters);
+    // The boundary triangles at a start point on the boundary are crossed at the start of the
+    // first piece, if at all: a straight piece from a point of a flat triangle cannot cross it
+    // again. A later piece, folded back at a reflecting plane, can, and that crossing is where
+    // the ray leaves the domain, so it is kept.
+    if (not start_triangles.empty() and crossings.GetNumSegments() > 0)
+    {
+      auto& all = crossings.crossings;
+      const auto first_end = static_cast<std::ptrdiff_t>(crossings.offsets[1]);
+      const auto kept_end = std::remove_if(all.begin(),
+                                           all.begin() + first_end,
+                                           [&start_triangles](const HullCrossing& crossing)
+                                           {
+                                             return std::binary_search(start_triangles.begin(),
+                                                                       start_triangles.end(),
+                                                                       crossing.triangle);
+                                           });
+      const auto removed = static_cast<std::size_t>(all.begin() + first_end - kept_end);
+      if (removed > 0)
+      {
+        all.erase(kept_end, all.begin() + first_end);
+        for (std::size_t p = 1; p < crossings.offsets.size(); ++p)
+          crossings.offsets[p] -= removed;
+      }
+    }
 
     // Walk the ray from the point. The crossings at one position (an edge or a vertex of the
     // hull) are taken together: the material after them is the one that the walk enters once,
@@ -2814,7 +2839,6 @@ UncollidedProblem::ProjectVolumetricSources(const unsigned int progress_interval
       std::vector<double> weights;
       std::vector<double> lengths;
       std::vector<double> psi(num_groups_, 0.0);
-      std::vector<std::uint32_t> excluded;
       for (size_t cell_index = next_cell.fetch_add(1); cell_index < num_cells;
            cell_index = next_cell.fetch_add(1))
       {
@@ -2840,13 +2864,7 @@ UncollidedProblem::ProjectVolumetricSources(const unsigned int progress_interval
           VolumetricDirections(qp_xyz, directions, weights, lengths);
           for (size_t d = 0; d < directions.size(); ++d)
           {
-            TraceVolumetricRay(cell,
-                               qp_xyz,
-                               -1.0 * directions[d],
-                               lengths[d],
-                               material,
-                               hull_reflecting_triangles_,
-                               psi);
+            TraceVolumetricRay(cell, qp_xyz, -1.0 * directions[d], lengths[d], material, {}, psi);
             const Vector3& omega = directions[d];
             const double theta = std::acos(std::clamp(omega.z, -1.0, 1.0));
             const double varphi = std::atan2(omega.y, omega.x);
@@ -2899,7 +2917,7 @@ UncollidedProblem::ProjectVolumetricSources(const unsigned int progress_interval
           }
 
         // What leaves through the vacuum boundary faces of the cell. A ray from a point of such a
-        // face starts on the boundary, so the boundary triangles there are excluded.
+        // face starts on the boundary, so the boundary triangles there are ignored at its start.
         for (size_t f = 0; f < cell.faces.size(); ++f)
         {
           const auto& face = cell.faces[f];
@@ -2909,13 +2927,10 @@ UncollidedProblem::ProjectVolumetricSources(const unsigned int progress_interval
           for (const auto& qp : fe_srf_data.GetQuadraturePointIndices())
           {
             const auto& qp_xyz = fe_srf_data.QPointXYZ(qp);
-            excluded.clear();
-            const auto at_point = hull_->FindEndPointExclusions(qp_xyz);
-            std::set_union(at_point.begin(),
-                           at_point.end(),
-                           hull_reflecting_triangles_.begin(),
-                           hull_reflecting_triangles_.end(),
-                           std::back_inserter(excluded));
+            // A quadrature point is inside the face, so only the triangles of the face can be
+            // at it.
+            const auto at_point = hull_->FindFaceEndPointExclusions(
+              qp_xyz, cell.global_id, static_cast<std::uint32_t>(f));
             VolumetricDirections(qp_xyz, directions, weights, lengths);
             for (size_t d = 0; d < directions.size(); ++d)
             {
@@ -2923,7 +2938,7 @@ UncollidedProblem::ProjectVolumetricSources(const unsigned int progress_interval
               if (cosine <= 0.0)
                 continue;
               TraceVolumetricRay(
-                cell, qp_xyz, -1.0 * directions[d], lengths[d], material, excluded, psi);
+                cell, qp_xyz, -1.0 * directions[d], lengths[d], material, at_point, psi);
               for (size_t g = 0; g < num_groups_; ++g)
                 cell_outflow[cell_index] += weights[d] * cosine * psi[g] * fe_srf_data.JxW(qp);
             }

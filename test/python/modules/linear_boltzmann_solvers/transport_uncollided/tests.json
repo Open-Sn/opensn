@@ -484,6 +484,40 @@
     ]
   },
   {
+    "file": "uncollided_volumetric_folded_outflow.py",
+    "comment": "Out-flow of a uniform volumetric source in the box [-1, 1] x [0, 1]^2 with vacuum everywhere; the half box below must give half of it",
+    "num_procs": 1,
+    "args": [
+      "domain=\"full\""
+    ],
+    "outfileprefix": "uncollided_volumetric_folded_outflow_full",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Out-flow rate               =",
+        "goldvalue": 1.555531,
+        "rel_tol": 2e-06
+      }
+    ]
+  },
+  {
+    "file": "uncollided_volumetric_folded_outflow.py",
+    "comment": "Out-flow of a uniform volumetric source in the box [0, 1]^3 with a reflecting plane x = 0: by symmetry half that of the full box above, with rays from the face x = 1 that fold at x = 0 and come back to the triangle they started on",
+    "num_procs": 1,
+    "args": [
+      "domain=\"half\""
+    ],
+    "outfileprefix": "uncollided_volumetric_folded_outflow_half",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Out-flow rate               =",
+        "goldvalue": 0.7777655,
+        "rel_tol": 2e-06
+      }
+    ]
+  },
+  {
     "file": "uncollided_volumetric_rejected.py",
     "comment": "Volumetric sources are rejected with method sweep and with a logical volume",
     "num_procs": 1,

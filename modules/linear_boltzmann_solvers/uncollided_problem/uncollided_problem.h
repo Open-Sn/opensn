@@ -675,8 +675,9 @@ protected:
    *        travel.
    * \param length Length of the ray to trace.
    * \param start_material Hull material of the cell.
-   * \param excluded_triangles Sorted hull triangles that the ray may touch without crossing (the
-   *        reflecting planes, and the boundary triangles at a start point on the boundary).
+   * \param start_triangles Sorted boundary triangles at a start point on the boundary, which the
+   *        first piece of the ray ignores; empty for a point inside the domain. The triangles of
+   *        the reflecting planes are ignored by every piece.
    * \param psi Out: angular flux by group; zero when the function returns false.
    * \return False when the crossings stay inconsistent from every displaced start point.
    */
@@ -685,7 +686,7 @@ protected:
                           const Vector3& toward_source,
                           double length,
                           std::uint32_t start_material,
-                          const std::vector<std::uint32_t>& excluded_triangles,
+                          const std::vector<std::uint32_t>& start_triangles,
                           std::vector<double>& psi);
 
   /**

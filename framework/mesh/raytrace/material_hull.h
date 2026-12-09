@@ -179,7 +179,40 @@ public:
   std::vector<std::uint32_t> FindEndPointExclusions(const Vector3& point,
                                                     double relative_tolerance = 1.0e-10) const;
 
+  /**
+   * Find the domain-boundary triangles to exclude for segments that end at a point of one face.
+   *
+   * The result is that of FindEndPointExclusions for a point inside the face, away from its
+   * edges, which can lie on no triangle of another face: only the triangles of the face are
+   * tested, found by a binary search, so the cost does not grow with the size of the hull.
+   *
+   * \param point End point of the segments, on the face.
+   * \param owner_cell Global id of the cell that emitted the face.
+   * \param face Index of the face in that cell.
+   * \param relative_tolerance Distance at which a triangle is matched, relative to its longest
+   *        edge.
+   * \return Sorted indices into GetTriangles() of the domain-boundary triangles of the face at
+   *         the point; empty when the hull has no triangle of the face.
+   * \throw std::invalid_argument If the point lies on a triangle of the face between two
+   *        materials.
+   */
+  std::vector<std::uint32_t> FindFaceEndPointExclusions(const Vector3& point,
+                                                        std::uint64_t owner_cell,
+                                                        std::uint32_t face,
+                                                        double relative_tolerance = 1.0e-10) const;
+
 private:
+  /**
+   * Select the end-point exclusions among the triangles found at a point.
+   *
+   * \param point End point of the segments.
+   * \param found Sorted indices of the triangles at the point.
+   * \return The domain-boundary triangles among them.
+   * \throw std::invalid_argument If one of them lies between two materials.
+   */
+  std::vector<std::uint32_t>
+  SelectEndPointExclusions(const Vector3& point, const std::vector<std::uint32_t>& found) const;
+
   /// Triangles of the hull, sorted by owner cell, face and side.
   std::vector<HullTriangle> triangles_;
   /// Sorted block ids of the materials, whose positions are the material indices.
