@@ -1186,7 +1186,8 @@ WrapLBS(py::module& slv)
         a reflecting boundary but not on it is rejected.
     volumetric_sources : List[pyopensn.source.VolumetricSource], default=[]
         Volumetric sources, given by ``block_ids`` and ``group_strength`` only
-        (no logical volume and no function): a constant emission rate per unit
+        (no logical volume, no function, and no ``start_time`` or ``end_time``):
+        a constant emission rate per unit
         volume in each group, in every cell of the listed blocks. They require
         ``method='ray_trace'`` and ``ray_tracer='material_hull'``. At every
         volume quadrature point, rays are traced towards the sources over an
@@ -1270,7 +1271,10 @@ WrapLBS(py::module& slv)
     hull_tracer_search : {'auto', 'segment', 'cell_shaft', 'source_directions'}, default='auto'
         How the ``'material_hull'`` ray tracer finds the triangles a path can
         cross. The three searches give the same crossings, and so the same
-        result to the last bit; they differ in cost and memory.
+        result to the last bit, except with reflecting boundaries and several
+        point sources, where ``'source_directions'`` adds the images one source
+        at a time and the results agree to round-off; they differ in cost and
+        memory.
 
         ``'auto'`` is ``'source_directions'`` with ``method='ray_trace'`` and
         ``'segment'`` with ``method='sweep'``, except for the paths to image

@@ -5245,6 +5245,12 @@
         "key": "VolumetricSourceFluxSum=",
         "goldvalue": 1.641026046699901,
         "rel_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "VolumetricSourceRemovedMatchesPointSource=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
       }
     ]
   },
@@ -5265,6 +5271,12 @@
         "key": "VolumetricSourceFluxSum=",
         "goldvalue": 1.641026046699901,
         "rel_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "VolumetricSourceRemovedMatchesPointSource=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
       }
     ]
   }

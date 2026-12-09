@@ -33,11 +33,15 @@ struct FacePoint
   double w = 0.0;
 };
 
-/// A convex polygon with at most the seven vertices that clipping a triangle four times gives.
+/**
+ * A convex polygon with at most the seven vertices that clipping a triangle four times gives.
+ * Rounding could in principle give a vertex more; the polygon then only records the overflow.
+ */
 struct FacePolygon
 {
   std::array<FacePoint, 8> points{};
   int size = 0;
+  bool overflow = false;
 };
 
 /// Keeps the part of the polygon where scale * w + sign_u * u + sign_v * v >= 0.
@@ -45,21 +49,28 @@ FacePolygon
 Clip(const FacePolygon& polygon, const double sign_u, const double sign_v, const double scale)
 {
   FacePolygon clipped;
+  clipped.overflow = polygon.overflow;
   const auto Side = [sign_u, sign_v, scale](const FacePoint& point)
   { return scale * point.w + sign_u * point.u + sign_v * point.v; };
-  for (int i = 0; i < polygon.size; ++i)
+  const auto Append = [&clipped](const FacePoint& point)
+  {
+    if (std::cmp_equal(clipped.size, clipped.points.size()))
+      clipped.overflow = true;
+    else
+      clipped.points[clipped.size++] = point;
+  };
+  for (int i = 0; i < polygon.size and not clipped.overflow; ++i)
   {
     const FacePoint& p = polygon.points[i];
     const FacePoint& q = polygon.points[(i + 1) % polygon.size];
     const double side_p = Side(p);
     const double side_q = Side(q);
     if (side_p >= 0.0)
-      clipped.points[clipped.size++] = p;
+      Append(p);
     if ((side_p > 0.0 and side_q < 0.0) or (side_p < 0.0 and side_q > 0.0))
     {
       const double t = side_p / (side_p - side_q);
-      clipped.points[clipped.size++] = {
-        p.u + t * (q.u - p.u), p.v + t * (q.v - p.v), p.w + t * (q.w - p.w)};
+      Append({p.u + t * (q.u - p.u), p.v + t * (q.v - p.v), p.w + t * (q.w - p.w)});
     }
   }
   return clipped;
@@ -86,7 +97,10 @@ DirectionGridTracer::DirectionGridTracer(std::shared_ptr<const HullSegmentTracer
 
   // The memory of the grid while it is built: the offsets of the bins, and each entry twice,
   // with its bin while the entries are sorted and in the final list. Counted before it is
-  // allocated; num_bins <= 4096 keeps these products far from overflow.
+  // allocated; num_bins <= 4096 keeps these products far from overflow. While the list of
+  // entries with their bins grows, its old and new storage coexist, which can exceed this count
+  // by up to a fifth near the limit. The outlines and the near triangles, which grow with the
+  // number of triangles and not with the number of bins, are not counted.
   const std::size_t total_bins = std::size_t{6} * num_bins_ * num_bins_;
   const std::size_t offsets_bytes = (total_bins + 1) * sizeof(std::size_t);
   const std::size_t entry_bytes = sizeof(std::pair<std::size_t, Entry>) + sizeof(Entry);
@@ -156,7 +170,7 @@ DirectionGridTracer::DirectionGridTracer(std::shared_ptr<const HullSegmentTracer
       polygon = Clip(polygon, 1.0, 0.0, scale);
       polygon = Clip(polygon, 0.0, -1.0, scale);
       polygon = Clip(polygon, 0.0, 1.0, scale);
-      if (polygon.size == 0)
+      if (polygon.size == 0 and not polygon.overflow)
         continue;
 
       // Bounding rectangle of the outline on the face. A point of the clipped triangle has
@@ -165,8 +179,9 @@ DirectionGridTracer::DirectionGridTracer(std::shared_ptr<const HullSegmentTracer
       double upper_u = -2.0;
       double lower_v = 2.0;
       double upper_v = -2.0;
-      bool at_apex = false;
-      for (int i = 0; i < polygon.size; ++i)
+      // A polygon that overflowed is given the whole face, as a triangle at the apex is.
+      bool at_apex = polygon.overflow;
+      for (int i = 0; i < polygon.size and not at_apex; ++i)
       {
         const FacePoint& point = polygon.points[i];
         if (not(point.w > 0.0))
@@ -243,6 +258,10 @@ DirectionGridTracer::DirectionGridTracer(std::shared_ptr<const HullSegmentTracer
       const std::size_t num_new = (last_u - first_u + 1) * (last_v - first_v + 1);
       if (num_new > max_entries - entries.size())
         throw TooLarge(TooLargeMessage(entries.size() + num_new));
+      // The list grows to at most the entries counted, never to twice that as a vector would.
+      if (entries.size() + num_new > entries.capacity())
+        entries.reserve(
+          std::min(max_entries, std::max(2 * entries.capacity(), entries.size() + num_new)));
       for (std::size_t j = first_v; j <= last_v; ++j)
         for (std::size_t i = first_u; i <= last_u; ++i)
           entries.emplace_back((static_cast<std::size_t>(face) * num_bins_ + j) * num_bins_ + i,

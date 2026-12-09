@@ -223,8 +223,16 @@ H5WriteRankParts1D(const hid_t file, const std::string& name, std::span<const T>
   const hsize_t memory_dims[1] = {static_cast<hsize_t>(std::max<std::uint64_t>(local_count, 1))};
   const H5IdHandle memory_space(H5Screate_simple(1, memory_dims, nullptr), H5Sclose);
   const H5IdHandle transfer(H5Pcreate(H5P_DATASET_XFER), H5Pclose);
-  bool ok = file_space.Id() >= 0 and memory_space.Id() >= 0 and transfer.Id() >= 0 and
-            H5Pset_dxpl_mpio(transfer.Id(), H5FD_MPIO_COLLECTIVE) >= 0;
+  // The creation and the write are collective, so the ranks agree before each of them: a rank
+  // that failed a local step must not leave the others waiting in the call it skips.
+  const auto AllRanksOk = [](const bool local_ok)
+  {
+    int all_ok = local_ok ? 1 : 0;
+    opensn::mpi_comm.all_reduce(all_ok, mpi::op::min<int>());
+    return all_ok != 0;
+  };
+  bool ok = AllRanksOk(file_space.Id() >= 0 and memory_space.Id() >= 0 and transfer.Id() >= 0 and
+                       H5Pset_dxpl_mpio(transfer.Id(), H5FD_MPIO_COLLECTIVE) >= 0);
   const H5IdHandle dataset(ok ? H5Dcreate2(file,
                                            name.c_str(),
                                            get_datatype<T>(),
@@ -245,15 +253,13 @@ H5WriteRankParts1D(const hid_t file, const std::string& name, std::span<const T>
     ok = H5Sselect_none(file_space.Id()) >= 0 and H5Sselect_none(memory_space.Id()) >= 0;
   const T placeholder{};
   const T* buffer = local_values.empty() ? &placeholder : local_values.data();
-  // Every rank that created the dataset joins the collective write, even after a failed selection.
-  if (dataset.Id() >= 0)
+  if (AllRanksOk(ok))
     ok = H5Dwrite(dataset.Id(),
                   get_datatype<T>(),
                   memory_space.Id(),
                   file_space.Id(),
                   transfer.Id(),
-                  buffer) >= 0 and
-         ok;
+                  buffer) >= 0;
   return ok;
 }
 #endif
@@ -531,10 +537,10 @@ UncollidedProblem::GetInputParameters()
     "the triangles by direction seen from each source, and a path tests the triangles of its "
     "direction. \"auto\" is \"source_directions\" with method = \"ray_trace\", where every cell "
     "is ray traced, and \"segment\" with method = \"sweep\", where the near-source cells can be "
-    "too few to repay the table of directions of each source. The crossings, and so the "
-    "results, are the same. The paths to the images of a source in reflecting boundaries are "
-    "traced from every cell with either method, so with \"auto\" they use "
-    "\"source_directions\".");
+    "too few to repay the table of directions of each source. The crossings are the same, and "
+    "so are the results, to round-off with the images of several sources. The paths to the "
+    "images of a source in reflecting boundaries are traced from every cell with either "
+    "method, so with \"auto\" they use \"source_directions\".");
   params.ConstrainParameterRange(
     "hull_tracer_search",
     AllowableRangeList::New({"auto", "segment", "cell_shaft", "source_directions"}));
@@ -588,11 +594,13 @@ UncollidedProblem::CheckConfigurationErrors(std::vector<std::string>& errors) co
   for (size_t i = 0; i < GetVolumetricSources().size(); ++i)
   {
     const auto& source = GetVolumetricSources()[i];
+    // Uncollided generation is steady, so a source that is on only part of the time has no
+    // single emission to ray trace.
     if (source->GetLogicalVolume() or source->GetBlockIDs().empty() or source->HasFunction() or
-        source->GetStrength().empty())
+        source->GetStrength().empty() or source->HasTimeWindow())
       errors.emplace_back("volumetric source " + std::to_string(i) +
                           " must be given by block_ids and group_strength only, without a "
-                          "logical volume or a function.");
+                          "logical volume, a function, or a start or end time.");
   }
   if (GetPointSources().empty() and GetVolumetricSources().empty())
     errors.emplace_back("at least one point source or volumetric source is required.");
@@ -1286,6 +1294,8 @@ UncollidedProblem::Execute(const std::string& file_name,
   Timer phase_timer;
   if (ray_tracer_type_ == RayTracerType::MATERIAL_HULL)
     BuildMaterialHull();
+  // The emission of the volumetric sources of a previous Execute must not outlive them.
+  hull_source_.clear();
   if (not GetVolumetricSources().empty())
     BuildVolumetricSources();
   timings_.material_hull = phase_timer.GetTime() / 1000.0;
@@ -3274,9 +3284,16 @@ UncollidedProblem::CorrectRayTracedCells(const SourcePoint& source_point,
   std::uint64_t all_cells = 0;
   for (size_t r = 0; r < num_ranks; ++r)
     all_cells += sizes[r * stride];
-  // The diagnostics of each correcting rank go to rank 0 in one message.
+  // The diagnostics of each correcting rank go to rank 0 in one message; the ranks own
+  // floor(groups / ranks) or one more group, so the largest message is that of the rank with
+  // the most groups.
   if (summary.keep_cells and num_ranks > 1)
-    fits = fits and all_cells * OwnedGroupCount(0) <= max_count;
+  {
+    size_t max_owned_groups = 0;
+    for (size_t owner = 0; owner < num_correction_ranks; ++owner)
+      max_owned_groups = std::max(max_owned_groups, OwnedGroupCount(owner));
+    fits = fits and all_cells * max_owned_groups <= max_count;
+  }
   OpenSnLogicalErrorIf(not fits,
                        GetName() + ": too much ray-traced data on one rank for the conservation "
                                    "correction; use more ranks.");
@@ -4083,9 +4100,11 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
   }
 
   Timer phase_timer;
+  // Every rank builds the same grid, but an allocation can fail on one rank only, which must then
+  // stop the others before the next collective.
   if (ray_tracer_type_ == RayTracerType::MATERIAL_HULL and
       hull_search_ == HullSearch::SOURCE_DIRECTIONS)
-    BuildHullDirectionGrid(source_point);
+    RunOnEveryRank([this, &source_point]() { BuildHullDirectionGrid(source_point); });
   timings_.ray_tracing += phase_timer.GetTime() / 1000.0;
   const size_t num_near_cells = near_spls_.size();
   const size_t num_threads =

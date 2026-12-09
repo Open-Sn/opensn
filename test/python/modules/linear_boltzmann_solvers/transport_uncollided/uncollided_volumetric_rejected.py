@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Verify that volumetric sources are rejected with method = "sweep" and with a logical volume."""
+"""Verify that volumetric sources are rejected with method = "sweep", with a logical volume, and
+with a start or end time."""
 
 import importlib
 import os
@@ -63,6 +64,15 @@ if __name__ == "__main__":
         method="ray_trace",
         ray_tracer="material_hull",
     )
+
+    # Generation is steady, so a source that is on only part of the time is rejected.
+    for window in ({"start_time": 1.0}, {"end_time": 2.0}):
+        rejected = rejected and rejected_with(
+            "without a logical volume, a function, or a start or end time",
+            volumetric_sources=[VolumetricSource(block_ids=[0], group_strength=[1.0], **window)],
+            method="ray_trace",
+            ray_tracer="material_hull",
+        )
 
     if rank == 0:
         print(f"UncollidedVolumetricSourceRejected={int(rejected)}")

@@ -812,8 +812,11 @@ Searching the material hull
 
 With ``ray_tracer="material_hull"`` the cost of a path is that of finding the
 triangles of the hull it crosses. ``hull_tracer_search`` selects how they are
-found. The three choices give the same crossings and the same result to the
-last bit:
+found. The three choices give the same crossings, and so the same result to the
+last bit, except with reflecting boundaries and several point sources: there
+``"source_directions"`` adds the images of one source at a time to the flux and
+the other two add those of all the sources together, so the results agree to
+round-off.
 
 * ``"segment"`` searches a bounding volume hierarchy of the hull for every
   path. ``hull_tracer_leaf_size`` sets the largest number of triangles in a
@@ -831,8 +834,8 @@ last bit:
   one table at a time. The memory of the table grows with the square of the
   number of bins: at 4096 bins, a cube seen from its center needs about
   :math:`2 \times 10^8` entries. The table is counted before it is allocated,
-  and a table that would need more than 2 GiB while it is built is not built:
-  that source uses ``"segment"`` instead, with a warning that gives the
+  and a table that would need more than about 2 GiB while it is built is not
+  built: that source uses ``"segment"`` instead, with a warning that gives the
   estimate.
 
 The default, ``"auto"``, is ``"source_directions"`` with ``method="ray_trace"``
@@ -853,9 +856,6 @@ in these cases:
 * a small mesh on many ranks: every rank builds the table of the whole hull
   for the few cells it owns (0.11 s with ``"segment"`` against 0.12 s on a
   mesh of 4,800 cells on 16 ranks);
-* reflecting boundaries: the paths to the images, which are most of the paths,
-  do not use the table, so the time is that of ``"segment"`` and the memory of
-  the table is added;
 * ``method="sweep"``, where a table is built for each source and used for the
   few cells of its near-source region only: no gain with one source, and a
   ray-tracing phase about twice as long with eight. This is why ``"auto"``
@@ -972,7 +972,7 @@ singular where the true source is smooth.
 With ``method="ray_trace"`` and ``ray_tracer="material_hull"``, a source that is
 constant in each block can instead be given directly as
 :py:class:`pyopensn.source.VolumetricSource` objects with ``block_ids`` and
-``group_strength``. Each quadrature point then integrates the emission along
+``group_strength``, without a start or end time. Each quadrature point then integrates the emission along
 rays over an angular quadrature (``volumetric_source_directions``), exactly
 along each ray, so the flux inside the source is as accurate as outside. This
 flux is not corrected for conservation.

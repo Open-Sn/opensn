@@ -8,6 +8,10 @@ of an infinite medium: phi(r) = int_cube exp(-sigma |r - r'|) / (4 pi |r - r'|^2
 at the four points below were computed independently (pyramid quadrature with the point as
 apex, converged to 1e-11). Two points are inside the source. The flux is computed cell by cell, so
 it does not depend on the partitioning.
+
+The problem is then executed again with a point source added and the volumetric source removed:
+its flux must be that of a new problem with the point source alone, with nothing left of the
+volumetric source.
 """
 
 import importlib
@@ -29,7 +33,7 @@ if "opensn_console" not in globals():
     from pyopensn.math import Vector3
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import UncollidedProblem, UncollidedSolver
-    from pyopensn.source import VolumetricSource
+    from pyopensn.source import PointSource, VolumetricSource
     from pyopensn.xs import MultiGroupXS
 
 sys.path.append(os.path.dirname(__file__))
@@ -91,8 +95,43 @@ if __name__ == "__main__":
     whole = RPPLogicalVolume(infx=True, infy=True, infz=True)
     flux_sum = volume_integral(scalar_flux, whole, FieldFunctionInterpolationVolume)
 
+    # Replace the volumetric source by a point source inside a cell and execute again.
+    point_location = [2.2, 1.3, 0.7]
+    problem.SetPointSources(point_sources=[PointSource(location=point_location, strength=[1.0])])
+    problem.SetVolumetricSources(clear_volumetric_sources=True)
+    solver.Execute()
+    replaced_sum = volume_integral(
+        problem.GetScalarFluxFieldFunction()[0], whole, FieldFunctionInterpolationVolume
+    )
+
+    point_only = UncollidedProblem(
+        mesh=grid,
+        num_groups=1,
+        groupsets=[{"groups_from_to": [0, 0]}],
+        xs_map=xs_map,
+        point_sources=[PointSource(location=point_location, strength=[1.0])],
+        boundary_conditions=[
+            {"name": "xmin", "type": "reflecting"},
+            {"name": "ymin", "type": "reflecting"},
+            {"name": "zmin", "type": "reflecting"},
+        ],
+        method="ray_trace",
+        ray_tracer="material_hull",
+        scattering_order=1,
+    )
+    point_file_name = f"uncollided_volumetric_source_point_np{size}.h5"
+    remove_file(point_file_name)
+    point_solver = UncollidedSolver(problem=point_only, file_name=point_file_name)
+    point_solver.Initialize()
+    point_solver.Execute()
+    point_sum = volume_integral(
+        point_only.GetScalarFluxFieldFunction()[0], whole, FieldFunctionInterpolationVolume
+    )
+
     if rank == 0:
         print(f"VolumetricSourceMaxRelativeError={max_error:.9f}")
         print(f"VolumetricSourceFluxSum={flux_sum:.15e}")
+        print(f"VolumetricSourceRemovedMatchesPointSource={int(replaced_sum == point_sum)}")
         sys.stdout.flush()
     remove_file(file_name)
+    remove_file(point_file_name)

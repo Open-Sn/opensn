@@ -61,6 +61,12 @@ public:
   const std::vector<double>& GetStrength() const { return strength_; }
   /// Check whether the source is given by a spatial function or a strength function.
   bool HasFunction() const { return function_ != nullptr or strength_function_ != nullptr; }
+  /// Check whether the source has a finite start time or end time.
+  bool HasTimeWindow() const
+  {
+    return start_time_ != -std::numeric_limits<double>::infinity() or
+           end_time_ != std::numeric_limits<double>::infinity();
+  }
   bool IsActive(double time) const;
 
 private:
