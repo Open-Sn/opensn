@@ -53,6 +53,18 @@ DiscreteOrdinatesProblemIO::WriteAngularFluxes(
   OpenSnInvalidArgumentIf(
     (role == FluxSolutionRole::ADJOINT) != (orientation != AdjointFluxOrientation::UNSPECIFIED),
     "An adjoint flux file must specify its orientation, while a non-adjoint file must not.");
+  OpenSnInvalidArgumentIf(
+    src.size() != do_problem.GetGroupsets().size() or
+      std::any_of(do_problem.GetGroupsets().begin(),
+                  do_problem.GetGroupsets().end(),
+                  [&](const LBSGroupset& groupset)
+                  {
+                    return src[groupset.id].size() !=
+                           do_problem.GetSpatialDiscretization().GetNumLocalDOFs(
+                             groupset.psi_uk_man_);
+                  }),
+    "WriteAngularFluxes requires the angular flux of every groupset. Set "
+    "`options.save_angular_flux=true` and solve again.");
 
   // Open the HDF5 file only after the arguments are validated, since H5F_ACC_TRUNC discards
   // existing data
@@ -71,9 +83,11 @@ DiscreteOrdinatesProblemIO::WriteAngularFluxes(
   auto num_local_nodes = discretization.GetNumLocalNodes();
   auto num_groupsets = groupsets.size();
 
-  H5CreateAttribute(file.Id(), "num_groupsets", num_groupsets);
-  H5CreateAttribute(file.Id(), "solution_role", static_cast<unsigned int>(role));
-  H5CreateAttribute(file.Id(), "adjoint_orientation", static_cast<unsigned int>(orientation));
+  bool success = true;
+  success &= H5CreateAttribute(file.Id(), "num_groupsets", num_groupsets);
+  success &= H5CreateAttribute(file.Id(), "solution_role", static_cast<unsigned int>(role));
+  success &=
+    H5CreateAttribute(file.Id(), "adjoint_orientation", static_cast<unsigned int>(orientation));
 
   // Store Mesh Information
   std::vector<uint64_t> cell_ids, num_cell_nodes;
@@ -100,14 +114,14 @@ DiscreteOrdinatesProblemIO::WriteAngularFluxes(
   }
 
   // Write mesh data to h5 inside the mesh group
-  H5CreateGroup(file.Id(), "mesh");
-  H5CreateAttribute(file.Id(), "mesh/num_local_cells", num_local_cells);
-  H5CreateAttribute(file.Id(), "mesh/num_local_nodes", num_local_nodes);
-  H5WriteDataset1D(file.Id(), "mesh/cell_ids", cell_ids);
-  H5WriteDataset1D(file.Id(), "mesh/num_cell_nodes", num_cell_nodes);
-  H5WriteDataset1D(file.Id(), "mesh/nodes_x", nodes_x);
-  H5WriteDataset1D(file.Id(), "mesh/nodes_y", nodes_y);
-  H5WriteDataset1D(file.Id(), "mesh/nodes_z", nodes_z);
+  success &= H5CreateGroup(file.Id(), "mesh");
+  success &= H5CreateAttribute(file.Id(), "mesh/num_local_cells", num_local_cells);
+  success &= H5CreateAttribute(file.Id(), "mesh/num_local_nodes", num_local_nodes);
+  success &= H5WriteDataset1D(file.Id(), "mesh/cell_ids", cell_ids);
+  success &= H5WriteDataset1D(file.Id(), "mesh/num_cell_nodes", num_cell_nodes);
+  success &= H5WriteDataset1D(file.Id(), "mesh/nodes_x", nodes_x);
+  success &= H5WriteDataset1D(file.Id(), "mesh/nodes_y", nodes_y);
+  success &= H5WriteDataset1D(file.Id(), "mesh/nodes_z", nodes_z);
 
   // Go through each groupset
   for (const auto& groupset : groupsets)
@@ -121,17 +135,17 @@ DiscreteOrdinatesProblemIO::WriteAngularFluxes(
     auto num_gs_groups = groupset.GetNumGroups();
 
     const auto group_name = "groupset_" + std::to_string(groupset_id);
-    H5CreateGroup(file.Id(), group_name);
-    H5CreateAttribute(file.Id(), group_name + "/num_directions", num_gs_dirs);
-    H5CreateAttribute(file.Id(), group_name + "/num_groups", num_gs_groups);
+    success &= H5CreateGroup(file.Id(), group_name);
+    success &= H5CreateAttribute(file.Id(), group_name + "/num_directions", num_gs_dirs);
+    success &= H5CreateAttribute(file.Id(), group_name + "/num_groups", num_gs_groups);
 
     // The directions and weights identify the quadrature the angular fluxes belong to.
     std::vector<double> omegas;
     omegas.reserve(3 * num_gs_dirs);
     for (const auto& omega : quadrature->GetOmegas())
       omegas.insert(omegas.end(), {omega.x, omega.y, omega.z});
-    H5WriteDataset1D(file.Id(), group_name + "/omegas", omegas);
-    H5WriteDataset1D(file.Id(), group_name + "/weights", quadrature->GetWeights());
+    success &= H5WriteDataset1D(file.Id(), group_name + "/omegas", omegas);
+    success &= H5WriteDataset1D(file.Id(), group_name + "/weights", quadrature->GetWeights());
 
     // Write the groupset angular flux data
     std::vector<double> values;
@@ -145,8 +159,12 @@ DiscreteOrdinatesProblemIO::WriteAngularFluxes(
             values.push_back(src[groupset_id][dof_map]);
           }
     }
-    H5WriteDataset1D(file.Id(), group_name + "/values", values);
+    success &= H5WriteDataset1D(file.Id(), group_name + "/values", values);
   }
+  success = success and H5Fflush(file.Id(), H5F_SCOPE_LOCAL) >= 0;
+  OpenSnLogicalErrorIf(not success,
+                       "WriteAngularFluxes: Failed to write " + file_name + " on rank " +
+                         std::to_string(opensn::mpi_comm.rank()) + ".");
 }
 
 void
@@ -268,7 +286,12 @@ DiscreteOrdinatesProblemIO::ReadAngularFluxes(
                                " for groupset " + gs + ".");
 
         // A quadrature with the same number of directions is not necessarily the same quadrature.
-        if (H5Has(file.Id(), group_name + "/omegas") and H5Has(file.Id(), group_name + "/weights"))
+        const bool has_omegas = H5Has(file.Id(), group_name + "/omegas");
+        const bool has_weights = H5Has(file.Id(), group_name + "/weights");
+        OpenSnLogicalErrorIf(has_omegas != has_weights,
+                             "Incomplete angular quadrature for groupset " + gs + " in " +
+                               file_name + ". Both directions and weights are required.");
+        if (has_omegas)
         {
           std::vector<double> omegas, weights;
           OpenSnLogicalErrorIf(

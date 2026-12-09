@@ -142,6 +142,9 @@ XSFile::Read()
         mark_unique_section("GROUP_STRUCTURE");
         ReadGroupStructure("GROUP_STRUCTURE", e_bounds_, num_groups_, f, ls, ln);
       }
+      OpenSnLogicalErrorIf((fw == "INV_VELOCITY_BEGIN" and seen_sections.count("VELOCITY") > 0) or
+                             (fw == "VELOCITY_BEGIN" and seen_sections.count("INV_VELOCITY") > 0),
+                           "Specify only one of VELOCITY_BEGIN and INV_VELOCITY_BEGIN.");
       if (fw == "INV_VELOCITY_BEGIN")
       {
         require_num_groups();
@@ -152,7 +155,7 @@ XSFile::Read()
         OpenSnLogicalErrorIf(not IsFiniteVector(inv_velocity_),
                              "Inverse velocity values must be finite.");
       }
-      if (fw == "VELOCITY_BEGIN" and inv_velocity_.empty())
+      if (fw == "VELOCITY_BEGIN")
       {
         require_num_groups();
         mark_unique_section("VELOCITY");

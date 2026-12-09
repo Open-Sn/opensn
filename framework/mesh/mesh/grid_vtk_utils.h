@@ -80,13 +80,6 @@ std::vector<uint64_t> BuildBlockCellExtents(std::vector<vtkUGridPtrAndName>& ugr
 void SetBlockIDArrays(std::vector<vtkUGridPtrAndName>& ugrid_blocks);
 
 /**
- * Retrieves block-ids from a field.
- */
-std::vector<int> BuildCellBlockIDsFromField(vtkUGridPtr& ugrid,
-                                            const std::string& field_name,
-                                            const std::string& file_name);
-
-/**
  * Uploads vertices and cells to an unstructured grid. This routine also uploads cell block ids
  * (sub-domain ids) and partition ids.
  */
@@ -94,7 +87,8 @@ vtkNew<vtkUnstructuredGrid> PrepareVtkUnstructuredGrid(std::shared_ptr<Mesh> gri
                                                        bool discontinuous = true);
 
 /**
- * Writes an unstructured grid to files (.pvtu and .vtu).
+ * Collectively writes an unstructured grid to files (.pvtu and .vtu).
+ * A write failure on any rank is reported to all ranks.
  */
 void WritePVTUFiles(vtkNew<vtkUnstructuredGrid>& ugrid, const std::string& file_base_name);
 

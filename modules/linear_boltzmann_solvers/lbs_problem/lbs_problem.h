@@ -393,7 +393,8 @@ public:
   /// Later solver initializations continue from the problem's current state.
   void MarkInitialConditionLoaded() { initial_condition_loaded_ = true; }
 
-  bool TriggerRestartDump() const { return options_.restart.IsWriteDue(); }
+  /// Check for a timed checkpoint using rank zero's timer. Collective when enabled.
+  bool TriggerRestartDump() const;
 
   void UpdateRestartWriteTime() { options_.restart.MarkWriteComplete(); }
 

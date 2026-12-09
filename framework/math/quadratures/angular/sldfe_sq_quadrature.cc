@@ -7,6 +7,7 @@
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <stdexcept>
@@ -688,6 +689,13 @@ SLDFEsqQuadrature::PrintQuadratureToFile(const std::string& file_base)
   log.Log() << "Writing SLDFEsq quadrature to file";
 
   std::ofstream vert_file, cell_file, points_file;
+  const auto close_output = [](std::ofstream& file, const std::string& path)
+  {
+    file.close();
+    if (not file)
+      throw std::runtime_error("SLDFEsqQuadrature::PrintQuadratureToFile: Failed to write \"" +
+                               path + "\".");
+  };
 
   // Vertex file generation for plotting - is written to the path above
   vert_file.open(file_base + "_verts.csv");
@@ -713,7 +721,7 @@ SLDFEsqQuadrature::PrintQuadratureToFile(const std::string& file_base)
       }
     }
   }
-  vert_file.close();
+  close_output(vert_file, file_base + "_verts.csv");
 
   // Indexing file for polygons for plotting
   cell_file.open(file_base + "_cells.csv");
@@ -732,7 +740,7 @@ SLDFEsqQuadrature::PrintQuadratureToFile(const std::string& file_base)
       cell_file << "\n";
     }
   }
-  cell_file.close();
+  close_output(cell_file, file_base + "_cells.csv");
 
   // Formatted cell index file for each polygon
   points_file.open(file_base + "_points.csv");
@@ -751,7 +759,7 @@ SLDFEsqQuadrature::PrintQuadratureToFile(const std::string& file_base)
       points_file << point[0] << "," << point[1] << "," << point[2] << "," << raw_weight << "\n";
     }
   }
-  points_file.close();
+  close_output(points_file, file_base + "_points.csv");
 }
 
 std::array<SLDFEsqQuadrature::SphericalQuadrilateral, 4>
@@ -805,6 +813,11 @@ SLDFEsqQuadrature::LocallyRefine(const Vector3& ref_dir,
                                  const double cone_size,
                                  const bool dir_as_plane_normal)
 {
+  const double max_cone_size = dir_as_plane_normal ? M_PI_2 : M_PI;
+  if (not std::isfinite(cone_size) or cone_size < 0.0 or cone_size > max_cone_size)
+    throw std::invalid_argument(
+      "SLDFEsqQuadrature::LocallyRefine: cone size must be finite and in [0, " +
+      std::to_string(max_cone_size) + "] radians.");
   auto ref_dir_n = ref_dir.Normalized();
   double mu_cone = cos(cone_size);
   std::vector<SphericalQuadrilateral> new_deployment;
