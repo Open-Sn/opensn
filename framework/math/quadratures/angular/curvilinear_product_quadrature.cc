@@ -216,10 +216,10 @@ GLCProductQuadrature2DRZ::GLCProductQuadrature2DRZ(unsigned int Npolar,
   : CurvilinearProductQuadrature(2, scattering_order, method)
 {
   if (Npolar % 2 != 0)
-    throw std::invalid_argument("GLCProductQuadraturee2DRZ: Npolar must be even.");
+    throw std::invalid_argument("GLCProductQuadrature2DRZ: Npolar must be even.");
 
   if (Nazimuthal % 4 != 0)
-    throw std::invalid_argument("GLCProductQuadraturee2DRZ: Nazimuthal must be a multiple of 4.");
+    throw std::invalid_argument("GLCProductQuadrature2DRZ: Nazimuthal must be a multiple of 4.");
 
   n_polar_ = Npolar;
   n_azimuthal_ = Nazimuthal;
