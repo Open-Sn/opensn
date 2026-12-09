@@ -184,7 +184,8 @@ public:
    *
    * The result is that of FindEndPointExclusions for a point inside the face, away from its
    * edges, which can lie on no triangle of another face: only the triangles of the face are
-   * tested, found by a binary search, so the cost does not grow with the size of the hull.
+   * tested, found by a binary search, so the cost does not grow with the size of the hull. The
+   * search needs the triangles sorted by owner cell and face, as Extract gives them.
    *
    * \param point End point of the segments, on the face.
    * \param owner_cell Global id of the cell that emitted the face.
@@ -195,6 +196,7 @@ public:
    *         the point; empty when the hull has no triangle of the face.
    * \throw std::invalid_argument If the point lies on a triangle of the face between two
    *        materials.
+   * \throw std::logic_error If the triangles are not sorted by owner cell and face.
    */
   std::vector<std::uint32_t> FindFaceEndPointExclusions(const Vector3& point,
                                                         std::uint64_t owner_cell,
@@ -219,6 +221,8 @@ private:
   std::vector<unsigned int> block_ids_;
   /// Diagonal of the bounding box of the triangles; zero for an empty hull.
   double size_ = 0.0;
+  /// Whether the triangles are sorted by owner cell and face, as FindFaceEndPointExclusions needs.
+  bool sorted_by_face_ = false;
 
 public:
   /**

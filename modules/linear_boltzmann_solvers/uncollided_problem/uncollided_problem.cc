@@ -540,7 +540,8 @@ UncollidedProblem::GetInputParameters()
     "too few to repay the table of directions of each source. The crossings are the same, and "
     "so are the results, to round-off with the images of several sources. The paths to the "
     "images of a source in reflecting boundaries are traced from every cell with either "
-    "method, so with \"auto\" they use \"source_directions\".");
+    "method, so with \"auto\" they use \"source_directions\"; with \"cell_shaft\" they use "
+    "\"segment\".");
   params.ConstrainParameterRange(
     "hull_tracer_search",
     AllowableRangeList::New({"auto", "segment", "cell_shaft", "source_directions"}));
@@ -730,6 +731,11 @@ UncollidedProblem::UncollidedProblem(const InputParameters& params)
     conservation_correction_(params.GetParamValue<bool>("conservation_correction"))
 {
   num_moments_ = 1;
+
+  // The candidates of a cell are collected in the hull, not in the hull unfolded across the
+  // reflecting planes, so the paths to image sources use "segment" instead of "cell_shaft".
+  if (hull_image_search_ == HullSearch::CELL_SHAFT)
+    hull_image_search_ = HullSearch::SEGMENT;
 
   const auto directions = params.GetParamVectorValue<unsigned int>("volumetric_source_directions");
   OpenSnInvalidArgumentIf(directions.size() != 4 or
@@ -965,9 +971,11 @@ UncollidedProblem::BuildSourcePoints()
     source_points_.push_back(std::move(source_point));
 
     // A source near a cell face can be poorly resolved by spatial quadrature. A boundary face
-    // that contains the source is where the source is meant to be.
+    // that contains the source is where the source is meant to be. The test uses the number of
+    // source cells over all ranks, so that it does not depend on the partition: a source shared
+    // by cells on two ranks lies on a face and is not warned about.
     const auto& subscribers = source_points_.back().subscribers;
-    if (subscribers.size() == 1)
+    if (num_source_cells == 1 and subscribers.size() == 1)
     {
       const Cell& source_cell = grid_->GetLocalCell(subscribers.front().cell_local_id);
       const Vector3& loc = source_points_.back().location;
@@ -2260,6 +2268,9 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
   std::atomic<unsigned int> next_progress_percent = progress_interval;
   std::exception_ptr worker_exception;
   std::mutex exception_mutex;
+  // Set by a failing thread so that the others stop at their next cell. The cells are split
+  // statically between the threads, which keeps the order of the thread sums fixed.
+  std::atomic<bool> stop_workers = false;
   Timer progress_timer;
 
   // With the "source_directions" search, the images of one physical source at a time are
@@ -2297,7 +2308,9 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
       std::vector<double> scratch_mfp(num_groups_, 0.0);
       scratch_segs.reserve(64);
       scratch_bp.reserve(8);
-      for (size_t cell_index = thread_id; cell_index < num_cells; cell_index += num_threads)
+      for (size_t cell_index = thread_id;
+           cell_index < num_cells and not stop_workers.load(std::memory_order_relaxed);
+           cell_index += num_threads)
       {
         const auto& cell = grid_->GetLocalCell(cell_index);
         const HullStatistics statistics_before = ThreadHullStatistics();
@@ -2455,6 +2468,8 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
     }
     catch (...)
     {
+      // Let the other threads stop at their next cell.
+      stop_workers.store(true, std::memory_order_relaxed);
       std::scoped_lock lock(exception_mutex);
       if (not worker_exception)
         worker_exception = std::current_exception();

@@ -365,4 +365,14 @@ TEST(MaterialHullTest, FaceEndPointExclusionsMatchTheWholeHull)
   EXPECT_GT(num_boundary_points, 0U);
   // A face without triangles in the hull, such as one between two cells of one material.
   EXPECT_TRUE(hull->FindFaceEndPointExclusions(triangles.front().vertices[0], 1U << 30, 0).empty());
+
+  // The binary search needs the order of Extract: a hull of the same triangles in another order
+  // refuses the face lookup.
+  std::vector<HullTriangle> reversed(triangles.rbegin(), triangles.rend());
+  const MaterialHull unsorted(std::move(reversed), hull->GetBlockIDs());
+  const auto& last = triangles.back();
+  EXPECT_THROW(
+    unsorted.FindFaceEndPointExclusions(
+      (last.vertices[0] + last.vertices[1] + last.vertices[2]) / 3.0, last.owner_cell, last.face),
+    std::logic_error);
 }

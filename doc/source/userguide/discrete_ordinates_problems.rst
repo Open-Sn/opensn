@@ -845,6 +845,7 @@ with either method.
 Paths to the images of a source in reflecting boundaries are straight segments
 in the hull mirrored across the reflecting planes. They are traced from every
 cell with either method, so with ``"auto"`` they use ``"source_directions"``.
+With ``"cell_shaft"`` they use ``"segment"``.
 
 With every cell ray traced, ``"source_directions"`` with 128 bins took 2.3 to
 3.7 times less solver time than ``"segment"`` on the problems it was measured

@@ -273,6 +273,11 @@ MaterialHull::MaterialHull(std::vector<HullTriangle> triangles, std::vector<unsi
     }
   }
   size_ = triangles_.empty() ? 0.0 : (upper - lower).Norm();
+  sorted_by_face_ =
+    std::is_sorted(triangles_.begin(),
+                   triangles_.end(),
+                   [](const HullTriangle& a, const HullTriangle& b)
+                   { return std::tie(a.owner_cell, a.face) < std::tie(b.owner_cell, b.face); });
 }
 
 std::uint32_t
@@ -312,6 +317,9 @@ MaterialHull::FindFaceEndPointExclusions(const Vector3& point,
                                          const double relative_tolerance) const
 {
   // The triangles are sorted by (owner cell, face, side), so those of the face are contiguous.
+  OpenSnLogicalErrorIf(not sorted_by_face_,
+                       "The face lookup of a material hull needs triangles sorted by owner cell "
+                       "and face, as MaterialHull::Extract gives them.");
   const auto first = std::lower_bound(
     triangles_.begin(),
     triangles_.end(),
