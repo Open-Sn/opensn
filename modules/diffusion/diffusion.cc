@@ -291,14 +291,7 @@ DiffusionSolver::Solve(std::vector<double>& solution, bool use_initial_guess)
   }
 
   if (use_initial_guess)
-  {
-    PetscScalar* x_raw = nullptr;
-    OpenSnPETScCall(VecGetArray(x_, &x_raw));
-    size_t k = 0;
-    for (const auto& value : solution)
-      x_raw[k++] = value;
-    OpenSnPETScCall(VecRestoreArray(x_, &x_raw));
-  }
+    CopySTLvectorToVec(solution, x_, sdm_.GetNumLocalDOFs(uk_man_));
 
   // Solve
   OpenSnPETScCall(KSPSolve(ksp_, rhs_, x_));

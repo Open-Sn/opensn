@@ -1,11 +1,13 @@
 #include "gtest/gtest.h"
 #include "test/unit/common/mesh_builders.h"
 #include "framework/mesh/mesh/mesh.h"
+#include "framework/mesh/mesh_generator/orthogonal_mesh_generator.h"
 #include "framework/mesh/logical_volume/rpp_logical_volume.h"
 #include "framework/parameters/parameter_block.h"
 #include "framework/runtime.h"
 #include <cmath>
 #include <filesystem>
+#include <limits>
 #include <stdexcept>
 
 using namespace opensn;
@@ -529,4 +531,19 @@ TEST(MeshTest, SetOrthogonalBoundariesRejectsFacesInsideTheBox)
     for (const auto& face : cell->faces)
       if (not face.has_neighbor)
         EXPECT_TRUE(names.contains(face.neighbor_id));
+}
+
+TEST(MeshTest, OrthogonalMeshRejectsNonFiniteCoordinates)
+{
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  for (const auto& nodes : std::vector<std::vector<double>>{
+         {nan, 1.0}, {0.0, nan}, {-inf, 0.0}, {0.0, inf}})
+  {
+    auto params = OrthogonalMeshGenerator::GetInputParameters();
+    ParameterBlock input;
+    input.AddParameter("node_sets", std::vector<std::vector<double>>{nodes});
+    params.AssignParameters(input);
+    EXPECT_THROW(OrthogonalMeshGenerator generator(params), std::invalid_argument);
+  }
 }

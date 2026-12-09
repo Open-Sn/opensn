@@ -273,7 +273,7 @@ WrapLBS(py::module& slv)
         imported CEPXS response plus the CSDA energy-space contribution.
     power_normalization_target : float, default=-1.0
         If positive, scale the derived field function so that the raw power field would
-        integrate to this total power.
+        integrate to this total power. Must be finite.
 
     Notes
     -----
@@ -315,7 +315,7 @@ WrapLBS(py::module& slv)
     Parameters
     ----------
     power_normalization_target : float
-        Target total power (must be positive). The returned factor is
+        Target total power (must be finite and positive). The returned factor is
         ``power_normalization_target / global_total_power``, where ``global_total_power`` is the
         same MPI-reduced, kappa-weighted total power ``CreateFieldFunction(..., "power", ...)``
         and the ``power`` field function use.
@@ -498,6 +498,11 @@ WrapLBS(py::module& slv)
     ----------
     file_base: str
         File basename.
+
+    Raises
+    ------
+    RuntimeError
+        If the file cannot be written.
     )",
     py::arg("file_base")
   );
@@ -519,6 +524,11 @@ WrapLBS(py::module& slv)
     ----------
     file_base: str
         File basename.
+
+    Raises
+    ------
+    RuntimeError
+        If the file cannot be written.
     )",
     py::arg("file_base")
   );
@@ -627,7 +637,10 @@ WrapLBS(py::module& slv)
     ------
     ValueError
         If the problem has an uncollided flux, whose stored angular flux holds only the collided
-        part.
+        part, or if the problem does not store angular fluxes. Enable ``options.save_angular_flux``
+        before the solve to retain them.
+    RuntimeError
+        If the file cannot be written.
     )",
     py::arg("file_base")
   );
@@ -880,7 +893,7 @@ WrapLBS(py::module& slv)
         List of new point sources to be added to the problem. When both arguments are given,
         the current sources are cleared before the new ones are added, regardless of keyword
         order. The new list is validated as a whole: a rejected call leaves the problem's
-        sources unchanged.
+        sources unchanged. Null entries are rejected.
 
     Notes
     -----
@@ -924,7 +937,7 @@ WrapLBS(py::module& slv)
         List of new volumetric sources to be added to the problem. When both arguments are given,
         the current sources are cleared before the new ones are added, regardless of keyword
         order. The new list is validated as a whole: a rejected call leaves the problem's
-        sources unchanged.
+        sources unchanged. Null entries are rejected.
 
     Notes
     -----
@@ -2426,9 +2439,9 @@ WrapTransient(py::module& slv)
     pyopensn.solver.DiscreteOrdinatesProblem : DiscreteOrdinatesProblem
         Existing discrete ordinates problem instance.
     dt : float, optional, default=2.0e-3
-        Time step size used during the simulation.
+        Finite time step size used during the simulation.
     stop_time : float, optional, default=0.1
-        Absolute end time of the transient, not a duration. A solver that starts after
+        Finite absolute end time of the transient, not a duration. A solver that starts after
         another one on the same problem continues from that problem's time.
     theta : float, optional, default=0.5
         Time differencing scheme parameter.
@@ -2482,7 +2495,7 @@ WrapTransient(py::module& slv)
     Parameters
     ----------
     dt : float
-        New timestep size.
+        Finite positive timestep size.
     )");
   transient_solver.def(
     "SetTheta",
@@ -2493,7 +2506,7 @@ WrapTransient(py::module& slv)
     Parameters
     ----------
     theta : float
-        Theta value between 1.0e-16 and 1.
+        Finite theta value greater than zero and at most one.
     )");
   transient_solver.def(
     "Advance",
@@ -2606,8 +2619,10 @@ WrapTransient(py::module& slv)
     -----
     This solver applies no extra normalization to the balance table.
 
-    The transient inventory terms currently use the end-of-step rate balance to
-    estimate the timestep inventory change.
+    For a completed timestep, the rates use the theta-stage flux and the
+    sources and boundaries at the start time plus theta times the timestep.
+    The predicted inventory change is the timestep multiplied by this
+    stage rate balance. The actual change uses the start and end states.
     )"
   );
   slv.attr("BackwardEuler") = 1.0;

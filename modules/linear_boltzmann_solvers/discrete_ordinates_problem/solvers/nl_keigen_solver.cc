@@ -13,6 +13,7 @@
 #include "framework/runtime.h"
 #include "caliper/cali.h"
 #include <cmath>
+#include <limits>
 
 namespace opensn
 {
@@ -43,6 +44,15 @@ NonLinearKEigenSolver::GetInputParameters()
                               "The number of initial power iterations to execute before entering "
                               "the non-linear algorithm");
   params.ConstrainParameterRange("num_initial_power_iterations", AllowableRangeLowLimit::New(0));
+  constexpr auto max_finite = std::numeric_limits<double>::max();
+  for (const auto* name : {"nl_abs_tol",
+                           "nl_rel_tol",
+                           "nl_sol_tol",
+                           "l_abs_tol",
+                           "l_rel_tol",
+                           "l_div_tol",
+                           "l_gmres_breakdown_tol"})
+    params.ConstrainParameterRange(name, AllowableRangeLowHighLimit::New(-max_finite, max_finite));
 
   return params;
 }

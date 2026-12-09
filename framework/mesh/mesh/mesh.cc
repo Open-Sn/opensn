@@ -9,6 +9,7 @@
 #include "framework/mesh/mesh/cell.h"
 #include "framework/data_types/ndarray.h"
 #include "framework/logging/log.h"
+#include "framework/utils/error.h"
 #include "framework/runtime.h"
 #include <algorithm>
 #include <array>
@@ -128,11 +129,20 @@ Mesh::GetUniqueBoundaryIDs() const
 void
 Mesh::ComputeGeometricInfo()
 {
+  const auto compute_cell_geometry = [this](Cell& cell)
+  {
+    cell.ComputeGeometricInfo(this);
+    OpenSnLogicalErrorIf(
+      not std::isfinite(cell.volume) or cell.volume <= 0.0,
+      "Cell " + std::to_string(cell.global_id) +
+        " has a nonfinite or nonpositive volume. Check mesh geometry and scale.");
+  };
+
   for (auto& cell : local_cells_)
-    cell->ComputeGeometricInfo(this);
+    compute_cell_geometry(*cell);
 
   for (const auto& ghost_id : GetGhostGlobalIDs())
-    GetGlobalCell(ghost_id).ComputeGeometricInfo(this);
+    compute_cell_geometry(GetGlobalCell(ghost_id));
 }
 
 void

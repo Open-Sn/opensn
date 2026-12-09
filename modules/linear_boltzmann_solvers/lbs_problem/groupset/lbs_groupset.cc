@@ -7,6 +7,7 @@
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
 #include <fstream>
+#include <limits>
 
 namespace opensn
 {
@@ -137,8 +138,13 @@ LBSGroupset::GetInputParameters()
     "inner_linear_method",
     AllowableRangeList::New(
       {"classic_richardson", "petsc_richardson", "petsc_gmres", "petsc_fgmres", "petsc_bicgstab"}));
-  params.ConstrainParameterRange("l_abs_tol", AllowableRangeLowLimit::New(1.0e-18));
+  params.ConstrainParameterRange(
+    "l_abs_tol", AllowableRangeLowHighLimit::New(1.0e-18, std::numeric_limits<double>::max()));
   params.ConstrainParameterRange("l_max_its", AllowableRangeLowLimit::New(0));
+  params.ConstrainParameterRange(
+    "wgdsa_l_abs_tol", AllowableRangeLowHighLimit::New(0.0, std::numeric_limits<double>::max()));
+  params.ConstrainParameterRange(
+    "tgdsa_l_abs_tol", AllowableRangeLowHighLimit::New(0.0, std::numeric_limits<double>::max()));
   params.ConstrainParameterRange("gmres_restart_interval", AllowableRangeLowLimit::New(1));
   params.ConstrainParameterRange(
     "wgdsa_solver_policy",

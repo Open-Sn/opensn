@@ -59,10 +59,12 @@ LBSSolverIO::WriteFluxMoments(
   OpenSnLogicalErrorIf(file.Id() < 0, "Failed to open " + file_name + ".");
 
   // Write number of moments and groups to the root of the h5 file
-  H5CreateAttribute(file.Id(), "num_moments", num_moments);
-  H5CreateAttribute(file.Id(), "num_groups", num_groups);
-  H5CreateAttribute(file.Id(), "solution_role", static_cast<unsigned int>(role));
-  H5CreateAttribute(file.Id(), "adjoint_orientation", static_cast<unsigned int>(orientation));
+  bool success = true;
+  success &= H5CreateAttribute(file.Id(), "num_moments", num_moments);
+  success &= H5CreateAttribute(file.Id(), "num_groups", num_groups);
+  success &= H5CreateAttribute(file.Id(), "solution_role", static_cast<unsigned int>(role));
+  success &=
+    H5CreateAttribute(file.Id(), "adjoint_orientation", static_cast<unsigned int>(orientation));
 
   std::vector<uint64_t> cell_ids, num_cell_nodes;
   cell_ids.reserve(num_local_cells);
@@ -88,14 +90,14 @@ LBSSolverIO::WriteFluxMoments(
   }
 
   // Write mesh data to h5 inside the mesh group
-  H5CreateGroup(file.Id(), "mesh");
-  H5CreateAttribute(file.Id(), "mesh/num_local_cells", num_local_cells);
-  H5CreateAttribute(file.Id(), "mesh/num_local_nodes", num_local_nodes);
-  H5WriteDataset1D(file.Id(), "mesh/cell_ids", cell_ids);
-  H5WriteDataset1D(file.Id(), "mesh/num_cell_nodes", num_cell_nodes);
-  H5WriteDataset1D(file.Id(), "mesh/nodes_x", nodes_x);
-  H5WriteDataset1D(file.Id(), "mesh/nodes_y", nodes_y);
-  H5WriteDataset1D(file.Id(), "mesh/nodes_z", nodes_z);
+  success &= H5CreateGroup(file.Id(), "mesh");
+  success &= H5CreateAttribute(file.Id(), "mesh/num_local_cells", num_local_cells);
+  success &= H5CreateAttribute(file.Id(), "mesh/num_local_nodes", num_local_nodes);
+  success &= H5WriteDataset1D(file.Id(), "mesh/cell_ids", cell_ids);
+  success &= H5WriteDataset1D(file.Id(), "mesh/num_cell_nodes", num_cell_nodes);
+  success &= H5WriteDataset1D(file.Id(), "mesh/nodes_x", nodes_x);
+  success &= H5WriteDataset1D(file.Id(), "mesh/nodes_y", nodes_y);
+  success &= H5WriteDataset1D(file.Id(), "mesh/nodes_z", nodes_z);
 
   // Loop through dof and store flux values
   std::vector<double> values;
@@ -110,7 +112,11 @@ LBSSolverIO::WriteFluxMoments(
   }
 
   // Write flux values to h5 and close file
-  H5WriteDataset1D(file.Id(), "values", values);
+  success &= H5WriteDataset1D(file.Id(), "values", values);
+  success = success and H5Fflush(file.Id(), H5F_SCOPE_LOCAL) >= 0;
+  OpenSnLogicalErrorIf(not success,
+                       "Failed to write " + file_name + " on rank " +
+                         std::to_string(opensn::mpi_comm.rank()) + ".");
 }
 
 LBSSolverIO::FileMeshNodes

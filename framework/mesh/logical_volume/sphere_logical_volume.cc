@@ -36,6 +36,10 @@ SphereLogicalVolume::SphereLogicalVolume(const InputParameters& params)
     y0_(params.GetParamValue<double>("y")),
     z0_(params.GetParamValue<double>("z"))
 {
+  OpenSnInvalidArgumentIf(not std::isfinite(r_), "Sphere radius must be finite.");
+  OpenSnInvalidArgumentIf(not std::isfinite(x0_) or not std::isfinite(y0_) or
+                            not std::isfinite(z0_),
+                          "Sphere center coordinates must be finite.");
 }
 
 bool

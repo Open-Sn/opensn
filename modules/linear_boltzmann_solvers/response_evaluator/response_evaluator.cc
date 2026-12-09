@@ -342,7 +342,7 @@ ResponseEvaluator::SetBoundarySourceOptions(const InputParameters& params)
                                       [](double value) { return not std::isfinite(value); }),
                           "Boundary source strengths must be finite.");
 
-  boundary_sources_[bid] = {LBSBoundaryType::ISOTROPIC, values};
+  boundary_sources_[bid] = values;
 }
 
 void
@@ -451,16 +451,16 @@ ResponseEvaluator::EvaluateResponse(const std::string& data_name) const
         size_t f = 0;
         for (const auto& face : cell->faces)
         {
-          if (not face.has_neighbor and boundary_sources_.count(face.neighbor_id) > 0)
+          const auto source =
+            face.has_neighbor ? boundary_sources_.end() : boundary_sources_.find(face.neighbor_id);
+          if (source != boundary_sources_.end())
           {
-            const auto bndry_id = face.neighbor_id;
+            const auto& strength = source->second;
             const auto num_face_nodes = cell_mapping.GetNumFaceNodes(f);
             for (size_t fi = 0; fi < num_face_nodes; ++fi)
             {
               const auto i = cell_mapping.MapFaceNode(f, fi);
               const auto& intF_shapeI = fe_values.intS_shapeI[f](i);
-
-              const auto psi_bndry = EvaluateBoundaryCondition(bndry_id, groupset);
 
               for (size_t n = 0; n < num_gs_angles; ++n)
               {
@@ -474,7 +474,7 @@ ResponseEvaluator::EvaluateResponse(const std::string& data_name) const
 
                   for (unsigned int gsg = 0; gsg < num_gs_groups; ++gsg)
                     local_response +=
-                      weight * psi_dagger[gs][dof_map + gsg] * psi_bndry[num_gs_groups * n + gsg];
+                      weight * psi_dagger[gs][dof_map + gsg] * strength[groupset.first_group + gsg];
                 } // if outgoing
               }
             } // for face node fi
@@ -570,26 +570,6 @@ ResponseEvaluator::EvaluateSurfaceResponse(const std::string& fwd_data,
                        << ", incoming " << surface_response.incoming << ", total "
                        << surface_response.Total();
   return surface_responses;
-}
-
-std::vector<double>
-ResponseEvaluator::EvaluateBoundaryCondition(const uint64_t boundary_id,
-                                             const LBSGroupset& groupset) const
-{
-  const auto num_gs_angles = groupset.quadrature->GetNumAngles();
-  const auto num_gs_groups = groupset.GetNumGroups();
-  const auto first_group = groupset.first_group;
-
-  std::vector<double> psi;
-  const auto& bc = boundary_sources_.at(boundary_id);
-  if (bc.type == LBSBoundaryType::ISOTROPIC)
-  {
-    for (size_t n = 0; n < num_gs_angles; ++n)
-      for (unsigned int gsg = 0; gsg < num_gs_groups; ++gsg)
-        psi.emplace_back(bc.isotropic_mg_source[first_group + gsg]);
-    return psi;
-  }
-  OpenSnLogicalError("Unexpected behavior. Unsupported boundary condition encountered.");
 }
 
 } // namespace opensn

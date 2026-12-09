@@ -13,6 +13,7 @@
 #include <cmath>
 #include <fstream>
 #include <limits>
+#include <locale>
 #include <stdexcept>
 #include <cstdint>
 #include <utility>
@@ -40,6 +41,9 @@ FieldFunctionInterpolationLine::RebuildLineLocationData()
   // Create points;
   const Vector3 vif = pf_ - pi_;
   const double length = vif.Norm();
+  if (not std::isfinite(length))
+    throw std::invalid_argument(
+      "FieldFunctionInterpolationLine::Initialize: endpoint separation must be finite.");
   if (not(length > 0.0))
     throw std::invalid_argument(
       "FieldFunctionInterpolationLine::Initialize: initial and final points must differ.");
@@ -153,6 +157,7 @@ FieldFunctionInterpolationLine::RebuildLineLocationData()
 void
 FieldFunctionInterpolationLine::Execute()
 {
+  has_results_ = false;
   RebuildLineLocationData();
 
   log.Log0Verbose1() << "Executing line interpolator";
@@ -218,11 +223,16 @@ FieldFunctionInterpolationLine::Execute()
                          "FieldFunctionInterpolationLine::Execute: No interpolation points were "
                          "found.");
   }
+  has_results_ = true;
 }
 
 void
 FieldFunctionInterpolationLine::ExportToCSV(std::string base_name) const
 {
+  if (not has_results_)
+    throw std::logic_error(
+      "FieldFunctionInterpolationLine::ExportToCSV: Execute must succeed before export.");
+
   // Populate local coordinate and interpolation data
   std::vector<double> local_data;
   local_data.reserve(4 * number_of_points_ / opensn::mpi_comm.size());
@@ -289,13 +299,19 @@ FieldFunctionInterpolationLine::ExportToCSV(std::string base_name) const
     std::ofstream ofile;
     std::string filename = base_name + "_" + ref_ff_->GetName() + std::string(".csv");
     ofile.open(filename);
+    if (not ofile)
+      throw std::runtime_error("Failed to open CSV file \"" + filename + "\".");
+    ofile.imbue(std::locale::classic());
+    ofile << std::setprecision(std::numeric_limits<double>::max_digits10);
     ofile << "x,y,z," << ref_ff_->GetName() << "\n";
     for (auto point_data : values)
     {
       auto [x, y, z, fv] = point_data;
-      ofile << std::setprecision(7) << x << "," << y << "," << z << "," << fv << "\n";
+      ofile << x << "," << y << "," << z << "," << fv << "\n";
     }
     ofile.close();
+    if (not ofile)
+      throw std::runtime_error("Failed to write CSV file \"" + filename + "\".");
 
     log.Log() << "Exported CSV file for field func \"" << ref_ff_->GetName() << "\" to \""
               << filename << "\"";

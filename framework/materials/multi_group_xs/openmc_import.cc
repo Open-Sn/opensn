@@ -211,17 +211,16 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
                        "\"delayed_groups\" in " + file_name + " must be non-negative.");
   mgxs.num_precursors_ = static_cast<unsigned int>(delayed_groups);
 
-  // Inverse velocity
-  H5ReadDataset1D<double>(file.Id(), path + "inverse-velocity", mgxs.inv_velocity_);
-  OpenSnLogicalErrorIf(not IsNonNegative(mgxs.inv_velocity_),
-                       "Only positive inverse velocity values are permitted.");
+  OpenSnLogicalErrorIf(mgxs.num_groups_ == 0,
+                       "OpenMC cross sections must have at least one energy group.");
+
+  // Inverse velocity is optional, but a table that is present must cover every group.
+  if (H5Has(file.Id(), path + "inverse-velocity"))
+    mgxs.inv_velocity_ =
+      ReadOpenMCVector(file.Id(), path, "inverse-velocity", mgxs.num_groups_, file_name);
 
   // Total
-  H5ReadDataset1D<double>(file.Id(), path + "total", mgxs.sigma_t_);
-  OpenSnLogicalErrorIf(mgxs.sigma_t_.empty(),
-                       "\"total\" data block not found in " + file_name + ".");
-  OpenSnLogicalErrorIf(not IsNonNegative(mgxs.sigma_t_),
-                       "Only non-negative total cross-section values are permitted.");
+  mgxs.sigma_t_ = ReadOpenMCVector(file.Id(), path, "total", mgxs.num_groups_, file_name);
 
   // Absorption
   // We do not read OpenMC absorption values (even when available) but prefer to re-compute them
@@ -233,18 +232,61 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
   // uses.
   if (H5Has(file.Id(), path + "scatter_data/scatter_matrix"))
   {
-    mgxs.transfer_matrices_.assign(mgxs.scattering_order_ + 1,
-                                   SparseMatrix(mgxs.num_groups_, mgxs.num_groups_));
+    const auto scatter_path = path + "scatter_data/";
     std::vector<double> flat_scatter_matrix;
-    H5ReadDataset1D<double>(file.Id(), path + "scatter_data/scatter_matrix", flat_scatter_matrix);
     std::vector<int> g_min, g_max;
-    H5ReadDataset1D<int>(file.Id(), path + "scatter_data/g_min", g_min);
-    H5ReadDataset1D<int>(file.Id(), path + "scatter_data/g_max", g_max);
-    int fidx = 0;
+    OpenSnLogicalErrorIf(
+      not H5ReadDataset1D<double>(file.Id(), scatter_path + "scatter_matrix", flat_scatter_matrix),
+      "Cannot read OpenMC scattering dataset " + scatter_path + "scatter_matrix in " + file_name);
+    OpenSnLogicalErrorIf(not H5ReadDataset1D<int>(file.Id(), scatter_path + "g_min", g_min) or
+                           g_min.size() != mgxs.num_groups_,
+                         "OpenMC scattering dataset " + scatter_path +
+                           "g_min must have one entry per group in " + file_name);
+    OpenSnLogicalErrorIf(not H5ReadDataset1D<int>(file.Id(), scatter_path + "g_max", g_max) or
+                           g_max.size() != mgxs.num_groups_,
+                         "OpenMC scattering dataset " + scatter_path +
+                           "g_max must have one entry per group in " + file_name);
+
+    const size_t moments = static_cast<size_t>(mgxs.scattering_order_) + 1;
+    OpenSnLogicalErrorIf(flat_scatter_matrix.size() % moments != 0 or
+                           not IsFinite(flat_scatter_matrix),
+                         "OpenMC scattering values in " + file_name +
+                           " must be finite with one value per moment in each group pair.");
+    const auto pairs = flat_scatter_matrix.size() / moments;
+    size_t expected_pairs = 0;
+    const auto num_groups = static_cast<int>(mgxs.num_groups_);
     for (unsigned int gp = 0; gp < mgxs.num_groups_; ++gp)
-      for (int g = g_min[gp]; g <= g_max[gp]; ++g)
-        for (unsigned int n = 0; n < mgxs.scattering_order_ + 1; ++n, ++fidx)
-          mgxs.transfer_matrices_.at(n).Insert(g - 1, gp, flat_scatter_matrix[fidx]);
+    {
+      // An inverted range represents an empty row.
+      if (g_min[gp] > g_max[gp])
+        continue;
+      OpenSnLogicalErrorIf(g_min[gp] < 1 or g_max[gp] > num_groups,
+                           "OpenMC scattering range for group " + std::to_string(gp) + " in " +
+                             file_name + " lies outside the energy groups.");
+      const auto range = static_cast<size_t>(g_max[gp] - g_min[gp]) + 1;
+      OpenSnLogicalErrorIf(range > pairs - expected_pairs,
+                           "OpenMC scattering matrix in " + file_name +
+                             " has fewer entries than its group ranges require.");
+      expected_pairs += range;
+    }
+    OpenSnLogicalErrorIf(expected_pairs != pairs,
+                         "OpenMC scattering matrix in " + file_name +
+                           " has more entries than its group ranges require.");
+
+    if (pairs > 0)
+    {
+      mgxs.transfer_matrices_.assign(moments, SparseMatrix(mgxs.num_groups_, mgxs.num_groups_));
+      size_t index = 0;
+      for (unsigned int gp = 0; gp < mgxs.num_groups_; ++gp)
+      {
+        if (g_min[gp] > g_max[gp])
+          continue;
+        for (int g = g_min[gp] - 1; g < g_max[gp]; ++g)
+          for (size_t n = 0; n < moments; ++n)
+            mgxs.transfer_matrices_[n].Insert(
+              static_cast<unsigned int>(g), gp, flat_scatter_matrix[index++]);
+      }
+    }
   }
 
   if (mgxs.sigma_a_.empty())
@@ -505,6 +547,8 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
     }
     if (xs_vals.size() != mgxs.num_groups_)
       throw std::runtime_error("Requested XS \"" + xs_name + "\" does not have num_groups entries");
+    if (not IsFinite(xs_vals))
+      throw std::runtime_error("Requested XS \"" + xs_name + "\" must contain finite values.");
     mgxs.custom_xs_[xs_name] = std::move(xs_vals);
   }
 

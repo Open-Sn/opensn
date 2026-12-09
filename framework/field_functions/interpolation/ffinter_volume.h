@@ -38,9 +38,9 @@ public:
 
   void SetOperationType(FieldFunctionInterpolationOperation op_type) { op_type_ = op_type; }
 
-  double GetOpValue() const { return op_value_; }
+  double GetOpValue() const { return GetValue(); }
 
-  double GetValue() const { return op_value_; }
+  double GetValue() const;
 
   void SetOperationFunction(const ScalarMaterialFunction& function) { oper_function_ = function; }
 
@@ -52,6 +52,7 @@ private:
   std::shared_ptr<LogicalVolume> logical_volume_;
   FieldFunctionInterpolationOperation op_type_;
   double op_value_;
+  bool has_result_ = false;
   ScalarMaterialFunction oper_function_;
   std::vector<std::uint32_t> cell_local_ids_inside_logvol_;
 

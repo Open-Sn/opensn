@@ -1,5 +1,35 @@
 [
   {
+    "file": "pvtu_mesh_shared_vertices.py",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "Continuous mesh export shares vertices and reloads with its original area"
+      }
+    ]
+  },
+  {
+    "file": "vtu_import_ids.py",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "VTU import kept the Int64 material IDs with sparse global IDs"
+      }
+    ]
+  },
+  {
+    "file": "pvtu_custom_block_array.py",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "PVTU import preserved the explicitly named material array"
+      }
+    ]
+  },
+  {
     "file" : "read_wavefront_obj1.py", "num_procs" : 4, "checks" :
     [
       {

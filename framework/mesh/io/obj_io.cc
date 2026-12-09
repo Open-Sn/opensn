@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <optional>
 #include <stdexcept>
+#include <unordered_map>
 
 namespace opensn
 {
@@ -92,6 +93,7 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
   int line_no = 0;
   std::string file_line;
   std::optional<unsigned int> material_id;
+  std::unordered_map<std::string, unsigned int> material_ids;
   while (std::getline(file, file_line))
   {
     file_line = StringTrim(file_line);
@@ -110,12 +112,19 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
     }
     else if (first_word == "usemtl")
     {
+      if (block_data.empty())
+        throw std::runtime_error(options.file_name + ":" + std::to_string(line_no) +
+                                 ": OBJ material must appear after an object declaration.");
       log.Log0Verbose1() << "New material at cell count: " << block_data.back().cells.size();
 
-      if (not material_id.has_value())
-        material_id = 0;
-      else
-        ++material_id.value();
+      const auto comment = file_line.find('#', first_word.size());
+      const auto name =
+        StringTrim(file_line.substr(first_word.size(), comment - first_word.size()));
+      if (name.empty())
+        throw std::runtime_error(options.file_name + ":" + std::to_string(line_no) +
+                                 ": OBJ usemtl requires a material name.");
+      const auto material = material_ids.try_emplace(name, material_ids.size()).first;
+      material_id = material->second;
     }
     else if (first_word == "v")
     {
@@ -139,6 +148,9 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
     {
       // Keyword "f" for face
       auto number_of_verts = parts.size() - 1;
+      if (number_of_verts < 3)
+        throw std::runtime_error(options.file_name + ":" + std::to_string(line_no) +
+                                 ": OBJ face requires at least three vertices.");
 
       CellType sub_type = CellType::POLYGON;
       if (number_of_verts == 3)
@@ -202,8 +214,8 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
     } // if (first_word == "l")
   }
   file.close();
-  if (material_id.has_value())
-    log.Log0Verbose0() << "Max material id: " << material_id.value();
+  if (not material_ids.empty())
+    log.Log0Verbose0() << "Max material id: " << material_ids.size() - 1;
 
   // Error checks
   for (const auto& block : block_data)
@@ -213,6 +225,16 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
         OpenSnLogicalErrorIf(
           vid >= file_vertices.size(),
           "Cell vertex id " + std::to_string(vid) +
+            " not in list of vertices read (size=" + std::to_string(file_vertices.size()) + ").");
+      }
+
+  for (const auto& block : block_data)
+    for (const auto& edge : block.edges)
+      for (const auto vid : {edge.first, edge.second})
+      {
+        OpenSnLogicalErrorIf(
+          vid >= file_vertices.size(),
+          "Edge vertex id " + std::to_string(vid) +
             " not in list of vertices read (size=" + std::to_string(file_vertices.size()) + ").");
       }
 

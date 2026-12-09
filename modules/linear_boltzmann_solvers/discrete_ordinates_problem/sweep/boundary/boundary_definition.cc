@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/boundary_definition.h"
+#include <cmath>
 #include <map>
 #include <sstream>
 #include <stdexcept>
@@ -117,6 +118,10 @@ BoundaryDefinition::BoundaryDefinition(const InputParameters& params, unsigned i
                 << param_group_strength.size() << ".";
         throw std::invalid_argument(message.str());
       }
+      for (std::size_t g = 0; g < param_group_strength.size(); ++g)
+        if (not std::isfinite(param_group_strength[g]))
+          throw std::invalid_argument("Boundary '" + boundary_name + "' group_strength[" +
+                                      std::to_string(g) + "] must be finite.");
       group_strength = std::move(param_group_strength);
       if (params.IsParameterValid("start_time"))
         start_time = params.GetParamValue<double>("start_time");

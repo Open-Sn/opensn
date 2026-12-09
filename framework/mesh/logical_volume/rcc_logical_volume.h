@@ -10,8 +10,6 @@ namespace opensn
 
 /**
  * Right Circular Cylinder (RCC) logical volume.
- *
- * Determining whether a point is within an RCC is tricky.
  */
 class RCCLogicalVolume : public LogicalVolume
 {
@@ -26,6 +24,10 @@ protected:
   double r_;
   double x0_, y0_, z0_;
   double vx_, vy_, vz_;
+
+private:
+  double length_;
+  Vector3 unit_axis_;
 
 public:
   static InputParameters GetInputParameters();

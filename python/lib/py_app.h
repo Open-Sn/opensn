@@ -20,7 +20,14 @@ public:
   int Run(int argc, char** argv);
 
 private:
-  bool ProcessArguments(int argc, char** argv);
+  enum class ArgumentResult
+  {
+    RUN,
+    HELP,
+    ERROR,
+  };
+
+  ArgumentResult ProcessArguments(int argc, char** argv);
 };
 
 } // namespace opensnpy

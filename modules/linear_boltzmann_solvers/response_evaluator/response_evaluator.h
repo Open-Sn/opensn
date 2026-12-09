@@ -52,12 +52,7 @@ private:
   using MaterialSources = std::map<unsigned int, std::vector<double>>;
   using PointSources = std::vector<std::shared_ptr<PointSource>>;
   using VolumetricSources = std::vector<std::shared_ptr<VolumetricSource>>;
-  struct BoundarySource
-  {
-    LBSBoundaryType type = LBSBoundaryType::VACUUM;
-    std::vector<double> isotropic_mg_source;
-  };
-  using BoundarySources = std::map<uint64_t, BoundarySource>;
+  using BoundarySources = std::map<uint64_t, std::vector<double>>;
 
 public:
   /// Construct the evaluator and apply its options with SetOptions. Collective.
@@ -138,14 +133,6 @@ public:
                           const std::vector<std::string>& surfaces = {}) const;
 
 private:
-  /**
-   * Returns the angular flux of a boundary source for every direction and group of a groupset,
-   * direction-major. Isotropic boundary sources are uniform on the boundary, and the incident
-   * directions are selected within EvaluateResponse.
-   */
-  std::vector<double> EvaluateBoundaryCondition(uint64_t boundary_id,
-                                                const LBSGroupset& groupset) const;
-
   std::shared_ptr<DiscreteOrdinatesProblem> do_problem_;
 
   std::map<std::string, FluxData> flux_data_;
