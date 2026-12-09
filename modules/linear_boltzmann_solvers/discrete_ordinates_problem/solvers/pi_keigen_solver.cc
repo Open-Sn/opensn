@@ -412,10 +412,20 @@ PowerIterationKEigenSolver::ExecuteSolver()
       ++num_failed_verifications;
       verification_exhausted = final_verification;
       tolerance_scale *= verification_excess;
+      // A check that is not final continues from its result, so the reported changes become those
+      // of the check, from the accelerated iterate in k_eff_prev and fission_source_previous.
+      if (not final_verification)
+        k_eff_change = std::fabs(k_eff_ - k_eff_prev) / k_eff_;
       k_eff_prev = k_eff_;
       if (test_fission_source)
-        fission_source_previous =
+      {
+        auto fission_source =
           ComputeNormalizedCellFissionSources(*do_problem_, phi_old_local_.ConstBlocks());
+        if (not final_verification)
+          fission_source_change_ =
+            ComputeFissionSourceRMSChange(fission_source_previous, fission_source);
+        fission_source_previous = std::move(fission_source);
+      }
     }
 
     // Print iteration summary
@@ -614,8 +624,10 @@ PowerIterationKEigenSolver::VerifyWithPlainPowerIteration(const bool final_check
                     << ". The power iteration stops without converging and keeps the accelerated "
                        "iterate.";
   const double k_change = std::fabs(k_new - k_eff_) / k_new;
+  // The normalization requires a positive production, so an invalid update, whose excess is NaN
+  // anyway, skips it.
   double fission_source_change = 0.0;
-  if (test_fission_source)
+  if (test_fission_source and k_new_valid)
     fission_source_change = ComputeFissionSourceRMSChange(
       fission_source_old,
       ComputeNormalizedCellFissionSources(*do_problem_, phi_new_local_.ConstBlocks()));

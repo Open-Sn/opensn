@@ -2916,8 +2916,8 @@ WrapPIteration(py::module& slv)
 
     Convergence requires the k-eigenvalue test on ``k_tol`` and, unless ``fission_source_tol``
     is ``0``, the fission-source test on ``fission_source_tol`` to pass and, when an acceleration
-    method is attached, its own convergence check (CMFD requires that the last correction was not
-    skipped) to pass. Returns False if ``max_iters`` was reached first.
+    method is attached, its own convergence check (CMFD requires that the last three corrections
+    were all applied or all skipped) to pass. Returns False if ``max_iters`` was reached first.
 
     With acceleration, one power iteration without acceleration, with as many sweeps as an
     accelerated update and counted in :meth:`GetNumPowerIterations` and against ``max_iters``,
@@ -3245,8 +3245,10 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     **Coarse linear solver.** CMFD factorizes the coarse operator with SuperLU_DIST or MUMPS,
     or with PETSc's own LU on one rank, when the estimated memory of the factorization is at most 1 GiB per MPI rank, and otherwise
     uses FGMRES with an additive Schwarz preconditioner and ILU(0) subdomain solves. A coarse
-    solve is accepted only if its normwise backward error is within the linear tolerance, so a
-    failed iterative solve skips the correction instead of applying it.
+    solve is accepted if its normwise backward error is within the relative linear tolerance or
+    its 2-norm residual is within the absolute linear tolerance, which is ``1e-200`` unless
+    ``petsc_options`` changes it. A correction whose coarse solve is not accepted is skipped
+    instead of applied.
 
     **Optically thick coarse cells.** With one sweep per update, the power iteration with CMFD
     converges at a rate that approaches one as the coarse cells become optically thick: about
