@@ -140,6 +140,9 @@ NonLinearKEigenSolver::ExecuteSolver()
   converged_ = nl_solver_.IsConverged();
   if (not converged_)
     log.Log0Warning() << GetName() << ": Nonlinear solve failed to converge";
+  // Newton's method converges to the eigenpair nearest its start, which can be a higher mode.
+  else
+    converged_ = CheckFundamentalMode(do_problem_->GetPhiNewLocal().ConstBlocks());
 
   do_problem_->RecordBoundaryInflow();
 

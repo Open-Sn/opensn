@@ -7,9 +7,9 @@ The model has two unit-area cells with reflecting boundaries, and CMFD condenses
 fine energy groups to one. Each material has the same absorption in both groups, so every
 column sum of the CMFD loss matrix must equal the absorption of that column's cell, whatever
 the fine spectrum after the sweep. This is an exact neutron-balance identity, not a computed
-gold value. The coarse eigensolve starts unshifted, and this small coarse problem converges
-before a Wielandt shift is applied, so every printed matrix is the loss matrix itself. Its
-column sums must equal the fuel and water absorption. The two materials have contrasting
+gold value. The first coarse iteration of each update is unshifted, so the first printed matrix
+is the loss matrix itself; later ones carry the Wielandt shift. Its column sums must equal the
+fuel and water absorption. The two materials have contrasting
 totals, so a face coupling that uses a flux-weighted diffusion coefficient on one side and an
 unweighted one on the other breaks these identities by more than 1e-3. The two-rank variant
 puts the interface on an MPI boundary.
@@ -100,7 +100,7 @@ if __name__ == "__main__":
                     matrices = stream.read().split("Mat Object:")[1:]
                 if not matrices:
                     raise ValueError("no printed CMFD matrix")
-                for matrix in matrices:
+                for matrix in matrices[:1]:
                     column_sums = [0.0, 0.0]
                     rows = re.findall(r"row (\d+):([^\n]+)", matrix)
                     if len(rows) != 2 or any(int(row) not in [0, 1] for row, _ in rows):
