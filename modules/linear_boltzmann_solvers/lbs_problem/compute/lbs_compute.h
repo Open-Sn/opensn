@@ -50,6 +50,15 @@ std::vector<double> ComputeNormalizedCellFissionSources(const LBSProblem& lbs_pr
                                                         std::span<const double> phi);
 
 /**
+ * Fraction of the cell fission productions whose sign is the less common one: the smaller of the
+ * positive and the negative sums divided by the sum of magnitudes, over all ranks. The fundamental
+ * k-eigenvalue mode has one sign everywhere, so a value well above zero means a higher mode. Zero
+ * when no cell has fission production. Collective.
+ */
+double ComputeMinoritySignFissionFraction(const LBSProblem& lbs_problem,
+                                          const GroupsetBlockedSpan<const double>& phi);
+
+/**
  * Root-mean-square over all fissionable cells of the relative change from previous to current,
  * two results of ComputeNormalizedCellFissionSources for the same problem. A cell whose previous
  * source is not positive adds nothing to the sum but counts as a cell, as in OpenMOC. Returns zero

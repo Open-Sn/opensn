@@ -1503,6 +1503,9 @@ WrapLBS(py::module& slv)
             flux in host memory without enabling ``save_angular_flux``. GPU sweeps also copy it to
             the host after every sweep, which makes them roughly 2-5 times slower. Meant for
             debugging and reproducible comparisons.
+            The option covers the sweeps only. With CMFD on several ranks, a SuperLU_DIST
+            coarse solve can still change the last bits. An iterative coarse solver set with
+            the ``petsc_options`` of :class:`pyopensn.solver.CMFDAcceleration` does not.
           - adjoint: bool, default=False
           - csda_enabled: bool, default=False
             Enable CSDA charged-particle transport for CEPXS data loaded with
@@ -2177,6 +2180,9 @@ WrapLBS(py::module& slv)
             face outflows are summed from stored angular fluxes in a fixed angle order instead of
             in the order that MPI messages arrive. Stores the angular flux in host memory without
             enabling ``save_angular_flux``. Meant for debugging and reproducible comparisons.
+            The option covers the sweeps only. With CMFD on several ranks, a SuperLU_DIST
+            coarse solve can still change the last bits. An iterative coarse solver set with
+            the ``petsc_options`` of :class:`pyopensn.solver.CMFDAcceleration` does not.
           - csda_enabled: bool, default=False
             Enable CSDA charged-particle transport for CEPXS data loaded with
             ``csda_format=True``. CSDA is not supported for this curvilinear
@@ -2735,7 +2741,12 @@ WrapNLKEigen(py::module& slv)
     Return True if the nonlinear solve of the last :meth:`Execute` converged.
 
     Returns False if the nonlinear solver stopped on its iteration limit or another
-    divergence reason, and before the first :meth:`Execute`.
+    divergence reason, and before the first :meth:`Execute`. Also returns False, with a warning,
+    if more than 0.1% of the fission production has the opposite sign of the rest: Newton's
+    method can converge to a higher mode, and the fundamental mode has one sign everywhere. The
+    check is a diagnostic. It detects higher modes whose importance varies by less than a factor
+    of 999 over the fissile cells, and it also fires for a fundamental mode whose discontinuous
+    discretization is negative in optically thick cells. The user guide explains how to decide.
     )"
   );
   non_linear_k_eigen_solver.def(
@@ -2802,6 +2813,12 @@ WrapPIteration(py::module& slv)
     The eigenvector is returned with an arbitrary scale that depends on the solver, the
     acceleration method, and the starting flux. Normalize absolute quantities (power, reaction
     rates, leakage, balance rates) explicitly, e.g. with ``power_normalization_target``.
+
+    A power iteration whose update gives a k that is not positive and finite, for example because
+    its fission production is not positive, stops without converging. It logs an error, keeps the
+    flux, the lagged angular fluxes and k of the previous power iteration, and returns normally,
+    so :meth:`IsConverged` reports the failure. An angular flux saved with ``save_angular_flux``
+    is that of the failed update.
     )"
   );
   pi_k_eigen_solver.def(
@@ -2848,9 +2865,10 @@ WrapPIteration(py::module& slv)
         ``max_ags_iterations`` is set. The number of sweeps depends on the within-group method:
         an iteration is one sweep with ``classic_richardson``, and the PETSc methods make
         additional sweeps, for the right-hand side and to rebuild the angular flux. ``0``
-        selects 1. Use 2: it changes the total
-        sweeps little and can make the power iteration converge where one iteration oscillates. Applies only with
-        :class:`pyopensn.solver.CMFDAcceleration`; other acceleration methods reject it.
+        selects 1. One iteration gives the fewest total sweeps. More iterations reduce the number
+        of CMFD corrections but not the number of sweeps. Use more than one when a coarse solve
+        costs about as much as a sweep, or when the power iteration oscillates with one. Applies
+        only with :class:`pyopensn.solver.CMFDAcceleration`; other acceleration methods reject it.
     reset_phi0: bool, default=True
         If true, reinitializes scalar fluxes to 1.0.
     compute_balance: bool, default=False
@@ -2897,9 +2915,39 @@ WrapPIteration(py::module& slv)
     Return True if the last :meth:`Execute` met the convergence criteria.
 
     Convergence requires the k-eigenvalue test on ``k_tol`` and, unless ``fission_source_tol``
-    is ``0``, the fission-source test on ``fission_source_tol`` to pass and, when an acceleration method is attached, its own
-    convergence check (CMFD requires that the last correction was not skipped) to pass. Returns
-    False if ``max_iters`` was reached first.
+    is ``0``, the fission-source test on ``fission_source_tol`` to pass and, when an acceleration
+    method is attached, its own convergence check (CMFD requires that the last correction was not
+    skipped) to pass. Returns False if ``max_iters`` was reached first.
+
+    With acceleration, one power iteration without acceleration, with as many sweeps as an
+    accelerated update and counted in :meth:`GetNumPowerIterations` and against ``max_iters``,
+    must then change ``k_eff`` and the fission source by at most twice ``k_tol`` and
+    ``fission_source_tol``. One power iteration changes an iterate with error ``e`` by less than
+    ``2 e``, so a larger change proves that the accelerated convergence test underestimated the
+    error. The iteration then continues from the result of the check, with its tolerances divided
+    by the ratio of the change to its limit. It stops without convergence if a check fails while
+    those tolerances are already at round-off, because the accelerated iteration then converges
+    to a state that is not a transport eigenpair. Finally, an accelerated solve, or one that
+    started from a fission source of both signs, must have a fission production of one sign in
+    every cell, apart from 0.1% of the total, otherwise the solution is a higher mode or a
+    fundamental mode whose discretization does not preserve positivity. A failed check warns and
+    returns False. This check is a diagnostic, and the user guide explains how to decide which
+    case applies. An unaccelerated solve from a one-signed start cannot converge to a higher mode
+    and is not checked.
+    )"
+  );
+  pi_k_eigen_solver.def(
+    "GetConvergenceRate",
+    &PowerIterationKEigenSolver::GetConvergenceRate,
+    R"(
+    Return the convergence rate estimated in the last power iteration of :meth:`Execute`, from
+    the change of the production-normalized flux between iterations.
+
+    The errors of ``k_eff`` and of the fission source are about their last changes divided by
+    ``1 - rate``, which :meth:`Execute` reports. Without acceleration, and with inner solves that
+    converge in every power iteration, the rate estimates the dominance ratio ``k_2 / k_1``.
+    With fewer inner iterations it also includes the convergence of the scattering source, and
+    with acceleration it is the rate of the accelerated iteration.
     )"
   );
   pi_k_eigen_solver.def(
@@ -3038,6 +3086,11 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     only vacuum and reflecting boundaries (an isotropic boundary is rejected even with zero
     strength), and, with the AAH sweep, ``l_max_its`` greater than one. The owning solver checks
     these requirements in ``Initialize()``.
+
+    SMM returns the eigenvalue of its low-order problem, which differs from the transport
+    eigenvalue by the error of the low-order discretization. A power iteration with SMM therefore
+    fails the check without acceleration and reports
+    :py:meth:`PowerIterationKEigenSolver.IsConverged` False.
     )"
   );
   smm_acceleration.def(
@@ -3103,20 +3156,31 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     Each power iteration runs the transport update, with at most ``sweeps_per_update``
     within-group iterations of each groupset in each across-groupset pass (one iteration and one
     pass by default), restricts the transport flux and currents to a coarse mesh, solves the coarse
-    partial-current CMFD (pCMFD) eigenproblem, and scales the transport scalar flux of each
-    coarse cell and coarse group by the ratio of the coarse solution to the restricted flux. The
-    method is fixed: the partial-current closure, unrelaxed corrections, a Wielandt-shifted
-    coarse power iteration converged to a fraction of the transport change, and an automatic
-    coarse linear solver. A coarse value whose restricted transport flux is negative, or whose
-    correction ratio is negative or not finite, keeps the shape of the transport flux: its fine
-    flux is scaled by the overall amplitude of the coarse solution instead of its own ratio. The
-    rest of the correction is applied. A correction whose coarse linear solve fails, whose coarse
-    eigensolve does not converge within 1000 iterations to a positive, finite production and k,
-    or that gives an invalid k or a non-finite flux, is skipped and the unaccelerated transport update is used for
-    that power iteration.
+    partial-current CMFD (pCMFD) eigenproblem, and scales the transport flux moments of each
+    coarse cell and coarse group by the ratio of the coarse solution to the restricted flux, as
+    well as the lagged angular fluxes that the next sweep reads. The method is fixed: the
+    partial-current closure, unrelaxed corrections, a Wielandt-shifted coarse power iteration
+    converged to a fraction of the transport change, and an automatic coarse linear solver.
 
-    The owning solver's ``k_tol`` and ``fission_source_tol`` decide convergence. An update whose
-    correction was skipped never ends the iteration.
+    A correction is made only when the coarse eigenproblem is certified to have a positive
+    fundamental mode: every restricted transport flux is positive, so that the partial-current
+    closure is defined, and the coarse operator is then checked to be an M-matrix (nonpositive
+    off-diagonal entries, positive diagonal, and a positive solution ``y`` of ``A y = 1`` with
+    ``A y`` positive, which holds exactly for a nonsingular M-matrix). The Wielandt shift
+    is the Collatz-Wielandt upper bound on the coarse eigenvalue from one unshifted iteration, so
+    it is above the fundamental eigenvalue and every coarse iterate stays positive. A coarse linear
+    solve is accepted when its normwise backward error is within the linear solver's relative
+    tolerance. A correction that is not certified, whose coarse linear solve fails, whose coarse
+    eigensolve does not converge within 1000 iterations, or that gives an invalid k or a
+    non-finite flux, is skipped and the unaccelerated transport update is used for that power
+    iteration. A discontinuous transport discretization can give negative cell fluxes and partial
+    currents in optically thick transport cells, which prevents the certificate. A transport update
+    whose fission production is not positive, or whose flux is not finite, cannot be corrected,
+    and the power iteration stops without converging.
+
+    The owning solver's ``k_tol`` and ``fission_source_tol`` decide convergence. They are applied
+    once the last three updates were all applied or all skipped, so that the rate estimate
+    describes one iteration map.
 
     Parameters
     ----------
@@ -3181,15 +3245,21 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     **Coarse linear solver.** CMFD factorizes the coarse operator with SuperLU_DIST or MUMPS,
     or with PETSc's own LU on one rank, when the estimated memory of the factorization is at most 1 GiB per MPI rank, and otherwise
     uses FGMRES with an additive Schwarz preconditioner and ILU(0) subdomain solves. A coarse
-    solve is accepted only if its true residual is small, so a failed iterative solve skips the
-    correction instead of applying it.
+    solve is accepted only if its normwise backward error is within the linear tolerance, so a
+    failed iterative solve skips the correction instead of applying it.
 
-    **Optically thick coarse cells.** With one sweep per update, CMFD converges at a rate that
-    approaches the scattering ratio as the coarse cells become optically thick: about 0.67 per
-    update at 1.35 transport mean free paths, 0.89 at 5.4 and 0.99 at 22, in a medium with
-    scattering ratio 0.99. CMFD warns once when coarse cells are thicker than 3 mean free paths.
+    **Optically thick coarse cells.** With one sweep per update, the power iteration with CMFD
+    converges at a rate that approaches one as the coarse cells become optically thick: about
+    0.66 per update at 1.35 transport mean free paths, 0.93 at 5.4 and 0.99 at 22, whatever the
+    scattering ratio. CMFD warns once when coarse cells are thicker than 3 mean free paths.
     Thinner transport cells in that direction restore fast convergence. The coarse mesh cannot
     be finer than the transport mesh.
+
+    **Angular quadrature.** The quadrature of every groupset must integrate the spherical
+    harmonics of the scattering source over the unit sphere exactly, through the scattering order
+    of the cross sections, because the coarse balance models scattering with the zeroth moment
+    only. The solver's ``Initialize()`` rejects a quadrature that does not, for example a product
+    quadrature with one polar level per hemisphere and scattering order 4 or more.
     )"
   );
   cmfd_acceleration.def(

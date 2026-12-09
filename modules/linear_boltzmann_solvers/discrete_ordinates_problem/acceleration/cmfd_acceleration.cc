@@ -7,6 +7,7 @@
 #include "framework/logging/log.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/math/petsc_utils/petsc_utils.h"
+#include "framework/math/quadratures/angular/angular_quadrature.h"
 #include "framework/mesh/logical_volume/logical_volume.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/mpi/mpi_utils.h"
@@ -29,6 +30,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -39,41 +41,71 @@ namespace
 
 /// Consecutive skipped corrections after which CMFD warns that it is not accelerating.
 constexpr unsigned int persistent_skip_warning_count = 5;
+// Updates whose changes the owning power iteration's convergence test uses: three changes give the
+// two ratios of successive changes from which ConvergenceRateEstimator estimates the rate.
+constexpr unsigned int updates_per_convergence_test = 3;
 // A coarse-group flux sum within this fraction of the sum of its magnitudes is indistinguishable
 // from roundoff, so homogenization falls back to volume weights for that coarse group.
 constexpr double homogenization_cancellation_tolerance =
   64.0 * std::numeric_limits<double>::epsilon();
-// A coarse linear solve is accepted if its true residual is at most this factor times the
-// requested tolerance, max(rtol * |b|, abstol), with the tolerances in effect after petsc_options.
-constexpr double true_residual_factor = 100.0;
-// Tolerances and iteration limit of the coarse linear solves.
+// Tolerances and iteration limit of the coarse linear solves. A solve is accepted when its
+// normwise backward error is within the relative tolerance in effect after petsc_options (see
+// SolveCoarseSystem).
 constexpr double coarse_linear_rel_tol = 1.0e-10;
 constexpr double coarse_linear_abs_tol = 1.0e-200;
 constexpr int coarse_linear_max_its = 1000;
-// The coarse eigensolve: Wielandt-shifted power iteration whose flux and k tolerances are this
-// fraction of the change the transport sweep made to the coarse flux, capped at the fixed
-// tolerances below, with at most coarse_pi_max_its iterations.
-constexpr double wielandt_shift = 0.05;
+// The coarse eigensolve is an inner iteration of the power iteration. Its flux and k tolerances
+// are this fraction eta (the forcing term) of the change the transport sweep made to the
+// restricted flux, so that its error perturbs each outer update by at most eta times the update's
+// change (Dembo, Eisenstat and Steihaug, Inexact Newton methods, SIAM J. Numer. Anal. 19, 1982,
+// for inner tolerances proportional to the outer change). The outer iteration converges linearly
+// with some rate rho, and a change is at most (1 + rho) times the error, so the perturbed rate is
+// at most rho + eta (1 + rho). With eta = 1e-2 that stays below one while rho < (1 - eta) /
+// (1 + eta) = 0.98, coarse cells up to about 13 mean free paths. Measured rates agree with the
+// Fourier rates of exact coarse solves up to 0.988, so the bound is not reached in practice. A
+// forcing term scaled with the margin, eta = kappa (1 - rho) / 2, would keep the bound below one
+// for every rho, at the cost of an estimate of rho.
 constexpr double coarse_pi_relative_tol = 1.0e-2;
-constexpr double coarse_pi_phi_tol = 1.0e-6;
-constexpr double coarse_pi_k_tol = 1.0e-8;
+// Iteration limit of the coarse eigensolve. It bounds cost, not accuracy: 1000 iterations reduce
+// an error by 1e-12 at any convergence rate up to 0.97, and a slower coarse iteration means a
+// nearly degenerate coarse eigenproblem. A solve that reaches the limit is not used: its correction
+// is skipped with a warning, so the limit never changes a result.
 constexpr int coarse_pi_max_its = 1000;
-// A coarse flux below this fraction of the largest flux of its coarse group counts as zero.
-constexpr double zero_flux_fraction = 1.0e-14;
 // Within-group tolerance of a transport update. Small enough that each update runs its full
 // number of sweeps.
 constexpr double transport_update_abs_tol = 1.0e-12;
 // Largest reactor_lattice shape value. It bounds the edge array of an axis to 128 MiB on every
 // rank, far beyond any lattice of transport cells.
 constexpr int max_lattice_cells_per_axis = 1 << 24;
-// Number of coarse groups the automatic coarse_groups choice targets.
+// Number of coarse groups the automatic coarse_groups choice targets. It sets the cost of the
+// coarse problem, not its fixed point: the partial-current closure makes the coarse balance
+// consistent with the transport iterate for any grouping, so every grouping converges to the
+// transport eigenpair. Fewer groups make each coarse solve cheaper, and more groups resolve more of
+// the energy coupling and can need fewer updates. Users set coarse_groups to change it.
 constexpr unsigned int auto_coarse_groups = 16;
 // An LU factorization of the coarse operator is used while its estimated memory is at most this
-// many bytes per MPI rank.
+// many bytes per MPI rank, and FGMRES with an additive Schwarz preconditioner otherwise. It is a
+// memory budget: both solvers are accepted by the same backward-error test, so the choice changes
+// cost, not results. petsc_options override it.
 constexpr double coarse_direct_bytes_per_rank = 1.0 * 1024 * 1024 * 1024;
-// Coarse cells thicker than this many transport mean free paths in some direction make CMFD with
-// one sweep per update converge slowly.
+// Convergence rate per update of the power iteration with CMFD and one sweep per update against
+// the coarse-cell thickness in transport mean free paths: the spectral radius of the update
+// linearized about the critical infinite medium, from the Fourier analysis
+// tools/analysis/cmfd_fourier_analysis.py --study keigen, with one transport cell per coarse cell
+// and 16 directions. The sweep's lagged scattering and fission sources together have the ratio
+// one, so the rate does not depend on the scattering ratio. It depends on the coarse-cell
+// thickness and hardly on the number of transport cells in it.
+constexpr std::array<double, 11> fourier_thickness = {
+  0.25, 0.5, 1.0, 1.35, 2.0, 3.0, 4.0, 5.4, 8.0, 16.0, 22.0};
+constexpr std::array<double, 11> fourier_rate = {
+  0.295, 0.397, 0.576, 0.660, 0.761, 0.847, 0.893, 0.929, 0.961, 0.988, 0.993};
+// Coarse cells thicker than this many transport mean free paths in some direction get a warning:
+// CMFD then converges by 0.85 or more per update, 14 or more updates per decade of error. The
+// threshold only selects when to warn.
 constexpr double optically_thick_mfp = 3.0;
+// The warning suggests coarse cells of at most this many mean free paths, which converge by 0.76
+// per update, 8 updates per decade. It only sets the cell size the warning suggests.
+constexpr double recommended_coarse_mfp = 2.0;
 
 // Collective check: throws on every rank if any rank reports a positive count for a failure.
 void
@@ -575,6 +607,36 @@ CMFDAcceleration::CheckRequirements(std::vector<std::string>& errors) const
         break;
       }
   }
+
+  // The coarse balance models scattering with the zeroth moment only. It is the restriction of the
+  // transport balance only if the angular integral of the discrete source, row 0 of D^T M applied
+  // to the source moments, is its zeroth moment. A quadrature that does not integrate a harmonic
+  // of the scattering source over the sphere adds that moment's scattering source to the
+  // transport balance, so the CMFD fixed point is not a transport eigenpair.
+  unsigned int xs_scattering_order = 0;
+  for (const auto& [block_id, xs] : do_problem_.GetBlockID2XSMap())
+    xs_scattering_order = std::max(xs_scattering_order, xs->GetScatteringOrder());
+  const auto& groupsets = do_problem_.GetGroupsets();
+  for (std::size_t gs = 0; gs < groupsets.size(); ++gs)
+  {
+    const auto& quadrature = groupsets[gs].quadrature;
+    if (quadrature == nullptr)
+      continue;
+    const double aliasing = quadrature->ZerothMomentAliasing(xs_scattering_order);
+    if (aliasing > AngularQuadrature::moment_operator_tolerance)
+    {
+      std::ostringstream message;
+      message << GetName() << " requires an angular quadrature that integrates the spherical "
+              << "harmonics of the scattering source over the unit sphere exactly. The quadrature "
+              << "of groupset " << gs << " does not (largest |(D^T M)_0j| = " << aliasing
+              << " through scattering order "
+              << std::min(xs_scattering_order, quadrature->GetScatteringOrder())
+              << "), so the transport balance contains higher-order scattering sources that the "
+                 "coarse balance omits. Increase the polar order of the quadrature or reduce its "
+                 "scattering order.";
+      errors.emplace_back(message.str());
+    }
+  }
 }
 
 void
@@ -722,13 +784,12 @@ CMFDAcceleration::PreExecute()
   num_applied_corrections_ = 0;
   num_skipped_corrections_ = 0;
   consecutive_skipped_corrections_ = 0;
+  consecutive_applied_corrections_ = 0;
   warned_persistent_skips_ = false;
   warned_homogenization_fallback_ = false;
   warned_coarse_pi_limit_ = false;
-  warned_kept_coarse_values_ = false;
-  last_kept_coarse_values_ = 0;
+  warned_not_m_matrix_ = false;
   checked_optical_thickness_ = false;
-  num_closure_fallbacks_ = 0;
   sweeps_per_update_ = solver_->GetSweepsPerUpdate();
   last_restrict_old_time_ = 0.0;
   transport_start_time_ = 0.0;
@@ -783,16 +844,32 @@ CMFDAcceleration::PostPowerIteration()
   t0 = NowSeconds();
   const double F_transport_new =
     ComputeFissionProduction(do_problem_, phi_new_local_.ConstBlocks());
+  // A transport iterate whose fission production is not positive and finite, or whose flux is not
+  // finite, is not a valid power iterate, and no correction can be built from it. CMFD returns a
+  // k that is not valid, and the power iteration stops (see PowerIterationKEigenSolver). Both
+  // tests are global, so every rank returns here.
+  const bool nonfinite_transport_flux =
+    AnalyzeFluxUpdate(std::as_const(phi_new_local_).Data(), solver_->GetEigenvalue())
+      .has_nonfinite_flux;
+  if (nonfinite_transport_flux or not(F_transport_new > 0.0) or not std::isfinite(F_transport_new))
+  {
+    log.Log0Error() << no_wrap << "CMFD cannot correct the transport update of power iteration "
+                    << outer_iteration_ + 1 << ": "
+                    << (nonfinite_transport_flux
+                          ? std::string("its flux has non-finite values")
+                          : "its fission production is " + std::to_string(F_transport_new));
+    last_correction_skipped_ = true;
+    ++num_skipped_corrections_;
+    ++outer_iteration_;
+    return std::numeric_limits<double>::quiet_NaN();
+  }
+  // A skipped correction keeps the unaccelerated power update, whose k compares the production of
+  // the transport iterate with that before the sweep.
   const double raw_transport_k_eff =
     F_transport_new / old_fission_production_ * solver_->GetEigenvalue();
-  // Corrections use the post-WGS production for their normalization. Keep this separate from the
-  // pre-sweep production used by a skipped correction.
-  const double cmfd_reference_fission_production =
-    ComputeFissionProduction(do_problem_, phi_old_local_.ConstBlocks());
-  OpenSnLogicalErrorIf(cmfd_reference_fission_production == 0.0,
-                       "CMFDAcceleration cannot update k with zero CMFD reference production.");
-  const double transport_k_eff =
-    F_transport_new / cmfd_reference_fission_production * solver_->GetEigenvalue();
+  // A correction is normalized to the production of the transport iterate, which keeps the k of the
+  // previous update.
+  const double transport_k_eff = solver_->GetEigenvalue();
   const double fission_time = NowSeconds() - t0;
 
   t0 = NowSeconds();
@@ -814,66 +891,33 @@ CMFDAcceleration::PostPowerIteration()
   }
 
   t0 = NowSeconds();
-  const auto sign_counts = AssembleOperator(true);
-  const double assemble_time = NowSeconds() - t0;
-  if (verbose_ and (outer_iteration_ < 5 or outer_iteration_ % 25 == 0))
+  CoarseOperatorCertificate certificate;
+  std::tie(certificate.nonpositive_coarse_fluxes, certificate.undefined_closures) =
+    AssembleOperator(true);
+  CertifyCoarseOperator(certificate);
   {
-    // Signed transport iterates can give the coarse operator entries of the wrong sign for an
-    // M-matrix, which is what makes coarse solves unreliable. These counts help diagnose that.
-    const std::array<std::size_t, 3> local_counts = {
-      sign_counts.nonpositive_diagonals,
-      sign_counts.positive_off_diagonals,
-      static_cast<std::size_t>(std::count_if(
-        coarse_phi_new_.begin(), coarse_phi_new_.end(), [](double phi) { return phi < 0.0; }))};
-    std::array<std::size_t, 3> global_counts = {0, 0, 0};
-    for (std::size_t i = 0; i < local_counts.size(); ++i)
-      mpi_comm.all_reduce(local_counts[i], global_counts[i], mpi::op::sum<std::size_t>());
-    log.Log() << no_wrap << "CMFD operator signs: nonpositive_diagonals = " << global_counts[0]
-              << ", positive_off_diagonals = " << global_counts[1]
-              << ", negative_coarse_fluxes = " << global_counts[2]
-              << ", rows = " << GlobalUnknownCount();
-    // Negative restricted transport fluxes by coarse group, with the most negative value relative
-    // to the group's largest flux.
-    std::vector<double> local_group(2 * static_cast<std::size_t>(num_coarse_groups_), 0.0);
-    for (std::size_t i = 0; i < coarse_phi_new_.size(); ++i)
-    {
-      const auto cg = i % num_coarse_groups_;
-      if (coarse_phi_new_[i] < 0.0)
-        local_group[cg] += 1.0;
-      local_group[num_coarse_groups_ + cg] =
-        std::max(local_group[num_coarse_groups_ + cg], std::fabs(coarse_phi_new_[i]));
-    }
-    std::vector<double> local_min(num_coarse_groups_, 0.0);
-    for (std::size_t i = 0; i < coarse_phi_new_.size(); ++i)
-      local_min[i % num_coarse_groups_] =
-        std::min(local_min[i % num_coarse_groups_], coarse_phi_new_[i]);
-    std::vector<double> global_min(num_coarse_groups_, 0.0);
-    std::vector<double> counts_only(local_group.begin(), local_group.begin() + num_coarse_groups_);
-    std::vector<double> max_only(local_group.begin() + num_coarse_groups_, local_group.end());
-    std::vector<double> global_counts_g(num_coarse_groups_, 0.0);
-    std::vector<double> global_max_g(num_coarse_groups_, 0.0);
-    mpi_comm.all_reduce(counts_only.data(),
-                        static_cast<int>(num_coarse_groups_),
-                        global_counts_g.data(),
-                        mpi::op::sum<double>());
-    mpi_comm.all_reduce(max_only.data(),
-                        static_cast<int>(num_coarse_groups_),
-                        global_max_g.data(),
-                        mpi::op::max<double>());
-    mpi_comm.all_reduce(local_min.data(),
-                        static_cast<int>(num_coarse_groups_),
-                        global_min.data(),
-                        mpi::op::min<double>());
-    std::ostringstream by_group;
-    for (unsigned int cg = 0; cg < num_coarse_groups_; ++cg)
-      by_group << " " << cg << ":" << static_cast<std::size_t>(global_counts_g[cg]) << "("
-               << std::setprecision(2) << global_min[cg] / std::max(global_max_g[cg], 1.0e-300)
-               << ")";
-    log.Log() << no_wrap
-              << "CMFD negative coarse fluxes by coarse group (count and most negative relative "
-                 "to the group maximum):"
-              << by_group.str();
+    std::size_t local_negative_production = 0;
+    std::vector<double> production;
+    for (const auto& coarse_cell : coarse_mesh_.LocalCells())
+      if (ComputeCoarseProduction(homogenized_xs_.at(coarse_cell.local_id), production))
+        local_negative_production += static_cast<std::size_t>(
+          std::count_if(production.begin(), production.end(), [](double v) { return v < 0.0; }));
+    opensn::mpi_comm.all_reduce(local_negative_production,
+                                certificate.negative_production_entries,
+                                mpi::op::sum<std::size_t>());
   }
+  const bool operator_certified = certificate.IsCertified();
+  const double assemble_time = NowSeconds() - t0;
+  if (verbose_ and (outer_iteration_ < 5 or outer_iteration_ % 25 == 0 or not operator_certified))
+    log.Log() << no_wrap << "CMFD coarse operator: nonpositive_coarse_fluxes = "
+              << certificate.nonpositive_coarse_fluxes
+              << ", undefined_closures = " << certificate.undefined_closures
+              << ", nonpositive_diagonals = " << certificate.nonpositive_diagonals
+              << ", positive_off_diagonals = " << certificate.positive_off_diagonals
+              << ", witness_failures = " << certificate.witness_failures
+              << ", witness_solve_accepted = " << certificate.witness_solve_accepted
+              << ", negative_production_entries = " << certificate.negative_production_entries
+              << ", rows = " << GlobalUnknownCount();
 
   t0 = NowSeconds();
   BalanceResidual transport_balance_residual;
@@ -904,42 +948,52 @@ CMFDAcceleration::PostPowerIteration()
   double coarse_production_old = ComputeCoarseFissionProduction(coarse_phi_m);
   const double initial_coarse_production = coarse_production_old;
   // The coarse eigensolve breaks down when the coarse production or k of an iterate is not a
-  // positive finite number. The correction is then skipped. The production is a global sum, so
-  // every rank takes the same branch.
-  bool coarse_eigensolve_failed =
-    not std::isfinite(coarse_production_old) or coarse_production_old <= 0.0;
-  // Tolerances of this coarse eigensolve: a fraction of the change the transport sweep made to the
-  // production-normalized coarse flux, capped at fixed values. A fixed tolerance alone would add
-  // an error of its size to every correction, so the outer iteration would stall once its own
-  // error reached that level.
+  // positive finite number, and it is not attempted with an operator that is not certified. The
+  // correction is then skipped. The production and the certificate are global, so every rank takes
+  // the same branch.
+  bool coarse_eigensolve_failed = not operator_certified or
+                                  not std::isfinite(coarse_production_old) or
+                                  coarse_production_old <= 0.0;
+  // Tolerances of this coarse eigensolve: the forcing term times the change the transport sweep
+  // made to the production-normalized coarse flux. A fixed tolerance alone would add an error of
+  // its size to every correction, so the outer iteration would stall once its own error reached
+  // that level.
   const double transport_coarse_change =
     NormalizedCoarseFluxChange(coarse_phi_old_,
                                ComputeCoarseFissionProduction(coarse_phi_old_),
                                coarse_phi_new_,
                                coarse_production_old);
-  const double coarse_phi_tolerance =
-    std::min(coarse_pi_phi_tol, coarse_pi_relative_tol * transport_coarse_change);
-  const double coarse_k_tolerance =
-    std::min(coarse_pi_k_tol, coarse_pi_relative_tol * transport_coarse_change);
+  const double coarse_phi_tolerance = coarse_pi_relative_tol * transport_coarse_change;
+  const double coarse_k_tolerance = coarse_pi_relative_tol * transport_coarse_change;
   int coarse_pi_iterations = 0;
   bool coarse_pi_converged = false;
   ConvergenceRateEstimator rate_estimator;
   int coarse_ksp_iterations = 0;
   bool coarse_linear_solves_converged = true;
   t0 = NowSeconds();
-  // Wielandt-shifted power iteration: each iterate solves (A - F/k_s) x = (1/k - 1/k_s) F phi,
-  // which converges by (1/k_0 - 1/k_s) / (1/k_1 - 1/k_s) per iteration instead of the coarse
-  // dominance ratio k_1 / k_0. It converges to the mode whose 1/k is nearest 1/k_s. A shift above
-  // the fundamental eigenvalue k_0 selects the fundamental mode, and one below it can select
-  // another mode. So the solve starts unshifted (k_s infinite), which converges to the fundamental
-  // mode from any start with a component along it, and takes the shift k_s = k (1 + wielandt_shift)
-  // once the extrapolated error of the k estimate, its change / (1 - rho), is below half the
-  // margin. That test estimates that k_s is above k_0 but does not prove it. It can fail only for
-  // an iterate with almost no fundamental component. The free coarse values start from the
-  // restricted transport flux, which is positive wherever a value is free. Where the coarse
-  // operator is an M-matrix the fundamental mode and its adjoint are positive, so such a start has
-  // a fundamental component that is not small. The shift is raised if the estimate comes within
-  // half the margin, so that the shifted operator stays nonsingular.
+  // The coarse eigenproblem is A phi = F phi / k. With A a nonsingular M-matrix, A^-1 >= 0, and
+  // with F >= 0 the operator B = A^-1 F is nonnegative. By the Perron-Frobenius theorem its
+  // spectral radius is the fundamental eigenvalue k_0, with a nonnegative eigenvector, and by the
+  // Collatz-Wielandt bounds every positive x gives min_i (B x)_i / x_i <= k_0 <= max_i (B x)_i /
+  // x_i (Varga, Matrix Iterative Analysis, 2nd ed., Springer 2000, ch. 2).
+  //
+  // Wielandt-shifted power iteration: each iterate solves (A - F / k_s) x = (1/k - 1/k_s) F phi.
+  // It converges to the mode whose 1/k is nearest 1/k_s, at the ratio
+  // (1/k_0 - 1/k_s) / (1/k_1 - 1/k_s) instead of the dominance ratio k_1 / k_0. For k_s > k_0 the
+  // spectral radius of B / k_s is below one, so (A - F / k_s)^-1 = (I - B / k_s)^-1 A^-1 is the
+  // convergent Neumann series sum_n (B / k_s)^n A^-1 of nonnegative terms. Every iterate then
+  // stays nonnegative, and the iteration converges to the fundamental mode. The first iteration
+  // is unshifted, B applied to the restricted transport flux,
+  // which the certificate makes positive. Its Collatz-Wielandt upper bound is the shift of all
+  // further iterations, which is therefore above k_0 without a margin chosen by hand. The closer
+  // the transport iterate is to the fundamental mode, the closer the bound is to k_0 and the
+  // faster the shifted iteration converges. A shifted operator near singularity does not spoil the
+  // iterates: inverse iteration with a backward stable solver gives an accurate eigenvector
+  // direction however close the shift is (Peters and Wilkinson, Inverse iteration, ill-conditioned
+  // equations and Newton's method, SIAM Review 21, 1979; Ipsen, Computing an eigenvector with
+  // inverse iteration, SIAM Review 39, 1997). If the bounds coincide to round-off, the start is
+  // already an eigenvector and the shift would make the operator singular, so the iteration stays
+  // unshifted.
   double k_shift = std::numeric_limits<double>::infinity();
   int shifted_iterations = 0;
   if (not coarse_eigensolve_failed)
@@ -947,17 +1001,16 @@ CMFDAcceleration::PostPowerIteration()
   for (int m = 0; m < coarse_pi_max_its and not coarse_eigensolve_failed; ++m)
   {
     const double k_source = 1.0 / (1.0 / k_eff - 1.0 / k_shift);
-    // Held values scale with the production of the iterate relative to the transport iterate,
-    // which keeps the coarse problem homogeneous in the iterate.
-    coarse_phi =
-      SolveCoarseSystem(k_source, coarse_phi_m, coarse_production_old / initial_coarse_production);
+    coarse_phi = SolveCoarseSystem(k_source, coarse_phi_m);
     coarse_ksp_iterations += last_ksp_iterations_;
-    coarse_linear_solves_converged = coarse_linear_solves_converged and last_ksp_converged_;
     coarse_pi_iterations = m + 1;
-    // The correction is skipped once any coarse linear solve fails, so further coarse power
-    // iterations would be wasted. The converged reason is the same on every rank.
+    // The correction is skipped once a coarse linear solve fails, so further coarse power
+    // iterations would be wasted. The acceptance test is the same on every rank.
+    coarse_linear_solves_converged = last_ksp_converged_;
     if (not last_ksp_converged_)
       break;
+    // A nonnegative iteration operator keeps the production positive. A production that is not
+    // positive means the solve was not accurate enough to keep that property.
     const double coarse_production_new = ComputeCoarseFissionProduction(coarse_phi);
     if (not std::isfinite(coarse_production_new) or coarse_production_new <= 0.0)
     {
@@ -978,40 +1031,56 @@ CMFDAcceleration::PostPowerIteration()
     // either change alone ends the coarse solve while the fundamental-mode shape is still
     // unconverged, so the change is compared with the tolerance scaled by (1 - rho), with rho
     // estimated from successive changes; the first change has no rate estimate yet.
-    const double rate = rate_estimator.Update(NormalizedCoarseFluxChange(
+    rate_estimator.Update(NormalizedCoarseFluxChange(
       coarse_phi_m, coarse_production_old, coarse_phi, coarse_production_new));
+
+    if (std::isinf(k_shift))
+    {
+      // Collatz-Wielandt bounds of the start: (B x)_i / x_i = k_source coarse_phi_i / x_i. The
+      // start is the restricted transport flux, positive everywhere by the certificate.
+      // A ratio that is not finite, from a zero value of a later unshifted iterate, gives no
+      // bound, and the iteration stays unshifted.
+      double local_bounds[2] = {std::numeric_limits<double>::infinity(), 0.0};
+      int local_bounded = 1;
+      for (std::size_t i = 0; i < coarse_phi.size(); ++i)
+      {
+        const double ratio = k_source * coarse_phi[i] / coarse_phi_m[i];
+        if (not std::isfinite(ratio))
+          local_bounded = 0;
+        local_bounds[0] = std::min(local_bounds[0], ratio);
+        local_bounds[1] = std::max(local_bounds[1], ratio);
+      }
+      int bounded = 0;
+      double lower_bound = 0.0;
+      double upper_bound = 0.0;
+      opensn::mpi_comm.all_reduce(local_bounded, bounded, mpi::op::min<int>());
+      opensn::mpi_comm.all_reduce(local_bounds[0], lower_bound, mpi::op::min<double>());
+      opensn::mpi_comm.all_reduce(local_bounds[1], upper_bound, mpi::op::max<double>());
+      if (bounded != 0 and upper_bound - lower_bound >
+                             ConvergenceRateEstimator::kRoundoffRelativeChange * upper_bound)
+      {
+        k_shift = upper_bound;
+        SetShiftedOperator(k_shift);
+        // The shifted iteration converges at another rate.
+        rate_estimator = ConvergenceRateEstimator();
+      }
+    }
+    else
+      ++shifted_iterations;
 
     k_eff = k_eff_new;
     coarse_phi_m = coarse_phi;
     coarse_production_old = coarse_production_new;
-    if (std::isfinite(k_shift))
-      ++shifted_iterations;
 
-    // Unshifted iterations count toward convergence too; shifted ones need one after the switch.
     // Both changes are compared with their tolerance scaled by (1 - rho). The tolerances vanish
-    // with the transport change, so a change at round-off level passes.
+    // with the transport change, so a change at round-off level passes. The shifted iteration
+    // needs two iterates for a change of its own.
     if ((std::isinf(k_shift) ? m > 0 : shifted_iterations > 1) and
         rate_estimator.Passes(k_change, coarse_k_tolerance) and
         rate_estimator.Converged(coarse_phi_tolerance))
     {
       coarse_pi_converged = true;
       break;
-    }
-    if (std::isinf(k_shift))
-    {
-      // The rate estimate needs three iterates.
-      if (m >= 2 and k_change < 0.5 * wielandt_shift * (1.0 - rate))
-      {
-        k_shift = k_eff * (1.0 + wielandt_shift);
-        SetShiftedOperator(k_shift);
-        // The shifted iteration converges at another rate.
-        rate_estimator = ConvergenceRateEstimator();
-      }
-    }
-    else if (k_eff > k_shift / (1.0 + 0.5 * wielandt_shift))
-    {
-      k_shift = k_eff * (1.0 + wielandt_shift);
-      SetShiftedOperator(k_shift);
     }
   }
   // The correction and the k handed to the next sweep depend on the amplitude of the coarse
@@ -1025,10 +1094,7 @@ CMFDAcceleration::PostPowerIteration()
     for (auto& value : coarse_phi)
       value *= scale;
   }
-  // A coarse eigensolve that has not converged gives no valid correction. Its iterate need not be
-  // near the fundamental mode: in adjoint mode the coarse operator lacks the diagonal dominance in
-  // energy that makes it an M-matrix whatever the closure, and the closure of a poor early
-  // transport iterate can give it no positive fundamental mode at all.
+  // A coarse eigensolve that has not converged gives no valid correction.
   if (not coarse_pi_converged and coarse_linear_solves_converged and not coarse_eigensolve_failed)
   {
     coarse_eigensolve_failed = true;
@@ -1048,11 +1114,41 @@ CMFDAcceleration::PostPowerIteration()
 
   t0 = NowSeconds();
   FluxUpdateDiagnostics correction_diagnostics;
-  // ApplyFluxCorrection counts the kept values. An update skipped before it keeps none.
-  last_kept_coarse_values_ = 0;
   bool skipped_correction = false;
   std::string correction_skip_reason;
-  if (not coarse_linear_solves_converged)
+  // A witness that fails only because its own linear solve was not accepted decides nothing about
+  // the operator. The coarse linear solver is the cause, as for a failed coarse solve.
+  if (certificate.IsUndecided())
+    coarse_linear_solves_converged = false;
+  if (not operator_certified and not certificate.IsUndecided())
+  {
+    skipped_correction = true;
+    correction_skip_reason = "coarse_operator_not_certified";
+    correction_diagnostics =
+      AnalyzeFluxUpdate(std::as_const(phi_new_local_).Data(), transport_k_eff);
+    if (not warned_not_m_matrix_)
+    {
+      warned_not_m_matrix_ = true;
+      log.Log0Warning()
+        << no_wrap << "CMFD correction skipped at update " << outer_iteration_
+        << " because the coarse eigenproblem is not certified to have a positive fundamental "
+           "mode: "
+        << certificate.nonpositive_coarse_fluxes
+        << " coarse values have a restricted transport flux that is not positive, "
+        << certificate.undefined_closures << " face closures are not finite, "
+        << certificate.nonpositive_diagonals << " diagonal and "
+        << certificate.positive_off_diagonals
+        << " off-diagonal operator entries have the wrong sign for an M-matrix, "
+        << certificate.witness_failures
+        << " entries of y = A^-1 1 or A y are not positive, so that the operator A is not a "
+           "nonsingular M-matrix, and "
+        << certificate.negative_production_entries
+        << " production entries are negative. A discontinuous transport discretization gives "
+           "negative fluxes and partial currents in optically thick transport cells. The "
+           "unaccelerated transport update is used instead. This warning is not repeated.";
+    }
+  }
+  else if (not coarse_linear_solves_converged)
   {
     skipped_correction = true;
     correction_skip_reason = "coarse_linear_solve_not_converged";
@@ -1077,8 +1173,7 @@ CMFDAcceleration::PostPowerIteration()
   else
     k_eff = ApplyFluxCorrection(std::as_const(phi_new_local_).Data(),
                                 coarse_phi,
-                                k_eff / transport_k_eff,
-                                cmfd_reference_fission_production,
+                                F_transport_new,
                                 transport_k_eff,
                                 correction_diagnostics,
                                 skipped_correction,
@@ -1088,6 +1183,7 @@ CMFDAcceleration::PostPowerIteration()
   last_correction_skipped_ = skipped_correction;
   ++(skipped_correction ? num_skipped_corrections_ : num_applied_corrections_);
   consecutive_skipped_corrections_ = skipped_correction ? consecutive_skipped_corrections_ + 1 : 0;
+  consecutive_applied_corrections_ = skipped_correction ? 0 : consecutive_applied_corrections_ + 1;
   if (consecutive_skipped_corrections_ >= persistent_skip_warning_count and
       not warned_persistent_skips_)
   {
@@ -1099,16 +1195,24 @@ CMFDAcceleration::PostPowerIteration()
     if (correction_skip_reason == "coarse_linear_solve_not_converged")
       warning << " Configure a stronger coarse linear solver with petsc_options, or reduce the "
                  "coarse system with a coarser coarse_mesh or fewer coarse_groups.";
+    else if (correction_skip_reason == "coarse_operator_not_certified")
+      warning << " Refine the transport mesh where its cells are optically thick, so that its "
+                 "fluxes and partial currents are positive, or use larger coarse cells there.";
     else
       warning << " Use smaller coarse cells.";
     log.Log0Warning() << no_wrap << warning.str();
   }
   last_correction_skip_reason_ = skipped_correction ? correction_skip_reason : std::string();
   const double accelerated_k_change = std::fabs(k_eff - solver_->GetEigenvalue()) / k_eff;
-  // An update whose correction was skipped is unaccelerated, so its changes do not measure the
-  // convergence of the accelerated iteration. The owning solver's k and fission-source tests
-  // decide convergence otherwise.
-  last_update_allows_convergence_ = not skipped_correction;
+  // A corrected update and a skipped one are steps of different fixed-point maps, the accelerated
+  // and the unaccelerated power iteration. The owning solver's convergence tests estimate the
+  // error from the changes of the last three updates (two ratios of successive changes, see
+  // ConvergenceRateEstimator), which measure one map only if those updates were all corrected or
+  // all skipped. Convergence is allowed only then, so an iteration whose every correction is
+  // skipped converges as the unaccelerated power iteration does.
+  last_update_allows_convergence_ =
+    std::max(consecutive_skipped_corrections_, consecutive_applied_corrections_) >=
+    updates_per_convergence_test;
   for (const auto& groupset : groupsets_)
     LBSVecOps::GSScopedCopyPrimarySTLvectors(
       do_problem_, groupset, phi_new_local_.ConstBlocks(), phi_old_local_.Blocks());
@@ -1136,8 +1240,6 @@ CMFDAcceleration::PostPowerIteration()
     LogMetric("coarse_k_eff", coarse_k_eff);
     LogMetric("applied_k_eff", k_eff);
     LogMetric("coarse_phi_change", coarse_phi_change);
-    LogMetric("closure_fallbacks", num_closure_fallbacks_);
-    LogMetric("kept_coarse_values", last_kept_coarse_values_);
   }
 
   if (verbose_ and (outer_iteration_ < 5 or outer_iteration_ % 25 == 0))
@@ -1924,55 +2026,22 @@ CMFDAcceleration::BuildFaceCurrentCache()
   }
 }
 
-CMFDAcceleration::OperatorSignCounts
+std::pair<std::size_t, std::size_t>
 CMFDAcceleration::AssembleOperator(const bool from_transport_iterate)
 {
   OpenSnPETScCall(MatZeroEntries(A_));
 
-  // A coarse flux this small relative to the largest flux of its coarse group is zero for the
-  // closure, whose current corrections divide by it. The flag, not the local coarse flux, decides
-  // the collectives: a rank may own no coarse cells.
-  std::vector<double> zero_flux(num_coarse_groups_, 0.0);
+  // The partial-current closure divides the transport partial currents by the restricted coarse
+  // fluxes on both sides of a face, so it is defined only where both are positive. Where it is not
+  // defined the face keeps the diffusion coupling, which does not reproduce the transport
+  // currents, and the caller does not use the operator for a correction.
+  std::size_t local_nonpositive_fluxes = 0;
+  std::size_t local_undefined_closures = 0;
   if (from_transport_iterate)
-  {
-    std::vector<double> local_max(num_coarse_groups_, 0.0);
-    for (std::size_t i = 0; i < coarse_phi_new_.size(); ++i)
-      local_max[i % num_coarse_groups_] =
-        std::max(local_max[i % num_coarse_groups_], std::fabs(coarse_phi_new_[i]));
-    opensn::mpi_comm.all_reduce(local_max.data(),
-                                static_cast<int>(num_coarse_groups_),
-                                zero_flux.data(),
-                                mpi::op::max<double>());
-    for (auto& value : zero_flux)
-      value *= zero_flux_fraction;
-  }
+    local_nonpositive_fluxes = static_cast<std::size_t>(std::count_if(
+      coarse_phi_new_.begin(), coarse_phi_new_.end(), [](double phi) { return not(phi > 0.0); }));
 
-  // A coarse value whose restricted transport flux is not positive is held at that flux times the
-  // amplitude of the coarse iterate (see AssembleRHS). The partial-current closure divides by the
-  // coarse flux, so with a negative flux it gives the operator entries of the wrong sign, and the
-  // coarse solution near such values is unreliable. A free value next to a held one models its
-  // outgoing partial current by the ratio to its own flux and receives the held value's outgoing
-  // partial current as a source, scaled like the held value. At the transport solution both
-  // reproduce the transport partial currents, so the fixed point is unchanged.
-  // A value is held only while its restricted transport flux is not positive. A held value fixes
-  // a source in the coarse eigenproblem, so a value held after its flux has become positive again
-  // keeps an early iterate's flux in every later coarse solve.
-  held_.assign(LocalUnknownCount(), 0);
-  held_source_.assign(LocalUnknownCount(), 0.0);
-  if (from_transport_iterate)
-    for (std::size_t i = 0; i < coarse_phi_new_.size(); ++i)
-      if (coarse_phi_new_[i] <= zero_flux[i % num_coarse_groups_])
-      {
-        held_[i] = 1;
-        held_source_[i] = coarse_phi_new_[i];
-      }
-
-  OperatorSignCounts sign_counts;
-  std::size_t local_fallbacks = 0;
   std::vector<double> scattering;
-  // Face couplings to one neighbor can arrive from several coarse faces, so the row's
-  // off-diagonal entries are summed here before their signs are counted.
-  std::vector<std::pair<int64_t, double>> row_face_entries;
   for (const auto& coarse_cell : coarse_mesh_.LocalCells())
   {
     const auto& xs = homogenized_xs_.at(coarse_cell.local_id);
@@ -1982,21 +2051,15 @@ CMFDAcceleration::AssembleOperator(const bool from_transport_iterate)
     {
       const auto row = MapDOF(coarse_cell.global_id, cg);
       const auto local_index = coarse_cell.local_id * num_coarse_groups_ + cg;
-      if (held_[local_index])
-      {
-        OpenSnPETScCall(MatSetValue(A_, row, row, 1.0, ADD_VALUES));
-        continue;
-      }
       double diag = xs.removal[cg] * coarse_cell.volume;
-      row_face_entries.clear();
 
       for (std::size_t f = 0; f < coarse_cell.faces.size(); ++f)
       {
         const auto& face = coarse_cell.faces[f];
         if (face.has_neighbor)
         {
-          // Diffusion coupling (D-tilde). Before a transport iterate exists, or where a coarse
-          // flux is zero, the face is closed by this coupling alone.
+          // Diffusion coupling (D-tilde). Before a transport iterate exists the face is closed by
+          // this coupling alone.
           const double coeff = InterfaceDiffusionCoefficient(
             HalfTransmissibility(xs.diffusion[cg], coarse_cell.centroid, face.centroid, face.area),
             HalfTransmissibility(diffusion_coefficient_cache_.at({face.neighbor_id, cg}),
@@ -2005,18 +2068,6 @@ CMFDAcceleration::AssembleOperator(const bool from_transport_iterate)
                                  face.area));
           double face_diag = coeff;
           double face_offdiag = -coeff;
-          if (from_transport_iterate and
-              coarse_phi_cache_.at(std::make_tuple(face.neighbor_id, cg)) <= zero_flux[cg])
-          {
-            // The neighbor is held: the outgoing partial current is the ratio form, and the
-            // incoming one is a source.
-            const auto phi_owner = coarse_phi_new_[local_index];
-            const auto [owner_partial_current, neighbor_partial_current] =
-              ComputePartialOutwardCurrents(coarse_cell, f, cg);
-            diag += owner_partial_current / phi_owner;
-            held_source_[local_index] += neighbor_partial_current;
-            continue;
-          }
           if (from_transport_iterate)
           {
             const auto phi_owner = coarse_phi_new_[local_index];
@@ -2026,7 +2077,7 @@ CMFDAcceleration::AssembleOperator(const bool from_transport_iterate)
             // J- = D/2 (phi_neighbor - phi_owner) + Dhat- phi_neighbor, with Dhat+- chosen so
             // that J+- reproduce the transport partial currents.
             bool closed = false;
-            if (std::fabs(phi_owner) > zero_flux[cg] and std::fabs(phi_neighbor) > zero_flux[cg])
+            if (phi_owner > 0.0 and phi_neighbor > 0.0)
             {
               const auto [owner_partial_current, neighbor_partial_current] =
                 ComputePartialOutwardCurrents(coarse_cell, f, cg);
@@ -2043,20 +2094,12 @@ CMFDAcceleration::AssembleOperator(const bool from_transport_iterate)
               }
             }
             if (not closed)
-              ++local_fallbacks;
+              ++local_undefined_closures;
           }
 
           diag += face_diag;
-          const auto col = MapDOF(face.neighbor_id, cg);
-          OpenSnPETScCall(MatSetValue(A_, row, col, face_offdiag, ADD_VALUES));
-          const auto entry =
-            std::find_if(row_face_entries.begin(),
-                         row_face_entries.end(),
-                         [col](const std::pair<int64_t, double>& e) { return e.first == col; });
-          if (entry == row_face_entries.end())
-            row_face_entries.emplace_back(col, face_offdiag);
-          else
-            entry->second += face_offdiag;
+          OpenSnPETScCall(
+            MatSetValue(A_, row, MapDOF(face.neighbor_id, cg), face_offdiag, ADD_VALUES));
         }
         else
         {
@@ -2070,12 +2113,14 @@ CMFDAcceleration::AssembleOperator(const bool from_transport_iterate)
             double boundary_coeff = 0.5 * face.area;
             if (from_transport_iterate)
             {
-              const auto phi_owner =
-                coarse_phi_new_[coarse_cell.local_id * num_coarse_groups_ + cg];
-              if (std::fabs(phi_owner) > zero_flux[cg])
-                boundary_coeff = ComputeOutwardCurrent(coarse_cell, f, cg) / phi_owner;
+              const auto phi_owner = coarse_phi_new_[local_index];
+              const double transport_coeff =
+                phi_owner > 0.0 ? ComputeOutwardCurrent(coarse_cell, f, cg) / phi_owner
+                                : std::numeric_limits<double>::quiet_NaN();
+              if (std::isfinite(transport_coeff))
+                boundary_coeff = transport_coeff;
               else
-                ++local_fallbacks;
+                ++local_undefined_closures;
             }
             diag += boundary_coeff;
           }
@@ -2084,20 +2129,14 @@ CMFDAcceleration::AssembleOperator(const bool from_transport_iterate)
 
       for (unsigned int cgp = 0; cgp < num_coarse_groups_; ++cgp)
         if (cgp != cg)
-        {
-          const auto sigma_s = scattering[cg * num_coarse_groups_ + cgp];
-          const auto col = MapDOF(coarse_cell.global_id, cgp);
-          OpenSnPETScCall(MatSetValue(A_, row, col, -sigma_s * coarse_cell.volume, ADD_VALUES));
-          if (-sigma_s * coarse_cell.volume > 0.0)
-            ++sign_counts.positive_off_diagonals;
-        }
+          OpenSnPETScCall(
+            MatSetValue(A_,
+                        row,
+                        MapDOF(coarse_cell.global_id, cgp),
+                        -scattering[cg * num_coarse_groups_ + cgp] * coarse_cell.volume,
+                        ADD_VALUES));
 
       OpenSnPETScCall(MatSetValue(A_, row, row, diag, ADD_VALUES));
-      if (not(diag > 0.0))
-        ++sign_counts.nonpositive_diagonals;
-      for (const auto& entry : row_face_entries)
-        if (entry.second > 0.0)
-          ++sign_counts.positive_off_diagonals;
     }
   }
 
@@ -2105,20 +2144,119 @@ CMFDAcceleration::AssembleOperator(const bool from_transport_iterate)
   OpenSnPETScCall(MatAssemblyEnd(A_, MAT_FINAL_ASSEMBLY));
   OpenSnPETScCall(KSPSetOperators(ksp_, A_, A_));
 
-  if (from_transport_iterate)
+  const std::array<std::size_t, 2> local_counts = {local_nonpositive_fluxes,
+                                                   local_undefined_closures};
+  std::array<std::size_t, 2> global_counts = {0, 0};
+  for (std::size_t i = 0; i < local_counts.size(); ++i)
+    opensn::mpi_comm.all_reduce(local_counts[i], global_counts[i], mpi::op::sum<std::size_t>());
+  return {global_counts[0], global_counts[1]};
+}
+
+void
+CMFDAcceleration::CertifyCoarseOperator(CoarseOperatorCertificate& certificate)
+{
+  // A Z-matrix A (off-diagonal entries <= 0) is a nonsingular M-matrix exactly when some x > 0 has
+  // A x > 0 (Berman and Plemmons, Nonnegative Matrices in the Mathematical Sciences, SIAM 1994,
+  // ch. 6). Diagonal dominance by rows or columns is the special case x = 1, which the adjoint
+  // operator, whose energy coupling is transposed but whose face closures are not, need not have.
+  // The witness is computed: if A is a nonsingular M-matrix, A^-1 >= 0 has no zero row, so
+  // y = A^-1 1 > 0 and A y = 1 > 0, and otherwise no x > 0 has A x > 0. The test therefore solves
+  // A y = 1 and checks y > 0 and A y > 0 with an explicit product, so that it does not rely on the
+  // accuracy of the solve. A product entry counts as positive only beyond the rounding error
+  // bound of a sum of n terms, about n u times the sum of their magnitudes (Higham, Accuracy and
+  // Stability of Numerical Algorithms, 2nd ed., SIAM 2002, sec. 3.1), with u the unit roundoff;
+  // for a Z-matrix the magnitudes of row i sum to 2 a_ii y_i - (A y)_i. The test is one-sided:
+  // y > 0 with A y > 0 certifies A however inaccurate the solve, but a failure shows that A is not
+  // a nonsingular M-matrix only if y is A^-1 1 to the solver's tolerance, which the backward-error
+  // test of the coarse solves decides.
+  PetscInt row_begin = 0;
+  PetscInt row_end = 0;
+  OpenSnPETScCall(MatGetOwnershipRange(A_, &row_begin, &row_end));
+  std::size_t local_nonpositive_diagonals = 0;
+  std::size_t local_positive_off_diagonals = 0;
+  PetscInt local_max_row_nonzeros = 0;
+  for (PetscInt row = row_begin; row < row_end; ++row)
   {
-    std::size_t global_fallbacks = 0;
-    opensn::mpi_comm.all_reduce(local_fallbacks, global_fallbacks, mpi::op::sum<std::size_t>());
-    if (global_fallbacks > 0 and num_closure_fallbacks_ == 0)
-      log.Log0Warning() << no_wrap << "CMFD closed " << global_fallbacks
-                        << " coarse faces by the diffusion coupling alone at update "
-                        << outer_iteration_
-                        << " because their partial-current closure coefficients are not finite. "
-                           "The coarse currents there do not reproduce the transport currents. "
-                           "This warning is not repeated.";
-    num_closure_fallbacks_ += global_fallbacks;
+    PetscInt num_columns = 0;
+    const PetscInt* columns = nullptr;
+    const PetscScalar* values = nullptr;
+    OpenSnPETScCall(MatGetRow(A_, row, &num_columns, &columns, &values));
+    local_max_row_nonzeros = std::max(local_max_row_nonzeros, num_columns);
+    for (PetscInt j = 0; j < num_columns; ++j)
+    {
+      const auto value = static_cast<double>(PetscRealPart(values[j]));
+      if (columns[j] == row)
+      {
+        if (not(value > 0.0) or not std::isfinite(value))
+          ++local_nonpositive_diagonals;
+      }
+      else if (not(value <= 0.0) or not std::isfinite(value))
+        ++local_positive_off_diagonals;
+    }
+    OpenSnPETScCall(MatRestoreRow(A_, row, &num_columns, &columns, &values));
   }
-  return sign_counts;
+  const std::array<std::size_t, 2> local_counts = {local_nonpositive_diagonals,
+                                                   local_positive_off_diagonals};
+  std::array<std::size_t, 2> global_counts = {0, 0};
+  for (std::size_t i = 0; i < local_counts.size(); ++i)
+    opensn::mpi_comm.all_reduce(local_counts[i], global_counts[i], mpi::op::sum<std::size_t>());
+  certificate.nonpositive_diagonals = global_counts[0];
+  certificate.positive_off_diagonals = global_counts[1];
+  PetscInt max_row_nonzeros = 0;
+  opensn::mpi_comm.all_reduce(local_max_row_nonzeros, max_row_nonzeros, mpi::op::max<PetscInt>());
+
+  // The witness is needed only for a Z-matrix with a positive diagonal and a defined closure. The
+  // counts are global, so every rank takes the same branch.
+  certificate.witness_failures = 0;
+  certificate.witness_solve_accepted = true;
+  if (certificate.nonpositive_coarse_fluxes > 0 or certificate.undefined_closures > 0 or
+      certificate.nonpositive_diagonals > 0 or certificate.positive_off_diagonals > 0)
+    return;
+  // Factorizes A for the solve; the unshifted coarse iteration reuses the factorization.
+  SetShiftedOperator(std::numeric_limits<double>::infinity());
+  const PETScOptionsDatabase::Scope petsc_options_scope(*petsc_options_db_);
+  Vec ones = nullptr;
+  Vec witness = nullptr;
+  Vec product = nullptr;
+  Vec diagonal = nullptr;
+  OpenSnPETScCall(MatCreateVecs(A_, &witness, &ones));
+  OpenSnPETScCall(VecDuplicate(ones, &product));
+  OpenSnPETScCall(VecDuplicate(ones, &diagonal));
+  OpenSnPETScCall(VecSet(ones, 1.0));
+  OpenSnPETScCall(VecSet(witness, 0.0));
+  OpenSnPETScCall(KSPSetInitialGuessNonzero(ksp_, PETSC_FALSE));
+  OpenSnPETScCall(KSPSolve(ksp_, ones, witness));
+  OpenSnPETScCall(MatMult(A_, witness, product));
+  OpenSnPETScCall(MatGetDiagonal(A_, diagonal));
+  const double gamma =
+    static_cast<double>(max_row_nonzeros) * 0.5 * std::numeric_limits<double>::epsilon();
+  const PetscScalar* witness_values = nullptr;
+  const PetscScalar* product_values = nullptr;
+  const PetscScalar* diagonal_values = nullptr;
+  OpenSnPETScCall(VecGetArrayRead(witness, &witness_values));
+  OpenSnPETScCall(VecGetArrayRead(product, &product_values));
+  OpenSnPETScCall(VecGetArrayRead(diagonal, &diagonal_values));
+  std::size_t local_witness_failures = 0;
+  for (PetscInt i = 0; i < row_end - row_begin; ++i)
+  {
+    const auto y = static_cast<double>(PetscRealPart(witness_values[i]));
+    const auto r = static_cast<double>(PetscRealPart(product_values[i]));
+    const auto d = static_cast<double>(PetscRealPart(diagonal_values[i]));
+    if (not(y > 0.0) or not std::isfinite(y) or not(r > gamma * (2.0 * d * y - r)))
+      ++local_witness_failures;
+  }
+  OpenSnPETScCall(VecRestoreArrayRead(witness, &witness_values));
+  OpenSnPETScCall(VecRestoreArrayRead(product, &product_values));
+  OpenSnPETScCall(VecRestoreArrayRead(diagonal, &diagonal_values));
+  opensn::mpi_comm.all_reduce(
+    local_witness_failures, certificate.witness_failures, mpi::op::sum<std::size_t>());
+  // The failure count is global, so every rank takes the same branch.
+  if (certificate.witness_failures > 0)
+    certificate.witness_solve_accepted = LinearSolveAccepted(A_, ones, witness);
+  OpenSnPETScCall(VecDestroy(&ones));
+  OpenSnPETScCall(VecDestroy(&witness));
+  OpenSnPETScCall(VecDestroy(&product));
+  OpenSnPETScCall(VecDestroy(&diagonal));
 }
 
 double
@@ -2208,15 +2346,14 @@ CMFDAcceleration::ComputePartialOutwardCurrents(const CMFDCoarseCell& coarse_cel
 
 std::vector<double>
 CMFDAcceleration::SolveCoarseSystem(const double k_eff,
-                                    const std::vector<double>& coarse_source_phi,
-                                    const double held_scale) const
+                                    const std::vector<double>& coarse_source_phi) const
 {
   OpenSnInvalidArgumentIf(coarse_source_phi.size() !=
                             coarse_mesh_.NumLocalCells() * num_coarse_groups_,
                           "Coarse source scalar flux vector size mismatch.");
   const PETScOptionsDatabase::Scope petsc_options_scope(*petsc_options_db_);
 
-  AssembleRHS(rhs_, k_eff, coarse_source_phi, held_scale);
+  AssembleRHS(rhs_, k_eff, coarse_source_phi);
 
   Vec x = nullptr;
   OpenSnPETScCall(VecDuplicate(rhs_, &x));
@@ -2242,30 +2379,21 @@ CMFDAcceleration::SolveCoarseSystem(const double k_eff,
   PetscInt ksp_iterations = 0;
   OpenSnPETScCall(KSPGetIterationNumber(ksp_, &ksp_iterations));
   last_ksp_iterations_ = static_cast<int>(ksp_iterations);
-  KSPConvergedReason ksp_reason = KSP_CONVERGED_ITERATING;
-  OpenSnPETScCall(KSPGetConvergedReason(ksp_, &ksp_reason));
 
-  // PETSc reports success for every direct solve and tests the preconditioned residual of
-  // iterative ones, so a near-singular coarse operator can pass with a useless solution. The
-  // solve is accepted only if the true residual is within true_residual_factor of the tolerances in
-  // effect, which petsc_options can change. The factor allows for the gap between preconditioned
-  // and true residual norms.
+  // A solve is accepted when it is the exact solution of a nearby system: its normwise backward
+  // error, |r| / (|A| |x| + |b|) with the Frobenius norm of A and 2-norms of the vectors, is at
+  // most the relative tolerance in effect after petsc_options. This is the smallest relative
+  // perturbation of A and b that x solves exactly (Rigal and Gaches, J. ACM 14, 1967; Higham,
+  // Accuracy and Stability of Numerical Algorithms, 2nd ed., SIAM 2002, thm. 7.1). PETSc reports
+  // success for every direct solve and tests the preconditioned residual of iterative ones, so the
+  // test uses the true residual. The shifted operator A - F / k_s is nearly singular when the shift
+  // is close to the eigenvalue: the solution then grows like |b| / margin, and a relative residual
+  // |r| / |b| of a backward stable solve grows with it, but the backward error does not, and the
+  // solution direction, which is all the eigensolve uses, is accurate (Peters and Wilkinson, SIAM
+  // Review 21, 1979). The same test serves both operators.
   Mat ksp_operator = nullptr;
   OpenSnPETScCall(KSPGetOperators(ksp_, &ksp_operator, nullptr));
-  Vec residual = nullptr;
-  OpenSnPETScCall(VecDuplicate(rhs_, &residual));
-  OpenSnPETScCall(MatMult(ksp_operator, x, residual));
-  OpenSnPETScCall(VecAYPX(residual, -1.0, rhs_));
-  PetscReal residual_norm = 0.0;
-  PetscReal rhs_norm = 0.0;
-  OpenSnPETScCall(VecNorm(residual, NORM_2, &residual_norm));
-  OpenSnPETScCall(VecNorm(rhs_, NORM_2, &rhs_norm));
-  OpenSnPETScCall(VecDestroy(&residual));
-  const double true_residual_tolerance =
-    true_residual_factor *
-    std::max(linear_rel_tol_ * static_cast<double>(rhs_norm), linear_abs_tol_);
-  last_ksp_converged_ = ksp_reason > 0 and std::isfinite(static_cast<double>(residual_norm)) and
-                        static_cast<double>(residual_norm) <= true_residual_tolerance;
+  last_ksp_converged_ = LinearSolveAccepted(ksp_operator, rhs_, x);
 
   std::vector<int64_t> indices;
   indices.reserve(coarse_phi_new_.size());
@@ -2280,29 +2408,40 @@ CMFDAcceleration::SolveCoarseSystem(const double k_eff,
   return coarse_phi;
 }
 
+bool
+CMFDAcceleration::LinearSolveAccepted(Mat op, Vec b, Vec x) const
+{
+  Vec residual = nullptr;
+  OpenSnPETScCall(VecDuplicate(b, &residual));
+  OpenSnPETScCall(MatMult(op, x, residual));
+  OpenSnPETScCall(VecAYPX(residual, -1.0, b));
+  PetscReal residual_norm = 0.0;
+  PetscReal rhs_norm = 0.0;
+  PetscReal solution_norm = 0.0;
+  PetscReal operator_norm = 0.0;
+  OpenSnPETScCall(VecNorm(residual, NORM_2, &residual_norm));
+  OpenSnPETScCall(VecNorm(b, NORM_2, &rhs_norm));
+  OpenSnPETScCall(VecNorm(x, NORM_2, &solution_norm));
+  OpenSnPETScCall(MatNorm(op, NORM_FROBENIUS, &operator_norm));
+  OpenSnPETScCall(VecDestroy(&residual));
+  const double backward_error =
+    static_cast<double>(residual_norm) /
+    (static_cast<double>(operator_norm) * static_cast<double>(solution_norm) +
+     static_cast<double>(rhs_norm));
+  return std::isfinite(backward_error) and (backward_error <= linear_rel_tol_ or
+                                            static_cast<double>(residual_norm) <= linear_abs_tol_);
+}
+
 void
 CMFDAcceleration::AssembleRHS(Vec rhs,
                               const double k_eff,
-                              const std::vector<double>& coarse_source_phi,
-                              const double held_scale) const
+                              const std::vector<double>& coarse_source_phi) const
 {
   OpenSnInvalidArgumentIf(coarse_source_phi.size() !=
                             coarse_mesh_.NumLocalCells() * num_coarse_groups_,
                           "Coarse source scalar flux vector size mismatch.");
 
   OpenSnPETScCall(VecSet(rhs, 0.0));
-  // A held value's row is its restricted transport flux, and a free value next to held ones
-  // receives their outgoing partial currents, both times the amplitude of the coarse iterate.
-  const bool has_held = held_.size() == coarse_source_phi.size();
-  if (has_held)
-    for (const auto& coarse_cell : coarse_mesh_.LocalCells())
-      for (unsigned int cg = 0; cg < num_coarse_groups_; ++cg)
-      {
-        const auto i = coarse_cell.local_id * num_coarse_groups_ + cg;
-        if (held_source_[i] != 0.0)
-          OpenSnPETScCall(VecSetValue(
-            rhs, MapDOF(coarse_cell.global_id, cg), held_scale * held_source_[i], ADD_VALUES));
-      }
   std::vector<double> production;
   for (const auto& coarse_cell : coarse_mesh_.LocalCells())
   {
@@ -2312,8 +2451,6 @@ CMFDAcceleration::AssembleRHS(Vec rhs,
     const auto coarse_offset = coarse_cell.local_id * num_coarse_groups_;
     for (unsigned int cg = 0; cg < num_coarse_groups_; ++cg)
     {
-      if (has_held and held_[coarse_offset + cg])
-        continue;
       double rhs_value = 0.0;
       for (unsigned int cgp = 0; cgp < num_coarse_groups_; ++cgp)
         rhs_value +=
@@ -2353,7 +2490,7 @@ CMFDAcceleration::ComputeBalanceResidual(const double k_eff,
   OpenSnPETScCall(VecAssemblyBegin(x));
   OpenSnPETScCall(VecAssemblyEnd(x));
 
-  AssembleRHS(rhs, k_eff, coarse_source_phi, 1.0);
+  AssembleRHS(rhs, k_eff, coarse_source_phi);
   OpenSnPETScCall(MatMult(A_, x, residual));
   OpenSnPETScCall(VecAXPY(residual, -1.0, rhs));
 
@@ -2441,13 +2578,13 @@ CMFDAcceleration::ComputeTransportCurrentBalanceResidual(
   return {global_max_abs, CMFDRelativeBalanceResidual(residual_rhs)};
 }
 
-double
-CMFDAcceleration::ComputeCoarseFissionProduction(const std::vector<double>& coarse_phi) const
+std::vector<double>
+CMFDAcceleration::ComputeCoarseFissionRates(const std::vector<double>& coarse_phi) const
 {
   OpenSnInvalidArgumentIf(coarse_phi.size() != coarse_mesh_.NumLocalCells() * num_coarse_groups_,
                           "Coarse scalar flux vector size mismatch.");
 
-  double local_production = 0.0;
+  std::vector<double> rates(coarse_mesh_.NumLocalCells(), 0.0);
   std::vector<double> production;
   for (const auto& coarse_cell : coarse_mesh_.LocalCells())
   {
@@ -2455,11 +2592,22 @@ CMFDAcceleration::ComputeCoarseFissionProduction(const std::vector<double>& coar
       continue;
 
     const auto coarse_offset = coarse_cell.local_id * num_coarse_groups_;
+    double rate = 0.0;
     for (unsigned int cg = 0; cg < num_coarse_groups_; ++cg)
       for (unsigned int cgp = 0; cgp < num_coarse_groups_; ++cgp)
-        local_production += production[cg * num_coarse_groups_ + cgp] *
-                            coarse_phi[coarse_offset + cgp] * coarse_cell.volume;
+        rate += production[cg * num_coarse_groups_ + cgp] * coarse_phi[coarse_offset + cgp] *
+                coarse_cell.volume;
+    rates[coarse_cell.local_id] = rate;
   }
+  return rates;
+}
+
+double
+CMFDAcceleration::ComputeCoarseFissionProduction(const std::vector<double>& coarse_phi) const
+{
+  double local_production = 0.0;
+  for (const double rate : ComputeCoarseFissionRates(coarse_phi))
+    local_production += rate;
 
   double global_production = 0.0;
   mpi_comm.all_reduce(local_production, global_production, mpi::op::sum<double>());
@@ -2502,7 +2650,6 @@ CMFDAcceleration::AnalyzeFluxUpdate(std::span<const double> phi, const double k_
 double
 CMFDAcceleration::ApplyFluxCorrection(std::span<const double> transport_phi_new,
                                       const std::vector<double>& coarse_phi,
-                                      const double coarse_amplitude,
                                       const double old_fission_production,
                                       const double transport_k_eff,
                                       FluxUpdateDiagnostics& diagnostics,
@@ -2529,56 +2676,41 @@ CMFDAcceleration::ApplyFluxCorrection(std::span<const double> transport_phi_new,
     return transport_k_eff;
   };
 
-  // The correction scales the fine flux of each coarse cell and coarse group by a coarse ratio. A
-  // negative or non-finite ratio would change the sign of the transport flux it scales, which
-  // happens where the transport iterate or the coarse solution has the wrong sign, for example in
-  // elongated cells of a discontinuous discretization. Such a coarse value keeps the transport
-  // iterate, scaled to the amplitude of the coarse solution, and the other values are corrected.
-  // The ratios tend to one at convergence, so the fixed point is unchanged.
-  auto admissible_phi = coarse_phi;
-  std::size_t local_kept = 0;
-  for (const auto& coarse_cell : coarse_mesh_.LocalCells())
-    for (unsigned int cg = 0; cg < num_coarse_groups_; ++cg)
-    {
-      const auto i = coarse_cell.local_id * num_coarse_groups_ + cg;
-      if (not CMFDRatioChangesSign(coarse_phi_new_[i], coarse_phi[i]))
-        continue;
-      if (verbose_ and local_kept < 3)
-        log.LogAll() << no_wrap << "CMFD keeps the transport flux at coarse cell "
-                     << coarse_cell.global_id << " (" << coarse_cell.centroid.x << ", "
-                     << coarse_cell.centroid.y << ", " << coarse_cell.centroid.z
-                     << "), coarse group " << cg << ": transport " << coarse_phi_new_[i]
-                     << ", coarse " << coarse_phi[i];
-      admissible_phi[i] = coarse_phi_new_[i] * coarse_amplitude;
-      ++local_kept;
-    }
-  opensn::mpi_comm.all_reduce(local_kept, last_kept_coarse_values_, mpi::op::sum<std::size_t>());
-  if (last_kept_coarse_values_ > 0 and not warned_kept_coarse_values_)
+  // The correction scales the fine flux of each coarse cell and coarse group by the ratio of the
+  // coarse solution to the restricted transport flux. Both are positive: the certificate makes the
+  // restricted flux positive, and the coarse eigensolve keeps its iterates nonnegative. A ratio
+  // that is not positive and finite therefore means that a coarse solve was not accurate enough to
+  // keep that property, and the correction is skipped.
+  int local_invalid_ratio = 0;
+  for (std::size_t i = 0; i < coarse_phi.size() and local_invalid_ratio == 0; ++i)
   {
-    warned_kept_coarse_values_ = true;
-    log.Log0Warning() << no_wrap << "CMFD kept the transport flux in " << last_kept_coarse_values_
-                      << " of " << GlobalUnknownCount() << " coarse values at update "
-                      << outer_iteration_
-                      << " because the restricted transport flux or the coarse solution there is "
-                         "negative, so the correction would change or amplify the sign of the "
-                         "flux. This happens in early updates and where a discontinuous solution "
-                         "dips below zero, for example in reflectors. verbose=True lists where. "
-                         "This warning is not repeated.";
+    const double ratio = coarse_phi[i] / coarse_phi_new_[i];
+    if (not(ratio > 0.0) or not std::isfinite(ratio))
+      local_invalid_ratio = 1;
   }
+  int invalid_ratio = 0;
+  opensn::mpi_comm.all_reduce(local_invalid_ratio, invalid_ratio, mpi::op::max<int>());
+  if (invalid_ratio != 0)
+    return Skip("nonpositive_coarse_ratio");
 
   std::vector<double> candidate_phi_new(transport_phi_new.begin(), transport_phi_new.end());
-  const auto fine_cell_ratios = CMFDComputeFineCellRatios(do_problem_,
-                                                          num_groups_,
-                                                          group_aggregation_size_,
-                                                          coarse_mesh_,
-                                                          coarse_phi_new_,
-                                                          admissible_phi);
+  // Every flux moment of a cell and coarse group is scaled by the same ratio, which scales the
+  // angular flux it describes. Scaling only the scalar moment would leave the higher moments of the
+  // transport iterate, so that after a large correction they dominate the anisotropic scattering
+  // source of the next sweep and make it negative in some directions. With P1 scattering a
+  // correction that lowers the thermal flux 1e5-fold, next to vacuum, gave a negative flux in every
+  // group and a negative k, and in reflector cells negative coarse fluxes that kept the iteration
+  // from converging. The lagged angular fluxes that the next sweep reads, at opposing reflecting
+  // boundaries and where a sweep cycle is broken, are scaled by the same ratios, so that the
+  // corrected iterate describes one angular flux.
+  const auto fine_cell_ratios = CMFDComputeFineCellRatios(
+    do_problem_, num_groups_, group_aggregation_size_, coarse_mesh_, coarse_phi_new_, coarse_phi);
   CMFDApplyFineCellRatios(do_problem_,
                           first_group_,
                           num_groups_,
                           group_aggregation_size_,
                           fine_cell_ratios,
-                          false,
+                          true,
                           candidate_phi_new);
   const double candidate_fission_production =
     ComputeFissionProduction(do_problem_, candidate_phi_new);
@@ -2590,7 +2722,39 @@ CMFDAcceleration::ApplyFluxCorrection(std::span<const double> transport_phi_new,
   if (diagnostics.has_nonfinite_flux)
     return Skip("nonfinite_flux");
   phi_new_local_.Assign(candidate_phi_new);
+  ScaleLaggedAngularFlux(fine_cell_ratios);
   return candidate_k_eff;
+}
+
+void
+CMFDAcceleration::ScaleLaggedAngularFlux(const std::vector<double>& fine_cell_ratios)
+{
+  for (const auto& groupset : do_problem_.GetGroupsets())
+  {
+    if (not groupset.angle_agg)
+      continue;
+    // The ratio of the cell that reads a lagged value scales it in every direction.
+    const auto ratio = [&](std::uint32_t cell_local_id,
+                           unsigned int /*face*/,
+                           unsigned int /*face_node*/,
+                           unsigned int group_index)
+    {
+      const auto coarse_group =
+        (groupset.first_group + group_index - first_group_) / group_aggregation_size_;
+      return fine_cell_ratios[static_cast<std::size_t>(cell_local_id) * num_coarse_groups_ +
+                              coarse_group];
+    };
+    const auto scales = groupset.angle_agg->MapNodalValuesToDelayedAngularDOFs(ratio);
+    auto psi = groupset.angle_agg->GetNewDelayedAngularDOFsAsSTLVector();
+    OpenSnLogicalErrorIf(scales.size() != psi.size(),
+                         "CMFD lagged angular flux scales differ in size from the lagged fluxes.");
+    for (std::size_t i = 0; i < psi.size(); ++i)
+      psi[i] *= scales[i];
+    groupset.angle_agg->SetNewDelayedAngularDOFsFromSTLVector(psi);
+    // The next transport update starts from the old lagged fluxes, and the copy of the corrected
+    // flux moments into the old ones does not include them.
+    groupset.angle_agg->SetDelayedPsiNew2Old();
+  }
 }
 
 void
@@ -2619,8 +2783,6 @@ CMFDAcceleration::SetShiftedOperator(const double k_shift)
       continue;
     for (unsigned int cg = 0; cg < num_coarse_groups_; ++cg)
     {
-      if (not held_.empty() and held_[coarse_cell.local_id * num_coarse_groups_ + cg])
-        continue;
       const auto row = MapDOF(coarse_cell.global_id, cg);
       for (unsigned int cgp = 0; cgp < num_coarse_groups_; ++cgp)
         if (const double value = production[cg * num_coarse_groups_ + cgp]; value != 0.0)
@@ -2646,6 +2808,8 @@ CMFDAcceleration::CheckOpticalThickness()
   // which is exact for boxes and a fair measure for other cells.
   double local_max[3] = {0.0, 0.0, 0.0};
   std::size_t local_thick = 0;
+  // Largest transport cross section of a thick coarse cell, for the suggested cell size.
+  double local_max_thick_sigma_tr = 0.0;
   for (const auto& coarse_cell : coarse_mesh_.LocalCells())
   {
     const auto& xs = homogenized_xs_.at(coarse_cell.local_id);
@@ -2683,12 +2847,17 @@ CMFDAcceleration::CheckOpticalThickness()
       thick = thick or tau > optically_thick_mfp;
     }
     if (thick)
+    {
       ++local_thick;
+      local_max_thick_sigma_tr = std::max(local_max_thick_sigma_tr, sigma_tr);
+    }
   }
   double global_max[3] = {0.0, 0.0, 0.0};
   opensn::mpi_comm.all_reduce(local_max, 3, global_max, mpi::op::max<double>());
   std::size_t global_thick = 0;
   opensn::mpi_comm.all_reduce(local_thick, global_thick, mpi::op::sum<std::size_t>());
+  double max_thick_sigma_tr = 0.0;
+  opensn::mpi_comm.all_reduce(local_max_thick_sigma_tr, max_thick_sigma_tr, mpi::op::max<double>());
   const int axis = static_cast<int>(std::max_element(global_max, global_max + 3) - global_max);
   const double tau = global_max[axis];
   if (verbose_)
@@ -2696,23 +2865,33 @@ CMFDAcceleration::CheckOpticalThickness()
               << ", y = " << global_max[1] << ", z = " << global_max[2] << " mean free paths";
   if (global_thick == 0)
     return;
-  // Convergence rate per update of CMFD with one sweep per update on a 1D slab of coarse cells of
-  // thickness tau with scattering ratio 0.99: 0.67 at 1.35, 0.89 at 5.4 and 0.99 at 22 mean free
-  // paths. Interpolated in log(tau).
-  const double rate =
-    tau <= 5.4 ? 0.67 + (0.89 - 0.67) * std::log(tau / 1.35) / std::log(5.4 / 1.35)
-               : std::min(0.99, 0.89 + (0.99 - 0.89) * std::log(tau / 5.4) / std::log(22.0 / 5.4));
+  // The Fourier rate at this thickness, interpolated linearly in log(tau) between the analyzed
+  // thicknesses, and the last analyzed rate beyond them.
+  double rate = fourier_rate.back();
+  for (std::size_t i = 1; i < fourier_thickness.size(); ++i)
+    if (tau <= fourier_thickness[i])
+    {
+      const double weight = std::log(tau / fourier_thickness[i - 1]) /
+                            std::log(fourier_thickness[i] / fourier_thickness[i - 1]);
+      rate = fourier_rate[i - 1] + weight * (fourier_rate[i] - fourier_rate[i - 1]);
+      break;
+    }
   const char axis_name = static_cast<char>('x' + axis);
   log.Log0Warning() << no_wrap << "CMFD: " << global_thick << " of "
                     << coarse_mesh_.NumGlobalCells() << " coarse cells are thicker than "
                     << optically_thick_mfp << " transport mean free paths (largest " << tau
                     << " along " << axis_name
                     << "). CMFD with one sweep per update converges slowly on optically thick "
-                       "coarse cells, about "
+                       "coarse cells: a Fourier analysis of the power iteration gives about "
                     << rate
-                    << " per update in a scattering medium at this thickness. Refine the "
-                       "transport mesh or the coarse mesh along "
-                    << axis_name << ".";
+                    << " per update at this thickness, whatever the scattering ratio. "
+                       "Coarse cells of at most "
+                    << recommended_coarse_mfp << " mean free paths, at most "
+                    << recommended_coarse_mfp / max_thick_sigma_tr << " along " << axis_name
+                    << " in the densest of these cells, need several times fewer updates. The "
+                       "coarse mesh cannot be finer than the transport mesh, so refine the "
+                       "transport mesh along "
+                    << axis_name << " where needed.";
 }
 
 } // namespace opensn

@@ -652,3 +652,21 @@ TEST(QuadratureTest, MapOppositeDirectionsRejectsAsymmetricSLDFERefinement)
     EXPECT_NE(std::string(error.what()).find("No opposite direction"), std::string::npos);
   }
 }
+
+TEST(QuadratureTest, ZerothMomentAliasing)
+{
+  // One polar level per hemisphere puts every direction at mu = 1/sqrt(3), where P_2 vanishes but
+  // P_4 = -7/18. The sphere integral of the harmonic (4, 0) under D^T M is therefore
+  // (2 * 4 + 1) P_4(1/sqrt(3)) = -3.5 instead of zero, and every lower harmonic integrates to zero.
+  const GLCProductQuadrature2DXY one_level(2, 16, 5);
+  EXPECT_NEAR(one_level.ZerothMomentAliasing(5), 3.5, 1.0e-12);
+  EXPECT_NEAR(one_level.ZerothMomentAliasing(4), 3.5, 1.0e-12);
+  EXPECT_LT(one_level.ZerothMomentAliasing(3), 1.0e-12);
+
+  // Two polar levels per hemisphere integrate P_l(mu) through degree 7, so row 0 is exact through
+  // scattering order 7 although D^T M is not the identity at scattering order 5.
+  const GLCProductQuadrature2DXY two_levels(4, 16, 7);
+  EXPECT_LT(two_levels.ZerothMomentAliasing(7), 1.0e-12);
+  EXPECT_LT(two_levels.ZerothMomentAliasing(7), AngularQuadrature::moment_operator_tolerance);
+  EXPECT_GT(one_level.ZerothMomentAliasing(5), AngularQuadrature::moment_operator_tolerance);
+}

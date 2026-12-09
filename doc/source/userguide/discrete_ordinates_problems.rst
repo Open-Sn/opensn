@@ -380,6 +380,10 @@ only when ``save_angular_flux`` is set, as time-dependent problems require.
 Results still depend on the MPI rank count and partition, and they differ from
 those of the default mode by round-off.
 
+The option covers the sweeps only. With CMFD acceleration on several MPI ranks,
+a SuperLU_DIST coarse solve can still change the last bits from run to run. See
+:ref:`cmfd-coarse-linear-solver` for a coarse solver that does not.
+
 Setting options after construction
 ----------------------------------
 
