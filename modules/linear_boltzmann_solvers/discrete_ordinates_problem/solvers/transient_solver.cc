@@ -411,7 +411,11 @@ TransientSolver::ExecuteSolver()
 
       const double dt = dt_;
       OpenSnLogicalErrorIf(dt <= 0.0, GetName() + ": dt must be positive");
-      const double step_dt = (remaining < dt) ? remaining : dt;
+      double step_dt = (remaining < dt) ? remaining : dt;
+      // A BDF2 step may not grow by 1 + sqrt(2) or more. After a shorter step, such as the
+      // shortened last step of a previous Execute, the steps double until they reach dt.
+      if (bdf2_ and history_dt_ > 0.0)
+        step_dt = std::min(step_dt, 2.0 * history_dt_);
       do_problem_->SetTimeStep(step_dt);
       do_problem_->SetTheta(theta_);
       do_problem_->SetTime(current_time_);
@@ -575,16 +579,13 @@ TransientSolver::AdvanceSolver()
     if (bdf2_)
     {
       phi_new_local.Assign(phi_start);
-      // Restore psi^n and recover psi^{n-1} from the starting state.
+      // psi_old holds the starting state, which replaced psi^{n-1}, and psi_history_local_ holds
+      // psi^n. Restore psi^n. psi^{n-1} cannot be recovered exactly from the starting state, so
+      // the history is dropped and the next step is a backward-Euler step from the state at t^n.
       for (size_t gs = 0; gs < psi_old_local.size(); ++gs)
-      {
         psi_old_local[gs].swap(psi_history_local_[gs]);
-        if (history_weight > 0.0)
-          for (size_t i = 0; i < psi_old_local[gs].size(); ++i)
-            psi_history_local_[gs][i] =
-              ((1.0 + history_weight) * psi_old_local[gs][i] - psi_history_local_[gs][i]) /
-              history_weight;
-      }
+      std::vector<std::vector<double>>().swap(psi_history_local_);
+      history_dt_ = 0.0;
     }
     else
       phi_new_local.Assign(phi_prev_local_);

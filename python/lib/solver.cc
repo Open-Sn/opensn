@@ -2438,9 +2438,12 @@ WrapTransient(py::module& slv)
         "bdf2" is the second-order backward differentiation formula with variable steps. It
         is L-stable, so it damps the fast modes that Crank-Nicolson leaves oscillating at
         large time steps. Its first step after :meth:`Initialize` is a backward-Euler step.
-        Each later step may grow by less than a factor of :math:`1 + \sqrt{2}`, the limit of
-        stability, and a larger step raises an error. BDF2 stores one more level of the angular
-        flux, scalar flux, and precursors than the theta scheme.
+        Each later step must grow by less than a factor of :math:`1 + \sqrt{2}`, the limit of
+        stability. In :meth:`Advance`, a step that grows by this factor or more raises an
+        error. :meth:`Execute` limits each step to twice the previous one, so after a shorter
+        step the steps double until they reach ``dt``. After a step that raises an error, the
+        next step is a backward-Euler step. BDF2 stores one more level of the angular flux,
+        scalar flux, and precursors than the theta scheme.
     initial_state : str, optional, default="existing"
         Initial state for the transient solve. Allowed values: existing, zero.
         "existing" continues from the problem's current solution and time. "zero"

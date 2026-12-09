@@ -130,8 +130,9 @@ operations such as:
   :py:meth:`GetTimeStep`
 * fission diagnostics with :py:meth:`ComputeFissionRate` and
   :py:meth:`ComputeFissionProduction`
-* direct access to local scalar-flux vectors with :py:meth:`GetPhiOldLocal` and
-  :py:meth:`GetPhiNewLocal`
+* read-only views of the local flux moments, in node, moment, group order, with
+  :py:meth:`GetPhiOldLocal` and :py:meth:`GetPhiNewLocal` (a copy when the problem has
+  several groupsets)
 * flux/source I/O helpers
 * source and material reassignment with :py:meth:`SetPointSources`,
   :py:meth:`SetVolumetricSources`, and :py:meth:`SetXSMap`
@@ -604,10 +605,18 @@ All schemes cost one transport solve per step.
 BDF2 uses the two previous time levels, so it stores one more copy of the
 angular flux, the scalar flux, and the precursors than the theta scheme. Its
 first step after :py:meth:`Initialize` is a backward-Euler step, which keeps
-the transient second-order accurate. Each later step may be at most
+the transient second-order accurate. Each later step must be less than
 :math:`1 + \sqrt{2} \approx 2.414` times the previous one, the stability limit
-of variable-step BDF2. A larger step raises an error. Shrinking the step is
-always allowed, including the shortened last step of :py:meth:`Execute`.
+of variable-step BDF2. In :py:meth:`Advance`, a step of
+:math:`1 + \sqrt{2}` times the previous one or more raises an error.
+:py:meth:`Execute` instead limits each step to twice the previous one, so after
+a shorter step, such as the shortened last step of an earlier
+:py:meth:`Execute` or of the run that wrote the restart data, the steps double
+until they reach ``dt``. Shrinking the step is always allowed.
+
+If a BDF2 step raises an error, the solver keeps the state at the start of the
+step. The previous time level is lost, so the next step is a backward-Euler
+step.
 
 The previous time level belongs to the BDF2 solver. If another solver or Python
 code changes the problem's state between its steps, call :py:meth:`Initialize`
