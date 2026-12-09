@@ -5,7 +5,6 @@
 #include "python/lib/startup.h"
 #include "framework/gpu/device_binding.h"
 #include "framework/logging/log.h"
-#include "petsc.h"
 #include <pybind11/embed.h>
 #include <cstdlib>
 #include <exception>
@@ -92,7 +91,7 @@ RunConsole(int argc,
 
   py::finalize_interpreter();
   if (petsc_initialized)
-    PetscFinalize();
+    FinalizePETSc();
   AllowMPIFinalize();
   return retval;
 }

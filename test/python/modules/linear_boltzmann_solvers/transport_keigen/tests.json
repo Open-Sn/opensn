@@ -2276,5 +2276,34 @@
         "abs_tol": 0.001
       }
     ]
+  },
+  {
+    "file": "keigenvalue_transport_3d_slepc_U235.py",
+    "comment": "3D 172G infinite-medium k-eigenvalue test using OpenMC MGXS cross-sections and the SLEPc Krylov-Schur solver",
+    "num_procs": 4,
+    "requires_slepc": true,
+    "weight_class": "intermediate",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python k-eigenvalue:",
+        "goldvalue": 2.2800213,
+        "abs_tol": 1e-05
+      }
+    ]
+  },
+  {
+    "file": "keigenvalue_transport_3d_5g_upscatter_slepc.py",
+    "comment": "3D 5G infinite-medium k-eigenvalue test with five groupsets, upscatter, analytic reference, and the SLEPc solver, cold and with a CMFD warm start",
+    "num_procs": 4,
+    "requires_slepc": true,
+    "checks": [
+      {"type": "KeyValuePair", "key": "SLEPcKrylovSchur k-eigenvalue:", "goldvalue": 0.647082071109, "abs_tol": 5e-06},
+      {"type": "KeyValuePair", "key": "SLEPcKrylovSchur converged:", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SLEPcPower k-eigenvalue:", "goldvalue": 0.647082071109, "abs_tol": 5e-06},
+      {"type": "KeyValuePair", "key": "SLEPcPower converged:", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SLEPcWarmStartCMFD k-eigenvalue:", "goldvalue": 0.647082071109, "abs_tol": 5e-06},
+      {"type": "KeyValuePair", "key": "SLEPcWarmStartCMFD converged:", "goldvalue": 1, "abs_tol": 0}
+    ]
   }
 ]
