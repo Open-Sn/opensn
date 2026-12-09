@@ -47,6 +47,9 @@ if(OPENSN_WITH_PRECICE)
   target_link_libraries(libopensnpy_bindings PUBLIC opensn_precice)
   target_compile_definitions(libopensnpy_bindings PRIVATE OPENSN_WITH_PRECICE)
 endif()
+if(OPENSN_WITH_SLEPC)
+  target_compile_definitions(libopensnpy_bindings PRIVATE OPENSN_WITH_SLEPC)
+endif()
 target_compile_options(libopensnpy_bindings PRIVATE ${OPENSN_CXX_FLAGS})
 set_target_properties(
     libopensnpy_bindings

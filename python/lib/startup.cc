@@ -4,6 +4,9 @@
 #include "python/lib/startup.h"
 #include "framework/utils/error.h"
 #include "petscsys.h"
+#ifdef OPENSN_WITH_SLEPC
+#include "slepcsys.h"
+#endif
 #include <mpi.h>
 #include <bit>
 #include <cstdint>
@@ -115,7 +118,22 @@ InitializePETSc()
   if (PetscOptionsSetValue(nullptr, "-options_left", "0") != PETSC_SUCCESS or
       PetscOptionsInsertString(nullptr, "-no_signal_handler") != PETSC_SUCCESS)
     return false;
+#ifdef OPENSN_WITH_SLEPC
+  // SLEPc initializes PETSc, and SlepcFinalize finalizes it.
+  return SlepcInitializeNoArguments() == PETSC_SUCCESS;
+#else
   return PetscInitializeNoArguments() == PETSC_SUCCESS;
+#endif
+}
+
+void
+FinalizePETSc()
+{
+#ifdef OPENSN_WITH_SLEPC
+  SlepcFinalize();
+#else
+  PetscFinalize();
+#endif
 }
 
 std::string

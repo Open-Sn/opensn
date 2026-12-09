@@ -24,7 +24,8 @@ class TestConfiguration:
                  weight_class: str,
                  skip: str,
                  requires_gpu: bool,
-                 env: dict):
+                 env: dict,
+                 requires_slepc: bool = False):
         """Constructor. Load checks into the data structure"""
         self.file_dir = file_dir
         self.filename = filename
@@ -40,6 +41,7 @@ class TestConfiguration:
         self.args = args
         self.skip = skip
         self.requires_gpu = requires_gpu
+        self.requires_slepc = requires_slepc
         self.env = env
         self.skip_reason_override = None
         self.run_directory = None  # private working directory, see test_slot.CreateRunDirectory
@@ -375,6 +377,11 @@ def ParseTestConfiguration(file_path: str):
                 warnings.warn(message_prefix + '"requires_gpu" field must be boolean-like')
                 continue
 
+        requires_slepc = test_block.get("requires_slepc", False)
+        if not isinstance(requires_slepc, bool):
+            warnings.warn(message_prefix + '"requires_slepc" field must be a boolean')
+            continue
+
         try:
             new_test = TestConfiguration(file_dir=os.path.dirname(file_path) + "/",
                                          filename=test_block["file"],
@@ -387,7 +394,8 @@ def ParseTestConfiguration(file_path: str):
                                          weight_class=weight_class,
                                          skip=skip_reason,
                                          requires_gpu=requires_gpu,
-                                         env=env)
+                                         env=env,
+                                         requires_slepc=requires_slepc)
             test_key = (
                 new_test.filename,
                 new_test.num_procs,
@@ -530,6 +538,10 @@ def ConfigureTests(test_hierarchy: dict, argv):
             sub_test_objs = ParseTestConfiguration(testdir + config_file)
             specific_test_dependencies = []
             for obj in sub_test_objs.values():
+                if obj.requires_slepc and not argv.slepc:
+                    if argv.show_filtered:
+                        print("skipping " + obj.filename + " (requires SLEPc)")
+                    continue
                 if argv.gpu:
                     if not obj.requires_gpu:
                         continue
@@ -558,11 +570,11 @@ def ConfigureTests(test_hierarchy: dict, argv):
                 dependency_obj = dependency_matches[0]
                 include_dependency = (
                     dependency_obj.requires_gpu if argv.gpu else not dependency_obj.requires_gpu
-                )
+                ) and (argv.slepc or not dependency_obj.requires_slepc)
                 if include_dependency and dependency_obj not in test_objects:
                     test_objects.append(dependency_obj)
                 elif not include_dependency:
-                    warnings.warn("Dependency '" + dependency + "' filtered by GPU mode.")
+                    warnings.warn("Dependency '" + dependency + "' filtered by GPU or SLEPc mode.")
 
         # If the out directory exists then we clear it
         if os.path.isdir(testdir + "out/"):

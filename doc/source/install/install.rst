@@ -318,6 +318,15 @@ then checks that the MPI library supports the backend, and on Cray MPICH it link
 the needed GPU transport library. See :doc:`../userguide/running_problems` for
 the run-time settings.
 
+SLEPc solver
+^^^^^^^^^^^^
+
+The SLEPc k-eigenvalue solver ``SLEPcKEigenSolver`` needs SLEPc, built for the
+PETSc that builds OpenSn, and ``-DOPENSN_WITH_SLEPC=ON``. CMake finds SLEPc
+through ``SLEPC_DIR`` or ``CMAKE_PREFIX_PATH``. The dependency build installs
+SLEPc when it builds PETSc. If it uses an existing PETSc installation, install
+SLEPc for that PETSc separately.
+
 .. _install-module:
 
 Module
@@ -368,6 +377,9 @@ Run the regression tests to verify your installation:
 
    cd /path/to/opensn
    test/run_tests -d test/python -j$NPROC -v 1 -w 3
+
+The tests of the SLEPc solver run only with ``--slepc``, in a build with
+``-DOPENSN_WITH_SLEPC=ON``.
 
 .. attention::
 
