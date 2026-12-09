@@ -342,9 +342,8 @@ multiple-program MPI launch with the receiver.
    mpirun -np 4 opensn -i deposition_to_openfoam.py
    mpirun -np 8 <receiver> -parallel        # in a second terminal or job step
 
-In the Python module, replace ``opensn -i`` with ``python``. In the console,
-``PreciceAdapter`` is available without an import; in the Python module, import
-it from ``pyopensn.coupling``.
+In the Python module, replace ``opensn -i`` with ``python``. In both, import
+``PreciceAdapter`` from ``pyopensn.coupling``.
 
 ``WriteSteadyCellPower`` blocks until the coupling finishes and may be called
 once per adapter. Before transferring, it checks that the coupled mesh is

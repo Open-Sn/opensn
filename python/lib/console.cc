@@ -43,9 +43,15 @@ Console::DefineLegacyNames()
 {
   // Earlier consoles defined these names in the input's globals, and did not provide pyopensn.
   // They are still defined, in the order those consoles defined them, so that inputs written for
-  // them run. pyopensn.context was never among them. pyopensn.coupling exists only in builds with
-  // preCICE.
+  // them run. Of pyopensn.context, they defined only the logging functions. pyopensn.coupling
+  // exists only in builds with preCICE.
   const auto pyopensn = py::module_::import("pyopensn");
+  auto globals = py::module_::import("__main__").attr("__dict__");
+  for (const char* name : {"Log", "LogWarning", "LogError"})
+  {
+    globals[name] = pyopensn.attr("context").attr(name);
+    legacy_names_[name] = "context";
+  }
   for (const char* submodule : {"math",
                                 "aquad",
                                 "mesh",
@@ -59,7 +65,7 @@ Console::DefineLegacyNames()
                                 "post"})
     if (py::hasattr(pyopensn, submodule))
       DefineLegacyNames(submodule);
-  py::module_::import("__main__").attr("__dict__")["opensn_console"] = true;
+  globals["opensn_console"] = true;
 }
 
 void
@@ -178,22 +184,24 @@ Console::ExitIfMPIFinalized(bool root, const char* error)
   if (not mpi::Environment::is_finalized())
     return;
   // std::_Exit does not flush Python's streams, so the input's last output is flushed first.
+  std::ostringstream message;
   try
   {
     py::exec("import sys; sys.stdout.flush(); sys.stderr.flush();");
   }
   catch (const py::error_already_set& flush_error)
   {
-    std::cerr << flush_error.what() << "\n";
+    message << flush_error.what() << "\n";
   }
   std::cout << std::flush;
   if (error != nullptr)
-    std::cerr << error << "\n";
+    message << error << "\n";
   if (root)
-    std::cerr << "The input finalized MPI, for example with MPI.Finalize(). The console finalizes "
-                 "MPI after the input ends, and after it destroys the input's objects and "
-                 "finalizes PETSc, which need MPI. Remove the call from the input.\n";
-  std::cerr << std::flush;
+    message << "The input finalized MPI, for example with MPI.Finalize(). The console finalizes "
+               "MPI after the input ends, and after it destroys the input's objects and "
+               "finalizes PETSc, which need MPI. Remove the call from the input.\n";
+  // terminal-output-ok: MPI is finalized, and the logger calls MPI.
+  std::cerr << message.str() << std::flush;
   std::_Exit(EXIT_FAILURE);
 }
 

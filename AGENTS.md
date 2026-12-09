@@ -330,7 +330,7 @@ collective participation merely to produce diagnostics.
 - Send all terminal output through `opensn::log` (`framework/logging/log.h`).
   Do not write to `std::cout`, `std::cerr`, or `printf` directly.
   Python inputs can use `Log`, `LogWarning`, and `LogError` (in
-  `pyopensn.context`, or without an import in the console).
+  `pyopensn.context`).
 - The logger starts every line with the rank and the elapsed program time
   (`[0]  00:01:23.4  `). Do not add a timestamp to a message. Only the run
   banner, the end-of-run summary, the command-line help, errors in the

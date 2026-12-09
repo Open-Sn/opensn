@@ -528,8 +528,8 @@ Logging
 -------
 
 These functions write to the OpenSn log, which starts every line with the rank
-and the elapsed program time. In the module mode they are in
-``pyopensn.context``. In the console mode they are available without an import.
+and the elapsed program time. They are in ``pyopensn.context`` in the console
+and the module.
 
 .. autosummary::
    :toctree: generated

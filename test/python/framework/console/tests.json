@@ -49,6 +49,7 @@
     "num_procs": 1,
     "checks": [
       {"type": "KeyValuePair", "key": "SAME_OBJECT_AS_PYOPENSN=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "LOG_FROM_PYOPENSN=", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "VECTOR_NORM=", "goldvalue": 5.0, "abs_tol": 0}
     ]
   }
