@@ -6,6 +6,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/ags_linear_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/iterative_methods/iteration_logging.h"
+#include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
 #include "framework/logging/log.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/mesh/mesh/mesh.h"
@@ -148,6 +149,23 @@ DiscreteOrdinatesSolver::CheckTransportSolveConverged(const std::string& what) c
     log.Log0Warning() << GetName() << ": " << what << " did not converge ("
                       << FormatIterationSummary(label, summary)
                       << "). Increase the iteration limit or loosen the tolerance.";
+  return false;
+}
+
+bool
+DiscreteOrdinatesSolver::CheckFundamentalMode(const GroupsetBlockedSpan<const double>& phi) const
+{
+  const double fraction = ComputeMinoritySignFissionFraction(*do_problem_, phi);
+  if (fraction <= kFundamentalModeTolerance)
+    return true;
+  log.Log0Warning() << GetName() << ": " << fraction
+                    << " of the fission production has the opposite sign of the rest. The "
+                       "fundamental mode has one sign everywhere, so the solution is either a "
+                       "higher mode or a fundamental mode whose discretization does not preserve "
+                       "positivity, as discontinuous elements in optically thick cells do. The "
+                       "solve is reported as not converged. Refine optically thick cells, or "
+                       "compare with an unaccelerated power iteration from a flat start, which "
+                       "cannot converge to a higher mode.";
   return false;
 }
 

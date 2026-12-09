@@ -585,6 +585,112 @@ Acceleration of Power Iterations
   and one proceeds with a new outer iteration in transport, until
   convergence of the transport problem.
 
+Diffusion Synthetic Acceleration of Power Iterations
+----------------------------------------------------
+
+``SCDSAAcceleration`` corrects each transport update of the power iteration with a diffusion
+eigenvalue problem for the error, in the manner of :cite:t:`adams_barbu_eig_2023`, discretized on
+the transport mesh's own nodes with the modified interior penalty (MIP) method
+:cite:t:`DSA_wang_ragusa`, :cite:t:`ragusaturcksinMIP_PWL2014`.
+
+Correction equation
+~~~~~~~~~~~~~~~~~~~
+
+Write the transport eigenproblem for the scalar flux as :math:`H\phi = S\phi + \mu F\phi`, with
+:math:`H` the streaming and collision operator, :math:`S` scattering, :math:`F` fission
+production, prompt and delayed, and :math:`\mu = 1/k`. A transport update sweeps every groupset
+once, in order, with the fission source :math:`f = F\phi^{(o)}/k^{(o)}` of the previous iterate,
+and gives :math:`\phi^*`. Groupset :math:`j` uses the new flux of the groupsets before it and the
+flux :math:`\phi^{(\ell)}` from before the pass for itself and the groupsets after it. With
+:math:`\phi` and :math:`\mu` the exact eigenpair, the error :math:`e = \phi - \phi^*` satisfies
+
+.. math::
+
+   (H - S - \mu F)\, e = \mu F \phi^* + r, \qquad
+   r = S_{\ge}(\phi^* - \phi^{(\ell)}) - f + q_\text{lag},
+
+where :math:`S_{\ge}` is the scattering into each groupset from itself and the groupsets after it.
+The term :math:`q_\text{lag}` is the change of the inward partial current through the lagged
+angular fluxes that the pass read, at opposing reflecting boundaries and where a sweep cycle is
+broken, spread uniformly over the reading cell. When the transport update is not a single sweep of
+each groupset, SCDSA sweeps every groupset once more after it, and :math:`r` is the residual of
+that sweep.
+
+SCDSA replaces :math:`H - S` by the diffusion operator. On coarse energy groups, with
+:math:`R` the sum of the transport groups of each coarse group and :math:`M` the mass matrix,
+
+.. math::
+
+   (L - \mu F_c)\, e_c = \mu M R F \phi^* + M R r, \qquad p^T e_c = 0,
+
+where :math:`L = A - M S_c`, :math:`A` is the MIP matrix with the collapsed diffusion coefficients
+and removal cross sections, :math:`S_c` the collapsed scattering between different coarse groups,
+:math:`F_c = M \nu\Sigma_{f,c}` the collapsed production, and :math:`p = F_c^T \mathbf{1}`. The
+fission source of :math:`\phi^*` is restricted in the transport groups, so that it cancels the
+fission source in :math:`r` exactly. The constraint keeps the fission production of the corrected flux equal to that of :math:`\phi^*`,
+which fixes the scale of the eigenvector. At a transport eigenpair, :math:`\phi^* = \phi^{(\ell)} =
+\phi`, :math:`f = \mu F\phi`, and :math:`r = -\mu F\phi`, so the right-hand side vanishes,
+:math:`e_c = 0` is a root, and the
+correction vanishes at convergence. Vacuum boundaries use the MIP penalty condition, a Dirichlet
+condition, rather than the Marshak condition, which does not damp the slowest error mode of
+optically thick cells.
+
+The corrected flux is :math:`\phi^* + P e_c`, where :math:`P` spreads each coarse-group value over
+its transport groups with the spectrum of the cell's material. SCDSA adds the isotropic angular
+flux of the correction to the lagged angular fluxes that the next sweep reads.
+
+Energy collapse
+~~~~~~~~~~~~~~~
+
+Each material's spectrum :math:`\xi` solves the infinite-medium problem
+:math:`(\Sigma_t - \Sigma_s)\xi = \chi`, the flux of a flat fission source, and is normalized
+within each coarse group. The coarse cross sections are the Galerkin collapse
+:math:`\Sigma_c = R\,\Sigma\,P`. If a material's spectrum is not positive, for example without
+fission or with zero removal in some group, its spectrum is flat within each coarse group. Any
+positive spectrum leaves :math:`e_c = 0` the root at convergence, so the choice affects only the
+rate of convergence.
+
+Newton's method and root selection
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The correction equation is nonlinear in :math:`(e_c, \mu)`. SCDSA solves it with Newton's method
+on the bordered system
+
+.. math::
+
+   \begin{bmatrix} L - \mu F_c & -(F_c e_c + M R F \phi^*) \\ p^T & 0 \end{bmatrix}
+   \begin{bmatrix} \delta e \\ \delta\mu \end{bmatrix} = -
+   \begin{bmatrix} (L - \mu F_c) e_c - \mu M R F \phi^* - M R r \\ p^T e_c \end{bmatrix}.
+
+The bordered matrix is factorized when :math:`\mu` has moved by more than :math:`10^{-3}` relative
+to the :math:`\mu` of the last factorization, or when a step with the old factorization does not
+contract. Otherwise its factorization is reused, which makes the steps those of a chord method. A
+step is accepted only if its linear solve has a normwise backward error within the linear
+tolerance. Newton's method stops when the flux step is at most :math:`10^{-2}` times the largest
+change of the transport update, or a round-off floor, and the step of :math:`\mu` is at most as
+large relative to :math:`\mu`. The correction then need not be more accurate than the transport
+update it corrects.
+
+The correction equation has one root for each eigenvalue of the diffusion problem
+:math:`F_c x = k L x`, and Newton's method converges to the root nearest its start. The first
+update therefore starts from the dominant eigenvector of that problem, scaled to the fission
+production of :math:`\phi^*`, and from its eigenvalue. The dominant eigenpair depends only on
+:math:`L` and :math:`F_c`, so it is computed once per solve, by a restarted Arnoldi iteration on
+:math:`L^{-1} F_c` or by SLEPc's Krylov-Schur method. Later updates start from :math:`e_c = 0`,
+the transport iterate, and the :math:`\mu` of the previous correction, and so follow the branch of
+roots that the iteration is on.
+
+A correction is skipped, and the power iteration keeps the transport update, when a linear solve
+is not accepted, when Newton's method does not converge to a positive :math:`\mu`, or when the
+corrected flux does not have a positive, finite fission production. The constraint
+:math:`p^T e_c = 0` keeps that production only up to round-off relative to the correction.
+
+The correction is a linear diffusion approximation of the error. Its convergence analysis
+:cite:t:`adams_barbu_eig_2023` assumes that diffusion resolves the slowest error modes. Where
+regions are coupled so weakly that the gap between the two largest eigenvalues is smaller than
+the difference between the diffusion and transport gaps, the correction misjudges the slowest
+mode, and the accelerated iteration need not converge.
+
 Coarse-Mesh Finite Difference Acceleration
 ------------------------------------------
 
@@ -1040,27 +1146,14 @@ multiplying :math:`\Phi_{J,g_c}` is
 :math:`-D^f_{I,J,g_c}-\widehat{D}^{-}_{I,J,g_c}`. Like the net-current closure,
 this form reproduces the latest transport net current, so the CMFD fixed point
 is unchanged. It differs in how the coarse operator responds to a change of the
-coarse flux: the diffusion coupling is retained in both one-sided currents. If
-the resulting coefficients are not finite, the face uses the diffusion coupling without the
-current correction. OpenSn counts these faces and warns once. Small fluxes are treated by
-holding the coarse value, as described next, not by this fallback.
+coarse flux: the diffusion coupling is retained in both one-sided currents.
 
-The closure divides by the restricted coarse fluxes. Where a discontinuous transport solution
-dips below zero, typically deep in a reflector, a restricted flux :math:`\Phi_{I,g_c}` can be
-negative, and the corrections would then give the coarse operator entries of the wrong sign. A
-coarse value whose restricted flux is at most :math:`10^{-14}` times the largest magnitude of the
-restricted fluxes of its coarse group, which includes every value that is not positive, is held
-in the coarse solve: its row is replaced by
-:math:`\Phi_{I,g_c} = s\,\Phi^{\text{HO}}_{I,g_c}`, where
-:math:`s = P(\Phi)/P(\Phi^{\text{HO}})` is the production of the coarse iterate relative to the
-transport iterate, so the coarse problem stays homogeneous in its iterate. A free neighbor
-:math:`J` models its outgoing partial current into :math:`I` by the ratio
-:math:`(P_{J\rightarrow I,g_c}/\Phi^{\text{HO}}_{J,g_c})\,\Phi_{J,g_c}` and receives
-:math:`s\,P_{I\rightarrow J,g_c}` as a source. At the transport solution, :math:`s = 1` and both
-reproduce the transport partial currents, so the fixed point is unchanged. Each coarse solve
-decides which values are held from the current transport iterate, and both sides of a face apply
-the same test, so a value whose flux has become positive again is free on both sides. The
-Wielandt shift skips held rows.
+The closure divides by the restricted coarse fluxes, so it is defined only where they are
+positive. A discontinuous transport discretization can give negative cell fluxes and partial
+currents in optically thick transport cells, and a restricted flux there can be negative. The
+coarse problem then has no positive fundamental mode to compute, and the coarse eigensolve below
+corrects an update only when its coarse problem is certified to have one. Otherwise the update
+keeps the unaccelerated transport iterate.
 
 The net-current closure, as in standard CMFD, can make the coarse correction oscillate or
 diverge when the coarse cells are optically thick. The partial-current closure remains stable
@@ -1070,6 +1163,20 @@ which reduces the closure to partial-current coarse-mesh rebalance, is not
 equivalent: rebalance can diverge on optically thin coarse cells unless the
 correction is strongly relaxed. The closure affects
 only the CMFD operator; it does not alter the high-order transport equation.
+
+With one transport sweep per update, the convergence rate of CMFD grows with the optical thickness
+of the coarse cells. A Fourier analysis, which linearizes the update about the infinite-medium
+solution and computes the spectral radius of the linearized update on a periodic slab (Larsen,
+*Transport Theory Stat. Phys.* 13, 1984; Zhu et al., *Ann. Nucl. Energy* 95, 2016), gives the
+rates of OpenSn's linear discontinuous discretization. For a fixed-source iteration the rate
+approaches the scattering ratio :math:`c`. In the power iteration the sweep uses the lagged
+scattering and fission sources, whose ratio to the total cross section is one at criticality, so
+the rate approaches one and does not depend on :math:`c`: 0.58, 0.76, 0.85 and 0.93 per update at
+1, 2, 3 and 5.4 mean free paths, nearly independently of the number of transport cells in a
+coarse cell. ``tools/analysis/cmfd_fourier_analysis.py`` computes both cases. OpenSn's measured
+power-iteration rates in infinite media agree to 0.01 from 1 to 16 mean free paths for every
+scattering ratio, and the warning for optically thick coarse cells quotes the power-iteration
+rates.
 
 This current matching is what distinguishes CMFD from simply solving an
 ordinary coarse diffusion problem. The diffusion coefficient supplies a
@@ -1100,27 +1207,27 @@ Two residuals characterize the coarse balance. The assembled-operator residual i
 
    r_A = A(\Phi^{\text{HO}})\Phi^{\text{HO}} - b_A,
    \qquad
-   b_A = \frac{1}{k}F(\Phi^{\text{HO}})\Phi^{\text{old}} + h,
+   b_A = \frac{1}{k}F(\Phi^{\text{HO}})\Phi^{\text{old}},
 
-where :math:`A` is the assembled operator, with the current closure and the identity rows of
-held values, and :math:`h` holds the held values and the partial currents that held values send
-to their free neighbors. The transport-current residual is
+where :math:`A` is the assembled operator with the current closure. The transport-current
+residual is
 
 .. math::
 
-   r_T = L_T\Phi^{\text{HO}} - b_T,
-   \qquad
-   b_T = \frac{1}{k}F(\Phi^{\text{HO}})\Phi^{\text{old}},
+   r_T = L_T\Phi^{\text{HO}} - b_A,
 
-where :math:`L_T` has the same removal and scattering terms as :math:`A` in every row, held or
-not, and replaces the face terms by the directly restricted transport net currents. OpenSn
-reports :math:`\|r_A\|_2/\|b_A\|_2` and :math:`\|r_T\|_2/\|b_T\|_2` with ``verbose=True``.
-Without held values the two right-hand sides are equal and the residuals differ only by the face
-terms. With held values the residuals and their normalizations differ, so the two numbers are
-not directly comparable. They are diagnostics: the power iteration decides convergence with its
-eigenvalue and fission-source tests, which do not depend on the coarse mesh. CMFD only withholds
-convergence after an update whose correction was skipped, because such an update is
-unaccelerated.
+where :math:`L_T` has the same removal and scattering terms as :math:`A` and replaces the face
+terms by the directly restricted transport net currents. OpenSn reports
+:math:`\|r_A\|_2/\|b_A\|_2` and :math:`\|r_T\|_2/\|b_A\|_2` with ``verbose=True``. They differ
+only by the face terms. They are diagnostics: the power iteration decides convergence with its
+eigenvalue and fission-source tests, which do not depend on the coarse mesh.
+
+A corrected update and an update whose correction was skipped are steps of two different
+fixed-point maps, the accelerated and the unaccelerated power iteration. The power iteration's
+tests estimate the error from the changes of its last three updates (two ratios of successive
+changes), which measure one map only if those updates were all corrected or all skipped. CMFD
+allows convergence only then, so an iteration whose every correction is skipped converges as the
+unaccelerated power iteration does.
 
 Matrix form and coarse solve
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1140,10 +1247,43 @@ stored contiguously. The spatial off-diagonal entries couple neighboring
 coarse cells in the same coarse group; the cell-local block couples
 coarse groups through scattering and fission production.
 
-OpenSn solves the coarse k-eigenvalue problem with a power iteration that is unshifted at first
-and Wielandt-shifted after. The coarse operator is fixed during these iterations; it is
-assembled from the latest high-order transport iterate. With a shift :math:`k_s`, each iteration
-solves
+The coarse eigenproblem is solved only when it is certified to have a positive fundamental mode.
+OpenSn checks that the assembled operator :math:`A` is a nonsingular M-matrix. Every restricted
+flux must be positive, so that every closure coefficient is defined and finite, every
+off-diagonal entry nonpositive, and every diagonal entry positive: :math:`A` is then a Z-matrix.
+A Z-matrix is a nonsingular M-matrix exactly when some :math:`x > 0` has :math:`Ax > 0` (Berman and
+Plemmons, *Nonnegative Matrices in the Mathematical Sciences*, SIAM, 1994, ch. 6). Diagonal
+dominance by columns or rows is the special case :math:`x = 1`. The forward operator has it,
+because its column sums are the coarse absorption plus the boundary leakage, but the adjoint
+operator, whose energy coupling is transposed while its face closures are not, need not. OpenSn
+computes the witness: for a nonsingular M-matrix, :math:`A^{-1} \ge 0` has no zero row, so
+:math:`y = A^{-1}\mathbf{1} > 0` and :math:`Ay = \mathbf{1} > 0`, and for any other Z-matrix no
+such vector exists. It solves :math:`Ay = \mathbf{1}` with the factorization that the first coarse
+iteration uses, and checks :math:`y > 0` and :math:`Ay > 0` with an explicit product, so that a
+passed test does not depend on the accuracy of the solve. The test is one-sided: a failed test
+shows that :math:`A` is not a nonsingular M-matrix only if :math:`y` is :math:`A^{-1}\mathbf{1}`
+to the solver's tolerance. OpenSn therefore applies the backward-error test of the coarse solves,
+described below, to the solve of :math:`Ay = \mathbf{1}`. If that solve is not accepted, the
+certificate is undecided and the correction is skipped as a failed coarse linear solve. A product entry counts as positive only beyond
+the rounding error bound of a sum of :math:`n` terms, :math:`n\,u` times the sum of their
+magnitudes, with :math:`u` the unit roundoff (Higham, *Accuracy and Stability of Numerical
+Algorithms*, 2nd ed., SIAM, 2002, sec. 3.1). OpenSn also
+checks that the condensed production :math:`F` is nonnegative. Then :math:`A^{-1} \ge 0`, and
+:math:`B = A^{-1}F \ge 0`. By the Perron-Frobenius theorem the spectral radius of :math:`B` is the
+fundamental eigenvalue :math:`k_0`, with a nonnegative eigenvector, and for every positive
+vector :math:`x` the Collatz-Wielandt bounds hold:
+
+.. math::
+
+   \min_i \frac{(Bx)_i}{x_i} \le k_0 \le \max_i \frac{(Bx)_i}{x_i}
+
+(Varga, *Matrix Iterative Analysis*, 2nd ed., Springer, 2000, ch. 2). An update whose coarse
+problem is not certified keeps the unaccelerated transport iterate, with a one-time warning that
+reports which property failed.
+
+OpenSn then solves the coarse k-eigenvalue problem with a Wielandt-shifted power iteration. The
+coarse operator is fixed during these iterations; it is assembled from the latest high-order
+transport iterate. With a shift :math:`k_s`, each iteration solves
 
 .. math::
 
@@ -1162,40 +1302,44 @@ and updates the eigenvalue estimate with the production :math:`P^{(m)}` of each 
 
 which for :math:`k_s = \infty` is the usual update :math:`k^{(m+1)} = k^{(m)} P^{(m+1)}/P^{(m)}`.
 The iteration converges by :math:`(1/k_0 - 1/k_s)/(1/k_1 - 1/k_s)` per iteration instead of by the
-dominance ratio :math:`k_1/k_0`, which is close to one in large problems. It converges to the mode
-whose :math:`1/k` is nearest :math:`1/k_s`, provided the start has a component along that mode. A
-shift above the fundamental eigenvalue :math:`k_0` therefore selects the fundamental mode, and a
-shift below it can select another mode. The estimate from a poor transport iterate, as in early
-updates, can be far below :math:`k_0`. So the iteration starts unshifted
-(:math:`k_s = \infty`), which converges to the fundamental mode from any start with a component
-along it. After at least three iterations, once the extrapolated error of the estimate, its
-relative change divided by :math:`1-\rho`, is below half the margin, OpenSn sets
-:math:`k_s = 1.05\,k`. This test estimates that :math:`k_s` lies above :math:`k_0` but does not
-prove it. It can be wrong only for an iterate with almost no fundamental component. The free
-coarse values start from the restricted transport flux, which is positive wherever a value is
-free, and where the coarse operator is an M-matrix the fundamental mode and its adjoint are
-positive, so such a start has a fundamental component that is not small. OpenSn raises
-:math:`k_s` whenever the estimate comes within half the margin, so the shifted operator stays
-nonsingular. The iteration stops
-when the change of the production-normalized coarse flux, divided by :math:`1-\rho` with :math:`\rho` its
-estimated convergence rate, and the relative change of :math:`k` are both below
-:math:`\min(10^{-6},\,10^{-2}\,\delta)` and :math:`\min(10^{-8},\,10^{-2}\,\delta)`, where
-:math:`\delta` is the relative change that the transport update made to the normalized coarse
-flux. A fixed tolerance would add an error of its size to every correction and stall the outer
-iteration once its own error reached that level. At most 1000 iterations are done. A coarse solve
-that reaches that limit, or whose production or eigenvalue is not a positive finite number, gives
-no correction: that update is skipped, with a one-time warning.
+dominance ratio :math:`k_1/k_0`, which is close to one in large problems, and it converges to the
+mode whose :math:`1/k` is nearest :math:`1/k_s`. For :math:`k_s > k_0` the spectral radius of
+:math:`B/k_s` is below one, so
 
-In adjoint mode this matters early in the iteration. The forward coarse operator is diagonally
-dominant by columns in space and in energy, because removal covers out-scattering. It is an
-M-matrix when its off-diagonal entries are not positive, which holds when the condensed scattering
-coefficients are not negative and the transport partial currents across coarse faces are
-positive. Signed flux weights in the homogenization or negative partial currents in early
-iterates can break that sign pattern in forward mode too, and the held values and the local sign
-guard handle those cases. In adjoint mode the scattering is transposed, and a group's
-adjoint out-scattering is its forward in-scattering, which can exceed its removal. The closure
-of a poor early transport iterate can then give a coarse operator without a positive fundamental
-mode, and its power iteration does not converge.
+.. math::
+
+   \left(A - \frac{1}{k_s}F\right)^{-1} = \left(I - \frac{B}{k_s}\right)^{-1} A^{-1}
+   = \sum_{n=0}^{\infty} \left(\frac{B}{k_s}\right)^n A^{-1} \ge 0 ,
+
+every iterate stays nonnegative, and the iteration converges to the fundamental mode.
+
+The first iteration is unshifted. It applies :math:`B` to the restricted transport flux, which the
+certificate makes positive, and its Collatz-Wielandt upper bound is the shift :math:`k_s` of all
+further iterations. The shift is therefore above :math:`k_0` without a margin chosen by hand, and
+the closer the transport iterate is to the fundamental mode, the closer the bound is to
+:math:`k_0` and the faster the shifted iteration converges. If the two bounds agree to round-off,
+the start is already an eigenvector, and the shift would make the operator singular, so the
+iteration stays unshifted. A shifted operator near singularity does not spoil the iterates:
+inverse iteration with a backward stable solver gives an accurate eigenvector direction however
+close the shift is (Peters and Wilkinson, Inverse iteration, ill-conditioned equations and
+Newton's method, *SIAM Review* 21, 1979; Ipsen, Computing an eigenvector with inverse
+iteration, *SIAM Review* 39, 1997).
+
+The coarse eigensolve is an inner iteration of the power iteration. It stops when the change of
+the production-normalized coarse flux, divided by :math:`1-\rho` with :math:`\rho` its estimated
+convergence rate, and the relative change of :math:`k` are both below :math:`10^{-2}\,\delta`,
+where :math:`\delta` is the relative change that the transport update made to the normalized
+coarse flux. An inner tolerance proportional to the outer change, with the factor :math:`\eta`
+(the forcing term) below one, perturbs each outer update by at most :math:`\eta` times its change
+(Dembo, Eisenstat and Steihaug, Inexact Newton methods, *SIAM J. Numer. Anal.* 19, 1982). For an
+outer iteration that converges linearly with rate :math:`\rho`, a change is at most
+:math:`(1 + \rho)` times the error, so the perturbed rate is at most
+:math:`\rho + \eta (1 + \rho)`. With :math:`\eta = 10^{-2}` it stays below one while
+:math:`\rho < 0.98`, which covers coarse cells up to about 13 mean free paths. Measured rates
+agree with the Fourier rates of exact coarse solves up to 0.988. A fixed tolerance would instead add an error of its size to every correction and stall the
+outer iteration once its own error reached that level. At most 1000 iterations are done. A coarse
+solve that reaches that limit, or whose production or eigenvalue is not a positive finite number,
+gives no correction: that update is skipped, with a one-time warning.
 
 The shifted iteration changes the amplitude of the coarse solution, so OpenSn rescales it to the
 amplitude the unshifted iteration would reach.
@@ -1203,11 +1347,16 @@ amplitude the unshifted iteration would reach.
 The coarse linear solves use a PETSc direct LU factorization (SuperLU_DIST, MUMPS, or PETSc's
 own LU on one rank) when the estimated memory of the factorization, from the nested-dissection
 fill of the coarse graph, is at most 1 GiB per MPI rank, and FGMRES with an additive Schwarz
-preconditioner and ILU(0) subdomain solves otherwise. Algebraic multigrid is not used, because signed transport
-iterates can make the coarse operator lose the M-matrix property and AMG then reports
-convergence for a wrong solution. A coarse solve is accepted only if its true residual is
-small. If any coarse linear solve fails, the correction from that outer iteration is not
-applied.
+preconditioner and ILU(0) subdomain solves otherwise. A coarse solve is accepted when it is the
+exact solution of a nearby system: its normwise backward error
+:math:`\|r\|_2/(\|A\|_F\,\|x\|_2 + \|b\|_2)`, the smallest relative perturbation of the operator
+and right-hand side that :math:`x` solves exactly (Rigal and Gaches, *J. ACM* 14, 1967; Higham,
+thm. 7.1), must be within the relative tolerance of the linear solver. PETSc reports success for
+every direct solve and tests the preconditioned residual of iterative ones, so the test uses the
+true residual. A relative residual :math:`\|r\|/\|b\|` is not used: near the eigenvalue the
+shifted solution grows like :math:`\|b\|` over the distance of the shift from :math:`k_0`, and the
+relative residual of a backward stable solve grows with it, although its direction is accurate.
+If a coarse linear solve fails, the correction from that outer iteration is not applied.
 
 The updated coarse eigenvalue is computed from the ratio of coarse
 fission production rates. Define
@@ -1234,8 +1383,8 @@ The production sum is reduced globally over all MPI ranks.
 Prolongation and admissibility
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-After the coarse solve, OpenSn applies a multiplicative scalar-flux correction to the
-high-order transport iterate. If :math:`\Phi^{\text{HO}}_{I,g_c}` is the restricted scalar flux
+After the coarse solve, OpenSn applies a multiplicative correction to the high-order transport
+iterate. If :math:`\Phi^{\text{HO}}_{I,g_c}` is the restricted scalar flux
 after the transport update and :math:`\Phi^{\text{CMFD}}_{I,g_c}` is the coarse solution, the
 correction is unrelaxed, :math:`\Phi^{\text{corr}}_{I,g_c} = \Phi^{\text{CMFD}}_{I,g_c}`.
 
@@ -1245,26 +1394,32 @@ the accepted candidate is prolonged as a ratio:
 
 .. math::
 
-   \phi^{\text{new}}_{i,n,g_f}
+   \phi^{\text{new}}_{\ell,i,n,g_f}
    =
-   \phi^{\text{HO}}_{i,n,g_f}
+   \phi^{\text{HO}}_{\ell,i,n,g_f}
    \frac{\Phi^{\text{corr}}_{I,g_c}}
         {\Phi^{\text{HO}}_{I,g_c}} .
 
-If :math:`\Phi^{\text{HO}}_{I,g_c}` is too small, the ratio is taken to
-be one. A non-finite or negative ratio would change the sign of the scalar flux in coarse cell
-:math:`I` and coarse group :math:`g_c`, and where :math:`\Phi^{\text{HO}}_{I,g_c}` is itself
-negative a positive ratio of two negative values can be large and would amplify the negative
-fine flux. Such a coarse value instead keeps the transport flux,
-:math:`\Phi^{\text{corr}}_{I,g_c} = (k^{\text{CMFD}}/k^{\text{HO}})\,\Phi^{\text{HO}}_{I,g_c}`,
-scaled to the amplitude of the coarse solution, so its ratio is
-:math:`k^{\text{CMFD}}/k^{\text{HO}}`. All ratios tend to one at convergence, so the fixed point
-is unchanged.
-The whole correction is skipped, keeping the unaccelerated transport update for that outer
-iteration, if it produces non-finite scalar fluxes or a non-finite or non-positive k-eigenvalue.
-The correction is not damped: damping never reduced the number of iterations in OpenSn's tests,
-and it moves every value toward the transport iterate, where the local fallback moves only the
-values that need it.
+The same ratio scales every flux moment :math:`\ell`, the scalar flux and the higher moments
+alike, so the correction scales the angular flux that the moments describe. Scaling the scalar
+flux alone would leave the higher moments of the transport iterate. After a large correction, such
+as one that lowers the thermal flux many times next to a vacuum boundary, they would dominate the
+anisotropic scattering source of the next sweep and make it negative.
+
+The sweep also reads lagged angular fluxes: the incoming fluxes of opposing reflecting
+boundaries and the fluxes where a sweep cycle is broken, within or between MPI ranks. They come
+from the previous sweep, so they describe the transport iterate before the correction. Each is
+scaled by the ratio of the cell that reads it, in every direction, so that the corrected iterate
+describes one angular flux. Left unscaled, they would carry the uncorrected flux into the next
+sweep. The scaling does not change the fixed point, where all ratios are one.
+
+The certificate makes every restricted flux positive, and the coarse eigensolve keeps every
+coarse iterate nonnegative, so every ratio is positive. A ratio that is not positive and finite
+can only come from a coarse solve that was not accurate enough to keep that property, and the
+correction is then skipped. The whole correction is also skipped, keeping the unaccelerated
+transport update for that outer iteration, if it produces non-finite scalar fluxes or a
+non-finite or non-positive k-eigenvalue. The correction is not damped: its fixed point is the
+transport solution, and damping only slows the approach to it.
 
 The eigenvalue returned to the outer power iteration is consistent with
 the accepted fine-mesh scalar flux. OpenSn computes the old fine-mesh
@@ -1298,12 +1453,15 @@ iteration:
 #. The nonlinear CMFD operator is assembled from the condensed material
    data, TPFA diffusion coupling, boundary leakage treatment, and the
    partial-current closure.
-#. A coarse power iteration, unshifted until its eigenvalue estimate is reliable and
-   Wielandt-shifted after, solves the low-order k-eigenvalue problem to a tolerance relative to
-   the transport change. A coarse solve that does not converge to a positive, finite production
-   and eigenvalue within 1000 iterations gives no correction.
-#. The coarse solution is prolonged as a multiplicative ratio to the fine-mesh scalar flux,
-   unless the correction is inadmissible, in which case it is skipped.
+#. The coarse eigenproblem is certified: the restricted fluxes are positive, the operator is an
+   M-matrix, and the production is nonnegative. An update whose coarse problem is not certified
+   keeps the unaccelerated transport iterate.
+#. A coarse power iteration, unshifted for one iteration and then shifted to the
+   Collatz-Wielandt upper bound of that iteration, solves the low-order k-eigenvalue problem to a
+   tolerance relative to the transport change. A coarse solve that does not converge to a
+   positive, finite production and eigenvalue within 1000 iterations gives no correction.
+#. The coarse solution is prolonged as a multiplicative ratio to the fine-mesh flux moments and
+   the lagged angular fluxes, unless the correction is inadmissible, in which case it is skipped.
 #. The corrected fine-mesh scalar flux and corresponding fission-production
    ratio define the next power-iteration state. The power iteration's eigenvalue and
    fission-source tests decide convergence; an update with a skipped correction cannot end the

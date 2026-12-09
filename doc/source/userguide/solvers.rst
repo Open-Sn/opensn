@@ -801,6 +801,19 @@ The constructor takes:
   cell that has just started to produce is not tested in that iteration
 * ``reset_phi0``: whether to reset scalar fluxes to 1.0 before solving
 
+.. _keigen-fission-source-floor:
+
+With acceleration, the fission-source test has a floor. An accelerated power iteration computes
+its corrections with linear solves whose error is small relative to the largest flux in the
+problem, not to the flux of each cell. In a cell whose fission source is a small fraction of the
+largest one, that error is a larger fraction of the cell's own source, and it limits how small the
+cell's relative change can get. The test averages relative changes over all fissionable cells, so
+where optically thick regions make the fission source span many orders of magnitude, the floor can
+lie above ``fission_source_tol``. The iteration then reaches ``max_iters`` without converging,
+although ``k_eff`` has converged. The status lines show it: ``k_eff_change`` is at the round-off
+level while ``fission_source_change`` stops decreasing and fluctuates around a fixed value. Set
+``fission_source_tol`` above that value, or to ``0`` to rely on ``k_tol`` alone.
+
 The problem must be in steady-state mode and have no external sources: no
 volumetric or point sources, no external source moments
 (``options={'use_source_moments': True}``), and no isotropic (nonzero) or
@@ -847,8 +860,9 @@ At a high level, the solver:
    :math:`(1-\rho)\,` ``k_tol`` in two consecutive iterations, the
    fission-source change is below :math:`(1-\rho)\,` ``fission_source_tol``
    unless ``fission_source_tol`` is ``0``, and the acceleration method, if any,
-   allows convergence (CMFD withholds it only after an update whose correction
-   was skipped), or until ``max_iters`` is reached. A change below the round-off
+   allows convergence (CMFD allows it once its last three updates were all
+   applied or all skipped, so that the rate estimate describes one iteration
+   map), or until ``max_iters`` is reached. A change below the round-off
    level :math:`100\epsilon`, about ``2.2e-14``, also passes its test. The
    convergence rate :math:`\rho` is estimated from the change of the
    production-normalized flux between iterations. A single small change also
@@ -857,7 +871,8 @@ At a high level, the solver:
    fission source still changes, which the fission-source test detects. That
    test sees only the fission production of fissionable cells, so it does not
    detect a change of the flux in cells that do not fission
-6. in adjoint mode, reorients the solution: each direction's angular flux is
+6. checks a converged solution (see :ref:`keigen-solution-checks`)
+7. in adjoint mode, reorients the solution: each direction's angular flux is
    swapped with that of its opposite direction and each flux moment of degree
    :math:`\ell` is multiplied by :math:`(-1)^\ell` (see :doc:`../theory/adjoint`). This happens after the final restart dump, so
    restart data holds the unreoriented iterate.
@@ -907,6 +922,75 @@ function that call returns; it does not change the problem's flux or any other
 output. To normalize other quantities, obtain the factor from
 :py:meth:`pyopensn.solver.LBSProblem.ComputeFieldFunctionPowerScaleFactor` and
 multiply each output you want normalized by it.
+
+.. _keigen-solution-checks:
+
+Checks of a k-Eigenvalue Solution
+---------------------------------
+
+A solve that meets its convergence criteria is checked before it is reported as
+converged:
+
+* **Fundamental mode.** The fundamental mode is the only one whose fission
+  source has one sign everywhere. If more than 0.1% of the fission production
+  has the opposite sign of the rest, the solution is a higher mode, or a
+  fundamental mode whose discretization does not preserve positivity, as
+  discontinuous elements in optically thick cells do. The solve is then
+  reported as not converged. Power iteration without acceleration from a
+  fission source of one sign, such as the flat start, cannot converge to a
+  higher mode: it is linear, and the start has a component along the
+  fundamental mode that grows relative to every other mode. Its result is
+  therefore not checked. An accelerated power iteration and the nonlinear
+  solver are checked, because their coarse or Newton solves are nonlinear and
+  no such argument holds for them. So is a power iteration that starts from a
+  fission source of both signs.
+
+  The check is a diagnostic, not a proof. A higher mode is orthogonal to the
+  positive fundamental adjoint, so each sign carries at least
+  :math:`w_{min} / (w_{min} + w_{max})` of its fission production, with
+  :math:`w` the importance of fission neutrons born in a cell. The 0.1%
+  threshold therefore detects every higher mode whose importance varies by
+  less than a factor of 999 over the fissile cells, and misses higher modes
+  with larger variation, which loosely coupled cores can have. The threshold
+  itself is a choice: discontinuous elements in optically thick cells give a
+  correct fundamental mode a negative part that grows with the cell thickness,
+  so no threshold separates both cases. When a solve is reported as not
+  converged for this reason, decide which case applies. Refine the optically
+  thick cells, or compare ``k_eff`` with an unaccelerated power iteration from
+  the flat start, which converges to the fundamental mode but may need many
+  more iterations.
+* **Transport eigenpair.** When an accelerated power iteration meets its
+  criteria, one power iteration without acceleration must change ``k_eff`` and
+  the fission source by at most twice ``k_tol`` and ``fission_source_tol``. One
+  power iteration changes an iterate with error ``e`` by less than ``2 e``, so a
+  larger change proves that the error exceeds the tolerance. The criteria of an
+  accelerated iteration can pass before it reaches the tolerances, for example
+  when its ``k_eff`` comes from the acceleration and stops changing first. After
+  a larger change the iteration continues from the updated iterate, with its
+  tolerances divided by the ratio of the change to its limit, the factor by
+  which its error estimate was shown to be low. If a check fails while those
+  tolerances are already at round-off, the accelerated iteration converges to a
+  state that is not a transport eigenpair, and it stops without convergence. SMM does this: it returns the eigenvalue of
+  its low-order problem, which differs from the transport eigenvalue by the
+  error of the low-order discretization. Each check is a power iteration without
+  acceleration, with as many sweeps as an accelerated update, and it counts as a
+  power iteration. If it passes, the accelerated solution is the result,
+  unchanged.
+
+A failed check warns and leaves
+:py:meth:`pyopensn.solver.PowerIterationKEigenSolver.IsConverged` (or
+:py:meth:`pyopensn.solver.NonLinearKEigenSolver.IsConverged`) False.
+
+Power iteration also reports its estimated convergence rate :math:`\rho`, which
+:py:meth:`pyopensn.solver.PowerIterationKEigenSolver.GetConvergenceRate`
+returns, and the estimated errors of ``k_eff`` and of the fission source, the
+last changes divided by :math:`1-\rho`. Without acceleration, and with inner
+solves that converge in every power iteration, :math:`\rho` estimates the
+dominance ratio :math:`k_2/k_1`. With fewer inner iterations it also includes
+the convergence of the scattering source, and with acceleration it is the rate
+of the accelerated iteration. A dominance ratio close to one means a problem
+whose fission source converges slowly and whose second mode is close to the
+fundamental.
 
 Nonlinear k-Eigen Solver
 ========================
@@ -960,6 +1044,10 @@ Example:
 
 As with power iteration, the flux scale is arbitrary; see
 :ref:`keigen-flux-normalization`.
+
+Newton's method converges to an eigenpair near its starting flux, which need
+not be the fundamental mode. A converged solve is checked for a higher mode as
+described in :ref:`keigen-solution-checks`.
 
 Groupsets and DSA
 -----------------

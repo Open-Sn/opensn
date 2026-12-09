@@ -7,6 +7,8 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/compute/discrete_ordinates_compute.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h"
 #include <span>
+#include <utility>
+#include <vector>
 
 namespace opensn
 {
@@ -33,6 +35,12 @@ public:
    * last power iteration. Zero when the fission-source test is disabled.
    */
   double GetFissionSourceChange() const { return fission_source_change_; }
+  /**
+   * Return the convergence rate estimated in the last power iteration of Execute(), from the change
+   * of the production-normalized flux. Without acceleration and with inner solves that converge in
+   * every power iteration, it estimates the dominance ratio.
+   */
+  double GetConvergenceRate() const { return convergence_rate_; }
   /**
    * Return sweeps_per_update when it is set, otherwise 1. CMFD uses this value as the limit on the
    * within-group iterations of each groupset in each AGS pass, unless sweeps_per_update is not set
@@ -72,6 +80,7 @@ protected:
   bool reset_phi0_;
   unsigned int num_power_iterations_ = 0;
   bool converged_ = false;
+  double convergence_rate_ = 0.0;
 
   GroupsetBlockedVector& q_moments_local_;
   GroupsetBlockedVector& phi_old_local_;
@@ -84,6 +93,38 @@ private:
   /// Refreshes the problem objects the solver uses and removes fission from the WGS operators
   /// until the returned guard is destroyed.
   [[nodiscard]] ScopedRestore PrepareProblem();
+
+  /**
+   * After an accelerated iteration meets the convergence criteria, applies one power iteration
+   * without acceleration, with as many sweeps as an accelerated update. Returns the larger of its
+   * changes of k and of the fission source, each divided by kVerificationFactor times its
+   * tolerance, so that a value above one means the accelerated iterate is not yet a transport
+   * eigenpair to the tolerances. If the check passes, or if it is the `final_check`, after which
+   * the iteration stops whatever its result, restores the accelerated iterate, its lagged and saved
+   * angular fluxes, and k, which are the result. Otherwise keeps the updated iterate, from which
+   * the iteration continues. If the update gives a k that is not positive and finite, restores
+   * the accelerated iterate and returns NaN. The saved state takes the memory of the
+   * scalar flux and of the lagged and saved angular fluxes while the update runs. Collective.
+   */
+  double VerifyWithPlainPowerIteration(bool final_check);
+
+  /**
+   * Bound on the change of the verification update, in units of the tolerances. One power
+   * iteration changes each error component of an iterate with error e by |1 - lambda| e < 2 e,
+   * with lambda an eigenvalue of its error propagation operator, so a larger change disproves the
+   * convergence test.
+   */
+  static constexpr double kVerificationFactor = 2.0;
+
+  /// Old and new lagged angular fluxes of each groupset, indexed by groupset. A groupset without
+  /// angle aggregation has empty vectors.
+  using DelayedAngularFluxes = std::vector<std::pair<std::vector<double>, std::vector<double>>>;
+
+  /// Returns a copy of the old and new lagged angular fluxes of every groupset.
+  DelayedAngularFluxes GetDelayedAngularFluxes() const;
+
+  /// Sets the old and new lagged angular fluxes of every groupset from a copy.
+  void SetDelayedAngularFluxes(const DelayedAngularFluxes& fluxes);
 
   bool WriteRestartData();
 

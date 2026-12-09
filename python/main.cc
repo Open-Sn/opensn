@@ -83,6 +83,6 @@ main(int argc, char** argv) // NOLINT(bugprone-exception-escape)
 
   py::finalize_interpreter();
   if (petsc_initialized)
-    PetscFinalize();
+    opensnpy::FinalizePETSc();
   return retval;
 }

@@ -69,11 +69,11 @@ if __name__ == "__main__":
             print("Error: 'mesh_type' must be one of: 'coarse', 'fine'")
         sys.exit(1)
 
-    k_methods = ['pi', 'pi_cmfd', 'pi_scdsa', 'pi_scdsa_pwlc', 'pi_smm', 'pi_smm_pwld', 'jfnk']
+    k_methods = ['pi', 'pi_cmfd', 'pi_scdsa', 'pi_smm', 'pi_smm_pwld', 'jfnk']
     if k_method not in k_methods:
         if rank == 0:
             print("Error: 'k_method' must be one of: "
-                  "'pi', 'pi_cmfd', 'pi_scdsa', 'pi_scdsa_pwlc', 'pi_smm', "
+                  "'pi', 'pi_cmfd', 'pi_scdsa', 'pi_smm', "
                   "'pi_smm_pwld', 'jfnk'")
         sys.exit(1)
 
@@ -112,7 +112,11 @@ if __name__ == "__main__":
     pquad = GLCProductQuadrature2DXY(n_polar=4, n_azimuthal=8, scattering_order=0)
 
     # Solver
-    if "scdsa" in k_method or "smm" in k_method:
+    if k_method == "pi_scdsa":
+        # SCDSA corrects after a single sweep, whose scattering residual it uses directly.
+        inner_linear_method = "classic_richardson"
+        l_max_its = 1
+    elif "smm" in k_method:
         inner_linear_method = "classic_richardson"
         l_max_its = 2
     elif k_method == "pi_cmfd":
@@ -172,28 +176,12 @@ if __name__ == "__main__":
     elif k_method == "pi_scdsa":
         scdsa = SCDSAAcceleration(
             problem=phys,
-            sdm="pwld",
             verbose=True,
-            pi_k_tol=1.0e-8,
-            pi_max_its=50
         )
         k_solver = PowerIterationKEigenSolver(
             problem=phys,
             acceleration=scdsa,
             k_tol=1.0e-8
-        )
-    elif k_method == "pi_scdsa_pwlc":
-        scdsa = SCDSAAcceleration(
-            problem=phys,
-            sdm="pwlc",
-            verbose=True,
-            pi_k_tol=1.0e-8,
-            pi_max_its=50
-        )
-        k_solver = PowerIterationKEigenSolver(
-            problem=phys,
-            acceleration=scdsa,
-            k_tol=1.0e-8,
         )
     elif k_method == "pi_smm":
         smm = SMMAcceleration(

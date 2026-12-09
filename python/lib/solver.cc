@@ -18,6 +18,9 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/io/discrete_ordinates_problem_io.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/transient_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/steady_state_solver.h"
+#ifdef OPENSN_WITH_SLEPC
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/slepc_keigen_solver.h"
+#endif
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/nl_keigen_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/pi_keigen_solver.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/io/lbs_problem_io.h"
@@ -1490,6 +1493,9 @@ WrapLBS(py::module& slv)
             flux in host memory without enabling ``save_angular_flux``. GPU sweeps also copy it to
             the host after every sweep, which makes them roughly 2-5 times slower. Meant for
             debugging and reproducible comparisons.
+            The option covers the sweeps only. With CMFD on several ranks, a SuperLU_DIST
+            coarse solve can still change the last bits. An iterative coarse solver set with
+            the ``petsc_options`` of :class:`pyopensn.solver.CMFDAcceleration` does not.
           - adjoint: bool, default=False
           - csda_enabled: bool, default=False
             Enable CSDA charged-particle transport for CEPXS data loaded with
@@ -2164,6 +2170,9 @@ WrapLBS(py::module& slv)
             face outflows are summed from stored angular fluxes in a fixed angle order instead of
             in the order that MPI messages arrive. Stores the angular flux in host memory without
             enabling ``save_angular_flux``. Meant for debugging and reproducible comparisons.
+            The option covers the sweeps only. With CMFD on several ranks, a SuperLU_DIST
+            coarse solve can still change the last bits. An iterative coarse solver set with
+            the ``petsc_options`` of :class:`pyopensn.solver.CMFDAcceleration` does not.
           - csda_enabled: bool, default=False
             Enable CSDA charged-particle transport for CEPXS data loaded with
             ``csda_format=True``. CSDA is not supported for this curvilinear
@@ -2615,6 +2624,127 @@ WrapTransient(py::module& slv)
   // clang-format on
 }
 
+#ifdef OPENSN_WITH_SLEPC
+// Wrap SLEPc k-eigen solver
+void
+WrapSLEPcKEigen(py::module& slv)
+{
+  // clang-format off
+  auto slepc_k_eigen_solver = py::class_<SLEPcKEigenSolver, std::shared_ptr<SLEPcKEigenSolver>,
+                                         Solver>(
+    slv,
+    "SLEPcKEigenSolver",
+    R"(
+    Linear k-eigenvalue solver that uses a SLEPc eigenvalue solver (EPS).
+
+    Wrapper of :cpp:class:`opensn::SLEPcKEigenSolver`.
+
+    The EPS finds the dominant eigenpair of the k-eigenvalue operator
+    :math:`(I - DL^{-1}MS)^{-1} DL^{-1}F` in scalar-flux space. Each application of the
+    operator is a transport solve, converged by the groupset solvers and, with more than one
+    groupset, by the across-groupset iteration (``max_ags_iterations`` of the problem, 100 when
+    it is not set). After the EPS converges, one more transport solve gives the k-eigenvalue as
+    the ratio of fission productions and the operator residual.
+
+    With ``acceleration``, an accelerated power iteration to ``warm_start_tol`` first gives the
+    EPS its initial vector. The EPS residual test decides convergence either way. The warm start
+    and the EPS use the same groupset solvers, so the requirements of the acceleration method
+    apply to both. A method that needs ``classic_richardson`` without WGDSA, for example, leaves
+    the EPS to iterate it to convergence in every operator application. Use a small ``ncv`` with
+    a warm start.
+
+    Available only in a build with ``OPENSN_WITH_SLEPC``.
+    )"
+  );
+  slepc_k_eigen_solver.def(
+    py::init(
+      [](py::kwargs& params)
+      {
+        return SLEPcKEigenSolver::Create(kwargs_to_param_block(params));
+      }
+        ),
+    R"(
+    Construct a SLEPc k-eigenvalue solver.
+
+    Parameters
+    ----------
+    problem: pyopensn.solver.DiscreteOrdinatesProblem
+        Existing discrete ordinates problem instance.
+    eps_type: {'krylovschur', 'arnoldi', 'subspace', 'power'}, default='krylovschur'
+        SLEPc EPS type.
+    eigen_tol: float, default=1.0e-8
+        EPS tolerance on the residual norm of the eigenpair relative to the eigenvalue.
+    max_iters: int, default=50
+        Maximum number of EPS iterations.
+    ncv: int, default=0
+        Largest dimension of the subspace of the ``krylovschur``, ``arnoldi``, and ``subspace``
+        EPS types, which test convergence only when the subspace is full. Each dimension costs
+        one transport solve, so a small value (2 to 4) lets a warm-started solve stop early. Zero
+        leaves the choice to SLEPc, which uses 16 for one eigenpair.
+    reset_phi0: bool, default=True
+        If true, reinitializes scalar fluxes to 1.0. Otherwise the EPS, or the warm start,
+        starts from the current flux.
+    acceleration: pyopensn.solver.DiscreteOrdinatesKEigenAcceleration, optional
+        Acceleration method of a power iteration that gives the EPS its initial vector.
+    warm_start_tol: float, default=1.0e-4
+        ``k_tol`` and ``fission_source_tol`` of the accelerated power iteration. Applies only
+        with ``acceleration``.
+    warm_start_max_iters: int, default=100
+        Maximum number of accelerated power iterations. Applies only with ``acceleration``.
+    sweeps_per_update: int, default=0
+        ``sweeps_per_update`` of the accelerated power iteration. Applies only with
+        ``acceleration``.
+    compute_balance: bool, default=False
+        If true, print the balance table, with production scaled by ``1/k_eff``, after
+        :meth:`Execute` completes.
+    )"
+  );
+  slepc_k_eigen_solver.def(
+    "GetEigenvalue",
+    &SLEPcKEigenSolver::GetEigenvalue,
+    R"(
+    Return the k-eigenvalue.
+    )"
+  );
+  slepc_k_eigen_solver.def(
+    "IsConverged",
+    &SLEPcKEigenSolver::IsConverged,
+    R"(
+    Return True if the EPS of the last :meth:`Execute` converged an eigenpair and the inner
+    transport solves converged.
+    )"
+  );
+  slepc_k_eigen_solver.def(
+    "GetNumSweeps",
+    &SLEPcKEigenSolver::GetNumSweeps,
+    R"(
+    Return the cumulative number of transport sweeps performed by all groupsets, including
+    those of the warm start.
+    )"
+  );
+  slepc_k_eigen_solver.def(
+    "GetNumWarmStartIterations",
+    &SLEPcKEigenSolver::GetNumWarmStartIterations,
+    R"(
+    Return the number of power iterations of the warm start of the last :meth:`Execute`, or 0
+    without ``acceleration``.
+    )"
+  );
+  slepc_k_eigen_solver.def(
+    "ComputeBalanceTable",
+    [](const SLEPcKEigenSolver& self)
+    {
+      return BalanceTableToDict(self.ComputeBalanceTable());
+    },
+    R"(
+    Compute and return the global balance table, with production scaled by ``1/k_eff``.
+    This is a collective operation and must be called on all ranks.
+    )"
+  );
+  // clang-format on
+}
+#endif // OPENSN_WITH_SLEPC
+
 // Wrap non-linear k-eigen solver
 void
 WrapNLKEigen(py::module& slv)
@@ -2720,7 +2850,12 @@ WrapNLKEigen(py::module& slv)
     Return True if the nonlinear solve of the last :meth:`Execute` converged.
 
     Returns False if the nonlinear solver stopped on its iteration limit or another
-    divergence reason, and before the first :meth:`Execute`.
+    divergence reason, and before the first :meth:`Execute`. Also returns False, with a warning,
+    if more than 0.1% of the fission production has the opposite sign of the rest: Newton's
+    method can converge to a higher mode, and the fundamental mode has one sign everywhere. The
+    check is a diagnostic. It detects higher modes whose importance varies by less than a factor
+    of 999 over the fissile cells, and it also fires for a fundamental mode whose discontinuous
+    discretization is negative in optically thick cells. The user guide explains how to decide.
     )"
   );
   non_linear_k_eigen_solver.def(
@@ -2787,6 +2922,12 @@ WrapPIteration(py::module& slv)
     The eigenvector is returned with an arbitrary scale that depends on the solver, the
     acceleration method, and the starting flux. Normalize absolute quantities (power, reaction
     rates, leakage, balance rates) explicitly, e.g. with ``power_normalization_target``.
+
+    A power iteration whose update gives a k that is not positive and finite, for example because
+    its fission production is not positive, stops without converging. It logs an error, keeps the
+    flux, the lagged angular fluxes and k of the previous power iteration, and returns normally,
+    so :meth:`IsConverged` reports the failure. An angular flux saved with ``save_angular_flux``
+    is that of the failed update.
     )"
   );
   pi_k_eigen_solver.def(
@@ -2826,7 +2967,12 @@ WrapPIteration(py::module& slv)
         in addition to the ``k_tol`` test, because k can settle while the flux shape still
         changes. It needs a positive, finite fission production: a starting flux without one,
         such as a zero flux with ``reset_phi0=False``, raises an error when
-        :meth:`Execute` starts. ``0`` disables it.
+        :meth:`Execute` starts. ``0`` disables it. With acceleration the test has a floor: the
+        corrections come from linear solves accurate relative to the largest flux, so cells whose
+        fission source is a small fraction of the largest one limit how small the change can
+        get. Where optically thick regions make the fission source span many orders of magnitude,
+        that floor can exceed ``fission_source_tol``, and the iteration then reaches ``max_iters``
+        with ``k`` converged. The user guide describes how to recognize it.
     sweeps_per_update: int, default = 0
         Maximum number of within-group iterations of each groupset in each across-groupset (AGS)
         pass of a power iteration. A power iteration makes one AGS pass unless
@@ -2834,9 +2980,13 @@ WrapPIteration(py::module& slv)
         an iteration is one sweep with ``classic_richardson``, and the PETSc methods make
         additional sweeps, for the right-hand side and to rebuild the angular flux. ``0``
         selects 1, or the deprecated ``update_wgs_max_its`` of
-        :class:`pyopensn.solver.CMFDAcceleration` when that is given. Use 2: it changes the total
-        sweeps little and can make the power iteration converge where one iteration oscillates. Applies only with
-        :class:`pyopensn.solver.CMFDAcceleration`; other acceleration methods reject it.
+        :class:`pyopensn.solver.CMFDAcceleration` when that is given. One iteration gives the
+        fewest total sweeps. More iterations reduce the number of CMFD corrections but not the
+        number of sweeps. Use more than one when a coarse solve costs about as much as a sweep, or
+        when the power iteration oscillates with one. With
+        :class:`pyopensn.solver.SCDSAAcceleration`, ``0`` keeps each groupset's own within-group
+        settings. Applies only with :class:`pyopensn.solver.CMFDAcceleration` and
+        :class:`pyopensn.solver.SCDSAAcceleration`. Other acceleration methods reject it.
     reset_phi0: bool, default=True
         If true, reinitializes scalar fluxes to 1.0.
     compute_balance: bool, default=False
@@ -2883,9 +3033,39 @@ WrapPIteration(py::module& slv)
     Return True if the last :meth:`Execute` met the convergence criteria.
 
     Convergence requires the k-eigenvalue test on ``k_tol`` and, unless ``fission_source_tol``
-    is ``0``, the fission-source test on ``fission_source_tol`` to pass and, when an acceleration method is attached, its own
-    convergence check (CMFD requires that the last correction was not skipped) to pass. Returns
-    False if ``max_iters`` was reached first.
+    is ``0``, the fission-source test on ``fission_source_tol`` to pass and, when an acceleration
+    method is attached, its own convergence check (CMFD requires that the last correction was not
+    skipped) to pass. Returns False if ``max_iters`` was reached first.
+
+    With acceleration, one power iteration without acceleration, with as many sweeps as an
+    accelerated update and counted in :meth:`GetNumPowerIterations` and against ``max_iters``,
+    must then change ``k_eff`` and the fission source by at most twice ``k_tol`` and
+    ``fission_source_tol``. One power iteration changes an iterate with error ``e`` by less than
+    ``2 e``, so a larger change proves that the accelerated convergence test underestimated the
+    error. The iteration then continues from the result of the check, with its tolerances divided
+    by the ratio of the change to its limit. It stops without convergence if a check fails while
+    those tolerances are already at round-off, because the accelerated iteration then converges
+    to a state that is not a transport eigenpair. Finally, an accelerated solve, or one that
+    started from a fission source of both signs, must have a fission production of one sign in
+    every cell, apart from 0.1% of the total, otherwise the solution is a higher mode or a
+    fundamental mode whose discretization does not preserve positivity. A failed check warns and
+    returns False. This check is a diagnostic, and the user guide explains how to decide which
+    case applies. An unaccelerated solve from a one-signed start cannot converge to a higher mode
+    and is not checked.
+    )"
+  );
+  pi_k_eigen_solver.def(
+    "GetConvergenceRate",
+    &PowerIterationKEigenSolver::GetConvergenceRate,
+    R"(
+    Return the convergence rate estimated in the last power iteration of :meth:`Execute`, from
+    the change of the production-normalized flux between iterations.
+
+    The errors of ``k_eff`` and of the fission source are about their last changes divided by
+    ``1 - rate``, which :meth:`Execute` reports. Without acceleration, and with inner solves that
+    converge in every power iteration, the rate estimates the dominance ratio ``k_2 / k_1``.
+    With fewer inner iterations it also includes the convergence of the scattering source, and
+    with acceleration it is the rate of the accelerated iteration.
     )"
   );
   pi_k_eigen_solver.def(
@@ -2969,11 +3149,25 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
 
     Wrapper of :cpp:class:`opensn::SCDSAAcceleration`.
 
-    Requires a single groupset and, with the AAH sweep, ``l_max_its`` greater than one.
-    ``sdm='pwlc'`` is not supported in 1D spherical geometry. The owning solver checks these
-    requirements in ``Initialize()``. With ``l_max_its`` greater than one, each power iteration
-    performs one sweep after the groupset solve to form the scalar-flux change, i.e. one sweep more
-    than ``l_max_its``.
+    After each transport update, SCDSA solves the diffusion eigenproblem of the corrected flux on
+    the transport mesh's own nodes, with the MIP discretization, and adds the correction to the
+    scalar flux and to the lagged angular fluxes. It has no coarse mesh, so it accelerates
+    problems whose fine cells are optically thick, where CMFD loses its effect. Each correction
+    costs one or a few sparse factorizations of a matrix with one unknown per node and coarse
+    group, so it is more expensive than a CMFD correction. Use CMFD unless it skips its
+    corrections or converges slowly because of thick cells.
+
+    The correction is solved by Newton's method. The first update starts from the dominant
+    eigenvector of the diffusion problem, which is computed once per solve. SCDSA works with any
+    number of groupsets, sweep type, and within-group method. When the owning solver's transport
+    pass is not a single classic Richardson sweep of every groupset, SCDSA sweeps every groupset
+    once more after it to form the correction's residual.
+
+    SCDSA requires diffusion data for every material, PETSc with SuperLU_DIST or MUMPS, and a
+    problem without CSDA. The owning solver checks these requirements in ``Initialize()``. A
+    correction is skipped, and the power iteration uses the transport update, when its linear
+    solves are not accurate, Newton's method does not converge, or the corrected flux would not
+    have a positive, finite fission production.
     )"
   );
   scdsa_acceleration.def(
@@ -2990,23 +3184,52 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     ----------
     problem: pyopensn.solver.DiscreteOrdinatesProblem
         Existing DiscreteOrdinatesProblem instance.
-    l_abs_tol: float, default=1.0e-10
-        Residual tolerance of the diffusion solves, relative to the norm of their right-hand
-        side (the name is historical).
-    max_iters: int, default=100
-        Maximum allowable iterations.
-    verbose: bool, default=False
-        If true, enables verbose output.
-    petsc_options: str, default="ssss"
-        Additional PETSc options.
-    pi_max_its: int, default=50
-        Maximum allowable iterations for inner power iterations.
-    pi_k_tol: float, default=1.0e-10
-        k-eigenvalue tolerance for the inner power iterations.
+    coarse_groups: int, default=0
+        Number of coarse energy groups of the diffusion correction. Each is a contiguous range of
+        transport groups, collapsed with each material's infinite-medium spectrum. ``0`` selects
+        ``min(num_groups, 16)``. Fewer coarse groups make the correction cheaper and less
+        effective. It must not exceed the number of groups.
+    dominant_mode_solver: str, default="arnoldi"
+        Solver of the dominant eigenpair of the diffusion problem, from which the first correction
+        starts. ``'arnoldi'`` is a restarted Arnoldi iteration built into OpenSn. ``'slepc'`` is
+        SLEPc's Krylov-Schur method, which requires OpenSn built with SLEPc.
     sdm: str, default="pwld"
-        Spatial discretization method to use for the diffusion solver. Valid choices are:
-            - 'pwld' : Piecewise Linear Discontinuous
-            - 'pwlc' : Piecewise Linear Continuous
+        Spatial discretization of the diffusion correction. Only 'pwld' (MIP) is supported.
+        'pwlc' is rejected, because a continuous correction of the discontinuous transport flux
+        loses its effect in optically thick cells.
+    petsc_options: str, default=""
+        Additional PETSc options for the Newton linear solver (prefix ``<name>newton_``) and the
+        solver of the dominant eigenpair (prefix ``<name>dominant_``), with ``<name>`` the
+        accelerator's name. The options are inserted only while SCDSA solves.
+    verbose: bool, default=False
+        If true, logs the Newton iterations and factorizations of each correction.
+    name: str, default="SCDSAAcceleration"
+        Name used in messages and as the prefix of the PETSc options.
+
+    The inherited parameters ``l_abs_tol``, ``max_iters``, ``pi_max_its``, and ``pi_k_tol`` do not
+    apply. The correction's tolerances follow the change of the transport update, and the owning
+    solver rejects these parameters when they are set.
+    )"
+  );
+  scdsa_acceleration.def(
+    "GetNumAppliedCorrections",
+    &SCDSAAcceleration::GetNumAppliedCorrections,
+    R"(
+    Return the number of SCDSA corrections applied during the last power-iteration solve.
+
+    The count is reset at the start of each solve.
+    )"
+  );
+  scdsa_acceleration.def(
+    "GetNumSkippedCorrections",
+    &SCDSAAcceleration::GetNumSkippedCorrections,
+    R"(
+    Return the number of SCDSA corrections skipped during the last power-iteration solve.
+
+    A correction is skipped when a linear solve of Newton's method is not accurate, when Newton's
+    method does not converge to a positive k, or when the corrected flux would not have a
+    positive, finite fission production. The power iteration then uses the unaccelerated
+    transport update. The count is reset at the start of each solve.
     )"
   );
   // SMM acceleration
@@ -3024,6 +3247,11 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     only vacuum and reflecting boundaries (an isotropic boundary is rejected even with zero
     strength), and, with the AAH sweep, ``l_max_its`` greater than one. The owning solver checks
     these requirements in ``Initialize()``.
+
+    SMM returns the eigenvalue of its low-order problem, which differs from the transport
+    eigenvalue by the error of the low-order discretization. A power iteration with SMM therefore
+    fails the check without acceleration and reports
+    :py:meth:`PowerIterationKEigenSolver.IsConverged` False.
     )"
   );
   smm_acceleration.def(
@@ -3089,20 +3317,31 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     Each power iteration runs the transport update, with at most ``sweeps_per_update``
     within-group iterations of each groupset in each across-groupset pass (one iteration and one
     pass by default), restricts the transport flux and currents to a coarse mesh, solves the coarse
-    partial-current CMFD (pCMFD) eigenproblem, and scales the transport scalar flux of each
-    coarse cell and coarse group by the ratio of the coarse solution to the restricted flux. The
-    method is fixed: the partial-current closure, unrelaxed corrections, a Wielandt-shifted
-    coarse power iteration converged to a fraction of the transport change, and an automatic
-    coarse linear solver. A coarse value whose restricted transport flux is negative, or whose
-    correction ratio is negative or not finite, keeps the shape of the transport flux: its fine
-    flux is scaled by the overall amplitude of the coarse solution instead of its own ratio. The
-    rest of the correction is applied. A correction whose coarse linear solve fails, whose coarse
-    eigensolve does not converge within 1000 iterations to a positive, finite production and k,
-    or that gives an invalid k or a non-finite flux, is skipped and the unaccelerated transport update is used for
-    that power iteration.
+    partial-current CMFD (pCMFD) eigenproblem, and scales the transport flux moments of each
+    coarse cell and coarse group by the ratio of the coarse solution to the restricted flux, as
+    well as the lagged angular fluxes that the next sweep reads. The method is fixed: the
+    partial-current closure, unrelaxed corrections, a Wielandt-shifted coarse power iteration
+    converged to a fraction of the transport change, and an automatic coarse linear solver.
 
-    The owning solver's ``k_tol`` and ``fission_source_tol`` decide convergence. An update whose
-    correction was skipped never ends the iteration.
+    A correction is made only when the coarse eigenproblem is certified to have a positive
+    fundamental mode: every restricted transport flux is positive, so that the partial-current
+    closure is defined, and the coarse operator is then checked to be an M-matrix (nonpositive
+    off-diagonal entries, positive diagonal, and a positive solution ``y`` of ``A y = 1`` with
+    ``A y`` positive, which holds exactly for a nonsingular M-matrix). The Wielandt shift
+    is the Collatz-Wielandt upper bound on the coarse eigenvalue from one unshifted iteration, so
+    it is above the fundamental eigenvalue and every coarse iterate stays positive. A coarse linear
+    solve is accepted when its normwise backward error is within the linear solver's relative
+    tolerance. A correction that is not certified, whose coarse linear solve fails, whose coarse
+    eigensolve does not converge within 1000 iterations, or that gives an invalid k or a
+    non-finite flux, is skipped and the unaccelerated transport update is used for that power
+    iteration. A discontinuous transport discretization can give negative cell fluxes and partial
+    currents in optically thick transport cells, which prevents the certificate. A transport update
+    whose fission production is not positive, or whose flux is not finite, cannot be corrected,
+    and the power iteration stops without converging.
+
+    The owning solver's ``k_tol`` and ``fission_source_tol`` decide convergence. They are applied
+    once the last three updates were all applied or all skipped, so that the rate estimate
+    describes one iteration map.
 
     Parameters
     ----------
@@ -3170,15 +3409,21 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     **Coarse linear solver.** CMFD factorizes the coarse operator with SuperLU_DIST or MUMPS,
     or with PETSc's own LU on one rank, when the estimated memory of the factorization is at most 1 GiB per MPI rank, and otherwise
     uses FGMRES with an additive Schwarz preconditioner and ILU(0) subdomain solves. A coarse
-    solve is accepted only if its true residual is small, so a failed iterative solve skips the
-    correction instead of applying it.
+    solve is accepted only if its normwise backward error is within the linear tolerance, so a
+    failed iterative solve skips the correction instead of applying it.
 
-    **Optically thick coarse cells.** With one sweep per update, CMFD converges at a rate that
-    approaches the scattering ratio as the coarse cells become optically thick: about 0.67 per
-    update at 1.35 transport mean free paths, 0.89 at 5.4 and 0.99 at 22, in a medium with
-    scattering ratio 0.99. CMFD warns once when coarse cells are thicker than 3 mean free paths.
+    **Optically thick coarse cells.** With one sweep per update, the power iteration with CMFD
+    converges at a rate that approaches one as the coarse cells become optically thick: about
+    0.66 per update at 1.35 transport mean free paths, 0.93 at 5.4 and 0.99 at 22, whatever the
+    scattering ratio. CMFD warns once when coarse cells are thicker than 3 mean free paths.
     Thinner transport cells in that direction restore fast convergence. The coarse mesh cannot
     be finer than the transport mesh.
+
+    **Angular quadrature.** The quadrature of every groupset must integrate the spherical
+    harmonics of the scattering source over the unit sphere exactly, through the scattering order
+    of the cross sections, because the coarse balance models scattering with the zeroth moment
+    only. The solver's ``Initialize()`` rejects a quadrature that does not, for example a product
+    quadrature with one polar level per hemisphere and scattering order 4 or more.
 
     **Deprecated parameters.** These names are accepted with a warning for one release:
     ``aggregation_size`` (use ``coarse_mesh={"type": t, "size": n}`` with ``t`` the
@@ -3346,6 +3591,9 @@ py_solver(py::module& pyopensn)
   WrapUncollidedSolver(slv);
   WrapSteadyState(slv);
   WrapTransient(slv);
+#ifdef OPENSN_WITH_SLEPC
+  WrapSLEPcKEigen(slv);
+#endif
   WrapNLKEigen(slv);
   WrapDiscreteOrdinatesKEigenAcceleration(slv);
   WrapPIteration(slv);

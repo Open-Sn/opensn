@@ -15,6 +15,7 @@ OpenSn User Guide (Draft)
    Groupsets <groupsets>
    Iterative Methods <iterative_methods>
    CMFD Acceleration <cmfd_acceleration>
+   SCDSA Acceleration <scdsa_acceleration>
    Boundary Conditions and Sources <boundary_conditions_sources>
    Discrete-Ordinates Problems <discrete_ordinates_problems>
    Adjoint Problems and Response Evaluation <adjoint_response>

@@ -1,5 +1,17 @@
 [
   {
+    "file": "keigenvalue_transport_1d_1g_pi_dominance_ratio.py",
+    "comment": "Unaccelerated power iteration with converged inner solves on two fuel slabs coupled through a scatterer: its convergence-rate estimate must match the dominance ratio k2/k1 = 0.984407 of an independent dense LD solve, and k the dense k1",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "Python reference dominance ratio:", "goldvalue": 0.984407, "abs_tol": 1e-06},
+      {"type": "KeyValuePair", "key": "Python PI dominance ratio estimate:", "goldvalue": 0.984407, "abs_tol": 1e-04},
+      {"type": "KeyValuePair", "key": "Python PI-reference k-difference:", "goldvalue": 0.0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "Python PI converged:", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
     "file": "keigenvalue_transport_1d_1g_cmfd_state.py",
     "comment": "CMFD inactive/rejected transport updates and WGS settings across reinitialization",
     "num_procs": 1,
@@ -1975,14 +1987,14 @@
   },
   {
     "file": "keigen_acceleration_requirements.py",
-    "comment": "k-eigenvalue acceleration requirements (SCDSA/SMM single groupset, SMM P0, stored psi, and vacuum/reflecting boundaries, AAH sweep count, acceleration built for another problem, NLKE DSA single groupset, CMFD and SCDSA-pwlc rejected in 1D spherical, invalid reactor-lattice overlays, and mixed-material aggregation on a non-aggregation mesh) raise ValueError on every rank at Initialize(); neighboring valid configurations, including CMFD in RZ, SCDSA-pwld in 1D spherical, and a 2-by-2 reactor lattice, are accepted",
+    "comment": "k-eigenvalue acceleration requirements (SMM P0, stored psi, and vacuum/reflecting boundaries, acceleration built for another problem, NLKE DSA single groupset, CMFD in 1D spherical, SCDSA-pwlc, SCDSA with pi_k_tol, sweeps_per_update with SMM, and invalid reactor-lattice overlays) raise ValueError on every rank at Initialize(); neighboring valid configurations, including SCDSA with two groupsets and with one AAH sweep, CMFD in RZ, SCDSA-pwld in 1D spherical, and a 2-by-2 reactor lattice, are accepted",
     "num_procs": 2,
     "checks": [
       {
         "type": "FloatCompare",
         "key": "KEIGEN_ACCELERATION_REQUIREMENTS_PASSED",
         "wordnum": 1,
-        "gold": 18,
+        "gold": 19,
         "abs_tol": 1e-12
       }
     ]
@@ -2017,11 +2029,60 @@
   },
   {
     "file": "keigen_scdsa_heterogeneous.py",
-    "comment": "SCDSA with PWLD and PWLC diffusion on a heterogeneous 2D two-group core must reproduce the unaccelerated k-eigenvalue",
+    "comment": "SCDSA in two groups and collapsed to one coarse group on a heterogeneous 2D two-group core must apply every correction and reproduce the unaccelerated k-eigenvalue",
     "num_procs": 2,
     "checks": [
-      {"type": "KeyValuePair", "key": "SCDSA_PWLD_K_DIFF_PCM", "goldvalue": 0, "abs_tol": 1e-03},
-      {"type": "KeyValuePair", "key": "SCDSA_PWLC_K_DIFF_PCM", "goldvalue": 0, "abs_tol": 1e-03}
+      {"type": "KeyValuePair", "key": "SCDSA_K_DIFF_PCM", "goldvalue": 0, "abs_tol": 1e-03},
+      {"type": "KeyValuePair", "key": "SCDSA_SKIPPED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_APPLIED_POSITIVE", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_ACCELERATED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_COLLAPSED_K_DIFF_PCM", "goldvalue": 0, "abs_tol": 1e-03},
+      {"type": "KeyValuePair", "key": "SCDSA_COLLAPSED_SKIPPED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_COLLAPSED_APPLIED_POSITIVE", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_COLLAPSED_ACCELERATED", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "keigen_scdsa_thick_slab.py",
+    "comment": "SCDSA with one sweep per update on a 1D slab of 16-mean-free-path cells (dominance ratio 0.9997, delayed neutrons) must match the largest eigenvalue of the discrete operator, computed without OpenSn, to 1e-9 against k_tol = 1e-10, apply every correction, and converge with a rate below 0.5. CMFD with cell-sized coarse cells needs about 750 iterations here, SCDSA about 10",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "SCDSA_SLAB_K_DIFF", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "SCDSA_SLAB_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_SLAB_SKIPPED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_SLAB_ACCELERATED", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "keigen_scdsa_lattice.py",
+    "comment": "SCDSA with one AAH sweep per update on a reflected 3x3 C5G7 lattice (lagged angular fluxes), with one groupset, seven groupsets, and two coarse groups, must match the unaccelerated eigenvalue to 1e-9 against k_tol = 1e-10, apply every correction, and conserve neutrons. Correcting the lagged angular fluxes saves power iterations (20, 23 without)",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_ONE_GROUPSET_K_DIFF", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_ONE_GROUPSET_SKIPPED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_ONE_GROUPSET_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_ONE_GROUPSET_ITERATIONS", "goldvalue": 20, "abs_tol": 2},
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_ONE_GROUPSET_BALANCE", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_SEVEN_GROUPSETS_K_DIFF", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_SEVEN_GROUPSETS_SKIPPED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_SEVEN_GROUPSETS_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_SEVEN_GROUPSETS_ITERATIONS", "goldvalue": 20, "abs_tol": 2},
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_COLLAPSED_K_DIFF", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_COLLAPSED_SKIPPED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_COLLAPSED_CONVERGED", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "keigen_scdsa_curvilinear.py",
+    "comment": "SCDSA with one sweep per update in a 1D sphere and an RZ cylinder (fuel in water) must match the unaccelerated eigenvalue to 1e-9 relative against k_tol = 1e-10, apply every correction, and converge with a rate below 0.7",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "SCDSA_SPHERE_K_DIFF", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "SCDSA_SPHERE_SKIPPED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_SPHERE_ACCELERATED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_RZ_K_DIFF", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "SCDSA_RZ_SKIPPED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_RZ_ACCELERATED", "goldvalue": 1, "abs_tol": 0}
     ]
   },
   {
@@ -2032,6 +2093,84 @@
       {"type": "KeyValuePair", "key": "CMFD_HD_K_ERR", "goldvalue": 0, "abs_tol": 5e-08},
       {"type": "KeyValuePair", "key": "CMFD_HD_ITERATIONS", "goldvalue": 76, "abs_tol": 22},
       {"type": "KeyValuePair", "key": "CMFD_HD_SKIPPED", "goldvalue": 0, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "keigenvalue_transport_1d_1g_cmfd_near_degenerate.py",
+    "comment": "CMFD on two weakly coupled 1D fuel slabs whose two largest eigenvalues differ by 5.7e-5: the shifted coarse eigensolve must converge in every update, so that CMFD applies every correction and matches the largest eigenvalue of the discrete operator, computed without OpenSn, to 1e-9 against k_tol = 1e-10. With a fixed 5% shift every correction was skipped and k stayed 2.4e-5 off after 200 iterations",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "Python CMFD-reference k-difference:", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "Python CMFD converged:", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "Python CMFD skipped corrections:", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "Python CMFD iterations:", "goldvalue": 39, "abs_tol": 2}
+    ]
+  },
+  {
+    "file": "keigenvalue_transport_2d_2g_cmfd_leaky_pin.py",
+    "comment": "CMFD on a 2D two-group pin cell with vacuum on every side and P1/P2 scattering (k about 0.019): the first correction lowers the thermal flux many times over, so every flux moment must be scaled with the scalar flux. CMFD must apply every correction, match the unaccelerated k_tol = 1e-12 power iteration to 1e-9, and conserve particles to 1e-8 relative. Scaling only the scalar flux made the next sweep negative and k invalid",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "Python PI k-eigenvalue:", "goldvalue": 0.0191630109, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "Python CMFD-PI k-difference:", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "Python CMFD relative balance:", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "Python CMFD converged:", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "Python CMFD skipped corrections:", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "Python CMFD iterations:", "goldvalue": 20, "abs_tol": 2}
+    ]
+  },
+  {
+    "file": "keigenvalue_transport_2d_7g_cmfd_lagged_flux.py",
+    "comment": "2D 3x3 C5G7 lattice with reflecting boundaries and one sweep per CMFD update: CMFD scales the lagged boundary angular fluxes, which saves sweeps (36 without), and agrees with unaccelerated PI",
+    "num_procs": 4,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python PI k-eigenvalue:",
+        "goldvalue": 1.3347881123,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python CMFD-PI k-difference:",
+        "goldvalue": 0.0,
+        "abs_tol": 2e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python CMFD converged:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python CMFD sweeps:",
+        "goldvalue": 31,
+        "abs_tol": 2
+      }
+    ]
+  },
+  {
+    "file": "keigenvalue_transport_2d_1g_cmfd_breakdown.py",
+    "comment": "2D thick checkerboard with one cell per 16-mfp square: CMFD breaks down, and the power iteration stops unconverged with a valid k instead of raising an error",
+    "num_procs": 4,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python CMFD converged:",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Python CMFD k valid:",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "ErrorCode",
+        "error_code": 0
+      }
     ]
   },
   {
@@ -2163,12 +2302,13 @@
   },
   {
     "file": "keigenvalue_transport_1d_2g_cmfd_signed_slab.py",
-    "comment": "Fuel and absorber slab with a negative exact cell-average flux must reproduce an independently assembled DG-S4 eigenpair and pass a frozen-source transport check",
+    "comment": "Fuel and absorber slab with a negative exact cell-average flux: CMFD cannot certify a positive coarse eigenproblem and skips every correction, and the power iteration must converge unaccelerated to an independently assembled DG-S4 eigenpair and pass a frozen-source transport check",
     "outfileprefix": "keigenvalue_transport_1d_2g_cmfd_signed_slab",
     "num_procs": 1,
     "checks": [
       {"type": "KeyValuePair", "key": "CMFD_SIGNED_SLAB_CONVERGED", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "CMFD_SIGNED_SLAB_NEGATIVE_LAST_CELL", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_SIGNED_SLAB_SKIPPED_ALL", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "CMFD_SIGNED_SLAB_K_ERROR", "goldvalue": 0, "abs_tol": 1e-09},
       {"type": "KeyValuePair", "key": "CMFD_SIGNED_SLAB_CELL_MEAN_ERROR", "goldvalue": 0, "abs_tol": 1e-07},
       {"type": "KeyValuePair", "key": "CMFD_SIGNED_SLAB_LEAKAGE_ERROR", "goldvalue": 0, "abs_tol": 1e-08},
@@ -2178,17 +2318,43 @@
   },
   {
     "file": "keigenvalue_transport_1d_2g_cmfd_signed_slab.py",
-    "comment": "Fuel and absorber slab with a negative exact cell-average flux must reproduce an independently assembled DG-S4 eigenpair and pass a frozen-source transport check (2 ranks)",
+    "comment": "Fuel and absorber slab with a negative exact cell-average flux: CMFD cannot certify a positive coarse eigenproblem and skips every correction, and the power iteration must converge unaccelerated to an independently assembled DG-S4 eigenpair and pass a frozen-source transport check (2 ranks)",
     "outfileprefix": "keigenvalue_transport_1d_2g_cmfd_signed_slab_mpi2",
     "num_procs": 2,
     "checks": [
       {"type": "KeyValuePair", "key": "CMFD_SIGNED_SLAB_CONVERGED", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "CMFD_SIGNED_SLAB_NEGATIVE_LAST_CELL", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_SIGNED_SLAB_SKIPPED_ALL", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "CMFD_SIGNED_SLAB_K_ERROR", "goldvalue": 0, "abs_tol": 1e-09},
       {"type": "KeyValuePair", "key": "CMFD_SIGNED_SLAB_CELL_MEAN_ERROR", "goldvalue": 0, "abs_tol": 1e-07},
       {"type": "KeyValuePair", "key": "CMFD_SIGNED_SLAB_LEAKAGE_ERROR", "goldvalue": 0, "abs_tol": 1e-08},
       {"type": "KeyValuePair", "key": "CMFD_SIGNED_SLAB_FROZEN_SOURCE_DEFECT", "goldvalue": 0, "abs_tol": 1e-08},
       {"type": "KeyValuePair", "key": "CMFD_SIGNED_SLAB_FROZEN_SOURCE_K_ERROR", "goldvalue": 0, "abs_tol": 1e-10}
+    ]
+  },
+  {
+    "file": "keigenvalue_transport_1d_1g_cmfd_failing_coarse_solver.py",
+    "comment": "A coarse linear solver that never converges (GMRES with zero iterations through petsc_options) makes CMFD skip every correction as coarse_linear_solve_not_converged, also when the M-matrix witness solve fails, and the power iteration converges unaccelerated to the unaccelerated eigenvalue",
+    "outfileprefix": "keigenvalue_transport_1d_1g_cmfd_failing_coarse_solver",
+    "num_procs": 2,
+    "checks": [
+      {"type": "StrCompare", "key": "CMFD skipped the last 5 corrections (last reason: coarse_linear_solve_not_converged)"},
+      {"type": "KeyValuePair", "key": "CMFD_FAILING_SOLVER_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_FAILING_SOLVER_APPLIED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_FAILING_SOLVER_ALL_SKIPPED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_FAILING_SOLVER_K_DIFFERENCE", "goldvalue": 0, "abs_tol": 1e-8}
+    ]
+  },
+  {
+    "file": "keigenvalue_transport_2d_cmfd_aliased_quadrature.py",
+    "comment": "CMFD rejects a quadrature whose zeroth row of D^T M is not exact for P4 scattering (analytic value 9 |P_4(1/sqrt(3))| = 3.5), and with a quadrature that aliases only higher rows its k equals the unaccelerated power iteration",
+    "outfileprefix": "keigenvalue_transport_2d_cmfd_aliased_quadrature",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "CMFD_ALIASED_QUADRATURE_REJECTED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_ALIASED_QUADRATURE_ZEROTH_ROW", "goldvalue": 3.5, "abs_tol": 1e-5},
+      {"type": "KeyValuePair", "key": "CMFD_ALIASED_QUADRATURE_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_ALIASED_QUADRATURE_K_DIFFERENCE", "goldvalue": 0, "abs_tol": 1e-8}
     ]
   },
   {
@@ -2220,6 +2386,35 @@
       {"type": "KeyValuePair", "key": "KHET_EDEP_FUEL_REL_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
       {"type": "KeyValuePair", "key": "KHET_EDEP_REFL_REL_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
       {"type": "KeyValuePair", "key": "KHET_EDEP_ABSENT_MAX=", "goldvalue": 0, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "keigenvalue_transport_3d_slepc_U235.py",
+    "comment": "3D 172G infinite-medium k-eigenvalue test using OpenMC MGXS cross-sections and the SLEPc Krylov-Schur solver",
+    "num_procs": 4,
+    "requires_slepc": true,
+    "weight_class": "intermediate",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Python k-eigenvalue:",
+        "goldvalue": 2.2800213,
+        "abs_tol": 1e-05
+      }
+    ]
+  },
+  {
+    "file": "keigenvalue_transport_3d_5g_upscatter_slepc.py",
+    "comment": "3D 5G infinite-medium k-eigenvalue test with five groupsets, upscatter, analytic reference, and the SLEPc solver, cold and with a CMFD warm start",
+    "num_procs": 4,
+    "requires_slepc": true,
+    "checks": [
+      {"type": "KeyValuePair", "key": "SLEPcKrylovSchur k-eigenvalue:", "goldvalue": 0.647082071109, "abs_tol": 5e-06},
+      {"type": "KeyValuePair", "key": "SLEPcKrylovSchur converged:", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SLEPcPower k-eigenvalue:", "goldvalue": 0.647082071109, "abs_tol": 5e-06},
+      {"type": "KeyValuePair", "key": "SLEPcPower converged:", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SLEPcWarmStartCMFD k-eigenvalue:", "goldvalue": 0.647082071109, "abs_tol": 5e-06},
+      {"type": "KeyValuePair", "key": "SLEPcWarmStartCMFD converged:", "goldvalue": 1, "abs_tol": 0}
     ]
   }
 ]
