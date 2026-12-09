@@ -614,9 +614,11 @@ a shorter step, such as the shortened last step of an earlier
 :py:meth:`Execute` or of the run that wrote the restart data, the steps double
 until they reach ``dt``. Shrinking the step is always allowed.
 
-If a BDF2 step raises an error, the solver keeps the state at the start of the
-step. The previous time level is lost, so the next step is a backward-Euler
-step.
+If the transport solve of a BDF2 step raises an error, the solver keeps the
+state at the start of the step. The previous time level is lost, so the next
+step is a backward-Euler step. A step rejected before its solve, such as a step
+that grows too much, keeps the previous time level, so the next step is still a
+BDF2 step.
 
 The previous time level belongs to the BDF2 solver. If another solver or Python
 code changes the problem's state between its steps, call :py:meth:`Initialize`

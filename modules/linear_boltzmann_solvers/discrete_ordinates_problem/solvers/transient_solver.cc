@@ -591,6 +591,9 @@ TransientSolver::AdvanceSolver()
       phi_new_local.Assign(phi_prev_local_);
     do_problem_->GetPsiNewLocal() = psi_old_local;
     do_problem_->SetTime(current_time_);
+    // phi_prev_local_ now holds the start of the failed step, not of the last completed step, so
+    // that step can no longer be balanced.
+    last_dt_ = 0.0;
     throw;
   }
   const bool step_converged =
