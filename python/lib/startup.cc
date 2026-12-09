@@ -121,8 +121,9 @@ InitializePETSc()
 std::string
 OpenSnMPILibrary()
 {
+  // Some MPI libraries count the terminating null character in the version length.
   const auto version = LibraryVersion();
-  return version.substr(0, version.find('\n'));
+  return version.substr(0, version.find_first_of(std::string("\n\0", 2)));
 }
 
 std::string
