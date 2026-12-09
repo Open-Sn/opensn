@@ -1987,14 +1987,14 @@
   },
   {
     "file": "keigen_acceleration_requirements.py",
-    "comment": "k-eigenvalue acceleration requirements (SCDSA/SMM single groupset, SMM P0, stored psi, and vacuum/reflecting boundaries, AAH sweep count, acceleration built for another problem, NLKE DSA single groupset, CMFD and SCDSA-pwlc rejected in 1D spherical, invalid reactor-lattice overlays, and mixed-material aggregation on a non-aggregation mesh) raise ValueError on every rank at Initialize(); neighboring valid configurations, including CMFD in RZ, SCDSA-pwld in 1D spherical, and a 2-by-2 reactor lattice, are accepted",
+    "comment": "k-eigenvalue acceleration requirements (SMM P0, stored psi, and vacuum/reflecting boundaries, acceleration built for another problem, NLKE DSA single groupset, CMFD in 1D spherical, SCDSA-pwlc, SCDSA with pi_k_tol, sweeps_per_update with SMM, and invalid reactor-lattice overlays) raise ValueError on every rank at Initialize(); neighboring valid configurations, including SCDSA with two groupsets and with one AAH sweep, CMFD in RZ, SCDSA-pwld in 1D spherical, and a 2-by-2 reactor lattice, are accepted",
     "num_procs": 2,
     "checks": [
       {
         "type": "FloatCompare",
         "key": "KEIGEN_ACCELERATION_REQUIREMENTS_PASSED",
         "wordnum": 1,
-        "gold": 18,
+        "gold": 19,
         "abs_tol": 1e-12
       }
     ]
@@ -2029,11 +2029,60 @@
   },
   {
     "file": "keigen_scdsa_heterogeneous.py",
-    "comment": "SCDSA with PWLD and PWLC diffusion on a heterogeneous 2D two-group core must reproduce the unaccelerated k-eigenvalue",
+    "comment": "SCDSA in two groups and collapsed to one coarse group on a heterogeneous 2D two-group core must apply every correction and reproduce the unaccelerated k-eigenvalue",
     "num_procs": 2,
     "checks": [
-      {"type": "KeyValuePair", "key": "SCDSA_PWLD_K_DIFF_PCM", "goldvalue": 0, "abs_tol": 1e-03},
-      {"type": "KeyValuePair", "key": "SCDSA_PWLC_K_DIFF_PCM", "goldvalue": 0, "abs_tol": 1e-03}
+      {"type": "KeyValuePair", "key": "SCDSA_K_DIFF_PCM", "goldvalue": 0, "abs_tol": 1e-03},
+      {"type": "KeyValuePair", "key": "SCDSA_SKIPPED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_APPLIED_POSITIVE", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_ACCELERATED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_COLLAPSED_K_DIFF_PCM", "goldvalue": 0, "abs_tol": 1e-03},
+      {"type": "KeyValuePair", "key": "SCDSA_COLLAPSED_SKIPPED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_COLLAPSED_APPLIED_POSITIVE", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_COLLAPSED_ACCELERATED", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "keigen_scdsa_thick_slab.py",
+    "comment": "SCDSA with one sweep per update on a 1D slab of 16-mean-free-path cells (dominance ratio 0.9997, delayed neutrons) must match the largest eigenvalue of the discrete operator, computed without OpenSn, to 1e-9 against k_tol = 1e-10, apply every correction, and converge with a rate below 0.5. CMFD with cell-sized coarse cells needs about 750 iterations here, SCDSA about 10",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "SCDSA_SLAB_K_DIFF", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "SCDSA_SLAB_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_SLAB_SKIPPED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_SLAB_ACCELERATED", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "keigen_scdsa_lattice.py",
+    "comment": "SCDSA with one AAH sweep per update on a reflected 3x3 C5G7 lattice (lagged angular fluxes), with one groupset, seven groupsets, and two coarse groups, must match the unaccelerated eigenvalue to 1e-9 against k_tol = 1e-10, apply every correction, and conserve neutrons. Correcting the lagged angular fluxes saves power iterations (20, 23 without)",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_ONE_GROUPSET_K_DIFF", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_ONE_GROUPSET_SKIPPED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_ONE_GROUPSET_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_ONE_GROUPSET_ITERATIONS", "goldvalue": 20, "abs_tol": 2},
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_ONE_GROUPSET_BALANCE", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_SEVEN_GROUPSETS_K_DIFF", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_SEVEN_GROUPSETS_SKIPPED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_SEVEN_GROUPSETS_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_SEVEN_GROUPSETS_ITERATIONS", "goldvalue": 20, "abs_tol": 2},
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_COLLAPSED_K_DIFF", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_COLLAPSED_SKIPPED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_LATTICE_COLLAPSED_CONVERGED", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "keigen_scdsa_curvilinear.py",
+    "comment": "SCDSA with one sweep per update in a 1D sphere and an RZ cylinder (fuel in water) must match the unaccelerated eigenvalue to 1e-9 relative against k_tol = 1e-10, apply every correction, and converge with a rate below 0.7",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "SCDSA_SPHERE_K_DIFF", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "SCDSA_SPHERE_SKIPPED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_SPHERE_ACCELERATED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_RZ_K_DIFF", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "SCDSA_RZ_SKIPPED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_RZ_ACCELERATED", "goldvalue": 1, "abs_tol": 0}
     ]
   },
   {

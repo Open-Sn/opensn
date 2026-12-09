@@ -466,6 +466,8 @@ if (OPENSN_WITH_GPU)
 endif()
 if(OPENSN_WITH_SLEPC)
   target_link_libraries(libopensn PUBLIC SLEPc::SLEPc)
+  # SCDSA chooses its SLEPc dominant-mode solver at compile time, and its header declares it.
+  target_compile_definitions(libopensn PUBLIC OPENSN_WITH_SLEPC)
 endif()
 
 if(UNIX AND NOT APPLE)

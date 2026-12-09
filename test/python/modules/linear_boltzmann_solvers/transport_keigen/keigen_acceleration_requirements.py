@@ -9,30 +9,33 @@ accepted.
 Each pair below is a configuration that violates a requirement and, where useful, the closest
 configuration that satisfies it:
 
-1. SCDSA with two groupsets (rejected).
+1. SCDSA with two groupsets (accepted).
 2. SMM with P1 scattering and without stored angular fluxes (rejected; both errors are reported).
 3. SMM with a zero-strength isotropic boundary (rejected: the SMM boundary closure covers only
    vacuum and reflecting boundaries), and
 4. power iteration without acceleration on the same problem (accepted: a zero-strength isotropic
    boundary is not an external source).
-5. SCDSA with an AAH sweep and l_max_its=1 (rejected: unstable with lagged angular fluxes), and
-6. the same with l_max_its=2 (accepted).
+5. SCDSA with an AAH sweep and l_max_its=1 (accepted: SCDSA corrects the lagged angular fluxes),
+   and
+6. the same with the default l_max_its (accepted).
 7. An acceleration object created for a different problem than the solver's (rejected).
 8. NonLinearKEigenSolver with WGDSA on two groupsets (rejected), and
 9. the same groups in one groupset (accepted).
 10. CMFD in 1D spherical geometry (rejected: the coarse balance mixes spherical face areas with
     slab-length volumes), and
 11. CMFD in RZ geometry (accepted).
-12. SCDSA with sdm="pwlc" in 1D spherical geometry (rejected: the correction diverges), and
+12. SCDSA with sdm="pwlc" in 1D spherical geometry (rejected: only the MIP correction is
+    supported), and
 13. SCDSA with sdm="pwld" in 1D spherical geometry (accepted).
 14. A reactor-lattice CMFD mesh with one origin value and one shape value (rejected).
 15. A reactor-lattice CMFD mesh with a negative pitch (rejected).
 16. A Cartesian CMFD mesh with decreasing edges (rejected).
 17. A valid 2-by-2 reactor-lattice CMFD mesh (accepted and creates four coarse cells).
-18. sweeps_per_update with SCDSA acceleration (rejected: it applies only with CMFD).
+18. sweeps_per_update with SMM acceleration (rejected: it applies only with CMFD and SCDSA).
+19. SCDSA with pi_k_tol set (rejected: SCDSA does not use it).
 
 Checks:
-  KEIGEN_ACCELERATION_REQUIREMENTS_PASSED: number of cases (of 18) that behave as described.
+  KEIGEN_ACCELERATION_REQUIREMENTS_PASSED: number of cases (of 19) that behave as described.
 """
 
 import os
@@ -171,7 +174,7 @@ if __name__ == "__main__":
     problem = xy_problem(xy_grid, fissile2, 2,
                          [groupset((0, 0), xy_quad()), groupset((1, 1), xy_quad())])
     passed += on_all_ranks(
-        outcome(pi(problem, SCDSAAcceleration(problem=problem)), "single groupset") == "rejected"
+        outcome(pi(problem, SCDSAAcceleration(problem=problem))) == "accepted"
     )
 
     # Case 2
@@ -195,8 +198,7 @@ if __name__ == "__main__":
     # Cases 5 and 6
     problem = xy_problem(xy_grid, fissile, 1, [groupset((0, 0), xy_quad(), l_max_its=1)])
     passed += on_all_ranks(
-        outcome(pi(problem, SCDSAAcceleration(problem=problem)),
-                "one sweep per iteration") == "rejected"
+        outcome(pi(problem, SCDSAAcceleration(problem=problem))) == "accepted"
     )
     problem = xy_problem(xy_grid, fissile, 1, [groupset((0, 0), xy_quad())])
     passed += on_all_ranks(
@@ -234,7 +236,7 @@ if __name__ == "__main__":
     problem = curvilinear_problem(sph_grid, fissile, sph_quad())
     passed += on_all_ranks(
         outcome(pi(problem, SCDSAAcceleration(problem=problem, sdm="pwlc")),
-                'sdm="pwlc" is not supported in 1D spherical geometry') == "rejected"
+                'sdm="pwlc" is not supported') == "rejected"
     )
     problem = curvilinear_problem(sph_grid, fissile, sph_quad())
     passed += on_all_ranks(
@@ -282,15 +284,22 @@ if __name__ == "__main__":
     )
 
     # Case 18
-    problem = xy_problem(xy_grid, fissile, 1, [groupset((0, 0), xy_quad())])
+    problem = xy_problem(xy_grid, fissile, 1, [groupset((0, 0), xy_quad())], None, save_psi)
     passed += on_all_ranks(
         outcome(
             PowerIterationKEigenSolver(problem=problem,
-                                       acceleration=SCDSAAcceleration(problem=problem),
+                                       acceleration=SMMAcceleration(problem=problem),
                                        sweeps_per_update=2),
-            "sweeps_per_update applies only with CMFD acceleration",
+            "sweeps_per_update applies only with CMFD or SCDSA acceleration",
         )
         == "rejected"
+    )
+
+    # Case 19
+    problem = xy_problem(xy_grid, fissile, 1, [groupset((0, 0), xy_quad())])
+    passed += on_all_ranks(
+        outcome(pi(problem, SCDSAAcceleration(problem=problem, pi_k_tol=1.0e-12)),
+                "pi_k_tol does not apply to SCDSA") == "rejected"
     )
 
     MPIAllReduce(0)

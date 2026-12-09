@@ -88,10 +88,10 @@ PowerIterationKEigenSolver::GetInputParameters()
     "sweeps_per_update",
     0,
     "Maximum number of within-group iterations of each groupset in each AGS pass of a power "
-    "iteration with CMFD acceleration. An iteration is one sweep with classic Richardson "
-    "iteration, and the PETSc methods make additional sweeps. Zero, the default, selects 1, or the "
-    "deprecated update_wgs_max_its of CMFD when that is given. Applies only with CMFD "
-    "acceleration.");
+    "iteration with CMFD or SCDSA acceleration. An iteration is one sweep with classic Richardson "
+    "iteration, and the PETSc methods make additional sweeps. Zero, the default, selects 1 with "
+    "CMFD, or the deprecated update_wgs_max_its of CMFD when that is given. With SCDSA, zero keeps "
+    "each groupset's own within-group settings. Applies only with CMFD and SCDSA acceleration.");
   params.ConstrainParameterRange("sweeps_per_update", AllowableRangeLowLimit::New(0));
   params.AddOptionalParameter("reset_phi0", true, "If true, reinitializes scalar fluxes to 1.0");
   return params;
@@ -126,7 +126,8 @@ PowerIterationKEigenSolver::CheckRequirements(std::vector<std::string>& errors) 
 {
   CheckKEigenRequirements(errors);
   if (sweeps_per_update_ > 0 and (not acceleration_ or not acceleration_->UsesSweepsPerUpdate()))
-    errors.emplace_back(GetName() + ": sweeps_per_update applies only with CMFD acceleration.");
+    errors.emplace_back(GetName() +
+                        ": sweeps_per_update applies only with CMFD or SCDSA acceleration.");
   if (not acceleration_)
     return;
   if (&acceleration_->GetProblem() != do_problem_.get())

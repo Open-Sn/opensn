@@ -2,21 +2,23 @@
 # -*- coding: utf-8 -*-
 
 """
-SCDSA must not change the k-eigenvalue of a heterogeneous problem, for either diffusion
-discretization.
+SCDSA must not change the k-eigenvalue of a heterogeneous problem, with or without an energy
+collapse.
 
 A 2D two-group quarter core (fuel in [0, 20]^2 cm, water out to 30 cm, reflecting xmin/ymin,
-vacuum xmax/ymax) is solved three times to tight tolerances: without acceleration, with SCDSA on
-the PWLD (MIP) diffusion discretization, and with SCDSA on the continuous PWLC discretization.
-Acceleration only changes how the power iteration converges, so all three eigenvalues must agree
-to the iteration tolerance. The unaccelerated solve is the reference.
-
-The PWLC variant restricts the discontinuous transport flux to a continuous field by nodal
-averaging. Nodal averaging does not preserve the flux across the fuel/water interface, so the
-diffusion solution must only correct the transport flux, never replace it.
+vacuum xmax/ymax) is solved three times to tight tolerances: without acceleration, with SCDSA in
+both groups, and with SCDSA collapsed to one coarse group by each material's infinite-medium
+spectrum. Acceleration only changes how the power iteration converges, so all three eigenvalues
+must agree to the iteration tolerance. The unaccelerated solve is the reference. SCDSA must apply
+its corrections, so that the comparison tests the corrected iteration.
 
 Checks:
-  SCDSA_PWLD_K_DIFF_PCM, SCDSA_PWLC_K_DIFF_PCM: (k_scdsa - k_reference) / k_reference * 1e5.
+  SCDSA_K_DIFF_PCM, SCDSA_COLLAPSED_K_DIFF_PCM: (k_scdsa - k_reference) / k_reference * 1e5.
+  SCDSA_SKIPPED, SCDSA_COLLAPSED_SKIPPED: corrections that SCDSA skipped (0).
+  SCDSA_APPLIED_POSITIVE, SCDSA_COLLAPSED_APPLIED_POSITIVE: 1 when SCDSA applied a correction.
+  SCDSA_ACCELERATED, SCDSA_COLLAPSED_ACCELERATED: 1 when the power iteration's convergence rate is
+    below 0.7. Without acceleration it is about 0.99. SCDSA gives about 0.34 in two groups and 0.46
+    collapsed.
 """
 
 import os
@@ -37,7 +39,7 @@ if "opensn_console" not in globals():
     from pyopensn.logvol import RPPLogicalVolume
 
 
-def solve(sdm):
+def solve(coarse_groups):
     nodes = [30.0 * i / 24 for i in range(25)]
     grid = OrthogonalMeshGenerator(node_sets=[nodes, nodes]).Execute()
     grid.SetUniformBlockID(0)
@@ -65,21 +67,28 @@ def solve(sdm):
                              {"name": "ymin", "type": "reflecting"}],
         options={"verbose_inner_iterations": False, "verbose_outer_iterations": False},
     )
+    acceleration = None
     kwargs = {}
-    if sdm is not None:
-        kwargs["acceleration"] = SCDSAAcceleration(problem=problem, sdm=sdm, l_abs_tol=1.0e-12,
-                                                   pi_k_tol=1.0e-12)
+    if coarse_groups is not None:
+        acceleration = SCDSAAcceleration(problem=problem, coarse_groups=coarse_groups)
+        kwargs["acceleration"] = acceleration
     solver = PowerIterationKEigenSolver(problem=problem, k_tol=1.0e-11, max_iters=1000, **kwargs)
     solver.Initialize()
     solver.Execute()
-    return solver.GetEigenvalue()
+    if acceleration is None:
+        return solver.GetEigenvalue(), 0, 0, solver.GetConvergenceRate()
+    return (solver.GetEigenvalue(), acceleration.GetNumAppliedCorrections(),
+            acceleration.GetNumSkippedCorrections(), solver.GetConvergenceRate())
 
 
 if __name__ == "__main__":
-    k_reference = solve(None)
-    k_pwld = solve("pwld")
-    k_pwlc = solve("pwlc")
+    k_reference, _, _, _ = solve(None)
     if rank == 0:
         print(f"SCDSA_REFERENCE_K {k_reference:.10f}")
-        print(f"SCDSA_PWLD_K_DIFF_PCM {(k_pwld - k_reference) / k_reference * 1.0e5:.6e}")
-        print(f"SCDSA_PWLC_K_DIFF_PCM {(k_pwlc - k_reference) / k_reference * 1.0e5:.6e}")
+    for label, coarse_groups in (("SCDSA", 0), ("SCDSA_COLLAPSED", 1)):
+        k, applied, skipped, rate = solve(coarse_groups)
+        if rank == 0:
+            print(f"{label}_K_DIFF_PCM {(k - k_reference) / k_reference * 1.0e5:.6e}")
+            print(f"{label}_SKIPPED {skipped}")
+            print(f"{label}_APPLIED_POSITIVE {int(applied > 0)}")
+            print(f"{label}_ACCELERATED {int(rate < 0.7)}")

@@ -258,12 +258,12 @@ void
 SLEPcLinearKEigenSolver::SetInitialGuess()
 {
   auto ctx = std::dynamic_pointer_cast<SLEPcLinearKEigenContext>(context_ptr_);
-  LBSVecOps::SetGroupScopedPETScVecFromPrimarySTLvector(*ctx->do_problem,
-                                                        0,
-                                                        ctx->do_problem->GetNumGroups() - 1,
-                                                        x_,
-                                                        SavedTransportState::ToVector(
-                                                          ctx->do_problem->GetPhiOldLocal()));
+  LBSVecOps::SetGroupScopedPETScVecFromPrimarySTLvector(
+    *ctx->do_problem,
+    0,
+    ctx->do_problem->GetNumGroups() - 1,
+    x_,
+    SavedTransportState::ToVector(ctx->do_problem->GetPhiOldLocal()));
 }
 
 void
@@ -284,7 +284,8 @@ SLEPcLinearKEigenSolver::Solve()
   ctx->last_wgs_solves.clear();
 
   // The eigenvector is returned with the fission production of the initial guess.
-  const double initial_production = ComputeFissionProduction(do_problem, phi_old_local.ConstBlocks());
+  const double initial_production =
+    ComputeFissionProduction(do_problem, phi_old_local.ConstBlocks());
   SetInitialGuess();
 
   OpenSnPETScCall(EPSSetFromOptions(eps_));
@@ -328,7 +329,8 @@ SLEPcLinearKEigenSolver::Solve()
   OpenSnPETScCall(EPSGetEigenpair(eps_, 0, &kr, &ki, x, nullptr));
   LBSVecOps::SetPrimarySTLvectorFromGroupScopedPETScVec(
     do_problem, 0, num_groups - 1, x, PhiSTLOption::PHI_OLD);
-  const double eigenvector_production = ComputeFissionProduction(do_problem, phi_old_local.ConstBlocks());
+  const double eigenvector_production =
+    ComputeFissionProduction(do_problem, phi_old_local.ConstBlocks());
   OpenSnLogicalErrorIf(eigenvector_production == 0.0 or not std::isfinite(eigenvector_production),
                        "SLEPcLinearKEigenSolver: the eigenvector has no fission production.");
   const double scale = initial_production > 0.0 and std::isfinite(initial_production)

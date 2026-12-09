@@ -801,6 +801,19 @@ The constructor takes:
   cell that has just started to produce is not tested in that iteration
 * ``reset_phi0``: whether to reset scalar fluxes to 1.0 before solving
 
+.. _keigen-fission-source-floor:
+
+With acceleration, the fission-source test has a floor. An accelerated power iteration computes
+its corrections with linear solves whose error is small relative to the largest flux in the
+problem, not to the flux of each cell. In a cell whose fission source is a small fraction of the
+largest one, that error is a larger fraction of the cell's own source, and it limits how small the
+cell's relative change can get. The test averages relative changes over all fissionable cells, so
+where optically thick regions make the fission source span many orders of magnitude, the floor can
+lie above ``fission_source_tol``. The iteration then reaches ``max_iters`` without converging,
+although ``k_eff`` has converged. The status lines show it: ``k_eff_change`` is at the round-off
+level while ``fission_source_change`` stops decreasing and fluctuates around a fixed value. Set
+``fission_source_tol`` above that value, or to ``0`` to rely on ``k_tol`` alone.
+
 The problem must be in steady-state mode and have no external sources: no
 volumetric or point sources, no external source moments
 (``options={'use_source_moments': True}``), and no isotropic (nonzero) or

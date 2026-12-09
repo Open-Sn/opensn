@@ -323,7 +323,9 @@ each time the coarse cells double in thickness from 2 to 8 mean free paths, from
 per decade of error, in 1D, 2D, and 3D alike, and keeps growing beyond. The remedy is thinner coarse cells, and so
 thinner transport cells where the transport cells are as thick as the coarse ones, typically the
 axial layers of reactor models. More sweeps per update do not help: they reduce the number of
-updates about as much as they add sweeps to each.
+updates about as much as they add sweeps to each. Where the transport cells cannot be refined,
+:doc:`SCDSA <scdsa_acceleration>` corrects on the transport mesh's own nodes and keeps its effect
+in thick cells, at a higher cost per update.
 
 .. _cmfd-coarse-linear-solver:
 
@@ -404,7 +406,8 @@ are:
 ``coarse_operator_not_certified``
   A restricted transport flux is not positive, or the coarse operator is not an M-matrix, or the
   coarse production has a negative entry. Refine the transport mesh where its cells are optically
-  thick, or use larger coarse cells there.
+  thick, or use larger coarse cells there. If that is not possible, use
+  :doc:`SCDSA <scdsa_acceleration>`.
 
 ``coarse_linear_solve_not_converged``
   A coarse linear solve failed: its backward error exceeds the linear tolerance. This includes

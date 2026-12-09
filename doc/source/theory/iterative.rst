@@ -585,6 +585,112 @@ Acceleration of Power Iterations
   and one proceeds with a new outer iteration in transport, until
   convergence of the transport problem.
 
+Diffusion Synthetic Acceleration of Power Iterations
+----------------------------------------------------
+
+``SCDSAAcceleration`` corrects each transport update of the power iteration with a diffusion
+eigenvalue problem for the error, in the manner of :cite:t:`adams_barbu_eig_2023`, discretized on
+the transport mesh's own nodes with the modified interior penalty (MIP) method
+:cite:t:`DSA_wang_ragusa`, :cite:t:`ragusaturcksinMIP_PWL2014`.
+
+Correction equation
+~~~~~~~~~~~~~~~~~~~
+
+Write the transport eigenproblem for the scalar flux as :math:`H\phi = S\phi + \mu F\phi`, with
+:math:`H` the streaming and collision operator, :math:`S` scattering, :math:`F` fission
+production, prompt and delayed, and :math:`\mu = 1/k`. A transport update sweeps every groupset
+once, in order, with the fission source :math:`f = F\phi^{(o)}/k^{(o)}` of the previous iterate,
+and gives :math:`\phi^*`. Groupset :math:`j` uses the new flux of the groupsets before it and the
+flux :math:`\phi^{(\ell)}` from before the pass for itself and the groupsets after it. With
+:math:`\phi` and :math:`\mu` the exact eigenpair, the error :math:`e = \phi - \phi^*` satisfies
+
+.. math::
+
+   (H - S - \mu F)\, e = \mu F \phi^* + r, \qquad
+   r = S_{\ge}(\phi^* - \phi^{(\ell)}) - f + q_\text{lag},
+
+where :math:`S_{\ge}` is the scattering into each groupset from itself and the groupsets after it.
+The term :math:`q_\text{lag}` is the change of the inward partial current through the lagged
+angular fluxes that the pass read, at opposing reflecting boundaries and where a sweep cycle is
+broken, spread uniformly over the reading cell. When the transport update is not a single sweep of
+each groupset, SCDSA sweeps every groupset once more after it, and :math:`r` is the residual of
+that sweep.
+
+SCDSA replaces :math:`H - S` by the diffusion operator. On coarse energy groups, with
+:math:`R` the sum of the transport groups of each coarse group and :math:`M` the mass matrix,
+
+.. math::
+
+   (L - \mu F_c)\, e_c = \mu M R F \phi^* + M R r, \qquad p^T e_c = 0,
+
+where :math:`L = A - M S_c`, :math:`A` is the MIP matrix with the collapsed diffusion coefficients
+and removal cross sections, :math:`S_c` the collapsed scattering between different coarse groups,
+:math:`F_c = M \nu\Sigma_{f,c}` the collapsed production, and :math:`p = F_c^T \mathbf{1}`. The
+fission source of :math:`\phi^*` is restricted in the transport groups, so that it cancels the
+fission source in :math:`r` exactly. The constraint keeps the fission production of the corrected flux equal to that of :math:`\phi^*`,
+which fixes the scale of the eigenvector. At a transport eigenpair, :math:`\phi^* = \phi^{(\ell)} =
+\phi`, :math:`f = \mu F\phi`, and :math:`r = -\mu F\phi`, so the right-hand side vanishes,
+:math:`e_c = 0` is a root, and the
+correction vanishes at convergence. Vacuum boundaries use the MIP penalty condition, a Dirichlet
+condition, rather than the Marshak condition, which does not damp the slowest error mode of
+optically thick cells.
+
+The corrected flux is :math:`\phi^* + P e_c`, where :math:`P` spreads each coarse-group value over
+its transport groups with the spectrum of the cell's material. SCDSA adds the isotropic angular
+flux of the correction to the lagged angular fluxes that the next sweep reads.
+
+Energy collapse
+~~~~~~~~~~~~~~~
+
+Each material's spectrum :math:`\xi` solves the infinite-medium problem
+:math:`(\Sigma_t - \Sigma_s)\xi = \chi`, the flux of a flat fission source, and is normalized
+within each coarse group. The coarse cross sections are the Galerkin collapse
+:math:`\Sigma_c = R\,\Sigma\,P`. If a material's spectrum is not positive, for example without
+fission or with zero removal in some group, its spectrum is flat within each coarse group. Any
+positive spectrum leaves :math:`e_c = 0` the root at convergence, so the choice affects only the
+rate of convergence.
+
+Newton's method and root selection
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The correction equation is nonlinear in :math:`(e_c, \mu)`. SCDSA solves it with Newton's method
+on the bordered system
+
+.. math::
+
+   \begin{bmatrix} L - \mu F_c & -(F_c e_c + M R F \phi^*) \\ p^T & 0 \end{bmatrix}
+   \begin{bmatrix} \delta e \\ \delta\mu \end{bmatrix} = -
+   \begin{bmatrix} (L - \mu F_c) e_c - \mu M R F \phi^* - M R r \\ p^T e_c \end{bmatrix}.
+
+The bordered matrix is factorized when :math:`\mu` has moved by more than :math:`10^{-3}` relative
+to the :math:`\mu` of the last factorization, or when a step with the old factorization does not
+contract. Otherwise its factorization is reused, which makes the steps those of a chord method. A
+step is accepted only if its linear solve has a normwise backward error within the linear
+tolerance. Newton's method stops when the flux step is at most :math:`10^{-2}` times the largest
+change of the transport update, or a round-off floor, and the step of :math:`\mu` is at most as
+large relative to :math:`\mu`. The correction then need not be more accurate than the transport
+update it corrects.
+
+The correction equation has one root for each eigenvalue of the diffusion problem
+:math:`F_c x = k L x`, and Newton's method converges to the root nearest its start. The first
+update therefore starts from the dominant eigenvector of that problem, scaled to the fission
+production of :math:`\phi^*`, and from its eigenvalue. The dominant eigenpair depends only on
+:math:`L` and :math:`F_c`, so it is computed once per solve, by a restarted Arnoldi iteration on
+:math:`L^{-1} F_c` or by SLEPc's Krylov-Schur method. Later updates start from :math:`e_c = 0`,
+the transport iterate, and the :math:`\mu` of the previous correction, and so follow the branch of
+roots that the iteration is on.
+
+A correction is skipped, and the power iteration keeps the transport update, when a linear solve
+is not accepted, when Newton's method does not converge to a positive :math:`\mu`, or when the
+corrected flux does not have a positive, finite fission production. The constraint
+:math:`p^T e_c = 0` keeps that production only up to round-off relative to the correction.
+
+The correction is a linear diffusion approximation of the error. Its convergence analysis
+:cite:t:`adams_barbu_eig_2023` assumes that diffusion resolves the slowest error modes. Where
+regions are coupled so weakly that the gap between the two largest eigenvalues is smaller than
+the difference between the diffusion and transport gaps, the correction misjudges the slowest
+mode, and the accelerated iteration need not converge.
+
 Coarse-Mesh Finite Difference Acceleration
 ------------------------------------------
 
