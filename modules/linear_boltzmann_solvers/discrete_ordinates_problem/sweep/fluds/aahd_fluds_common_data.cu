@@ -21,7 +21,7 @@ AAHD_FLUDSCommonData::UpdateBoundaryAndSyncWithDevice(
   const std::map<uint64_t, std::shared_ptr<SweepBoundary>>& boundaries)
 {
   ComputeNodeIndexForBoundaryFaces(sdm, boundaries);
-  CopyFlattenNodeIndexToDevice(sdm);
+  CopyFlattenNodeIndexToDevice();
   for (auto* angleset : associated_anglesets_)
   {
     angleset->CopyBoundaryOffsetToDevice();
@@ -57,11 +57,12 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForBoundaryFaces(
             std::uint64_t offset = boundary.GetOffsetToAngleset(fn, *angleset, false);
             angleset->AddBoundaryOffset(offset);
           }
-          node_tracker_[fn] = AAHD_NodeIndex(incremental_boundary_index,
-                                             false,
-                                             true,
-                                             boundary.IsReflecting(),
-                                             boundary.IsAngleDependent());
+          SetNodeIndex(fn,
+                       AAHD_NodeIndex(incremental_boundary_index,
+                                      false,
+                                      true,
+                                      boundary.IsReflecting(),
+                                      boundary.IsAngleDependent()));
           ++incremental_boundary_index;
         }
       }
@@ -75,7 +76,7 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForBoundaryFaces(
             std::uint64_t offset = boundary.GetOffsetToAngleset(fn, *angleset, true);
             angleset->AddBoundaryOffset(offset);
           }
-          node_tracker_[fn] = AAHD_NodeIndex(incremental_boundary_index, true, true, true, true);
+          SetNodeIndex(fn, AAHD_NodeIndex(incremental_boundary_index, true, true, true, true));
           ++incremental_boundary_index;
         }
       }
@@ -84,7 +85,7 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForBoundaryFaces(
         for (std::uint32_t fnode = 0; fnode < num_face_nodes; ++fnode)
         {
           FaceNode fn(cell->local_id, f, fnode);
-          node_tracker_[fn] = AAHD_NodeIndex(0, true, true, false, false);
+          SetNodeIndex(fn, AAHD_NodeIndex(0, true, true, false, false));
         }
       }
     }
@@ -92,39 +93,26 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForBoundaryFaces(
 }
 
 void
-AAHD_FLUDSCommonData::CopyFlattenNodeIndexToDevice(const SpatialDiscretization& sdm)
+AAHD_FLUDSCommonData::CopyFlattenNodeIndexToDevice()
 {
-  // initialize flatten index and cell offset
-  crb::HostVector<std::uint64_t> cell_offset;
-  crb::HostVector<std::uint64_t> data;
-  // loop for each cell
-  const Mesh& grid = *(spds_.GetGrid());
-  std::uint64_t offset = 2 * grid.GetLocalCellCount();
-  for (const auto& cell : grid.GetLocalCells())
+  // The device array starts with the offset and the face node count of each cell, by local index.
+  // The offsets count from the start of the array, so they include these 2 * num_cells entries.
+  // The node indexes follow, in the order of the layout.
+  const auto num_cells = spds_.GetGrid()->GetLocalCellCount();
+  const std::size_t header_size = 2 * num_cells;
+  crb::HostVector<std::uint64_t> host_data(header_size + node_indexes_.size());
+  for (std::uint32_t c = 0; c < num_cells; ++c)
   {
-    // record the offset
-    cell_offset.push_back(offset);
-    // record each face node to the data
-    std::uint64_t num_nodes = 0;
-    for (std::uint32_t f = 0; f < cell->faces.size(); ++f)
-    {
-      std::uint32_t num_face_nodes = sdm.GetCellMapping(*cell).GetNumFaceNodes(f);
-      for (std::uint32_t fnode = 0; fnode < num_face_nodes; ++fnode)
-      {
-        FaceNode node(cell->local_id, f, fnode);
-        AAHD_NodeIndex index = node_tracker_.at(node);
-        data.push_back(index.GetCoreValue());
-        ++num_nodes;
-        ++offset;
-      }
-    }
-    cell_offset.push_back(num_nodes);
+    const std::size_t entry = 2 * static_cast<std::size_t>(c);
+    host_data[entry] = header_size + layout_->GetCellOffset(c);
+    host_data[entry + 1] = layout_->GetNumCellFaceNodes(c);
   }
+  for (std::size_t i = 0; i < node_indexes_.size(); ++i)
+    host_data[header_size + i] = node_indexes_[i].GetCoreValue();
   // copy data to GPU
   DeallocateDeviceMemory();
-  crb::DeviceMemory<std::uint64_t> device_mem_ptr(cell_offset.size() + data.size());
-  crb::copy(device_mem_ptr, cell_offset, cell_offset.size());
-  crb::copy(device_mem_ptr, data, data.size(), 0, cell_offset.size());
+  crb::DeviceMemory<std::uint64_t> device_mem_ptr(host_data.size());
+  crb::copy(device_mem_ptr, host_data, host_data.size());
   device_node_indexes_ = device_mem_ptr.release();
 }
 
