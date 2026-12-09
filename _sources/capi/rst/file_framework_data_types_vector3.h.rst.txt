@@ -72,6 +72,10 @@ Included By
 
 - :ref:`file_framework_mesh_mesh_cell.h`
 
+- :ref:`file_framework_mesh_raytrace_hull_segment_tracer.h`
+
+- :ref:`file_framework_mesh_raytrace_material_hull.h`
+
 - :ref:`file_framework_mesh_raytrace_mesh_segment_tracer.h`
 
 - :ref:`file_framework_mesh_raytrace_raytracer.h`

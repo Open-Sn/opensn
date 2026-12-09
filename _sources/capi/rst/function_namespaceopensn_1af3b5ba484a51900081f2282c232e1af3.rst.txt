@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1af3b5ba484a51900081f2282c232e1af3:
+
+Function opensn::ComputeMaterialLengths
+=======================================
+
+- Defined in :ref:`file_framework_mesh_raytrace_hull_segment_tracer.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ComputeMaterialLengths(const HullCrossing *, const HullCrossing *, double, std::uint32_t, std::uint32_t, double *)
+   :project: opensn

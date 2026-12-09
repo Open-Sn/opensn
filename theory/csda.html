@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>9. Continuous Slowing-Down Approximation &mdash; OpenSn 1.0.1 documentation</title>
+  <title>10. Continuous Slowing-Down Approximation &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
@@ -29,7 +29,7 @@
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
     <link rel="next" title="Tutorials" href="../tutorials/index.html" />
-    <link rel="prev" title="8. Adjoint Flux Formalism" href="adjoint.html" /> 
+    <link rel="prev" title="9. Adjoint Flux Formalism" href="adjoint.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -62,22 +62,23 @@
 <li class="toctree-l2"><a class="reference internal" href="outcome.html">5. Outcome of a Simulation: Particle Distribution, Reaction Rates, and Leakage Rates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="iterative.html">6. Iterative Solution Algorithms</a></li>
 <li class="toctree-l2"><a class="reference internal" href="parallelization.html">7. Parallel Sweeps</a></li>
-<li class="toctree-l2"><a class="reference internal" href="adjoint.html">8. Adjoint Flux Formalism</a></li>
-<li class="toctree-l2 current"><a class="current reference internal" href="#">9. Continuous Slowing-Down Approximation</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="#conventions">9.1. Conventions</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#continuous-energy-equation">9.2. Continuous-energy equation</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#within-group-representation">9.3. Within-group representation</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#slowing-down-density-at-group-edges">9.4. Slowing-down density at group edges</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#augmented-local-sweep">9.5. Augmented local sweep</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#within-group-diffusion-synthetic-acceleration">9.6. Within-group diffusion synthetic acceleration</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#deposited-energy-fields">9.7. Deposited-energy fields</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="#conservative-definition">9.7.1. Conservative definition</a></li>
-<li class="toctree-l4"><a class="reference internal" href="#cepxs-response-definition">9.7.2. CEPXS-response definition</a></li>
+<li class="toctree-l2"><a class="reference internal" href="material_hull_tracer.html">8. Material-Hull Segment Tracing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="adjoint.html">9. Adjoint Flux Formalism</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">10. Continuous Slowing-Down Approximation</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#conventions">10.1. Conventions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#continuous-energy-equation">10.2. Continuous-energy equation</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#within-group-representation">10.3. Within-group representation</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#slowing-down-density-at-group-edges">10.4. Slowing-down density at group edges</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#augmented-local-sweep">10.5. Augmented local sweep</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#within-group-diffusion-synthetic-acceleration">10.6. Within-group diffusion synthetic acceleration</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#deposited-energy-fields">10.7. Deposited-energy fields</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#conservative-definition">10.7.1. Conservative definition</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#cepxs-response-definition">10.7.2. CEPXS-response definition</a></li>
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="#charge-deposition">9.8. Charge deposition</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#particle-balance">9.9. Particle balance</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#energy-balance">9.10. Energy balance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#charge-deposition">10.8. Charge deposition</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#particle-balance">10.9. Particle balance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#energy-balance">10.10. Energy balance</a></li>
 </ul>
 </li>
 </ul>
@@ -105,7 +106,7 @@
   <ul class="wy-breadcrumbs">
       <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
           <li class="breadcrumb-item"><a href="index.html">Theory Manual</a></li>
-      <li class="breadcrumb-item active"><span class="section-number">9. </span>Continuous Slowing-Down Approximation</li>
+      <li class="breadcrumb-item active"><span class="section-number">10. </span>Continuous Slowing-Down Approximation</li>
       <li class="wy-breadcrumbs-aside">
       </li>
   </ul>
@@ -115,7 +116,7 @@
            <div itemprop="articleBody">
              
   <section id="continuous-slowing-down-approximation">
-<span id="theory-csda"></span><h1><span class="section-number">9. </span>Continuous Slowing-Down Approximation<a class="headerlink" href="#continuous-slowing-down-approximation" title="Link to this heading"></a></h1>
+<span id="theory-csda"></span><h1><span class="section-number">10. </span>Continuous Slowing-Down Approximation<a class="headerlink" href="#continuous-slowing-down-approximation" title="Link to this heading"></a></h1>
 <p>Charged particles such as electrons don’t lose their energy in a few large
 collisions. They lose it gradually, through a large number of small
 interactions. OpenSn models this behavior with the continuous slowing-down
@@ -128,7 +129,7 @@ inside each group and what that does to the local sweep. Finally, we use the
 result to compute energy deposition, charge deposition, and the particle and
 energy balances. To set up and run a CSDA problem, see <a class="reference internal" href="../userguide/csda.html"><span class="doc">CSDA Charged-Particle Transport</span></a>.</p>
 <section id="conventions">
-<h2><span class="section-number">9.1. </span>Conventions<a class="headerlink" href="#conventions" title="Link to this heading"></a></h2>
+<h2><span class="section-number">10.1. </span>Conventions<a class="headerlink" href="#conventions" title="Link to this heading"></a></h2>
 <p>All materials use the same problem-level energy-group structure. A material may
 omit energy bounds; every supplied structure must agree on each group’s upper
 and lower bounds. At least one material must supply the structure.</p>
@@ -149,7 +150,7 @@ group;</p></li>
 </ul>
 </section>
 <section id="continuous-energy-equation">
-<h2><span class="section-number">9.2. </span>Continuous-energy equation<a class="headerlink" href="#continuous-energy-equation" title="Link to this heading"></a></h2>
+<h2><span class="section-number">10.2. </span>Continuous-energy equation<a class="headerlink" href="#continuous-energy-equation" title="Link to this heading"></a></h2>
 <p>For charged-particle groups, the steady transport equation is</p>
 <div class="math notranslate nohighlight" id="equation-csda-continuous-equation">
 <span class="eqno">(1)<a class="headerlink" href="#equation-csda-continuous-equation" title="Link to this equation"></a></span>\[\boldsymbol{\Omega}\!\cdot\!\boldsymbol{\nabla}\psi
@@ -171,7 +172,7 @@ integration. Only the CSDA derivative requires an additional unknown. Stopping
 power is also constant within a group and is upwinded at group boundaries.</p>
 </section>
 <section id="within-group-representation">
-<h2><span class="section-number">9.3. </span>Within-group representation<a class="headerlink" href="#within-group-representation" title="Link to this heading"></a></h2>
+<h2><span class="section-number">10.3. </span>Within-group representation<a class="headerlink" href="#within-group-representation" title="Link to this heading"></a></h2>
 <p>OpenSn uses a linear-discontinuous representation in energy:</p>
 <div class="math notranslate nohighlight" id="equation-csda-energy-ansatz">
 <span class="eqno">(2)<a class="headerlink" href="#equation-csda-energy-ansatz" title="Link to this equation"></a></span>\[\psi_{i,g,d}(\mathbf r,E)
@@ -204,7 +205,7 @@ cell-average scalar flux</p>
 =\frac{1}{V_i}\int_{V_i}\Phi_g(\mathbf r)\,dV.\]</div>
 </section>
 <section id="slowing-down-density-at-group-edges">
-<h2><span class="section-number">9.4. </span>Slowing-down density at group edges<a class="headerlink" href="#slowing-down-density-at-group-edges" title="Link to this heading"></a></h2>
+<h2><span class="section-number">10.4. </span>Slowing-down density at group edges<a class="headerlink" href="#slowing-down-density-at-group-edges" title="Link to this heading"></a></h2>
 <p>The central quantity in the implementation is the slowing-down density at the
 low-energy edge of group <span class="math notranslate nohighlight">\(g\)</span>: the number of particles per unit volume
 per unit time that slow down past that edge. It is the energy-space analog of a
@@ -232,7 +233,7 @@ continuous part of energy deposition. Using one definition for all three
 purposes makes the discrete balances consistent.</p>
 </section>
 <section id="augmented-local-sweep">
-<h2><span class="section-number">9.5. </span>Augmented local sweep<a class="headerlink" href="#augmented-local-sweep" title="Link to this heading"></a></h2>
+<h2><span class="section-number">10.5. </span>Augmented local sweep<a class="headerlink" href="#augmented-local-sweep" title="Link to this heading"></a></h2>
 <p>Without CSDA, the local sweep for one cell, direction, and group has the form</p>
 <div class="math notranslate nohighlight">
 \[\left(A_g^{\mathrm{stream}}+\sigma_{t,g}M\right)
@@ -279,7 +280,7 @@ iteration state for a CSDA sweep is consequently
 <span class="math notranslate nohighlight">\(\varphi^E_{i,g}\)</span> by local cell and global group after the sweep.</p>
 </section>
 <section id="within-group-diffusion-synthetic-acceleration">
-<span id="theory-csda-wgdsa"></span><h2><span class="section-number">9.6. </span>Within-group diffusion synthetic acceleration<a class="headerlink" href="#within-group-diffusion-synthetic-acceleration" title="Link to this heading"></a></h2>
+<span id="theory-csda-wgdsa"></span><h2><span class="section-number">10.6. </span>Within-group diffusion synthetic acceleration<a class="headerlink" href="#within-group-diffusion-synthetic-acceleration" title="Link to this heading"></a></h2>
 <p>A transport sweep of a CSDA groupset solves the energy coupling of the
 slowing-down term exactly, but lags the scattering source of every groupset
 group. With <code class="docutils literal notranslate"><span class="pre">apply_wgdsa</span></code>, a groupset that contains charged-particle groups
@@ -335,7 +336,7 @@ diverge.</p>
 <p>Two-grid DSA has no CSDA operator and is rejected for CSDA problems.</p>
 </section>
 <section id="deposited-energy-fields">
-<h2><span class="section-number">9.7. </span>Deposited-energy fields<a class="headerlink" href="#deposited-energy-fields" title="Link to this heading"></a></h2>
+<h2><span class="section-number">10.7. </span>Deposited-energy fields<a class="headerlink" href="#deposited-energy-fields" title="Link to this heading"></a></h2>
 <p>The CSDA energy-space contribution is obtained by weighting each edge
 slowing-down density by the decrease in midpoint energy. Define</p>
 <div class="math notranslate nohighlight">
@@ -352,7 +353,7 @@ E_g, &amp; g\text{ is terminal in its charged-particle block}.
 <p>The terminal definition deposits the remaining group-midpoint energy when a
 particle leaves the last group in a charged-particle block.</p>
 <section id="conservative-definition">
-<h3><span class="section-number">9.7.1. </span>Conservative definition<a class="headerlink" href="#conservative-definition" title="Link to this heading"></a></h3>
+<h3><span class="section-number">10.7.1. </span>Conservative definition<a class="headerlink" href="#conservative-definition" title="Link to this heading"></a></h3>
 <p>Multiplying the multigroup transport equation by midpoint energy and summing
 over groups gives the collision energy-loss coefficient</p>
 <div class="math notranslate nohighlight" id="equation-csda-collision-loss-coefficient">
@@ -369,7 +370,7 @@ enabled, as the <code class="docutils literal notranslate"><span class="pre">ene
 the collision and continuous losses in the energy-balance equation below.</p>
 </section>
 <section id="cepxs-response-definition">
-<h3><span class="section-number">9.7.2. </span>CEPXS-response definition<a class="headerlink" href="#cepxs-response-definition" title="Link to this heading"></a></h3>
+<h3><span class="section-number">10.7.2. </span>CEPXS-response definition<a class="headerlink" href="#cepxs-response-definition" title="Link to this heading"></a></h3>
 <p>CEPXS libraries also provide an energy-deposition response coefficient
 <span class="math notranslate nohighlight">\(e^{\mathrm{CEPXS}}_{i,g}\)</span>. The response-based field is</p>
 <div class="math notranslate nohighlight" id="equation-csda-cepxs-response-deposition">
@@ -384,7 +385,7 @@ energy balance.</p>
 </section>
 </section>
 <section id="charge-deposition">
-<h2><span class="section-number">9.8. </span>Charge deposition<a class="headerlink" href="#charge-deposition" title="Link to this heading"></a></h2>
+<h2><span class="section-number">10.8. </span>Charge deposition<a class="headerlink" href="#charge-deposition" title="Link to this heading"></a></h2>
 <p>Only the slowing-down density at the terminal edge removes particles from a
 charged-particle block. For block <span class="math notranslate nohighlight">\(b\)</span> with terminal group
 <span class="math notranslate nohighlight">\(g_e(b)\)</span>, the CSDA charge contribution is</p>
@@ -405,7 +406,7 @@ position of a charged block in the group array.</p>
 converts the signed particle-rate convention to electric-charge deposition.</p>
 </section>
 <section id="particle-balance">
-<h2><span class="section-number">9.9. </span>Particle balance<a class="headerlink" href="#particle-balance" title="Link to this heading"></a></h2>
+<h2><span class="section-number">10.9. </span>Particle balance<a class="headerlink" href="#particle-balance" title="Link to this heading"></a></h2>
 <p>Let <span class="math notranslate nohighlight">\(Q_N\)</span>, <span class="math notranslate nohighlight">\(L_{N,\mathrm{in}}\)</span>, <span class="math notranslate nohighlight">\(A_N\)</span>, and
 <span class="math notranslate nohighlight">\(L_{N,\mathrm{out}}\)</span> denote the global volumetric particle source,
 boundary inflow, absorption, and boundary outflow rates. The terminal
@@ -427,7 +428,7 @@ reflecting boundaries, every particle that leaves comes back in, so the inflow
 is set equal to the converged outflow through that face.</p>
 </section>
 <section id="energy-balance">
-<h2><span class="section-number">9.10. </span>Energy balance<a class="headerlink" href="#energy-balance" title="Link to this heading"></a></h2>
+<h2><span class="section-number">10.10. </span>Energy balance<a class="headerlink" href="#energy-balance" title="Link to this heading"></a></h2>
 <p>The energy-weighted volumetric source and boundary rates are</p>
 <div class="math notranslate nohighlight">
 \[Q_E=\sum_i\sum_g\int_{V_i}E_gq_g(\mathbf r)\,dV,
@@ -467,7 +468,7 @@ than a mismatch between definitions.</p>
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
-        <a href="adjoint.html" class="btn btn-neutral float-left" title="8. Adjoint Flux Formalism" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="adjoint.html" class="btn btn-neutral float-left" title="9. Adjoint Flux Formalism" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
         <a href="../tutorials/index.html" class="btn btn-neutral float-right" title="Tutorials" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 

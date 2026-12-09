@@ -1,0 +1,17 @@
+.. _exhale_struct_structopensn_1_1_hull_triangle:
+
+Struct HullTriangle
+===================
+
+- Defined in :ref:`file_framework_mesh_raytrace_material_hull.h`
+
+
+Struct Documentation
+--------------------
+
+
+.. doxygenstruct:: opensn::HullTriangle
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

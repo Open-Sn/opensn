@@ -1,0 +1,93 @@
+
+.. _file_framework_mesh_raytrace_hull_segment_tracer.h:
+
+File hull_segment_tracer.h
+==========================
+
+|exhale_lsh| :ref:`Parent directory <dir_framework_mesh_raytrace>` (``framework/mesh/raytrace``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+Definition (``framework/mesh/raytrace/hull_segment_tracer.h``)
+--------------------------------------------------------------
+
+
+.. toctree::
+   :maxdepth: 1
+
+   program_listing_file_framework_mesh_raytrace_hull_segment_tracer.h.rst
+
+
+
+
+
+Includes
+--------
+
+
+- ``array`` (:ref:`file_framework_data_types_byte_array.h`)
+
+- ``cstddef``
+
+- ``cstdint``
+
+- ``framework/data_types/vector3.h`` (:ref:`file_framework_data_types_vector3.h`)
+
+- ``framework/mesh/raytrace/material_hull.h`` (:ref:`file_framework_mesh_raytrace_material_hull.h`)
+
+- ``limits``
+
+- ``memory`` (:ref:`file_framework_utils_memory.h`)
+
+- ``string`` (:ref:`file_framework_logging_stringstream_color.h`)
+
+- ``vector`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`)
+
+
+
+Included By
+-----------
+
+
+- :ref:`file_framework_mesh_raytrace_brute_force_segment_tracer.h`
+
+- :ref:`file_framework_mesh_raytrace_bvh_segment_tracer.h`
+
+
+
+
+Namespaces
+----------
+
+
+- :ref:`namespace_opensn`
+
+
+Classes
+-------
+
+
+- :ref:`exhale_struct_structopensn_1_1_hull_crossing`
+
+- :ref:`exhale_struct_structopensn_1_1_hull_crossings`
+
+- :ref:`exhale_struct_structopensn_1_1_hull_segment`
+
+- :ref:`exhale_struct_structopensn_1_1_hull_segment_frame`
+
+- :ref:`exhale_class_classopensn_1_1_hull_segment_tracer`
+
+
+Functions
+---------
+
+
+- :ref:`exhale_function_namespaceopensn_1af3b5ba484a51900081f2282c232e1af3`
+
+- :ref:`exhale_function_namespaceopensn_1af9dd04ef6272541fb7826e0a28073695`
+

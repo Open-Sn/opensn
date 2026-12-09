@@ -1,0 +1,17 @@
+.. _exhale_class_classopensn_1_1_material_hull:
+
+Class MaterialHull
+==================
+
+- Defined in :ref:`file_framework_mesh_raytrace_material_hull.h`
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::MaterialHull
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

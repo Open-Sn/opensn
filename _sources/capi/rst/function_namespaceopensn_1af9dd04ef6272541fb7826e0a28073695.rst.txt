@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1af9dd04ef6272541fb7826e0a28073695:
+
+Function opensn::IntersectSegmentTriangle
+=========================================
+
+- Defined in :ref:`file_framework_mesh_raytrace_hull_segment_tracer.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::IntersectSegmentTriangle(const HullSegmentFrame&, const std::array<Vector3, 3>&, double&, bool&)
+   :project: opensn

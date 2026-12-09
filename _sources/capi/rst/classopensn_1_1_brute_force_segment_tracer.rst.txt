@@ -1,0 +1,26 @@
+.. _exhale_class_classopensn_1_1_brute_force_segment_tracer:
+
+Class BruteForceSegmentTracer
+=============================
+
+- Defined in :ref:`file_framework_mesh_raytrace_brute_force_segment_tracer.h`
+
+
+Inheritance Relationships
+-------------------------
+
+Base Type
+*********
+
+- ``public opensn::HullSegmentTracer`` (:ref:`exhale_class_classopensn_1_1_hull_segment_tracer`)
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::BruteForceSegmentTracer
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

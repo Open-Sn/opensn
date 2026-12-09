@@ -155,6 +155,11 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   structopensn_1_1_b_v_h_segment_tracer_1_1_node.rst
+
+.. toctree::
+   :maxdepth: 1
+
    structopensn_1_1_cartesian_spatial_weight_function.rst
 
 .. toctree::
@@ -391,6 +396,31 @@ Classes and Structs
    :maxdepth: 1
 
    structopensn_1_1_harmonic_selection_rules_1_1_selection_parameters.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   structopensn_1_1_hull_crossing.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   structopensn_1_1_hull_crossings.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   structopensn_1_1_hull_segment.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   structopensn_1_1_hull_segment_frame.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   structopensn_1_1_hull_triangle.rst
 
 .. toctree::
    :maxdepth: 1
@@ -1115,6 +1145,16 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   classopensn_1_1_brute_force_segment_tracer.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   classopensn_1_1_b_v_h_segment_tracer.rst
+
+.. toctree::
+   :maxdepth: 1
+
    classopensn_1_1_byte_array.rst
 
 .. toctree::
@@ -1505,6 +1545,11 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   classopensn_1_1_hull_segment_tracer.rst
+
+.. toctree::
+   :maxdepth: 1
+
    classopensn_1_1_input_parameters.rst
 
 .. toctree::
@@ -1596,6 +1641,11 @@ Classes and Structs
    :maxdepth: 1
 
    classopensn_1_1_log_stream.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   classopensn_1_1_material_hull.rst
 
 .. toctree::
    :maxdepth: 1
@@ -2922,7 +2972,17 @@ Files
 .. toctree::
    :maxdepth: 1
 
+   file_framework_mesh_raytrace_brute_force_segment_tracer.h.rst
+
+.. toctree::
+   :maxdepth: 1
+
    file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_gpu_kernel_buffer.h.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   file_framework_mesh_raytrace_bvh_segment_tracer.h.rst
 
 .. toctree::
    :maxdepth: 1
@@ -3327,6 +3387,11 @@ Files
 .. toctree::
    :maxdepth: 1
 
+   file_framework_mesh_raytrace_hull_segment_tracer.h.rst
+
+.. toctree::
+   :maxdepth: 1
+
    file_modules_linear_boltzmann_solvers_lbs_problem_device_view_inline_macro.h.rst
 
 .. toctree::
@@ -3463,6 +3528,11 @@ Files
    :maxdepth: 1
 
    file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_gpu_kernel_main.h.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   file_framework_mesh_raytrace_material_hull.h.rst
 
 .. toctree::
    :maxdepth: 1

@@ -26,7 +26,7 @@
     <script src="../../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
     <link rel="search" title="Search" href="../../search.html" />
-    <link rel="next" title="Function opensn::ComputeNormalizedCellFissionSources(const LBSProblem&amp;, const GroupsetBlockedSpan&lt;const double&gt;&amp;)" href="function_namespaceopensn_1ac6be39ebdf54360b710724749746fd9b.html" />
+    <link rel="next" title="Function opensn::ComputeMaterialLengths" href="function_namespaceopensn_1af3b5ba484a51900081f2282c232e1af3.html" />
     <link rel="prev" title="Function opensn::ComputeLeakage(DiscreteOrdinatesProblem&amp;, unsigned int, uint64_t)" href="function_namespaceopensn_1ad002bcc4c1dcc2738c4d0fd368900b73.html" /> 
 </head>
 
@@ -107,6 +107,7 @@
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a4370cfd213e9e69d9d8f10c5c6c7aec9.html">Function opensn::CheckPlaneLineIntersect</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1aa2e0f8b0d2a01c4da06dad248d229bfc.html">Function opensn::CheckPlaneTetIntersect</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a3245523263defd9529aa855d5d5d0564.html">Function opensn::CheckPointInTriangle</a></li>
+<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a0b51108db408592409419179f7947992.html">Function opensn::ClosestPointOnTriangle</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a424af08ea8d40e3b52aa385036240185.html">Function opensn::ClosureRTheta</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a531b911666379ee327dec6eca86fc812.html">Function opensn::CMFDApplyFineCellRatios</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a646dfcfc46186b1aa1cadd10eaed46b5.html">Function opensn::CMFDComputeFineCellRatios</a></li>
@@ -131,6 +132,7 @@
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1aaff48373fd5011d4e3dfcc0c1cbe4345.html">Function opensn::ComputeL2PhiChange</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ad002bcc4c1dcc2738c4d0fd368900b73.html">Function opensn::ComputeLeakage(DiscreteOrdinatesProblem&amp;, unsigned int, uint64_t)</a></li>
 <li class="toctree-l4 current"><a class="current reference internal" href="#">Function opensn::ComputeLeakage(DiscreteOrdinatesProblem&amp;, const std::vector&lt;uint64_t&gt;&amp;)</a></li>
+<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1af3b5ba484a51900081f2282c232e1af3.html">Function opensn::ComputeMaterialLengths</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ac6be39ebdf54360b710724749746fd9b.html">Function opensn::ComputeNormalizedCellFissionSources(const LBSProblem&amp;, const GroupsetBlockedSpan&lt;const double&gt;&amp;)</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ad380d918ab688d20225c3dda20555a39.html">Function opensn::ComputeNormalizedCellFissionSources(const LBSProblem&amp;, std::span&lt;const double&gt;)</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a5fa684488ae4b880d74974a25dbc7f8e.html">Function opensn::ComputePointwisePhiChange(LBSProblem&amp;, int, std::optional&lt;const std::reference_wrapper&lt;std::vector&lt;double&gt;&gt;&gt;)</a></li>
@@ -227,6 +229,7 @@
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a4a943cd4ab43ee0c8732ea13052460f8.html">Function opensn::InitMatrixSparsity(Mat&amp;, const std::vector&lt;int64_t&gt;&amp;, const std::vector&lt;int64_t&gt;&amp;)</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ae3c19e76a3093fc6b02efdd9c3e32f23.html">Function opensn::InitMatrixSparsity(Mat&amp;, int64_t, int64_t)</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a6b1ef404518fe9d0cac8d922eee7c9e4.html">Function opensn::IntegralMeasureScale</a></li>
+<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1af9dd04ef6272541fb7826e0a28073695.html">Function opensn::IntersectSegmentTriangle</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a18b5e25b2eb4c7f42b6018278d5073dc.html">Template Function opensn::Inverse</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a95d6f66ba869623b59a1a1b78148d94f.html">Template Function opensn::InverseGEPivoting</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1aba39c6729aaf37d65540f18f2ee63fcc.html">Function opensn::InvertMatrix(const std::vector&lt;std::vector&lt;double&gt;&gt;&amp;)</a></li>
@@ -436,7 +439,7 @@
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
         <a href="function_namespaceopensn_1ad002bcc4c1dcc2738c4d0fd368900b73.html" class="btn btn-neutral float-left" title="Function opensn::ComputeLeakage(DiscreteOrdinatesProblem&amp;, unsigned int, uint64_t)" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="function_namespaceopensn_1ac6be39ebdf54360b710724749746fd9b.html" class="btn btn-neutral float-right" title="Function opensn::ComputeNormalizedCellFissionSources(const LBSProblem&amp;, const GroupsetBlockedSpan&lt;const double&gt;&amp;)" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="function_namespaceopensn_1af3b5ba484a51900081f2282c232e1af3.html" class="btn btn-neutral float-right" title="Function opensn::ComputeMaterialLengths" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

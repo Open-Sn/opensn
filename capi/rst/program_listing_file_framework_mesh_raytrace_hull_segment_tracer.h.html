@@ -1,0 +1,427 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Program Listing for File hull_segment_tracer.h &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../userguide/index.html">OpenSn User Guide (Draft)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../theory/index.html">Theory Manual</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tutorials/index.html">Tutorials</a></li>
+<li class="toctree-l1"><a class="reference internal" href="index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../devguide/index.html">Developer’s Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Program Listing for File hull_segment_tracer.h</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="program-listing-for-file-hull-segment-tracer-h">
+<span id="program-listing-file-framework-mesh-raytrace-hull-segment-tracer-h"></span><h1>Program Listing for File hull_segment_tracer.h<a class="headerlink" href="#program-listing-for-file-hull-segment-tracer-h" title="Link to this heading"></a></h1>
+<p>↰ <a class="reference internal" href="file_framework_mesh_raytrace_hull_segment_tracer.h.html#file-framework-mesh-raytrace-hull-segment-tracer-h"><span class="std std-ref">Return to documentation for file</span></a> (<code class="docutils literal notranslate"><span class="pre">framework/mesh/raytrace/hull_segment_tracer.h</span></code>)</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="c1">// SPDX-FileCopyrightText: 2026 The OpenSn Authors &lt;https://open-sn.github.io/opensn/&gt;</span>
+<span class="c1">// SPDX-License-Identifier: MIT</span>
+
+<span class="cp">#pragma once</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/mesh/raytrace/material_hull.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/data_types/vector3.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;array&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;limits&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
+<span class="p">{</span>
+
+<span class="c1">/// Straight segment traced from its start point to its end point.</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">HullSegment</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Start point of the segment.</span>
+<span class="w">  </span><span class="n">Vector3</span><span class="w"> </span><span class="n">start</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// End point of the segment.</span>
+<span class="w">  </span><span class="n">Vector3</span><span class="w"> </span><span class="n">end</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="c1">/// Point where a segment crosses a hull triangle.</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">HullCrossing</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Position along the segment, 0 at the start point and 1 at the end point.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">fraction</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Index of the triangle in MaterialHull::GetTriangles().</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">triangle</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Material the segment leaves, as a material index of the hull.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">before</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Material the segment enters, as a material index of the hull.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">after</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="c1">/// Crossings of a batch of segments.</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">HullCrossings</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Start of the crossings of each segment in crossings, followed by their total number.</span>
+<span class="cm">   * The crossings of segment i are crossings[offsets[i]] to crossings[offsets[i + 1] - 1].</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">offsets</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Crossings of all segments, those of each segment sorted by fraction and then by triangle.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">HullCrossing</span><span class="o">&gt;</span><span class="w"> </span><span class="n">crossings</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the number of segments in the batch.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Number of segments; zero before a batch is traced.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetNumSegments</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">offsets</span><span class="p">.</span><span class="n">empty</span><span class="p">()</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">offsets</span><span class="p">.</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the first crossing of a segment.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param segment Index of the segment in the batch.</span>
+<span class="cm">   * \return Pointer to the first crossing of the segment.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">HullCrossing</span><span class="o">*</span><span class="w"> </span><span class="nf">Begin</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">segment</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">crossings</span><span class="p">.</span><span class="n">data</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">offsets</span><span class="p">[</span><span class="n">segment</span><span class="p">];</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the end of the crossings of a segment.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param segment Index of the segment in the batch.</span>
+<span class="cm">   * \return Pointer past the last crossing of the segment.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">HullCrossing</span><span class="o">*</span><span class="w"> </span><span class="nf">End</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">segment</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">crossings</span><span class="p">.</span><span class="n">data</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">offsets</span><span class="p">[</span><span class="n">segment</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">];</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+
+<span class="c1">/// Prepared form of a segment for the segment-triangle test.</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">HullSegmentFrame</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Frame of a segment.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param segment Segment to prepare.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">explicit</span><span class="w"> </span><span class="n">HullSegmentFrame</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">HullSegment</span><span class="o">&amp;</span><span class="w"> </span><span class="n">segment</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// Coordinates of the start point.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">origin</span><span class="p">[</span><span class="mi">3</span><span class="p">];</span>
+<span class="w">  </span><span class="c1">/// Vector from the start point to the end point.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">direction</span><span class="p">[</span><span class="mi">3</span><span class="p">];</span>
+<span class="w">  </span><span class="c1">/// Start point as given, for the exact coplanarity check of a reported crossing.</span>
+<span class="w">  </span><span class="n">Vector3</span><span class="w"> </span><span class="n">start</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// End point as given, for the exact coplanarity check of a reported crossing.</span>
+<span class="w">  </span><span class="n">Vector3</span><span class="w"> </span><span class="n">end</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// First axis transverse to the segment in the sheared frame.</span>
+<span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">kx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Second axis transverse to the segment in the sheared frame.</span>
+<span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">ky</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Axis along which the direction is largest.</span>
+<span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">kz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Shear along kx that maps the direction onto the kz axis.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">sx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Shear along ky that maps the direction onto the kz axis.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">sy</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Inverse of the kz component of the direction.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">sz</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Validity flag, false for a segment of zero length or with a coordinate that is not finite.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">valid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Test whether a segment crosses a triangle.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The test is the edge-function test of Woop, Benthin and Wald (Journal of Computer Graphics</span>
+<span class="cm"> * Techniques 2(1), 2013) in double precision: the triangle is sheared into a frame in which the</span>
+<span class="cm"> * segment runs along one axis, and the segment crosses the triangle when it lies on the same</span>
+<span class="cm"> * side of the three edges. Two properties make each crossing of a closed surface count once:</span>
+<span class="cm"> *</span>
+<span class="cm"> * - the edge function of an edge is evaluated from its two end points in a fixed order, so the</span>
+<span class="cm"> *   triangles that share an edge obtain the same value with opposite signs, whatever the</span>
+<span class="cm"> *   floating-point contraction of the build;</span>
+<span class="cm"> * - a zero edge function, which means the segment passes through the edge or a vertex, is</span>
+<span class="cm"> *   resolved as if the segment were displaced by an infinitesimal (eps, eps^2) in the sheared</span>
+<span class="cm"> *   frame, the same displacement for every triangle.</span>
+<span class="cm"> *</span>
+<span class="cm"> * A segment that passes through an edge or a vertex of a closed surface is therefore reported by</span>
+<span class="cm"> * the triangles that the displaced segment would cross, and by no others. A triangle seen</span>
+<span class="cm"> * edge-on is not crossed, and an invalid frame crosses nothing.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \note The fraction is computed relative to the start point and carries a round-off of a few</span>
+<span class="cm"> *       units in the last place, so a triangle within about 1e-16 of the segment length from an</span>
+<span class="cm"> *       end point can be reported or missed, on either side of that end point. The end point of a</span>
+<span class="cm"> *       segment must therefore be farther than this round-off, about 1e-15 times the segment</span>
+<span class="cm"> *       length, from every triangle that is not excluded; see</span>
+<span class="cm"> *       MaterialHull::FindEndPointExclusions.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param frame Segment, prepared.</span>
+<span class="cm"> * \param triangle Vertices of the triangle.</span>
+<span class="cm"> * \param fraction Position of the crossing along the segment, in [0, 1]; meaningful only when</span>
+<span class="cm"> *        true is returned.</span>
+<span class="cm"> * \param forward True when the segment runs from the back side of the triangle to its front</span>
+<span class="cm"> *        side; meaningful only when true is returned.</span>
+<span class="cm"> * \return True when the segment crosses the triangle at a fraction in [0, 1].</span>
+<span class="cm"> */</span>
+<span class="kt">bool</span><span class="w"> </span><span class="nf">IntersectSegmentTriangle</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">HullSegmentFrame</span><span class="o">&amp;</span><span class="w"> </span><span class="n">frame</span><span class="p">,</span>
+<span class="w">                              </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="n">Vector3</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">triangle</span><span class="p">,</span>
+<span class="w">                              </span><span class="kt">double</span><span class="o">&amp;</span><span class="w"> </span><span class="n">fraction</span><span class="p">,</span>
+<span class="w">                              </span><span class="kt">bool</span><span class="o">&amp;</span><span class="w"> </span><span class="n">forward</span><span class="p">);</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Base of the tracers that find where segments cross a material hull.</span>
+<span class="cm"> *</span>
+<span class="cm"> * A tracer is built once from a hull and then only read, so Trace may be called from several</span>
+<span class="cm"> * threads at the same time, each with its own output.</span>
+<span class="cm"> */</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">HullSegmentTracer</span>
+<span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Tracer of a hull.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param hull Hull to trace, shared with the tracer.</span>
+<span class="cm">   * \throw std::invalid_argument If hull is null.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">explicit</span><span class="w"> </span><span class="n">HullSegmentTracer</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">MaterialHull</span><span class="o">&gt;</span><span class="w"> </span><span class="n">hull</span><span class="p">);</span>
+<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="o">~</span><span class="n">HullSegmentTracer</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Return the traced hull.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">MaterialHull</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetHull</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="o">*</span><span class="n">hull_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Find every crossing of each segment with the hull.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param segments Segments to trace.</span>
+<span class="cm">   * \param excluded_triangles Sorted indices of triangles to ignore, such as those returned by</span>
+<span class="cm">   *        MaterialHull::FindEndPointExclusions.</span>
+<span class="cm">   * \param crossings Crossings of the segments, overwritten.</span>
+<span class="cm">   * \throw std::invalid_argument If excluded_triangles is not sorted.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">Trace</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">HullSegment</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">segments</span><span class="p">,</span>
+<span class="w">                     </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">excluded_triangles</span><span class="p">,</span>
+<span class="w">                     </span><span class="n">HullCrossings</span><span class="o">&amp;</span><span class="w"> </span><span class="n">crossings</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Compute the length of each segment in each material.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param segments Segments to trace.</span>
+<span class="cm">   * \param excluded_triangles Sorted indices of triangles to ignore.</span>
+<span class="cm">   * \param end_material Material index at the end point of every segment.</span>
+<span class="cm">   * \param lengths Resized to segments.size() * (GetNumMaterials() + 1): entry</span>
+<span class="cm">   *        [s * (GetNumMaterials() + 1) + m] is the length of segment s in material m, the last</span>
+<span class="cm">   *        index being the exterior. The lengths of a segment whose start material is</span>
+<span class="cm">   *        INVALID_MATERIAL are all zero and must not be used.</span>
+<span class="cm">   * \param start_materials Resized to segments.size(): the material at the start point of each</span>
+<span class="cm">   *        segment, or INVALID_MATERIAL when its crossings are not consistent (see</span>
+<span class="cm">   *        ComputeMaterialLengths) or a coordinate is not finite.</span>
+<span class="cm">   * \param scratch Crossings of the segments, overwritten.</span>
+<span class="cm">   * \throw std::invalid_argument If end_material is not a material index of the hull or the</span>
+<span class="cm">   *        exterior, or excluded_triangles is not sorted.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">TraceLengths</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">HullSegment</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">segments</span><span class="p">,</span>
+<span class="w">                    </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">excluded_triangles</span><span class="p">,</span>
+<span class="w">                    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">end_material</span><span class="p">,</span>
+<span class="w">                    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">lengths</span><span class="p">,</span>
+<span class="w">                    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">start_materials</span><span class="p">,</span>
+<span class="w">                    </span><span class="n">HullCrossings</span><span class="o">&amp;</span><span class="w"> </span><span class="n">scratch</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="k">protected</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Test one triangle against a segment and append the crossing, if any.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param frame Segment, prepared.</span>
+<span class="cm">   * \param triangle Index of the triangle in the hull.</span>
+<span class="cm">   * \param excluded_triangles Sorted indices of triangles to ignore.</span>
+<span class="cm">   * \param crossings Crossings to which the crossing is appended.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">TestTriangle</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">HullSegmentFrame</span><span class="o">&amp;</span><span class="w"> </span><span class="n">frame</span><span class="p">,</span>
+<span class="w">                    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">triangle</span><span class="p">,</span>
+<span class="w">                    </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">excluded_triangles</span><span class="p">,</span>
+<span class="w">                    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">HullCrossing</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">crossings</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Traced hull.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">MaterialHull</span><span class="o">&gt;</span><span class="w"> </span><span class="n">hull_</span><span class="p">;</span>
+
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Create a tracer.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param backend "bvh" (bounding volume hierarchy) or "brute_force" (every triangle is tested,</span>
+<span class="cm">   *        for verification).</span>
+<span class="cm">   * \param hull Hull to trace.</span>
+<span class="cm">   * \return Tracer of the hull.</span>
+<span class="cm">   * \throw std::invalid_argument If backend is unknown or hull is null.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">HullSegmentTracer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">Create</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">backend</span><span class="p">,</span>
+<span class="w">                                                   </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">MaterialHull</span><span class="o">&gt;</span><span class="w"> </span><span class="n">hull</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// Start material of a segment whose crossings are not consistent.</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">INVALID_MATERIAL</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;::</span><span class="n">max</span><span class="p">();</span>
+
+<span class="k">protected</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Sort the crossings of a segment by fraction and then by triangle.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param crossings Crossings of a batch.</span>
+<span class="cm">   * \param first Position of the first crossing of the segment; the crossings from there to the</span>
+<span class="cm">   *        end are sorted.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">SortCrossings</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">HullCrossing</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">crossings</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">first</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check that a list of excluded triangles is sorted.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param excluded_triangles Indices of triangles to ignore.</span>
+<span class="cm">   * \throw std::invalid_argument If excluded_triangles is not sorted.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckExcludedTriangles</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">excluded_triangles</span><span class="p">);</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Compute the length of a segment in each material from its crossings.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The material at the end point is known, so the lengths are anchored there: with L the length</span>
+<span class="cm"> * of the segment and t_k = fraction_k L the distance of crossing k from the start point,</span>
+<span class="cm"> *</span>
+<span class="cm"> *   length_m = L [m = end_material] + sum_k t_k ([before_k = m] - [after_k = m]).</span>
+<span class="cm"> *</span>
+<span class="cm"> * This does not depend on the order of the crossings, and a crossing near the start point,</span>
+<span class="cm"> * such as that of a facet inside which the start point lies, carries a weight near zero.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The material at the start point is the only material m with</span>
+<span class="cm"> * [m = end_material] + sum_k ([before_k = m] - [after_k = m]) = 1 while the sum is zero for</span>
+<span class="cm"> * every other material. When the crossings do not satisfy this, a crossing was missed or counted</span>
+<span class="cm"> * twice; when a length is negative by more than 1e-9 L, crossings were missed in pairs. A</span>
+<span class="cm"> * consistent segment can still hold a length between -1e-9 L and zero, from crossings close to</span>
+<span class="cm"> * each other whose fractions round out of order, and its lengths sum to L. These checks can still</span>
+<span class="cm"> * miss errors: a segment that enters a material and leaves it again, with both crossings missed,</span>
+<span class="cm"> * passes them with the length inside assigned to the material around it.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \note For a start point on an edge or a vertex of the hull, the facets that meet there round</span>
+<span class="cm"> *       their fractions independently, so a crossing at the start point can be kept by one facet</span>
+<span class="cm"> *       and dropped by the other: HullSegmentTracer::INVALID_MATERIAL can then be returned</span>
+<span class="cm"> *       although the lengths are well defined, and the caller must handle it.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param begin First crossing of the segment.</span>
+<span class="cm"> * \param end Pointer past the last crossing of the segment.</span>
+<span class="cm"> * \param segment_length Length L of the segment.</span>
+<span class="cm"> * \param end_material Material index at the end point.</span>
+<span class="cm"> * \param num_materials Number of material indices, the exterior included.</span>
+<span class="cm"> * \param lengths Array of num_materials lengths, overwritten.</span>
+<span class="cm"> * \return Material index at the start point, or HullSegmentTracer::INVALID_MATERIAL, with all</span>
+<span class="cm"> *         lengths zero, when the crossings are not consistent, when end_material or a material</span>
+<span class="cm"> *         of a crossing is not below num_materials, or when segment_length is not finite.</span>
+<span class="cm"> */</span>
+<span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="nf">ComputeMaterialLengths</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">HullCrossing</span><span class="o">*</span><span class="w"> </span><span class="n">begin</span><span class="p">,</span>
+<span class="w">                                     </span><span class="k">const</span><span class="w"> </span><span class="n">HullCrossing</span><span class="o">*</span><span class="w"> </span><span class="n">end</span><span class="p">,</span>
+<span class="w">                                     </span><span class="kt">double</span><span class="w"> </span><span class="n">segment_length</span><span class="p">,</span>
+<span class="w">                                     </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">end_material</span><span class="p">,</span>
+<span class="w">                                     </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">num_materials</span><span class="p">,</span>
+<span class="w">                                     </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">lengths</span><span class="p">);</span>
+
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>
+</pre></div>
+</div>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

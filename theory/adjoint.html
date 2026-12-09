@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>8. Adjoint Flux Formalism &mdash; OpenSn 1.0.1 documentation</title>
+  <title>9. Adjoint Flux Formalism &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
@@ -28,8 +28,8 @@
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="9. Continuous Slowing-Down Approximation" href="csda.html" />
-    <link rel="prev" title="7. Parallel Sweeps" href="parallelization.html" /> 
+    <link rel="next" title="10. Continuous Slowing-Down Approximation" href="csda.html" />
+    <link rel="prev" title="8. Material-Hull Segment Tracing" href="material_hull_tracer.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -62,13 +62,14 @@
 <li class="toctree-l2"><a class="reference internal" href="outcome.html">5. Outcome of a Simulation: Particle Distribution, Reaction Rates, and Leakage Rates</a></li>
 <li class="toctree-l2"><a class="reference internal" href="iterative.html">6. Iterative Solution Algorithms</a></li>
 <li class="toctree-l2"><a class="reference internal" href="parallelization.html">7. Parallel Sweeps</a></li>
-<li class="toctree-l2 current"><a class="current reference internal" href="#">8. Adjoint Flux Formalism</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="#discrete-adjoint-formulation">8.1. Discrete adjoint formulation</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#theory-adjoint-response-identity">8.2. Theory: adjoint response identity</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#discrete-implementation">8.3. Discrete implementation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="material_hull_tracer.html">8. Material-Hull Segment Tracing</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">9. Adjoint Flux Formalism</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#discrete-adjoint-formulation">9.1. Discrete adjoint formulation</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#theory-adjoint-response-identity">9.2. Theory: adjoint response identity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#discrete-implementation">9.3. Discrete implementation</a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="csda.html">9. Continuous Slowing-Down Approximation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="csda.html">10. Continuous Slowing-Down Approximation</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../tutorials/index.html">Tutorials</a></li>
@@ -94,7 +95,7 @@
   <ul class="wy-breadcrumbs">
       <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
           <li class="breadcrumb-item"><a href="index.html">Theory Manual</a></li>
-      <li class="breadcrumb-item active"><span class="section-number">8. </span>Adjoint Flux Formalism</li>
+      <li class="breadcrumb-item active"><span class="section-number">9. </span>Adjoint Flux Formalism</li>
       <li class="wy-breadcrumbs-aside">
       </li>
   </ul>
@@ -104,9 +105,9 @@
            <div itemprop="articleBody">
              
   <section id="adjoint-flux-formalism">
-<h1><span class="section-number">8. </span>Adjoint Flux Formalism<a class="headerlink" href="#adjoint-flux-formalism" title="Link to this heading"></a></h1>
+<h1><span class="section-number">9. </span>Adjoint Flux Formalism<a class="headerlink" href="#adjoint-flux-formalism" title="Link to this heading"></a></h1>
 <section id="discrete-adjoint-formulation">
-<h2><span class="section-number">8.1. </span>Discrete adjoint formulation<a class="headerlink" href="#discrete-adjoint-formulation" title="Link to this heading"></a></h2>
+<h2><span class="section-number">9.1. </span>Discrete adjoint formulation<a class="headerlink" href="#discrete-adjoint-formulation" title="Link to this heading"></a></h2>
 <p>Using OpenSn’s standard discrete angular operators, the multigroup adjoint
 transport equation for quadrature direction <span class="math notranslate nohighlight">\(\vec{\Omega}_n\)</span> is</p>
 <div class="math notranslate nohighlight">
@@ -189,7 +190,7 @@ averaged over group <span class="math notranslate nohighlight">\(g\)</span> rath
 </ul>
 </section>
 <section id="theory-adjoint-response-identity">
-<h2><span class="section-number">8.2. </span>Theory: adjoint response identity<a class="headerlink" href="#theory-adjoint-response-identity" title="Link to this heading"></a></h2>
+<h2><span class="section-number">9.2. </span>Theory: adjoint response identity<a class="headerlink" href="#theory-adjoint-response-identity" title="Link to this heading"></a></h2>
 <p>The continuous formulation explains why an adjoint solution can be used to
 compute a detector response. For clarity, consider a steady-state problem
 with vacuum forward and adjoint boundary conditions. Define the inner product</p>
@@ -220,7 +221,7 @@ time-dependent problems introduce additional boundary and initial/final
 terms in the response identity.</p>
 </section>
 <section id="discrete-implementation">
-<h2><span class="section-number">8.3. </span>Discrete implementation<a class="headerlink" href="#discrete-implementation" title="Link to this heading"></a></h2>
+<h2><span class="section-number">9.3. </span>Discrete implementation<a class="headerlink" href="#discrete-implementation" title="Link to this heading"></a></h2>
 <p>OpenSn supports adjoint calculations only for Cartesian geometries with the
 standard angular operators (<code class="docutils literal notranslate"><span class="pre">operator_method='standard'</span></code>). Cylindrical and
 spherical coordinate systems contain angular-redistribution terms whose
@@ -285,8 +286,8 @@ adjoint mode.</p>
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
-        <a href="parallelization.html" class="btn btn-neutral float-left" title="7. Parallel Sweeps" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="csda.html" class="btn btn-neutral float-right" title="9. Continuous Slowing-Down Approximation" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="material_hull_tracer.html" class="btn btn-neutral float-left" title="8. Material-Hull Segment Tracing" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="csda.html" class="btn btn-neutral float-right" title="10. Continuous Slowing-Down Approximation" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

@@ -1,0 +1,27 @@
+.. _exhale_class_classopensn_1_1_hull_segment_tracer:
+
+Class HullSegmentTracer
+=======================
+
+- Defined in :ref:`file_framework_mesh_raytrace_hull_segment_tracer.h`
+
+
+Inheritance Relationships
+-------------------------
+
+Derived Types
+*************
+
+- ``public opensn::BVHSegmentTracer`` (:ref:`exhale_class_classopensn_1_1_b_v_h_segment_tracer`)
+- ``public opensn::BruteForceSegmentTracer`` (:ref:`exhale_class_classopensn_1_1_brute_force_segment_tracer`)
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::HullSegmentTracer
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

@@ -1,0 +1,77 @@
+
+.. _file_framework_mesh_raytrace_material_hull.h:
+
+File material_hull.h
+====================
+
+|exhale_lsh| :ref:`Parent directory <dir_framework_mesh_raytrace>` (``framework/mesh/raytrace``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+Definition (``framework/mesh/raytrace/material_hull.h``)
+--------------------------------------------------------
+
+
+.. toctree::
+   :maxdepth: 1
+
+   program_listing_file_framework_mesh_raytrace_material_hull.h.rst
+
+
+
+
+
+Includes
+--------
+
+
+- ``array`` (:ref:`file_framework_data_types_byte_array.h`)
+
+- ``cstdint``
+
+- ``framework/data_types/vector3.h`` (:ref:`file_framework_data_types_vector3.h`)
+
+- ``limits``
+
+- ``memory`` (:ref:`file_framework_utils_memory.h`)
+
+- ``vector`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`)
+
+
+
+Included By
+-----------
+
+
+- :ref:`file_framework_mesh_raytrace_hull_segment_tracer.h`
+
+
+
+
+Namespaces
+----------
+
+
+- :ref:`namespace_opensn`
+
+
+Classes
+-------
+
+
+- :ref:`exhale_struct_structopensn_1_1_hull_triangle`
+
+- :ref:`exhale_class_classopensn_1_1_material_hull`
+
+
+Functions
+---------
+
+
+- :ref:`exhale_function_namespaceopensn_1a0b51108db408592409419179f7947992`
+

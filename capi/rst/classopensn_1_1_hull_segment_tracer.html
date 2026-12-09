@@ -1,0 +1,299 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Class HullSegmentTracer &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../userguide/index.html">OpenSn User Guide (Draft)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../theory/index.html">Theory Manual</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tutorials/index.html">Tutorials</a></li>
+<li class="toctree-l1"><a class="reference internal" href="index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../devguide/index.html">Developer’s Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Class HullSegmentTracer</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="class-hullsegmenttracer">
+<span id="exhale-class-classopensn-1-1-hull-segment-tracer"></span><h1>Class HullSegmentTracer<a class="headerlink" href="#class-hullsegmenttracer" title="Link to this heading"></a></h1>
+<ul class="simple">
+<li><p>Defined in <a class="reference internal" href="file_framework_mesh_raytrace_hull_segment_tracer.h.html#file-framework-mesh-raytrace-hull-segment-tracer-h"><span class="std std-ref">File hull_segment_tracer.h</span></a></p></li>
+</ul>
+<section id="inheritance-relationships">
+<h2>Inheritance Relationships<a class="headerlink" href="#inheritance-relationships" title="Link to this heading"></a></h2>
+<section id="derived-types">
+<h3>Derived Types<a class="headerlink" href="#derived-types" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">public</span> <span class="pre">opensn::BVHSegmentTracer</span></code> (<a class="reference internal" href="classopensn_1_1_b_v_h_segment_tracer.html#exhale-class-classopensn-1-1-b-v-h-segment-tracer"><span class="std std-ref">Class BVHSegmentTracer</span></a>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">public</span> <span class="pre">opensn::BruteForceSegmentTracer</span></code> (<a class="reference internal" href="classopensn_1_1_brute_force_segment_tracer.html#exhale-class-classopensn-1-1-brute-force-segment-tracer"><span class="std std-ref">Class BruteForceSegmentTracer</span></a>)</p></li>
+</ul>
+</section>
+</section>
+<section id="class-documentation">
+<h2>Class Documentation<a class="headerlink" href="#class-documentation" title="Link to this heading"></a></h2>
+<dl class="cpp class">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn17HullSegmentTracerE">
+<span class="target" id="classopensn_1_1_hull_segment_tracer"></span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">HullSegmentTracer</span></span></span><a class="headerlink" href="#_CPPv4N6opensn17HullSegmentTracerE" title="Link to this definition"></a><br /></dt>
+<dd><p>Base of the tracers that find where segments cross a material hull. </p>
+<p>A tracer is built once from a hull and then only read, so Trace may be called from several threads at the same time, each with its own output. </p>
+<p>Subclassed by <a class="reference internal" href="classopensn_1_1_b_v_h_segment_tracer.html#classopensn_1_1_b_v_h_segment_tracer"><span class="std std-ref">opensn::BVHSegmentTracer</span></a>, <a class="reference internal" href="classopensn_1_1_brute_force_segment_tracer.html#classopensn_1_1_brute_force_segment_tracer"><span class="std std-ref">opensn::BruteForceSegmentTracer</span></a></p>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn17HullSegmentTracer17HullSegmentTracerENSt10shared_ptrIK12MaterialHullEE">
+<span class="target" id="classopensn_1_1_hull_segment_tracer_1ae08d5e74e57b95802c17810788f59263"></span><span class="k"><span class="pre">explicit</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">HullSegmentTracer</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">shared_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_material_hull.html#_CPPv4N6opensn12MaterialHullE" title="opensn::MaterialHull"><span class="n"><span class="pre">MaterialHull</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">hull</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn17HullSegmentTracer17HullSegmentTracerENSt10shared_ptrIK12MaterialHullEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Tracer of a hull. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>hull</strong> – Hull to trace, shared with the tracer. </p>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If hull is null. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn17HullSegmentTracerD0Ev">
+<span class="target" id="classopensn_1_1_hull_segment_tracer_1abdb2426adb76dafd9bb602a87fc8b4c0"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">~HullSegmentTracer</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">default</span></span><a class="headerlink" href="#_CPPv4N6opensn17HullSegmentTracerD0Ev" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn17HullSegmentTracer7GetHullEv">
+<span class="target" id="classopensn_1_1_hull_segment_tracer_1a3988bf2fb7de9c0eb30282ff79c07dcc"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_material_hull.html#_CPPv4N6opensn12MaterialHullE" title="opensn::MaterialHull"><span class="n"><span class="pre">MaterialHull</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetHull</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn17HullSegmentTracer7GetHullEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Return the traced hull. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn17HullSegmentTracer5TraceERKNSt6vectorI11HullSegmentEERKNSt6vectorINSt8uint32_tEEER13HullCrossings">
+<span class="target" id="classopensn_1_1_hull_segment_tracer_1aafa4ae9112c2baaf389ddfa3c82d5ee6"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Trace</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="structopensn_1_1_hull_segment.html#_CPPv4N6opensn11HullSegmentE" title="opensn::HullSegment"><span class="n"><span class="pre">HullSegment</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">segments</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">excluded_triangles</span></span>, <a class="reference internal" href="structopensn_1_1_hull_crossings.html#_CPPv4N6opensn13HullCrossingsE" title="opensn::HullCrossings"><span class="n"><span class="pre">HullCrossings</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">crossings</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4NK6opensn17HullSegmentTracer5TraceERKNSt6vectorI11HullSegmentEERKNSt6vectorINSt8uint32_tEEER13HullCrossings" title="Link to this definition"></a><br /></dt>
+<dd><p>Find every crossing of each segment with the hull. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>segments</strong> – Segments to trace. </p></li>
+<li><p><strong>excluded_triangles</strong> – Sorted indices of triangles to ignore, such as those returned by <a class="reference internal" href="classopensn_1_1_material_hull.html#classopensn_1_1_material_hull_1abcb5cc8e6d0261b3848ce09fb12f7722"><span class="std std-ref">MaterialHull::FindEndPointExclusions</span></a>. </p></li>
+<li><p><strong>crossings</strong> – Crossings of the segments, overwritten. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If excluded_triangles is not sorted. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn17HullSegmentTracer12TraceLengthsERKNSt6vectorI11HullSegmentEERKNSt6vectorINSt8uint32_tEEENSt8uint32_tERNSt6vectorIdEERNSt6vectorINSt8uint32_tEEER13HullCrossings">
+<span class="target" id="classopensn_1_1_hull_segment_tracer_1a7e52408cc2578806f2c20802d198d80d"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">TraceLengths</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="structopensn_1_1_hull_segment.html#_CPPv4N6opensn11HullSegmentE" title="opensn::HullSegment"><span class="n"><span class="pre">HullSegment</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">segments</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">excluded_triangles</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">end_material</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">lengths</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">start_materials</span></span>, <a class="reference internal" href="structopensn_1_1_hull_crossings.html#_CPPv4N6opensn13HullCrossingsE" title="opensn::HullCrossings"><span class="n"><span class="pre">HullCrossings</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">scratch</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn17HullSegmentTracer12TraceLengthsERKNSt6vectorI11HullSegmentEERKNSt6vectorINSt8uint32_tEEENSt8uint32_tERNSt6vectorIdEERNSt6vectorINSt8uint32_tEEER13HullCrossings" title="Link to this definition"></a><br /></dt>
+<dd><p>Compute the length of each segment in each material. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>segments</strong> – Segments to trace. </p></li>
+<li><p><strong>excluded_triangles</strong> – Sorted indices of triangles to ignore. </p></li>
+<li><p><strong>end_material</strong> – Material index at the end point of every segment. </p></li>
+<li><p><strong>lengths</strong> – Resized to segments.size() * (GetNumMaterials() + 1): entry [s * (GetNumMaterials() + 1) + m] is the length of segment s in material m, the last index being the exterior. The lengths of a segment whose start material is INVALID_MATERIAL are all zero and must not be used. </p></li>
+<li><p><strong>start_materials</strong> – Resized to segments.size(): the material at the start point of each segment, or INVALID_MATERIAL when its crossings are not consistent (see ComputeMaterialLengths) or a coordinate is not finite. </p></li>
+<li><p><strong>scratch</strong> – Crossings of the segments, overwritten. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If end_material is not a material index of the hull or the exterior, or excluded_triangles is not sorted. </p>
+</dd>
+</dl>
+</dd></dl>
+
+</div>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-static-functions">Public Static Functions</p>
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn17HullSegmentTracer6CreateERKNSt6stringENSt10shared_ptrIK12MaterialHullEE">
+<span class="target" id="classopensn_1_1_hull_segment_tracer_1a23cfbc1fa8ff2b28f2dd006b1ed626f7"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">unique_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="#_CPPv4N6opensn17HullSegmentTracerE" title="opensn::HullSegmentTracer"><span class="n"><span class="pre">HullSegmentTracer</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Create</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">string</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">backend</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">shared_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_material_hull.html#_CPPv4N6opensn12MaterialHullE" title="opensn::MaterialHull"><span class="n"><span class="pre">MaterialHull</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">hull</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn17HullSegmentTracer6CreateERKNSt6stringENSt10shared_ptrIK12MaterialHullEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Create a tracer. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>backend</strong> – “bvh” (bounding volume hierarchy) or “brute_force” (every triangle is tested, for verification). </p></li>
+<li><p><strong>hull</strong> – Hull to trace. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If backend is unknown or hull is null. </p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Tracer of the hull. </p>
+</dd>
+</dl>
+</dd></dl>
+
+</div>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-static-attributes">Public Static Attributes</p>
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn17HullSegmentTracer16INVALID_MATERIALE">
+<span class="target" id="classopensn_1_1_hull_segment_tracer_1af0acbba61a8ad7263d10227ef9cd14be"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="k"><span class="pre">constexpr</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">INVALID_MATERIAL</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">numeric_limits</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">max</span></span><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span><a class="headerlink" href="#_CPPv4N6opensn17HullSegmentTracer16INVALID_MATERIALE" title="Link to this definition"></a><br /></dt>
+<dd><p>Start material of a segment whose crossings are not consistent. </p>
+</dd></dl>
+
+</div>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-protected-functions">Protected Functions</p>
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn17HullSegmentTracer12TestTriangleERK16HullSegmentFrameNSt8uint32_tERKNSt6vectorINSt8uint32_tEEERNSt6vectorI12HullCrossingEE">
+<span class="target" id="classopensn_1_1_hull_segment_tracer_1a61302798b1000cd6ec0db23f09654edf"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">TestTriangle</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="structopensn_1_1_hull_segment_frame.html#_CPPv4N6opensn16HullSegmentFrameE" title="opensn::HullSegmentFrame"><span class="n"><span class="pre">HullSegmentFrame</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">frame</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">triangle</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">excluded_triangles</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="structopensn_1_1_hull_crossing.html#_CPPv4N6opensn12HullCrossingE" title="opensn::HullCrossing"><span class="n"><span class="pre">HullCrossing</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">crossings</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn17HullSegmentTracer12TestTriangleERK16HullSegmentFrameNSt8uint32_tERKNSt6vectorINSt8uint32_tEEERNSt6vectorI12HullCrossingEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Test one triangle against a segment and append the crossing, if any. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>frame</strong> – Segment, prepared. </p></li>
+<li><p><strong>triangle</strong> – Index of the triangle in the hull. </p></li>
+<li><p><strong>excluded_triangles</strong> – Sorted indices of triangles to ignore. </p></li>
+<li><p><strong>crossings</strong> – Crossings to which the crossing is appended. </p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+</div>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-protected-attributes">Protected Attributes</p>
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn17HullSegmentTracer5hull_E">
+<span class="target" id="classopensn_1_1_hull_segment_tracer_1a42832c84ac0a54b1b8bf5e8867868d64"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">shared_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_material_hull.html#_CPPv4N6opensn12MaterialHullE" title="opensn::MaterialHull"><span class="n"><span class="pre">MaterialHull</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">hull_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn17HullSegmentTracer5hull_E" title="Link to this definition"></a><br /></dt>
+<dd><p>Traced hull. </p>
+</dd></dl>
+
+</div>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-protected-static-functions">Protected Static Functions</p>
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn17HullSegmentTracer13SortCrossingsERNSt6vectorI12HullCrossingEENSt6size_tE">
+<span class="target" id="classopensn_1_1_hull_segment_tracer_1a9e0aab130923d0946b9e84df4e610b8b"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SortCrossings</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="structopensn_1_1_hull_crossing.html#_CPPv4N6opensn12HullCrossingE" title="opensn::HullCrossing"><span class="n"><span class="pre">HullCrossing</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">crossings</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">first</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn17HullSegmentTracer13SortCrossingsERNSt6vectorI12HullCrossingEENSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Sort the crossings of a segment by fraction and then by triangle. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>crossings</strong> – Crossings of a batch. </p></li>
+<li><p><strong>first</strong> – Position of the first crossing of the segment; the crossings from there to the end are sorted. </p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn17HullSegmentTracer22CheckExcludedTrianglesERKNSt6vectorINSt8uint32_tEEE">
+<span class="target" id="classopensn_1_1_hull_segment_tracer_1aaba474015d53daf2db42af85b53d456e"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CheckExcludedTriangles</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">excluded_triangles</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn17HullSegmentTracer22CheckExcludedTrianglesERKNSt6vectorINSt8uint32_tEEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Check that a list of excluded triangles is sorted. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>excluded_triangles</strong> – Indices of triangles to ignore. </p>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If excluded_triangles is not sorted. </p>
+</dd>
+</dl>
+</dd></dl>
+
+</div>
+</dd></dl>
+
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

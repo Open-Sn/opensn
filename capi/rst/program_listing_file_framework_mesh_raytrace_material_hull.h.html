@@ -1,0 +1,336 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Program Listing for File material_hull.h &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../userguide/index.html">OpenSn User Guide (Draft)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../theory/index.html">Theory Manual</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tutorials/index.html">Tutorials</a></li>
+<li class="toctree-l1"><a class="reference internal" href="index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../devguide/index.html">Developer’s Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Program Listing for File material_hull.h</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="program-listing-for-file-material-hull-h">
+<span id="program-listing-file-framework-mesh-raytrace-material-hull-h"></span><h1>Program Listing for File material_hull.h<a class="headerlink" href="#program-listing-for-file-material-hull-h" title="Link to this heading"></a></h1>
+<p>↰ <a class="reference internal" href="file_framework_mesh_raytrace_material_hull.h.html#file-framework-mesh-raytrace-material-hull-h"><span class="std std-ref">Return to documentation for file</span></a> (<code class="docutils literal notranslate"><span class="pre">framework/mesh/raytrace/material_hull.h</span></code>)</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="c1">// SPDX-FileCopyrightText: 2026 The OpenSn Authors &lt;https://open-sn.github.io/opensn/&gt;</span>
+<span class="c1">// SPDX-License-Identifier: MIT</span>
+
+<span class="cp">#pragma once</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/data_types/vector3.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;array&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;limits&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
+<span class="p">{</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Mesh</span><span class="p">;</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Triangle of a material hull.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The normal (v1 - v0) x (v2 - v0) points from the back material to the front material. The</span>
+<span class="cm"> * materials are indices into MaterialHull::GetBlockIDs(); the index</span>
+<span class="cm"> * MaterialHull::GetExteriorIndex() denotes the exterior of the mesh.</span>
+<span class="cm"> */</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">HullTriangle</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Vertices v0, v1 and v2, ordered so that the normal points to the front material.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="n">Vector3</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="o">&gt;</span><span class="w"> </span><span class="n">vertices</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Material on the side the normal points away from, which is the material of the owner cell.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">back_material</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Material on the side the normal points to.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">front_material</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Boundary id of a domain-boundary face, MaterialHull::NO_BOUNDARY otherwise.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">boundary_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;::</span><span class="n">max</span><span class="p">();</span>
+<span class="w">  </span><span class="c1">/// Global id of the cell that emitted the triangle.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">owner_cell</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Face index in the owner cell.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">face</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Index of the triangle in the face, from face vertices side and side + 1 and the centroid.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">side</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Surfaces of a mesh across which the material changes.</span>
+<span class="cm"> *</span>
+<span class="cm"> * Cross sections are constant in a material, so the optical depth along a segment depends only</span>
+<span class="cm"> * on where the segment crosses a material interface or the domain boundary. The hull holds these</span>
+<span class="cm"> * surfaces as triangles: a face is kept when its two cells have different block ids or when it is</span>
+<span class="cm"> * a domain-boundary face, whose far side is the exterior.</span>
+<span class="cm"> *</span>
+<span class="cm"> * Every face is split into one triangle per edge around the face centroid. These are the side</span>
+<span class="cm"> * triangles of the piecewise-linear spatial discretization, so the hull is the surface the solver</span>
+<span class="cm"> * uses, including for non-planar faces, and a hull triangle is identified by the (cell, face,</span>
+<span class="cm"> * side) of a side triangle. A face with three vertices is split too, for uniformity.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The hull of the whole mesh is replicated on every MPI rank and its triangles are sorted by</span>
+<span class="cm"> * (owner cell global id, face, side), so it does not depend on the partitioning. Its memory cost</span>
+<span class="cm"> * is O(number of ranks times number of hull triangles).</span>
+<span class="cm"> */</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MaterialHull</span>
+<span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Selection of the mesh faces that a hull keeps.</span>
+<span class="w">  </span><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">FaceSelection</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Faces between cells with different block ids, and domain-boundary faces.</span>
+<span class="w">    </span><span class="n">MATERIAL_INTERFACES</span><span class="p">,</span>
+<span class="w">    </span><span class="c1">/// Every face, to verify tracing on the hull against tracing on all cell faces.</span>
+<span class="w">    </span><span class="n">ALL_FACES</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Hull built from a list of triangles.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param triangles Triangles whose materials are indices into block_ids, or block_ids.size()</span>
+<span class="cm">   *        for the exterior.</span>
+<span class="cm">   * \param block_ids Block ids of the materials, sorted and unique.</span>
+<span class="cm">   * \throw std::invalid_argument If block_ids is not sorted and unique, if there are more than</span>
+<span class="cm">   *        2^32 - 1 triangles, or if a triangle refers to a material index above block_ids.size().</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">MaterialHull</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">HullTriangle</span><span class="o">&gt;</span><span class="w"> </span><span class="n">triangles</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">block_ids</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">// A tracer indexes the triangles of its hull, so a hull is never reassigned or moved from once</span>
+<span class="w">  </span><span class="c1">// built. There is no move constructor: a hull constructed from an rvalue is a copy, and the</span>
+<span class="w">  </span><span class="c1">// hull it is constructed from keeps its triangles.</span>
+<span class="w">  </span><span class="n">MaterialHull</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">MaterialHull</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span>
+<span class="w">  </span><span class="n">MaterialHull</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">MaterialHull</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+<span class="w">  </span><span class="n">MaterialHull</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="n">MaterialHull</span><span class="o">&amp;&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+<span class="w">  </span><span class="o">~</span><span class="n">MaterialHull</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Return the triangles of the hull.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">HullTriangle</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetTriangles</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">triangles_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Return the sorted block ids of the materials, whose positions are the material indices.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetBlockIDs</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">block_ids_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the number of materials, not counting the exterior.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Number of block ids of the hull.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">GetNumMaterials</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">block_ids_</span><span class="p">.</span><span class="n">size</span><span class="p">());</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the material index that denotes the exterior of the mesh.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return GetNumMaterials(), one past the index of the last material.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">GetExteriorIndex</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">GetNumMaterials</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the material index of a block id.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param block_id Block id of a material of the hull.</span>
+<span class="cm">   * \return Position of block_id in GetBlockIDs().</span>
+<span class="cm">   * \throw std::invalid_argument If block_id is not a block id of the hull.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">GetMaterialIndex</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">block_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Return the diagonal of the bounding box of the hull.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">GetSize</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">size_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Find the triangles that contain a point.</span>
+<span class="cm">   *</span>
+<span class="cm">   * A triangle is matched when it passes within relative_tolerance times its longest edge of the</span>
+<span class="cm">   * point. Every triangle is tested, so the cost is proportional to the size of the hull.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param point Point to locate.</span>
+<span class="cm">   * \param relative_tolerance Distance at which a triangle is matched, relative to its longest</span>
+<span class="cm">   *        edge.</span>
+<span class="cm">   * \return Sorted indices into GetTriangles() of the matched triangles.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">FindTrianglesAt</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">point</span><span class="p">,</span>
+<span class="w">                                             </span><span class="kt">double</span><span class="w"> </span><span class="n">relative_tolerance</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0e-10</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Find the domain-boundary triangles to exclude when tracing segments that end at a point.</span>
+<span class="cm">   *</span>
+<span class="cm">   * A segment that ends on a material interface has no defined end material, so a point on a</span>
+<span class="cm">   * triangle between two materials is rejected.</span>
+<span class="cm">   *</span>
+<span class="cm">   * The exclusions are meant for segments that reach the point from inside the domain, through</span>
+<span class="cm">   * a cell that contains the point; the end material is then the material of that cell. A</span>
+<span class="cm">   * segment that reaches a boundary point from the exterior crosses an excluded triangle at the</span>
+<span class="cm">   * point, and that crossing is not reported. With the cell material as end material its</span>
+<span class="cm">   * crossings are then inconsistent (TraceLengths returns HullSegmentTracer::INVALID_MATERIAL),</span>
+<span class="cm">   * or consistent with a start material other than the material at the start point: a segment</span>
+<span class="cm">   * with no other crossing is consistent with either end material. A caller that cannot rule out</span>
+<span class="cm">   * an exterior approach therefore compares the start material returned with the material at the</span>
+<span class="cm">   * start point, which it must know, and when they differ traces again with the exterior as end</span>
+<span class="cm">   * material.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \warning A triangle is matched when it passes within relative_tolerance times its longest</span>
+<span class="cm">   *          edge of the point (see FindTrianglesAt), whether or not it contains the point. Near</span>
+<span class="cm">   *          the point, the hull must therefore not have two surfaces closer than this distance,</span>
+<span class="cm">   *          such as the two walls of a narrow vacuum gap or a layer thinner than this, and an end</span>
+<span class="cm">   *          point must not be closer than this to a triangle that it is not on.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param point End point of the segments.</span>
+<span class="cm">   * \param relative_tolerance Distance at which a triangle is matched, relative to its longest</span>
+<span class="cm">   *        edge.</span>
+<span class="cm">   * \return Sorted indices into GetTriangles() of the domain-boundary triangles at the point.</span>
+<span class="cm">   * \throw std::invalid_argument If the point lies on a triangle between two materials.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">FindEndPointExclusions</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">point</span><span class="p">,</span>
+<span class="w">                                                    </span><span class="kt">double</span><span class="w"> </span><span class="n">relative_tolerance</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0e-10</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Triangles of the hull, sorted by owner cell, face and side.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">HullTriangle</span><span class="o">&gt;</span><span class="w"> </span><span class="n">triangles_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Sorted block ids of the materials, whose positions are the material indices.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">block_ids_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Diagonal of the bounding box of the triangles; zero for an empty hull.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">size_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Build the hull of a mesh.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Collective: every rank contributes the faces whose lower-global-id cell it owns and receives</span>
+<span class="cm">   * the hull of the whole mesh.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param grid Three-dimensional mesh.</span>
+<span class="cm">   * \param selection Faces that the hull keeps.</span>
+<span class="cm">   * \return Hull of the whole mesh, the same on every rank.</span>
+<span class="cm">   * \throw std::invalid_argument If the mesh is not three-dimensional.</span>
+<span class="cm">   * \throw std::runtime_error On every rank, if a face of a local cell has fewer than three</span>
+<span class="cm">   *        vertices or the local hull is too large to gather on any rank.</span>
+<span class="cm">   * \throw std::logic_error If the hull is too large to gather or has 2^32 or more triangles.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">MaterialHull</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="n">Extract</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Mesh</span><span class="o">&amp;</span><span class="w"> </span><span class="n">grid</span><span class="p">,</span><span class="w"> </span><span class="n">FaceSelection</span><span class="w"> </span><span class="n">selection</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">FaceSelection</span><span class="o">::</span><span class="n">MATERIAL_INTERFACES</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// Boundary id of a triangle that is not on the domain boundary.</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">NO_BOUNDARY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;::</span><span class="n">max</span><span class="p">();</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Return the point of a triangle closest to a point.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The region test is that of Ericson (Real-Time Collision Detection, 5.1.5), written with cross</span>
+<span class="cm"> * products that keep their accuracy on a thin triangle, whose normal is then computed with exact</span>
+<span class="cm"> * products. A triangle of zero area, with repeated or collinear vertices, is its longest edge.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param P Point to project.</span>
+<span class="cm"> * \param A First vertex of the triangle.</span>
+<span class="cm"> * \param B Second vertex of the triangle.</span>
+<span class="cm"> * \param C Third vertex of the triangle.</span>
+<span class="cm"> * \return Point of triangle ABC closest to P; for a triangle of zero area, the point of its</span>
+<span class="cm"> *         longest edge closest to P.</span>
+<span class="cm"> */</span>
+<span class="n">Vector3</span>
+<span class="nf">ClosestPointOnTriangle</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">P</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">B</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">C</span><span class="p">);</span>
+
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>
+</pre></div>
+</div>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

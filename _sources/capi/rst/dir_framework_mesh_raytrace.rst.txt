@@ -16,6 +16,10 @@ Directory raytrace
 Files
 -----
 
+- :ref:`file_framework_mesh_raytrace_brute_force_segment_tracer.h`
+- :ref:`file_framework_mesh_raytrace_bvh_segment_tracer.h`
+- :ref:`file_framework_mesh_raytrace_hull_segment_tracer.h`
+- :ref:`file_framework_mesh_raytrace_material_hull.h`
 - :ref:`file_framework_mesh_raytrace_mesh_segment_tracer.h`
 - :ref:`file_framework_mesh_raytrace_raytracer.h`
 

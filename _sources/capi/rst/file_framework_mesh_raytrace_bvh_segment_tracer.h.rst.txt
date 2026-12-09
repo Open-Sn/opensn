@@ -1,0 +1,54 @@
+
+.. _file_framework_mesh_raytrace_bvh_segment_tracer.h:
+
+File bvh_segment_tracer.h
+=========================
+
+|exhale_lsh| :ref:`Parent directory <dir_framework_mesh_raytrace>` (``framework/mesh/raytrace``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+Definition (``framework/mesh/raytrace/bvh_segment_tracer.h``)
+-------------------------------------------------------------
+
+
+.. toctree::
+   :maxdepth: 1
+
+   program_listing_file_framework_mesh_raytrace_bvh_segment_tracer.h.rst
+
+
+
+
+
+Includes
+--------
+
+
+- ``framework/mesh/raytrace/hull_segment_tracer.h`` (:ref:`file_framework_mesh_raytrace_hull_segment_tracer.h`)
+
+
+
+
+
+
+Namespaces
+----------
+
+
+- :ref:`namespace_opensn`
+
+
+Classes
+-------
+
+
+- :ref:`exhale_struct_structopensn_1_1_b_v_h_segment_tracer_1_1_node`
+
+- :ref:`exhale_class_classopensn_1_1_b_v_h_segment_tracer`
+

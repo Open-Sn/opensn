@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a0b51108db408592409419179f7947992:
+
+Function opensn::ClosestPointOnTriangle
+=======================================
+
+- Defined in :ref:`file_framework_mesh_raytrace_material_hull.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ClosestPointOnTriangle(const Vector3&, const Vector3&, const Vector3&, const Vector3&)
+   :project: opensn

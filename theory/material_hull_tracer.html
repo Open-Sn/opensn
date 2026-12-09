@@ -1,0 +1,392 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>8. Material-Hull Segment Tracing &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+      <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="9. Adjoint Flux Formalism" href="adjoint.html" />
+    <link rel="prev" title="7. Parallel Sweeps" href="parallelization.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../userguide/index.html">OpenSn User Guide (Draft)</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="index.html">Theory Manual</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="background.html">1. Background on the Linear Boltzmann Equation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="discretization.html">2. Phase-space Discretization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="time_discretization.html">3. Time Discretization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="cross_sections.html">4. Multigroup Cross-Section Data</a></li>
+<li class="toctree-l2"><a class="reference internal" href="outcome.html">5. Outcome of a Simulation: Particle Distribution, Reaction Rates, and Leakage Rates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="iterative.html">6. Iterative Solution Algorithms</a></li>
+<li class="toctree-l2"><a class="reference internal" href="parallelization.html">7. Parallel Sweeps</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">8. Material-Hull Segment Tracing</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#motivation">8.1. Motivation</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#the-material-hull">8.2. The material hull</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#parallel-meshes">8.2.1. Parallel meshes</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#crossing-a-triangle">8.3. Crossing a triangle</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#lengths-per-material">8.4. Lengths per material</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#the-end-point">8.4.1. The end point</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#implementation">8.5. Implementation</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#verification">8.6. Verification</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="adjoint.html">9. Adjoint Flux Formalism</a></li>
+<li class="toctree-l2"><a class="reference internal" href="csda.html">10. Continuous Slowing-Down Approximation</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../tutorials/index.html">Tutorials</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../capi/rst/index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../devguide/index.html">Developer’s Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="index.html">Theory Manual</a></li>
+      <li class="breadcrumb-item active"><span class="section-number">8. </span>Material-Hull Segment Tracing</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="material-hull-segment-tracing">
+<span id="material-hull-tracer"></span><h1><span class="section-number">8. </span>Material-Hull Segment Tracing<a class="headerlink" href="#material-hull-segment-tracing" title="Link to this heading"></a></h1>
+<p>The optical depth of a straight path through the mesh is needed wherever a
+quantity is ray traced. This chapter describes how the length of a segment in
+each material is computed without visiting the cells along the segment, from the
+faces between materials only. The implementation is in
+<code class="docutils literal notranslate"><span class="pre">framework/mesh/raytrace</span></code>: <code class="docutils literal notranslate"><span class="pre">MaterialHull</span></code>, <code class="docutils literal notranslate"><span class="pre">HullSegmentTracer</span></code> and its two
+implementations.</p>
+<section id="motivation">
+<h2><span class="section-number">8.1. </span>Motivation<a class="headerlink" href="#motivation" title="Link to this heading"></a></h2>
+<p>The optical depth between two points is</p>
+<div class="math notranslate nohighlight">
+\[\tau_g = \int_0^L \sigma_{t,g}\bigl(\mathbf{x}_0 + s\,\boldsymbol{\Omega}\bigr)\,ds
+       = \sum_m \sigma_{t,g,m}\,\ell_m ,\]</div>
+<p>where <span class="math notranslate nohighlight">\(g\)</span> is the energy group, <span class="math notranslate nohighlight">\(\mathbf{x}_0\)</span> the start point of the
+segment, <span class="math notranslate nohighlight">\(\boldsymbol{\Omega}\)</span> the unit vector along it, <span class="math notranslate nohighlight">\(s\)</span> the
+distance from <span class="math notranslate nohighlight">\(\mathbf{x}_0\)</span> along it, <span class="math notranslate nohighlight">\(L\)</span> its length,
+<span class="math notranslate nohighlight">\(\sigma_{t,g}\)</span> the macroscopic total cross section, in the inverse of the
+length unit of the mesh coordinates (<span class="math notranslate nohighlight">\(\sigma_{t,g,m}\)</span> in material
+<span class="math notranslate nohighlight">\(m\)</span>), so that the optical depth <span class="math notranslate nohighlight">\(\tau_g\)</span> is dimensionless, and
+<span class="math notranslate nohighlight">\(\ell_m\)</span> the length of the segment in material <span class="math notranslate nohighlight">\(m\)</span>. Cross
+sections are constant in a material, so a face between two cells of the same
+material does not change the integrand. Only the faces across which the material
+changes matter, together with the faces on the domain boundary. A mesh can have
+millions of cells and only a few material regions. When these regions are compact,
+their surfaces stay fixed as the mesh is refined, and the refinement is about
+uniform and shape-regular in three dimensions, the faces on these surfaces are
+few: their number grows like the two-thirds power of the number of cells.
+Refinement concentrated near the surfaces puts a larger share of the faces on
+them. The
+hull is not always small: materials that alternate from cell to cell, such as thin
+layers each one cell thick, put a number of faces proportional to the number of
+cells on the hull, and the tracer then has no advantage over a walk through the
+cells.</p>
+<p>The lengths <span class="math notranslate nohighlight">\(\ell_m\)</span> do not depend on the energy group. They are computed
+once per segment and combined with the cross sections of every group.</p>
+</section>
+<section id="the-material-hull">
+<h2><span class="section-number">8.2. </span>The material hull<a class="headerlink" href="#the-material-hull" title="Link to this heading"></a></h2>
+<p>A material hull is built from a three-dimensional mesh; <code class="docutils literal notranslate"><span class="pre">MaterialHull::Extract</span></code>
+throws <code class="docutils literal notranslate"><span class="pre">std::invalid_argument</span></code> for a mesh of another dimension. It loops over the
+faces of the mesh and keeps a face when</p>
+<ul class="simple">
+<li><p>its two cells have different block ids, or</p></li>
+<li><p>it is a domain-boundary face. Its far side is the <em>exterior</em>, a material of its
+own with a zero cross section.</p></li>
+</ul>
+<p>A kept face is turned into triangles in the same way the piecewise-linear
+spatial discretization defines the surface of a cell: it is split into one
+triangle per edge around the face centroid, which is the average of the face
+vertices. The tracer therefore sees the faceted geometry of the solver,
+including for non-planar faces, and each hull triangle is a side triangle of the
+discretization, identified by its cell, face and side.</p>
+<p>A face with three vertices is planar, so splitting it does not change the
+surface. It is split all the same: the rule is then the same for every face, at
+the cost of three times as many triangles on tetrahedral meshes and of about one
+fifth more tracing time there.</p>
+<p>Each triangle stores its three vertices, the material on each side, the boundary
+id of a boundary face, and the cell, face and side it comes from. The normal
+<span class="math notranslate nohighlight">\((\mathbf{v}_1 - \mathbf{v}_0) \times (\mathbf{v}_2 - \mathbf{v}_0)\)</span> points
+from the <em>back</em> material, that of the cell that wrote the triangle, to the
+<em>front</em> material. Materials are indices into the sorted list of block ids; the
+index after the last block id is the exterior.</p>
+<p>A material region does not have to be convex, and nothing in the tracer assumes
+it is: a segment may enter and leave the same region several times.</p>
+<section id="parallel-meshes">
+<h3><span class="section-number">8.2.1. </span>Parallel meshes<a class="headerlink" href="#parallel-meshes" title="Link to this heading"></a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">Extract</span></code> is collective. A face between two cells is written by the cell with
+the lower global id, which is a local cell on exactly one rank; the block id of
+the other cell is available there because ghost cells carry their block id. The
+triangles of all ranks are gathered on every rank and sorted by (global cell id,
+face, side). The hull is then the same on every rank and for every
+partitioning, and a rank can trace any segment without communication.</p>
+<p>The cost is the memory of one copy of the hull per rank.</p>
+</section>
+</section>
+<section id="crossing-a-triangle">
+<h2><span class="section-number">8.3. </span>Crossing a triangle<a class="headerlink" href="#crossing-a-triangle" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">IntersectSegmentTriangle</span></code> is the edge-function test of Woop, Benthin and Wald
+(“Watertight Ray/Triangle Intersection”, Journal of Computer Graphics Techniques
+2(1), 2013), in double precision. The triangle is sheared into a frame in which
+the segment runs along one axis. With <span class="math notranslate nohighlight">\(\mathbf{a}\)</span>, <span class="math notranslate nohighlight">\(\mathbf{b}\)</span>,
+<span class="math notranslate nohighlight">\(\mathbf{c}\)</span> the sheared vertices relative to the start point, the edge
+functions are</p>
+<div class="math notranslate nohighlight">
+\[e_{ab} = a_x b_y - a_y b_x, \qquad
+e_{bc} = b_x c_y - b_y c_x, \qquad
+e_{ca} = c_x a_y - c_y a_x ,\]</div>
+<p>and the line of the segment crosses the triangle when the three have the same
+sign and their sum, twice the sheared area of the triangle, is not zero. The
+position of the crossing along the segment is
+<span class="math notranslate nohighlight">\((e_{bc} a_z + e_{ca} b_z + e_{ab} c_z) / (e_{ab} + e_{bc} + e_{ca})\)</span>, a
+fraction of the segment length, and the segment crosses the triangle only when
+this fraction lies in <span class="math notranslate nohighlight">\([0, 1]\)</span>: a triangle beyond either end point is not
+crossed even though the signs agree. The common sign tells whether the segment
+runs from the back side to the front side.</p>
+<p>A segment that passes through an edge or a vertex of the hull must be counted by
+the right triangles: once when it goes through a surface, and either twice or
+not at all when it only touches one. Two rules ensure this.</p>
+<ol class="arabic">
+<li><p><em>The triangles that share an edge compute the same value for it.</em> The edge
+function is evaluated from the two end points taken in lexicographic order,
+in a function that is never inlined, and the sign is flipped for the triangle
+that runs along the edge the other way. The two values are then exact
+opposites. The same holds for the sheared coordinates of a shared vertex. The
+file is compiled without floating-point contraction: a fused multiply-add
+would round one of the two products of an edge function only, so an edge
+function that is exactly zero, as those of a triangle seen edge-on are, could
+become nonzero in some builds and escape the second rule.</p></li>
+<li><p><em>A zero is resolved as an infinitesimal displacement.</em> When an edge function
+is exactly zero the segment passes through the edge or one of its vertices.
+The sign is then that of the edge function of a segment displaced by
+<span class="math notranslate nohighlight">\((\varepsilon, \varepsilon^2)\)</span> in the sheared frame,</p>
+<div class="math notranslate nohighlight">
+\[e(\mathbf{p}, \mathbf{q}) + \varepsilon\,(p_y - q_y) + \varepsilon^2\,(q_x - p_x) ,\]</div>
+<p>which is never zero for an edge of nonzero sheared length. Every triangle
+uses the same displacement, so the triangles report what one displaced
+segment would cross.</p>
+</li>
+</ol>
+<p>A triangle seen edge-on has a zero sheared area and is not crossed.</p>
+</section>
+<section id="lengths-per-material">
+<h2><span class="section-number">8.4. </span>Lengths per material<a class="headerlink" href="#lengths-per-material" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">ComputeMaterialLengths</span></code> turns the crossings of a segment into the lengths
+<span class="math notranslate nohighlight">\(\ell_m\)</span>. The material at the end point of the segment is supplied by the
+caller. Let <span class="math notranslate nohighlight">\(L\)</span> be the length of the segment and <span class="math notranslate nohighlight">\(t_k = f_k L\)</span> the
+distance of crossing <span class="math notranslate nohighlight">\(k\)</span> from the start point, <span class="math notranslate nohighlight">\(f_k \in [0, 1]\)</span> being
+its fraction; the crossing leaves material <span class="math notranslate nohighlight">\(b_k\)</span> and enters material
+<span class="math notranslate nohighlight">\(a_k\)</span>. With <span class="math notranslate nohighlight">\([\cdot]\)</span> equal to one when its condition holds and to zero
+otherwise,</p>
+<div class="math notranslate nohighlight">
+\[\ell_m = [m = m_\text{end}]\,L + \sum_k t_k \bigl([b_k = m] - [a_k = m]\bigr) .\]</div>
+<p>For a segment of length 2 that crosses from material <span class="math notranslate nohighlight">\(A\)</span> into its end
+material <span class="math notranslate nohighlight">\(B\)</span> at its midpoint, <span class="math notranslate nohighlight">\(t_1 = 1\)</span> and the formula gives
+<span class="math notranslate nohighlight">\(\ell_A = 1\)</span> and <span class="math notranslate nohighlight">\(\ell_B = 2 - 1 = 1\)</span>.</p>
+<p>The sum does not depend on the order of the crossings, so they do not have to be
+sorted or paired. It is anchored at the end point for a reason: a crossing at the
+start point has <span class="math notranslate nohighlight">\(t_k \approx 0\)</span> and weighs nothing. A start point that lies
+inside a hull facet, which is the case of every face quadrature point on a material
+interface, therefore needs no special treatment. Whether or not round-off reports
+the facet, the lengths are the same.</p>
+<p>The same crossings give a check. The quantity</p>
+<div class="math notranslate nohighlight">
+\[[m = m_\text{end}] + \sum_k \bigl([b_k = m] - [a_k = m]\bigr)\]</div>
+<p>is one for the material at the start point and zero for every other material.
+<code class="docutils literal notranslate"><span class="pre">ComputeMaterialLengths</span></code> returns the start material found this way, or
+<code class="docutils literal notranslate"><span class="pre">HullSegmentTracer::INVALID_MATERIAL</span></code> when the crossings do not satisfy the
+identity, which means a crossing was missed or counted twice. It also returns
+<code class="docutils literal notranslate"><span class="pre">INVALID_MATERIAL</span></code> when a length is negative by more than <span class="math notranslate nohighlight">\(10^{-9} L\)</span>,
+which means that crossings were missed in pairs, and when a material index is
+out of range. A caller that knows the material at the start point should
+compare.</p>
+<p>These checks can miss errors. A segment that enters a material and leaves it
+again, with both crossings missed, keeps every net count and every length
+nonnegative: the check passes and the length inside is assigned to the material
+around it.</p>
+<p>The start material is only defined for a start point that does not lie on a
+facet between two materials. On such a facet, the crossing at fraction zero may
+be reported or not; the lengths are the same either way, but the returned start
+material is the material on either side of the facet. A caller that compares
+must then accept both. The end-point rule below does not apply to start points:
+a start point may lie inside any facet.</p>
+<p>A start point on an edge or a vertex of the hull is different, because each of
+the facets that meet there rounds its own fraction. A segment that leaves the
+edge of a region tangentially touches the region and crosses either no facet or
+two, both at fractions within round-off of zero; if one of them rounds into
+<span class="math notranslate nohighlight">\([0, 1]\)</span> and the other does not, the crossings are inconsistent and
+<code class="docutils literal notranslate"><span class="pre">INVALID_MATERIAL</span></code> is returned, although the lengths are well defined. The same
+holds on an edge where three materials meet. A caller whose start points can lie
+on an edge of the hull must therefore handle <code class="docutils literal notranslate"><span class="pre">INVALID_MATERIAL</span></code>, for instance
+by moving the start point slightly into its cell and tracing again.</p>
+<section id="the-end-point">
+<h3><span class="section-number">8.4.1. </span>The end point<a class="headerlink" href="#the-end-point" title="Link to this heading"></a></h3>
+<p>A crossing at the end point has the full weight <span class="math notranslate nohighlight">\(L\)</span>, so the end point must
+not lie on a facet that can be reported. <code class="docutils literal notranslate"><span class="pre">MaterialHull::FindEndPointExclusions</span></code>
+handles this once per end point, not per segment: it tests every triangle of the
+hull, at a cost proportional to the size of the hull.</p>
+<ul class="simple">
+<li><p>a point inside a material touches no triangle;</p></li>
+<li><p>a point on the domain boundary returns the boundary triangles that contain it.
+They are passed to the tracer as excluded triangles, and the end material is
+that of the cell the point belongs to;</p></li>
+<li><p>a point on a facet between two materials has no defined end material, and the
+function throws <code class="docutils literal notranslate"><span class="pre">std::invalid_argument</span></code>.</p></li>
+</ul>
+<p>The exclusions assume that the segment reaches the point from inside the domain,
+through a cell that contains the point. A segment that reaches a boundary point
+from the exterior, which can happen in a non-convex domain, crosses an excluded
+triangle at the point, and that crossing is not reported. With the material of
+the cell as end material its crossings are then inconsistent, or consistent with
+a start material other than the material at the start point: a segment with no
+other crossing, such as one from outside a cube to a point of its face, is
+consistent with either end material. The procedure therefore needs the material
+at the start point. A caller that cannot rule out an exterior approach compares
+it with the start material returned, and when they differ traces again with the
+exterior as end material.</p>
+<p>A triangle is matched when it passes within <span class="math notranslate nohighlight">\(10^{-10}\)</span> times its longest
+edge of the point, whether or not it contains it, so that a point given with a
+little round-off is still found on its face. Near an end point, the hull must
+therefore not have two surfaces closer than this distance, such as the two walls
+of a narrow vacuum gap or the two sides of a very thin layer, and an end point
+must not lie this close to a facet it is not on: such a facet is excluded too.</p>
+<p>The fraction of a crossing carries a round-off of a few units in the last place,
+so a facet within about <span class="math notranslate nohighlight">\(10^{-16} L\)</span> of the end point can be reported or
+missed. This is why the end point must be farther than this round-off, about
+<span class="math notranslate nohighlight">\(10^{-15} L\)</span>, from every facet that is not excluded. The tolerance above
+covers this as long as <span class="math notranslate nohighlight">\(L\)</span> is less than about <span class="math notranslate nohighlight">\(10^5\)</span> times the
+length of the edges of the hull near the end point.</p>
+</section>
+</section>
+<section id="implementation">
+<h2><span class="section-number">8.5. </span>Implementation<a class="headerlink" href="#implementation" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">HullSegmentTracer</span></code> is the interface: it is built from a hull, <code class="docutils literal notranslate"><span class="pre">Trace</span></code> returns the
+crossings of a batch of segments and <code class="docutils literal notranslate"><span class="pre">TraceLengths</span></code> their lengths per material.
+A tracer is only read after construction, so several threads may trace with it at
+the same time.</p>
+<p><code class="docutils literal notranslate"><span class="pre">BruteForceSegmentTracer</span></code> tests every triangle against every segment. It is the
+reference for tests.</p>
+<p><code class="docutils literal notranslate"><span class="pre">BVHSegmentTracer</span></code> is the tracer for production use. It builds a binary
+bounding volume hierarchy with the binned surface-area heuristic and tests only
+the triangles in the boxes a segment passes through. The boxes are padded by
+more than the round-off of the box test and of the triangle test, including the
+round-off from a start point far from the origin, and both tracers use the same
+triangle test, so their crossings are identical.</p>
+<p><code class="docutils literal notranslate"><span class="pre">HullSegmentTracer::Create</span></code> selects a tracer by name; there is no default. A
+tracer built on a third-party library would be a third implementation of the
+interface, enabled by its own CMake option.</p>
+</section>
+<section id="verification">
+<h2><span class="section-number">8.6. </span>Verification<a class="headerlink" href="#verification" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">test/unit/framework/mesh/material_hull_test.cc</span></code> and <code class="docutils literal notranslate"><span class="pre">hull_segment_tracer_test.cc</span></code>
+run at one, two and four ranks. The reference is a description of the materials
+on a grid of boxes that shares no code with the tracer: its triangles are written
+down directly and the length of a segment in each material is obtained by
+clipping the segment against every box. The tests cover segments through hull
+vertices and edges, a non-convex region that is entered more than once, an edge
+where three materials meet, start points on a facet, end points at a corner of
+the domain, a start point far from the origin, a segment in the plane of a
+triangle, tracing against every cell face, the cell-by-cell walk of
+<code class="docutils literal notranslate"><span class="pre">RayTracer</span></code>, and every quadrature point of a regular mesh whose source is
+placed so that some paths pass exactly through mesh edges.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="parallelization.html" class="btn btn-neutral float-left" title="7. Parallel Sweeps" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="adjoint.html" class="btn btn-neutral float-right" title="9. Adjoint Flux Formalism" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
