@@ -74,6 +74,11 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
 
   if (repartitioned)
   {
+    // The lagged angular flux of the restart belongs to the original partition and is not used.
+    // The solve starts from zero lagged angular flux.
+    for (const auto& gs : do_problem.GetGroupsets())
+      if (gs.angle_agg)
+        gs.angle_agg->ZeroIncomingDelayedPsi();
     do_problem.NormalizeLoadedAdjointSolutionOrientation(file_adjoint_solution_reoriented);
     return success;
   }
@@ -130,6 +135,7 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
         log.Log0Warning() << do_problem.GetName() << ": the lagged angular flux `" << delayed_name
                           << "` of the restart does not match this problem's sweep layout and "
                              "is not used. The solve starts from zero lagged angular flux.";
+        gs.angle_agg->ZeroIncomingDelayedPsi();
       }
     }
     ++gs_id;

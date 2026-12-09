@@ -3155,6 +3155,44 @@
     ]
   },
   {
+    "file": "restart_lagged_flux_roundtrip.py",
+    "outfileprefix": "restart_lagged_flux_reset",
+    "args": ["reset=True"],
+    "comment": "A steady-state restart whose lagged angular flux has another layout or partition starts from zero lagged angular flux, also on a problem that holds lagged flux from an earlier solve (anchor: a new problem that reads a restart without lagged flux)",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "LAGGED_RESET_LAYOUT_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "LAGGED_RESET_PARTITION_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "LAGGED_RESET_SENSITIVE=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "restart_lagged_flux_roundtrip.py",
+    "comment": "A restart keeps the lagged angular flux of opposing reflecting boundaries: one sweep from the restart gives the converged flux of an uninterrupted host AAH solve (host AAH)",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "LAGGED_ROUNDTRIP_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "LAGGED_ROUNDTRIP_SENSITIVE=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "restart_lagged_flux_roundtrip.py",
+    "comment": "A restart keeps the lagged angular flux of opposing reflecting boundaries: one sweep from the restart gives the converged flux of an uninterrupted host AAH solve (device AAH)",
+    "outfileprefix": "restart_lagged_flux_roundtrip_gpu",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "use_gpus=True"
+    ],
+    "checks": [
+      {"type": "KeyValuePair", "key": "LAGGED_ROUNDTRIP_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "LAGGED_ROUNDTRIP_SENSITIVE=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
     "file": "ags_single_pass_groupsets.py",
     "comment": "AGS iteration stops after one pass when no groupset feeds an earlier one in the solve order, which ags_groupset_order sets (auto solves adjoint groupsets from low to high energy), iterates when one does, is invariant to the source scale, and its default check is relative. When it iterates, the log names the blocking transfer and the reverse order or the groups that must share a groupset, and that grouping converges in one pass. The reference conserves particles, and the one-pass test ignores cross-section groups beyond the simulated ones.",
     "num_procs": 1,
