@@ -273,19 +273,16 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
                          "OpenMC scattering matrix in " + file_name +
                            " has more entries than its group ranges require.");
 
-    if (pairs > 0)
+    mgxs.transfer_matrices_.assign(moments, SparseMatrix(mgxs.num_groups_, mgxs.num_groups_));
+    size_t index = 0;
+    for (unsigned int gp = 0; gp < mgxs.num_groups_; ++gp)
     {
-      mgxs.transfer_matrices_.assign(moments, SparseMatrix(mgxs.num_groups_, mgxs.num_groups_));
-      size_t index = 0;
-      for (unsigned int gp = 0; gp < mgxs.num_groups_; ++gp)
-      {
-        if (g_min[gp] > g_max[gp])
-          continue;
-        for (int g = g_min[gp] - 1; g < g_max[gp]; ++g)
-          for (size_t n = 0; n < moments; ++n)
-            mgxs.transfer_matrices_[n].Insert(
-              static_cast<unsigned int>(g), gp, flat_scatter_matrix[index++]);
-      }
+      if (g_min[gp] > g_max[gp])
+        continue;
+      for (int g = g_min[gp] - 1; g < g_max[gp]; ++g)
+        for (size_t n = 0; n < moments; ++n)
+          mgxs.transfer_matrices_[n].Insert(
+            static_cast<unsigned int>(g), gp, flat_scatter_matrix[index++]);
     }
   }
 

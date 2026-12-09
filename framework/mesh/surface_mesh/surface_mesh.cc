@@ -729,20 +729,8 @@ SurfaceMesh::ImportFromMshFiles(const char* fileName, bool as_poly = false)
     const size_t total_nodes = newFace->v_indices.size();
 
     for (size_t e = 0; e < total_nodes; ++e)
-    {
-      std::vector<int> side_indices(total_nodes);
-      side_indices[0] = newFace->v_indices[e];
-
-      if (e < total_nodes - 1)
-        side_indices[1] = newFace->v_indices[e + 1];
-      else
-        side_indices[1] = newFace->v_indices[0];
-
-      side_indices[2] = -1;
-      side_indices[3] = -1;
-
-      newFace->edges.push_back(side_indices);
-    }
+      newFace->edges.push_back(
+        {newFace->v_indices[e], newFace->v_indices[(e + 1) % total_nodes], -1, -1});
 
     poly_faces_.push_back(newFace);
     physical_region_map_.push_back(physical_reg);

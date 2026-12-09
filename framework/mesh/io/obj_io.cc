@@ -10,7 +10,6 @@
 #include <algorithm>
 #include <optional>
 #include <stdexcept>
-#include <unordered_map>
 
 namespace opensn
 {
@@ -93,7 +92,6 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
   int line_no = 0;
   std::string file_line;
   std::optional<unsigned int> material_id;
-  std::unordered_map<std::string, unsigned int> material_ids;
   while (std::getline(file, file_line))
   {
     file_line = StringTrim(file_line);
@@ -117,14 +115,10 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
                                  ": OBJ material must appear after an object declaration.");
       log.Log0Verbose1() << "New material at cell count: " << block_data.back().cells.size();
 
-      const auto comment = file_line.find('#', first_word.size());
-      const auto name =
-        StringTrim(file_line.substr(first_word.size(), comment - first_word.size()));
-      if (name.empty())
-        throw std::runtime_error(options.file_name + ":" + std::to_string(line_no) +
-                                 ": OBJ usemtl requires a material name.");
-      const auto material = material_ids.try_emplace(name, material_ids.size()).first;
-      material_id = material->second;
+      if (not material_id.has_value())
+        material_id = 0;
+      else
+        ++material_id.value();
     }
     else if (first_word == "v")
     {
@@ -214,8 +208,8 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
     } // if (first_word == "l")
   }
   file.close();
-  if (not material_ids.empty())
-    log.Log0Verbose0() << "Max material id: " << material_ids.size() - 1;
+  if (material_id.has_value())
+    log.Log0Verbose0() << "Max material id: " << material_id.value();
 
   // Error checks
   for (const auto& block : block_data)
