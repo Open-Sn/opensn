@@ -202,9 +202,12 @@ forms :math:`D_{C,g}=1/(3\overline{\Sigma}_{tr,C,g})`, and then weights
 :math:`D_{C,g}` by :math:`\sum_{m\in C}|\Phi_{C,m,g}|` over the fine groups in
 :math:`G`. This order is important: directly averaging material diffusion
 coefficients would average the inverse transport cross section and gives a
-different result in mixed materials. A zero or near-zero homogenized transport
-cross section uses the same bounded diffusion coefficient as the material
-cross-section implementation, :math:`D=1/(3\times10^{-12})`. Each coarse cell
+different result in mixed materials. A group whose homogenized transport cross
+section is below the problem option ``dsa_void_sigma_tr`` is void. It instead
+weights the diffusion coefficients that the diffusion acceleration methods use
+in the materials of the coarse cell, which are ``V/S`` in void groups
+(:ref:`theory_dsa_void_diffusion`). Otherwise a homogenized transport cross
+section below :math:`10^{-12}` is limited to :math:`10^{-12}`. Each coarse cell
 has one diffusion coefficient per coarse group, and both sides of an interface
 use it.
 

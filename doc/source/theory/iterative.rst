@@ -396,8 +396,10 @@ keeps :math:`D_g = 1/(3\sigma_{tr,g})`, which is limited to
 :math:`1/(3 \cdot 10^{-12})`. In Cartesian geometry, :math:`V` and :math:`S`
 are the measures of the mesh cells and faces in the mesh dimension. In r-z and
 1D spherical geometry, they are integrals with the radial weight :math:`r` or
-:math:`r^2` of the discretization, :math:`V_r = \int_r w\,dA` and
-:math:`S_r = \int_{\partial r} w\,dl`. These are the volume and area of the
+:math:`r^2` of the discretization. In r-z geometry, :math:`V_r = \int_r r\,dA`
+and :math:`S_r = \int_{\partial r} r\,dl`. In 1D spherical geometry,
+:math:`V_r = \int_r r^2\,dr` and :math:`S_r` is the sum of :math:`r^2` over the
+end points of the interval that are walls. These are the volume and area of the
 revolved region divided by :math:`2\pi` or :math:`4\pi`, so :math:`V_r/S_r` is
 the ratio of the revolved region. For a spherical shell between radii
 :math:`r_1` and :math:`r_2` with walls at both radii, it is
@@ -841,7 +843,10 @@ the acceleration methods,
    \frac{\displaystyle\sum_{m\in I} D_{m,g_f}|\Phi_{I,m,g_f}|}
    {\displaystyle\sum_{m\in I}|\Phi_{I,m,g_f}|},
 
-which are :math:`V_m/S_m` in the void groups of a material. Elsewhere a
+which are the coefficients :math:`D_{m,g}` of
+:ref:`theory_dsa_void_diffusion` in the void groups of a material, or
+:math:`1/(3\sigma_{tr,g})`, limited to :math:`1/(3 \cdot 10^{-12})`, for a
+material without walls. Elsewhere a
 homogenized transport cross section below :math:`10^{-12}` is limited to
 :math:`10^{-12}`.
 

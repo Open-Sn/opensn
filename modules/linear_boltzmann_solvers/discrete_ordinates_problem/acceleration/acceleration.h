@@ -127,8 +127,9 @@ class LBSGroupset;
  * GetDSADiffusionCoefficient, of the problem's mode (forward or adjoint).
  *
  * `time_absorption_scale` is 1/(theta dt) for a time-dependent problem and 0 otherwise. The time
- * absorption tau_g = 1/(v_g theta dt) is added to the removal cross section and to the transport
- * cross section in the diffusion coefficient, D_g = 1/(3 (sigma_tr,g + tau_g)).
+ * absorption tau_g = 1/(v_g theta dt) is added to the removal cross section and to the diffusion
+ * coefficient, D_g = D0_g / (1 + 3 D0_g tau_g), where D0_g is the coefficient of
+ * GetDSADiffusionCoefficient. When D0_g = 1/(3 sigma_tr,g), this is 1/(3 (sigma_tr,g + tau_g)).
  */
 std::map<unsigned int, Multigroup_D_and_sigR>
 PackGroupsetXS(const DiscreteOrdinatesProblem& do_problem,

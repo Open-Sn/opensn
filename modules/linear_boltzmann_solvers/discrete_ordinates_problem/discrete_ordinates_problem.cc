@@ -1454,40 +1454,31 @@ DiscreteOrdinatesProblem::BuildDSAVoidDiffusionCoefficients()
     }
   }
 
-  // Every rank gets the parts of every region and adds them in rank order.
-  std::vector<uint64_t> local_labels;
-  std::vector<double> local_values;
+  // The parts of each region go to one rank, its owner, which adds them in rank order. Only the
+  // number of regions and the extreme V / S of each material are then reduced over all ranks.
+  const auto num_ranks = static_cast<uint64_t>(mpi_comm.size());
+  std::map<int, std::vector<uint64_t>> labels_to_owner;
+  std::map<int, std::vector<double>> values_to_owner;
   for (const auto& [region_label, values] : local_regions)
   {
-    local_labels.push_back(region_label);
-    local_values.insert(local_values.end(), values.begin(), values.end());
+    const auto owner = static_cast<int>(region_label % num_ranks);
+    labels_to_owner[owner].push_back(region_label);
+    auto& owner_values = values_to_owner[owner];
+    owner_values.insert(owner_values.end(), values.begin(), values.end());
   }
-  const int num_ranks = mpi_comm.size();
-  std::vector<int> label_counts(num_ranks, 0);
-  mpi_comm.all_gather(static_cast<int>(local_labels.size()), label_counts);
-  std::vector<int> label_offsets(num_ranks, 0), value_counts(num_ranks, 0),
-    value_offsets(num_ranks, 0);
-  for (int r = 0; r < num_ranks; ++r)
-  {
-    value_counts[r] = 3 * label_counts[r];
-    if (r > 0)
-    {
-      label_offsets[r] = label_offsets[r - 1] + label_counts[r - 1];
-      value_offsets[r] = value_offsets[r - 1] + value_counts[r - 1];
-    }
-  }
-  std::vector<uint64_t> all_labels;
-  std::vector<double> all_values;
-  mpi_comm.all_gather(local_labels, all_labels, label_counts, label_offsets);
-  mpi_comm.all_gather(local_values, all_values, value_counts, value_offsets);
+  const auto received_labels = MapAllToAll(labels_to_owner);
+  const auto received_values = MapAllToAll(values_to_owner);
   std::map<uint64_t, std::array<double, 3>> regions;
-  for (size_t i = 0; i < all_labels.size(); ++i)
+  for (const auto& [rank, labels] : received_labels)
   {
-    auto& region =
-      regions.try_emplace(all_labels[i], std::array<double, 3>{all_values[3 * i], 0.0, 0.0})
-        .first->second;
-    region[1] += all_values[3 * i + 1];
-    region[2] += all_values[3 * i + 2];
+    const auto& values = received_values.at(rank);
+    for (size_t i = 0; i < labels.size(); ++i)
+    {
+      auto& region = regions.try_emplace(labels[i], std::array<double, 3>{values[3 * i], 0.0, 0.0})
+                       .first->second;
+      region[1] += values[3 * i + 1];
+      region[2] += values[3 * i + 2];
+    }
   }
 
   // A material uses the largest V / S of its regions in all of them. A D well below a region's own
@@ -1495,19 +1486,26 @@ DiscreteOrdinatesProblem::BuildDSAVoidDiffusionCoefficients()
   // the material get a larger D rather than the large ones a smaller one.
   // Regions without walls (bounded only by reflecting boundaries) are ignored, and a material
   // whose regions all lack walls keeps its own D.
-  std::vector<size_t> num_regions(num_materials, 0);
-  std::vector<double> min_length(num_materials, std::numeric_limits<double>::max());
-  std::vector<double> max_length(num_materials, 0.0);
+  std::vector<size_t> local_num_regions(num_materials, 0);
+  std::vector<double> local_min_length(num_materials, std::numeric_limits<double>::max());
+  std::vector<double> local_max_length(num_materials, 0.0);
   for (const auto& [region_label, region] : regions)
   {
     if (region[2] <= 0.0)
       continue;
     const auto m = static_cast<size_t>(region[0]);
     const double length = region[1] / region[2];
-    ++num_regions[m];
-    min_length[m] = std::min(min_length[m], length);
-    max_length[m] = std::max(max_length[m], length);
+    ++local_num_regions[m];
+    local_min_length[m] = std::min(local_min_length[m], length);
+    local_max_length[m] = std::max(local_max_length[m], length);
   }
+  std::vector<size_t> num_regions(num_materials, 0);
+  std::vector<double> min_length(num_materials, 0.0);
+  std::vector<double> max_length(num_materials, 0.0);
+  const auto count = static_cast<int>(num_materials);
+  mpi_comm.all_reduce(local_num_regions.data(), count, num_regions.data(), mpi::op::sum<size_t>());
+  mpi_comm.all_reduce(local_min_length.data(), count, min_length.data(), mpi::op::min<double>());
+  mpi_comm.all_reduce(local_max_length.data(), count, max_length.data(), mpi::op::max<double>());
 
   for (size_t m = 0; m < num_materials; ++m)
   {
