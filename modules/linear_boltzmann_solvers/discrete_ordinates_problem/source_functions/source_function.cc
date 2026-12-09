@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/source_functions/source_function.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
 #include "framework/mesh/mesh/mesh.h"
@@ -11,7 +12,8 @@
 namespace opensn
 {
 
-SourceFunction::SourceFunction(const LBSProblem& lbs_problem) : lbs_problem_(lbs_problem)
+SourceFunction::SourceFunction(const DiscreteOrdinatesProblem& do_problem)
+  : do_problem_(do_problem), lbs_problem_(do_problem)
 {
 }
 
@@ -311,6 +313,37 @@ SourceFunction::AddVolumetricSources(const LBSGroupset& groupset,
         } // for node i
       } // for subscriber
     } // for volumetric source
+  }
+}
+
+void
+SourceFunction::AddCSDAAnnihilationSources(const LBSGroupset& groupset,
+                                           const GroupsetBlockedSpan<double>& q,
+                                           const GroupsetBlockedSpan<const double>& /*unused*/,
+                                           const SourceFlags source_flags)
+{
+  const auto& annihilations = do_problem_.GetCSDAAnnihilations();
+  if (annihilations.empty() or not(source_flags & APPLY_AGS_SCATTER_SOURCES))
+    return;
+
+  const auto& grid = lbs_problem_.GetGrid();
+  const auto& discretization = lbs_problem_.GetSpatialDiscretization();
+  const auto& cell_transport_views = lbs_problem_.GetCellTransportViews();
+  const auto& emission = do_problem_.GetCSDAAnnihilationSource();
+  const auto q_block =
+    q.Block(lbs_problem_.GetFluxMomentLayout().GetGroupBlock(groupset.first_group));
+  for (size_t a = 0; a < annihilations.size(); ++a)
+  {
+    const auto g_photon = annihilations[a].photon_group;
+    if (g_photon < groupset.first_group or g_photon > groupset.last_group)
+      continue;
+    for (const auto& cell : grid->GetLocalCells())
+    {
+      const auto& transport_view = cell_transport_views[cell->local_id];
+      for (int i = 0; i < transport_view.GetNumNodes(); ++i)
+        q_block[transport_view.MapBlockDOF(i, 0, g_photon)] +=
+          emission[a][discretization.MapDOFLocal(*cell, i)];
+    }
   }
 }
 

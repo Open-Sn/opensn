@@ -487,7 +487,9 @@ In OpenSn, AGS:
 
 Why this matters:
 
-- if the problem has only one groupset, AGS is irrelevant
+- if the problem has only one groupset, AGS is irrelevant, except in a CSDA
+  problem with positron annihilation, whose annihilation source AGS iterates
+  (see :doc:`csda`)
 - if the problem has multiple groupsets, AGS is part of the main solve
   algorithm, not just a logging detail
 - in fixed-source and time-dependent solves with fission, fission that emits

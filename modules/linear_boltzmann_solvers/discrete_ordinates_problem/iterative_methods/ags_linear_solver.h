@@ -45,12 +45,23 @@ public:
 
   const IterationSummary& GetLastSolveSummary() const { return last_solve_; }
 
+  /**
+   * Sets whether the problem has an across-groupset source that lags the flux by one iteration,
+   * such as CSDA positron annihilation. Such a solve never stops after one pass, and it iterates
+   * and reports its convergence even with one groupset.
+   */
+  void SetHasLaggedSource(bool has_lagged_source) { has_lagged_source_ = has_lagged_source; }
+
+  /// True when Solve reports its own convergence: with several groupsets or a lagged source.
+  bool ReportsConvergence() const { return wgs_solvers_.size() > 1 or has_lagged_source_; }
+
 private:
   LBSProblem& lbs_problem_; // NOLINT(clang-diagnostic-unused-private-field)
   std::vector<std::shared_ptr<LinearSolver>> wgs_solvers_;
   unsigned int max_iterations_;
   double tolerance_;
   bool verbose_;
+  bool has_lagged_source_ = false;
   IterationSummary last_solve_;
   /// Why the last solve could not stop after one pass over the groupsets (empty when it could). A
   /// solve logs its reason only when it differs from this one.

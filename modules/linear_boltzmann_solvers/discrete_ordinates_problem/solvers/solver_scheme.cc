@@ -75,7 +75,9 @@ MakeAGSSolver(DiscreteOrdinatesProblem& problem,
 {
   const auto& options = problem.GetOptions();
   auto ags_solver = std::make_shared<AGSLinearSolver>(problem, wgs_solvers);
-  if (problem.GetNumGroupsets() == 1)
+  // CSDA positron annihilation is an across-groupset source, lagged by one iteration, so it needs
+  // the across-groupset iteration even with one groupset.
+  if (problem.GetNumGroupsets() == 1 and problem.GetCSDAAnnihilations().empty())
   {
     ags_solver->SetMaxIterations(1);
     ags_solver->SetVerbosity(false);
@@ -88,6 +90,7 @@ MakeAGSSolver(DiscreteOrdinatesProblem& problem,
     ags_solver->SetVerbosity(options.verbose_inner_iterations);
   }
   ags_solver->SetTolerance(options.ags_tolerance);
+  ags_solver->SetHasLaggedSource(not problem.GetCSDAAnnihilations().empty());
 
   return ags_solver;
 }

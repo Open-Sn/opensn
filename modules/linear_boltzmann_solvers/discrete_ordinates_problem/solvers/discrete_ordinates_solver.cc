@@ -113,10 +113,10 @@ DiscreteOrdinatesSolver::CheckTransportSolveConverged(const std::string& what) c
 {
   IterationSummary summary;
   std::string label;
-  if (do_problem_->GetNumGroupsets() > 1)
+  auto ags_solver = do_problem_->GetAGSSolver();
+  OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
+  if (ags_solver->ReportsConvergence())
   {
-    auto ags_solver = do_problem_->GetAGSSolver();
-    OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
     summary = ags_solver->GetLastSolveSummary();
     label = "AGS";
   }
