@@ -547,6 +547,13 @@ TEST(OpenMCImportTest, RejectsIncompleteCompressedScatteringData)
                std::logic_error);
   EXPECT_THROW(Load(With(valid, {{"scatter_data/scatter_matrix", Dataset1D({0.1, 0.2, 0.3})}})),
                std::logic_error);
+
+  // Inverted ranges with no entries give a zero transfer matrix, not an empty list.
+  const auto empty = Load(With(valid,
+                               {{"scatter_data/scatter_matrix", Dataset1D({})},
+                                {"scatter_data/g_max", Dataset1D({0.0, 0.0})}}));
+  EXPECT_EQ(empty.GetTransferMatrices().size(), 1U);
+  ExpectVectorNear(empty.GetSigmaAbsorption(), empty.GetSigmaTotal());
 }
 
 TEST(OpenMCImportTest, ValidatesOptionalInverseVelocityAndCustomCoefficients)

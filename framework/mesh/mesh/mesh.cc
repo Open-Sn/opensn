@@ -241,8 +241,9 @@ Mesh::SetOrthogonalBoundaries()
   std::size_t local_off_axis = 0;
   std::size_t local_inside = 0;
   Vector3 first_bad_face;
-  for (auto& cell : local_cells_)
-    for (auto& face : cell->faces)
+  const auto name_boundary_faces = [&](Cell& cell, const bool local)
+  {
+    for (auto& face : cell.faces)
     {
       if (face.has_neighbor)
         continue;
@@ -266,6 +267,8 @@ Mesh::SetOrthogonalBoundaries()
         face.neighbor_id = GetBoundaryNameMap().at(names[side]);
         continue;
       }
+      if (not local)
+        continue;
       if (local_off_axis + local_inside == 0)
         first_bad_face = face.centroid;
       if (side == none)
@@ -273,6 +276,12 @@ Mesh::SetOrthogonalBoundaries()
       else
         ++local_inside;
     }
+  };
+  for (auto& cell : local_cells_)
+    name_boundary_faces(*cell, true);
+  // Ghost copies take the boundary IDs that their owners give them. Only owners count bad faces.
+  for (auto& cell : ghost_cells_)
+    name_boundary_faces(*cell, false);
   std::size_t off_axis = 0;
   std::size_t inside = 0;
   mpi_comm.all_reduce(local_off_axis, off_axis, mpi::op::sum<std::size_t>());
@@ -881,15 +890,12 @@ void
 Mesh::SetUniformBoundaryID(const std::string& boundary_name)
 {
   auto bndry_id = MakeBoundaryID(boundary_name);
-  for (auto& cell : local_cells_)
-  {
-    for (auto& face : cell->faces)
-    {
-      if (face.has_neighbor)
-        continue;
-      face.neighbor_id = bndry_id;
-    }
-  }
+  // Ghost copies take the boundary IDs that their owners give them.
+  for (const auto* cells : {&local_cells_, &ghost_cells_})
+    for (const auto& cell : *cells)
+      for (auto& face : cell->faces)
+        if (not face.has_neighbor)
+          face.neighbor_id = bndry_id;
   SetBoundaryName(bndry_id, boundary_name);
 }
 
@@ -916,6 +922,11 @@ Mesh::SetBoundaryIDFromLogicalVolume(const LogicalVolume& log_vol,
       }
     }
   }
+  // Ghost copies take the boundary IDs that their owners give them.
+  for (auto& cell : ghost_cells_)
+    for (auto& face : cell->faces)
+      if (not face.has_neighbor and log_vol.Inside(face.centroid) == sense)
+        face.neighbor_id = bndry_id;
 
   int global_num_faces_modified = 0;
   mpi_comm.all_reduce(num_faces_modified, global_num_faces_modified, mpi::op::sum<int>());
