@@ -10,8 +10,8 @@ cells. The void has an explicit zero transfer matrix. Power iteration with the a
 diffusion coefficient. Both use k_tol = 1e-10.
   KV_K_DIFF_PCM: (k - k_ref) / k_ref in pcm (0 to the k tolerance).
   KV_CONVERGED: 1 if the accelerated power iteration converged within 1000 iterations.
-  KV_POWER_ITERATIONS: power iterations of the accelerated solve. V / S gives 19 (scdsa) and the
-    bounded coefficient 1/(3e-12) of dsa_void_sigma_tr = 0 gives 23. The sweep count is not
+  KV_POWER_ITERATIONS: power iterations of the accelerated solve. V / S gives 11 (scdsa) and the
+    bounded coefficient 1/(3e-12) of dsa_void_sigma_tr = 0 gives 17. The sweep count is not
     checked because the GMRES iterations within each power iteration vary with the platform.
     CMFD takes about 85 power iterations, but it converges slowly on this problem and the count
     varies with the platform, so only its convergence is checked. With the bounded coefficient
@@ -87,8 +87,7 @@ def solve(acceleration):
     )
     kwargs = {}
     if acceleration == "scdsa":
-        kwargs["acceleration"] = SCDSAAcceleration(problem=problem, sdm="pwld",
-                                                   l_abs_tol=1.0e-12, pi_k_tol=1.0e-12)
+        kwargs["acceleration"] = SCDSAAcceleration(problem=problem)
     elif acceleration == "cmfd":
         kwargs["acceleration"] = CMFDAcceleration(problem=problem)
     elif acceleration is not None:

@@ -60,6 +60,9 @@ public:
 
   void SetGroupsetOrder(AGSGroupsetOrder order) { groupset_order_ = order; }
 
+  /// Whether Solve solves the last groupset first.
+  bool SolvesInDescendingOrder() const;
+
   const IterationSummary& GetLastSolveSummary() const { return last_solve_; }
 
   /**

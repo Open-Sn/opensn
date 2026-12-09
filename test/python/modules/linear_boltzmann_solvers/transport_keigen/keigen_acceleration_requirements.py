@@ -9,10 +9,11 @@ accepted.
 Each pair below is a configuration that violates a requirement and, where useful, the closest
 configuration that satisfies it:
 
-1. SCDSA with two groupsets (rejected).
+1. SCDSA with two groupsets (accepted).
 2. Power iteration without acceleration on a problem with a zero-strength isotropic boundary
    (accepted: a zero-strength isotropic boundary is not an external source).
-3. SCDSA with an AAH sweep and l_max_its=1 (rejected: unstable with lagged angular fluxes), and
+3. SCDSA with an AAH sweep and l_max_its=1 (accepted: SCDSA corrects the lagged angular fluxes),
+   and
 4. the same with l_max_its=2 (accepted).
 5. An acceleration object created for a different problem than the solver's (rejected).
 6. NonLinearKEigenSolver with WGDSA on two groupsets (rejected), and
@@ -20,18 +21,18 @@ configuration that satisfies it:
 8. CMFD in 1D spherical geometry (rejected: the coarse balance mixes spherical face areas with
    slab-length volumes), and
 9. CMFD in RZ geometry (accepted).
-10. SCDSA with sdm="pwlc" in 1D spherical geometry (rejected: the correction diverges), and
+10. SCDSA with sdm="pwlc" in 1D spherical geometry (rejected: only the MIP correction is
+    supported), and
 11. SCDSA with sdm="pwld" in 1D spherical geometry (accepted).
 12. A reactor-lattice CMFD mesh with one origin value and one shape value (rejected).
 13. A reactor-lattice CMFD mesh with a negative pitch (rejected).
 14. A Cartesian CMFD mesh with decreasing edges (rejected).
 15. A valid 2-by-2 reactor-lattice CMFD mesh (accepted and creates four coarse cells).
-16. sweeps_per_update with SCDSA acceleration (rejected: it applies only with CMFD).
+16. sweeps_per_update with SCDSA acceleration (accepted).
 
-17-19. For SCDSA with CBC, opposing reflecting boundaries add delayed
-    angular degrees of freedom. Each rank rejects one sweep and accepts two.
-    With vacuum boundaries and no delayed angular degrees of freedom, each rank
-    accepts one sweep.
+17-19. SCDSA with CBC, where opposing reflecting boundaries add delayed angular degrees of
+    freedom on one rank, accepts one and two sweeps per iteration, and so does each rank with
+    vacuum boundaries and no delayed angular degrees of freedom.
 
 Checks:
   KEIGEN_ACCELERATION_REQUIREMENTS_PASSED: count of the 19 cases with the expected result.
@@ -174,7 +175,7 @@ if __name__ == "__main__":
     problem = xy_problem(xy_grid, fissile2, 2,
                          [groupset((0, 0), xy_quad()), groupset((1, 1), xy_quad())])
     passed += on_all_ranks(
-        outcome(pi(problem, SCDSAAcceleration(problem=problem)), "single groupset") == "rejected"
+        outcome(pi(problem, SCDSAAcceleration(problem=problem))) == "accepted"
     )
 
     # Case 2
@@ -185,8 +186,7 @@ if __name__ == "__main__":
     # Cases 3 and 4
     problem = xy_problem(xy_grid, fissile, 1, [groupset((0, 0), xy_quad(), l_max_its=1)])
     passed += on_all_ranks(
-        outcome(pi(problem, SCDSAAcceleration(problem=problem)),
-                "one sweep per iteration") == "rejected"
+        outcome(pi(problem, SCDSAAcceleration(problem=problem))) == "accepted"
     )
     problem = xy_problem(xy_grid, fissile, 1, [groupset((0, 0), xy_quad())])
     passed += on_all_ranks(
@@ -224,7 +224,7 @@ if __name__ == "__main__":
     problem = curvilinear_problem(sph_grid, fissile, sph_quad())
     passed += on_all_ranks(
         outcome(pi(problem, SCDSAAcceleration(problem=problem, sdm="pwlc")),
-                'sdm="pwlc" is not supported in 1D spherical geometry') == "rejected"
+                'sdm="pwlc" is not supported') == "rejected"
     )
     problem = curvilinear_problem(sph_grid, fissile, sph_quad())
     passed += on_all_ranks(
@@ -278,9 +278,8 @@ if __name__ == "__main__":
             PowerIterationKEigenSolver(problem=problem,
                                        acceleration=SCDSAAcceleration(problem=problem),
                                        sweeps_per_update=2),
-            "sweeps_per_update applies only with CMFD acceleration",
         )
-        == "rejected"
+        == "accepted"
     )
 
     # Only one rank has delayed angular flux with the opposing reflecting faces.
@@ -291,16 +290,13 @@ if __name__ == "__main__":
     ).Execute()
     cbc_grid.SetUniformBlockID(0)
     reflecting = [{"name": name, "type": "reflecting"} for name in ("xmin", "xmax")]
-    for boundaries, sweeps, expected in ((reflecting, 1, "rejected"),
-                                         (reflecting, 2, "accepted"),
-                                         ([], 1, "accepted")):
+    for boundaries, sweeps in ((reflecting, 1), (reflecting, 2), ([], 1)):
         problem = xy_problem(
             cbc_grid, fissile, 1, [groupset((0, 0), xy_quad(), l_max_its=sweeps)],
             boundaries, save_psi, sweep_type="CBC",
         )
         passed += on_all_ranks(
-            outcome(pi(problem, SCDSAAcceleration(problem=problem)),
-                    "one sweep per iteration") == expected
+            outcome(pi(problem, SCDSAAcceleration(problem=problem))) == "accepted"
         )
 
     MPIAllReduce(0)

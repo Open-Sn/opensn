@@ -3355,15 +3355,20 @@ WrapPIteration(py::module& slv)
         in addition to the ``k_tol`` test, because k can settle while the flux shape still
         changes. It needs a positive, finite fission production: a starting flux without one,
         such as a zero flux with ``reset_phi0=False``, raises an error when
-        :meth:`Execute` starts. ``0`` disables the test.
+        :meth:`Execute` starts. ``0`` disables the test. With acceleration the test has a floor:
+        the corrections come from linear solves accurate relative to the largest flux, so cells
+        whose fission source is a small fraction of the largest one limit how small the change can
+        get. Where optically thick regions make the fission source span many orders of magnitude,
+        that floor can exceed ``fission_source_tol``, and the iteration then reaches ``max_iters``
+        with ``k`` converged. The user guide describes how to recognize it.
     flux_tol: float, default = 1.0e-6
-        Tolerance on the estimated error of the flux, used only with CMFD acceleration. The
-        relative L2 change of all flux moments, each iterate divided by its total fission
-        production, must be below ``flux_tol * (1 - rho)``, with ``rho`` as for ``k_tol``. With
-        one sweep per update, a change can take several updates to reach a fissile group, which
-        k and the fission sources do not see until it does. The norm is global and dominated by
-        the largest fluxes, so it does not bound the flux of a group or region whose flux is
-        small. ``0`` disables the test.
+        Tolerance on the estimated error of the flux, used only with CMFD and SCDSA
+        acceleration. The relative L2 change of all flux moments, each iterate divided by its
+        total fission production, must be below ``flux_tol * (1 - rho)``, with ``rho`` as for
+        ``k_tol``. With one sweep per update, a change can take several updates to reach a
+        fissile group, which k and the fission sources do not see until it does. The norm is
+        global and dominated by the largest fluxes, so it does not bound the flux of a group or
+        region whose flux is small. ``0`` disables the test.
     sweeps_per_update: int, default = 0
         Maximum number of within-group iterations of each groupset in each across-groupset (AGS)
         pass of a power iteration. A power iteration makes up to ``max_ags_iterations`` AGS
@@ -3372,8 +3377,10 @@ WrapPIteration(py::module& slv)
         additional sweeps, for the right-hand side and to rebuild the angular flux. ``0``
         selects 1. One iteration gives the fewest total sweeps. More iterations reduce the number
         of CMFD corrections but not the number of sweeps. Use more than one when a coarse solve
-        costs about as much as a sweep, or when the power iteration oscillates with one. Applies
-        only with :class:`pyopensn.solver.CMFDAcceleration`; other acceleration methods reject it.
+        costs about as much as a sweep, or when the power iteration oscillates with one. With
+        :class:`pyopensn.solver.SCDSAAcceleration`, ``0`` keeps each groupset's own within-group
+        settings. Applies only with :class:`pyopensn.solver.CMFDAcceleration` and
+        :class:`pyopensn.solver.SCDSAAcceleration`. Other acceleration methods reject it.
     reset_phi0: bool, default=True
         If true, reinitializes scalar fluxes to 1.0.
     compute_balance: bool, default=False
@@ -3584,13 +3591,25 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
 
     Wrapper of :cpp:class:`opensn::SCDSAAcceleration`.
 
-    Requires a single groupset. With AAH, this accelerator rejects ``l_max_its=1``.
-    With CBC, it rejects ``l_max_its=1`` if any rank delays angular flux
-    at a cycle cut or a reflecting boundary.
-    ``sdm='pwlc'`` is not supported in 1D spherical geometry. The owning solver checks these
-    requirements collectively in ``Initialize()`` and raises ``ValueError`` on every rank
-    if the configuration is invalid. With ``l_max_its`` greater than one, each power iteration
-    performs one additional sweep after the groupset solve to form the scalar-flux change.
+    After each transport update, SCDSA solves the diffusion eigenproblem of the corrected flux on
+    the transport mesh's own nodes, with the MIP discretization, and adds the correction to the
+    scalar flux and to the lagged angular fluxes. It has no coarse mesh, so it accelerates
+    problems whose fine cells are optically thick, where CMFD loses its effect. Each correction
+    costs one or a few sparse factorizations of a matrix with one unknown per node and coarse
+    group, so it is more expensive than a CMFD correction. Use CMFD unless it skips its
+    corrections or converges slowly because of thick cells.
+
+    The correction is solved by Newton's method. The first update starts from the dominant
+    eigenvector of the diffusion problem, which is computed once per solve. SCDSA works with any
+    number of groupsets, sweep type, and within-group method. When the owning solver's transport
+    pass is not a single classic Richardson sweep of every groupset, SCDSA sweeps every groupset
+    once more after it to form the correction's residual.
+
+    SCDSA requires diffusion data for every material, PETSc with SuperLU_DIST or MUMPS, and a
+    problem without CSDA. The owning solver checks these requirements in ``Initialize()``. A
+    correction is skipped, and the power iteration uses the transport update, when its linear
+    solves are not accurate, Newton's method does not converge, or the corrected flux would not
+    have a positive, finite fission production.
     )"
   );
   scdsa_acceleration.def(
@@ -3607,28 +3626,47 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     ----------
     problem: pyopensn.solver.DiscreteOrdinatesProblem
         Existing DiscreteOrdinatesProblem instance.
-    l_abs_tol: float, default=1.0e-10
-        Residual tolerance of the diffusion solves, relative to the norm of their right-hand
-        side (the name is historical).
-    max_iters: int, default=100
-        Maximum allowable iterations of the diffusion solves. Must be at least 1.
-    verbose: bool, default=False
-        If true, enables verbose output.
-    petsc_options: str, default=""
-        PETSc options for the diffusion solver, without the options prefix, for example
-        ``"-ksp_type gmres"``. ``-ksp_rtol`` and ``-ksp_max_it`` replace ``l_abs_tol`` and
-        ``max_iters``.
-    name: str, default="SCDSAAcceleration"
-        Name of the accelerator. Followed by ``_``, it is the PETSc options prefix of its
-        diffusion solver.
-    pi_max_its: int, default=50
-        Maximum allowable iterations for inner power iterations. Must be at least 1.
-    pi_k_tol: float, default=1.0e-10
-        k-eigenvalue tolerance for the inner power iterations.
+    coarse_groups: int, default=0
+        Largest number of coarse energy groups of the diffusion correction. The ``G`` transport
+        groups are split into contiguous coarse groups of ``ceil(G / coarse_groups)`` groups,
+        collapsed with each material's infinite-medium spectrum. ``0`` selects ``min(G, 16)``.
+        Fewer coarse groups make the correction cheaper and less
+        effective. It must not exceed the number of groups.
     sdm: str, default="pwld"
-        Spatial discretization method to use for the diffusion solver. Valid choices are:
-            - 'pwld' : Piecewise Linear Discontinuous
-            - 'pwlc' : Piecewise Linear Continuous
+        Spatial discretization of the diffusion correction. Only 'pwld' (MIP) is supported.
+        'pwlc' is rejected, because a continuous correction of the discontinuous transport flux
+        loses its effect in optically thick cells.
+    petsc_options: str, default=""
+        PETSc options for the Newton linear solver, whose names start with ``-newton_``, and for
+        the solver of the dominant eigenpair, whose names start with ``-dominant_``, without the
+        options prefix, for example ``"-newton_ksp_type gmres"``. The options are inserted only
+        while SCDSA solves.
+    verbose: bool, default=False
+        If true, logs the Newton iterations and factorizations of each correction.
+    name: str, default="SCDSAAcceleration"
+        Name used in messages. Followed by ``_``, it is the PETSc options prefix of the
+        accelerator's solvers.
+    )"
+  );
+  scdsa_acceleration.def(
+    "GetNumAppliedCorrections",
+    &SCDSAAcceleration::GetNumAppliedCorrections,
+    R"(
+    Return the number of SCDSA corrections applied during the last power-iteration solve.
+
+    The count is reset at the start of each solve.
+    )"
+  );
+  scdsa_acceleration.def(
+    "GetNumSkippedCorrections",
+    &SCDSAAcceleration::GetNumSkippedCorrections,
+    R"(
+    Return the number of SCDSA corrections skipped during the last power-iteration solve.
+
+    A correction is skipped when a linear solve of Newton's method is not accurate, when Newton's
+    method does not converge to a positive k, or when the corrected flux would not have a
+    positive, finite fission production. The power iteration then uses the unaccelerated
+    transport update. The count is reset at the start of each solve.
     )"
   );
   // SMM acceleration
