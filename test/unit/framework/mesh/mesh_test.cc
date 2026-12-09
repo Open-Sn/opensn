@@ -537,8 +537,8 @@ TEST(MeshTest, OrthogonalMeshRejectsNonFiniteCoordinates)
 {
   const double nan = std::numeric_limits<double>::quiet_NaN();
   const double inf = std::numeric_limits<double>::infinity();
-  for (const auto& nodes : std::vector<std::vector<double>>{
-         {nan, 1.0}, {0.0, nan}, {-inf, 0.0}, {0.0, inf}})
+  for (const auto& nodes :
+       std::vector<std::vector<double>>{{nan, 1.0}, {0.0, nan}, {-inf, 0.0}, {0.0, inf}})
   {
     auto params = OrthogonalMeshGenerator::GetInputParameters();
     ParameterBlock input;
