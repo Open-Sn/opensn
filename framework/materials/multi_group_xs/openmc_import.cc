@@ -22,6 +22,43 @@ IsFinite(const std::vector<double>& values)
   return std::all_of(values.begin(), values.end(), [](double x) { return std::isfinite(x); });
 }
 
+/**
+ * Reads an optional one-dimensional attribute of doubles. Returns false if the attribute is
+ * absent. Throws std::invalid_argument if it is present but empty, not one-dimensional, or
+ * unreadable.
+ */
+bool
+ReadOptionalDoubleArrayAttribute(hid_t id,
+                                 const std::string& name,
+                                 const std::string& file_name,
+                                 std::vector<double>& values)
+{
+  values.clear();
+  const auto exists = H5Aexists(id, name.c_str());
+  OpenSnInvalidArgumentIf(
+    exists < 0, "Failed to check for the attribute \"" + name + "\" in " + file_name + ".");
+  if (exists == 0)
+    return false;
+  const hid_t attribute = H5Aopen(id, name.c_str(), H5P_DEFAULT);
+  const hid_t space = attribute < 0 ? -1 : H5Aget_space(attribute);
+  const auto rank = space < 0 ? -1 : H5Sget_simple_extent_ndims(space);
+  const auto count = space < 0 ? -1 : H5Sget_simple_extent_npoints(space);
+  bool read = rank == 1 and count > 0;
+  if (read)
+  {
+    values.resize(static_cast<size_t>(count));
+    read = H5Aread(attribute, H5T_NATIVE_DOUBLE, values.data()) >= 0;
+  }
+  if (space >= 0)
+    H5Sclose(space);
+  if (attribute >= 0)
+    H5Aclose(attribute);
+  OpenSnInvalidArgumentIf(not read,
+                          "The attribute \"" + name + "\" in " + file_name +
+                            " must be a non-empty one-dimensional array of numbers.");
+  return true;
+}
+
 /// Reads a one-dimensional dataset of `size` finite, non-negative values.
 std::vector<double>
 ReadOpenMCVector(hid_t file_id,
@@ -123,9 +160,21 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
   if (not H5ReadAttribute<unsigned int>(file.Id(), "energy_groups", mgxs.num_groups_))
     throw std::runtime_error("Failure reading \"energy_groups\" from " + file_name);
 
-  // Group structure
-  H5ReadDataset1D<double>(file.Id(), "/group structure", mgxs.e_bounds_);
-  std::reverse(mgxs.e_bounds_.begin(), mgxs.e_bounds_.end());
+  // Group structure: OpenMC stores the ascending group bounds in eV as an optional root
+  // attribute. OpenSn stores them descending.
+  if (ReadOptionalDoubleArrayAttribute(file.Id(), "group structure", file_name, mgxs.e_bounds_))
+  {
+    OpenSnInvalidArgumentIf(mgxs.e_bounds_.size() != static_cast<size_t>(mgxs.num_groups_) + 1,
+                            "The group structure of " + file_name + " has " +
+                              std::to_string(mgxs.e_bounds_.size()) + " bounds. Expected " +
+                              std::to_string(mgxs.num_groups_ + 1) + ".");
+    for (size_t i = 0; i < mgxs.e_bounds_.size(); ++i)
+      OpenSnInvalidArgumentIf(not std::isfinite(mgxs.e_bounds_[i]) or mgxs.e_bounds_[i] < 0.0 or
+                                (i > 0 and not(mgxs.e_bounds_[i] > mgxs.e_bounds_[i - 1])),
+                              "The group structure of " + file_name +
+                                " must be finite, non-negative, and strictly ascending.");
+    std::reverse(mgxs.e_bounds_.begin(), mgxs.e_bounds_.end());
+  }
 
   // Temperature
   log.Log0() << file_name + " cross-section data evaluated at " << temperature << "K\n";

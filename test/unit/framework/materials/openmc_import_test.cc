@@ -145,10 +145,14 @@ With(Datasets base, const Datasets& changes)
 
 /**
  * Writes an OpenMC MGXS library with the two-group fissionable set "set1" made of `set1` and a
- * non-fissionable set "water", and returns its path. The file is rank-specific.
+ * non-fissionable set "water", and returns its path. The group structure attribute holds `bounds`
+ * and is omitted if `bounds` is empty. The file is rank-specific.
  */
 std::string
-WriteOpenMCFile(const Datasets& set1, const std::int64_t delayed_groups = 2)
+WriteOpenMCFile(const Datasets& set1,
+                const std::int64_t delayed_groups = 2,
+                const std::optional<std::vector<double>>& bounds = std::vector<double>{
+                  1.0e-5, 1.0, 2.0e7})
 {
   const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
   const auto path = std::filesystem::temp_directory_path() /
@@ -161,7 +165,19 @@ WriteOpenMCFile(const Datasets& set1, const std::int64_t delayed_groups = 2)
   EXPECT_TRUE(WriteStringAttribute(file.Id(), "filetype", "mgxs"));
   EXPECT_TRUE(H5CreateAttribute<std::int64_t>(file.Id(), "energy_groups", 2));
   EXPECT_TRUE(H5CreateAttribute<std::int64_t>(file.Id(), "delayed_groups", delayed_groups));
-  EXPECT_TRUE(H5WriteDataset1D<double>(file.Id(), "/group structure", {2.0e7, 1.0, 1.0e-5}));
+  // OpenMC writes the ascending group bounds in eV as an optional root attribute.
+  if (bounds)
+  {
+    const hsize_t size = bounds->size();
+    const hid_t space = H5Screate_simple(1, &size, nullptr);
+    const hid_t attribute =
+      H5Acreate2(file.Id(), "group structure", H5T_NATIVE_DOUBLE, space, H5P_DEFAULT, H5P_DEFAULT);
+    EXPECT_GE(attribute, 0);
+    if (not bounds->empty())
+      EXPECT_GE(H5Awrite(attribute, H5T_NATIVE_DOUBLE, bounds->data()), 0);
+    H5Aclose(attribute);
+    H5Sclose(space);
+  }
 
   for (const std::string name : {"set1", "water"})
   {
@@ -401,6 +417,43 @@ TEST(OpenMCImportTest, NonFissionableMaterialHasNoPrecursors)
   EXPECT_TRUE(xs.GetNuPromptSigmaF().empty());
   EXPECT_TRUE(xs.GetNuDelayedSigmaF().empty());
   EXPECT_TRUE(xs.GetPrecursors().empty());
+}
+
+TEST(OpenMCImportTest, ReadsGroupStructureAttribute)
+{
+  const auto file_name = WriteOpenMCFile(PromptDelayedForm());
+  const MultiGroupXS xs = MultiGroupXS::LoadFromOpenMC(file_name, "water", 294.0);
+  std::filesystem::remove(file_name);
+
+  // Group 0 is the highest energy.
+  ASSERT_TRUE(xs.HasEnergyGroupBounds());
+  EXPECT_EQ(xs.GetEnergyGroupBounds(0), (std::pair<double, double>{2.0e7, 1.0}));
+  EXPECT_EQ(xs.GetEnergyGroupBounds(1), (std::pair<double, double>{1.0, 1.0e-5}));
+}
+
+TEST(OpenMCImportTest, AcceptsMissingGroupStructure)
+{
+  const auto file_name = WriteOpenMCFile(PromptDelayedForm(), 2, std::nullopt);
+  const MultiGroupXS xs = MultiGroupXS::LoadFromOpenMC(file_name, "water", 294.0);
+  std::filesystem::remove(file_name);
+  EXPECT_FALSE(xs.HasEnergyGroupBounds());
+}
+
+TEST(OpenMCImportTest, RejectsMalformedGroupStructure)
+{
+  const std::map<std::string, std::vector<double>> cases = {
+    {"too few bounds", {1.0e-5, 2.0e7}},
+    {"descending bounds", {2.0e7, 1.0, 1.0e-5}},
+    {"negative bound", {-1.0, 1.0, 2.0e7}},
+    {"empty attribute", {}},
+  };
+  for (const auto& [description, bounds] : cases)
+  {
+    const auto file_name = WriteOpenMCFile(PromptDelayedForm(), 2, bounds);
+    EXPECT_THROW(MultiGroupXS::LoadFromOpenMC(file_name, "water", 294.0), std::invalid_argument)
+      << description;
+    std::filesystem::remove(file_name);
+  }
 }
 
 TEST(OpenMCImportTest, RejectsMalformedDelayedData)
