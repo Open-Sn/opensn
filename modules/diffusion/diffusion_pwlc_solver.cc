@@ -12,9 +12,56 @@
 #include "framework/runtime.h"
 
 #include <numeric>
+#include <unordered_map>
 
 namespace opensn
 {
+
+namespace
+{
+
+/**
+ * Returns the Dirichlet value of each vertex on a Dirichlet boundary. A boundary without a
+ * condition is Dirichlet with value zero. A vertex on several Dirichlet boundaries takes the value
+ * of the boundary with the smallest ID. Ghost cells hold every cell that shares a vertex with a
+ * local cell, so the map is complete for the vertices of the local cells.
+ */
+std::unordered_map<uint64_t, double>
+DirichletVertexValues(const Mesh& grid, const std::map<uint64_t, BoundaryCondition>& bcs)
+{
+  std::unordered_map<uint64_t, std::pair<uint64_t, double>> marked;
+  const auto mark = [&](const Cell& cell)
+  {
+    for (const auto& face : cell.faces)
+    {
+      if (face.has_neighbor)
+        continue;
+      BoundaryCondition bc;
+      if (const auto it = bcs.find(face.neighbor_id); it != bcs.end())
+        bc = it->second;
+      if (bc.type != BCType::DIRICHLET)
+        continue;
+      for (const auto vid : face.vertex_ids)
+      {
+        const auto [it, inserted] = marked.try_emplace(vid, face.neighbor_id, bc.values[0]);
+        if (not inserted and face.neighbor_id < it->second.first)
+          it->second = {face.neighbor_id, bc.values[0]};
+      }
+    }
+  };
+  for (const auto& cell : grid.GetLocalCells())
+    mark(*cell);
+  for (const auto ghost_id : grid.GetGhostGlobalIDs())
+    mark(grid.GetGlobalCell(ghost_id));
+
+  std::unordered_map<uint64_t, double> values;
+  values.reserve(marked.size());
+  for (const auto& [vid, bid_value] : marked)
+    values.emplace(vid, bid_value.second);
+  return values;
+}
+
+} // namespace
 
 DiffusionPWLCSolver::DiffusionPWLCSolver(std::string name,
                                          const opensn::SpatialDiscretization& sdm,
@@ -58,6 +105,9 @@ DiffusionPWLCSolver::AssembleAand_b(const std::vector<double>& q_vector)
 
   const unsigned int num_groups = uk_man_.unknowns.front().num_components;
 
+  const auto dirichlet_values =
+    suppress_bcs_ ? std::unordered_map<uint64_t, double>{} : DirichletVertexValues(*grid_, bcs_);
+
   OpenSnPETScCall(VecSet(rhs_, 0.0));
   for (const auto& cell : grid_->GetLocalCells())
   {
@@ -72,25 +122,12 @@ DiffusionPWLCSolver::AssembleAand_b(const std::vector<double>& q_vector)
 
     const auto& xs = mat_id_2_xs_map_.at(cell->block_id);
 
-    // Mark dirichlet nodes
+    // Mark Dirichlet nodes. A node is Dirichlet when it lies on a Dirichlet boundary face of any
+    // cell, not only of this one.
     std::vector<std::pair<bool, double>> node_is_dirichlet(num_nodes, {false, 0.0});
-    for (size_t f = 0; f < num_faces; ++f)
-    {
-      const auto& face = cell->faces[f];
-      if (not face.has_neighbor and not suppress_bcs_)
-      {
-        BoundaryCondition bc;
-        if (bcs_.count(face.neighbor_id) > 0)
-          bc = bcs_.at(face.neighbor_id);
-
-        if (bc.type != BCType::DIRICHLET)
-          continue;
-
-        const size_t num_face_nodes = cell_mapping.GetNumFaceNodes(f);
-        for (size_t fi = 0; fi < num_face_nodes; ++fi)
-          node_is_dirichlet[cell_mapping.MapFaceNode(f, fi)] = {true, bc.values[0]};
-      }
-    }
+    for (size_t i = 0; i < num_nodes; ++i)
+      if (const auto it = dirichlet_values.find(cell->vertex_ids[i]); it != dirichlet_values.end())
+        node_is_dirichlet[i] = {true, it->second};
 
     DenseMatrix<double> cell_A(num_nodes, num_nodes);
     Vector<double> cell_rhs(num_nodes);
@@ -113,8 +150,13 @@ DiffusionPWLCSolver::AssembleAand_b(const std::vector<double>& q_vector)
       // Assemble continuous terms
       for (size_t i = 0; i < num_nodes; ++i)
       {
+        // Each cell that contains a Dirichlet node adds the same equation u_i = g_i to its row.
         if (node_is_dirichlet[i].first)
+        {
+          cell_A(i, i) += 1.0;
+          cell_rhs(i) += node_is_dirichlet[i].second;
           continue;
+        }
         double entry_rhs_i = 0.0;
         for (size_t j = 0; j < num_nodes; ++j)
         {
@@ -151,22 +193,8 @@ DiffusionPWLCSolver::AssembleAand_b(const std::vector<double>& q_vector)
           if (bcs_.count(face.neighbor_id) > 0)
             bc = bcs_.at(face.neighbor_id);
 
-          if (bc.type == BCType::DIRICHLET)
-          {
-            const double bc_value = bc.values[0];
-
-            for (size_t fi = 0; fi < num_face_nodes; ++fi)
-            {
-              const int i = cell_mapping.MapFaceNode(f, fi);
-
-              // MatSetValue(A_, imap, imap, intV_shapeI[i], ADD_VALUES);
-              // VecSetValue(rhs_, imap, bc_value * intV_shapeI[i], ADD_VALUES);
-              cell_A(i, i) += 1.0;
-              cell_rhs(i) += bc_value;
-            } // for fi
-
-          } // Dirichlet BC
-          else if (bc.type == BCType::ROBIN)
+          // Dirichlet rows are set by the continuous terms.
+          if (bc.type == BCType::ROBIN)
           {
             const double aval = bc.values[0];
             const double bval = bc.values[1];
@@ -178,6 +206,8 @@ DiffusionPWLCSolver::AssembleAand_b(const std::vector<double>& q_vector)
             for (size_t fi = 0; fi < num_face_nodes; ++fi)
             {
               const int i = cell_mapping.MapFaceNode(f, fi);
+              if (node_is_dirichlet[i].first)
+                continue;
 
               if (std::fabs(aval) >= 1.0e-12)
               {
@@ -187,7 +217,10 @@ DiffusionPWLCSolver::AssembleAand_b(const std::vector<double>& q_vector)
 
                   const double aij = (aval / bval) * intS_shapeI_shapeJ(i, j);
 
-                  cell_A(i, j) += aij;
+                  if (not node_is_dirichlet[j].first)
+                    cell_A(i, j) += aij;
+                  else
+                    cell_rhs(i) -= aij * node_is_dirichlet[j].second;
                 } // for fj
               } // if a nonzero
 
@@ -263,6 +296,9 @@ DiffusionPWLCSolver::Assemble_b(const std::vector<double>& q_vector)
 
   const unsigned int num_groups = uk_man_.unknowns.front().num_components;
 
+  const auto dirichlet_values =
+    suppress_bcs_ ? std::unordered_map<uint64_t, double>{} : DirichletVertexValues(*grid_, bcs_);
+
   OpenSnPETScCall(VecSet(rhs_, 0.0));
   for (const auto& cell : grid_->GetLocalCells())
   {
@@ -278,25 +314,12 @@ DiffusionPWLCSolver::Assemble_b(const std::vector<double>& q_vector)
 
     const auto& xs = mat_id_2_xs_map_.at(cell->block_id);
 
-    // Mark dirichlet nodes
+    // Mark Dirichlet nodes. A node is Dirichlet when it lies on a Dirichlet boundary face of any
+    // cell, not only of this one.
     std::vector<std::pair<bool, double>> node_is_dirichlet(num_nodes, {false, 0.0});
-    for (size_t f = 0; f < num_faces; ++f)
-    {
-      const auto& face = cell->faces[f];
-      if (not face.has_neighbor and not suppress_bcs_)
-      {
-        BoundaryCondition bc;
-        if (bcs_.count(face.neighbor_id) > 0)
-          bc = bcs_.at(face.neighbor_id);
-
-        if (bc.type != BCType::DIRICHLET)
-          continue;
-
-        const size_t num_face_nodes = cell_mapping.GetNumFaceNodes(f);
-        for (size_t fi = 0; fi < num_face_nodes; ++fi)
-          node_is_dirichlet[cell_mapping.MapFaceNode(f, fi)] = {true, bc.values[0]};
-      }
-    }
+    for (size_t i = 0; i < num_nodes; ++i)
+      if (const auto it = dirichlet_values.find(cell->vertex_ids[i]); it != dirichlet_values.end())
+        node_is_dirichlet[i] = {true, it->second};
 
     Vector<double> cell_rhs(num_nodes);
     Vector<PetscInt> cell_idxs(num_nodes);
@@ -318,8 +341,12 @@ DiffusionPWLCSolver::Assemble_b(const std::vector<double>& q_vector)
 
       for (size_t i = 0; i < num_nodes; ++i)
       {
+        // Each cell that contains a Dirichlet node adds the right side of u_i = g_i to its row.
         if (node_is_dirichlet[i].first)
+        {
+          cell_rhs(i) += node_is_dirichlet[i].second;
           continue;
+        }
         double entry_rhs_i = 0.0;
         for (size_t j = 0; j < num_nodes; ++j)
         {
@@ -344,6 +371,7 @@ DiffusionPWLCSolver::Assemble_b(const std::vector<double>& q_vector)
         const auto& face = cell->faces[f];
         const size_t num_face_nodes = cell_mapping.GetNumFaceNodes(f);
 
+        const auto& intS_shapeI_shapeJ = unit_cell_matrices.intS_shapeI_shapeJ[f];
         const auto& intS_shapeI = unit_cell_matrices.intS_shapeI[f];
 
         if (not face.has_neighbor and not suppress_bcs_)
@@ -352,22 +380,10 @@ DiffusionPWLCSolver::Assemble_b(const std::vector<double>& q_vector)
           if (bcs_.count(face.neighbor_id) > 0)
             bc = bcs_.at(face.neighbor_id);
 
-          if (bc.type == BCType::DIRICHLET)
+          // Dirichlet rows are set by the continuous terms.
+          if (bc.type == BCType::ROBIN)
           {
-            const double bc_value = bc.values[0];
-
-            // Assembly penalty terms
-            for (size_t fi = 0; fi < num_face_nodes; ++fi)
-            {
-              const int i = cell_mapping.MapFaceNode(f, fi);
-
-              // VecSetValue(rhs_, imap, bc_value * intV_shapeI[i], ADD_VALUES);
-              cell_rhs(i) += bc_value;
-            } // for fi
-
-          } // Dirichlet BC
-          else if (bc.type == BCType::ROBIN)
-          {
+            const double aval = bc.values[0];
             const double bval = bc.values[1];
             const double fval = bc.values[2];
 
@@ -377,6 +393,18 @@ DiffusionPWLCSolver::Assemble_b(const std::vector<double>& q_vector)
             for (size_t fi = 0; fi < num_face_nodes; ++fi)
             {
               const int i = cell_mapping.MapFaceNode(f, fi);
+              if (node_is_dirichlet[i].first)
+                continue;
+
+              // Lift the Robin matrix terms of Dirichlet nodes, as AssembleAand_b does.
+              if (std::fabs(aval) >= 1.0e-12)
+                for (size_t fj = 0; fj < num_face_nodes; ++fj)
+                {
+                  const int j = cell_mapping.MapFaceNode(f, fj);
+                  if (node_is_dirichlet[j].first)
+                    cell_rhs(i) -=
+                      (aval / bval) * intS_shapeI_shapeJ(i, j) * node_is_dirichlet[j].second;
+                }
 
               if (std::fabs(fval) >= 1.0e-12)
               {

@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <map>
 #include <memory>
 #include <vector>
@@ -80,6 +81,75 @@ TEST(DiffusionPWLC, NonzeroDirichletIsNodallyExact)
     double global_max = 0.0;
     opensn::mpi_comm.all_reduce(local_max, global_max, mpi::op::max<double>());
     return global_max;
+  };
+
+  solver.AssembleAand_b(q_vector);
+  solver.Solve(u);
+  EXPECT_LT(max_nodal_error(), 1.0e-10);
+
+  std::fill(u.begin(), u.end(), 0.0);
+  solver.Assemble_b(q_vector);
+  solver.Solve(u);
+  EXPECT_LT(max_nodal_error(), 1.0e-10);
+}
+
+// On an unstructured triangle mesh some triangles touch a boundary vertex without a boundary face.
+// The node is Dirichlet for those cells too, so their terms must not enter its row. With
+// u = 1 + x, D = 1, no source, Dirichlet values on xmin and xmax, and zero flux on ymin and ymax,
+// linear continuous finite elements reproduce u exactly at every node.
+TEST(DiffusionPWLC, DirichletNodeTouchedOnlyAtAVertex)
+{
+  if (opensn::mpi_comm.size() != 1)
+    return;
+  const auto mfile =
+    std::filesystem::path(OPENSN_TEST_ROOT) / "assets" / "mesh" / "rz_tri_coarse.msh";
+  auto grid = BuildMeshFromFile(mfile);
+  grid->SetUniformBlockID(0);
+  grid->SetOrthogonalBoundaries();
+
+  std::shared_ptr<SpatialDiscretization> sdm_ptr = PieceWiseLinearContinuous::New(grid);
+  const auto& sdm = *sdm_ptr;
+  const auto& uk_man = sdm.UNITARY_UNKNOWN_MANAGER;
+  const size_t num_local_dofs = sdm.GetNumLocalAndGhostDOFs(uk_man);
+
+  std::map<uint64_t, BoundaryCondition> bcs;
+  for (const auto& [bid, name] : grid->GetBoundaryIDMap())
+  {
+    if (name == "xmin")
+      bcs[bid] = {BCType::DIRICHLET, {1.0, 0.0, 0.0}};
+    else if (name == "xmax")
+      bcs[bid] = {BCType::DIRICHLET, {2.0, 0.0, 0.0}};
+    else
+      bcs[bid] = {BCType::ROBIN, {0.0, 1.0, 0.0}};
+  }
+
+  std::map<unsigned int, Multigroup_D_and_sigR> matid_2_xs_map;
+  matid_2_xs_map.insert(std::make_pair(0, Multigroup_D_and_sigR{{1.0}, {0.0}}));
+
+  std::vector<UnitCellMatrices> unit_cell_matrices(grid->GetLocalCellCount());
+  for (const auto& cell : grid->GetLocalCells())
+    unit_cell_matrices[cell->local_id] = ComputeUnitCellIntegrals(sdm, *cell);
+
+  DiffusionPWLCSolver solver(
+    "PWLCVertexTouch", sdm, uk_man, bcs, matid_2_xs_map, unit_cell_matrices, false, false);
+  solver.options.residual_tolerance = 1.0e-14;
+  solver.options.max_iters = 1000;
+  solver.Initialize();
+
+  const std::vector<double> q_vector(num_local_dofs, 0.0);
+  std::vector<double> u(num_local_dofs, 0.0);
+
+  auto max_nodal_error = [&]()
+  {
+    double max_error = 0.0;
+    for (const auto& cell : grid->GetLocalCells())
+    {
+      const auto nodes = sdm.GetCellMapping(*cell).GetNodeLocations();
+      for (size_t i = 0; i < nodes.size(); ++i)
+        max_error = std::max(
+          max_error, std::fabs(u[sdm.MapDOFLocal(*cell, i, uk_man, 0, 0)] - (1.0 + nodes[i].x)));
+    }
+    return max_error;
   };
 
   solver.AssembleAand_b(q_vector);
