@@ -156,7 +156,7 @@ LBSVecOps::SetGroupScopedPETScVecFromPrimarySTLvector(LBSProblem& lbs_problem,
                                                       unsigned int first_group_id,
                                                       unsigned int last_group_id,
                                                       Vec dest,
-                                                      const std::vector<double>& src)
+                                                      std::span<const double> src)
 {
   PetscScalar* petsc_dest = nullptr;
   OpenSnPETScCall(VecGetArray(dest, &petsc_dest));
