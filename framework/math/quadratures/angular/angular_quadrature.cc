@@ -476,13 +476,35 @@ AngularQuadrature::CheckMomentOperatorConsistency() const
         value += d2m_op_(n, i) * m2d_op_(n, j);
       max_deviation = std::max(max_deviation, std::fabs(value - (i == j ? 1.0 : 0.0)));
     }
-  if (max_deviation > 1.0e-6)
+  if (max_deviation > moment_operator_tolerance)
     log.Log0Warning() << "Angular quadrature with " << num_angles
                       << " directions does not integrate the spherical-harmonic products "
                          "through scattering order "
                       << scattering_order_ << " exactly (max |D^T M - I| = " << max_deviation
                       << "). Higher-order scattering moments are aliased by the quadrature; "
                          "increase the quadrature order or reduce the scattering order.";
+}
+
+double
+AngularQuadrature::ZerothMomentAliasing(const unsigned int max_ell) const
+{
+  const size_t num_angles = GetNumAngles();
+  const auto num_moms = m_to_ell_em_map_.size();
+  const auto has_shape = [num_angles, num_moms](const NDArray<double, 2>& op)
+  { return not op.empty() and op.dimension()[0] == num_angles and op.dimension()[1] == num_moms; };
+  if (not has_shape(d2m_op_) or not has_shape(m2d_op_))
+    return 0.0;
+  double max_deviation = 0.0;
+  for (size_t j = 1; j < num_moms; ++j)
+  {
+    if (m_to_ell_em_map_[j].ell > max_ell)
+      continue;
+    double value = 0.0;
+    for (size_t n = 0; n < num_angles; ++n)
+      value += d2m_op_(n, 0) * m2d_op_(n, j);
+    max_deviation = std::max(max_deviation, std::fabs(value));
+  }
+  return max_deviation;
 }
 
 NDArray<double, 2> const&
