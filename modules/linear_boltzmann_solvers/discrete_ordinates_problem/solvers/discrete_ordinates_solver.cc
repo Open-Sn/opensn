@@ -35,8 +35,7 @@ DiscreteOrdinatesSolver::DiscreteOrdinatesSolver(const InputParameters& params)
 void
 DiscreteOrdinatesSolver::ValidateState() const
 {
-  OpenSnLogicalErrorIf(not do_problem_->IsBuilt(),
-                       GetName() + ": the problem was not created through its Create().");
+  OpenSnLogicalErrorIf(not do_problem_->IsBuilt(), GetName() + ": The problem has not been built.");
   do_problem_->ValidateConfiguration();
 
   std::vector<std::string> errors;

@@ -11,6 +11,7 @@
 #include "framework/utils/error.h"
 #include "framework/runtime.h"
 #include "framework/math/math_time_stepping.h"
+#include <cmath>
 #include <numeric>
 #include <stdexcept>
 #include <limits>
@@ -43,7 +44,7 @@ PointSource::GetInputParameters()
 std::shared_ptr<PointSource>
 PointSource::Create(const ParameterBlock& params)
 {
-  return CreateObject<PointSource>("lbs::PointSource", params);
+  return CreateObject<PointSource>("PointSource", params);
 }
 
 PointSource::PointSource(const InputParameters& params)
@@ -53,6 +54,15 @@ PointSource::PointSource(const InputParameters& params)
     start_time_(params.GetParamValue<double>("start_time")),
     end_time_(params.GetParamValue<double>("end_time"))
 {
+  if (not(std::isfinite(location_.x) and std::isfinite(location_.y) and std::isfinite(location_.z)))
+    throw std::invalid_argument("Point source location coordinates must be finite.");
+  for (std::size_t g = 0; g < strength_.size(); ++g)
+    if (not std::isfinite(strength_[g]))
+      throw std::invalid_argument("Point source strength[" + std::to_string(g) +
+                                  "] is not finite.");
+  if (std::isnan(start_time_) or std::isnan(end_time_))
+    throw std::invalid_argument("Point source start_time and end_time cannot be NaN.");
+
   const bool has_strength = not strength_.empty();
   const bool has_strength_func = static_cast<bool>(strength_function_);
   if ((has_strength ? 1 : 0) + (has_strength_func ? 1 : 0) == 0)
@@ -193,6 +203,8 @@ PointSource::GetStrength(const double time, const unsigned int num_groups) const
 {
   if (strength_function_)
   {
+    // Only the ranks that own the source's cells evaluate the callback, so a non-finite value is
+    // left to the scalar-flux check after each groupset solve, which reports it on every rank.
     std::vector<double> values(num_groups, 0.0);
     for (unsigned int g = 0; g < num_groups; ++g)
       values[g] = (*strength_function_)(g, time);

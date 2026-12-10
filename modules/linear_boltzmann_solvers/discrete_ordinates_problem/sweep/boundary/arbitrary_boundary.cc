@@ -3,6 +3,9 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/arbitrary_boundary.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
+#include <cmath>
+#include <stdexcept>
+#include <string>
 #include <utility>
 
 namespace opensn
@@ -51,6 +54,10 @@ ArbitraryBoundary::UpdateBoundaryFlux(const std::vector<LBSGroupset>& groupsets)
         unsigned int group = groupset.first_group + g;
         angular_boundary_flux[g] = (*angular_flux_function_)(
           static_cast<int>(group), static_cast<int>(dir_num), evaluation_time_);
+        if (not std::isfinite(angular_boundary_flux[g]))
+          throw std::runtime_error("Arbitrary boundary flux must be finite for group " +
+                                   std::to_string(group) + ", direction " +
+                                   std::to_string(dir_num) + ".");
       }
     }
   }

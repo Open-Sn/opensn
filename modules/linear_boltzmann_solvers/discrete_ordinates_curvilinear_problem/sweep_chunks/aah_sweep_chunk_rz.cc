@@ -29,8 +29,8 @@ RequireRZProductQuadrature(const LBSGroupset& groupset)
 {
   const auto* quadrature = dynamic_cast<const GLCProductQuadrature2DRZ*>(groupset.quadrature.get());
   if (quadrature == nullptr)
-    throw std::invalid_argument("AAHSweepChunkRZ::AAHSweepChunkRZ: the groupset quadrature must be "
-                                "a GLCProductQuadrature2DRZ");
+    throw std::invalid_argument("RZ sweeps require each groupset quadrature to be a "
+                                "GLCProductQuadrature2DRZ.");
   return *quadrature;
 }
 

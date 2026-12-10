@@ -50,7 +50,7 @@ void ThrowConfigurationErrors(const std::string& name, const std::vector<std::st
  * constructor only parses input) and passes it to Build(), so public methods operate on a fully
  * built and validated problem:
  *
- *   return Build(std::shared_ptr<T>(new T(MakeInputParameters<T>("lbs::T", params))));
+ *   return Build(std::shared_ptr<T>(new T(MakeInputParameters<T>("T", params))));
  */
 class LBSProblem : public Problem, public std::enable_shared_from_this<LBSProblem>
 {
@@ -393,7 +393,8 @@ public:
   /// Later solver initializations continue from the problem's current state.
   void MarkInitialConditionLoaded() { initial_condition_loaded_ = true; }
 
-  bool TriggerRestartDump() const { return options_.restart.IsWriteDue(); }
+  /// Check for a timed checkpoint using rank zero's timer. Collective when enabled.
+  bool TriggerRestartDump() const;
 
   void UpdateRestartWriteTime() { options_.restart.MarkWriteComplete(); }
 

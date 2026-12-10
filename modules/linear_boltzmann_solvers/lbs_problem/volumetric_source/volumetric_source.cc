@@ -58,7 +58,7 @@ VolumetricSource::GetInputParameters()
 std::shared_ptr<VolumetricSource>
 VolumetricSource::Create(const ParameterBlock& params)
 {
-  return CreateObject<VolumetricSource>("lbs::VolumetricSource", params);
+  return CreateObject<VolumetricSource>("VolumetricSource", params);
 }
 
 VolumetricSource::VolumetricSource(const InputParameters& params)
@@ -74,6 +74,8 @@ VolumetricSource::VolumetricSource(const InputParameters& params)
   if (not logvol_ and block_ids_.empty())
     throw std::invalid_argument("A volumetric source must be defined with a logical volume, "
                                 "block IDs, or both. Neither were specified.");
+  if (std::isnan(start_time_) or std::isnan(end_time_))
+    throw std::invalid_argument("Volumetric source start_time and end_time cannot be NaN.");
   const bool has_strength = not strength_.empty();
   const bool has_spatial_func = static_cast<bool>(function_);
   const bool has_strength_func = static_cast<bool>(strength_function_);
@@ -167,19 +169,29 @@ VolumetricSource::Evaluate(const Cell& cell,
 {
   if (cell.local_id >= is_subscriber_.size() or not is_subscriber_[cell.local_id])
     return std::vector<double>(num_groups, 0.0); // NOLINT
-  else if (not function_)
-  {
-    if (strength_function_)
-    {
-      std::vector<double> values(num_groups, 0.0);
-      for (unsigned int g = 0; g < num_groups; ++g)
-        values[g] = (*strength_function_)(g, time);
-      return values;
-    }
+
+  if (not function_ and not strength_function_)
     return strength_;
-  }
+
+  std::vector<double> values;
+  if (function_)
+    values = (*function_)(xyz, num_groups);
   else
-    return (*function_)(xyz, num_groups);
+  {
+    values.resize(num_groups);
+    for (unsigned int g = 0; g < num_groups; ++g)
+      values[g] = (*strength_function_)(g, time);
+  }
+
+  // Non-finite values are not rejected here. Only the ranks that own the affected cells would
+  // throw, and the others would wait in the next collective. The scalar-flux check after each
+  // groupset solve reports them on every rank.
+  if (values.size() != num_groups)
+    throw std::runtime_error("Volumetric source callback for cell " +
+                             std::to_string(cell.global_id) + " returned " +
+                             std::to_string(values.size()) + " group values, expected " +
+                             std::to_string(num_groups) + ".");
+  return values;
 }
 
 bool

@@ -100,6 +100,7 @@ DiscreteOrdinatesProblem::GetBoundaryOptionsBlock()
   params.ConstrainParameterRange(
     "type", AllowableRangeList::New({"vacuum", "isotropic", "reflecting", "arbitrary"}));
 
+  params.SetErrorOriginScope("DiscreteOrdinatesProblem boundary condition");
   return params;
 }
 
@@ -107,7 +108,7 @@ std::shared_ptr<DiscreteOrdinatesProblem>
 DiscreteOrdinatesProblem::Create(const ParameterBlock& params)
 {
   return Build(std::shared_ptr<DiscreteOrdinatesProblem>(new DiscreteOrdinatesProblem(
-    MakeInputParameters<DiscreteOrdinatesProblem>("lbs::DiscreteOrdinatesProblem", params))));
+    MakeInputParameters<DiscreteOrdinatesProblem>("DiscreteOrdinatesProblem", params))));
 }
 
 DiscreteOrdinatesProblem::DiscreteOrdinatesProblem(const InputParameters& params)
@@ -403,7 +404,7 @@ DiscreteOrdinatesProblem::CheckConfigurationErrors(std::vector<std::string>& err
           "Time-dependent mode requires VELOCITY or INV_VELOCITY data for every group, but the "
           "cross section assigned to block ID " +
           std::to_string(block_id) +
-          " has none (for MultiGroupXS::CreateSimpleOneGroup, pass a positive `velocity`).");
+          " has none (for MultiGroupXS.CreateSimpleOneGroup, pass a positive `velocity`).");
   }
 
   if (HasUncollidedFlux())
@@ -1218,7 +1219,7 @@ void
 DiscreteOrdinatesProblem::ResetMode(SweepChunkMode target_mode, double reconstruction_keff)
 {
   OpenSnInvalidArgumentIf(target_mode == SweepChunkMode::DEFAULT,
-                          GetName() + ": target mode cannot be SweepChunkMode::Default.");
+                          GetName() + ": The target sweep chunk mode cannot be the default mode.");
 
   // Current configured sweep mode (or Default if no explicit mode has been selected yet).
   const auto active_mode = sweep_chunk_mode_.value_or(SweepChunkMode::DEFAULT);

@@ -95,7 +95,7 @@ GaussLegendreQuadrature::FindRoots(unsigned int N, unsigned int max_iters, doubl
   if (N > 2056)
   {
     num_search_intvls *= 10;
-    log.Log0Warning() << "GaussLegendreQuadrature::FindRoots: "
+    log.Log0Warning() << "GaussLegendreQuadrature: "
                       << "The order of the polynomial for which to find the roots is "
                       << "greater than 2056. Accuracy of the root finder will be diminished "
                       << "along with a reduction in stability.";

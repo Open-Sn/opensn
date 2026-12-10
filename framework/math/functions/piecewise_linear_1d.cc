@@ -30,7 +30,8 @@ PiecewiseLinear1D::PiecewiseLinear1D(const InputParameters& params)
                           std::string("Number of y-values (") + std::to_string(y_values_.size()) +
                             ") must match number of x-values (" + std::to_string(num_vals_) + ".");
 
-  OpenSnInvalidArgumentIf(y_values_.size() < 2, "Number of pairs must at least be 2");
+  OpenSnInvalidArgumentIf(y_values_.size() < 2,
+                          "A piecewise-linear function needs at least 2 points.");
 
   delta_x_values_.assign(num_vals_ - 1, 0.0);
   slopes_.assign(num_vals_ - 1, 0.0);
@@ -39,7 +40,7 @@ PiecewiseLinear1D::PiecewiseLinear1D(const InputParameters& params)
   {
     delta_x_values_[k] = x_values_[k + 1] - x_values_[k];
     OpenSnInvalidArgumentIf(delta_x_values_[k] <= 0.0,
-                            "x-values not monitonically "
+                            "Piecewise-linear function x-values must increase "
                             "increasing");
     slopes_[k] = (y_values_[k + 1] - y_values_[k]) / delta_x_values_[k];
   }
@@ -49,7 +50,7 @@ std::vector<double>
 PiecewiseLinear1D::Evaluate(const std::vector<double>& values) const
 {
   if (values.size() != 1)
-    OpenSnInvalidArgument("Can only be called with 1 argument.");
+    OpenSnInvalidArgument("A piecewise-linear function takes exactly 1 argument.");
 
   return {GetScalarFunction1Parameter(values.front())};
 }
@@ -58,7 +59,7 @@ std::vector<double>
 PiecewiseLinear1D::EvaluateSlope(const std::vector<double>& values) const
 {
   if (values.size() != 1)
-    OpenSnInvalidArgument("Can only be called with 1 argument.");
+    OpenSnInvalidArgument("A piecewise-linear function takes exactly 1 argument.");
 
   return {GetScalarFunctionSlope1Parameter(values.front())};
 }
@@ -80,7 +81,7 @@ PiecewiseLinear1D::GetScalarFunction1Parameter(double x) const
              delta_x_values_[k];
     }
 
-  OpenSnLogicalError("Bad trouble");
+  OpenSnLogicalError("Piecewise-linear function: no interval contains the argument.");
 }
 
 double
@@ -99,7 +100,7 @@ PiecewiseLinear1D::GetScalarFunctionSlope1Parameter(double x) const
       return slopes_[k];
     }
 
-  OpenSnLogicalError("Bad trouble");
+  OpenSnLogicalError("Piecewise-linear function: no interval contains the argument.");
 }
 
 } // namespace opensn

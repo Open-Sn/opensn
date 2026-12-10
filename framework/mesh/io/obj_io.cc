@@ -62,7 +62,7 @@ ConvertToDouble(const std::string& str, const std::string_view file_name, int li
 std::shared_ptr<UnpartitionedMesh>
 MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
 {
-  const std::string fname = "MeshIO::ReadFromWavefrontOBJ";
+  const std::string fname = "OBJ mesh reader";
 
   // Opening the file
   std::ifstream file;
@@ -110,6 +110,9 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
     }
     else if (first_word == "usemtl")
     {
+      if (block_data.empty())
+        throw std::runtime_error(options.file_name + ":" + std::to_string(line_no) +
+                                 ": OBJ material must appear after an object declaration.");
       log.Log0Verbose1() << "New material at cell count: " << block_data.back().cells.size();
 
       if (not material_id.has_value())
@@ -139,6 +142,9 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
     {
       // Keyword "f" for face
       auto number_of_verts = parts.size() - 1;
+      if (number_of_verts < 3)
+        throw std::runtime_error(options.file_name + ":" + std::to_string(line_no) +
+                                 ": OBJ face requires at least three vertices.");
 
       CellType sub_type = CellType::POLYGON;
       if (number_of_verts == 3)
@@ -213,6 +219,16 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
         OpenSnLogicalErrorIf(
           vid >= file_vertices.size(),
           "Cell vertex id " + std::to_string(vid) +
+            " not in list of vertices read (size=" + std::to_string(file_vertices.size()) + ").");
+      }
+
+  for (const auto& block : block_data)
+    for (const auto& edge : block.edges)
+      for (const auto vid : {edge.first, edge.second})
+      {
+        OpenSnLogicalErrorIf(
+          vid >= file_vertices.size(),
+          "Edge vertex id " + std::to_string(vid) +
             " not in list of vertices read (size=" + std::to_string(file_vertices.size()) + ").");
       }
 

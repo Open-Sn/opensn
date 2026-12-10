@@ -7,6 +7,7 @@
 #include "framework/math/spatial_weight_function.h"
 #include "framework/runtime.h"
 #include "framework/utils/error.h"
+#include <cmath>
 #include <iomanip>
 #include <memory>
 #include <sstream>
@@ -19,8 +20,14 @@ namespace opensn
 std::shared_ptr<FieldFunctionGridBased>
 LBSProblem::CreateScalarFluxFieldFunction(unsigned int g, unsigned int m)
 {
-  OpenSnLogicalErrorIf(g >= num_groups_, GetName() + ": Group index out of range.");
-  OpenSnLogicalErrorIf(m >= num_moments_, GetName() + ": Moment index out of range.");
+  OpenSnLogicalErrorIf(g >= num_groups_,
+                       GetName() + ": Group " + std::to_string(g) +
+                         " does not exist. The problem has " + std::to_string(num_groups_) +
+                         " groups.");
+  OpenSnLogicalErrorIf(m >= num_moments_,
+                       GetName() + ": Moment " + std::to_string(m) +
+                         " does not exist. The problem has " + std::to_string(num_moments_) +
+                         " moments.");
 
   auto ff_ptr = CreateEmptyFieldFunction(MakeScalarFluxFieldFunctionName(g, m));
   UpdateScalarFluxFieldFunction(*ff_ptr, g, m);
@@ -44,6 +51,8 @@ LBSProblem::CreateFieldFunction(const std::string& name,
                                 const std::string& xs_name,
                                 const double power_normalization_target)
 {
+  OpenSnInvalidArgumentIf(not std::isfinite(power_normalization_target),
+                          GetName() + ": power_normalization_target must be finite.");
   const std::string ff_name = MakeFieldFunctionName(name);
   auto ff_ptr = CreateEmptyFieldFunction(ff_name);
 
@@ -162,8 +171,9 @@ LBSProblem::ComputeScalarFluxFieldFunctionData(const unsigned int g, const unsig
 double
 LBSProblem::ComputeFieldFunctionPowerScaleFactor(const double power_normalization_target) const
 {
-  OpenSnInvalidArgumentIf(power_normalization_target <= 0.0,
-                          GetName() + ": power_normalization_target must be positive.");
+  OpenSnInvalidArgumentIf(not std::isfinite(power_normalization_target) or
+                            power_normalization_target <= 0.0,
+                          GetName() + ": power_normalization_target must be finite and positive.");
 
   double local_total_power = 0.0;
   auto power_vector = ComputePowerFieldFunctionData(local_total_power);
@@ -172,10 +182,13 @@ LBSProblem::ComputeFieldFunctionPowerScaleFactor(const double power_normalizatio
   double global_total_power = 0.0;
   mpi_comm.all_reduce(local_total_power, global_total_power, mpi::op::sum<double>());
   OpenSnLogicalErrorIf(
-    global_total_power <= 0.0,
-    GetName() + ": Power normalization requested, but global total power is non-positive.");
+    not std::isfinite(global_total_power) or global_total_power <= 0.0,
+    GetName() + ": Power normalization requires a finite and positive global total power.");
 
-  return power_normalization_target / global_total_power;
+  const double scale_factor = power_normalization_target / global_total_power;
+  OpenSnLogicalErrorIf(not std::isfinite(scale_factor) or scale_factor == 0.0,
+                       GetName() + ": The power normalization scale factor is out of range.");
+  return scale_factor;
 }
 
 std::optional<std::vector<double>>

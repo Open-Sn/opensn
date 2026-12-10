@@ -82,7 +82,7 @@ DistributedMeshGenerator::GetInputParameters()
 std::shared_ptr<DistributedMeshGenerator>
 DistributedMeshGenerator::Create(const ParameterBlock& params)
 {
-  return CreateObject<DistributedMeshGenerator>("mesh::DistributedMeshGenerator", params);
+  return CreateObject<DistributedMeshGenerator>("DistributedMeshGenerator", params);
 }
 
 ByteArray

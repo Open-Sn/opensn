@@ -15,7 +15,7 @@ namespace opensn
 std::shared_ptr<UnpartitionedMesh>
 MeshIO::FromGmsh(const UnpartitionedMesh::Options& options)
 {
-  const std::string fname = "MeshIO::FromFile";
+  const std::string fname = "Gmsh mesh reader";
 
   // Open file
   std::ifstream file(options.file_name);
@@ -57,7 +57,7 @@ MeshIO::AddGmshPrismOrPyramidFaces(const int element_type, UnpartitionedMesh::Li
   std::vector<std::vector<uint64_t>> faces;
   if (element_type == 6)
   {
-    OpenSnLogicalErrorIf(v.size() != 6, "MeshIO::FromGmsh: A prism needs 6 nodes.");
+    OpenSnLogicalErrorIf(v.size() != 6, "Gmsh mesh reader: A prism needs 6 nodes.");
     faces = {{v[0], v[1], v[4], v[3]},
              {v[1], v[2], v[5], v[4]},
              {v[2], v[0], v[3], v[5]},
@@ -66,7 +66,7 @@ MeshIO::AddGmshPrismOrPyramidFaces(const int element_type, UnpartitionedMesh::Li
   }
   else if (element_type == 7)
   {
-    OpenSnLogicalErrorIf(v.size() != 5, "MeshIO::FromGmsh: A pyramid needs 5 nodes.");
+    OpenSnLogicalErrorIf(v.size() != 5, "Gmsh mesh reader: A pyramid needs 5 nodes.");
     faces = {{v[0], v[3], v[2], v[1]},
              {v[0], v[1], v[4]},
              {v[1], v[2], v[4]},
@@ -74,7 +74,7 @@ MeshIO::AddGmshPrismOrPyramidFaces(const int element_type, UnpartitionedMesh::Li
              {v[3], v[0], v[4]}};
   }
   else
-    OpenSnLogicalError("MeshIO::FromGmsh: Element type " + std::to_string(element_type) +
+    OpenSnLogicalError("Gmsh mesh reader: Element type " + std::to_string(element_type) +
                        " is not a prism or pyramid.");
   for (auto& vertex_ids : faces)
   {

@@ -14,6 +14,8 @@
 #include <iostream>
 #include <limits>
 #include <numeric>
+#include <stdexcept>
+#include <string>
 
 namespace opensn
 {
@@ -37,6 +39,27 @@ struct RestartMeshData
   std::vector<double> nodes_y;
   std::vector<double> nodes_z;
 };
+
+/**
+ * Throws std::invalid_argument on every rank if any rank has a nonempty `local_error`, with the
+ * error of the lowest such rank. Call it on every rank after a reduction shows that some rank
+ * failed. Collective.
+ */
+[[noreturn]] void
+ThrowRestartErrorOnEveryRank(const std::string& local_error, const std::string& problem_name)
+{
+  const int comm_size = opensn::mpi_comm.size();
+  const int local_failure_rank = local_error.empty() ? comm_size : opensn::mpi_comm.rank();
+  int failure_rank = comm_size;
+  opensn::mpi_comm.all_reduce(local_failure_rank, failure_rank, mpi::op::min<int>());
+  std::string message = local_error;
+  int length = static_cast<int>(message.size());
+  opensn::mpi_comm.broadcast(length, failure_rank);
+  message.resize(length);
+  opensn::mpi_comm.broadcast(message.data(), length, failure_rank);
+  throw std::invalid_argument(problem_name + ": rank " + std::to_string(failure_rank) + ": " +
+                              message);
+}
 
 std::filesystem::path
 RankRestartPath(const std::filesystem::path& current_rank_path, int target_rank)
@@ -211,8 +234,9 @@ ReadCellwiseDataset(const std::filesystem::path& current_rank_path,
     bool success = ReadRestartMeshData(file.Id(), data);
     std::vector<double> values;
     success &= H5ReadDataset1D<double>(file.Id(), dataset_name, values);
-    if (not success)
-      return false;
+    OpenSnInvalidArgumentIf(not success,
+                            problem.GetName() + ": failed to read restart dataset `" +
+                              dataset_name + "` from `" + path.string() + "`.");
 
     const auto num_nodes =
       std::accumulate(data.num_cell_nodes.begin(), data.num_cell_nodes.end(), uint64_t{0});
@@ -513,23 +537,48 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
                             GetName() + ": restart precursor layout is incompatible with the "
                                         "configured problem.");
 
+    // Each rank checks its own file. A bad file is reported on every rank, after the reduction
+    // below, because the other ranks would otherwise wait in it.
     bool same_partition = writer_mpi_size == opensn::mpi_comm.size();
+    std::string local_error;
     std::filesystem::path local_writer_path = header_path;
     if (opensn::mpi_comm.rank() < writer_mpi_size)
     {
       local_writer_path = RankRestartPath(fname, opensn::mpi_comm.rank());
       const H5FileHandle local_file(
         H5Fopen(local_writer_path.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
-      OpenSnInvalidArgumentIf(local_file.Id() < 0,
-                              GetName() + ": failed to open restart file `" +
-                                local_writer_path.string() + "`.");
+      if (local_file.Id() < 0)
+        local_error = "failed to open restart file `" + local_writer_path.string() + "`.";
+      // Every rank's checkpoint must come from the same time step as rank zero's.
+      for (const auto* attribute : {"time", "dt", "theta"})
+      {
+        if (not local_error.empty())
+          break;
+        double expected = 0.0;
+        double actual = 0.0;
+        const bool header_has = H5Aexists(header_file.Id(), attribute) > 0;
+        if (header_has != (H5Aexists(local_file.Id(), attribute) > 0) or
+            (header_has and
+             (not H5ReadAttribute(header_file.Id(), attribute, expected) or
+              not H5ReadAttribute(local_file.Id(), attribute, actual) or actual != expected)))
+          local_error = "restart file `" + local_writer_path.string() + "` has `" + attribute +
+                        "` metadata that differs from rank zero's restart file.";
+      }
       RestartMeshData local_data;
-      success &= ReadRestartMeshData(local_file.Id(), local_data);
-      same_partition &= SameLocalPartition(*this, local_data);
+      if (local_error.empty() and not ReadRestartMeshData(local_file.Id(), local_data))
+        local_error =
+          "failed to read the mesh data in restart file `" + local_writer_path.string() + "`.";
+      if (local_error.empty())
+        same_partition &= SameLocalPartition(*this, local_data);
     }
     else
       same_partition = false;
-    opensn::mpi_comm.all_reduce(same_partition, mpi::op::logical_and<bool>());
+    int local_flags[2] = {local_error.empty() ? 0 : 1, same_partition ? 0 : 1};
+    int global_flags[2] = {0, 0};
+    opensn::mpi_comm.all_reduce(local_flags, 2, global_flags, mpi::op::max<int>());
+    if (global_flags[0] != 0)
+      ThrowRestartErrorOnEveryRank(local_error, GetName());
+    same_partition = global_flags[1] == 0;
 
     success &= ReadCellwiseDataset(fname,
                                    writer_mpi_size,
@@ -587,6 +636,9 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
       success &= extra_reader(header_file.Id());
   }
 
+  // A rank that read its data and a rank that did not would continue from different states, for
+  // example different times in a transient. Every rank takes the result of all of them.
+  opensn::mpi_comm.all_reduce(success, mpi::op::logical_and<bool>());
   if (success)
     log.Log() << "Successfully read restart data" << std::endl;
   else
@@ -599,6 +651,18 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
 }
 
 bool
+LBSProblem::TriggerRestartDump() const
+{
+  const auto& restart = GetOptions().restart;
+  if (restart.write_time_interval <= std::chrono::seconds(0))
+    return false;
+
+  bool write_due = mpi_comm.rank() == 0 and restart.IsWriteDue();
+  mpi_comm.broadcast(write_due, 0);
+  return write_due;
+}
+
+bool
 LBSProblem::WriteRestartData(const RestartDataHook& extra_writer)
 {
   CaliperRegionScope cali_restart_io_scope("RestartIO", CaliperRestartIOScopeDepth());
@@ -606,7 +670,11 @@ LBSProblem::WriteRestartData(const RestartDataHook& extra_writer)
   const auto& fname = GetOptions().restart.write_path;
   OpenSnInvalidArgumentIf(fname.empty(), GetName() + ": restart write path is empty.");
 
-  const H5FileHandle file(H5Fcreate(fname.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
+  // Write a temporary file first. The previous checkpoint stays in place until every rank has
+  // written its new file.
+  auto tmp_fname = fname;
+  tmp_fname += ".tmp";
+  H5FileHandle file(H5Fcreate(tmp_fname.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
   bool success = (file.Id() >= 0);
   if (file.Id() >= 0)
   {
@@ -635,17 +703,40 @@ LBSProblem::WriteRestartData(const RestartDataHook& extra_writer)
     success &= WriteProblemRestartData(file.Id());
     if (extra_writer)
       success &= extra_writer(file.Id());
+    success &= H5Fflush(file.Id(), H5F_SCOPE_GLOBAL) >= 0;
   }
+  // Close the file before it is renamed or removed.
+  file = H5FileHandle(H5I_INVALID_HID);
 
-  if (success)
+  bool all_success = success;
+  opensn::mpi_comm.all_reduce(all_success, mpi::op::logical_and<bool>());
+  if (not all_success)
   {
-    UpdateRestartWriteTime();
-    log.Log() << "Successfully wrote restart data" << std::endl;
+    std::error_code error;
+    std::filesystem::remove(tmp_fname, error);
+    if (not success)
+      log.LogAllWarning() << "Failed to write restart file " << fname;
+    log.Log0Warning() << "Failed to write restart data. Any previous restart files are kept.";
+    return false;
   }
-  else
-    log.Log() << "Failed to write restart data" << std::endl;
 
-  return success;
+  std::error_code error;
+  std::filesystem::rename(tmp_fname, fname, error);
+  if (error)
+    log.LogAllWarning() << "Failed to rename " << tmp_fname << " to " << fname << ": "
+                        << error.message();
+  // Every rank returns the same result.
+  bool all_renamed = not error;
+  opensn::mpi_comm.all_reduce(all_renamed, mpi::op::logical_and<bool>());
+  if (not all_renamed)
+  {
+    log.Log0Warning() << "Failed to write restart data. Some restart files were not replaced.";
+    return false;
+  }
+
+  UpdateRestartWriteTime();
+  log.Log() << "Successfully wrote restart data" << std::endl;
+  return true;
 }
 
 bool

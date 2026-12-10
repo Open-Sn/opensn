@@ -15,6 +15,7 @@
 #include <cmath>
 #include <limits>
 #include <span>
+#include <unordered_set>
 #include <petsc.h>
 #include <vtkUnstructuredGrid.h>
 #include <vtkCellData.h>
@@ -355,13 +356,12 @@ FieldFunctionGridBased::GetPointValue(const Vector3& point) const
   size_t global_num_point_hits = 0;
   mpi_comm.all_reduce(local_num_point_hits, global_num_point_hits, mpi::op::sum<size_t>());
   OpenSnLogicalErrorIf(global_num_point_hits == 0,
-                       "FieldFunctionGridBased::GetPointValue: No cell identified containing "
-                       "the specified point.");
+                       "Field function point value: no cell contains the point.");
 
   std::vector<double> global_point_value(num_components, 0.0);
   OpenSnLogicalErrorIf(num_components > static_cast<size_t>(std::numeric_limits<int>::max()),
-                       "FieldFunctionGridBased::GetPointValue: Number of components exceeds "
-                       "MPI reduction count limit.");
+                       "Field function point value: the number of components exceeds the MPI "
+                       "reduction count limit.");
   const auto point_value_size = static_cast<int>(num_components);
   mpi_comm.all_reduce(
     local_point_value.data(), point_value_size, global_point_value.data(), mpi::op::sum<double>());
@@ -375,7 +375,7 @@ std::vector<std::vector<std::vector<double>>>
 FieldFunctionGridBased::GetPointValues(const FFList& field_functions,
                                        const std::vector<Vector3>& points)
 {
-  const std::string fname = "FieldFunctionGridBased::GetPointValues";
+  const std::string fname = "Field function point values";
   OpenSnInvalidArgumentIf(field_functions.empty(), fname + ": Field-function list is empty.");
   OpenSnInvalidArgumentIf(not field_functions.front(),
                           fname + ": Field-function list contains null.");
@@ -511,12 +511,16 @@ FieldFunctionGridBased::ExportMultipleToPVTU(
   const std::string& file_base_name,
   const std::vector<std::shared_ptr<const FieldFunctionGridBased>>& ff_list)
 {
-  const std::string fname = "FieldFunctionGridBased::ExportMultipleToPVTU";
+  const std::string fname = "Field function PVTU export";
   log.Log() << "Exporting field functions to PVTU with file base \"" << file_base_name << "\"";
 
   if (ff_list.empty())
     throw std::logic_error(fname + ": Cannot be used with empty field-function"
                                    " list");
+
+  OpenSnInvalidArgumentIf(
+    std::any_of(ff_list.begin(), ff_list.end(), [](const auto& field) { return not field; }),
+    fname + ": Field-function list contains null.");
 
   // Setup master and check slaves
   const auto& master_ff_ptr = ff_list.front();
@@ -535,6 +539,8 @@ FieldFunctionGridBased::ExportMultipleToPVTU(
 
   // Upload cell/point data
   auto* point_data = ugrid->GetPointData();
+  // VTK replaces an existing point array when another array has the same name.
+  std::unordered_set<std::string> array_names;
   for (const auto& ff_ptr : ff_list)
   {
     const auto field_vector = ff_ptr->GetGhostedFieldVector();
@@ -549,6 +555,12 @@ FieldFunctionGridBased::ExportMultipleToPVTU(
       std::string component_name = ff_ptr->GetName() + unknown.name;
       if (num_comps > 1)
         component_name += unknown.component_names[c];
+      if (not array_names.insert(component_name).second)
+      {
+        std::string message = fname;
+        message += ": duplicate point-data array name '" + component_name + "'.";
+        throw std::invalid_argument(message);
+      }
 
       vtkNew<vtkDoubleArray> point_array;
 

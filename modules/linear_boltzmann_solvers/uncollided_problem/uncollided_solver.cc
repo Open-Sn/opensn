@@ -35,7 +35,7 @@ UncollidedSolver::GetInputParameters()
 std::shared_ptr<UncollidedSolver>
 UncollidedSolver::Create(const ParameterBlock& params)
 {
-  return CreateObject<UncollidedSolver>("lbs::UncollidedSolver", params);
+  return CreateObject<UncollidedSolver>("UncollidedSolver", params);
 }
 
 UncollidedSolver::UncollidedSolver(const InputParameters& params)
@@ -49,8 +49,7 @@ UncollidedSolver::UncollidedSolver(const InputParameters& params)
 void
 UncollidedSolver::ValidateState() const
 {
-  OpenSnLogicalErrorIf(not problem_->IsBuilt(),
-                       GetName() + ": the problem was not created through its Create().");
+  OpenSnLogicalErrorIf(not problem_->IsBuilt(), GetName() + ": The problem has not been built.");
   problem_->ValidateConfiguration();
 }
 

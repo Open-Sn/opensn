@@ -57,7 +57,7 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
                          const double time_absorption_scale,
                          const bool adjoint)
 {
-  const std::string fname = "acceleration::MakeTwoGridCollapsedInfo";
+  const std::string fname = "Two-grid energy collapse";
 
   const auto num_groups = xs.GetNumGroups();
   if (first_group > last_group or last_group >= num_groups)

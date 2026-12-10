@@ -130,7 +130,9 @@ DiffusionSolver::AddToRHS(const std::vector<double>& values)
 {
   const auto num_local_dofs = sdm_.GetNumLocalDOFs(uk_man_);
   if (num_local_dofs != values.size())
-    throw std::invalid_argument("Vector size mismatch.");
+    throw std::invalid_argument("The diffusion source vector has " + std::to_string(values.size()) +
+                                " values, but the solver has " + std::to_string(num_local_dofs) +
+                                " local unknowns.");
 
   PetscScalar* rhs_ptr = nullptr;
   OpenSnPETScCall(VecGetArray(rhs_, &rhs_ptr));
@@ -258,7 +260,7 @@ DiffusionSolver::Initialize()
 void
 DiffusionSolver::Solve(std::vector<double>& solution, bool use_initial_guess)
 {
-  const std::string fname = "acceleration::DiffusionMIPSolver::Solve";
+  const std::string fname = "Diffusion solve";
   const PETScOptionsDatabase::Scope petsc_options_scope(*petsc_options_);
   OpenSnPETScCall(VecSet(x_, 0.0));
 
@@ -281,7 +283,7 @@ DiffusionSolver::Solve(std::vector<double>& solution, bool use_initial_guess)
     PetscBool symmetry = PETSC_FALSE;
     OpenSnPETScCall(MatIsSymmetric(A_, 1.0e-6, &symmetry));
     if (symmetry == PETSC_FALSE)
-      throw std::logic_error(fname + ":Symmetry check failed");
+      throw std::logic_error(fname + ": The matrix symmetry check failed.");
   }
 
   if (options.verbose)
@@ -291,14 +293,7 @@ DiffusionSolver::Solve(std::vector<double>& solution, bool use_initial_guess)
   }
 
   if (use_initial_guess)
-  {
-    PetscScalar* x_raw = nullptr;
-    OpenSnPETScCall(VecGetArray(x_, &x_raw));
-    size_t k = 0;
-    for (const auto& value : solution)
-      x_raw[k++] = value;
-    OpenSnPETScCall(VecRestoreArray(x_, &x_raw));
-  }
+    CopySTLvectorToVec(solution, x_, sdm_.GetNumLocalDOFs(uk_man_));
 
   // Solve
   OpenSnPETScCall(KSPSolve(ksp_, rhs_, x_));
@@ -320,7 +315,7 @@ DiffusionSolver::Solve(std::vector<double>& solution, bool use_initial_guess)
 void
 DiffusionSolver::Solve(Vec petsc_solution, bool use_initial_guess)
 {
-  const std::string fname = "acceleration::DiffusionMIPSolver::Solve";
+  const std::string fname = "Diffusion solve";
   const PETScOptionsDatabase::Scope petsc_options_scope(*petsc_options_);
   OpenSnPETScCall(VecSet(x_, 0.0));
 
@@ -343,7 +338,7 @@ DiffusionSolver::Solve(Vec petsc_solution, bool use_initial_guess)
     PetscBool symmetry = PETSC_FALSE;
     OpenSnPETScCall(MatIsSymmetric(A_, 1.0e-6, &symmetry));
     if (symmetry == PETSC_FALSE)
-      throw std::logic_error(fname + ":Symmetry check failed");
+      throw std::logic_error(fname + ": The matrix symmetry check failed.");
   }
 
   if (options.verbose)

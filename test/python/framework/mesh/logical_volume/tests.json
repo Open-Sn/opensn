@@ -1,5 +1,12 @@
 [
   {
+    "file": "lv_triangle_face_point.py",
+    "num_procs": 1,
+    "checks": [
+      {"type": "StrCompare", "key": "Surface mesh logical volumes classify points correctly"}
+    ]
+  },
+  {
     "file" : "lv_rpp_test1.py", "num_procs" : 1, "checks" :
     [
       {"type" : "StrCompare", "key" : "lv1 test 1:", "wordnum" : 3, "gold" : "False"},

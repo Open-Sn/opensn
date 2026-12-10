@@ -43,8 +43,7 @@ UnknownManager::AddUnknown(UnknownType unk_type, unsigned int dimension)
     unknowns.back().name = "Unknown_" + std::to_string(unknowns.size() - 1);
   }
   else
-    throw std::runtime_error(
-      "UnknownManager: Invalid call to AddUnknown. Unknown type not supported.");
+    throw std::runtime_error("UnknownManager: The unknown type is not supported.");
 
   return unknowns.size();
 }
@@ -55,7 +54,7 @@ UnknownManager::MapUnknown(std::size_t unknown_id, unsigned int component) const
   if (unknown_id >= unknowns.size())
   {
     std::ostringstream oss;
-    oss << "UnknownManager: Call to MapUnknown failed (id = " << unknown_id << ")";
+    oss << "UnknownManager: Invalid unknown id (" << unknown_id << ")";
     throw std::runtime_error(oss.str());
   }
   return unknowns[unknown_id].GetMap(component);
@@ -76,8 +75,7 @@ UnknownManager::SetUnknownNumOffBlockConnections(std::size_t unknown_id, int num
   if (unknown_id >= unknowns.size())
   {
     std::ostringstream oss;
-    oss << "UnknownManager: Call to SetUnknownNumOffBlockConnections failed (id = " << unknown_id
-        << ")";
+    oss << "UnknownManager: Invalid unknown id (" << unknown_id << ")";
     throw std::runtime_error(oss.str());
   }
 
@@ -93,16 +91,14 @@ UnknownManager::SetUnknownComponentNumOffBlockConnections(std::size_t unknown_id
   if (unknown_id >= unknowns.size())
   {
     std::ostringstream oss;
-    oss << "UnknownManager: Call to SetUnknownComponentNumOffBlockConnections failed "
-        << "(id = " << unknown_id << ")";
+    oss << "UnknownManager: Invalid unknown id (" << unknown_id << ")";
     throw std::runtime_error(oss.str());
   }
 
   if (component < 0 or component >= unknowns[unknown_id].num_components)
   {
     std::ostringstream oss;
-    oss << "UnknownManager: Call to SetUnknownComponentNumOffBlockConnections failed "
-        << "(component id = " << component << ")";
+    oss << "UnknownManager: Invalid unknown component id (" << component << ")";
     throw std::runtime_error(oss.str());
   }
 
@@ -115,7 +111,7 @@ UnknownManager::SetUnknownName(std::size_t unknown_id, const std::string& unk_na
   if (unknown_id >= unknowns.size())
   {
     std::ostringstream oss;
-    oss << "UnknownManager: Call to SetUnknownName failed (id = " << unknown_id << ")";
+    oss << "UnknownManager: Invalid unknown id (" << unknown_id << ")";
     throw std::runtime_error(oss.str());
   }
 
@@ -130,15 +126,14 @@ UnknownManager::SetUnknownComponentName(std::size_t unknown_id,
   if (unknown_id >= unknowns.size())
   {
     std::ostringstream oss;
-    oss << "UnknownManager: Call to SetUnknownComponentName failed (id = " << unknown_id << ")";
+    oss << "UnknownManager: Invalid unknown id (" << unknown_id << ")";
     throw std::runtime_error(oss.str());
   }
 
   if (component < 0 or component >= unknowns[unknown_id].num_components)
   {
     std::ostringstream oss;
-    oss << "UnknownManager: Call to SetUnknownComponentName failed "
-        << "(component id = " << component << ")";
+    oss << "UnknownManager: Invalid unknown component id (" << component << ")";
     throw std::runtime_error(oss.str());
   }
 

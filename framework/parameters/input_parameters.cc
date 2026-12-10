@@ -15,20 +15,25 @@ namespace opensn
 namespace
 {
 
+/**
+ * Formats an input error as "Input error in <object type or scope>:" followed by the message. The
+ * scope is printed on its own line first only when it differs from the object type.
+ */
 std::string
 InputErrorStr(const std::string& error_scope,
               const std::string& object_type,
               const std::string& err_msg)
 {
-  return (error_scope.empty() ? "" : error_scope + "\n") + "Input error: " + object_type + "\n" +
-         err_msg;
+  const auto& origin = object_type.empty() ? error_scope : object_type;
+  const bool scope_line = not error_scope.empty() and error_scope != origin;
+  return (scope_line ? error_scope + "\n" : "") + "Input error" +
+         (origin.empty() ? "" : " in " + origin) + ":\n" + err_msg;
 }
 
 std::string
-ParamNotPresentErrorStr(const std::string& function_name, const std::string& param_name)
+ParamNotPresentErrorStr(const std::string& action, const std::string& param_name)
 {
-  return std::string(__PRETTY_FUNCTION__) + ": Parameter \"" + param_name +
-         "\" not present in list of parameters.";
+  return "Cannot " + action + " parameter \"" + param_name + "\", which is not present.";
 }
 
 } // namespace
@@ -45,7 +50,8 @@ InputParameters::operator+=(InputParameters other)
     auto& this_map = parameter_class_tags_;
     for (const auto& [param_name, tag] : other_map)
     {
-      OpenSnLogicalErrorIf(this_map.count(param_name) != 0, "Duplicate tags detected.");
+      OpenSnLogicalErrorIf(this_map.count(param_name) != 0,
+                           "Combined input parameters both define \"" + param_name + "\".");
       this_map[param_name] = tag;
     }
   }
@@ -54,7 +60,8 @@ InputParameters::operator+=(InputParameters other)
     auto& this_map = parameter_doc_string_;
     for (const auto& [param_name, tag] : other_map)
     {
-      OpenSnLogicalErrorIf(this_map.count(param_name) != 0, "Duplicate tags detected.");
+      OpenSnLogicalErrorIf(this_map.count(param_name) != 0,
+                           "Combined input parameters both define \"" + param_name + "\".");
       this_map[param_name] = tag;
     }
   }
@@ -63,7 +70,8 @@ InputParameters::operator+=(InputParameters other)
     auto& this_map = deprecation_warning_tags_;
     for (const auto& [param_name, tag] : other_map)
     {
-      OpenSnLogicalErrorIf(this_map.count(param_name) != 0, "Duplicate tags detected.");
+      OpenSnLogicalErrorIf(this_map.count(param_name) != 0,
+                           "Combined input parameters both define \"" + param_name + "\".");
       this_map[param_name] = tag;
     }
   }
@@ -72,7 +80,8 @@ InputParameters::operator+=(InputParameters other)
     auto& this_map = deprecation_error_tags_;
     for (const auto& [param_name, tag] : other_map)
     {
-      OpenSnLogicalErrorIf(this_map.count(param_name) != 0, "Duplicate tags detected.");
+      OpenSnLogicalErrorIf(this_map.count(param_name) != 0,
+                           "Combined input parameters both define \"" + param_name + "\".");
       this_map[param_name] = tag;
     }
   }
@@ -81,7 +90,8 @@ InputParameters::operator+=(InputParameters other)
     auto& this_map = renamed_error_tags_;
     for (const auto& [param_name, tag] : other_map)
     {
-      OpenSnLogicalErrorIf(this_map.count(param_name) != 0, "Duplicate tags detected.");
+      OpenSnLogicalErrorIf(this_map.count(param_name) != 0,
+                           "Combined input parameters both define \"" + param_name + "\".");
       this_map[param_name] = tag;
     }
   }
@@ -90,7 +100,8 @@ InputParameters::operator+=(InputParameters other)
     auto& this_map = type_mismatch_allowed_tags_;
     for (const auto& [param_name, tag] : other_map)
     {
-      OpenSnLogicalErrorIf(this_map.count(param_name) != 0, "Duplicate tags detected.");
+      OpenSnLogicalErrorIf(this_map.count(param_name) != 0,
+                           "Combined input parameters both define \"" + param_name + "\".");
       this_map[param_name] = tag;
     }
   }
@@ -99,7 +110,8 @@ InputParameters::operator+=(InputParameters other)
     auto& this_map = constraint_tags_;
     for (auto& [param_name, tag] : other_map)
     {
-      OpenSnLogicalErrorIf(this_map.count(param_name) != 0, "Duplicate tags detected.");
+      OpenSnLogicalErrorIf(this_map.count(param_name) != 0,
+                           "Combined input parameters both define \"" + param_name + "\".");
       this_map[param_name] = std::move(tag);
     }
   }
@@ -111,6 +123,7 @@ void
 InputParameters::SetObjectType(const std::string& obj_type)
 {
   class_name_ = obj_type;
+  SetErrorOriginScope(obj_type);
 }
 
 std::string
@@ -309,6 +322,8 @@ InputParameters::AssignParameters(const ParameterBlock& params)
     if (log.GetVerbosity() >= 2)
       log.Log0Verbose2() << "Setting parameter " << param_name;
     input_param = param;
+    // The value comes from the user's block, so it is given this block's scope.
+    input_param.SetErrorOriginScope(GetErrorOriginScope());
     parameter_valid_[param_name] = true;
   } // for input params
 
@@ -324,7 +339,7 @@ InputParameters::MarkParameterDeprecatedWarning(const std::string& param_name,
   if (Has(param_name))
     deprecation_warning_tags_[param_name] = deprecation_message;
   else
-    throw std::logic_error(ParamNotPresentErrorStr(__PRETTY_FUNCTION__, param_name));
+    throw std::logic_error(ParamNotPresentErrorStr("deprecate", param_name));
 }
 
 void
@@ -334,7 +349,7 @@ InputParameters::MarkParameterDeprecatedError(const std::string& param_name,
   if (Has(param_name))
     deprecation_error_tags_[param_name] = deprecation_message;
   else
-    throw std::logic_error(ParamNotPresentErrorStr(__PRETTY_FUNCTION__, param_name));
+    throw std::logic_error(ParamNotPresentErrorStr("deprecate", param_name));
 }
 
 void
@@ -344,7 +359,7 @@ InputParameters::MarkParameterRenamed(const std::string& param_name,
   if (Has(param_name))
     renamed_error_tags_[param_name] = renaming_description;
   else
-    throw std::logic_error(ParamNotPresentErrorStr(__PRETTY_FUNCTION__, param_name));
+    throw std::logic_error(ParamNotPresentErrorStr("rename", param_name));
 }
 
 void
@@ -361,7 +376,7 @@ InputParameters::ConstrainParameterRange(const std::string& param_name,
     constraint_tags_[param_name] = allowable_range;
   }
   else
-    throw std::logic_error(ParamNotPresentErrorStr(__PRETTY_FUNCTION__, param_name));
+    throw std::logic_error(ParamNotPresentErrorStr("constrain", param_name));
 }
 
 void

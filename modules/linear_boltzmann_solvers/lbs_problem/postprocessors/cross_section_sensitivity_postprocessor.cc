@@ -62,8 +62,8 @@ CrossSectionSensitivityPostprocessor::GetInputParameters()
 std::shared_ptr<CrossSectionSensitivityPostprocessor>
 CrossSectionSensitivityPostprocessor::Create(const ParameterBlock& params)
 {
-  return CreateObject<CrossSectionSensitivityPostprocessor>(
-    "lbs::CrossSectionSensitivityPostprocessor", params);
+  return CreateObject<CrossSectionSensitivityPostprocessor>("CrossSectionSensitivityPostprocessor",
+                                                            params);
 }
 
 CrossSectionSensitivityPostprocessor::CrossSectionSensitivityPostprocessor(

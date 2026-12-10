@@ -57,12 +57,10 @@ DiscreteOrdinatesProblem::CreateAngularFluxFieldFunctionList(
   const std::vector<unsigned int>& groups, const std::vector<size_t>& angles)
 {
   OpenSnLogicalErrorIf(discretization_ == nullptr || grid_ == nullptr || groupsets_.empty(),
-                       "CreateAngularFluxFieldFunctionList: problem not fully constructed.");
+                       "Angular flux field functions: problem not fully constructed.");
 
-  OpenSnLogicalErrorIf(groups.empty(),
-                       "CreateAngularFluxFieldFunctionList: groups cannot be empty.");
-  OpenSnLogicalErrorIf(angles.empty(),
-                       "CreateAngularFluxFieldFunctionList: angles cannot be empty.");
+  OpenSnLogicalErrorIf(groups.empty(), "Angular flux field functions: groups cannot be empty.");
+  OpenSnLogicalErrorIf(angles.empty(), "Angular flux field functions: angles cannot be empty.");
 
   std::vector<std::shared_ptr<FieldFunctionGridBased>> result;
   result.reserve(groups.size() * angles.size());
@@ -70,7 +68,7 @@ DiscreteOrdinatesProblem::CreateAngularFluxFieldFunctionList(
   for (const auto g : groups)
   {
     OpenSnLogicalErrorIf(g >= num_groups_,
-                         "CreateAngularFluxFieldFunctionList: group index out of range.");
+                         "Angular flux field functions: group index out of range.");
 
     const LBSGroupset* gs_ptr = nullptr;
     size_t gs_id = 0;
@@ -82,7 +80,7 @@ DiscreteOrdinatesProblem::CreateAngularFluxFieldFunctionList(
         break;
       }
     OpenSnLogicalErrorIf(gs_ptr == nullptr,
-                         "CreateAngularFluxFieldFunctionList: group not found in any groupset.");
+                         "Angular flux field functions: group not found in any groupset.");
 
     const auto& groupset = *gs_ptr;
     const auto num_angles = groupset.quadrature->GetNumAngles();
@@ -90,7 +88,7 @@ DiscreteOrdinatesProblem::CreateAngularFluxFieldFunctionList(
     for (const auto a : angles)
     {
       OpenSnLogicalErrorIf(a >= num_angles,
-                           "CreateAngularFluxFieldFunctionList: angle index out of range for "
+                           "Angular flux field functions: angle index out of range for "
                            "groupset " +
                              std::to_string(gs_id) + ".");
 

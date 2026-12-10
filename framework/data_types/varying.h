@@ -168,21 +168,33 @@ private:
     }
 
     // NOLINTNEXTLINE(portability-template-virtual-member-function)
-    std::string GetStringValue() const override { OpenSnLogicalError("Method not implemented"); }
+    std::string GetStringValue() const override
+    {
+      OpenSnLogicalError("This value cannot be converted to the requested type.");
+    }
 
     // NOLINTNEXTLINE(portability-template-virtual-member-function)
-    bool GetBoolValue() const override { OpenSnLogicalError("Method not implemented"); }
+    bool GetBoolValue() const override
+    {
+      OpenSnLogicalError("This value cannot be converted to the requested type.");
+    }
 
     // NOLINTNEXTLINE(portability-template-virtual-member-function)
-    int64_t GetIntegerValue() const override { OpenSnLogicalError("Method not implemented"); }
+    int64_t GetIntegerValue() const override
+    {
+      OpenSnLogicalError("This value cannot be converted to the requested type.");
+    }
 
     // NOLINTNEXTLINE(portability-template-virtual-member-function)
-    double GetFloatValue() const override { OpenSnLogicalError("Method not implemented"); }
+    double GetFloatValue() const override
+    {
+      OpenSnLogicalError("This value cannot be converted to the requested type.");
+    }
 
     // NOLINTNEXTLINE(portability-template-virtual-member-function)
     std::vector<std::byte> GetBytesValue() const override
     {
-      OpenSnLogicalError("Method not implemented");
+      OpenSnLogicalError("This value cannot be converted to the requested type.");
     }
 
     // NOLINTNEXTLINE(portability-template-virtual-member-function)
@@ -460,8 +472,8 @@ public:
     // The stored value is an int64_t, so only narrower types need the check.
     if constexpr (std::numeric_limits<T>::digits < std::numeric_limits<int64_t>::digits)
       if (value < std::numeric_limits<T>::min() or value > std::numeric_limits<T>::max())
-        throw std::out_of_range(std::string(__PRETTY_FUNCTION__) + ": The value " +
-                                std::to_string(value) + " is out of range for the requested type.");
+        throw std::out_of_range("The value " + std::to_string(value) +
+                                " is out of range for the required integer type.");
 
     return static_cast<T>(value);
   }
@@ -475,13 +487,13 @@ public:
     const int64_t value = data_->GetIntegerValue();
 
     if (value < 0)
-      throw std::logic_error(std::string(__PRETTY_FUNCTION__) +
-                             ": Attempt to cast negative number to unsigned.");
+      throw std::logic_error("The value " + std::to_string(value) +
+                             " is negative, but a non-negative integer is required.");
     // A nonnegative int64_t fits every unsigned type with at least as many value bits.
     if constexpr (std::numeric_limits<T>::digits < std::numeric_limits<int64_t>::digits)
       if (static_cast<uint64_t>(value) > std::numeric_limits<T>::max())
-        throw std::out_of_range(std::string(__PRETTY_FUNCTION__) + ": The value " +
-                                std::to_string(value) + " is out of range for the requested type.");
+        throw std::out_of_range("The value " + std::to_string(value) +
+                                " is out of range for the required integer type.");
 
     return static_cast<T>(value);
   }
@@ -496,8 +508,7 @@ public:
     // cast.
     const auto* typed = dynamic_cast<VaryingArbitraryType<T>*>(data_.get());
     if (typed == nullptr)
-      throw std::logic_error(std::string(__PRETTY_FUNCTION__) +
-                             ": The user data does not have the requested type.");
+      throw std::logic_error("The object does not have the required type.");
     const auto value = typed->Value();
 
     return static_cast<T>(value);

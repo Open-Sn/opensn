@@ -20,6 +20,11 @@ TEST(SurfaceMeshTest, ImportOBJ)
   EXPECT_EQ(mesh.GetTriangles().size(), 6);
 
   mesh.UpdateInternalConnectivity();
+  const auto& faces = mesh.GetTriangles();
+  EXPECT_EQ(faces.at(0).e_index[0][2], 1);
+  EXPECT_EQ(faces.at(0).e_index[0][3], 1);
+  EXPECT_EQ(faces.at(1).e_index[1][2], 0);
+  EXPECT_EQ(faces.at(1).e_index[1][3], 0);
 }
 
 TEST(SurfaceMeshTest, ImportOBJMissingFile)

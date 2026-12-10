@@ -65,8 +65,10 @@ public:
 
   void SetFieldFunction(std::shared_ptr<FieldFunction> ff)
   {
-    ClearFieldFunctions();
-    AddFieldFunction(std::move(ff));
+    auto gbff = std::dynamic_pointer_cast<FieldFunctionGridBased>(ff);
+    if (not gbff)
+      throw std::runtime_error("Expected FieldFunctionGridBased field function");
+    field_function_ = std::move(gbff);
   }
 
   void AddFieldFunction(std::shared_ptr<FieldFunction> ff)

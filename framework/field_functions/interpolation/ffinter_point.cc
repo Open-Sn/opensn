@@ -42,7 +42,7 @@ FieldFunctionInterpolationPoint::RebuildPointLocationData()
 
   if (recvbuf.empty())
   {
-    throw std::logic_error("FieldFunctionInterpolationPoint::Initialize: No cell identified "
+    throw std::logic_error("FieldFunctionInterpolationPoint: No cell identified "
                            "containing the specified point.");
   }
 
@@ -66,10 +66,14 @@ FieldFunctionInterpolationPoint::RebuildPointLocationData()
 void
 FieldFunctionInterpolationPoint::Execute()
 {
+  has_result_ = false;
   RebuildPointLocationData();
 
   if (not locally_owned_)
+  {
+    has_result_ = true;
     return;
+  }
 
   const auto& ref_ff = *field_function_;
   const auto& sdm = ref_ff.GetSpatialDiscretization();
@@ -97,11 +101,14 @@ FieldFunctionInterpolationPoint::Execute()
   point_value_ = 0.0;
   for (size_t i = 0; i < num_nodes; ++i)
     point_value_ += node_dof_values[i] * shape_values(i);
+  has_result_ = true;
 }
 
 double
 FieldFunctionInterpolationPoint::GetPointValue() const
 {
+  if (not has_result_)
+    throw std::logic_error("Execute the point interpolator before getting its value.");
   double global_point_value = 0.0;
   mpi_comm.all_reduce(point_value_, global_point_value, mpi::op::sum<double>());
   return global_point_value;

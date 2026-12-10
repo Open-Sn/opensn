@@ -30,7 +30,7 @@ ParameterBlockTypeName(ParameterBlockType type)
     case ParameterBlockType::USER_DATA:
       return "USER_DATA";
     default:
-      throw std::logic_error(std::string(__PRETTY_FUNCTION__) + ": No name associated with type");
+      throw std::logic_error("ParameterBlockTypeName: No name is associated with the type.");
   }
 }
 
@@ -121,16 +121,12 @@ ParameterBlock::GetValue() const
     case ParameterBlockType::USER_DATA:
     {
       if (value_ptr_ == nullptr)
-        throw std::runtime_error(error_origin_scope_ + std::string(__PRETTY_FUNCTION__) +
-                                 ": Uninitialized Varying value for block " + this->GetName());
+        throw std::runtime_error(ErrorPrefix() + "Parameter \"" + GetName() + "\" has no value.");
       return *value_ptr_;
     }
     default:
-      throw std::logic_error(error_origin_scope_ + std::string(__PRETTY_FUNCTION__) + ":\"" +
-                             this->GetName() +
-                             "\""
-                             " Called for block of type " +
-                             ParameterBlockTypeName(this->GetType()) + " which has no value.");
+      throw std::logic_error(ErrorPrefix() + "Parameter \"" + GetName() + "\" has type " +
+                             ParameterBlockTypeName(GetType()) + ", which has no value.");
   }
 }
 
@@ -157,7 +153,6 @@ ParameterBlock::HasValue() const
 void
 ParameterBlock::ChangeToArray()
 {
-  const std::string fname = __PRETTY_FUNCTION__;
   if (parameters_.empty())
   {
     type_ = ParameterBlockType::ARRAY;
@@ -167,10 +162,9 @@ ParameterBlock::ChangeToArray()
   const auto& first_param = parameters_.front();
   for (const auto& param : parameters_)
     if (param.GetType() != first_param.GetType())
-      throw std::logic_error(error_origin_scope_ + fname +
-                             ": Cannot change ParameterBlock to "
-                             "array. It has existing parameters and they are not of the same"
-                             "type.");
+      throw std::logic_error(ErrorPrefix() + "Block \"" + GetName() +
+                             "\" cannot become an array, because its parameters do not all have "
+                             "the same type.");
 
   // An array is sorted by index, which SortParameters reads with std::stoi. Check every name
   // before changing anything, so that a name that is not an index leaves the block unchanged.
@@ -182,8 +176,8 @@ ParameterBlock::ChangeToArray()
     }
     catch (const std::exception&)
     {
-      throw std::logic_error(error_origin_scope_ + fname +
-                             ": Cannot change ParameterBlock to array. Parameter name \"" +
+      throw std::logic_error(ErrorPrefix() + "Block \"" + GetName() +
+                             "\" cannot become an array, because parameter name \"" +
                              param.GetName() + "\" is not an integer index.");
     }
   }
@@ -192,6 +186,19 @@ ParameterBlock::ChangeToArray()
   // A block is sorted by name, but an array must be sorted by index ("9" before "10"). The
   // in-order fast path of AddParameter relies on this.
   SortParameters();
+}
+
+std::string
+ParameterBlock::ErrorPrefix() const
+{
+  return error_origin_scope_.empty() ? "" : error_origin_scope_ + ": ";
+}
+
+std::string
+ParameterBlock::MissingParameterStr(const std::string& parameter) const
+{
+  return "Parameter " + parameter + " is not present" +
+         (GetName().empty() ? "" : " in block \"" + GetName() + "\"") + ".";
 }
 
 // NOLINTBEGIN(misc-no-recursion)
@@ -208,22 +215,26 @@ void
 ParameterBlock::RequireBlockTypeIs(ParameterBlockType type) const
 {
   if (GetType() != type)
-    throw std::logic_error(error_origin_scope_ + ":" + GetName() + " Is required to be of type " +
-                           ParameterBlockTypeName(type) + " but is " +
-                           ParameterBlockTypeName(GetType()));
+    throw std::logic_error(ErrorPrefix() + "Parameter \"" + GetName() + "\" must have type " +
+                           ParameterBlockTypeName(type) + ", but it has type " +
+                           ParameterBlockTypeName(GetType()) + ".");
 }
 
 void
 ParameterBlock::RequireParameter(const std::string& param_name) const
 {
   if (not Has(param_name))
-    throw std::logic_error(error_origin_scope_ + ":" + GetName() +
-                           " Is required to have parameter " + param_name);
+    throw std::logic_error(ErrorPrefix() + "Block \"" + GetName() + "\" requires parameter \"" +
+                           param_name + "\".");
 }
 
 void
 ParameterBlock::AddParameter(ParameterBlock block)
 {
+  // A parameter reports its errors with the scope of the block that holds it.
+  if (not error_origin_scope_.empty())
+    block.SetErrorOriginScope(error_origin_scope_);
+
   // Array elements are normally appended in index order ("0", "1", ...). The array is kept
   // sorted, so when its last name is size - 1, the name size cannot be a duplicate and appending
   // keeps the order. Skipping the duplicate scan and the sort makes building an N-element array
@@ -238,11 +249,8 @@ ParameterBlock::AddParameter(ParameterBlock block)
 
   for (const auto& param : parameters_)
     if (param.GetName() == block.GetName())
-      throw std::invalid_argument(error_origin_scope_ + std::string(__PRETTY_FUNCTION__) +
-                                  ": Attempting to add duplicate parameter " + param.GetName() +
-                                  " to "
-                                  "block " +
-                                  this->GetName());
+      throw std::invalid_argument(ErrorPrefix() + "Block \"" + GetName() +
+                                  "\" already has parameter \"" + param.GetName() + "\".");
   parameters_.push_back(std::move(block));
 
   SortParameters();
@@ -293,8 +301,7 @@ ParameterBlock::GetParam(const std::string& param_name)
     if (param.GetName() == param_name)
       return param;
 
-  throw std::out_of_range(error_origin_scope_ + ":" + std::string(__PRETTY_FUNCTION__) +
-                          ": Parameter \"" + param_name + "\" not present in block");
+  throw std::out_of_range(ErrorPrefix() + MissingParameterStr("\"" + param_name + "\""));
 }
 
 ParameterBlock&
@@ -306,9 +313,8 @@ ParameterBlock::GetParam(size_t index)
   }
   catch (const std::out_of_range& oor)
   {
-    throw std::out_of_range(error_origin_scope_ + std::string(__PRETTY_FUNCTION__) +
-                            ": Parameter with index " + std::to_string(index) +
-                            " not present in block");
+    throw std::out_of_range(ErrorPrefix() +
+                            MissingParameterStr("with index " + std::to_string(index)));
   }
 }
 
@@ -319,8 +325,7 @@ ParameterBlock::GetParam(const std::string& param_name) const
     if (param.GetName() == param_name)
       return param;
 
-  throw std::out_of_range(error_origin_scope_ + std::string(__PRETTY_FUNCTION__) +
-                          ": Parameter \"" + param_name + "\" not present in block");
+  throw std::out_of_range(ErrorPrefix() + MissingParameterStr("\"" + param_name + "\""));
 }
 
 const ParameterBlock&
@@ -332,9 +337,8 @@ ParameterBlock::GetParam(size_t index) const
   }
   catch (const std::out_of_range& oor)
   {
-    throw std::out_of_range(error_origin_scope_ + std::string(__PRETTY_FUNCTION__) +
-                            ": Parameter with index " + std::to_string(index) +
-                            " not present in block");
+    throw std::out_of_range(ErrorPrefix() +
+                            MissingParameterStr("with index " + std::to_string(index)));
   }
 }
 

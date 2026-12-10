@@ -131,7 +131,10 @@ PieceWiseLinearContinuous::OrderNodes()
       const auto& mappings = nonlocal_node_ids_map_mapped.at(pid);
 
       if (mappings.size() != node_list.size())
-        throw std::logic_error("PieceWiseLinearContinuous: mappings.size() != node_list.size()");
+        throw std::logic_error("PieceWiseLinearContinuous: Rank " + std::to_string(pid) +
+                               " returned " + std::to_string(mappings.size()) +
+                               " node mappings for " + std::to_string(node_list.size()) +
+                               " requested nodes.");
 
       const size_t num_nodes = node_list.size();
       for (size_t i = 0; i < num_nodes; ++i)
@@ -423,7 +426,8 @@ PieceWiseLinearContinuous::MapDOF(const Cell& cell,
   const uint64_t vertex_id = cell.vertex_ids[node];
 
   OpenSnLogicalErrorIf(node_mapping_.count(vertex_id) == 0,
-                       std::string("Bad trouble mapping vertex ") + std::to_string(vertex_id));
+                       "PWLC discretization: vertex " + std::to_string(vertex_id) +
+                         " has no node.");
   const int64_t global_id = node_mapping_.at(vertex_id);
 
   size_t num_unknowns = unknown_manager.GetTotalUnknownStructureSize();
@@ -460,7 +464,9 @@ PieceWiseLinearContinuous::MapDOFLocal(const Cell& cell,
 {
   const uint64_t vertex_id = cell.vertex_ids[node];
 
-  OpenSnLogicalErrorIf(node_mapping_.count(vertex_id) == 0, "Bad trouble");
+  OpenSnLogicalErrorIf(node_mapping_.count(vertex_id) == 0,
+                       "PWLC discretization: vertex " + std::to_string(vertex_id) +
+                         " has no node.");
   const int64_t node_global_id = node_mapping_.at(vertex_id);
 
   size_t num_unknowns = unknown_manager.GetTotalUnknownStructureSize();

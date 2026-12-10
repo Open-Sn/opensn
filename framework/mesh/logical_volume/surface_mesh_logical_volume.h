@@ -4,11 +4,10 @@
 #pragma once
 
 #include "framework/mesh/logical_volume/logical_volume.h"
+#include <vector>
 
 namespace opensn
 {
-
-class SurfaceMesh;
 
 /// SurfaceMesh volume
 class SurfaceMeshLogicalVolume : public LogicalVolume
@@ -16,10 +15,21 @@ class SurfaceMeshLogicalVolume : public LogicalVolume
 public:
   explicit SurfaceMeshLogicalVolume(const InputParameters& params);
 
+  /**
+   * Returns true when the point is inside the surface. The surface should be closed and
+   * consistently oriented. A point is inside when it is within the bounding box of the surface
+   * and either on the inner side of every face plane or enclosed by a surface winding number
+   * whose magnitude exceeds one half.
+   */
   bool Inside(const Vector3& point) const override;
 
 private:
-  const std::shared_ptr<SurfaceMesh> surf_mesh_ = nullptr;
+  struct Triangle
+  {
+    std::array<Vector3, 3> vertices;
+    Vector3 normal;
+  };
+  std::vector<Triangle> triangles_;
   std::array<double, 2> xbounds_;
   std::array<double, 2> ybounds_;
   std::array<double, 2> zbounds_;

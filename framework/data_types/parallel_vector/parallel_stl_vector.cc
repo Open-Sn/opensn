@@ -11,7 +11,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <cmath>
-#include <numeric>
+#include <algorithm>
 
 namespace mpi = mpicpp_lite;
 
@@ -106,7 +106,9 @@ ParallelSTLVector::Set(const double value)
 void
 ParallelSTLVector::Set(const std::vector<double>& local_vector)
 {
-  OpenSnInvalidArgumentIf(local_vector.size() < local_size_, "Incompatible local vector size.");
+  OpenSnInvalidArgumentIf(
+    local_vector.size() < local_size_,
+    "The local vector has fewer values than the parallel vector's local size.");
 
   // We cannot assign values = local_vector because this might
   // destroy the internals of a ghosted vector
@@ -121,8 +123,8 @@ ParallelSTLVector::BlockSet(const std::vector<double>& y,
                             uint64_t num_values)
 {
   OpenSnInvalidArgumentIf(y.size() < num_values,
-                          "y.size() < num_values " + std::to_string(y.size()) + " < " +
-                            std::to_string(num_values));
+                          "The source vector has " + std::to_string(y.size()) +
+                            " values, fewer than the " + std::to_string(num_values) + " to set.");
 
   const auto local_end = local_offset + num_values;
   OpenSnInvalidArgumentIf(local_end > local_size_,
@@ -138,8 +140,10 @@ ParallelSTLVector::BlockSet(const std::vector<double>& y,
 void
 ParallelSTLVector::CopyLocalValues(const ParallelVector& y)
 {
-  OpenSnLogicalErrorIf(y.GetLocalSize() != local_size_, "y.LocalSize() != local_size_");
-  OpenSnLogicalErrorIf(y.GetGlobalSize() != global_size_, "y.GlobalSize() != global_size_");
+  OpenSnLogicalErrorIf(y.GetLocalSize() != local_size_,
+                       "The parallel vectors have different local sizes.");
+  OpenSnLogicalErrorIf(y.GetGlobalSize() != global_size_,
+                       "The parallel vectors have different global sizes.");
 
   // This prevents us from unnecessarily going through the operator[]
   // of y, which again applies bounds checking
@@ -169,8 +173,10 @@ ParallelSTLVector::BlockCopyLocalValues(const ParallelVector& y,
                                         uint64_t local_offset,
                                         uint64_t num_values)
 {
-  OpenSnInvalidArgumentIf(y_offset < 0, "y_offset < 0.");
-  OpenSnInvalidArgumentIf(local_offset < 0, "local_offset < 0.");
+  OpenSnInvalidArgumentIf(y_offset < 0,
+                          "The source offset of a parallel vector block copy is negative.");
+  OpenSnInvalidArgumentIf(local_offset < 0,
+                          "The destination offset of a parallel vector block copy is negative.");
 
   const auto y_end = y_offset + num_values;
   const auto local_end = local_offset + num_values;
@@ -200,8 +206,10 @@ ParallelSTLVector::BlockCopyLocalValues(Vec y,
                                         uint64_t local_offset,
                                         uint64_t num_values)
 {
-  OpenSnInvalidArgumentIf(y_offset < 0, "y_offset < 0.");
-  OpenSnInvalidArgumentIf(local_offset < 0, "local_offset < 0.");
+  OpenSnInvalidArgumentIf(y_offset < 0,
+                          "The source offset of a parallel vector block copy is negative.");
+  OpenSnInvalidArgumentIf(local_offset < 0,
+                          "The destination offset of a parallel vector block copy is negative.");
 
   const auto y_end = static_cast<PetscInt>(y_offset + num_values);
   const auto local_end = local_offset + num_values;
@@ -246,7 +254,7 @@ ParallelSTLVector::SetValues(const std::vector<uint64_t>& global_ids,
                              const VecOpType op_type)
 {
   OpenSnInvalidArgumentIf(global_ids.size() != values.size(),
-                          "Size mismatch between indices and values.");
+                          "The numbers of parallel vector indices and values differ.");
 
   auto& op_cache = op_type == VecOpType::SET_VALUE ? set_cache_ : add_cache_;
   for (size_t i = 0; i < global_ids.size(); ++i)
@@ -262,8 +270,10 @@ ParallelSTLVector::SetValues(const std::vector<uint64_t>& global_ids,
 void
 ParallelSTLVector::operator+=(const ParallelVector& y)
 {
-  OpenSnLogicalErrorIf(y.GetLocalSize() != local_size_, "y.LocalSize() != local_size_");
-  OpenSnLogicalErrorIf(y.GetGlobalSize() != global_size_, "y.GlobalSize() != global_size_");
+  OpenSnLogicalErrorIf(y.GetLocalSize() != local_size_,
+                       "The parallel vectors have different local sizes.");
+  OpenSnLogicalErrorIf(y.GetGlobalSize() != global_size_,
+                       "The parallel vectors have different global sizes.");
 
   // This prevents us from unnecessarily going through the operator[]
   // of y, which again applies bounds checking
@@ -276,8 +286,10 @@ ParallelSTLVector::operator+=(const ParallelVector& y)
 void
 ParallelSTLVector::PlusAY(const ParallelVector& y, double a)
 {
-  OpenSnLogicalErrorIf(y.GetLocalSize() != local_size_, "y.LocalSize() != local_size_");
-  OpenSnLogicalErrorIf(y.GetGlobalSize() != global_size_, "y.GlobalSize() != global_size_");
+  OpenSnLogicalErrorIf(y.GetLocalSize() != local_size_,
+                       "The parallel vectors have different local sizes.");
+  OpenSnLogicalErrorIf(y.GetGlobalSize() != global_size_,
+                       "The parallel vectors have different global sizes.");
 
   // This prevents us from unnecessarily going through the operator[]
   // of y, which again applies bounds checking
@@ -297,8 +309,10 @@ ParallelSTLVector::PlusAY(const ParallelVector& y, double a)
 void
 ParallelSTLVector::AXPlusY(double a, const ParallelVector& y)
 {
-  OpenSnLogicalErrorIf(y.GetLocalSize() != local_size_, "y.LocalSize() != local_size_");
-  OpenSnLogicalErrorIf(y.GetGlobalSize() != global_size_, "y.GlobalSize() != global_size_");
+  OpenSnLogicalErrorIf(y.GetLocalSize() != local_size_,
+                       "The parallel vectors have different local sizes.");
+  OpenSnLogicalErrorIf(y.GetGlobalSize() != global_size_,
+                       "The parallel vectors have different global sizes.");
 
   // This prevents us from unnecessarily going through the operator[]
   // of y, which again applies bounds checking
@@ -329,8 +343,9 @@ ParallelSTLVector::ComputeNorm(NormType norm_type) const
   {
     case NormType::L1_NORM:
     {
-      double norm_val =
-        std::accumulate(values_.begin(), values_.begin() + static_cast<int64_t>(local_size_), 0.0);
+      double norm_val = 0.0;
+      for (uint64_t i = 0; i < local_size_; ++i)
+        norm_val += std::fabs(values_[i]);
       comm_.all_reduce(norm_val, mpi::op::sum<double>());
       return norm_val;
     }
@@ -347,8 +362,9 @@ ParallelSTLVector::ComputeNorm(NormType norm_type) const
     }
     case NormType::LINF_NORM:
     {
-      double norm_val =
-        *std::max_element(values_.begin(), values_.begin() + static_cast<int64_t>(local_size_));
+      double norm_val = 0.0;
+      for (uint64_t i = 0; i < local_size_; ++i)
+        norm_val = std::max(norm_val, std::fabs(values_[i]));
       comm_.all_reduce(norm_val, mpi::op::max<double>());
       return norm_val;
     }
@@ -364,7 +380,8 @@ ParallelSTLVector::Assemble()
   // 0=Do Nothing, 1=Set, 2=Add, 3=INVALID (mixed set/add ops)
   const int local_mode = static_cast<int>(not set_cache_.empty()) +
                          static_cast<int>(not add_cache_.empty()) * static_cast<short>(2);
-  OpenSnLogicalErrorIf(local_mode == 3, "Invalid operation mode.");
+  OpenSnLogicalErrorIf(local_mode == 3,
+                       "A parallel vector cannot both set and add values in one assembly.");
 
   // Now, determine the global operation mode
   int global_mode = 0;
@@ -400,9 +417,10 @@ ParallelSTLVector::Assemble()
   for (const auto& [global_id, value] : local_cache)
   {
     OpenSnLogicalErrorIf(extents_[location_id_] > global_id,
-                         "Invalid mapping from global to local.");
+                         "A parallel vector global index maps outside the local range.");
     const auto local_id = global_id - extents_[location_id_];
-    OpenSnLogicalErrorIf(local_id >= local_size_, "Invalid mapping from global to local.");
+    OpenSnLogicalErrorIf(local_id >= local_size_,
+                         "A parallel vector global index maps outside the local range.");
 
     if (global_op_type == OpType::SET_VALUE)
       values_[local_id] = value;
@@ -505,7 +523,9 @@ ParallelSTLVector::DefineExtents(uint64_t local_size,
 int
 ParallelSTLVector::FindOwnerPID(const uint64_t global_id) const
 {
-  OpenSnInvalidArgumentIf(global_id >= global_size_, "Invalid global id specified.");
+  OpenSnInvalidArgumentIf(global_id >= global_size_,
+                          "Parallel vector global index " + std::to_string(global_id) +
+                            " is out of range.");
 
   for (int p = 0; p < process_count_; ++p)
     if (global_id >= extents_[p] and global_id < extents_[p + 1])

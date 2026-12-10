@@ -315,7 +315,7 @@ A new problem class makes its constructor non-public and implements ``Create`` a
    MyProblem::Create(const ParameterBlock& params)
    {
      return Build(std::shared_ptr<MyProblem>(
-       new MyProblem(MakeInputParameters<MyProblem>("lbs::MyProblem", params))));
+       new MyProblem(MakeInputParameters<MyProblem>("MyProblem", params))));
    }
 
 Put runtime setup in ``InitializeSpatialDiscretization`` and ``BuildRuntimeData``, not in the

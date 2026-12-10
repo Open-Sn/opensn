@@ -16,7 +16,7 @@ namespace opensn
 std::shared_ptr<UnpartitionedMesh>
 MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
 {
-  const std::string fname = "MeshIO::FromFile";
+  const std::string fname = "Gmsh 2.2 mesh reader";
   const std::string node_section_name = "$Nodes";
   const std::string elements_section_name = "$Elements";
   const std::string format_section_name = "$MeshFormat";
@@ -361,7 +361,8 @@ MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
     else if (element_type == 6 or element_type == 7) // prism or pyramid
       AddGmshPrismOrPyramidFaces(element_type, cell);
     else
-      throw std::runtime_error(fname + ": Unsupported cell type");
+      throw std::runtime_error(fname + ": Gmsh element type " + std::to_string(element_type) +
+                               " is not supported.");
 
   } // for elements
 

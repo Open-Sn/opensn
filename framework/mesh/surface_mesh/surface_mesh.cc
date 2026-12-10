@@ -7,6 +7,10 @@
 #include "framework/utils/timer.h"
 #include "framework/parameters/input_parameters.h"
 #include <algorithm>
+#include <charconv>
+#include <cstdint>
+#include <limits>
+#include <string_view>
 #include <iostream>
 #include <fstream>
 #include <sstream>
@@ -24,7 +28,7 @@ SurfaceMesh::GetInputParameters()
 std::shared_ptr<SurfaceMesh>
 SurfaceMesh::Create(const ParameterBlock& params)
 {
-  return CreateObject<SurfaceMesh>("mesh::SurfaceMesh", params);
+  return CreateObject<SurfaceMesh>("SurfaceMesh", params);
 }
 
 SurfaceMesh::SurfaceMesh(const InputParameters& params)
@@ -67,119 +71,35 @@ operator<<(std::ostream& os, SurfaceMesh& obj)
 void
 SurfaceMesh::UpdateInternalConnectivity()
 {
-  std::vector<std::vector<size_t>> vertex_subscriptions;
-
-  // Initialize vertex subscription
-  size_t num_verts = vertices_.size();
-  vertex_subscriptions.resize(num_verts);
-
-  for (auto& vert_sub : vertex_subscriptions)
-    vert_sub.reserve(5);
-
-  // Loop over cells and determine which cells subscribe to a vertex
-  // Triangles
-  size_t num_tri_faces = faces_.size();
-  for (size_t tf = 0; tf < num_tri_faces; ++tf)
+  // Neighbor indices are local to the triangle or polygon list.
+  const auto connect_faces = [&](size_t face_count, const auto& face_edges)
   {
-    auto& try_face = faces_[tf];
-    for (int v = 0; v < 3; ++v)
-      vertex_subscriptions[v].push_back(tf);
-  }
-  // Polygons
-  size_t num_poly_faces = poly_faces_.size();
-  for (size_t pf = 0; pf < num_poly_faces; ++pf)
-  {
-    auto poly_face = poly_faces_[pf];
-    for (auto v : poly_face->v_indices)
-      vertex_subscriptions[v].push_back(pf);
-  }
-
-  // Loop over cells and determine connectivity
-  // Triangles
-  for (auto curFace : faces_)
-  {
-    for (int e = 0; e < 3; ++e)
+    using EdgeLocation = std::pair<size_t, size_t>;
+    std::vector<std::vector<EdgeLocation>> outgoing_edges(vertices_.size());
+    for (size_t face = 0; face < face_count; ++face)
     {
-      auto& curface_edge = curFace.e_index[e];
-      int vi = curface_edge[0];
-      int vf = curface_edge[1];
-
-      // Search cells subscribing to vi
-      for (auto ofi : vertex_subscriptions[vi])
+      auto& edges = face_edges(face);
+      for (size_t side = 0; side < edges.size(); ++side)
       {
-        auto& other_face = faces_[ofi];
+        auto& edge = edges[side];
+        edge[2] = -1;
+        edge[3] = -1;
+        outgoing_edges.at(edge[0]).emplace_back(face, side);
+      }
+    }
 
-        for (int e2 = 0; e2 < 3; ++e2)
-        {
-          if ((curface_edge[0] == other_face.e_index[e2][1]) and
-              (curface_edge[1] == other_face.e_index[e2][0]))
+    for (size_t face = 0; face < face_count; ++face)
+      for (auto& edge : face_edges(face))
+        for (const auto& [neighbor, side] : outgoing_edges.at(edge[1]))
+          if (neighbor != face and face_edges(neighbor)[side][1] == edge[0])
           {
-            curface_edge[2] = static_cast<int>(ofi); // cell index
-            curface_edge[3] = e2;                    // edge index
+            edge[2] = static_cast<int>(neighbor);
+            edge[3] = static_cast<int>(side);
           }
-        } // for e2
-      } // for ofi
+  };
 
-      // Search cells subscribing to vf
-      for (auto ofi : vertex_subscriptions[vf])
-      {
-        auto& other_face = faces_[ofi];
-
-        for (int e2 = 0; e2 < 3; ++e2)
-        {
-          if ((curface_edge[0] == other_face.e_index[e2][1]) and
-              (curface_edge[1] == other_face.e_index[e2][0]))
-          {
-            curface_edge[2] = static_cast<int>(ofi); // cell index
-            curface_edge[3] = e2;                    // edge index
-          }
-        } // for e2
-      } // for ofi
-    } // for current face edges
-  } // for faces
-
-  // Loop over cells and determine connectivity
-  // Polygons
-  for (const auto& curFace : poly_faces_)
-  {
-    for (auto& curface_edge : curFace->edges)
-    {
-      int vi = curface_edge[0];
-      int vf = curface_edge[1];
-
-      // Search cells subscribing to vi
-      for (auto ofi : vertex_subscriptions[vi])
-      {
-        auto other_face = poly_faces_[ofi];
-
-        for (size_t e2 = 0; e2 < other_face->edges.size(); ++e2)
-        {
-          if ((curface_edge[0] == other_face->edges[e2][1]) and
-              (curface_edge[1] == other_face->edges[e2][0]))
-          {
-            curface_edge[2] = static_cast<int>(ofi); // cell index
-            curface_edge[3] = static_cast<int>(e2);  // edge index
-          }
-        } // for e2
-      } // for ofi
-
-      // Search cells subscribing to vf
-      for (auto ofi : vertex_subscriptions[vf])
-      {
-        auto other_face = poly_faces_[ofi];
-
-        for (size_t e2 = 0; e2 < other_face->edges.size(); ++e2)
-        {
-          if ((curface_edge[0] == other_face->edges[e2][1]) and
-              (curface_edge[1] == other_face->edges[e2][0]))
-          {
-            curface_edge[2] = static_cast<int>(ofi); // cell index
-            curface_edge[3] = static_cast<int>(e2);  // edge index
-          }
-        } // for e2
-      } // for other faces
-    } // for current face edges
-  } // for faces
+  connect_faces(faces_.size(), [&](size_t i) -> auto& { return faces_[i].e_index; });
+  connect_faces(poly_faces_.size(), [&](size_t i) -> auto& { return poly_faces_[i]->edges; });
 }
 
 int
@@ -196,15 +116,31 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
   }
   log.Log() << "Loading surface mesh with transform " << transform.PrintStr();
 
-  // Reading every line and determining size
+  const auto parse_face_index = [&fileName](std::string_view text, size_t count)
+  {
+    int value = 0;
+    const auto* begin = text.data();
+    const auto* end = begin + text.size();
+    const auto [ptr, error] = std::from_chars(begin, end, value);
+    if (error != std::errc{} or ptr != end or value == 0)
+      throw std::invalid_argument("Invalid OBJ face index '" + std::string(text) + "' in " +
+                                  fileName + ".");
+    const int64_t index = value > 0 ? value - 1 : static_cast<int64_t>(count) + value;
+    if (index < 0 or index > std::numeric_limits<int>::max())
+      throw std::invalid_argument("OBJ face index '" + std::string(text) + "' is out of range in " +
+                                  fileName + ".");
+    return static_cast<int>(index);
+  };
+
   std::string file_line;
-  std::string delimiter = " ";
+  const std::string delimiter = " \t\r";
   while (std::getline(file, file_line))
   {
-    // Get the first word
     size_t beg_of_word = file_line.find_first_not_of(delimiter);
-    size_t end_of_word = file_line.find(delimiter, 0);
-    std::string first_word = file_line.substr(beg_of_word, end_of_word);
+    if (beg_of_word == std::string::npos)
+      continue;
+    size_t end_of_word = file_line.find_first_of(delimiter, beg_of_word);
+    const std::string first_word = file_line.substr(beg_of_word, end_of_word - beg_of_word);
     std::string sub_word;
 
     // Keyword "v" for Vertex
@@ -215,7 +151,7 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
       {
         // Extract sub word
         beg_of_word = file_line.find_first_not_of(delimiter, end_of_word);
-        end_of_word = file_line.find(delimiter, beg_of_word);
+        end_of_word = file_line.find_first_of(delimiter, beg_of_word);
         sub_word = file_line.substr(beg_of_word, end_of_word - beg_of_word);
 
         // Convert word to number
@@ -254,7 +190,7 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
       {
         // Extract sub word
         beg_of_word = file_line.find_first_not_of(delimiter, end_of_word);
-        end_of_word = file_line.find(delimiter, beg_of_word);
+        end_of_word = file_line.find_first_of(delimiter, beg_of_word);
         sub_word = file_line.substr(beg_of_word, end_of_word - beg_of_word);
 
         // Convert word to number
@@ -299,7 +235,7 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
       {
         // Extract sub word
         beg_of_word = file_line.find_first_not_of(delimiter, end_of_word);
-        end_of_word = file_line.find(delimiter, beg_of_word);
+        end_of_word = file_line.find_first_of(delimiter, beg_of_word);
         sub_word = file_line.substr(beg_of_word, end_of_word - beg_of_word);
 
         // Convert word to number
@@ -336,136 +272,62 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
       this->normals_.push_back(newNormal);
     }
 
-    // Keyword "f" for face
+    // A face corner can contain a vertex, an optional texture coordinate and an optional normal.
     if (first_word == "f")
     {
-      auto number_of_verts = std::count(file_line.begin(), file_line.end(), '/') / 2;
-      if ((number_of_verts == 3) and (not as_poly))
+      std::istringstream fields(file_line);
+      std::string token;
+      fields >> token; // Skip "f".
+      std::vector<std::array<int, 3>> corners;
+      while (fields >> token and token.front() != '#')
       {
-        auto newFace = std::make_shared<Face>();
-
-        for (int k = 1; k <= 3; ++k)
+        std::string_view corner(token);
+        const auto first_slash = corner.find('/');
+        const auto second_slash =
+          first_slash == std::string_view::npos ? first_slash : corner.find('/', first_slash + 1);
+        std::array<int, 3> indices{
+          parse_face_index(corner.substr(0, first_slash), vertices_.size()), -1, -1};
+        if (first_slash != std::string_view::npos)
         {
-          // Extract sub word
-          beg_of_word = file_line.find_first_not_of(delimiter, end_of_word);
-          end_of_word = file_line.find(delimiter, beg_of_word);
-          sub_word = file_line.substr(beg_of_word, end_of_word - beg_of_word);
-
-          // Extract locations of hiphens
-          size_t first_dash = sub_word.find('/');
-          size_t last_dash = sub_word.find_last_of('/');
-
-          // Extract the words ass. w vertex and normal
-          std::string vert_word = sub_word.substr(0, first_dash - 0);
-          std::string norm_word = sub_word.substr(last_dash + 1, sub_word.length() - last_dash - 1);
-
-          // Convert word to number (Vertex)
-          try
-          {
-            int numValue = std::stoi(vert_word);
-            newFace->v_index[k - 1] = numValue - 1;
-          }
-          catch (const std::invalid_argument& ia)
-          {
-            log.LogAllWarning() << "Could not convert a value in OBJ file " << fileName;
-          }
-
-          // Convert word to number (Normal)
-          try
-          {
-            int numValue = std::stoi(norm_word);
-            newFace->n_index[k - 1] = numValue - 1;
-          }
-          catch (const std::invalid_argument& ia)
-          {
-            log.LogAllWarning() << "Could not convert a value in OBJ file " << fileName;
-          }
-
-          // Convert word to number (Texture Vertex)
-          if (last_dash > (first_dash + 1))
-          {
-            std::string tvert_word = sub_word.substr(first_dash + 1, last_dash - first_dash - 1);
-            try
-            {
-              int numValue = std::stoi(tvert_word);
-              newFace->vt_index[k - 1] = numValue - 1;
-            }
-            catch (const std::invalid_argument& ia)
-            {
-              log.LogAllWarning() << "Could not convert a value in OBJ file " << fileName;
-            }
-          }
-
-          // Stop word extraction on line end
-          if (end_of_word == std::string::npos)
-          {
-            break;
-          }
+          const auto texture = corner.substr(first_slash + 1, second_slash - first_slash - 1);
+          if (not texture.empty())
+            indices[1] = parse_face_index(texture, tex_vertices_.size());
         }
+        if (second_slash != std::string_view::npos)
+        {
+          const auto normal = corner.substr(second_slash + 1);
+          if (not normal.empty())
+            indices[2] = parse_face_index(normal, normals_.size());
+        }
+        corners.push_back(indices);
+      }
 
-        // Set edges
-        newFace->e_index[0][0] = newFace->v_index[0];
-        newFace->e_index[0][1] = newFace->v_index[1];
+      if (corners.size() < 3)
+        throw std::invalid_argument("OBJ face in " + fileName +
+                                    " must have at least three vertices.");
 
-        newFace->e_index[1][0] = newFace->v_index[1];
-        newFace->e_index[1][1] = newFace->v_index[2];
-
-        newFace->e_index[2][0] = newFace->v_index[2];
-        newFace->e_index[2][1] = newFace->v_index[0];
-
-        this->faces_.push_back(*newFace);
+      if (corners.size() == 3 and not as_poly)
+      {
+        Face face;
+        for (size_t i = 0; i < corners.size(); ++i)
+        {
+          face.v_index[i] = corners[i][0];
+          face.vt_index[i] = corners[i][1];
+          face.n_index[i] = corners[i][2];
+          face.e_index[i][0] = corners[i][0];
+          face.e_index[i][1] = corners[(i + 1) % corners.size()][0];
+        }
+        faces_.push_back(face);
       }
       else
       {
-        auto newFace = std::make_shared<PolyFace>();
-
-        for (int k = 1; k <= number_of_verts; ++k)
+        auto face = std::make_shared<PolyFace>();
+        for (size_t i = 0; i < corners.size(); ++i)
         {
-          // Extract sub word
-          beg_of_word = file_line.find_first_not_of(delimiter, end_of_word);
-          end_of_word = file_line.find(delimiter, beg_of_word);
-          sub_word = file_line.substr(beg_of_word, end_of_word - beg_of_word);
-
-          // Extract locations of hiphens
-          size_t first_dash = sub_word.find('/');
-
-          // Extract the words ass. w vertex and normal
-          std::string vert_word = sub_word.substr(0, first_dash - 0);
-
-          // Convert word to number (Vertex)
-          try
-          {
-            int numValue = std::stoi(vert_word);
-            newFace->v_indices.push_back(numValue - 1);
-          }
-          catch (const std::invalid_argument& ia)
-          {
-            log.LogAllWarning() << "Could not convert a value in OBJ file " << fileName;
-          }
-
-          // Stop word extraction on line end
-          if (end_of_word == std::string::npos)
-          {
-            break;
-          }
+          face->v_indices.push_back(corners[i][0]);
+          face->edges.push_back({corners[i][0], corners[(i + 1) % corners.size()][0], -1, -1});
         }
-
-        for (int v = 0; v < (newFace->v_indices.size()); ++v)
-        {
-          std::vector<int> side_indices(4);
-
-          side_indices[0] = newFace->v_indices[v];
-          if ((v + 1) >= newFace->v_indices.size())
-            side_indices[1] = newFace->v_indices[0];
-          else
-            side_indices[1] = newFace->v_indices[v + 1];
-          side_indices[2] = -1;
-          side_indices[3] = -1;
-
-          newFace->edges.push_back(side_indices);
-        }
-
-        this->poly_faces_.push_back(newFace);
+        poly_faces_.push_back(std::move(face));
       }
     }
 
@@ -476,7 +338,7 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
 
       // Extract sub word
       beg_of_word = file_line.find_first_not_of(delimiter, end_of_word);
-      end_of_word = file_line.find(delimiter, beg_of_word);
+      end_of_word = file_line.find_first_of(delimiter, beg_of_word);
       sub_word = file_line.substr(beg_of_word, end_of_word - beg_of_word);
 
       // Convert to number
@@ -492,7 +354,7 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
 
       // Extract sub word
       beg_of_word = file_line.find_first_not_of(delimiter, end_of_word);
-      end_of_word = file_line.find(delimiter, beg_of_word);
+      end_of_word = file_line.find_first_of(delimiter, beg_of_word);
       sub_word = file_line.substr(beg_of_word, end_of_word - beg_of_word);
 
       // Convert to number
@@ -529,15 +391,12 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
     curFace->geometric_normal = vAB.Cross(vBC);
     curFace->geometric_normal = curFace->geometric_normal / curFace->geometric_normal.Norm();
 
-    // Calculate Assigned normal
-    Vector3 nA = this->normals_.at(curFace->n_index[0]);
-    Vector3 nB = this->normals_.at(curFace->n_index[1]);
-    Vector3 nC = this->normals_.at(curFace->n_index[2]);
-
-    Vector3 nAvg = (nA + nB + nC) / 3.0;
-    nAvg = nAvg / nAvg.Norm();
-
-    curFace->assigned_normal = nAvg;
+    Vector3 normal_sum;
+    for (const int index : curFace->n_index)
+      normal_sum += index < 0 ? curFace->geometric_normal : normals_.at(index);
+    const double normal_length = normal_sum.Norm();
+    curFace->assigned_normal =
+      normal_length > 0.0 ? normal_sum / normal_length : curFace->geometric_normal;
 
     // Compute face center
     curFace->face_centroid = (vA + vB + vC) / 3.0;
@@ -547,17 +406,21 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
     Vector3 centroid;
     auto num_verts = (*curPFace)->v_indices.size();
     for (std::size_t v = 0; v < num_verts; ++v)
-      centroid = centroid + vertices_[(*curPFace)->v_indices[v]];
+      centroid = centroid + vertices_.at((*curPFace)->v_indices[v]);
 
     centroid = centroid / static_cast<double>(num_verts);
 
     (*curPFace)->face_centroid = centroid;
 
-    Vector3 n = (vertices_[(*curPFace)->v_indices[1]] - vertices_[(*curPFace)->v_indices[0]])
-                  .Cross(centroid - vertices_[(*curPFace)->v_indices[1]]);
-    n = n / n.Norm();
-
-    (*curPFace)->geometric_normal = n;
+    const auto& origin = vertices_.at((*curPFace)->v_indices.front());
+    Vector3 normal;
+    for (size_t v = 1; v + 1 < num_verts; ++v)
+    {
+      const auto a = vertices_.at((*curPFace)->v_indices[v]) - origin;
+      const auto b = vertices_.at((*curPFace)->v_indices[v + 1]) - origin;
+      normal += a.Cross(b);
+    }
+    (*curPFace)->geometric_normal = normal.Normalized();
   }
 
   UpdateInternalConnectivity();
@@ -866,20 +729,8 @@ SurfaceMesh::ImportFromMshFiles(const char* fileName, bool as_poly = false)
     const size_t total_nodes = newFace->v_indices.size();
 
     for (size_t e = 0; e < total_nodes; ++e)
-    {
-      std::vector<int> side_indices(total_nodes);
-      side_indices[0] = newFace->v_indices[e];
-
-      if (e < total_nodes - 1)
-        side_indices[1] = newFace->v_indices[e + 1];
-      else
-        side_indices[1] = newFace->v_indices[0];
-
-      side_indices[2] = -1;
-      side_indices[3] = -1;
-
-      newFace->edges.push_back(side_indices);
-    }
+      newFace->edges.push_back(
+        {newFace->v_indices[e], newFace->v_indices[(e + 1) % total_nodes], -1, -1});
 
     poly_faces_.push_back(newFace);
     physical_region_map_.push_back(physical_reg);

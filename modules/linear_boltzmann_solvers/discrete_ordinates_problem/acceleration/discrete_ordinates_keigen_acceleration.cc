@@ -6,6 +6,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/discrete_ordinates_keigen_acceleration.h"
+#include <limits>
 
 namespace opensn
 {
@@ -33,10 +34,11 @@ DiscreteOrdinatesKEigenAcceleration::GetInputParameters()
   params.AddOptionalParameter(
     "pi_k_tol", 1.0e-10, "k-eigenvalue tolerance for the inner power iterations");
 
-  params.ConstrainParameterRange("l_abs_tol", AllowableRangeLowLimit::New(1.0e-18));
-  params.ConstrainParameterRange("max_iters", AllowableRangeLowLimit::New(0));
-  params.ConstrainParameterRange("pi_max_its", AllowableRangeLowLimit::New(0));
-  params.ConstrainParameterRange("pi_k_tol", AllowableRangeLowLimit::New(1.0e-18));
+  constexpr auto max_finite = std::numeric_limits<double>::max();
+  params.ConstrainParameterRange("l_abs_tol", AllowableRangeLowHighLimit::New(1.0e-18, max_finite));
+  params.ConstrainParameterRange("max_iters", AllowableRangeLowLimit::New(1));
+  params.ConstrainParameterRange("pi_max_its", AllowableRangeLowLimit::New(1));
+  params.ConstrainParameterRange("pi_k_tol", AllowableRangeLowHighLimit::New(1.0e-18, max_finite));
 
   return params;
 }
@@ -331,10 +333,12 @@ DiscreteOrdinatesKEigenAcceleration::ProjectBackPhi0(const std::vector<double>& 
   const auto diff_num_local_dofs = pwlc_ptr_ ? diff_sdm.GetNumLocalAndGhostDOFs(diff_uk_man)
                                              : diff_sdm.GetNumLocalDOFs(diff_uk_man);
 
-  OpenSnLogicalErrorIf(input.size() != diff_num_local_dofs, "Input vector size mismatch");
+  OpenSnLogicalErrorIf(input.size() != diff_num_local_dofs,
+                       "k-eigenvalue acceleration: the input vector has the wrong size.");
 
   const auto output_size = do_problem_.GetFluxMomentLayout().GetNumLocalDOFs();
-  OpenSnLogicalErrorIf(output.size() != output_size, "Output vector size mismatch");
+  OpenSnLogicalErrorIf(output.size() != output_size,
+                       "k-eigenvalue acceleration: the output vector has the wrong size.");
 
   for (const auto& cell : do_problem_.GetGrid()->GetLocalCells())
   {

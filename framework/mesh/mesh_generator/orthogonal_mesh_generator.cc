@@ -11,6 +11,7 @@
 #include "framework/logging/log.h"
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <map>
 #include <unordered_map>
 
@@ -465,9 +466,10 @@ OrthogonalMeshGenerator::OrthogonalMeshGenerator(const InputParameters& params)
   size_t set_number = 0;
   for (const auto& node_set : node_sets_)
   {
-    if (node_set.empty())
-      throw std::invalid_argument("Node set " + std::to_string(set_number) + " " +
-                                  "in parameter \"node_sets\" may not be empty");
+    for (size_t k = 0; k < node_set.size(); ++k)
+      if (not std::isfinite(node_set[k]))
+        throw std::invalid_argument("Node set " + std::to_string(set_number) +
+                                    " has a non-finite coordinate at index " + std::to_string(k));
 
     bool monotonic = true;
     auto prev_value = node_set[0];
@@ -509,7 +511,7 @@ OrthogonalMeshGenerator::GenerateUnpartitionedMesh(
     return CreateUnpartitioned3DOrthoMesh(node_sets_[0], node_sets_[1], node_sets_[2], coord_sys_);
 
   // This will never get triggered because of the checks in constructor
-  throw std::logic_error("");
+  throw std::logic_error("OrthogonalMeshGenerator: node_sets must have 1, 2, or 3 entries.");
 }
 
 std::shared_ptr<Mesh>
@@ -666,7 +668,7 @@ OrthogonalMeshGenerator::GetInputParameters()
 std::shared_ptr<OrthogonalMeshGenerator>
 OrthogonalMeshGenerator::Create(const ParameterBlock& params)
 {
-  return CreateObject<OrthogonalMeshGenerator>("mesh::OrthogonalMeshGenerator", params);
+  return CreateObject<OrthogonalMeshGenerator>("OrthogonalMeshGenerator", params);
 }
 
 std::shared_ptr<UnpartitionedMesh>

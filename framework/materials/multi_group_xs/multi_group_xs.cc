@@ -35,6 +35,13 @@ EnergyGroupBoundsMatch(const std::pair<double, double>& a, const std::pair<doubl
 MultiGroupXS
 MultiGroupXS::CreateSimpleOneGroup(double sigma_t, double c, double velocity)
 {
+  OpenSnInvalidArgumentIf(
+    not std::isfinite(sigma_t) or sigma_t < 0.0,
+    "One-group total cross section (sigma_t) must be finite and non-negative.");
+  OpenSnInvalidArgumentIf(not std::isfinite(c) or c < 0.0,
+                          "One-group scattering ratio (c) must be finite and non-negative.");
+  OpenSnInvalidArgumentIf(not std::isfinite(velocity), "One-group velocity must be finite.");
+
   MultiGroupXS mgxs;
 
   mgxs.num_groups_ = 1;
@@ -71,6 +78,9 @@ MultiGroupXS::Combine(
   {
     // Get the cross section
     auto xs = combo.first;
+    OpenSnInvalidArgumentIf(not xs, "All cross sections being combined must be non-null.");
+    OpenSnInvalidArgumentIf(not std::isfinite(combo.second),
+                            "All cross-section density weights must be finite.");
     xsecs.push_back(xs);
 
     // Increment densities
@@ -195,7 +205,8 @@ MultiGroupXS::Combine(
     const double density = combinations[x].second;
 
     // Fraction of fissile density
-    const auto ff_i = xs->IsFissionable() ? density / Nf_total : 0.0;
+    const bool include_fission = mgxs.is_fissionable_ and xs->IsFissionable();
+    const auto ff_i = include_fission ? density / Nf_total : 0.0;
 
     // Combine cross sections
     const auto& sig_t = xs->GetSigmaTotal();
@@ -232,7 +243,7 @@ MultiGroupXS::Combine(
         mgxs.stopping_power_[g] += density * xsecs[x]->GetStoppingPower()[g];
       }
 
-      if (xs->IsFissionable())
+      if (include_fission)
       {
         mgxs.sigma_f_[g] += density * sig_f[g];
         if (not chi.empty())
@@ -257,7 +268,7 @@ MultiGroupXS::Combine(
     // precursor yields must be scaled based on the fraction of the total density of materials
     // with precursors they make up.
 
-    if (mgxs.is_fissionable_ and xs->IsFissionable() and not xs->GetPrecursors().empty())
+    if (include_fission and not xs->GetPrecursors().empty())
     {
       const auto& precursors = xs->GetPrecursors();
       for (unsigned int j = 0; j < precursors.size(); ++j)
@@ -273,12 +284,12 @@ MultiGroupXS::Combine(
     }
 
     // Set inverse velocity data
-    if (x == 0 and not xs->GetInverseVelocity().empty())
-      mgxs.inv_velocity_ = xs->GetInverseVelocity();
-    if (not mgxs.inv_velocity_.empty())
-      OpenSnLogicalErrorIf(
-        xs->GetInverseVelocity() != mgxs.inv_velocity_,
-        "All cross sections being combined must have the same group-wise velocities.");
+    const auto& inverse_velocity = xs->GetInverseVelocity();
+    if (x == 0)
+      mgxs.inv_velocity_ = inverse_velocity;
+    OpenSnLogicalErrorIf(
+      inverse_velocity != mgxs.inv_velocity_,
+      "All cross sections being combined must have the same group-wise velocities.");
 
     // Combine transfer matrices
 
@@ -672,6 +683,8 @@ MultiGroupXS::ComputeDiffusionParameters()
 void
 MultiGroupXS::Scale(const double factor)
 {
+  OpenSnInvalidArgumentIf(not std::isfinite(factor) or factor < 0.0,
+                          "Cross-section scale factor must be finite and non-negative.");
   InitializeBaseXS();
   scaling_factor_ = factor;
 

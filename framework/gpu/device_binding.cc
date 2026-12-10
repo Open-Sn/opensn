@@ -161,10 +161,9 @@ BindDevice([[maybe_unused]] MPI_Comm comm)
   int any_failed = 0;
   world.all_reduce(failed, any_failed, mpicpp_lite::op::max<int>());
   if (failed != 0)
-    throw std::runtime_error("BindDevice: GPU selection failed on rank " + std::to_string(rank) +
-                             ": " + error);
+    throw std::runtime_error("GPU selection failed on rank " + std::to_string(rank) + ": " + error);
   if (any_failed != 0)
-    throw std::runtime_error("BindDevice: GPU selection failed on another rank");
+    throw std::runtime_error("GPU selection failed on another rank");
 #endif
 }
 

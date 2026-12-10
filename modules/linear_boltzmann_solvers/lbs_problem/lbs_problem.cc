@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
+#include <limits>
 #include <fstream>
 #include <cstring>
 #include <cassert>
@@ -107,7 +108,8 @@ LBSProblem::SetTime(double time)
 void
 LBSProblem::SetTimeStep(double dt)
 {
-  OpenSnInvalidArgumentIf(dt <= 0.0, GetName() + ": dt must be greater than zero.");
+  OpenSnInvalidArgumentIf(not std::isfinite(dt) or dt <= 0.0,
+                          GetName() + ": dt must be finite and greater than zero.");
   dt_ = dt;
 }
 
@@ -120,7 +122,7 @@ LBSProblem::GetTimeStep() const
 void
 LBSProblem::SetTheta(double theta)
 {
-  OpenSnInvalidArgumentIf(theta <= 0.0 or theta > 1.0,
+  OpenSnInvalidArgumentIf(not std::isfinite(theta) or theta <= 0.0 or theta > 1.0,
                           GetName() + ": theta must be in (0.0, 1.0].");
   theta_ = theta;
 }
@@ -228,10 +230,26 @@ LBSProblem::GetNumGroupsets() const
   return groupsets_.size();
 }
 
+namespace
+{
+
+template <typename Source>
+void
+CheckSourcePointers(const std::vector<std::shared_ptr<Source>>& sources, const char* parameter)
+{
+  for (size_t i = 0; i < sources.size(); ++i)
+    OpenSnInvalidArgumentIf(not sources[i],
+                            std::string(parameter) + "[" + std::to_string(i) +
+                              "] must be a source object.");
+}
+
+} // namespace
+
 void
 LBSProblem::SetPointSources(const std::vector<std::shared_ptr<PointSource>>& sources,
                             bool clear_existing)
 {
+  CheckSourcePointers(sources, "point_sources");
   auto new_sources = clear_existing ? std::vector<std::shared_ptr<PointSource>>{} : point_sources_;
   for (const auto& source : sources)
   {
@@ -265,6 +283,7 @@ void
 LBSProblem::SetVolumetricSources(const std::vector<std::shared_ptr<VolumetricSource>>& sources,
                                  bool clear_existing)
 {
+  CheckSourcePointers(sources, "volumetric_sources");
   auto new_sources =
     clear_existing ? std::vector<std::shared_ptr<VolumetricSource>>{} : volumetric_sources_;
   for (const auto& source : sources)
@@ -732,9 +751,14 @@ LBSProblem::GetOptionsBlock()
   params.ConstrainParameterRange("fused_aao_lanes", AllowableRangeLowLimit::New(1));
   params.ConstrainParameterRange("write_restart_time_interval", AllowableRangeLowLimit::New(0));
   params.ConstrainParameterRange("max_ags_iterations", AllowableRangeLowLimit::New(0));
-  params.ConstrainParameterRange("ags_tolerance", AllowableRangeLowLimit::New(1.0e-18));
-  params.ConstrainParameterRange("power_default_kappa", AllowableRangeLowLimit::New(0.0, false));
+  params.ConstrainParameterRange(
+    "ags_tolerance", AllowableRangeLowHighLimit::New(1.0e-18, std::numeric_limits<double>::max()));
+  params.ConstrainParameterRange(
+    "power_default_kappa",
+    AllowableRangeLowHighLimit::New(0.0, std::numeric_limits<double>::max(), false));
 
+  // Set last, so that every option names the block in its errors.
+  params.SetErrorOriginScope("LBSProblem options");
   return params;
 }
 
@@ -744,6 +768,7 @@ LBSProblem::GetXSMapEntryBlock()
   InputParameters params;
   params.AddRequiredParameterArray("block_ids", "Mesh block IDs");
   params.AddRequiredParameter<std::shared_ptr<MultiGroupXS>>("xs", "Cross-section object");
+  params.SetErrorOriginScope("LBSProblem xs_map entry");
   return params;
 }
 
@@ -1178,7 +1203,7 @@ LBSProblem::InitializeGroupsets(const InputParameters& params)
   {
     const auto& groupset_params = groupsets_array.GetParam(gs);
     InputParameters gs_input_params = LBSGroupset::GetInputParameters();
-    gs_input_params.SetObjectType("LBSProblem:LBSGroupset");
+    gs_input_params.SetObjectType("LBSProblem groupset");
     gs_input_params.AssignParameters(groupset_params);
     groupsets_.emplace_back(gs_input_params, gs, *this);
   }

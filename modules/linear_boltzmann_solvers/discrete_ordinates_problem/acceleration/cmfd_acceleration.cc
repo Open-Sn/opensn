@@ -369,7 +369,7 @@ CMFDAcceleration::GetInputParameters()
 std::shared_ptr<CMFDAcceleration>
 CMFDAcceleration::Create(const ParameterBlock& params)
 {
-  return CreateObject<CMFDAcceleration>("lbs::CMFDAcceleration", params);
+  return CreateObject<CMFDAcceleration>("CMFDAcceleration", params);
 }
 
 namespace

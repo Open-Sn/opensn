@@ -54,7 +54,9 @@ WrapMesh(py::module& mesh)
   mesh_cls.def(
     "GetGlobalNumberOfCells",
     &Mesh::GetGlobalNumberOfCells,
-    "Get global number of cells."
+    R"(
+    Get the global number of cells. All MPI ranks must call this method together.
+    )"
   );
   mesh_cls.def(
     "SetUniformBlockID",

@@ -4,6 +4,8 @@
 #include <gmock/gmock.h>
 #include <cstdint>
 #include <stdexcept>
+#include <string>
+#include <vector>
 
 using namespace opensn;
 
@@ -223,5 +225,139 @@ TEST(ParametersTest, ArrayEntryOutOfRangeOfType)
   {
     EXPECT_EQ(dynamic_cast<const std::out_of_range*>(&exc), nullptr)
       << "A negative entry was reported as out of range.";
+  }
+}
+
+namespace
+{
+
+/// Returns the message of the exception that assigning a nonexistent parameter throws.
+std::string
+NonexistentParameterMessage(InputParameters params)
+{
+  ParameterBlock input("params");
+  input.AddParameter(ParameterBlock("name", std::string("block")));
+  input.AddParameter(ParameterBlock("non-existent", 42.));
+  try
+  {
+    params.AssignParameters(input);
+  }
+  catch (const std::invalid_argument& exc)
+  {
+    return exc.what();
+  }
+  ADD_FAILURE() << "Assigning a nonexistent parameter did not throw std::invalid_argument.";
+  return "";
+}
+
+} // namespace
+
+// An input error names the block that rejected the input, and never a placeholder scope.
+TEST(ParametersTest, InputErrorNamesTheBlock)
+{
+  using ::testing::HasSubstr;
+  using ::testing::Not;
+  using ::testing::StartsWith;
+
+  const auto unnamed = NonexistentParameterMessage(GetInputParameters());
+  EXPECT_THAT(unnamed, StartsWith("Input error:\n"));
+  EXPECT_THAT(unnamed, HasSubstr("Invalid param \"non-existent\" supplied."));
+  EXPECT_THAT(unnamed, Not(HasSubstr("Unknown Scope")));
+
+  auto scoped = GetInputParameters();
+  scoped.SetErrorOriginScope("Test options");
+  EXPECT_THAT(NonexistentParameterMessage(scoped), StartsWith("Input error in Test options:\n"));
+
+  // CreateObject sets the scope and the object type to the same name, which is printed once.
+  auto created = GetInputParameters();
+  created.SetObjectType("test::Object");
+  created.SetErrorOriginScope("test::Object");
+  EXPECT_THAT(NonexistentParameterMessage(created), StartsWith("Input error in test::Object:\n"));
+}
+
+namespace
+{
+
+/// Returns the message of the exception of type E that `action` throws.
+template <typename E, typename Action>
+std::string
+ThrownMessage(Action action)
+{
+  try
+  {
+    action();
+  }
+  catch (const E& exc)
+  {
+    return exc.what();
+  }
+  ADD_FAILURE() << "The action did not throw the expected exception type.";
+  return "";
+}
+
+/// A block with the scope "Test block", set before its parameter is added, and the value -1
+/// assigned to its integer parameter "count".
+InputParameters
+ScopedBlockWithCount()
+{
+  InputParameters params;
+  params.SetErrorOriginScope("Test block");
+  params.AddRequiredParameter<int>("count", "Count");
+  ParameterBlock input("params");
+  input.AddParameter(ParameterBlock("count", -1));
+  params.AssignParameters(input);
+  return params;
+}
+
+} // namespace
+
+// The scope of a block reaches parameters added after it is set and values assigned to them.
+TEST(ParametersTest, ScopeReachesEveryParameter)
+{
+  using ::testing::HasSubstr;
+  using ::testing::StartsWith;
+
+  const auto params = ScopedBlockWithCount();
+  EXPECT_EQ(params.GetParam("count").GetErrorOriginScope(), "Test block");
+
+  const auto message =
+    ThrownMessage<std::logic_error>([&] { params.GetParamValue<unsigned int>("count"); });
+  EXPECT_THAT(message, StartsWith("Test block: Parameter \"count\": "));
+  EXPECT_THAT(message, HasSubstr("-1 is negative"));
+}
+
+// The object type of a block is also its error scope.
+TEST(ParametersTest, ObjectTypeIsTheScope)
+{
+  using ::testing::StartsWith;
+
+  auto params = GetInputParameters();
+  params.SetObjectType("test::Object");
+  EXPECT_EQ(params.GetErrorOriginScope(), "test::Object");
+  EXPECT_THAT(ThrownMessage<std::out_of_range>([&] { params.GetParam("missing"); }),
+              StartsWith("test::Object: Parameter \"missing\" is not present."));
+}
+
+// Parameter errors describe the parameter and the value, not the C++ function that failed.
+TEST(ParametersTest, ErrorsShowNoCppSignatures)
+{
+  using ::testing::HasSubstr;
+  using ::testing::Not;
+
+  const auto params = ScopedBlockWithCount();
+  const std::vector<std::string> messages = {
+    ThrownMessage<std::out_of_range>([&] { params.GetParam("missing"); }),
+    ThrownMessage<std::out_of_range>([&] { params.GetParam(size_t{7}); }),
+    ThrownMessage<std::logic_error>([&] { params.GetParamValue<std::string>("count"); }),
+    ThrownMessage<std::logic_error>([&] { params.GetParamValue<unsigned int>("count"); }),
+    ThrownMessage<std::logic_error>(
+      [&] { params.RequireParameterBlockTypeIs("count", ParameterBlockType::ARRAY); }),
+  };
+  for (const auto& message : messages)
+  {
+    EXPECT_THAT(message, Not(HasSubstr("opensn::"))) << message;
+    EXPECT_THAT(message, Not(HasSubstr("[with"))) << message;
+    EXPECT_THAT(message, Not(HasSubstr("[T ="))) << message;
+    EXPECT_THAT(message, HasSubstr("Parameter ")) << message;
   }
 }

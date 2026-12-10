@@ -43,11 +43,13 @@ public:
 
   double GetOpValue() const { return op_value_; }
 
+  /// Collectively write the most recent successful Execute() results to CSV.
   void ExportToCSV(std::string base_name) const override;
 
 private:
   void RebuildLineLocationData();
 
+  bool has_results_ = false;
   int number_of_points_;
   double op_value_;
   Vector3 pi_, pf_;

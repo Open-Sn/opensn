@@ -18,6 +18,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/convergence.h"
 #include "caliper/cali.h"
 #include <cmath>
+#include <limits>
 #include <iomanip>
 #include <utility>
 
@@ -78,7 +79,10 @@ PowerIterationKEigenSolver::GetInputParameters()
     "change of the cell fission sources, each divided by the total fission production, must be "
     "below fission_source_tol (1 - rho), with rho as for k_tol. This test is applied in addition "
     "to the k_tol test. Zero disables it.");
-  params.ConstrainParameterRange("fission_source_tol", AllowableRangeLowLimit::New(0.0));
+  constexpr auto max_finite = std::numeric_limits<double>::max();
+  params.ConstrainParameterRange("k_tol", AllowableRangeLowHighLimit::New(-max_finite, max_finite));
+  params.ConstrainParameterRange("fission_source_tol",
+                                 AllowableRangeLowHighLimit::New(0.0, max_finite));
   params.AddOptionalParameter(
     "sweeps_per_update",
     0,
@@ -95,7 +99,7 @@ PowerIterationKEigenSolver::GetInputParameters()
 std::shared_ptr<PowerIterationKEigenSolver>
 PowerIterationKEigenSolver::Create(const ParameterBlock& params)
 {
-  return CreateObject<PowerIterationKEigenSolver>("lbs::PowerIterationKEigenSolver", params);
+  return CreateObject<PowerIterationKEigenSolver>("PowerIterationKEigenSolver", params);
 }
 
 PowerIterationKEigenSolver::PowerIterationKEigenSolver(const InputParameters& params)

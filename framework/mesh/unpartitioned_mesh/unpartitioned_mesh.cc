@@ -595,10 +595,8 @@ UnpartitionedMesh::CheckQuality()
       for (auto& face : cell->faces)
       {
         if (face.vertex_ids.size() < 2)
-          throw std::logic_error(std::string(__PRETTY_FUNCTION__) +
-                                 ": cell-center-to-face check encountered face "
-                                 "with less than 2 vertices on a face, making "
-                                 "normal computation impossible.");
+          throw std::logic_error("A face of a polyhedral cell has fewer than 2 vertices, so its "
+                                 "normal cannot be computed.");
 
         // Compute centroid
         Vector3 face_centroid;
@@ -689,6 +687,10 @@ UnpartitionedMesh::CheckQuality()
     if (cell.type != CellType::POLYGON and cell.type != CellType::POLYHEDRON)
       continue;
     const auto [measure, scale] = SignedCellMeasure(cell, vertices_);
+    OpenSnLogicalErrorIf(
+      not std::isfinite(measure) or not std::isfinite(scale),
+      "Cell " + std::to_string(c) +
+        " has a nonfinite volume or volume scale. Check mesh geometry and scale.");
     const bool degenerate = std::fabs(measure) <= degenerate_measure_tolerance * scale;
     if (not degenerate and measure > 0.0)
       continue;
