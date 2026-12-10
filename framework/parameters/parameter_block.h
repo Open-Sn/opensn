@@ -220,16 +220,16 @@ public:
   template <typename T>
   T GetValue() const
   {
-    if (value_ptr_ == nullptr)
-      throw std::logic_error(ErrorPrefix() + "Parameter \"" + GetName() + "\" of type " +
-                             ParameterBlockTypeName(GetType()) + " has no value.");
+    OpenSnLogicalErrorIf(value_ptr_ == nullptr,
+                         ErrorPrefix() + "Parameter \"" + GetName() + "\" of type " +
+                           ParameterBlockTypeName(GetType()) + " has no value.");
     try
     {
       return GetValue().GetValue<T>();
     }
     catch (const std::exception& exc)
     {
-      throw std::logic_error(ErrorPrefix() + "Parameter \"" + GetName() + "\": " + exc.what());
+      OpenSnLogicalError(ErrorPrefix() + "Parameter \"" + GetName() + "\": " + exc.what());
     }
   }
 
@@ -257,8 +257,7 @@ public:
     auto value = this->GetParamValue<std::shared_ptr<T>>(param_name);
     if (!value)
     {
-      if (check)
-        throw std::logic_error(ErrorPrefix() + "Parameter \"" + param_name + "\" is null.");
+      OpenSnLogicalErrorIf(check, ErrorPrefix() + "Parameter \"" + param_name + "\" is null.");
       return nullptr;
     }
     if constexpr (!std::is_same_v<T, Derived>)
@@ -266,8 +265,8 @@ public:
       if (auto derived_value = std::dynamic_pointer_cast<Derived>(value))
         return derived_value;
 
-      throw std::logic_error(ErrorPrefix() + "Parameter \"" + param_name +
-                             "\": The object does not have the required type.");
+      OpenSnLogicalError(ErrorPrefix() + "Parameter \"" + param_name +
+                         "\": The object does not have the required type.");
     }
     else
     {
@@ -282,10 +281,10 @@ public:
   template <typename T>
   std::vector<T> GetVectorValue() const
   {
-    if (GetType() != ParameterBlockType::ARRAY)
-      throw std::logic_error(ErrorPrefix() + "Parameter \"" + GetName() +
-                             "\" must be an array, but it has type " +
-                             ParameterBlockTypeName(GetType()) + ".");
+    OpenSnLogicalErrorIf(GetType() != ParameterBlockType::ARRAY,
+                         ErrorPrefix() + "Parameter \"" + GetName() +
+                           "\" must be an array, but it has type " +
+                           ParameterBlockTypeName(GetType()) + ".");
 
     // Each entry is converted on its own, so integers may be mixed with floating point values.
     std::vector<T> vec;
@@ -305,9 +304,9 @@ public:
           if (param.GetType() == ParameterBlockType::INTEGER)
           {
             const auto value = param.GetValue<int64_t>();
-            if (std::is_signed_v<T> or value >= 0)
-              throw std::out_of_range(
-                "Parameter \"" + name_ + "\": entry " + std::to_string(k) + " is " +
+            OpenSnOutOfRangeIf(
+              std::is_signed_v<T> or value >= 0,
+              ErrorPrefix() + "Parameter \"" + name_ + "\": Entry " + std::to_string(k) + " is " +
                 std::to_string(value) + ", which is outside the range [" +
                 std::to_string(std::numeric_limits<T>::min()) + ", " +
                 std::to_string(std::numeric_limits<T>::max()) + "] of this parameter.");
@@ -323,9 +322,10 @@ public:
           required = "INTEGER values";
         else if constexpr (std::is_same_v<T, std::string>)
           required = "STRING values";
-        throw std::logic_error("Parameter \"" + name_ + "\": entry " + std::to_string(k) +
-                               " has type " + ParameterBlockTypeName(param.GetType()) +
-                               ", but this parameter requires " + required + ".");
+        OpenSnLogicalError(ErrorPrefix() + "Parameter \"" + name_ + "\": Entry " +
+                           std::to_string(k) + " has type " +
+                           ParameterBlockTypeName(param.GetType()) +
+                           ", but this parameter requires " + required + ".");
       }
     }
 

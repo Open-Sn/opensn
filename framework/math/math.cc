@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/math/math.h"
+#include "framework/utils/error.h"
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
 #include <cassert>
@@ -60,10 +61,7 @@ std::vector<std::vector<double>>
 Transpose(const std::vector<std::vector<double>>& matrix)
 {
   // Check if matrix is empty
-  if (matrix.empty())
-  {
-    throw std::runtime_error("Cannot transpose empty matrix");
-  }
+  OpenSnRuntimeErrorIf(matrix.empty(), "Matrix transpose: The matrix is empty.");
 
   const size_t m = matrix.size();    // number of rows
   const size_t n = matrix[0].size(); // number of columns
@@ -71,10 +69,10 @@ Transpose(const std::vector<std::vector<double>>& matrix)
   // Verify consistent row dimensions
   for (size_t i = 1; i < m; ++i)
   {
-    if (matrix[i].size() != n)
-    {
-      throw std::runtime_error("Matrix must have consistent row dimensions");
-    }
+    OpenSnRuntimeErrorIf(matrix[i].size() != n,
+                         "Matrix transpose: Row " + std::to_string(i) + " has " +
+                           std::to_string(matrix[i].size()) + " entries, but row 0 has " +
+                           std::to_string(n) + ".");
   }
 
   // Create transposed matrix with dimensions n x m
@@ -95,12 +93,12 @@ Transpose(const std::vector<std::vector<double>>& matrix)
 NDArray<double, 2>
 Transpose(const NDArray<double, 2>& matrix)
 {
-  if (matrix.empty())
-    throw std::runtime_error("Cannot transpose empty matrix");
+  OpenSnRuntimeErrorIf(matrix.empty(), "Matrix transpose: The matrix is empty.");
 
   const auto dims = matrix.dimension();
-  if (dims.size() != 2)
-    throw std::runtime_error("Transpose requires a rank-2 matrix");
+  OpenSnRuntimeErrorIf(dims.size() != 2,
+                       "Matrix transpose: The array has rank " + std::to_string(dims.size()) +
+                         ". Expected 2.");
 
   const auto m = dims[0];
   const auto n = dims[1];
@@ -119,17 +117,14 @@ InvertMatrix(const std::vector<std::vector<double>>& matrix)
   const auto n = static_cast<PetscInt>(matrix.size());
 
   // Check if matrix is square
-  if (n == 0)
-  {
-    throw std::runtime_error("Matrix must not be empty for inversion");
-  }
+  OpenSnRuntimeErrorIf(n == 0, "Matrix inversion: The matrix is empty.");
 
   for (PetscInt i = 0; i < n; ++i)
   {
-    if (std::cmp_not_equal(matrix[i].size(), n))
-    {
-      throw std::runtime_error("Matrix must be square for inversion");
-    }
+    OpenSnRuntimeErrorIf(std::cmp_not_equal(matrix[i].size(), n),
+                         "Matrix inversion: Row " + std::to_string(i) + " has " +
+                           std::to_string(matrix[i].size()) + " entries, but the matrix has " +
+                           std::to_string(n) + " rows. The matrix must be square.");
   }
 
   // Use SVD-based pseudo-inverse for numerical stability
@@ -177,11 +172,9 @@ InvertMatrix(const std::vector<std::vector<double>>& matrix)
                &lwork,
                &info_svd);
 
-  if (info_svd != 0)
-  {
-    throw std::runtime_error("SVD decomposition failed with LAPACK error code: " +
-                             std::to_string(info_svd));
-  }
+  OpenSnRuntimeErrorIf(info_svd != 0,
+                       "Matrix inversion: The LAPACK SVD failed with error code " +
+                         std::to_string(info_svd) + ".");
 
   // Compute condition number and determine tolerance for singular values
   double sigma_max = S[0];
@@ -233,12 +226,11 @@ InvertMatrix(const std::vector<std::vector<double>>& matrix)
 NDArray<double, 2>
 InvertMatrix(const NDArray<double, 2>& matrix)
 {
-  if (matrix.empty())
-    throw std::runtime_error("Matrix must not be empty for inversion");
+  OpenSnRuntimeErrorIf(matrix.empty(), "Matrix inversion: The matrix is empty.");
 
   const auto dims = matrix.dimension();
-  if (dims.size() != 2 or dims[0] != dims[1])
-    throw std::runtime_error("Matrix must be square for inversion");
+  OpenSnRuntimeErrorIf(dims.size() != 2 or dims[0] != dims[1],
+                       "Matrix inversion: The matrix must be square.");
 
   const size_t n = dims[0];
 
@@ -273,9 +265,9 @@ InvertMatrix(const NDArray<double, 2>& matrix)
                &lwork,
                &info_svd);
 
-  if (info_svd != 0)
-    throw std::runtime_error("SVD decomposition failed with LAPACK error code: " +
-                             std::to_string(info_svd));
+  OpenSnRuntimeErrorIf(info_svd != 0,
+                       "Matrix inversion: The LAPACK SVD failed with error code " +
+                         std::to_string(info_svd) + ".");
 
   const auto sigma_max = S[0];
   const auto sigma_min = S[n - 1];
@@ -316,10 +308,7 @@ OrthogonalizeMatrixSpan(const std::vector<std::vector<double>>& matrix,
                         const std::vector<double>& weights)
 {
   // Check an empty matrix
-  if (matrix.empty())
-  {
-    throw std::runtime_error("Cannot orthogonalize empty matrix");
-  }
+  OpenSnRuntimeErrorIf(matrix.empty(), "Matrix orthogonalization: The matrix is empty.");
 
   const size_t m = matrix.size();
   const size_t n = matrix[0].size();
@@ -327,10 +316,10 @@ OrthogonalizeMatrixSpan(const std::vector<std::vector<double>>& matrix,
   // Verify rectangular matrix
   for (size_t i = 1; i < m; ++i)
   {
-    if (matrix[i].size() != n)
-    {
-      throw std::runtime_error("Matrix must have consistent column dimensions");
-    }
+    OpenSnRuntimeErrorIf(matrix[i].size() != n,
+                         "Matrix orthogonalization: Row " + std::to_string(i) + " has " +
+                           std::to_string(matrix[i].size()) + " entries, but row 0 has " +
+                           std::to_string(n) + ".");
   }
 
   // Create working copy of the matrix - we will orthogonalize its columns in place
@@ -382,17 +371,18 @@ OrthogonalizeMatrixSpan(const std::vector<std::vector<double>>& matrix,
 NDArray<double, 2>
 OrthogonalizeMatrixSpan(const NDArray<double, 2>& matrix, const std::vector<double>& weights)
 {
-  if (matrix.empty())
-    throw std::runtime_error("Cannot orthogonalize empty matrix");
+  OpenSnRuntimeErrorIf(matrix.empty(), "Matrix orthogonalization: The matrix is empty.");
 
   const auto dims = matrix.dimension();
-  if (dims.size() != 2)
-    throw std::runtime_error("OrthogonalizeMatrixSpan requires a rank-2 matrix");
+  OpenSnRuntimeErrorIf(dims.size() != 2,
+                       "Matrix orthogonalization: The array has rank " +
+                         std::to_string(dims.size()) + ". Expected 2.");
 
   const size_t m = dims[0];
   const size_t n = dims[1];
-  if (weights.size() != m)
-    throw std::runtime_error("OrthogonalizeMatrixSpan weight size mismatch");
+  OpenSnRuntimeErrorIf(weights.size() != m,
+                       "Matrix orthogonalization: There are " + std::to_string(weights.size()) +
+                         " weights, but the matrix has " + std::to_string(m) + " rows.");
 
   NDArray<double, 2> Q(matrix);
 

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "framework/math/quadratures/angular/product_quadrature.h"
+#include "framework/utils/error.h"
 #include "framework/math/quadratures/gausslegendre_quadrature.h"
 #include <stdexcept>
 
@@ -36,11 +37,11 @@ protected:
                                OperatorConstructionMethod method)
     : ProductQuadrature(dimension, scattering_order, method)
   {
-    if (method == OperatorConstructionMethod::GALERKIN_ONE)
-      throw std::invalid_argument(
-        "Curvilinear product quadratures do not support the GALERKIN_ONE operator method. The "
-        "zero-weight starting and final directions are not integration points. Use STANDARD or "
-        "GALERKIN_THREE.");
+    OpenSnInvalidArgumentIf(
+      method == OperatorConstructionMethod::GALERKIN_ONE,
+      "Curvilinear product quadratures do not support operator_method \"galerkin_one\" because "
+      "their zero-weight starting and final directions are not integration points. Use "
+      "\"standard\" or \"galerkin_three\".");
   }
 
   /// Scale the weights to sum to one, the normalization used by all OpenSn quadratures.

@@ -23,7 +23,7 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
 {
   const H5FileHandle file(H5Fopen(file_name.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
   OpenSnInvalidArgumentIf(file.Id() < 0,
-                          do_problem.GetName() + ": failed to open uncollided flux file \"" +
+                          do_problem.GetName() + ": Failed to open the uncollided flux file \"" +
                             file_name + "\".");
 
   const auto problem_name = do_problem.GetName();
@@ -37,32 +37,37 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
   OpenSnInvalidArgumentIf(
     not H5ReadAttribute<unsigned int>(file.Id(), "num groups", data.num_groups) or
       data.num_groups != num_groups,
-    problem_name + ": uncollided flux group count does not match the collided problem.");
+    problem_name + ": The group count in the uncollided flux file \"" + file_name +
+      "\" is missing or differs from the problem's " + std::to_string(num_groups) + " groups.");
   OpenSnInvalidArgumentIf(
     not H5ReadAttribute<unsigned int>(file.Id(), "max moment order", data.max_moment_order) or
       data.max_moment_order < scattering_order,
-    problem_name + ": uncollided flux moment order is lower than the collided scattering order.");
+    problem_name + ": The uncollided flux file \"" + file_name +
+      "\" has no moment order, or its moment order is lower than the collided scattering order " +
+      std::to_string(scattering_order) + ".");
   OpenSnInvalidArgumentIf(
     not H5ReadAttribute<uint64_t>(file.Id(), "global cell count", data.global_cell_count) or
       data.global_cell_count != grid->GetGlobalNumberOfCells(),
-    problem_name + ": uncollided flux mesh cell count does not match the collided mesh.");
+    problem_name + ": The cell count in the uncollided flux file \"" + file_name +
+      "\" is missing or differs from the mesh's " + std::to_string(grid->GetGlobalNumberOfCells()) +
+      " cells.");
   // Files written before the mode was recorded hold forward uncollided fluxes.
   unsigned int adjoint_flag = 0;
   OpenSnInvalidArgumentIf(
     not H5ReadOptionalAttribute<unsigned int>(file.Id(), "adjoint", adjoint_flag) or
       adjoint_flag > 1,
-    problem_name + ": failed to read the transport mode from \"" + file_name + "\".");
+    problem_name + ": Failed to read a valid attribute \"adjoint\" from \"" + file_name + "\".");
   data.adjoint = adjoint_flag == 1;
   OpenSnInvalidArgumentIf(data.adjoint != do_problem.IsAdjoint(),
-                          problem_name + ": the uncollided flux file \"" + file_name +
+                          problem_name + ": The uncollided flux file \"" + file_name +
                             "\" was generated in " + (data.adjoint ? "adjoint" : "forward") +
                             " mode, but the problem is in " +
                             (do_problem.IsAdjoint() ? "adjoint" : "forward") + " mode.");
   OpenSnInvalidArgumentIf(not H5ReadAttribute<double>(file.Id(), "production", data.source_rate),
-                          problem_name + ": failed to read the uncollided source rate from \"" +
+                          problem_name + ": Failed to read the attribute \"production\" from \"" +
                             file_name + "\".");
   OpenSnInvalidArgumentIf(not H5ReadAttribute<double>(file.Id(), "out-flow", data.outflow_rate),
-                          problem_name + ": failed to read the uncollided outflow rate from \"" +
+                          problem_name + ": Failed to read the attribute \"out-flow\" from \"" +
                             file_name + "\".");
 
   std::set<uint64_t> collided_reflecting_boundary_ids;
@@ -73,24 +78,30 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
   uint64_t reflecting_boundary_count = 0;
   OpenSnInvalidArgumentIf(not H5ReadAttribute<uint64_t>(
                             file.Id(), "reflecting boundary count", reflecting_boundary_count),
-                          problem_name + ": failed to read reflecting boundary metadata from \"" +
+                          problem_name +
+                            ": Failed to read the attribute \"reflecting boundary count\" from \"" +
                             file_name + "\".");
 
   std::vector<uint64_t> file_reflecting_boundary_ids;
   if (reflecting_boundary_count > 0)
     OpenSnInvalidArgumentIf(not H5ReadDataset1D<uint64_t>(
                               file.Id(), "reflecting boundary ids", file_reflecting_boundary_ids),
-                            problem_name + ": failed to read reflecting boundary ids from \"" +
+                            problem_name +
+                              ": Failed to read the dataset \"reflecting boundary ids\" from \"" +
                               file_name + "\".");
   OpenSnInvalidArgumentIf(file_reflecting_boundary_ids.size() != reflecting_boundary_count,
-                          problem_name + ": invalid reflecting boundary metadata in \"" +
-                            file_name + "\".");
+                          problem_name + ": The uncollided flux file \"" + file_name + "\" has " +
+                            std::to_string(file_reflecting_boundary_ids.size()) +
+                            " reflecting boundary ids, but its reflecting boundary count is " +
+                            std::to_string(reflecting_boundary_count) + ".");
 
   const std::set<uint64_t> file_reflecting_boundary_id_set(file_reflecting_boundary_ids.begin(),
                                                            file_reflecting_boundary_ids.end());
   OpenSnInvalidArgumentIf(file_reflecting_boundary_id_set != collided_reflecting_boundary_ids,
                           problem_name +
-                            ": reflecting boundaries do not match the uncollided flux file.");
+                            ": The reflecting boundaries of the problem differ from "
+                            "those of the uncollided flux file \"" +
+                            file_name + "\".");
 
   // The file holds the cells of the whole mesh, while this rank needs only its own. The cell ids
   // and node counts are scanned in chunks to find where the local cells are in the file. Then
@@ -99,16 +110,19 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
   std::uint64_t file_cell_count = 0;
   std::uint64_t file_node_counts_size = 0;
   OpenSnInvalidArgumentIf(not H5GetDataset1DSize(file.Id(), "cell ids", file_cell_count),
-                          problem_name + ": failed to read cell ids from \"" + file_name + "\".");
+                          problem_name + ": Failed to read the dataset \"cell ids\" from \"" +
+                            file_name + "\".");
   OpenSnInvalidArgumentIf(
     not H5GetDataset1DSize(file.Id(), "cell node counts", file_node_counts_size),
-    problem_name + ": failed to read cell node counts from \"" + file_name + "\".");
+    problem_name + ": Failed to read the dataset \"cell node counts\" from \"" + file_name + "\".");
   OpenSnInvalidArgumentIf(file_cell_count != file_node_counts_size,
-                          problem_name + ": inconsistent cell metadata in \"" + file_name + "\".");
+                          problem_name + ": The uncollided flux file \"" + file_name + "\" has " +
+                            std::to_string(file_cell_count) + " cell ids but " +
+                            std::to_string(file_node_counts_size) + " cell node counts.");
   // With one entry for every cell of the mesh, a cell listed twice leaves another cell out, and
   // the rank that owns that cell rejects the file.
   OpenSnInvalidArgumentIf(file_cell_count != data.global_cell_count,
-                          problem_name + ": \"" + file_name + "\" lists " +
+                          problem_name + ": The uncollided flux file \"" + file_name + "\" lists " +
                             std::to_string(file_cell_count) + " cells, but its mesh has " +
                             std::to_string(data.global_cell_count) + ".");
 
@@ -131,11 +145,13 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
   std::vector<uint64_t> chunk_ids;
   std::vector<uint64_t> chunk_node_counts;
   const std::string cell_ids_error =
-    problem_name + ": failed to read cell ids from \"" + file_name + "\".";
-  const std::string node_counts_error =
-    problem_name + ": failed to read cell node counts from \"" + file_name + "\".";
+    std::format(R"({}: Failed to read the dataset "cell ids" from "{}".)", problem_name, file_name);
+  const std::string node_counts_error = std::format(
+    R"({}: Failed to read the dataset "cell node counts" from "{}".)", problem_name, file_name);
   const std::string invalid_node_counts_error =
-    problem_name + ": invalid cell node counts in \"" + file_name + "\".";
+    std::format(R"({}: The dataset "cell node counts" in "{}" has a total too large to index.)",
+                problem_name,
+                file_name);
   for (std::uint64_t first = 0; first < file_cell_count; first += scan_chunk)
   {
     const std::vector<std::pair<std::uint64_t, std::uint64_t>> chunk = {
@@ -155,7 +171,7 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
         if (file_cell.ordinal != std::numeric_limits<std::uint64_t>::max())
         {
           std::string duplicate_cell_error = problem_name;
-          duplicate_cell_error.append(": duplicate cell id ")
+          duplicate_cell_error.append(": Duplicate cell id ")
             .append(std::to_string(chunk_ids[c]))
             .append(" in \"")
             .append(file_name)
@@ -175,14 +191,21 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
   for (const auto* coordinate : {"nodes x", "nodes y", "nodes z"})
     OpenSnInvalidArgumentIf(not H5GetDataset1DSize(file.Id(), coordinate, coordinates_size) or
                               coordinates_size != file_node_count,
-                            problem_name + ": coordinate data size does not match the file cells.");
+                            std::format(R"({}: The dataset "{}" in "{}" is missing or does not )"
+                                        "have the {} nodes of the file's cells.",
+                                        problem_name,
+                                        coordinate,
+                                        file_name,
+                                        file_node_count));
   std::uint64_t sigma_t_size = 0;
   OpenSnInvalidArgumentIf(not H5GetDataset1DSize(file.Id(), "cell sigma_t", sigma_t_size),
-                          problem_name + ": failed to read total cross sections from \"" +
+                          problem_name + ": Failed to read the dataset \"cell sigma_t\" from \"" +
                             file_name + "\".");
-  OpenSnInvalidArgumentIf(sigma_t_size % num_groups != 0 or
-                            sigma_t_size / num_groups != file_cell_count,
-                          problem_name + ": total cross-section data size is invalid.");
+  OpenSnInvalidArgumentIf(
+    sigma_t_size % num_groups != 0 or sigma_t_size / num_groups != file_cell_count,
+    problem_name + ": The dataset \"cell sigma_t\" in \"" + file_name + "\" has size " +
+      std::to_string(sigma_t_size) + ". Expected " + std::to_string(file_cell_count) +
+      " cells times " + std::to_string(num_groups) + " groups.");
 
   // The local cells in file order, merged into runs of cells that follow each other in the file.
   // A run is one contiguous range of every dataset. Each local cell gets the position of its
@@ -195,7 +218,7 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
     if (file_cells[cell->local_id].ordinal == std::numeric_limits<std::uint64_t>::max())
     {
       std::string missing_cell_error = problem_name;
-      missing_cell_error.append(": local cell ")
+      missing_cell_error.append(": Local cell ")
         .append(std::to_string(cell->global_id))
         .append(" was not found in \"")
         .append(file_name)
@@ -204,7 +227,12 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
     }
     OpenSnInvalidArgumentIf(
       file_cells[cell->local_id].num_nodes != discretization.GetCellNumNodes(*cell),
-      problem_name + ": node count mismatch for cell " + std::to_string(cell->global_id) + ".");
+      std::format(R"({}: Cell {} has {} nodes in "{}", but {} in the problem.)",
+                  problem_name,
+                  cell->global_id,
+                  file_cells[cell->local_id].num_nodes,
+                  file_name,
+                  discretization.GetCellNumNodes(*cell)));
     local_in_file_order.push_back(cell->local_id);
   }
   std::sort(local_in_file_order.begin(),
@@ -250,10 +278,10 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
     not H5ReadDataset1DRanges<double>(file.Id(), "nodes x", node_ranges, local_nodes_x) or
       not H5ReadDataset1DRanges<double>(file.Id(), "nodes y", node_ranges, local_nodes_y) or
       not H5ReadDataset1DRanges<double>(file.Id(), "nodes z", node_ranges, local_nodes_z),
-    problem_name + ": failed to read mesh coordinates from \"" + file_name + "\".");
+    problem_name + ": Failed to read the node coordinates from \"" + file_name + "\".");
   OpenSnInvalidArgumentIf(
     not H5ReadDataset1DRanges<double>(file.Id(), "cell sigma_t", cell_group_ranges, local_sigma_t),
-    problem_name + ": failed to read total cross sections from \"" + file_name + "\".");
+    problem_name + ": Failed to read the dataset \"cell sigma_t\" from \"" + file_name + "\".");
 
   for (const auto& cell : grid->GetLocalCells())
   {
@@ -267,8 +295,11 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
         std::abs(local_nodes_x[node_offset + i] - vertex.x) > coordinate_tolerance or
           std::abs(local_nodes_y[node_offset + i] - vertex.y) > coordinate_tolerance or
           std::abs(local_nodes_z[node_offset + i] - vertex.z) > coordinate_tolerance,
-        problem_name + ": mesh coordinate mismatch for cell " + std::to_string(cell->global_id) +
-          ".");
+        std::format(R"({}: The coordinates of node {} of cell {} in "{}" differ from the mesh.)",
+                    problem_name,
+                    i,
+                    cell->global_id,
+                    file_name));
     }
 
     const auto& sigma_t = transport_views[cell->local_id].GetXS().GetSigmaTotal();
@@ -277,19 +308,27 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
     {
       const auto file_sigma_t = local_sigma_t[sigma_t_offset + g];
       const auto scale = std::max({1.0, std::abs(file_sigma_t), std::abs(sigma_t[g])});
-      OpenSnInvalidArgumentIf(std::abs(file_sigma_t - sigma_t[g]) > 1.0e-12 * scale,
-                              problem_name + ": total cross-section mismatch for cell " +
-                                std::to_string(cell->global_id) + ", group " + std::to_string(g) +
-                                ".");
+      OpenSnInvalidArgumentIf(
+        std::abs(file_sigma_t - sigma_t[g]) > 1.0e-12 * scale,
+        std::format(R"({}: Cell {}, group {}: total cross-section mismatch between "{}" ({}) )"
+                    "and the problem ({}).",
+                    problem_name,
+                    cell->global_id,
+                    g,
+                    file_name,
+                    file_sigma_t,
+                    sigma_t[g]));
     }
   }
 
   OpenSnLogicalErrorIf(do_problem.GetGroupsets().empty(),
-                       problem_name + ": no groupsets were configured.");
+                       problem_name + ": The problem has no groupsets.");
   const auto& moment_to_harmonics =
     do_problem.GetGroupsets().front().quadrature->GetMomentToHarmonicsIndexMap();
-  OpenSnLogicalErrorIf(moment_to_harmonics.size() != do_problem.GetNumMoments(),
-                       problem_name + ": moments/harmonics map size mismatch.");
+  OpenSnInternalErrorIf(
+    moment_to_harmonics.size() != do_problem.GetNumMoments(),
+    problem_name + ": The quadrature maps " + std::to_string(moment_to_harmonics.size()) +
+      " moments, but the problem has " + std::to_string(do_problem.GetNumMoments()) + ".");
 
   const auto local_unknown_count = discretization.GetNumLocalDOFs(do_problem.GetUnknownManager());
   data.local_flux_moments.assign(local_unknown_count, 0.0);
@@ -300,17 +339,17 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
     const auto em = moment_to_harmonics[moment].m;
     const std::string dataset_name = std::to_string(ell) + "," + std::to_string(em);
     std::uint64_t moment_size = 0;
-    std::string read_error = problem_name + ": failed to read moment \"";
+    std::string read_error = problem_name + ": Failed to read the moment dataset \"";
     read_error.append(dataset_name).append("\" from \"").append(file_name).append("\".");
     OpenSnInvalidArgumentIf(not H5GetDataset1DSize(file.Id(), dataset_name, moment_size),
                             read_error);
-    std::string size_error = problem_name + ": dataset \"";
+    std::string size_error = problem_name + ": The dataset \"";
     size_error.append(dataset_name)
       .append("\" in \"")
       .append(file_name)
       .append("\" has size ")
       .append(std::to_string(moment_size))
-      .append(" but expected ")
+      .append(". Expected ")
       .append(std::to_string(file_node_count * num_groups))
       .append(".");
     OpenSnInvalidArgumentIf(moment_size != file_node_count * num_groups, size_error);

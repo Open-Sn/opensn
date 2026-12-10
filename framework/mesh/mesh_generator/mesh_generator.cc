@@ -54,8 +54,8 @@ MeshGenerator::Execute()
 
   OpenSnInvalidArgumentIf(
     not current_umesh,
-    "No mesh was generated. This mesh generator does not build a mesh of its own and no "
-    "prior mesh-generating step was supplied via \"inputs\".");
+    "MeshGenerator: No mesh was generated. This mesh generator does not build a mesh of its "
+    "own, so inputs must hold a mesh generator.");
 
   std::vector<int> cell_pids;
   const auto num_partitions = mpi_comm.size();
@@ -88,8 +88,9 @@ MeshGenerator::Execute()
   if (mpi_comm.rank() == 0)
     log.Log() << "Number of cells per partition (max,min,avg) = " << max_num_cells << ","
               << min_num_cells << "," << avg_num_cells;
-  if (min_num_cells == 0)
-    throw std::runtime_error("Partitioning failed. At least one partition contains no cells.");
+  OpenSnRuntimeErrorIf(min_num_cells == 0,
+                       "MeshGenerator: The partitioner left at least one of the " +
+                         std::to_string(num_partitions) + " partitions without cells.");
 
   auto grid_ptr = SetupMesh(current_umesh, cell_pids);
 
@@ -106,8 +107,7 @@ MeshGenerator::PartitionMesh(const UnpartitionedMesh& input_umesh, const int num
   const auto& raw_cells = input_umesh.GetRawCells();
   const auto num_raw_cells = raw_cells.size();
 
-  if (num_raw_cells == 0)
-    throw std::logic_error("No cells in final input mesh");
+  OpenSnLogicalErrorIf(num_raw_cells == 0, "MeshGenerator: The generated mesh has no cells.");
 
   // Build cell graph and centroids
   std::vector<std::vector<uint64_t>> cell_graph;
@@ -307,8 +307,9 @@ MeshGenerator::ComputeAndPrintStats(const std::shared_ptr<Mesh>& grid)
 
   log.LogAllVerbose2() << mpi_comm.rank() << "Local cells=" << num_local_cells;
 
-  if (min_num_local_cells == 0)
-    throw std::runtime_error("Partitioning failed. At least one partition contains no cells.");
+  OpenSnRuntimeErrorIf(min_num_local_cells == 0,
+                       "MeshGenerator: At least one of the " + std::to_string(mpi_comm.size()) +
+                         " partitions has no cells.");
 }
 
 void

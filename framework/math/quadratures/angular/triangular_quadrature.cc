@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/math/quadratures/angular/triangular_quadrature.h"
+#include "framework/utils/error.h"
 #include "framework/math/quadratures/gausslegendre_quadrature.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
@@ -95,9 +96,9 @@ GLCTriangularQuadrature3DXYZ::GLCTriangularQuadrature3DXYZ(unsigned int Npolar,
                                                            OperatorConstructionMethod method)
   : TriangularQuadrature(3, scattering_order, method)
 {
-  if (Npolar == 0 or Npolar % 2 != 0)
-    throw std::invalid_argument(
-      "GLCTriangularQuadrature3DXYZ: Npolar must be a positive even number.");
+  OpenSnInvalidArgumentIf(Npolar == 0 or Npolar % 2 != 0,
+                          "GLCTriangularQuadrature3DXYZ: n_polar (" + std::to_string(Npolar) +
+                            ") must be a positive even number.");
 
   // Compute maximum number of azimuthal angles at the equator
   // For the triangular reduction pattern with 4 fewer azimuthal angles per level from equator,
@@ -252,9 +253,9 @@ GLCTriangularQuadrature2DXY::GLCTriangularQuadrature2DXY(unsigned int Npolar,
                                                          OperatorConstructionMethod method)
   : TriangularQuadrature(2, scattering_order, method)
 {
-  if (Npolar == 0 or Npolar % 2 != 0)
-    throw std::invalid_argument(
-      "GLCTriangularQuadrature2DXY: Npolar must be a positive even number.");
+  OpenSnInvalidArgumentIf(Npolar == 0 or Npolar % 2 != 0,
+                          "GLCTriangularQuadrature2DXY: n_polar (" + std::to_string(Npolar) +
+                            ") must be a positive even number.");
 
   // For 2D, we only use the upper hemisphere (half of the polar levels)
   const unsigned int half = Npolar / 2;

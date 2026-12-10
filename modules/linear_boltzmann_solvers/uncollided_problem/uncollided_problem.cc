@@ -478,8 +478,7 @@ UncollidedProblem::BuildSweepOrdering(const SourcePoint& source_point)
   std::reverse(sweep_order.begin(), sweep_order.end());
   if (sweep_order.empty())
   {
-    throw std::logic_error("UncollidedProblem: Cyclic dependencies found "
-                           "in the local cell graph.");
+    OpenSnLogicalError(GetName() + ": The local cell graph has cyclic dependencies.");
   }
 
   // Near-source region cells plus their incoming dependencies.
@@ -566,7 +565,7 @@ UncollidedProblem::Execute(const std::string& file_name, const unsigned int prog
   // Create h5 file
   const auto raw_file = H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
   OpenSnInvalidArgumentIf(
-    raw_file < 0, GetName() + ": failed to create uncollided flux file \"" + file_name + "\".");
+    raw_file < 0, GetName() + ": Failed to create uncollided flux file \"" + file_name + "\".");
   const H5FileHandle file_handle(raw_file);
   const auto file = file_handle.Id();
 
@@ -576,7 +575,7 @@ UncollidedProblem::Execute(const std::string& file_name, const unsigned int prog
   const size_t num_loc_nodes = sdm.GetNumLocalNodes();
   OpenSnLogicalErrorIf(
     num_loc_cells == 0 or num_loc_nodes == 0,
-    GetName() + ": uncollided flux generation requires a nonempty local mesh on the serial rank.");
+    GetName() + ": Uncollided flux generation requires a nonempty local mesh on the serial rank.");
   const size_t num_loc_unknowns = num_loc_nodes * num_groups_;
   moments_.clear();
   moment_names_.clear();
@@ -621,40 +620,40 @@ UncollidedProblem::Execute(const std::string& file_name, const unsigned int prog
       cell_sigma_t[static_cast<size_t>(cell->local_id) * num_groups_ + g] = sigma_t[g];
   }
   OpenSnLogicalErrorIf(not H5WriteDataset1D<uint64_t>(file, "cell ids", global_ids),
-                       GetName() + ": failed to write cell ids.");
+                       GetName() + ": Failed to write cell ids.");
   OpenSnLogicalErrorIf(not H5WriteDataset1D<uint64_t>(file, "cell node counts", cell_node_counts),
-                       GetName() + ": failed to write cell node counts.");
+                       GetName() + ": Failed to write cell node counts.");
   OpenSnLogicalErrorIf(not H5WriteDataset1D<double>(file, "nodes x", nodes_x),
-                       GetName() + ": failed to write node x coordinates.");
+                       GetName() + ": Failed to write node x coordinates.");
   OpenSnLogicalErrorIf(not H5WriteDataset1D<double>(file, "nodes y", nodes_y),
-                       GetName() + ": failed to write node y coordinates.");
+                       GetName() + ": Failed to write node y coordinates.");
   OpenSnLogicalErrorIf(not H5WriteDataset1D<double>(file, "nodes z", nodes_z),
-                       GetName() + ": failed to write node z coordinates.");
+                       GetName() + ": Failed to write node z coordinates.");
   OpenSnLogicalErrorIf(not H5WriteDataset1D<double>(file, "cell sigma_t", cell_sigma_t),
-                       GetName() + ": failed to write total cross sections.");
+                       GetName() + ": Failed to write total cross sections.");
   OpenSnLogicalErrorIf(not H5CreateAttribute<unsigned int>(file, "num groups", num_groups_),
-                       GetName() + ": failed to write group count.");
+                       GetName() + ": Failed to write group count.");
   OpenSnLogicalErrorIf(not H5CreateAttribute<unsigned int>(file, "max moment order", ell_max_),
-                       GetName() + ": failed to write maximum moment order.");
+                       GetName() + ": Failed to write maximum moment order.");
   // The uncollided flux of a point source depends only on sigma_t, which is the same in both modes.
   // The mode is recorded so a collided problem pairs a forward source with a forward solve and an
   // adjoint (detector) source with an adjoint solve.
   OpenSnLogicalErrorIf(
     not H5CreateAttribute<unsigned int>(file, "adjoint", options_.adjoint ? 1U : 0U),
-    GetName() + ": failed to write the transport mode.");
+    GetName() + ": Failed to write the transport mode.");
   OpenSnLogicalErrorIf(
     not H5CreateAttribute<uint64_t>(file, "global cell count", grid_->GetGlobalNumberOfCells()),
-    GetName() + ": failed to write global cell count.");
+    GetName() + ": Failed to write global cell count.");
   OpenSnLogicalErrorIf(not H5CreateAttribute<uint64_t>(
                          file, "reflecting boundary count", reflecting_boundary_ids_.size()),
-                       GetName() + ": failed to write reflecting boundary count.");
+                       GetName() + ": Failed to write reflecting boundary count.");
   if (not reflecting_boundary_ids_.empty())
   {
     const std::vector<uint64_t> reflecting_boundary_ids(reflecting_boundary_ids_.begin(),
                                                         reflecting_boundary_ids_.end());
     OpenSnLogicalErrorIf(
       not H5WriteDataset1D<uint64_t>(file, "reflecting boundary ids", reflecting_boundary_ids),
-      GetName() + ": failed to write reflecting boundary ids.");
+      GetName() + ": Failed to write reflecting boundary ids.");
   }
 
   const size_t num_source_points = source_points_.size();
@@ -757,7 +756,7 @@ UncollidedProblem::RaytraceLineInto(const Cell& cell,
 
   const double total_length = (pt_loc - qp_xyz).Norm();
   OpenSnLogicalErrorIf(total_length < 1.0e-15,
-                       GetName() + ": point source lies at cell quadrature point.");
+                       GetName() + ": A point source lies at a cell quadrature point.");
 
   auto ReflectPoint = [](const Vector3& point, const ReflectionPlane& plane)
   { return point - 2.0 * (plane.normal.Dot(point) - plane.offset) * plane.normal; };
@@ -770,10 +769,11 @@ UncollidedProblem::RaytraceLineInto(const Cell& cell,
   {
     const double denominator = plane.normal.Dot(unfolded_direction);
     OpenSnLogicalErrorIf(std::abs(denominator) <= tolerance,
-                         GetName() + ": image-source ray is parallel to its reflecting plane.");
+                         GetName() + ": An image-source ray is parallel to its reflecting plane.");
     const double t = (plane.offset - plane.normal.Dot(qp_xyz)) / denominator;
     OpenSnLogicalErrorIf(t < -tolerance or t > 1.0 + tolerance,
-                         GetName() + ": image-source ray does not intersect its reflecting plane.");
+                         GetName() +
+                           ": An image-source ray does not intersect its reflecting plane.");
     if (t > tolerance and t < 1.0 - tolerance)
       scratch_bp.push_back(t);
   }
@@ -806,7 +806,7 @@ UncollidedProblem::RaytraceLineInto(const Cell& cell,
     {
       OpenSnLogicalErrorIf(not source_point.reflection_planes.empty(),
                            GetName() +
-                             ": reflected image-source ray left the mesh before reaching "
+                             ": A reflected image-source ray left the mesh before reaching "
                              "its source. target=" +
                              qp_xyz.PrintStr() + ", image=" + pt_loc.PrintStr() +
                              ", segment from " + segment_start.PrintStr() + " to " +
@@ -923,7 +923,7 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
             const auto omega = ComputeOmega(source_point.location, qp_xyz);
             OpenSnLogicalErrorIf(
               omega.Norm() == 0.0,
-              GetName() + ": reflected image source coincides with a volume quadrature point.");
+              GetName() + ": A reflected image source coincides with a volume quadrature point.");
             const double theta = std::acos(std::clamp(omega.z, -1.0, 1.0));
             const double varphi = std::atan2(omega.y, omega.x);
             std::fill(phi_qp.begin(), phi_qp.end(), 0.0);
@@ -1215,7 +1215,7 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
             for (const auto& qp : fe_srf_data.GetQuadraturePointIndices())
               face_measure += (*swf)(fe_srf_data.QPointXYZ(qp)) * fe_srf_data.JxW(qp);
             OpenSnLogicalErrorIf(face_measure <= 0.0,
-                                 "Invalid surface measure on near-source cell " +
+                                 GetName() + ": Invalid surface measure on near-source cell " +
                                    std::to_string(cell.global_id) + " face " + std::to_string(f) +
                                    ".");
 
@@ -1233,11 +1233,12 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
                   break;
                 }
               }
-              OpenSnLogicalErrorIf(j < 0,
-                                   "Failed to map outgoing uncollided sweep face node from cell " +
-                                     std::to_string(cell.global_id) + " face " + std::to_string(f) +
-                                     " to neighbor cell " + std::to_string(neighbor.global_id) +
-                                     " face " + std::to_string(f_) + ".");
+              OpenSnLogicalErrorIf(
+                j < 0,
+                GetName() + ": Failed to map outgoing uncollided sweep face node from cell " +
+                  std::to_string(cell.global_id) + " face " + std::to_string(f) +
+                  " to neighbor cell " + std::to_string(neighbor.global_id) + " face " +
+                  std::to_string(f_) + ".");
 
               // Compute rhs for bulk region sweep
               const auto jr = sdm.MapDOFLocal(neighbor, j);
@@ -1452,7 +1453,7 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
         const double removal_tolerance = 1.0e-12 * std::abs(source[g]);
         OpenSnLogicalErrorIf(not std::isfinite(raw_removal) or raw_removal < -removal_tolerance,
                              GetName() +
-                               ": near-source ray tracing produced an invalid removal for "
+                               ": Near-source ray tracing produced an invalid removal for "
                                "cell " +
                                std::to_string(cell.global_id) + ", group " + std::to_string(g) +
                                ".");
@@ -1462,7 +1463,7 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
           use_leakage_fallback ? 1.0 : (raw_removal > 0.0 ? source[g] / raw_removal : 1.0);
         OpenSnLogicalErrorIf(not std::isfinite(alpha) or alpha < 0.0,
                              GetName() +
-                               ": near-source conservation produced an invalid scale "
+                               ": Near-source conservation produced an invalid scale "
                                "factor for cell " +
                                std::to_string(cell.global_id) + ", group " + std::to_string(g) +
                                ".");
@@ -1486,7 +1487,7 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
             if (cell_face_orientations_[c][f] == FOOUTGOING)
               ++outgoing_face_count;
           OpenSnLogicalErrorIf(outgoing_face_count == 0,
-                               GetName() + ": near-source cell " + std::to_string(cell.global_id) +
+                               GetName() + ": Near-source cell " + std::to_string(cell.global_id) +
                                  " has a positive source but no outgoing face.");
 
           for (auto& [jr, rhs_g] : cell_bulk_rhs)
@@ -2051,7 +2052,7 @@ UncollidedProblem::SweepBulkRegion(const SourcePoint& source_point)
                   }
                   OpenSnLogicalErrorIf(
                     k < 0,
-                    "Failed to map incoming uncollided sweep face node from cell " +
+                    GetName() + ": Failed to map incoming uncollided sweep face node from cell " +
                       std::to_string(cell.global_id) + " face " + std::to_string(f) +
                       " to neighbor cell " + std::to_string(neighbor.global_id) + " face " +
                       std::to_string(f_) + ".");
@@ -2272,7 +2273,8 @@ UncollidedProblem::AccumulateMoments(const Vector3& pt_loc)
       const auto& qp_xyz = fe_vol_data.QPointXYZ(qp);
       const auto omega = ComputeOmega(pt_loc, qp_xyz);
       OpenSnLogicalErrorIf(omega.Norm() == 0.0,
-                           GetName() + ": point source coincides with a volume quadrature point.");
+                           GetName() +
+                             ": A point source coincides with a volume quadrature point.");
       const double theta = std::acos(std::clamp(omega.z, -1.0, 1.0));
       const double varphi = std::atan2(omega.y, omega.x);
       const double weighted_jacobian = (*swf)(qp_xyz)*fe_vol_data.JxW(qp);
@@ -2324,11 +2326,11 @@ UncollidedProblem::WriteFluxMoments(hid_t file)
   // moment).
   const auto scalar_flux = GetFluxMomentLayout().ToNodeMomentGroupOrder(phi_new_local_.Data());
   OpenSnLogicalErrorIf(not H5WriteDataset1D<double>(file, "0,0", scalar_flux),
-                       GetName() + ": failed to write uncollided scalar flux.");
+                       GetName() + ": Failed to write uncollided scalar flux.");
   for (size_t i = 0; i < moment_names_.size(); ++i)
     OpenSnLogicalErrorIf(
       not H5WriteDataset1D<double>(file, moment_names_[i], accumulated_moments_[i]),
-      GetName() + ": failed to write uncollided moment \"" + moment_names_[i] + "\".");
+      GetName() + ": Failed to write uncollided moment \"" + moment_names_[i] + "\".");
 }
 
 void
@@ -2365,11 +2367,11 @@ UncollidedProblem::FinalizeBalance(hid_t file)
 
   // Write balance parameters to h5
   OpenSnLogicalErrorIf(not H5CreateAttribute<double>(file, "production", production_),
-                       GetName() + ": failed to write uncollided production rate.");
+                       GetName() + ": Failed to write uncollided production rate.");
   OpenSnLogicalErrorIf(not H5CreateAttribute<double>(file, "removal", total_removal),
-                       GetName() + ": failed to write uncollided removal rate.");
+                       GetName() + ": Failed to write uncollided removal rate.");
   OpenSnLogicalErrorIf(not H5CreateAttribute<double>(file, "out-flow", out_flow_),
-                       GetName() + ": failed to write uncollided outflow rate.");
+                       GetName() + ": Failed to write uncollided outflow rate.");
 }
 
 } // namespace opensn

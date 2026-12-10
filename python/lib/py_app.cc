@@ -107,9 +107,9 @@ PyApp::ProcessArguments(int argc, char** argv)
       return ArgumentResult::HELP;
     }
 
-    if (not result.unmatched().empty())
-      throw std::invalid_argument("Unexpected argument '" + result.unmatched().front() +
-                                  "'. Use -p or --py for Python expressions.");
+    OpenSnInvalidArgumentIf(not result.unmatched().empty(),
+                            "Unexpected argument \"" + result.unmatched().front() +
+                              "\". Use -p or --py for Python expressions.");
 
     if (result.count("verbose"))
     {

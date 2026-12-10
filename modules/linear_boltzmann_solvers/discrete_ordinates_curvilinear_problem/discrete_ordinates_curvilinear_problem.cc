@@ -171,9 +171,9 @@ DiscreteOrdinatesCurvilinearProblem::InitializeSpatialDiscretization()
       break;
   }
   // CheckConfigurationErrors has rejected other geometries before the build.
-  OpenSnLogicalErrorIf(quad_order == QuadratureOrder::INVALID_ORDER,
-                       GetName() + ": unsupported geometry " +
-                         std::string(ToString(geometry_type_)) + ".");
+  OpenSnInternalErrorIf(quad_order == QuadratureOrder::INVALID_ORDER,
+                        GetName() + ": Unsupported geometry " +
+                          std::string(ToString(geometry_type_)) + ".");
 
   discretization_ = PieceWiseLinearDiscontinuous::New(grid_, quad_order);
   ComputeUnitIntegrals();
@@ -256,7 +256,7 @@ DiscreteOrdinatesCurvilinearProblem::SetSweepChunk(LBSGroupset& groupset)
       return std::make_shared<CBCSweepChunkRZ>(*this, groupset);
   }
 
-  OpenSnLogicalError("Unreachable: unknown SweepKind.");
+  OpenSnInternalError(GetName() + ": Unknown sweep type.");
 }
 
 } // namespace opensn

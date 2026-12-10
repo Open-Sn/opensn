@@ -350,8 +350,9 @@ CopyVecToSTLvector(Vec x, std::vector<double>& data, size_t N, bool resize_STL)
   }
   else
     OpenSnLogicalErrorIf(data.size() < N,
-                         "The destination vector has " + std::to_string(data.size()) +
-                           " values, fewer than the " + std::to_string(N) + " to copy.");
+                         "PETSc vector copy: The destination vector has " +
+                           std::to_string(data.size()) + " values, fewer than the " +
+                           std::to_string(N) + " to copy.");
 
   const PetscScalar* x_ref = nullptr;
   OpenSnPETScCall(VecGetArrayRead(x, &x_ref));
@@ -371,8 +372,9 @@ CopyVecToSTLvectorWithGhosts(Vec x, std::vector<double>& data, size_t N, bool re
   }
   else
     OpenSnLogicalErrorIf(data.size() != N,
-                         "The destination vector has " + std::to_string(data.size()) +
-                           " values, but " + std::to_string(N) + " are copied.");
+                         "PETSc vector copy: The destination vector has " +
+                           std::to_string(data.size()) + " values, but " + std::to_string(N) +
+                           " are copied.");
 
   auto info = GetGhostVectorLocalViewRead(x);
   const PetscScalar* x_ref = info.x_localized_raw;
@@ -388,7 +390,9 @@ CopySTLvectorToVec(const std::vector<double>& data, Vec x, size_t N)
   OpenSnPETScCall(VecGetLocalSize(x, &local_size));
   const auto local_count = static_cast<size_t>(local_size);
   OpenSnInvalidArgumentIf(N > data.size() or N > local_count,
-                          "PETSc vector copy count exceeds the source or local destination size.");
+                          "PETSc vector copy: The copy count " + std::to_string(N) +
+                            " exceeds the source size " + std::to_string(data.size()) +
+                            " or the local destination size " + std::to_string(local_count) + ".");
   PetscScalar* x_ref = nullptr;
   OpenSnPETScCall(VecGetArray(x, &x_ref));
 

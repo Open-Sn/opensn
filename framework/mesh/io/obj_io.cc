@@ -35,9 +35,8 @@ ConvertToInt(const std::string& str, const std::string_view file_name, int line_
   catch (const std::invalid_argument& ia)
   {
     std::ostringstream oss;
-    oss << "Failed to convert string to a number in " << file_name << ", line " << line_no
-        << std::endl;
-    throw std::runtime_error(oss.str());
+    oss << file_name << ":" << line_no << ": Failed to convert \"" << str << "\" to an integer.";
+    OpenSnRuntimeError(oss.str());
   }
 }
 
@@ -51,9 +50,9 @@ ConvertToDouble(const std::string& str, const std::string_view file_name, int li
   catch (const std::invalid_argument& ia)
   {
     std::ostringstream oss;
-    oss << "Failed to convert string to a floating-point number in " << file_name << ", line "
-        << line_no << std::endl;
-    throw std::runtime_error(oss.str());
+    oss << file_name << ":" << line_no << ": Failed to convert \"" << str
+        << "\" to a floating-point number.";
+    OpenSnRuntimeError(oss.str());
   }
 }
 
@@ -70,8 +69,8 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
   if (not file.is_open())
   {
     std::ostringstream oss;
-    oss << fname << ": Failed to open file: " << options.file_name;
-    throw std::runtime_error(oss.str());
+    oss << fname << ": Failed to open \"" << options.file_name << "\".";
+    OpenSnRuntimeError(oss.str());
   }
 
   log.Log() << "Making Unpartitioned mesh from wavefront file " << options.file_name;
@@ -103,16 +102,17 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
     const auto& first_word = parts[0];
     if (first_word == "o")
     {
-      if (parts.size() < 2)
-        throw std::runtime_error("Expected block name, but got malformed line");
+      OpenSnRuntimeErrorIf(parts.size() < 2,
+                           options.file_name + ":" + std::to_string(line_no) +
+                             ": OBJ object declaration \"o\" requires a name.");
       auto block_name = parts[1];
       block_data.push_back({block_name, {}});
     }
     else if (first_word == "usemtl")
     {
-      if (block_data.empty())
-        throw std::runtime_error(options.file_name + ":" + std::to_string(line_no) +
-                                 ": OBJ material must appear after an object declaration.");
+      OpenSnRuntimeErrorIf(block_data.empty(),
+                           options.file_name + ":" + std::to_string(line_no) +
+                             ": OBJ material must appear after an object declaration.");
       log.Log0Verbose1() << "New material at cell count: " << block_data.back().cells.size();
 
       if (not material_id.has_value())
@@ -123,8 +123,9 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
     else if (first_word == "v")
     {
       // Keyword "v" for Vertex
-      if (parts.size() < 4)
-        throw std::runtime_error("Expected line with vertex, but got malformed line");
+      OpenSnRuntimeErrorIf(parts.size() < 4,
+                           options.file_name + ":" + std::to_string(line_no) +
+                             ": OBJ vertex requires three coordinates.");
       Vector3 new_vertex;
       for (int k = 1; k <= 3; ++k)
       {
@@ -142,9 +143,9 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
     {
       // Keyword "f" for face
       auto number_of_verts = parts.size() - 1;
-      if (number_of_verts < 3)
-        throw std::runtime_error(options.file_name + ":" + std::to_string(line_no) +
-                                 ": OBJ face requires at least three vertices.");
+      OpenSnRuntimeErrorIf(number_of_verts < 3,
+                           options.file_name + ":" + std::to_string(line_no) +
+                             ": OBJ face requires at least three vertices.");
 
       CellType sub_type = CellType::POLYGON;
       if (number_of_verts == 3)
@@ -177,18 +178,18 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
         cell->faces.push_back(std::move(face));
       }
 
-      if (block_data.empty())
-        throw std::logic_error(fname + ": Could not add cell to block-data. "
-                                       "This normally indicates that the file does not have the "
-                                       "\"o Object Name\" entry.");
+      OpenSnLogicalErrorIf(block_data.empty(),
+                           options.file_name + ":" + std::to_string(line_no) +
+                             ": OBJ face must appear after an object declaration \"o <name>\".");
 
       block_data.back().cells.push_back(cell);
     } // if (first_word == "f")
     else if (first_word == "l")
     {
       // Keyword "l" for edge
-      if (parts.size() < 3)
-        throw std::runtime_error("Expected line with vertex, but got malformed line");
+      OpenSnRuntimeErrorIf(parts.size() < 3,
+                           options.file_name + ":" + std::to_string(line_no) +
+                             ": OBJ line element requires two vertices.");
       std::pair<uint64_t, uint64_t> edge;
       for (int k = 1; k <= 2; ++k)
       {
@@ -199,10 +200,10 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
           edge.second = vertex_id - 1;
       } // for k
 
-      if (block_data.empty())
-        throw std::logic_error(fname + ": Could not add edge to block-data. "
-                                       "This normally indicates that the file does not have the "
-                                       "\"o Object Name\" entry.");
+      OpenSnLogicalErrorIf(block_data.empty(),
+                           options.file_name + ":" + std::to_string(line_no) +
+                             ": OBJ line element must appear after an object declaration "
+                             "\"o <name>\".");
 
       block_data.back().edges.push_back(edge);
     } // if (first_word == "l")
@@ -216,20 +217,22 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
     for (const auto& cell : block.cells)
       for (const auto vid : cell->vertex_ids)
       {
-        OpenSnLogicalErrorIf(
-          vid >= file_vertices.size(),
-          "Cell vertex id " + std::to_string(vid) +
-            " not in list of vertices read (size=" + std::to_string(file_vertices.size()) + ").");
+        OpenSnLogicalErrorIf(vid >= file_vertices.size(),
+                             fname + ": A face in \"" + options.file_name +
+                               "\" references vertex " + std::to_string(vid + 1) +
+                               ", but the file has " + std::to_string(file_vertices.size()) +
+                               " vertices.");
       }
 
   for (const auto& block : block_data)
     for (const auto& edge : block.edges)
       for (const auto vid : {edge.first, edge.second})
       {
-        OpenSnLogicalErrorIf(
-          vid >= file_vertices.size(),
-          "Edge vertex id " + std::to_string(vid) +
-            " not in list of vertices read (size=" + std::to_string(file_vertices.size()) + ").");
+        OpenSnLogicalErrorIf(vid >= file_vertices.size(),
+                             fname + ": A line element in \"" + options.file_name +
+                               "\" references vertex " + std::to_string(vid + 1) +
+                               ", but the file has " + std::to_string(file_vertices.size()) +
+                               " vertices.");
       }
 
   // Filter blocks
@@ -247,12 +250,11 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
     }
   } // for block_id
 
-  if (num_cell_blocks != 1)
-    throw std::logic_error(fname +
-                           ": More than one cell-block has been read "
-                           "from the file. Only a single face-containing object is supported. "
-                           "If you exported this mesh from blender, be sure to export "
-                           "\"selection only\"");
+  OpenSnLogicalErrorIf(num_cell_blocks != 1,
+                       fname + ": \"" + options.file_name + "\" has " +
+                         std::to_string(num_cell_blocks) +
+                         " objects with faces. Expected exactly one. When exporting from "
+                         "Blender, export \"selection only\".");
 
   // Process blocks
   std::vector<Vector3> cell_vertices;
@@ -307,11 +309,10 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
           break;
         }
       } // for cvid
-      if (not match_found)
-        throw std::logic_error(fname +
-                               ": Failed to map a boundary vertex to"
-                               "any cell vertex. Check that the edges are conformal with the "
-                               "object containing the faces.");
+      OpenSnLogicalErrorIf(not match_found,
+                           fname + ": A line-element vertex in \"" + options.file_name +
+                             "\" matches no face vertex. The line elements must be conformal "
+                             "with the object that holds the faces.");
     } // for bvid
 
     // Change cell and face vertex ids to cell vertex ids

@@ -101,7 +101,9 @@ DiscreteOrdinatesSolver::GetNumSweeps() const
     auto wgs_solver = do_problem_->GetWGSSolver(gsid);
     auto context = wgs_solver->GetContext();
     auto wgs_context = std::dynamic_pointer_cast<WGSContext>(context);
-    OpenSnLogicalErrorIf(not wgs_context, GetName() + ": Cast to WGSContext failed.");
+    OpenSnInternalErrorIf(not wgs_context,
+                          GetName() + ": The solver of groupset " + std::to_string(gsid) +
+                            " has no groupset context.");
     total_num_sweeps += wgs_context->counter_applications_of_inv_op;
   }
   return total_num_sweeps;
@@ -115,7 +117,8 @@ DiscreteOrdinatesSolver::CheckTransportSolveConverged(const std::string& what) c
   if (do_problem_->GetNumGroupsets() > 1)
   {
     auto ags_solver = do_problem_->GetAGSSolver();
-    OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
+    OpenSnInternalErrorIf(not ags_solver,
+                          GetName() + ": The problem has no across-groupset solver.");
     summary = ags_solver->GetLastSolveSummary();
     label = "AGS";
   }
@@ -123,7 +126,8 @@ DiscreteOrdinatesSolver::CheckTransportSolveConverged(const std::string& what) c
   {
     const auto context =
       std::dynamic_pointer_cast<WGSContext>(do_problem_->GetWGSSolver(0)->GetContext());
-    OpenSnLogicalErrorIf(not context, GetName() + ": Cast to WGSContext failed.");
+    OpenSnInternalErrorIf(not context,
+                          GetName() + ": The solver of groupset 0 has no groupset context.");
     summary = context->last_solve;
     label = "WGS";
   }

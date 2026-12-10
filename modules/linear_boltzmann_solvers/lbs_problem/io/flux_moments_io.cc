@@ -38,7 +38,8 @@ LBSSolverIO::WriteFluxMoments(
                                                                  : AdjointFluxOrientation::SOLVER);
   OpenSnInvalidArgumentIf(
     (role == FluxSolutionRole::ADJOINT) != (orientation != AdjointFluxOrientation::UNSPECIFIED),
-    "An adjoint flux file must specify its orientation, while a non-adjoint file must not.");
+    lbs_problem.GetName() +
+      ": An adjoint flux file must specify its orientation, while a non-adjoint file must not.");
 
   log.Log() << "Writing flux moments to " << file_base;
 
@@ -52,12 +53,15 @@ LBSSolverIO::WriteFluxMoments(
   auto num_local_nodes = discretization.GetNumLocalNodes();
   auto num_local_dofs = num_local_nodes * num_moments * num_groups;
   OpenSnLogicalErrorIf(src.size() != num_local_dofs,
-                       "The flux moments vector has the wrong size for the problem.");
+                       lbs_problem.GetName() + ": The flux-moment vector has " +
+                         std::to_string(src.size()) + " values. Expected " +
+                         std::to_string(num_local_dofs) + ".");
 
   // Open file only after the arguments are validated, since H5F_ACC_TRUNC discards existing data
   std::string file_name = file_base + std::to_string(opensn::mpi_comm.rank()) + ".h5";
   const H5FileHandle file(H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
-  OpenSnLogicalErrorIf(file.Id() < 0, "Failed to open " + file_name + ".");
+  OpenSnLogicalErrorIf(file.Id() < 0,
+                       lbs_problem.GetName() + ": Failed to create \"" + file_name + "\".");
 
   // Write number of moments and groups to the root of the h5 file
   bool success = true;
@@ -116,7 +120,7 @@ LBSSolverIO::WriteFluxMoments(
   success &= H5WriteDataset1D(file.Id(), "values", values);
   success = success and H5Fflush(file.Id(), H5F_SCOPE_LOCAL) >= 0;
   OpenSnLogicalErrorIf(not success,
-                       "Failed to write " + file_name + " on rank " +
+                       lbs_problem.GetName() + ": Failed to write \"" + file_name + "\" on rank " +
                          std::to_string(opensn::mpi_comm.rank()) + ".");
 }
 
@@ -126,11 +130,13 @@ LBSSolverIO::ReadFileMeshNodes(const hid_t file,
                                const Mesh& grid,
                                const SpatialDiscretization& discretization)
 {
+  const std::string file_context = "File \"" + file_name + "\"";
   uint64_t num_cells = 0;
   uint64_t num_nodes = 0;
   OpenSnLogicalErrorIf(not H5ReadAttribute(file, "mesh/num_local_cells", num_cells) or
                          not H5ReadAttribute(file, "mesh/num_local_nodes", num_nodes),
-                       "Failed to read the mesh metadata from " + file_name + ".");
+                       file_context + ": Failed to read the attributes \"mesh/num_local_cells\" "
+                                      "and \"mesh/num_local_nodes\".");
 
   FileMeshNodes mesh;
   std::vector<uint64_t> num_cell_nodes;
@@ -141,12 +147,17 @@ LBSSolverIO::ReadFileMeshNodes(const hid_t file,
       not H5ReadDataset1D<double>(file, "mesh/nodes_x", nodes_x) or
       not H5ReadDataset1D<double>(file, "mesh/nodes_y", nodes_y) or
       not H5ReadDataset1D<double>(file, "mesh/nodes_z", nodes_z),
-    "Failed to read the mesh data from " + file_name + ".");
+    file_context + ": Failed to read the datasets \"mesh/cell_ids\", \"mesh/num_cell_nodes\", "
+                   "and the node coordinates.");
   OpenSnLogicalErrorIf(mesh.cell_ids.size() != num_cells or num_cell_nodes.size() != num_cells,
-                       "The cell data in " + file_name + " do not match its metadata.");
+                       file_context +
+                         ": The datasets \"mesh/cell_ids\" and "
+                         "\"mesh/num_cell_nodes\" do not have the " +
+                         std::to_string(num_cells) + " cells of \"mesh/num_local_cells\".");
   OpenSnLogicalErrorIf(nodes_x.size() != num_nodes or nodes_y.size() != num_nodes or
                          nodes_z.size() != num_nodes,
-                       "The node coordinates in " + file_name + " do not match its metadata.");
+                       file_context + ": The node coordinates do not have the " +
+                         std::to_string(num_nodes) + " nodes of \"mesh/num_local_nodes\".");
 
   std::unordered_set<uint64_t> seen_cells;
   mesh.node_maps.resize(num_cells);
@@ -155,19 +166,21 @@ LBSSolverIO::ReadFileMeshNodes(const hid_t file,
   {
     const auto cell_global_id = mesh.cell_ids[c];
     OpenSnLogicalErrorIf(not grid.IsCellLocal(cell_global_id),
-                         "Cell " + std::to_string(cell_global_id) + " in " + file_name +
+                         file_context + ": Cell " + std::to_string(cell_global_id) +
                            " is not a local cell of this rank. Files must be read with the rank "
                            "count and partition that wrote them.");
     OpenSnLogicalErrorIf(not seen_cells.insert(cell_global_id).second,
-                         "Cell " + std::to_string(cell_global_id) + " appears more than once in " +
-                           file_name + ".");
+                         file_context + ": Cell " + std::to_string(cell_global_id) +
+                           " appears more than once.");
 
     const auto& nodes = discretization.GetCellNodeLocations(grid.GetGlobalCell(cell_global_id));
     OpenSnLogicalErrorIf(num_cell_nodes[c] != nodes.size(),
-                         "Incompatible number of cell nodes encountered on cell " +
-                           std::to_string(cell_global_id) + ".");
+                         file_context + ": Cell " + std::to_string(cell_global_id) + " has " +
+                           std::to_string(num_cell_nodes[c]) + " nodes, but " +
+                           std::to_string(nodes.size()) + " in the problem.");
     OpenSnLogicalErrorIf(offset + nodes.size() > num_nodes,
-                         "The cells in " + file_name + " have more nodes than its metadata.");
+                         file_context + ": The cells have more nodes than the " +
+                           std::to_string(num_nodes) + " of \"mesh/num_local_nodes\".");
 
     // Match each file node to a distinct local node at the same location.
     auto& node_map = mesh.node_maps[c];
@@ -191,15 +204,17 @@ LBSSolverIO::ReadFileMeshNodes(const hid_t file,
         ++m;
       }
       OpenSnLogicalErrorIf(m == nodes.size(),
-                           "Incompatible node locations for cell " +
-                             std::to_string(cell_global_id) + ".");
+                           file_context + ": Node " + std::to_string(n) + " of cell " +
+                             std::to_string(cell_global_id) +
+                             " does not match a node location of the problem.");
       matched[m] = true;
       node_map.push_back(m);
     }
     offset += nodes.size();
   }
   OpenSnLogicalErrorIf(offset != num_nodes,
-                       "The cells in " + file_name + " have fewer nodes than its metadata.");
+                       file_context + ": The cells have fewer nodes than the " +
+                         std::to_string(num_nodes) + " of \"mesh/num_local_nodes\".");
 
   return mesh;
 }
@@ -215,11 +230,13 @@ LBSSolverIO::ReadFluxMoments(LBSProblem& lbs_problem,
   // A file holds the cells of one rank, and the ranks own disjoint cells, so a single file can only
   // be read by a serial run.
   OpenSnInvalidArgumentIf(single_file and opensn::mpi_comm.size() > 1,
-                          "Reading flux moments from a single file requires a serial run. A "
-                          "multi-rank run must read one file per rank.");
+                          lbs_problem.GetName() +
+                            ": Reading flux moments from a single file requires a serial run. A "
+                            "multi-rank run must read one file per rank.");
 
   const auto file_name =
     file_base + (single_file ? "" : std::to_string(opensn::mpi_comm.rank())) + ".h5";
+  const std::string file_context = "Flux-moment file \"" + file_name + "\"";
 
   log.Log() << "Reading flux moments from " << file_base;
 
@@ -231,7 +248,7 @@ LBSSolverIO::ReadFluxMoments(LBSProblem& lbs_problem,
     [&]
     {
       const H5FileHandle file(H5Fopen(file_name.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
-      OpenSnLogicalErrorIf(file.Id() < 0, "Failed to open " + file_name + ".");
+      OpenSnLogicalErrorIf(file.Id() < 0, file_context + ": Failed to open the file.");
 
       unsigned int file_num_moments = 0;
       unsigned int file_num_groups = 0;
@@ -242,7 +259,8 @@ LBSSolverIO::ReadFluxMoments(LBSProblem& lbs_problem,
           not H5ReadAttribute(file.Id(), "num_groups", file_num_groups) or
           not H5ReadAttribute(file.Id(), "mesh/num_local_cells", file_num_local_cells) or
           not H5ReadAttribute(file.Id(), "mesh/num_local_nodes", file_num_local_nodes),
-        "Failed to read the flux-moment metadata from " + file_name + ".");
+        file_context + ": Failed to read the attributes \"num_moments\", \"num_groups\", "
+                       "\"mesh/num_local_cells\", and \"mesh/num_local_nodes\".");
 
       auto file_role = static_cast<unsigned int>(FluxSolutionRole::UNSPECIFIED);
       auto file_orientation = static_cast<unsigned int>(AdjointFluxOrientation::UNSPECIFIED);
@@ -250,46 +268,50 @@ LBSSolverIO::ReadFluxMoments(LBSProblem& lbs_problem,
       const bool has_orientation = H5Aexists(file.Id(), "adjoint_orientation") > 0;
       if (has_role)
         OpenSnLogicalErrorIf(not H5ReadAttribute(file.Id(), "solution_role", file_role),
-                             "Failed to read the solution role from " + file_name + ".");
+                             file_context + ": Failed to read the attribute \"solution_role\".");
       if (has_orientation)
         OpenSnLogicalErrorIf(
           not H5ReadAttribute(file.Id(), "adjoint_orientation", file_orientation),
-          "Failed to read the adjoint orientation from " + file_name + ".");
+          file_context + ": Failed to read the attribute \"adjoint_orientation\".");
       OpenSnLogicalErrorIf(has_role != has_orientation,
-                           "Incomplete solution provenance in " + file_name + ".");
+                           file_context + ": The attributes \"solution_role\" and "
+                                          "\"adjoint_orientation\" must be present together.");
       OpenSnLogicalErrorIf(file_role > static_cast<unsigned int>(FluxSolutionRole::ADJOINT),
-                           "Invalid solution role in " + file_name + ".");
+                           file_context + ": Invalid attribute \"solution_role\" (" +
+                             std::to_string(file_role) + ").");
       OpenSnLogicalErrorIf(file_orientation >
                              static_cast<unsigned int>(AdjointFluxOrientation::PHYSICAL),
-                           "Invalid adjoint orientation in " + file_name + ".");
+                           file_context + ": Invalid attribute \"adjoint_orientation\" (" +
+                             std::to_string(file_orientation) + ").");
       OpenSnLogicalErrorIf(
         has_role and
           ((file_role == static_cast<unsigned int>(FluxSolutionRole::ADJOINT)) !=
            (file_orientation != static_cast<unsigned int>(AdjointFluxOrientation::UNSPECIFIED))),
-        "Inconsistent solution role and adjoint orientation in " + file_name + ".");
+        file_context + ": The attribute \"adjoint_orientation\" must be set for an adjoint "
+                       "solution and only for one.");
       recorded_orientation = static_cast<AdjointFluxOrientation>(file_orientation);
       OpenSnLogicalErrorIf(
         expected_role != FluxSolutionRole::UNSPECIFIED and
           (not has_role or file_role != static_cast<unsigned int>(expected_role)),
-        "The solution role in " + file_name + " does not match the requested role.");
+        file_context + ": The solution role does not match the requested role.");
       OpenSnLogicalErrorIf(expected_orientation != AdjointFluxOrientation::UNSPECIFIED and
                              file_role == static_cast<unsigned int>(FluxSolutionRole::ADJOINT) and
                              file_orientation != static_cast<unsigned int>(expected_orientation),
-                           "The adjoint orientation in " + file_name +
-                             " does not match the requested orientation.");
+                           file_context +
+                             ": The adjoint orientation does not match the requested orientation.");
       if (not opt_dest.has_value() and has_role)
       {
         const auto problem_role =
           lbs_problem.IsAdjoint() ? FluxSolutionRole::ADJOINT : FluxSolutionRole::FORWARD;
         OpenSnLogicalErrorIf(file_role != static_cast<unsigned int>(problem_role),
-                             "The solution role in " + file_name +
-                               " does not match the problem mode.");
+                             file_context + ": The solution role does not match the problem's " +
+                               (lbs_problem.IsAdjoint() ? "adjoint" : "forward") + " mode.");
         OpenSnLogicalErrorIf(
           lbs_problem.IsAdjoint() and
             file_orientation != static_cast<unsigned int>(AdjointFluxOrientation::SOLVER),
-          "A physical adjoint flux in " + file_name +
-            " cannot be loaded as problem state; use the restart interface so all solution "
-            "vectors are restored to solver orientation together.");
+          file_context + ": A physical adjoint flux cannot be loaded as problem state. Use the "
+                         "restart interface, which restores all solution vectors to solver "
+                         "orientation together.");
       }
 
       const auto& grid = lbs_problem.GetGrid();
@@ -299,28 +321,36 @@ LBSSolverIO::ReadFluxMoments(LBSProblem& lbs_problem,
       const auto num_groups = lbs_problem.GetNumGroups();
 
       OpenSnLogicalErrorIf(file_num_local_cells != grid->GetLocalCellCount(),
-                           "Incompatible number of cells found in " + file_name +
+                           file_context + ": The file has " + std::to_string(file_num_local_cells) +
+                             " cells, but this rank has " +
+                             std::to_string(grid->GetLocalCellCount()) +
                              ". Flux-moment files must be read with the rank count and partition "
                              "that wrote them.");
       OpenSnLogicalErrorIf(file_num_local_nodes != discretization.GetNumLocalNodes(),
-                           "Incompatible number of nodes found in file " + file_name + ".");
+                           file_context + ": The file has " + std::to_string(file_num_local_nodes) +
+                             " nodes, but this rank has " +
+                             std::to_string(discretization.GetNumLocalNodes()) + ".");
       OpenSnLogicalErrorIf(file_num_moments != num_moments,
-                           "Incompatible number of moments found in file " + file_name + ".");
+                           file_context + ": The file has " + std::to_string(file_num_moments) +
+                             " moments, but the problem has " + std::to_string(num_moments) + ".");
       OpenSnLogicalErrorIf(file_num_groups != num_groups,
-                           "Incompatible number of groups found in file " + file_name + ".");
+                           file_context + ": The file has " + std::to_string(file_num_groups) +
+                             " groups, but the problem has " + std::to_string(num_groups) + ".");
 
       const auto mesh = ReadFileMeshNodes(file.Id(), file_name, *grid, discretization);
 
       std::vector<double> values;
       OpenSnLogicalErrorIf(not H5ReadDataset1D<double>(file.Id(), "values", values),
-                           "Failed to read the flux-moment values from " + file_name + ".");
+                           file_context + ": Failed to read the dataset \"values\".");
       OpenSnLogicalErrorIf(values.size() != file_num_local_nodes * num_moments * num_groups,
-                           "The flux-moment values in " + file_name +
-                             " do not match the nodes, moments, and groups in its metadata.");
-      OpenSnLogicalErrorIf(
-        std::any_of(
-          values.begin(), values.end(), [](double value) { return not std::isfinite(value); }),
-        "The flux-moment values in " + file_name + " contain a non-finite value.");
+                           file_context + ": The dataset \"values\" has " +
+                             std::to_string(values.size()) + " values. Expected " +
+                             std::to_string(file_num_local_nodes * num_moments * num_groups) +
+                             " for its nodes, moments, and groups.");
+      OpenSnLogicalErrorIf(std::any_of(values.begin(),
+                                       values.end(),
+                                       [](double value) { return not std::isfinite(value); }),
+                           file_context + ": The dataset \"values\" contains a non-finite value.");
 
       result.assign(lbs_problem.GetFluxMomentLayout().GetNumLocalDOFs(), 0.0);
       uint64_t v = 0;

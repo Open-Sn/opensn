@@ -884,8 +884,11 @@ DiscreteOrdinatesProblem::RemoveUncollidedFlux()
     return false;
 
   const auto phi_new = phi_new_local_.Data();
-  OpenSnLogicalErrorIf(phi_new.size() != uncollided_flux_moments_local_.size(),
-                       GetName() + ": uncollided flux-moment size mismatch.");
+  OpenSnInternalErrorIf(phi_new.size() != uncollided_flux_moments_local_.size(),
+                        GetName() + ": The uncollided flux moments have " +
+                          std::to_string(uncollided_flux_moments_local_.size()) +
+                          " local values, but the scalar flux has " +
+                          std::to_string(phi_new.size()) + ".");
   for (size_t i = 0; i < phi_new.size(); ++i)
     phi_new[i] -= uncollided_flux_moments_local_[i];
   uncollided_flux_applied_ = false;
@@ -908,8 +911,11 @@ DiscreteOrdinatesProblem::ComputeFluxFromUncollided()
     return;
 
   const auto phi_new = phi_new_local_.Data();
-  OpenSnLogicalErrorIf(phi_new.size() != uncollided_flux_moments_local_.size(),
-                       GetName() + ": uncollided flux-moment size mismatch.");
+  OpenSnInternalErrorIf(phi_new.size() != uncollided_flux_moments_local_.size(),
+                        GetName() + ": The uncollided flux moments have " +
+                          std::to_string(uncollided_flux_moments_local_.size()) +
+                          " local values, but the scalar flux has " +
+                          std::to_string(phi_new.size()) + ".");
   for (size_t i = 0; i < phi_new.size(); ++i)
     phi_new[i] += uncollided_flux_moments_local_[i];
   uncollided_flux_applied_ = true;
@@ -1006,7 +1012,8 @@ void
 DiscreteOrdinatesProblem::SetTimeDependentMode(double reconstruction_keff)
 {
   OpenSnInvalidArgumentIf(not std::isfinite(reconstruction_keff) or reconstruction_keff <= 0.0,
-                          GetName() + ": reconstruction keff must be finite and positive.");
+                          GetName() + ": The reconstruction k-eigenvalue (" +
+                            ValueStr(reconstruction_keff) + ") must be finite and positive.");
   ResetMode(SweepChunkMode::TIME_DEPENDENT, reconstruction_keff);
 }
 
@@ -1076,13 +1083,13 @@ DiscreteOrdinatesProblem::ReconstructAngularFluxFromSteadyState(double reconstru
     for (size_t gsid = 0; gsid < GetNumWGSSolvers(); ++gsid)
     {
       auto wgs_solver = GetWGSSolver(gsid);
-      OpenSnLogicalErrorIf(not wgs_solver,
-                           GetName() +
-                             ": Null WGS solver while reconstructing angular flux solution.");
+      OpenSnInternalErrorIf(not wgs_solver,
+                            GetName() + ": Groupset " + std::to_string(gsid) +
+                              " has no groupset solver while reconstructing the angular flux.");
       auto wgs_context = std::dynamic_pointer_cast<SweepWGSContext>(wgs_solver->GetContext());
-      OpenSnLogicalErrorIf(
-        not wgs_context,
-        GetName() + ": Cast to SweepWGSContext failed while reconstructing angular flux solution.");
+      OpenSnInternalErrorIf(not wgs_context,
+                            GetName() + ": The solver of groupset " + std::to_string(gsid) +
+                              " has no sweep context while reconstructing the angular flux.");
 
       const auto delayed_psi_old =
         wgs_context->groupset.angle_agg->GetOldDelayedAngularDOFsAsSTLVector();
@@ -1127,8 +1134,11 @@ DiscreteOrdinatesProblem::ReconstructAngularFluxFromSteadyState(double reconstru
 
       const auto delayed_psi_new =
         wgs_context->groupset.angle_agg->GetNewDelayedAngularDOFsAsSTLVector();
-      OpenSnLogicalErrorIf(delayed_psi_new.size() != delayed_psi_old.size(),
-                           GetName() + ": Lagged angular DOF size mismatch during reconstruction.");
+      OpenSnInternalErrorIf(delayed_psi_new.size() != delayed_psi_old.size(),
+                            GetName() + ": The new and old lagged angular fluxes of groupset " +
+                              std::to_string(gsid) + " have different sizes (" +
+                              std::to_string(delayed_psi_new.size()) + " and " +
+                              std::to_string(delayed_psi_old.size()) + ").");
 
       for (size_t i = 0; i < delayed_psi_new.size(); ++i)
       {
@@ -1483,10 +1493,10 @@ DiscreteOrdinatesProblem::RecordBoundaryInflow()
           {
             std::vector<std::vector<std::uint32_t>> maps;
             boundary.GetReflectedMap(static_cast<int>(gs), maps);
-            OpenSnLogicalErrorIf(maps.size() != 1 or maps.front().size() != num_dirs,
-                                 "Reflecting boundary " + std::to_string(bid) +
-                                   " has no reflection map for groupset " + std::to_string(gs) +
-                                   ".");
+            OpenSnInternalErrorIf(maps.size() != 1 or maps.front().size() != num_dirs,
+                                  GetName() + ": Reflecting boundary " + std::to_string(bid) +
+                                    " has no reflection map for groupset " + std::to_string(gs) +
+                                    ".");
             it->second = std::move(maps.front());
           }
           reflected = &it->second;
@@ -1538,7 +1548,8 @@ DiscreteOrdinatesProblem::GetBoundaryInflow(const unsigned int groupset_id,
                                             const unsigned int direction,
                                             const unsigned int gsg) const
 {
-  OpenSnLogicalErrorIf(not HasBoundaryInflow(), "No boundary inflow has been recorded.");
+  OpenSnLogicalErrorIf(not HasBoundaryInflow(),
+                       GetName() + ": No boundary inflow has been recorded.");
   const auto& groupset = groupsets_.at(groupset_id);
   const auto num_dirs = groupset.quadrature->GetNumAngles();
   const auto num_gs_groups = groupset.GetNumGroups();

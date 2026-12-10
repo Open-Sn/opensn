@@ -131,26 +131,27 @@ WGSLinearSolver::SetSystem()
   const auto num_delayed_psi = groupset.angle_agg ? groupset.angle_agg->GetNumDelayedAngularDOFs()
                                                   : std::pair<std::size_t, std::size_t>{0, 0};
   aliases_flux_ = num_delayed_psi.second == 0 or block + 1 == phi_old.GetNumBlocks();
-  const auto groupset_name = "WGSLinearSolver: groups [" + std::to_string(groupset.first_group) +
-                             "-" + std::to_string(groupset.last_group) + "]";
+  const auto groupset_name = do_problem.GetName() + ": Groups [" +
+                             std::to_string(groupset.first_group) + "-" +
+                             std::to_string(groupset.last_group) + "]";
   if (aliases_flux_)
   {
     const auto tail_size = num_delayed_psi.first;
     // The solver must not reallocate the flux storage, which others may be viewing.
-    OpenSnLogicalErrorIf(tail_size > phi_old.GetTailCapacity() or
-                           tail_size > phi_new.GetTailCapacity(),
-                         groupset_name + " need " + std::to_string(tail_size) +
-                           " tail entries for delayed angular unknowns on rank " +
-                           std::to_string(opensn::mpi_comm.rank()) + ", but phi_old has " +
-                           std::to_string(phi_old.GetTailCapacity()) + " and phi_new has " +
-                           std::to_string(phi_new.GetTailCapacity()) + ".");
+    OpenSnInternalErrorIf(tail_size > phi_old.GetTailCapacity() or
+                            tail_size > phi_new.GetTailCapacity(),
+                          groupset_name + " need " + std::to_string(tail_size) +
+                            " tail entries for delayed angular unknowns on rank " +
+                            std::to_string(opensn::mpi_comm.rank()) + ", but phi_old has " +
+                            std::to_string(phi_old.GetTailCapacity()) + " and phi_new has " +
+                            std::to_string(phi_new.GetTailCapacity()) + ".");
     const auto x_storage = phi_old.OwnedBlockWithTail(block, tail_size);
     const auto b_storage = phi_new.OwnedBlockWithTail(block, tail_size);
-    OpenSnLogicalErrorIf(std::cmp_not_equal(x_storage.size(), num_local_dofs_),
-                         groupset_name + " have " + std::to_string(x_storage.size()) +
-                           " flux and delayed unknowns on rank " +
-                           std::to_string(opensn::mpi_comm.rank()) + ", but the system has " +
-                           std::to_string(num_local_dofs_) + ".");
+    OpenSnInternalErrorIf(std::cmp_not_equal(x_storage.size(), num_local_dofs_),
+                          groupset_name + " have " + std::to_string(x_storage.size()) +
+                            " flux and delayed unknowns on rank " +
+                            std::to_string(opensn::mpi_comm.rank()) + ", but the system has " +
+                            std::to_string(num_local_dofs_) + ".");
     OpenSnPETScCall(VecCreateMPIWithArray(
       opensn::mpi_comm, 1, num_local_dofs_, num_global_dofs_, x_storage.data(), &x_));
     OpenSnPETScCall(VecCreateMPIWithArray(

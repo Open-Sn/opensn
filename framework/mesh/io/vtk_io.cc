@@ -6,6 +6,7 @@
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
 #include "framework/utils/utils.h"
+#include "framework/utils/error.h"
 #include "framework/utils/caliper_scopes.h"
 #include "framework/mesh/mesh/grid_vtk_utils.h"
 #include <vtkCell.h>
@@ -67,7 +68,8 @@ CreateCellFromVTKPolyhedron(vtkCell* vtk_cell)
       sub_type = CellType::TETRAHEDRON;
       break;
     default:
-      throw std::logic_error(fname + ": Unsupported 3D cell type encountered.");
+      OpenSnLogicalError(fname + ": VTK cell type " + std::to_string(vtk_cell->GetCellType()) +
+                         " is not a supported 3D cell type.");
   }
   auto polyh_cell =
     std::make_shared<UnpartitionedMesh::LightWeightCell>(CellType::POLYHEDRON, sub_type);
@@ -181,7 +183,8 @@ CreateCellFromVTKPolygon(vtkCell* vtk_cell)
       sub_type = CellType::TRIANGLE;
       break;
     default:
-      throw std::logic_error(fname + ": Unsupported 2D cell type encountered.");
+      OpenSnLogicalError(fname + ": VTK cell type " + std::to_string(vtk_cell->GetCellType()) +
+                         " is not a supported 2D cell type.");
   }
 
   auto poly_cell =
@@ -228,7 +231,8 @@ CreateCellFromVTKLine(vtkCell* vtk_cell)
       sub_type = CellType::SLAB;
       break;
     default:
-      throw std::logic_error(fname + ": Unsupported 1D cell type encountered.");
+      OpenSnLogicalError(fname + ": VTK cell type " + std::to_string(vtk_cell->GetCellType()) +
+                         " is not a supported 1D cell type.");
   }
 
   auto slab_cell = std::make_shared<UnpartitionedMesh::LightWeightCell>(CellType::SLAB, sub_type);
@@ -298,21 +302,22 @@ CopyUGridCellsAndPoints(std::shared_ptr<UnpartitionedMesh> mesh,
   bool has_global_ids = has_cell_gids and has_pnts_gids;
 
   auto* block_id_array = ugrid.GetCellData()->GetArray(block_id_array_name.c_str());
-  if (not block_id_array)
-    throw std::logic_error(fname + ": grid has no numeric '" + block_id_array_name + "' array.");
-  if (block_id_array->GetNumberOfComponents() != 1 or
-      block_id_array->GetNumberOfTuples() != total_cell_count)
-    throw std::invalid_argument(fname + ": material array '" + block_id_array_name +
-                                "' must have one value per cell.");
+  OpenSnLogicalErrorIf(not block_id_array,
+                       fname + ": The grid has no numeric cell array \"" + block_id_array_name +
+                         "\".");
+  OpenSnInvalidArgumentIf(block_id_array->GetNumberOfComponents() != 1 or
+                            block_id_array->GetNumberOfTuples() != total_cell_count,
+                          fname + ": The material array \"" + block_id_array_name +
+                            "\" must have one value per cell.");
 
-  const auto read_block_id = [block_id_array, &block_id_array_name](vtkIdType cell)
+  const auto read_block_id = [block_id_array, &block_id_array_name, &fname](vtkIdType cell)
   {
     const double value = block_id_array->GetTuple1(cell);
-    if (not std::isfinite(value) or value != std::trunc(value) or
-        value < std::numeric_limits<int>::min() or value > std::numeric_limits<int>::max())
-      throw std::invalid_argument("Material array '" + block_id_array_name +
-                                  "' must contain an integer ID in range at cell " +
-                                  std::to_string(cell) + ".");
+    OpenSnInvalidArgumentIf(
+      not std::isfinite(value) or value != std::trunc(value) or
+        value < std::numeric_limits<int>::min() or value > std::numeric_limits<int>::max(),
+      fname + ": The material array \"" + block_id_array_name + "\" has value " + ValueStr(value) +
+        " at cell " + std::to_string(cell) + ". Expected an integer in the int range.");
     return static_cast<int>(value);
   };
 
@@ -321,8 +326,9 @@ CopyUGridCellsAndPoints(std::shared_ptr<UnpartitionedMesh> mesh,
     const auto sorted_source_indices = [&fname](vtkDataArray* global_ids, vtkIdType count)
     {
       auto* ids = vtkIdTypeArray::SafeDownCast(global_ids);
-      if (not ids or ids->GetNumberOfComponents() != 1 or ids->GetNumberOfTuples() != count)
-        throw std::invalid_argument(fname + ": invalid VTK global ID array.");
+      OpenSnInvalidArgumentIf(
+        not ids or ids->GetNumberOfComponents() != 1 or ids->GetNumberOfTuples() != count,
+        fname + ": The VTK global ID array must hold one vtkIdType value per entry.");
 
       std::vector<vtkIdType> indices(count);
       std::iota(indices.begin(), indices.end(), vtkIdType{0});
@@ -334,7 +340,7 @@ CopyUGridCellsAndPoints(std::shared_ptr<UnpartitionedMesh> mesh,
                              indices.end(),
                              [ids](vtkIdType a, vtkIdType b)
                              { return ids->GetValue(a) == ids->GetValue(b); }) != indices.end())
-        throw std::invalid_argument(fname + ": duplicate VTK global IDs.");
+        OpenSnInvalidArgument(fname + ": The VTK global IDs contain duplicates.");
       return indices;
     };
 
@@ -361,9 +367,10 @@ CopyUGridCellsAndPoints(std::shared_ptr<UnpartitionedMesh> mesh,
     {
       auto* vtk_cell = ugrid.GetCell(c);
       const auto vtk_celldim = vtk_cell->GetCellDimension();
-      if (vtk_celldim != dimension_to_copy)
-        throw std::invalid_argument(fname + ": cell " + std::to_string(c) +
-                                    " has an inconsistent dimension.");
+      OpenSnInvalidArgumentIf(vtk_celldim != dimension_to_copy,
+                              fname + ": Cell " + std::to_string(c) + " has dimension " +
+                                std::to_string(vtk_celldim) + ". Expected " +
+                                std::to_string(dimension_to_copy) + ".");
 
       std::shared_ptr<UnpartitionedMesh::LightWeightCell> raw_cell;
       if (vtk_celldim == 3)
@@ -375,8 +382,8 @@ CopyUGridCellsAndPoints(std::shared_ptr<UnpartitionedMesh> mesh,
       else if (vtk_celldim == 0)
         raw_cell = CreateCellFromVTKVertex(vtk_cell);
       else
-        throw std::logic_error(fname + ": Unsupported cell dimension ." +
-                               std::to_string(vtk_celldim));
+        OpenSnInternalError(fname + ": Cell dimension " + std::to_string(vtk_celldim) +
+                            " is not 0, 1, 2, or 3.");
 
       // Map the cell vertex-ids
       for (uint64_t& vid : raw_cell->vertex_ids)
@@ -413,7 +420,8 @@ CopyUGridCellsAndPoints(std::shared_ptr<UnpartitionedMesh> mesh,
       else if (vtk_celldim == 0)
         raw_cells.push_back(CreateCellFromVTKVertex(vtk_cell));
       else
-        throw std::logic_error(fname + ": Unsupported cell dimension.");
+        OpenSnInternalError(fname + ": Cell dimension " + std::to_string(vtk_celldim) +
+                            " is not 0, 1, 2, or 3.");
 
       raw_cells.back()->block_id = read_block_id(c);
     }
@@ -432,7 +440,8 @@ CopyUGridCellsAndPoints(std::shared_ptr<UnpartitionedMesh> mesh,
         const std::array<double, 3> coords = {point[0], point[1], point[2]};
         if (not std::isfinite(coords[0]) or not std::isfinite(coords[1]) or
             not std::isfinite(coords[2]))
-          throw std::invalid_argument(fname + ": mesh points must be finite.");
+          OpenSnInvalidArgument(fname + ": Point " + std::to_string(p) +
+                                " has a non-finite coordinate.");
         const auto [it, inserted] = unique_vertices.emplace(coords, vertices.size());
         node_map[p] = it->second;
         if (not inserted)
@@ -576,8 +585,9 @@ MeshIO::FromExodusII(const UnpartitionedMesh::Options& options)
   auto reader = vtkSmartPointer<vtkExodusIIReader>::New();
   reader->SetFileName(options.file_name.c_str());
 
-  if (not reader->CanReadFile(options.file_name.c_str()))
-    throw std::logic_error("Unable to read file-type with this routine");
+  OpenSnLogicalErrorIf(not reader->CanReadFile(options.file_name.c_str()),
+                       "Exodus II mesh reader: Cannot read \"" + options.file_name +
+                         "\" as an Exodus II file.");
 
   reader->UpdateInformation();
   if (not options.block_id_fieldname.empty() and options.block_id_fieldname != "BlockID")
@@ -679,8 +689,8 @@ MeshIO::FromVTU(const UnpartitionedMesh::Options& options)
   auto reader = vtkSmartPointer<vtkXMLUnstructuredGridReader>::New();
   reader->SetFileName(options.file_name.c_str());
 
-  if (not reader->CanReadFile(options.file_name.c_str()))
-    throw std::logic_error("Unable to read file-type with this routine");
+  OpenSnLogicalErrorIf(not reader->CanReadFile(options.file_name.c_str()),
+                       "VTU mesh reader: Cannot read \"" + options.file_name + "\" as a VTU file.");
   reader->UpdateInformation();
   reader->Update();
 
@@ -728,8 +738,9 @@ MeshIO::FromPVTU(const UnpartitionedMesh::Options& options)
   auto reader = vtkSmartPointer<vtkXMLPUnstructuredGridReader>::New();
   reader->SetFileName(options.file_name.c_str());
 
-  if (not reader->CanReadFile(options.file_name.c_str()))
-    throw std::logic_error("Unable to read file-type with this routine");
+  OpenSnLogicalErrorIf(not reader->CanReadFile(options.file_name.c_str()),
+                       "PVTU mesh reader: Cannot read \"" + options.file_name +
+                         "\" as a PVTU file.");
   reader->UpdateInformation();
   reader->Update();
 
@@ -777,8 +788,9 @@ MeshIO::FromEnsightGold(const UnpartitionedMesh::Options& options)
   auto reader = vtkSmartPointer<vtkEnSightGoldBinaryReader>::New();
   reader->SetCaseFileName(options.file_name.c_str());
 
-  if (not reader->CanReadFile(options.file_name.c_str()))
-    throw std::logic_error("Unable to read file-type with this routine");
+  OpenSnLogicalErrorIf(not reader->CanReadFile(options.file_name.c_str()),
+                       "EnSight Gold mesh reader: Cannot read \"" + options.file_name +
+                         "\" as an EnSight Gold file.");
   reader->UpdateInformation();
   reader->Update();
 
@@ -809,9 +821,9 @@ MeshIO::FromEnsightGold(const UnpartitionedMesh::Options& options)
     iter_a->GoToNextItem();
   }
 
-  if (grid_blocks.empty())
-    throw std::runtime_error("EnSight Gold case '" + options.file_name +
-                             "' contains no readable unstructured geometry.");
+  OpenSnRuntimeErrorIf(grid_blocks.empty(),
+                       "EnSight Gold mesh reader: \"" + options.file_name +
+                         "\" contains no readable unstructured geometry.");
 
   // Get the main + bndry blocks
   const int max_dimension = FindHighestDimension(grid_blocks);
@@ -852,8 +864,8 @@ MeshIO::ToOBJ(const std::shared_ptr<Mesh>& grid, const char* file_name, bool per
   {
     std::ofstream of(file_name);
 
-    if (!of)
-      throw std::logic_error("Could not open file '" + std::string(file_name) + "' for writing.");
+    OpenSnLogicalErrorIf(
+      !of, "OBJ mesh export: Failed to open \"" + std::string(file_name) + "\" for writing.");
 
     // Develop list of faces and nodes
     std::set<uint64_t> nodes_set;
@@ -931,7 +943,7 @@ MeshIO::ToOBJ(const std::shared_ptr<Mesh>& grid, const char* file_name, bool per
   // PER MATERIAL
   else
   {
-    throw std::logic_error("OBJ export no longer supports one file per material.");
+    OpenSnLogicalError("OBJ mesh export: One file per material is not supported.");
   } // if per material
   opensn::mpi_comm.barrier();
 }
@@ -945,8 +957,9 @@ MeshIO::ToExodusII(const std::shared_ptr<Mesh>& grid,
   const std::string fname = "Exodus II mesh export";
   log.Log() << "Exporting mesh to ExodusII file with base " << file_name;
 
-  if (opensn::mpi_comm.size() != 1)
-    throw std::logic_error(fname + ": Currently this routine is only allowed in serial.");
+  OpenSnLogicalErrorIf(opensn::mpi_comm.size() != 1,
+                       fname + ": Export runs only on one rank. The run has " +
+                         std::to_string(opensn::mpi_comm.size()) + " ranks.");
 
   // Check block consistency
   std::map<int, CellType> block_id_map;
@@ -957,9 +970,10 @@ MeshIO::ToExodusII(const std::shared_ptr<Mesh>& grid,
       block_id_map[blk_id] = cell->GetSubType();
     else
     {
-      if (cell->GetSubType() != block_id_map.at(blk_id))
-        throw std::logic_error(fname + ": Block id " + std::to_string(blk_id) +
-                               " appearing for more than one cell type.");
+      OpenSnLogicalErrorIf(cell->GetSubType() != block_id_map.at(blk_id),
+                           fname + ": Block " + std::to_string(blk_id) +
+                             " holds more than one cell type. Exodus II needs one cell type "
+                             "per block.");
     }
   }
 
@@ -997,9 +1011,10 @@ MeshIO::ToExodusII(const std::shared_ptr<Mesh>& grid,
     // Load cells
     for (const auto& cell : grid->GetLocalCells())
     {
-      if (cell->GetSubType() == CellType::POLYGON or cell->GetSubType() == CellType::POLYHEDRON)
-        throw std::logic_error(fname + ": Cell-subtype \"" + CellTypeName(cell->GetSubType()) +
-                               "\" encountered that is not supported by ExodusII.");
+      OpenSnLogicalErrorIf(cell->GetSubType() == CellType::POLYGON or
+                             cell->GetSubType() == CellType::POLYHEDRON,
+                           fname + ": Cell type \"" + CellTypeName(cell->GetSubType()) +
+                             "\" is not supported by Exodus II.");
       UploadCellGeometryContinuous(*cell, vertex_map, ugrid);
       block_id_list->InsertNextValue(static_cast<int>(cell->block_id));
       max_dimension = std::max(max_dimension, Mesh::GetCellDimension(*cell));

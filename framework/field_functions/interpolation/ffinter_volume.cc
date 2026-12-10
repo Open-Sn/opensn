@@ -27,17 +27,18 @@ FieldFunctionInterpolationVolume::RebuildVolumeCellList()
 {
   log.Log0Verbose1() << "Initializing volume interpolator";
 
-  if (not field_function_)
-    throw std::logic_error("Unassigned field function in volume field function interpolator.");
+  OpenSnLogicalErrorIf(not field_function_,
+                       "FieldFunctionInterpolationVolume: No field function is set.");
 
-  if (logical_volume_ == nullptr)
-    throw std::logic_error("Unassigned logical volume in volume field function interpolator.");
+  OpenSnLogicalErrorIf(logical_volume_ == nullptr,
+                       "FieldFunctionInterpolationVolume: No logical volume is set.");
 
   // Checked here, on every rank, because only the ranks with cells in the volume call the function.
-  if (op_type_ >= FieldFunctionInterpolationOperation::OP_SUM_FUNC and
-      op_type_ <= FieldFunctionInterpolationOperation::OP_MIN_FUNC and not oper_function_)
-    throw std::logic_error("Volume field function interpolator operation requires an operation "
-                           "function. Set one with SetOperationFunction.");
+  OpenSnLogicalErrorIf(op_type_ >= FieldFunctionInterpolationOperation::OP_SUM_FUNC and
+                         op_type_ <= FieldFunctionInterpolationOperation::OP_MIN_FUNC and
+                         not oper_function_,
+                       "FieldFunctionInterpolationVolume: The operation type requires an "
+                       "operation function. Set one with SetOperationFunction.");
 
   const auto& grid = field_function_->GetSpatialDiscretization().GetGrid();
 
@@ -132,7 +133,8 @@ FieldFunctionInterpolationVolume::Execute()
     mpi_comm.all_reduce(
       first_nonfinite_cell, global_first_nonfinite_cell, mpi::op::min<uint64_t>());
     OpenSnLogicalErrorIf(global_first_nonfinite_cell != no_cell,
-                         "Volume operation function returned a nonfinite value in cell " +
+                         "FieldFunctionInterpolationVolume: The operation function returned a "
+                         "nonfinite value in cell " +
                            std::to_string(global_first_nonfinite_cell) + ".");
   }
 
@@ -140,7 +142,8 @@ FieldFunctionInterpolationVolume::Execute()
       op_type_ == FieldFunctionInterpolationOperation::OP_SUM_FUNC)
   {
     mpi_comm.all_reduce(local_sum, op_value_, mpi::op::sum<double>());
-    OpenSnLogicalErrorIf(not std::isfinite(op_value_), "Volume integral is nonfinite.");
+    OpenSnLogicalErrorIf(not std::isfinite(op_value_),
+                         "FieldFunctionInterpolationVolume: The volume integral is nonfinite.");
   }
   else if (op_type_ == FieldFunctionInterpolationOperation::OP_AVG or
            op_type_ == FieldFunctionInterpolationOperation::OP_AVG_FUNC)
@@ -152,17 +155,18 @@ FieldFunctionInterpolationVolume::Execute()
     double global_volume = global_data[0];
     double global_sum = global_data[1];
     OpenSnLogicalErrorIf(global_volume <= 0.0,
-                         "FieldFunctionInterpolationVolume: Logical volume contains "
+                         "FieldFunctionInterpolationVolume: The logical volume contains "
                          "no cells or has zero integrated volume.");
     op_value_ = global_sum / global_volume;
-    OpenSnLogicalErrorIf(not std::isfinite(op_value_), "Volume average is nonfinite.");
+    OpenSnLogicalErrorIf(not std::isfinite(op_value_),
+                         "FieldFunctionInterpolationVolume: The volume average is nonfinite.");
   }
   else if (op_type_ == FieldFunctionInterpolationOperation::OP_MAX or
            op_type_ == FieldFunctionInterpolationOperation::OP_MAX_FUNC)
   {
     mpi_comm.all_reduce(local_max, op_value_, mpi::op::max<double>());
     OpenSnLogicalErrorIf(not std::isfinite(op_value_),
-                         "FieldFunctionInterpolationVolume: Logical volume contains "
+                         "FieldFunctionInterpolationVolume: The logical volume contains "
                          "no cells.");
   }
   else if (op_type_ == FieldFunctionInterpolationOperation::OP_MIN or
@@ -170,7 +174,7 @@ FieldFunctionInterpolationVolume::Execute()
   {
     mpi_comm.all_reduce(local_min, op_value_, mpi::op::min<double>());
     OpenSnLogicalErrorIf(not std::isfinite(op_value_),
-                         "FieldFunctionInterpolationVolume: Logical volume contains "
+                         "FieldFunctionInterpolationVolume: The logical volume contains "
                          "no cells.");
   }
   has_result_ = true;
@@ -179,8 +183,8 @@ FieldFunctionInterpolationVolume::Execute()
 double
 FieldFunctionInterpolationVolume::GetValue() const
 {
-  if (not has_result_)
-    throw std::logic_error("Execute the volume interpolator before getting its value.");
+  OpenSnLogicalErrorIf(not has_result_,
+                       "FieldFunctionInterpolationVolume: Execute must succeed before GetValue.");
   return op_value_;
 }
 

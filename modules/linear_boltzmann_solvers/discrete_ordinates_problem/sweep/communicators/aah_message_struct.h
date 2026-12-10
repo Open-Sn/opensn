@@ -62,7 +62,8 @@ SetupMessageData(const std::vector<int>& locations,
     auto num_unknowns_64 = get_unknown_count(i);
     OpenSnLogicalErrorIf(num_unknowns_64 >
                            static_cast<std::size_t>(std::numeric_limits<int>::max()),
-                         "Number of unknowns is too large for int");
+                         "AAH sweep communicator: " + std::to_string(num_unknowns_64) +
+                           " unknowns for one neighbor rank exceed the int range of MPI counts.");
     auto num_unknowns = static_cast<int>(num_unknowns_64);
     // compute message count and size
     int message_count = 0, message_size = 0;

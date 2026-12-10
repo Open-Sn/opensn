@@ -55,16 +55,16 @@ std::span<double>
 GroupsetBlockedVector::OwnedBlockWithTail(std::size_t block, std::size_t tail_size)
 {
   OpenSnInvalidArgumentIf(block >= GetNumBlocks(),
-                          "Groupset blocked vector: block " + std::to_string(block) +
-                            " does not exist; the vector has " + std::to_string(GetNumBlocks()) +
+                          "Groupset blocked vector: Block " + std::to_string(block) +
+                            " does not exist. The vector has " + std::to_string(GetNumBlocks()) +
                             " blocks.");
   OpenSnInvalidArgumentIf(tail_size > 0 and block + 1 != GetNumBlocks(),
-                          "Groupset blocked vector: only the last block can "
+                          "Groupset blocked vector: Only the last block can "
                           "extend into the tail, but block " +
                             std::to_string(block) + " of " + std::to_string(GetNumBlocks()) +
                             " was given a tail of " + std::to_string(tail_size) + " entries.");
   OpenSnInvalidArgumentIf(tail_size > GetTailCapacity(),
-                          "Groupset blocked vector: requested " + std::to_string(tail_size) +
+                          "Groupset blocked vector: Requested " + std::to_string(tail_size) +
                             " tail entries, but the tail has " + std::to_string(GetTailCapacity()) +
                             ".");
   return {data_.data() + block_offset_[block], GetBlockSize(block) + tail_size};
@@ -89,8 +89,8 @@ GroupsetBlockedVector::Assign(std::span<const double> values)
 {
   const auto data = Data();
   OpenSnInvalidArgumentIf(values.size() != data.size(),
-                          "Groupset blocked vector: got " + std::to_string(values.size()) +
-                            " values, expected " + std::to_string(data.size()) + ".");
+                          "Groupset blocked vector: Got " + std::to_string(values.size()) +
+                            " values. Expected " + std::to_string(data.size()) + ".");
   // Assigning the vector its own buffer leaves it unchanged.
   if (values.data() != data.data())
     std::copy(values.begin(), values.end(), data.begin());
@@ -99,15 +99,15 @@ GroupsetBlockedVector::Assign(std::span<const double> values)
 void
 GroupsetBlockedVector::ThrowReadOnlyBlock(std::size_t block)
 {
-  OpenSnLogicalError("GroupsetBlockedVector: block " + std::to_string(block) +
-                     " is redirected read-only and cannot be written.");
+  OpenSnInternalError("Groupset blocked vector: Block " + std::to_string(block) +
+                      " is redirected read-only and cannot be written.");
 }
 
 void
 GroupsetBlockedVector::ThrowRedirected(const char* operation)
 {
-  OpenSnLogicalError(std::string("GroupsetBlockedVector::") + operation +
-                     " needs the whole owned vector, but a block is redirected.");
+  OpenSnInternalError("Groupset blocked vector: The operation \"" + std::string(operation) +
+                      "\" needs the whole owned vector, but a block is redirected.");
 }
 
 GroupsetBlockedVector::ScopedBlockOverride::ScopedBlockOverride(GroupsetBlockedVector& vector,
@@ -133,11 +133,11 @@ GroupsetBlockedVector::ScopedBlockOverride::Install(bool read_only,
                                                     std::size_t size)
 {
   OpenSnInvalidArgumentIf(block_ >= vector_.GetNumBlocks(),
-                          "ScopedBlockOverride: block " + std::to_string(block_) +
-                            " does not exist; the vector has " +
+                          "Groupset blocked vector: Block " + std::to_string(block_) +
+                            " does not exist. The vector has " +
                             std::to_string(vector_.GetNumBlocks()) + " blocks.");
   OpenSnInvalidArgumentIf(size != vector_.GetBlockSize(block_),
-                          "ScopedBlockOverride: block " + std::to_string(block_) + " has " +
+                          "Groupset blocked vector: Block " + std::to_string(block_) + " has " +
                             std::to_string(vector_.GetBlockSize(block_)) +
                             " entries, but the target has " + std::to_string(size) + ".");
   auto& redirect = vector_.redirect_[block_];
@@ -158,7 +158,7 @@ template <typename T>
 GroupsetBlockedSpan<T>::GroupsetBlockedSpan(std::span<T> buffer, const FluxMomentLayout& layout)
 {
   OpenSnInvalidArgumentIf(buffer.size() != layout.GetNumLocalDOFs(),
-                          "GroupsetBlockedSpan: the buffer has " + std::to_string(buffer.size()) +
+                          "Groupset blocked span: The buffer has " + std::to_string(buffer.size()) +
                             " entries, but the flux-moment layout has " +
                             std::to_string(layout.GetNumLocalDOFs()) + ".");
   blocks_.reserve(layout.GetNumBlocks());
@@ -171,7 +171,7 @@ std::vector<std::span<T>>
 GroupsetBlockedSpan<T>::GetGroupBlocks(const FluxMomentLayout& layout) const
 {
   OpenSnInvalidArgumentIf(blocks_.size() != layout.GetNumBlocks(),
-                          "GroupsetBlockedSpan: has " + std::to_string(blocks_.size()) +
+                          "Groupset blocked span: The span has " + std::to_string(blocks_.size()) +
                             " blocks, but the flux-moment layout has " +
                             std::to_string(layout.GetNumBlocks()) + ".");
   std::vector<std::span<T>> group_blocks(layout.GetNumGroups());

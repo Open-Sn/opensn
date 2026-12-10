@@ -26,9 +26,9 @@ std::shared_ptr<NLKEigenAGSContext>
 GetNLKAGSContextPtr(const std::shared_ptr<NonLinearSolverContext>& context)
 {
   auto nlk_ags_context = std::dynamic_pointer_cast<NLKEigenAGSContext>(context);
-  if (not nlk_ags_context)
-    throw std::runtime_error(
-      "The nonlinear k-eigenvalue AGS solver does not have a k-eigenvalue AGS context.");
+  OpenSnRuntimeErrorIf(
+    not nlk_ags_context,
+    "The nonlinear k-eigenvalue AGS solver does not have a k-eigenvalue AGS context.");
   return nlk_ags_context;
 }
 
@@ -51,9 +51,10 @@ NLKEigenvalueAGSSolver::PreSetupCallback()
   for (const auto& groupset : lbs_problem->GetGroupsets())
   {
     // NonLinearKEigenSolver::CheckRequirements rejects this before the solve.
-    OpenSnLogicalErrorIf((groupset.apply_wgdsa or groupset.apply_tgdsa) and
-                           lbs_problem->GetNumGroupsets() > 1,
-                         "DSA preconditioning of a multi-groupset nonlinear k-eigenvalue solve.");
+    OpenSnInternalErrorIf((groupset.apply_wgdsa or groupset.apply_tgdsa) and
+                            lbs_problem->GetNumGroupsets() > 1,
+                          lbs_problem->GetName() + ": Groupset " + std::to_string(groupset.id) +
+                            " applies DSA in a multi-groupset nonlinear k-eigenvalue solve.");
     nl_context_ptr->groupset_ids.push_back(groupset.id);
   }
 }
@@ -140,7 +141,9 @@ NLKEigenvalueAGSSolver::PostSolveCallback()
   double k_eff =
     ComputeFissionProduction(*lbs_problem, lbs_problem->GetPhiNewLocal().ConstBlocks());
   OpenSnLogicalErrorIf(k_eff <= 0.0 or not std::isfinite(k_eff),
-                       "NLKE produced a non-positive or non-finite final k-effective.");
+                       lbs_problem->GetName() +
+                         ": The nonlinear k-eigenvalue solve produced a final k-eigenvalue of " +
+                         ValueStr(k_eff) + ". Expected a finite positive value.");
   nl_context_ptr->kresid_func_context.k_eff = k_eff;
 
   PetscInt number_of_func_evals = 0;

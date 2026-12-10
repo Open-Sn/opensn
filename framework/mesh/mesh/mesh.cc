@@ -86,8 +86,8 @@ Mesh::GetGeometryType() const
 std::array<size_t, 3>
 Mesh::GetIJKInfo() const
 {
-  if (GetType() != ORTHOGONAL)
-    throw std::logic_error("IJK information is only available for orthogonal meshes.");
+  OpenSnLogicalErrorIf(GetType() != ORTHOGONAL,
+                       "Mesh: IJK information is only available for orthogonal meshes.");
 
   return {ortho_attributes_.Nx, ortho_attributes_.Ny, ortho_attributes_.Nz};
 }
@@ -148,7 +148,7 @@ Mesh::ComputeGeometricInfo()
   uint64_t global_first_bad_cell = no_cell;
   mpi_comm.all_reduce(first_bad_cell, global_first_bad_cell, mpi::op::min<uint64_t>());
   OpenSnLogicalErrorIf(global_first_bad_cell != no_cell,
-                       "Cell " + std::to_string(global_first_bad_cell) +
+                       "Mesh: Cell " + std::to_string(global_first_bad_cell) +
                          " has a nonfinite or nonpositive volume. Check mesh geometry and scale.");
 }
 
@@ -208,7 +208,9 @@ Mesh::SetOrthogonalBoundaries()
       break;
 
     default:
-      throw std::runtime_error("Unsupported spatial dimension");
+      OpenSnRuntimeError("Mesh: SetOrthogonalBoundaries supports dimensions 1, 2, and 3, but the "
+                         "mesh has dimension " +
+                         std::to_string(GetDimension()) + ".");
   }
 
   for (auto& name : boundary_names)
@@ -300,15 +302,10 @@ Mesh::SetOrthogonalBoundaries()
                           << local_off_axis + local_inside
                           << " boundary faces that are not on the bounding box. The first is at "
                           << first_bad_face.PrintStr() << ".";
-    throw std::runtime_error(
-      "SetOrthogonalBoundaries requires every boundary face to lie on the face of the mesh's "
-      "bounding box that its normal points to, but " +
-      std::to_string(off_axis) + " boundary faces have a normal along no axis and " +
-      std::to_string(inside) +
-      " lie inside the bounding box. The mesh is not a box, or it is not conforming, for example "
-      "with cells whose vertices lie inside an edge or face of a neighbor. Each rank with such "
-      "faces "
-      "logs the first one.");
+    OpenSnRuntimeError("Mesh: SetOrthogonalBoundaries found " + std::to_string(off_axis) +
+                       " boundary faces with a normal along no axis and " + std::to_string(inside) +
+                       " inside the bounding box, so the mesh is not a conforming box. Each "
+                       "rank with such faces logs the first one.");
   }
 
   mpi_comm.barrier();
@@ -342,8 +339,9 @@ Mesh::GetGlobalCell(uint64_t cell_global_index)
   if (ghost_it != global_cell_id_to_nonlocal_id_map_.end())
     return *ghost_cells_[ghost_it->second];
 
-  throw std::out_of_range("Cell with global ID " + std::to_string(cell_global_index) +
-                          " not found.");
+  OpenSnOutOfRange("Mesh: Cell " + std::to_string(cell_global_index) +
+                   " is neither a local nor a ghost cell on rank " +
+                   std::to_string(mpi_comm.rank()) + ".");
 }
 
 const Cell&
@@ -357,8 +355,9 @@ Mesh::GetGlobalCell(uint64_t cell_global_index) const
   if (ghost_it != global_cell_id_to_nonlocal_id_map_.end())
     return *ghost_cells_[ghost_it->second];
 
-  throw std::out_of_range("Cell with global ID " + std::to_string(cell_global_index) +
-                          " not found.");
+  OpenSnOutOfRange("Mesh: Cell " + std::to_string(cell_global_index) +
+                   " is neither a local nor a ghost cell on rank " +
+                   std::to_string(mpi_comm.rank()) + ".");
 }
 
 std::vector<uint64_t>
@@ -381,8 +380,8 @@ Mesh::GetGhostLocalID(uint64_t cell_global_index) const
   if (foreign_location != global_cell_id_to_nonlocal_id_map_.end())
     return foreign_location->second;
 
-  throw std::out_of_range("Cell with global ID " + std::to_string(cell_global_index) +
-                          " not found.");
+  OpenSnOutOfRange("Mesh: Cell " + std::to_string(cell_global_index) +
+                   " is not a ghost cell on rank " + std::to_string(mpi_comm.rank()) + ".");
 }
 
 std::size_t
@@ -509,7 +508,8 @@ Mesh::FindAssociatedVertices(const CellFace& cur_face, std::vector<short>& dof_m
   const int adj_face_idx = cur_face.GetNeighborAdjacentFaceIndex(this);
   // Check face validity
   OpenSnLogicalErrorIf(not cur_face.has_neighbor,
-                       "Face vertex association: the face has no neighbor cell.");
+                       "Mesh: The face with centroid " + cur_face.centroid.PrintStr() +
+                         " has no neighbor cell.");
 
   const auto& adj_cell = GetGlobalCell(cur_face.neighbor_id);
 
@@ -532,10 +532,10 @@ Mesh::FindAssociatedVertices(const CellFace& cur_face, std::vector<short>& dof_m
       afv++;
     }
 
-    if (not found)
-      throw std::runtime_error(
-        "Face vertex association: no matching node was found. Neighbor ID: " +
-        std::to_string(cur_face.neighbor_id) + " Centroid: " + cur_face.centroid.PrintStr());
+    OpenSnRuntimeErrorIf(not found,
+                         "Mesh: Neighbor cell " + std::to_string(cur_face.neighbor_id) +
+                           " has no vertex matching a vertex of the face with centroid " +
+                           cur_face.centroid.PrintStr() + ".");
   }
 }
 
@@ -544,7 +544,8 @@ Mesh::FindAssociatedCellVertices(const CellFace& cur_face, std::vector<short>& d
 {
   // Check face validity
   OpenSnLogicalErrorIf(not cur_face.has_neighbor,
-                       "Face vertex association: the face has no neighbor cell.");
+                       "Mesh: The face with centroid " + cur_face.centroid.PrintStr() +
+                         " has no neighbor cell.");
 
   const auto& adj_cell = GetGlobalCell(cur_face.neighbor_id);
 
@@ -565,10 +566,10 @@ Mesh::FindAssociatedCellVertices(const CellFace& cur_face, std::vector<short>& d
       ++acv;
     }
 
-    if (not found)
-      throw std::runtime_error(
-        "Face vertex association: no matching node was found. Neighbor ID: " +
-        std::to_string(cur_face.neighbor_id) + ", Centroid: " + cur_face.centroid.PrintStr());
+    OpenSnRuntimeErrorIf(not found,
+                         "Mesh: Neighbor cell " + std::to_string(cur_face.neighbor_id) +
+                           " has no vertex matching a vertex of the face with centroid " +
+                           cur_face.centroid.PrintStr() + ".");
   }
 }
 
@@ -675,7 +676,8 @@ Mesh::CheckPointInsideCell(const Cell& cell, const Vector3& point) const
     }
     return false;
   }
-  throw std::logic_error("The point-in-cell check does not support this cell type.");
+  OpenSnLogicalError("Mesh: The point-in-cell check does not support cell type \"" +
+                     CellTypeName(cell.GetType()) + "\".");
 }
 
 bool
@@ -764,8 +766,9 @@ Mesh::CheckPointInsideCellFace(const Cell& cell,
 NDArray<uint64_t, 3>
 Mesh::MakeIJKToGlobalIDMapping() const
 {
-  if (GetType() != ORTHOGONAL)
-    throw std::logic_error("An IJK-to-global-ID mapping is only available for orthogonal meshes.");
+  OpenSnLogicalErrorIf(GetType() != ORTHOGONAL,
+                       "Mesh: An IJK-to-global-ID mapping is only available for orthogonal "
+                       "meshes.");
 
   const auto ijk_info = this->GetIJKInfo();
   const auto Nx = static_cast<int64_t>(ijk_info[0]);
@@ -940,8 +943,7 @@ Mesh::SetBoundaryIDFromLogicalVolume(const LogicalVolume& log_vol,
 Vector3
 Mesh::ComputeCentroidFromListOfNodes(const std::vector<uint64_t>& list) const
 {
-  if (list.empty())
-    throw std::logic_error("A centroid requires at least one node.");
+  OpenSnLogicalErrorIf(list.empty(), "Mesh: A centroid requires at least one vertex.");
 
   Vector3 centroid;
   for (auto node_id : list)
@@ -979,7 +981,7 @@ Mesh::GetCellDimension(const Cell& cell)
     case CellType::POLYHEDRON:
       return 3;
     default:
-      throw std::logic_error("The cell type has no dimension.");
+      OpenSnInternalError("Cell type \"" + CellTypeName(cell.GetType()) + "\" has no dimension.");
   }
 }
 
@@ -1003,7 +1005,9 @@ Mesh::MapCellFace(const Cell& cur_cell, const Cell& adj_cell, const unsigned int
       return af;
   } // for adj faces
 
-  throw std::logic_error("The face could not be mapped to a face of the neighbor cell.");
+  OpenSnLogicalError(
+    "Mesh: Face " + std::to_string(f) + " of cell " + std::to_string(cur_cell.global_id) +
+    " has no matching face in neighbor cell " + std::to_string(adj_cell.global_id) + ".");
 }
 
 std::map<unsigned int, double>

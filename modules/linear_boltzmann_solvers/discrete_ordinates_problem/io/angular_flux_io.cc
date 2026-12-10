@@ -8,6 +8,7 @@
 #include "framework/runtime.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/utils/collective_error.h"
+#include "framework/utils/error.h"
 #include "framework/utils/hdf_utils.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/io/lbs_problem_io.h"
 #include "framework/math/spatial_weight_function.h"
@@ -36,8 +37,8 @@ DiscreteOrdinatesProblemIO::WriteAngularFluxes(
   AdjointFluxOrientation orientation)
 {
   OpenSnInvalidArgumentIf(not opt_src.has_value() and do_problem.HasUncollidedFlux(),
-                          "WriteAngularFluxes is not available with an uncollided flux: the "
-                          "angular flux holds only the collided part.");
+                          "WriteAngularFluxes: Not available with an uncollided flux, because "
+                          "the angular flux holds only the collided part.");
 
   // Select source vector
   std::vector<std::vector<double>>& src =
@@ -52,7 +53,8 @@ DiscreteOrdinatesProblemIO::WriteAngularFluxes(
                                                                 : AdjointFluxOrientation::SOLVER);
   OpenSnInvalidArgumentIf(
     (role == FluxSolutionRole::ADJOINT) != (orientation != AdjointFluxOrientation::UNSPECIFIED),
-    "An adjoint flux file must specify its orientation, while a non-adjoint file must not.");
+    "WriteAngularFluxes: An adjoint flux file must specify its orientation, while a non-adjoint "
+    "file must not.");
   OpenSnInvalidArgumentIf(
     src.size() != do_problem.GetGroupsets().size() or
       std::any_of(do_problem.GetGroupsets().begin(),
@@ -63,14 +65,15 @@ DiscreteOrdinatesProblemIO::WriteAngularFluxes(
                            do_problem.GetSpatialDiscretization().GetNumLocalDOFs(
                              groupset.psi_uk_man_);
                   }),
-    "WriteAngularFluxes requires the angular flux of every groupset. Set "
+    "WriteAngularFluxes: The angular flux of every groupset is required. Set "
     "`options.save_angular_flux=true` and solve again.");
 
   // Open the HDF5 file only after the arguments are validated, since H5F_ACC_TRUNC discards
   // existing data
   std::string file_name = file_base + std::to_string(opensn::mpi_comm.rank()) + ".h5";
   const H5FileHandle file(H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
-  OpenSnLogicalErrorIf(file.Id() < 0, "WriteAngularFluxes: Failed to open " + file_name + ".");
+  OpenSnLogicalErrorIf(file.Id() < 0,
+                       "WriteAngularFluxes: Failed to create \"" + file_name + "\".");
 
   log.Log() << "Writing angular flux to " << file_base;
 
@@ -163,7 +166,7 @@ DiscreteOrdinatesProblemIO::WriteAngularFluxes(
   }
   success = success and H5Fflush(file.Id(), H5F_SCOPE_LOCAL) >= 0;
   OpenSnLogicalErrorIf(not success,
-                       "WriteAngularFluxes: Failed to write " + file_name + " on rank " +
+                       "WriteAngularFluxes: Failed to write \"" + file_name + "\" on rank " +
                          std::to_string(opensn::mpi_comm.rank()) + ".");
 }
 
@@ -176,6 +179,7 @@ DiscreteOrdinatesProblemIO::ReadAngularFluxes(
   AdjointFluxOrientation expected_orientation)
 {
   std::string file_name = file_base + std::to_string(opensn::mpi_comm.rank()) + ".h5";
+  const std::string file_context = "Angular-flux file \"" + file_name + "\"";
 
   std::vector<std::vector<double>>& dest =
     opt_dest.has_value() ? opt_dest.value().get() : do_problem.GetPsiNewLocal();
@@ -189,7 +193,7 @@ DiscreteOrdinatesProblemIO::ReadAngularFluxes(
     [&]
     {
       const H5FileHandle file(H5Fopen(file_name.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
-      OpenSnLogicalErrorIf(file.Id() < 0, "Failed to open " + file_name + ".");
+      OpenSnLogicalErrorIf(file.Id() < 0, file_context + ": Failed to open the file.");
 
       uint64_t file_num_groupsets = 0;
       uint64_t file_num_local_cells = 0;
@@ -198,7 +202,8 @@ DiscreteOrdinatesProblemIO::ReadAngularFluxes(
         not H5ReadAttribute(file.Id(), "num_groupsets", file_num_groupsets) or
           not H5ReadAttribute(file.Id(), "mesh/num_local_cells", file_num_local_cells) or
           not H5ReadAttribute(file.Id(), "mesh/num_local_nodes", file_num_local_nodes),
-        "Failed to read the angular-flux metadata from " + file_name + ".");
+        file_context + ": Failed to read the attributes \"num_groupsets\", "
+                       "\"mesh/num_local_cells\", and \"mesh/num_local_nodes\".");
 
       auto file_role = static_cast<unsigned int>(FluxSolutionRole::UNSPECIFIED);
       auto file_orientation = static_cast<unsigned int>(AdjointFluxOrientation::UNSPECIFIED);
@@ -206,45 +211,49 @@ DiscreteOrdinatesProblemIO::ReadAngularFluxes(
       const bool has_orientation = H5Aexists(file.Id(), "adjoint_orientation") > 0;
       if (has_role)
         OpenSnLogicalErrorIf(not H5ReadAttribute(file.Id(), "solution_role", file_role),
-                             "Failed to read the solution role from " + file_name + ".");
+                             file_context + ": Failed to read the attribute \"solution_role\".");
       if (has_orientation)
         OpenSnLogicalErrorIf(
           not H5ReadAttribute(file.Id(), "adjoint_orientation", file_orientation),
-          "Failed to read the adjoint orientation from " + file_name + ".");
+          file_context + ": Failed to read the attribute \"adjoint_orientation\".");
       OpenSnLogicalErrorIf(has_role != has_orientation,
-                           "Incomplete solution provenance in " + file_name + ".");
+                           file_context + ": The attributes \"solution_role\" and "
+                                          "\"adjoint_orientation\" must be present together.");
       OpenSnLogicalErrorIf(file_role > static_cast<unsigned int>(FluxSolutionRole::ADJOINT),
-                           "Invalid solution role in " + file_name + ".");
+                           file_context + ": Invalid attribute \"solution_role\" (" +
+                             std::to_string(file_role) + ").");
       OpenSnLogicalErrorIf(file_orientation >
                              static_cast<unsigned int>(AdjointFluxOrientation::PHYSICAL),
-                           "Invalid adjoint orientation in " + file_name + ".");
+                           file_context + ": Invalid attribute \"adjoint_orientation\" (" +
+                             std::to_string(file_orientation) + ").");
       OpenSnLogicalErrorIf(
         has_role and
           ((file_role == static_cast<unsigned int>(FluxSolutionRole::ADJOINT)) !=
            (file_orientation != static_cast<unsigned int>(AdjointFluxOrientation::UNSPECIFIED))),
-        "Inconsistent solution role and adjoint orientation in " + file_name + ".");
+        file_context + ": The attribute \"adjoint_orientation\" must be set for an adjoint "
+                       "solution and only for one.");
       OpenSnLogicalErrorIf(
         expected_role != FluxSolutionRole::UNSPECIFIED and
           (not has_role or file_role != static_cast<unsigned int>(expected_role)),
-        "The solution role in " + file_name + " does not match the requested role.");
+        file_context + ": The solution role does not match the requested role.");
       OpenSnLogicalErrorIf(expected_orientation != AdjointFluxOrientation::UNSPECIFIED and
                              file_role == static_cast<unsigned int>(FluxSolutionRole::ADJOINT) and
                              file_orientation != static_cast<unsigned int>(expected_orientation),
-                           "The adjoint orientation in " + file_name +
-                             " does not match the requested orientation.");
+                           file_context +
+                             ": The adjoint orientation does not match the requested orientation.");
       if (not opt_dest.has_value() and has_role)
       {
         const auto problem_role =
           do_problem.IsAdjoint() ? FluxSolutionRole::ADJOINT : FluxSolutionRole::FORWARD;
         OpenSnLogicalErrorIf(file_role != static_cast<unsigned int>(problem_role),
-                             "The solution role in " + file_name +
-                               " does not match the problem mode.");
+                             file_context + ": The solution role does not match the problem's " +
+                               (do_problem.IsAdjoint() ? "adjoint" : "forward") + " mode.");
         OpenSnLogicalErrorIf(
           do_problem.IsAdjoint() and
             file_orientation != static_cast<unsigned int>(AdjointFluxOrientation::SOLVER),
-          "A physical adjoint flux in " + file_name +
-            " cannot be loaded as problem state; use the restart interface so all solution "
-            "vectors are restored to solver orientation together.");
+          file_context + ": A physical adjoint flux cannot be loaded as problem state. Use the "
+                         "restart interface, which restores all solution vectors to solver "
+                         "orientation together.");
       }
 
       const auto& grid = do_problem.GetGrid();
@@ -252,13 +261,19 @@ DiscreteOrdinatesProblemIO::ReadAngularFluxes(
       const auto& groupsets = do_problem.GetGroupsets();
 
       OpenSnLogicalErrorIf(file_num_local_cells != grid->GetLocalCellCount(),
-                           "Incompatible number of cells found in " + file_name +
+                           file_context + ": The file has " + std::to_string(file_num_local_cells) +
+                             " cells, but this rank has " +
+                             std::to_string(grid->GetLocalCellCount()) +
                              ". Angular-flux files must be read with the rank count and partition "
                              "that wrote them.");
       OpenSnLogicalErrorIf(file_num_local_nodes != discretization.GetNumLocalNodes(),
-                           "Incompatible number of local nodes found in file " + file_name + ".");
+                           file_context + ": The file has " + std::to_string(file_num_local_nodes) +
+                             " nodes, but this rank has " +
+                             std::to_string(discretization.GetNumLocalNodes()) + ".");
       OpenSnLogicalErrorIf(file_num_groupsets != groupsets.size(),
-                           "Incompatible number of groupsets found in file " + file_name + ".");
+                           file_context + ": The file has " + std::to_string(file_num_groupsets) +
+                             " groupsets, but the problem has " + std::to_string(groupsets.size()) +
+                             ".");
 
       const auto mesh = LBSSolverIO::ReadFileMeshNodes(file.Id(), file_name, *grid, discretization);
 
@@ -277,20 +292,24 @@ DiscreteOrdinatesProblemIO::ReadAngularFluxes(
         OpenSnLogicalErrorIf(
           not H5ReadAttribute(file.Id(), group_name + "/num_directions", file_num_gs_dirs) or
             not H5ReadAttribute(file.Id(), group_name + "/num_groups", file_num_gs_groups),
-          "Failed to read the metadata of groupset " + gs + " from " + file_name + ".");
+          file_context + ": Failed to read the attributes \"" + group_name +
+            "/num_directions\" and \"" + group_name + "/num_groups\".");
         OpenSnLogicalErrorIf(file_num_gs_dirs != num_gs_dirs,
-                             "Incompatible number of groupset angles found in file " + file_name +
-                               " for groupset " + gs + ".");
+                             file_context + ": Groupset " + gs + " has " +
+                               std::to_string(file_num_gs_dirs) + " directions, but " +
+                               std::to_string(num_gs_dirs) + " in the problem.");
         OpenSnLogicalErrorIf(file_num_gs_groups != num_gs_groups,
-                             "Incompatible number of groupset groups found in file " + file_name +
-                               " for groupset " + gs + ".");
+                             file_context + ": Groupset " + gs + " has " +
+                               std::to_string(file_num_gs_groups) + " groups, but " +
+                               std::to_string(num_gs_groups) + " in the problem.");
 
         // A quadrature with the same number of directions is not necessarily the same quadrature.
         const bool has_omegas = H5Has(file.Id(), group_name + "/omegas");
         const bool has_weights = H5Has(file.Id(), group_name + "/weights");
         OpenSnLogicalErrorIf(has_omegas != has_weights,
-                             "Incomplete angular quadrature for groupset " + gs + " in " +
-                               file_name + ". Both directions and weights are required.");
+                             file_context + ": Groupset " + gs +
+                               " has only one of the datasets \"omegas\" and \"weights\". "
+                               "Both are required.");
         if (has_omegas)
         {
           std::vector<double> omegas, weights;
@@ -298,14 +317,15 @@ DiscreteOrdinatesProblemIO::ReadAngularFluxes(
             not H5ReadDataset1D<double>(file.Id(), group_name + "/omegas", omegas) or
               not H5ReadDataset1D<double>(file.Id(), group_name + "/weights", weights) or
               omegas.size() != 3 * num_gs_dirs or weights.size() != num_gs_dirs,
-            "Failed to read the quadrature of groupset " + gs + " from " + file_name + ".");
+            file_context + ": Failed to read the quadrature of groupset " + gs + " with " +
+              std::to_string(num_gs_dirs) + " directions.");
           OpenSnLogicalErrorIf(std::any_of(omegas.begin(),
                                            omegas.end(),
                                            [](double value) { return not std::isfinite(value); }) or
                                  std::any_of(weights.begin(),
                                              weights.end(),
                                              [](double value) { return not std::isfinite(value); }),
-                               "The quadrature of groupset " + gs + " in " + file_name +
+                               file_context + ": The quadrature of groupset " + gs +
                                  " contains a non-finite value.");
           const auto& problem_weights = quadrature->GetWeights();
           size_t mismatch = num_gs_dirs;
@@ -318,9 +338,9 @@ DiscreteOrdinatesProblemIO::ReadAngularFluxes(
               mismatch = n;
           }
           OpenSnLogicalErrorIf(mismatch < num_gs_dirs,
-                               "The angular quadrature of groupset " + gs + " in " + file_name +
-                                 " differs from the problem's quadrature (direction " +
-                                 std::to_string(mismatch) + ").");
+                               file_context + ": The quadrature of groupset " + gs +
+                                 " differs from the problem's at direction " +
+                                 std::to_string(mismatch) + ".");
         }
         else
           log.Log0Warning() << file_name << " was written without the quadrature of groupset " << gs
@@ -328,16 +348,18 @@ DiscreteOrdinatesProblemIO::ReadAngularFluxes(
 
         std::vector<double> values;
         OpenSnLogicalErrorIf(not H5ReadDataset1D<double>(file.Id(), group_name + "/values", values),
-                             "Failed to read the angular fluxes of groupset " + gs + " from " +
-                               file_name + ".");
+                             file_context + ": Failed to read the dataset \"" + group_name +
+                               "/values\".");
         OpenSnLogicalErrorIf(values.size() != file_num_local_nodes * num_gs_dirs * num_gs_groups,
-                             "The angular fluxes of groupset " + gs + " in " + file_name +
-                               " do not match the nodes, directions, and groups in its metadata.");
+                             file_context + ": The dataset \"" + group_name + "/values\" has " +
+                               std::to_string(values.size()) + " values. Expected " +
+                               std::to_string(file_num_local_nodes * num_gs_dirs * num_gs_groups) +
+                               " for its nodes, directions, and groups.");
         OpenSnLogicalErrorIf(std::any_of(values.begin(),
                                          values.end(),
                                          [](double value) { return not std::isfinite(value); }),
-                             "The angular fluxes of groupset " + gs + " in " + file_name +
-                               " contain a non-finite value.");
+                             file_context + ": The dataset \"" + group_name +
+                               "/values\" contains a non-finite value.");
 
         auto& psi = result.emplace_back(discretization.GetNumLocalDOFs(uk_man), 0.0);
         uint64_t v = 0;
@@ -368,10 +390,10 @@ DiscreteOrdinatesProblemIO::MakeFaceCentroidKey(std::vector<Vector3> nodes,
                                                 const double centroid_spacing,
                                                 const std::string& context)
 {
-  OpenSnLogicalErrorIf(nodes.empty(),
-                       "Cannot key a surface face without nodes in " + context + ".");
+  OpenSnLogicalErrorIf(nodes.empty(), context + ": A surface face has no nodes.");
   OpenSnLogicalErrorIf(not(centroid_spacing > 0.0) or not std::isfinite(centroid_spacing),
-                       "Invalid centroid spacing in " + context + ".");
+                       context + ": Invalid centroid spacing (" + ValueStr(centroid_spacing) +
+                         "). Expected a positive, finite value.");
 
   // Sum in a canonical node order so that the same face yields a bit-identical centroid, and
   // hence the same key, from either side of an interior surface and in every file.
@@ -388,8 +410,8 @@ DiscreteOrdinatesProblemIO::MakeFaceCentroidKey(std::vector<Vector3> nodes,
   {
     const double scaled = (coordinate - centroid_origin[dimension]) / centroid_spacing;
     OpenSnLogicalErrorIf(not std::isfinite(scaled) or std::abs(scaled) > 4.0e18,
-                         "A surface face centroid is outside the supported key range in " +
-                           context + ".");
+                         context + ": A surface face centroid is outside the supported key "
+                                   "range.");
     return static_cast<int64_t>(std::llround(scaled));
   };
   return {KeyComponent(centroid.x, 0), KeyComponent(centroid.y, 1), KeyComponent(centroid.z, 2)};
@@ -403,23 +425,24 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
   const std::map<std::string, std::pair<std::string, double>>& interior_surfs)
 {
   OpenSnInvalidArgumentIf(not do_problem.SaveAngularFluxEnabled(),
-                          "WriteSurfaceAngularFluxes requires `options.save_angular_flux=true`.");
+                          "WriteSurfaceAngularFluxes: The angular flux is not saved. Set "
+                          "`options.save_angular_flux=true`.");
   OpenSnInvalidArgumentIf(do_problem.HasUncollidedFlux(),
-                          "WriteSurfaceAngularFluxes is not available with an uncollided flux: the "
-                          "angular flux holds only the collided part.");
+                          "WriteSurfaceAngularFluxes: Not available with an uncollided flux, "
+                          "because the angular flux holds only the collided part.");
   // Adjoint data are paired with forward data by direction, so the adjoint flux must be in the
   // physical orientation that an adjoint solve leaves. Restart data are loaded in the internal
   // sweep orientation.
   OpenSnInvalidArgumentIf(do_problem.IsAdjoint() and not do_problem.IsAdjointSolutionReoriented(),
-                          "WriteSurfaceAngularFluxes requires the adjoint solution in physical "
-                          "orientation. Execute an adjoint solver before writing; restart data are "
-                          "loaded in the internal sweep orientation.");
+                          "WriteSurfaceAngularFluxes: The adjoint solution must be in physical "
+                          "orientation. Execute an adjoint solver before writing, because restart "
+                          "data are loaded in the internal sweep orientation.");
   // Boundary tags store the incoming angular flux the solve used, which the solve recorded.
   OpenSnInvalidArgumentIf(not do_problem.HasBoundaryInflow(),
-                          "WriteSurfaceAngularFluxes requires the angular flux of a completed "
-                          "solve. Execute a solver before writing; an angular flux that was "
-                          "zeroed, read from a file, or loaded from restart data has no record of "
-                          "its boundary values.");
+                          "WriteSurfaceAngularFluxes: The angular flux must come from a completed "
+                          "solve, because one that was zeroed, read from a file, or loaded from "
+                          "restart data has no record of its boundary values. Execute a solver "
+                          "before writing.");
 
   // Get problem information
   const auto& grid = do_problem.GetGrid();
@@ -430,8 +453,8 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
   int surfaces_requested = boundary_surfs.empty() and interior_surfs.empty() ? 0 : 1;
   mpi_comm.all_reduce(surfaces_requested, mpi::op::max<int>());
   OpenSnLogicalErrorIf(not surfaces_requested,
-                       "No surface provided. Provide either boundary names or interior surface "
-                       "definitions.");
+                       "WriteSurfaceAngularFluxes: No surface was given. Set boundary_surfaces "
+                       "or interior_surfaces.");
 
   // Global mesh bounds. These set the interior-surface tolerance relative to the problem size and
   // are used to reject surfaces outside the mesh. Ranks without cells contribute nothing.
@@ -490,7 +513,8 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
   }
   mpi_comm.all_reduce(invalid_interior_axis, mpi::op::max<int>());
   OpenSnInvalidArgumentIf(invalid_interior_axis,
-                          "An interior surface has an invalid axis. Expected 'x', 'y', or 'z'.");
+                          "WriteSurfaceAngularFluxes: An interior surface has an invalid axis. "
+                          "Expected \"x\", \"y\", or \"z\".");
 
   // Interior surfaces must lie inside the mesh, on cell faces, and be distinct. A surface that cuts
   // through a cell would have a hole there, so it would no longer separate the two sides and its
@@ -537,12 +561,13 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
   mpi_comm.all_reduce(
     local_surface_errors.data(), NUM_ERRORS, surface_errors.data(), mpi::op::max<int>());
   OpenSnInvalidArgumentIf(surface_errors[OUTSIDE_MESH],
-                          "An interior surface lies outside the mesh.");
-  OpenSnInvalidArgumentIf(surface_errors[DUPLICATE_PLANE],
-                          "Two interior surfaces are defined on the same plane.");
+                          "WriteSurfaceAngularFluxes: An interior surface lies outside the mesh.");
   OpenSnInvalidArgumentIf(
-    surface_errors[CUTS_CELL],
-    "An interior surface cuts through mesh cells. Interior surfaces must lie on cell faces.");
+    surface_errors[DUPLICATE_PLANE],
+    "WriteSurfaceAngularFluxes: Two interior surfaces are defined on the same plane.");
+  OpenSnInvalidArgumentIf(surface_errors[CUTS_CELL],
+                          "WriteSurfaceAngularFluxes: An interior surface cuts through mesh cells. "
+                          "Interior surfaces must lie on cell faces.");
 
   // An interior surface must not alias an exterior boundary. Without this check, a face selected
   // by both definitions is assigned only the boundary tag below, leaving the requested interior
@@ -570,8 +595,8 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
   mpi_comm.all_reduce(coincides_with_boundary, mpi::op::max<int>());
   OpenSnInvalidArgumentIf(
     coincides_with_boundary,
-    "An interior surface coincides with an exterior boundary. Request the boundary by name "
-    "instead.");
+    "WriteSurfaceAngularFluxes: An interior surface coincides with an exterior boundary. Request "
+    "the boundary by name in boundary_surfaces instead.");
 
   // Every requested interior surface must match at least one face somewhere in the mesh. A plane
   // in a gap between disconnected mesh components, or one that only touches vertices, passes the
@@ -628,13 +653,15 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
       if (SamePlane(planes[p], plane) and plane_faces[p] == 0)
       {
         unmatched_surface = 1;
-        unmatched_surface_message = "Interior surface " + name + " matches no mesh faces.";
+        unmatched_surface_message =
+          "WriteSurfaceAngularFluxes: Interior surface \"" + name + "\" matches no mesh faces.";
       }
   }
   mpi_comm.all_reduce(unmatched_surface, mpi::op::max<int>());
   OpenSnInvalidArgumentIf(unmatched_surface,
                           unmatched_surface_message.empty()
-                            ? std::string("An interior surface matches no mesh faces.")
+                            ? std::string("WriteSurfaceAngularFluxes: An interior surface "
+                                          "matches no mesh faces.")
                             : unmatched_surface_message);
 
   // This is collective and must be called even on ranks with no requested boundary surfaces.
@@ -652,7 +679,8 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
     if (not bndry_id_opt.has_value())
     {
       invalid_boundary = 1;
-      invalid_boundary_message = "Boundary " + bndry + " not found in the boundary-name map.";
+      invalid_boundary_message =
+        "WriteSurfaceAngularFluxes: Boundary \"" + bndry + "\" not found in the boundary-name map.";
       break;
     }
 
@@ -660,7 +688,8 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
     if (std::find(unique_bids.begin(), unique_bids.end(), bndry_id) == unique_bids.end())
     {
       invalid_boundary = 1;
-      invalid_boundary_message = "Boundary " + bndry + " not found on grid.";
+      invalid_boundary_message =
+        "WriteSurfaceAngularFluxes: Boundary \"" + bndry + "\" not found on the mesh.";
       break;
     }
     bndry_tags[bndry_id] = bndry;
@@ -670,7 +699,8 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
   OpenSnInvalidArgumentIf(
     invalid_boundary,
     invalid_boundary_message.empty()
-      ? std::string("An invalid boundary surface was requested on another rank.")
+      ? std::string("WriteSurfaceAngularFluxes: An invalid boundary surface was requested on "
+                    "another rank.")
       : invalid_boundary_message);
 
   // Interior surfaces are written under generated <name>_u and <name>_d tags, which must not
@@ -684,7 +714,7 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
     if (std::find(boundary_surfs.begin(), boundary_surfs.end(), name) != boundary_surfs.end())
     {
       tag_collision = 1;
-      tag_collision_message = "Interior surface name " + name +
+      tag_collision_message = "WriteSurfaceAngularFluxes: Interior surface name " + name +
                               " collides with a requested "
                               "boundary name.";
     }
@@ -694,7 +724,7 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
       if (not surface_tags.insert(tag).second)
       {
         tag_collision = 1;
-        tag_collision_message = "Interior surface tag " + tag +
+        tag_collision_message = "WriteSurfaceAngularFluxes: Interior surface tag " + tag +
                                 " collides with a requested "
                                 "boundary name.";
       }
@@ -703,8 +733,9 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
   mpi_comm.all_reduce(tag_collision, mpi::op::max<int>());
   OpenSnInvalidArgumentIf(tag_collision,
                           tag_collision_message.empty()
-                            ? std::string("An interior surface tag collides with a requested "
-                                          "boundary name on another rank.")
+                            ? std::string("WriteSurfaceAngularFluxes: An interior surface tag "
+                                          "collides with a requested boundary name on another "
+                                          "rank.")
                             : tag_collision_message);
 
   // A random identifier shared by every file of this set. Collective.
@@ -720,12 +751,12 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
   const std::string file_name = file_base + std::to_string(opensn::mpi_comm.rank()) + ".h5";
   const H5FileHandle file(H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
   OpenSnLogicalErrorIf(file.Id() < 0,
-                       "WriteSurfaceAngularFluxes: Failed to open " + file_name + ".");
+                       "WriteSurfaceAngularFluxes: Failed to create \"" + file_name + "\".");
 
   const auto CreateGroupError = [&file_name](const std::string& group)
   {
-    std::string message = "Failed to create ";
-    message.append(group).append(" in ").append(file_name).append(".");
+    std::string message = "WriteSurfaceAngularFluxes: Failed to create the group \"";
+    message.append(group).append("\" in \"").append(file_name).append("\".");
     return message;
   };
 
@@ -736,37 +767,51 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
 
   OpenSnLogicalErrorIf(
     not H5CreateAttribute(file.Id(), "format_version", SURFACE_FILE_FORMAT_VERSION),
-    "Failed to write the file format version to " + file_name + ".");
+    "WriteSurfaceAngularFluxes: Failed to write the attribute \"format_version\" to \"" +
+      file_name + "\".");
   OpenSnLogicalErrorIf(not H5CreateAttribute(file.Id(), "num_groupsets", num_groupsets),
-                       "Failed to write the number of groupsets to " + file_name + ".");
+                       "WriteSurfaceAngularFluxes: Failed to write the attribute "
+                       "\"num_groupsets\" to \"" +
+                         file_name + "\".");
   // Identifies the files written by this call, so that readers reject a file left over from
   // another set written to the same prefix.
   OpenSnLogicalErrorIf(not H5CreateAttribute(file.Id(), "file_set_id", file_set_id),
-                       "Failed to write the file-set identifier to " + file_name + ".");
+                       "WriteSurfaceAngularFluxes: Failed to write the attribute "
+                       "\"file_set_id\" to \"" +
+                         file_name + "\".");
   OpenSnLogicalErrorIf(not H5CreateAttribute<bool>(file.Id(), "adjoint", do_problem.IsAdjoint()),
-                       "Failed to write the adjoint flag to " + file_name + ".");
+                       "WriteSurfaceAngularFluxes: Failed to write the attribute \"adjoint\" "
+                       "to \"" +
+                         file_name + "\".");
   // The checks above admit only physically oriented adjoint data.
   const auto orientation =
     do_problem.IsAdjoint() ? AdjointFluxOrientation::PHYSICAL : AdjointFluxOrientation::UNSPECIFIED;
   OpenSnLogicalErrorIf(
     not H5CreateAttribute(file.Id(), "adjoint_orientation", static_cast<unsigned int>(orientation)),
-    "Failed to write the adjoint orientation to " + file_name + ".");
+    "WriteSurfaceAngularFluxes: Failed to write the attribute \"adjoint_orientation\" to \"" +
+      file_name + "\".");
   // Readers that redistribute the surface data use this to discover all files of the set.
   OpenSnLogicalErrorIf(not H5CreateAttribute(file.Id(),
                                              "num_partitions",
                                              static_cast<uint64_t>(opensn::mpi_comm.size())),
-                       "Failed to write the number of partitions to " + file_name + ".");
+                       "WriteSurfaceAngularFluxes: Failed to write the attribute "
+                       "\"num_partitions\" to \"" +
+                         file_name + "\".");
   // Origin and spacing used by readers to key surface faces by centroid. Subtracting the origin
   // keeps the keys independent of mesh translation.
   for (size_t d = 0; d < 3; ++d)
     OpenSnLogicalErrorIf(
       not H5CreateAttribute(file.Id(), "centroid_origin_" + std::to_string(d), global_min[d]),
-      "Failed to write the centroid origin to " + file_name + ".");
+      "WriteSurfaceAngularFluxes: Failed to write the attribute \"centroid_origin_" +
+        std::to_string(d) + "\" to \"" + file_name + "\".");
   const double centroid_spacing = 1.0e-9 * (length_scale > 0.0 ? length_scale : 1.0);
   OpenSnLogicalErrorIf(not H5CreateAttribute(file.Id(), "centroid_spacing", centroid_spacing),
-                       "Failed to write the centroid spacing to " + file_name + ".");
+                       "WriteSurfaceAngularFluxes: Failed to write the attribute "
+                       "\"centroid_spacing\" to \"" +
+                         file_name + "\".");
   OpenSnLogicalErrorIf(not H5CreateGroup(file.Id(), "mesh"),
-                       "Failed to create the mesh group in " + file_name + ".");
+                       "WriteSurfaceAngularFluxes: Failed to create the group \"mesh\" in \"" +
+                         file_name + "\".");
 
   struct SurfaceFaceInfo
   {
@@ -884,16 +929,23 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
     OpenSnLogicalErrorIf(not H5CreateGroup(file.Id(), surface_mesh),
                          CreateGroupError(surface_mesh));
     // Whether the tag is one side of an interior surface or a boundary, which may have any name.
-    OpenSnLogicalErrorIf(not H5CreateAttribute<bool>(file.Id(),
-                                                     surface_mesh + "/interior",
-                                                     interior_tags.count(surface_id) > 0),
-                         "Failed to write the surface kind for " + surface_id + ".");
+    OpenSnLogicalErrorIf(
+      not H5CreateAttribute<bool>(
+        file.Id(), surface_mesh + "/interior", interior_tags.count(surface_id) > 0),
+      std::format("WriteSurfaceAngularFluxes: Failed to write the {} \"{}/{}\" to \"{}\".",
+                  "attribute",
+                  surface_mesh,
+                  "interior",
+                  file_name));
     const auto WriteMesh = [&](const std::string& dataset, const auto& values)
     {
       const auto path = std::string(surface_mesh).append("/").append(dataset);
-      OpenSnLogicalErrorIf(
-        not H5WriteDataset1D(file.Id(), path, values),
-        std::string("Failed to write ").append(path).append(" to ").append(file_name).append("."));
+      OpenSnLogicalErrorIf(not H5WriteDataset1D(file.Id(), path, values),
+                           std::string("WriteSurfaceAngularFluxes: Failed to write the dataset \"")
+                             .append(path)
+                             .append("\" to \"")
+                             .append(file_name)
+                             .append("\"."));
     };
     WriteMesh("cell_ids", tag_mesh.cell_ids);
     WriteMesh("num_face_nodes", tag_mesh.num_face_nodes);
@@ -964,14 +1016,26 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
     OpenSnLogicalErrorIf(not H5CreateGroup(file.Id(), group_name), CreateGroupError(group_name));
     OpenSnLogicalErrorIf(
       not H5CreateAttribute(file.Id(), group_name + "/num_directions", num_gs_dirs),
-      "Failed to write the direction count for " + group_name + ".");
+      std::format("WriteSurfaceAngularFluxes: Failed to write the {} \"{}/{}\" to \"{}\".",
+                  "attribute",
+                  group_name,
+                  "num_directions",
+                  file_name));
     OpenSnLogicalErrorIf(
       not H5CreateAttribute(file.Id(), group_name + "/num_groups", num_gs_groups),
-      "Failed to write the group count for " + group_name + ".");
-    OpenSnLogicalErrorIf(not H5CreateAttribute(file.Id(),
-                                               group_name + "/first_group",
-                                               static_cast<uint64_t>(groupset.first_group)),
-                         "Failed to write the first group for " + group_name + ".");
+      std::format("WriteSurfaceAngularFluxes: Failed to write the {} \"{}/{}\" to \"{}\".",
+                  "attribute",
+                  group_name,
+                  "num_groups",
+                  file_name));
+    OpenSnLogicalErrorIf(
+      not H5CreateAttribute(
+        file.Id(), group_name + "/first_group", static_cast<uint64_t>(groupset.first_group)),
+      std::format("WriteSurfaceAngularFluxes: Failed to write the {} \"{}/{}\" to \"{}\".",
+                  "attribute",
+                  group_name,
+                  "first_group",
+                  file_name));
     std::vector<double> omegas, weights;
     for (size_t d = 0; d < num_gs_dirs; ++d)
     {
@@ -979,10 +1043,20 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
       omegas.insert(omegas.end(), {omega_d.x, omega_d.y, omega_d.z});
       weights.push_back(quadrature->GetWeight(d));
     }
-    OpenSnLogicalErrorIf(not H5WriteDataset1D(file.Id(), group_name + "/omega", omegas),
-                         "Failed to write the directions of " + group_name + ".");
-    OpenSnLogicalErrorIf(not H5WriteDataset1D(file.Id(), group_name + "/weights", weights),
-                         "Failed to write the quadrature weights of " + group_name + ".");
+    OpenSnLogicalErrorIf(
+      not H5WriteDataset1D(file.Id(), group_name + "/omega", omegas),
+      std::format("WriteSurfaceAngularFluxes: Failed to write the {} \"{}/{}\" to \"{}\".",
+                  "dataset",
+                  group_name,
+                  "omega",
+                  file_name));
+    OpenSnLogicalErrorIf(
+      not H5WriteDataset1D(file.Id(), group_name + "/weights", weights),
+      std::format("WriteSurfaceAngularFluxes: Failed to write the {} \"{}/{}\" to \"{}\".",
+                  "dataset",
+                  group_name,
+                  "weights",
+                  file_name));
 
     for (const auto& surf_id : surface_tags)
     {
@@ -991,12 +1065,21 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
       OpenSnLogicalErrorIf(not H5CreateGroup(file.Id(), surf_group), CreateGroupError(surf_group));
 
       const auto& data = data_map[surf_id];
-      OpenSnLogicalErrorIf(not H5WriteDataset1D(file.Id(), surf_group + "/surf_flux", data.psi),
-                           "Failed to write surface angular flux for " + surf_group + ".");
+      OpenSnLogicalErrorIf(
+        not H5WriteDataset1D(file.Id(), surf_group + "/surf_flux", data.psi),
+        std::format("WriteSurfaceAngularFluxes: Failed to write the {} \"{}/{}\" to \"{}\".",
+                    "dataset",
+                    surf_group,
+                    "surf_flux",
+                    file_name));
       if (interior_tags.count(surf_id) == 0)
         OpenSnLogicalErrorIf(
           not H5WriteDataset1D(file.Id(), surf_group + "/upwind_flux", data.upwind_psi),
-          "Failed to write the upwind surface angular flux for " + surf_group + ".");
+          std::format("WriteSurfaceAngularFluxes: Failed to write the {} \"{}/{}\" to \"{}\".",
+                      "dataset",
+                      surf_group,
+                      "upwind_flux",
+                      file_name));
     }
   }
 }
@@ -1008,7 +1091,7 @@ uint64_t
 CheckedMultiply(const uint64_t a, const uint64_t b, const std::string& context)
 {
   OpenSnLogicalErrorIf(b != 0 and a > std::numeric_limits<uint64_t>::max() / b,
-                       "Size overflow for " + context + ".");
+                       context + ": The data size overflows.");
   return a * b;
 }
 
@@ -1019,19 +1102,22 @@ DiscreteOrdinatesProblemIO::ReadSurfaceAngularFluxes(const std::string& file_bas
                                                      const uint64_t partition,
                                                      const std::vector<std::string>& surfaces)
 {
-  OpenSnInvalidArgumentIf(surfaces.empty(), "At least one surface tag is required.");
+  OpenSnInvalidArgumentIf(surfaces.empty(),
+                          "ReadSurfaceAngularFluxes: At least one surface name is required.");
 
   const std::string file_name = file_base + std::to_string(partition) + ".h5";
+  const std::string file_context = "Surface angular-flux file \"" + file_name + "\"";
   const H5FileHandle file(H5Fopen(file_name.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
-  OpenSnLogicalErrorIf(file.Id() < 0, "Failed to open " + file_name + ".");
+  OpenSnLogicalErrorIf(file.Id() < 0, file_context + ": Failed to open the file.");
 
   // Files written before the format was versioned have no version attribute.
   uint64_t format_version = 0;
   OpenSnLogicalErrorIf(not H5ReadAttribute(file.Id(), "format_version", format_version),
-                       file_name + " has no file format version. It was written by an earlier, "
-                                   "unsupported version of OpenSn; write it again.");
+                       file_context + ": The file has no attribute \"format_version\". It was "
+                                      "written by an earlier, unsupported version of OpenSn.");
   OpenSnLogicalErrorIf(format_version != SURFACE_FILE_FORMAT_VERSION,
-                       file_name + " has file format version " + std::to_string(format_version) +
+                       file_context + ": The file has format version " +
+                         std::to_string(format_version) +
                          ", but this version of OpenSn reads version " +
                          std::to_string(SURFACE_FILE_FORMAT_VERSION) + ".");
 
@@ -1040,47 +1126,51 @@ DiscreteOrdinatesProblemIO::ReadSurfaceAngularFluxes(const std::string& file_bas
   uint64_t num_groupsets = 0;
   OpenSnLogicalErrorIf(not H5ReadAttribute(file.Id(), "num_groupsets", num_groupsets) or
                          num_groupsets == 0,
-                       "Failed to read a positive number of groupsets from " + file_name + ".");
+                       file_context + ": Failed to read a positive attribute \"num_groupsets\".");
   uint64_t num_partitions = 0;
-  OpenSnLogicalErrorIf(not H5ReadAttribute(file.Id(), "num_partitions", num_partitions) or
-                         num_partitions == 0,
-                       "Failed to read a positive number of partitions from " + file_name +
-                         ". The file was written by an unsupported version of OpenSn.");
+  OpenSnLogicalErrorIf(
+    not H5ReadAttribute(file.Id(), "num_partitions", num_partitions) or num_partitions == 0,
+    file_context + ": Failed to read a positive attribute \"num_partitions\". The file was "
+                   "written by an unsupported version of OpenSn.");
   OpenSnLogicalErrorIf(partition >= num_partitions,
-                       file_name + " records a set of " + std::to_string(num_partitions) +
-                         " files, so it cannot be partition " + std::to_string(partition) +
-                         " of that set.");
+                       file_context + ": The file records a set of " +
+                         std::to_string(num_partitions) + " files, so it cannot be partition " +
+                         std::to_string(partition) + " of that set.");
   uint64_t file_set_id = 0;
   OpenSnLogicalErrorIf(not H5ReadAttribute(file.Id(), "file_set_id", file_set_id),
-                       "Failed to read the file-set identifier from " + file_name +
-                         ". The file was written by an unsupported version of OpenSn.");
+                       file_context +
+                         ": Failed to read the attribute \"file_set_id\". The file was written "
+                         "by an unsupported version of OpenSn.");
   bool file_adjoint = false;
   OpenSnLogicalErrorIf(not H5ReadAttribute(file.Id(), "adjoint", file_adjoint),
-                       "Failed to read the adjoint flag from " + file_name +
-                         ". The file was written by an unsupported version of OpenSn.");
+                       file_context +
+                         ": Failed to read the attribute \"adjoint\". The file was written by an "
+                         "unsupported version of OpenSn.");
   // Responses pair forward and adjoint data by direction, which requires physically oriented
   // adjoint data. Files written before the orientation was recorded hold only such data.
   if (H5Aexists(file.Id(), "adjoint_orientation") > 0)
   {
     unsigned int file_orientation = 0;
     OpenSnLogicalErrorIf(not H5ReadAttribute(file.Id(), "adjoint_orientation", file_orientation),
-                         "Failed to read the adjoint orientation from " + file_name + ".");
+                         file_context + ": Failed to read the attribute \"adjoint_orientation\".");
     const auto expected =
       file_adjoint ? AdjointFluxOrientation::PHYSICAL : AdjointFluxOrientation::UNSPECIFIED;
     OpenSnLogicalErrorIf(file_orientation != static_cast<unsigned int>(expected),
-                         "The adjoint orientation in " + file_name +
-                           " is not the physical orientation that surface responses require.");
+                         file_context + ": The adjoint orientation is not the physical "
+                                        "orientation that surface responses require.");
   }
   std::array<double, 3> centroid_origin{};
   for (size_t d = 0; d < 3; ++d)
     OpenSnLogicalErrorIf(
       not H5ReadAttribute(file.Id(), "centroid_origin_" + std::to_string(d), centroid_origin[d]),
-      "Failed to read the centroid origin from " + file_name + ".");
+      file_context + ": Failed to read the attribute \"centroid_origin_" + std::to_string(d) +
+        "\".");
   double centroid_spacing = 0.0;
   OpenSnLogicalErrorIf(not H5ReadAttribute(file.Id(), "centroid_spacing", centroid_spacing),
-                       "Failed to read the centroid spacing from " + file_name + ".");
+                       file_context + ": Failed to read the attribute \"centroid_spacing\".");
   OpenSnLogicalErrorIf(not(centroid_spacing > 0.0) or not std::isfinite(centroid_spacing),
-                       "Invalid centroid spacing in " + file_name + ".");
+                       file_context + ": Invalid attribute \"centroid_spacing\" (" +
+                         ValueStr(centroid_spacing) + "). Expected a positive, finite value.");
 
   // Read one groupset at a time so a corrupt count fails at the first missing attribute rather
   // than in an allocation.
@@ -1090,18 +1180,22 @@ DiscreteOrdinatesProblemIO::ReadSurfaceAngularFluxes(const std::string& file_bas
   for (uint64_t gs = 0; gs < num_groupsets; ++gs)
   {
     const std::string group_name = "groupset_" + std::to_string(gs);
-    const auto group_context = std::string(group_name).append(" in ").append(file_name);
     uint64_t num_dirs = 0;
     uint64_t num_groups = 0;
-    OpenSnLogicalErrorIf(not H5ReadAttribute(file.Id(), group_name + "/num_directions", num_dirs) or
-                           num_dirs == 0,
-                         "Failed to read a positive direction count for " + group_context + ".");
-    OpenSnLogicalErrorIf(not H5ReadAttribute(file.Id(), group_name + "/num_groups", num_groups) or
-                           num_groups == 0,
-                         "Failed to read a positive group count for " + group_context + ".");
+    OpenSnLogicalErrorIf(
+      not H5ReadAttribute(file.Id(), group_name + "/num_directions", num_dirs) or num_dirs == 0,
+      std::format("{}: Failed to read a positive attribute \"{}/num_directions\".",
+                  file_context,
+                  group_name));
+    OpenSnLogicalErrorIf(
+      not H5ReadAttribute(file.Id(), group_name + "/num_groups", num_groups) or num_groups == 0,
+      std::format(
+        "{}: Failed to read a positive attribute \"{}/num_groups\".", file_context, group_name));
     uint64_t first_group = 0;
     OpenSnLogicalErrorIf(not H5ReadAttribute(file.Id(), group_name + "/first_group", first_group),
-                         "Failed to read the first group for " + group_context + ".");
+                         std::format("{}: Failed to read the attribute \"{}/first_group\".",
+                                     file_context,
+                                     group_name));
     num_gs_dirs.push_back(num_dirs);
     num_gs_groups.push_back(num_groups);
     gs_first_groups.push_back(first_group);
@@ -1119,11 +1213,11 @@ DiscreteOrdinatesProblemIO::ReadSurfaceAngularFluxes(const std::string& file_bas
     bool interior = false;
     OpenSnLogicalErrorIf(
       not H5ReadAttribute<bool>(file.Id(), "mesh/" + tag + "/interior", interior),
-      "Failed to read the surface kind of " + tag + " in " + file_name + ".");
+      file_context + ": Failed to read the attribute \"mesh/" + tag + "/interior\".");
     // Interior tags are generated as <name>_u and <name>_d.
     OpenSnLogicalErrorIf(
       interior and (tag.size() <= 2 or not(tag.ends_with("_u") or tag.ends_with("_d"))),
-      "Interior surface tag " + tag + " in " + file_name + " does not end in _u or _d.");
+      file_context + ": Interior surface tag \"" + tag + "\" does not end in _u or _d.");
     interior_of[tag] = interior;
     return true;
   };
@@ -1142,31 +1236,32 @@ DiscreteOrdinatesProblemIO::ReadSurfaceAngularFluxes(const std::string& file_bas
     const auto tag_d = name + "_d";
     OpenSnLogicalErrorIf(not IsStoredTag(tag_u) or not IsStoredTag(tag_d) or
                            not interior_of.at(tag_u) or not interior_of.at(tag_d),
-                         std::string("Surface ")
+                         std::string(file_context)
+                           .append(": Surface \"")
                            .append(name)
-                           .append(" was not found in ")
-                           .append(file_name)
-                           .append(", neither as a tag nor as the interior surface tags ")
+                           .append("\" was not found, neither as a tag nor as the interior "
+                                   "surface tags \"")
                            .append(tag_u)
-                           .append(" and ")
+                           .append("\" and \"")
                            .append(tag_d)
-                           .append("."));
+                           .append("\"."));
     tags.push_back(tag_u);
     tags.push_back(tag_d);
   }
   OpenSnInvalidArgumentIf(std::set<std::string>(tags.begin(), tags.end()).size() != tags.size(),
-                          "The requested surfaces of " + file_name + " resolve to duplicate tags.");
+                          file_context + ": The requested surfaces resolve to duplicate tags.");
 
   // Check every dataset size before reading any data.
   const auto CheckSize = [&](const std::string& name, const uint64_t expected)
   {
     uint64_t size = 0;
     OpenSnLogicalErrorIf(not H5GetDataset1DSize(file.Id(), name, size) or size != expected,
-                         std::string("Dataset ")
+                         std::string(file_context)
+                           .append(": The dataset \"")
                            .append(name)
-                           .append(" in ")
-                           .append(file_name)
-                           .append(" has an inconsistent size."));
+                           .append("\" is missing or does not have size ")
+                           .append(std::to_string(expected))
+                           .append("."));
   };
   // The writer stores finite values. A non-finite cosine would silently drop its direction from a
   // surface response, and a non-finite flux or weight would poison it.
@@ -1175,7 +1270,7 @@ DiscreteOrdinatesProblemIO::ReadSurfaceAngularFluxes(const std::string& file_bas
     OpenSnLogicalErrorIf(not std::all_of(values.begin(),
                                          values.end(),
                                          [](const double value) { return std::isfinite(value); }),
-                         "Non-finite surface data in " + context + ".");
+                         context + ": The data contain a non-finite value.");
   };
 
   // The quadrature of each groupset, shared by all tags.
@@ -1183,13 +1278,14 @@ DiscreteOrdinatesProblemIO::ReadSurfaceAngularFluxes(const std::string& file_bas
   for (uint64_t gs = 0; gs < num_groupsets; ++gs)
   {
     const std::string group_name = "groupset_" + std::to_string(gs);
-    const auto group_context = std::string(group_name).append(" in ").append(file_name);
+    const auto group_context =
+      std::string(file_context).append(", \"").append(group_name).append("\"");
     CheckSize(group_name + "/omega", CheckedMultiply(num_gs_dirs[gs], 3, group_context));
     CheckSize(group_name + "/weights", num_gs_dirs[gs]);
     OpenSnLogicalErrorIf(
       not H5ReadDataset1D<double>(file.Id(), group_name + "/omega", gs_omegas[gs]) or
         not H5ReadDataset1D<double>(file.Id(), group_name + "/weights", gs_weights[gs]),
-      "Failed to read the quadrature of " + group_context + ".");
+      group_context + ": Failed to read the datasets \"omega\" and \"weights\".");
     CheckFinite(gs_omegas[gs], group_context);
     CheckFinite(gs_weights[gs], group_context);
   }
@@ -1198,7 +1294,8 @@ DiscreteOrdinatesProblemIO::ReadSurfaceAngularFluxes(const std::string& file_bas
   for (size_t s = 0; s < tags.size(); ++s)
   {
     const auto& surface = tags[s];
-    const auto context = std::string(surface).append(" in ").append(file_name);
+    const auto context =
+      std::string(file_context).append(", surface \"").append(surface).append("\"");
     const std::string mesh_tag = "mesh/" + surface;
 
     // The surface mesh is shared by all groupsets.
@@ -1208,7 +1305,8 @@ DiscreteOrdinatesProblemIO::ReadSurfaceAngularFluxes(const std::string& file_bas
         not H5ReadDataset1D<uint64_t>(
           file.Id(), mesh_tag + "/num_face_nodes", surf_map->num_face_nodes) or
         surf_map->cell_ids.size() != surf_map->num_face_nodes.size(),
-      "Failed to read consistent face metadata for " + context + ".");
+      context + ": Failed to read the datasets \"cell_ids\" and \"num_face_nodes\" with equal "
+                "sizes.");
     const auto num_faces = static_cast<uint64_t>(surf_map->cell_ids.size());
 
     // Node and mass-matrix totals, checked for overflow. An oversized face-node count makes the
@@ -1217,11 +1315,11 @@ DiscreteOrdinatesProblemIO::ReadSurfaceAngularFluxes(const std::string& file_bas
     uint64_t mass_size = 0;
     for (const auto n : surf_map->num_face_nodes)
     {
-      OpenSnLogicalErrorIf(n == 0, "Encountered a surface face without nodes for " + context + ".");
+      OpenSnLogicalErrorIf(n == 0, context + ": A surface face has no nodes.");
       const auto n_sq = CheckedMultiply(n, n, context);
       OpenSnLogicalErrorIf(num_nodes > std::numeric_limits<uint64_t>::max() - n or
                              mass_size > std::numeric_limits<uint64_t>::max() - n_sq,
-                           "Size overflow for " + context + ".");
+                           context + ": The data size overflows.");
       num_nodes += n;
       mass_size += n_sq;
     }
@@ -1247,7 +1345,7 @@ DiscreteOrdinatesProblemIO::ReadSurfaceAngularFluxes(const std::string& file_bas
         not H5ReadDataset1D<double>(file.Id(), mesh_tag + "/normals", surf_map->normals) or
         not H5ReadDataset1D<double>(file.Id(), mesh_tag + "/fe_shape", surf_map->fe_shape) or
         not H5ReadDataset1D<double>(file.Id(), mesh_tag + "/M_ij", surf_map->mass_matrix),
-      "Failed to read the face geometry of " + context + ".");
+      context + ": Failed to read the face geometry.");
     for (const auto* values : {&surf_map->normals, &surf_map->fe_shape, &surf_map->mass_matrix})
       CheckFinite(*values, context);
 
@@ -1264,11 +1362,12 @@ DiscreteOrdinatesProblemIO::ReadSurfaceAngularFluxes(const std::string& file_bas
       const auto key =
         MakeFaceCentroidKey(std::move(file_nodes), centroid_origin, centroid_spacing, context);
       OpenSnLogicalErrorIf(not surf_map->cell_map.emplace(key, ci).second,
-                           "Surface faces " + std::to_string(surf_map->cell_map.at(key)) + " and " +
-                             std::to_string(ci) + " of " + context +
+                           context + ": Surface faces " +
+                             std::to_string(surf_map->cell_map.at(key)) + " and " +
+                             std::to_string(ci) +
                              " have the same face-centroid key. Face centroids must differ by "
-                             "more than the centroid spacing " +
-                             std::to_string(centroid_spacing) + ".");
+                             "more than the centroid spacing (" +
+                             ValueStr(centroid_spacing) + ").");
     }
     surf_map->centroid_origin = centroid_origin;
     surf_map->centroid_spacing = centroid_spacing;
@@ -1277,7 +1376,8 @@ DiscreteOrdinatesProblemIO::ReadSurfaceAngularFluxes(const std::string& file_bas
     for (uint64_t gs = 0; gs < num_groupsets; ++gs)
     {
       const std::string surf_group = "groupset_" + std::to_string(gs) + "/" + surface;
-      const auto group_context = std::string(surf_group).append(" in ").append(file_name);
+      const auto group_context =
+        std::string(file_context).append(", \"").append(surf_group).append("\"");
 
       SurfaceData surf_data;
       surf_data.omega = gs_omegas[gs];
@@ -1287,7 +1387,7 @@ DiscreteOrdinatesProblemIO::ReadSurfaceAngularFluxes(const std::string& file_bas
           (not interior_of.at(surface) and not H5ReadDataset1D<double>(file.Id(),
                                                                        surf_group + "/upwind_flux",
                                                                        surf_data.upwind_psi)),
-        "Failed to read the surface angular-flux data of " + group_context + ".");
+        group_context + ": Failed to read the surface angular-flux data.");
       CheckFinite(surf_data.psi, group_context);
       CheckFinite(surf_data.upwind_psi, group_context);
 

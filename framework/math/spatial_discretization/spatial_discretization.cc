@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/math/spatial_discretization/spatial_discretization.h"
+#include "framework/utils/error.h"
 #include "framework/math/petsc_utils/petsc_utils.h"
 #include "framework/logging/log.h"
 
@@ -138,10 +139,10 @@ SpatialDiscretization::MakeInternalFaceNodeMappings(const double tolerance) cons
               break;
             }
           } // for ai
-          if (face_adj_mapping[fi] < 0)
-            throw std::logic_error("Face " + std::to_string(f) + " of cell " +
-                                   std::to_string(cell->global_id) +
-                                   " has a node that matches no node of the neighbor cell.");
+          OpenSnLogicalErrorIf(face_adj_mapping[fi] < 0,
+                               "Spatial discretization: Face " + std::to_string(f) + " of cell " +
+                                 std::to_string(cell->global_id) +
+                                 " has a node that matches no node of the neighbor cell.");
         } // for fi
       } // if internal face
 
@@ -172,9 +173,10 @@ SpatialDiscretization::CopyVectorWithUnknownScope(const std::vector<double>& fro
     const auto& ukA = from_vec_uk_structure.unknowns.at(from_vec_uk_id);
     const auto& ukB = to_vec_uk_structure.unknowns.at(to_vec_uk_id);
 
-    if (ukA.num_components != ukB.num_components)
-      throw std::logic_error(fname + ": The unknowns do not have the "
-                                     "same number of components");
+    OpenSnLogicalErrorIf(ukA.num_components != ukB.num_components,
+                         fname + ": The unknowns have different numbers of components (" +
+                           std::to_string(ukA.num_components) + " and " +
+                           std::to_string(ukB.num_components) + ").");
 
     const size_t num_comps = ukA.num_components;
 
@@ -197,9 +199,8 @@ SpatialDiscretization::CopyVectorWithUnknownScope(const std::vector<double>& fro
   }
   catch (const std::out_of_range& oor)
   {
-    throw std::out_of_range(fname + ": either from_vec_uk_id or to_vec_uk_id is "
-                                    "out of range for its respective "
-                                    "unknown manager.");
+    OpenSnOutOfRange(fname + ": The source unknown " + std::to_string(ukidF) +
+                     " or the destination unknown " + std::to_string(ukidT) + " does not exist.");
   }
 }
 
@@ -255,7 +256,7 @@ SpatialDiscretization::GetSpatialWeightingFunction() const
       return Spherical1DSpatialWeightFunction;
     case CoordinateSystemType::UNDEFINED:
     default:
-      OpenSnLogicalError("The spatial discretization has an undefined coordinate system.");
+      OpenSnLogicalError("Spatial discretization: The coordinate system is undefined.");
   }
 }
 

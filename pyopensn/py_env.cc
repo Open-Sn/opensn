@@ -8,6 +8,7 @@
 #include "framework/gpu/device_binding.h"
 #include "framework/utils/memory.h"
 #include "framework/utils/timer.h"
+#include "framework/utils/error.h"
 #include "mpi4py/mpi4py.h"
 #include "petscsys.h"
 #include <mpi.h>
@@ -32,19 +33,16 @@ PyEnv::PyEnv()
   const auto mismatch = opensnpy::MPI4PyMismatchMessage(
     "mpi4py (" + py::module::import("mpi4py").attr("__file__").cast<std::string>() +
     ") was built with a different MPI library than OpenSn");
-  if (not opensnpy::MPI4PyUsesOpenSnMPI(mpi_module))
-    throw std::runtime_error(mismatch);
+  OpenSnRuntimeErrorIf(not opensnpy::MPI4PyUsesOpenSnMPI(mpi_module), mismatch);
   // mpi4py uses OpenSn's MPI library, so these calls through mpi4py are safe.
-  if (not mpi_module.attr("Is_initialized")().cast<bool>())
-    throw std::runtime_error(
-      "MPI is not initialized. Leave mpi4py.rc.initialize set to True, or call "
-      "MPI.Init_thread(MPI.THREAD_MULTIPLE) before importing pyopensn");
-  if (mpi_module.attr("Is_finalized")().cast<bool>())
-    throw std::runtime_error("MPI was finalized before pyopensn was imported");
+  OpenSnRuntimeErrorIf(not mpi_module.attr("Is_initialized")().cast<bool>(),
+                       "pyopensn: MPI is not initialized. Leave mpi4py.rc.initialize set to True, "
+                       "or call MPI.Init_thread(MPI.THREAD_MULTIPLE) before importing pyopensn.");
+  OpenSnRuntimeErrorIf(mpi_module.attr("Is_finalized")().cast<bool>(),
+                       "pyopensn: MPI was finalized before pyopensn was imported.");
   // An mpi4py built with another library of the same ABI may have initialized that library
   // instead of OpenSn's.
-  if (not mpi::Environment::is_initialized())
-    throw std::runtime_error(mismatch);
+  OpenSnRuntimeErrorIf(not mpi::Environment::is_initialized(), mismatch);
   mpi_comm = mpi::Communicator(*(::PyMPIComm_Get(comm_world.ptr())));
   // An exception that ends the script on one rank would leave the other ranks waiting for it, and
   // this rank waiting for them in Finalize. Report it and abort every rank, as the console does.
@@ -84,16 +82,13 @@ PyEnv::PyEnv()
             << "MPI library: " << opensnpy::OpenSnMPILibrary() << "\n\n";
   // check MPI threading level
   auto provided = mpi::Environment::query_thread();
-  if (provided != mpi::ThreadSupport::MULTIPLE)
-  {
-    throw std::runtime_error("MPI must be initialized with thread_level \"multiple\". See "
-                             "mpi4py.rc for more information\n");
-  }
+  OpenSnRuntimeErrorIf(provided != mpi::ThreadSupport::MULTIPLE,
+                       "pyopensn: MPI must be initialized with thread_level \"multiple\". Set "
+                       "mpi4py.rc.thread_level to \"multiple\".");
   // select this rank's GPU before PETSc, which selects its GPU while it initializes
   BindDevice(mpi_comm);
   // initialize PETSc and OpenSn
-  if (not opensnpy::InitializePETSc())
-    throw std::runtime_error("PETSc failed to initialize");
+  OpenSnRuntimeErrorIf(not opensnpy::InitializePETSc(), "pyopensn: PETSc failed to initialize.");
   log.SetColorEnabled(false);
   Initialize();
 }

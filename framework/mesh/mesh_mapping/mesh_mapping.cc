@@ -6,6 +6,7 @@
 #include "framework/logging/log.h"
 #include "framework/mesh/mesh/cell.h"
 #include "framework/mesh/mesh/mesh.h"
+#include "framework/utils/error.h"
 #include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_continuous.h"
 #include <algorithm>
 #include <limits>
@@ -107,12 +108,13 @@ void
 MeshMapping::Build(const std::shared_ptr<Mesh>& fine_grid, const std::shared_ptr<Mesh>& coarse_grid)
 
 {
-  if (mpi_comm.size() > 1)
-    OpenSnLogicalError("MeshMapping is not currently supported in parallel.");
-  if (fine_grid->GetDimension() != coarse_grid->GetDimension())
-    OpenSnLogicalError("Grid dimensions are not equal for mapping. Fine dimension = " +
-                       std::to_string(fine_grid->GetDimension()) +
-                       ", coarse dimension = " + std::to_string(coarse_grid->GetDimension()) + ".");
+  OpenSnLogicalErrorIf(mpi_comm.size() > 1,
+                       "Mesh mapping: Mapping runs only on one rank. The run has " +
+                         std::to_string(mpi_comm.size()) + " ranks.");
+  OpenSnLogicalErrorIf(
+    fine_grid->GetDimension() != coarse_grid->GetDimension(),
+    "Mesh mapping: The fine mesh has dimension " + std::to_string(fine_grid->GetDimension()) +
+      ", but the coarse mesh has dimension " + std::to_string(coarse_grid->GetDimension()) + ".");
 
   coarse_to_fine_.clear();
   fine_to_coarse_.clear();
@@ -134,10 +136,10 @@ MeshMapping::Build(const std::shared_ptr<Mesh>& fine_grid, const std::shared_ptr
         break;
       }
 
-    if (not fine_mapping.coarse_cell)
-      throw std::runtime_error("Failed to find a corresponding coarse cell for fine cell " +
-                               std::to_string(fine_cell.global_id) + " with centroid " +
-                               fine_cell.centroid.PrintStr() + ".");
+    OpenSnRuntimeErrorIf(not fine_mapping.coarse_cell,
+                         "Mesh mapping: No coarse cell contains fine cell " +
+                           std::to_string(fine_cell.global_id) + " with centroid " +
+                           fine_cell.centroid.PrintStr() + ".");
 
     coarse_to_fine_.at(fine_mapping.coarse_cell).fine_cells.push_back(fine_cell_ptr);
   }
@@ -157,10 +159,11 @@ MeshMapping::Build(const std::shared_ptr<Mesh>& fine_grid, const std::shared_ptr
       const auto& fine_cell = *fine_cell_ptr;
       total_fine_volume += fine_cell.volume;
     }
-    if (std::abs(total_fine_volume - coarse_cell.volume) > 1.e-6)
-      throw std::runtime_error("Coarse cell " + std::to_string(coarse_cell.global_id) +
-                               " with centroid " + coarse_cell.centroid.PrintStr() +
-                               " volumetric mapping failed.");
+    OpenSnRuntimeErrorIf(std::abs(total_fine_volume - coarse_cell.volume) > 1.e-6,
+                         "Mesh mapping: Coarse cell " + std::to_string(coarse_cell.global_id) +
+                           " with centroid " + coarse_cell.centroid.PrintStr() + " has volume " +
+                           ValueStr(coarse_cell.volume) + ", but its fine cells have volume " +
+                           ValueStr(total_fine_volume) + ".");
   }
 
   // Surface mapping; find the coarse cell face that contains a point of a fine cell face
@@ -198,10 +201,12 @@ MeshMapping::Build(const std::shared_ptr<Mesh>& fine_grid, const std::shared_ptr
         total_fine_face_area += fine_face.area;
       }
       const auto& coarse_face = coarse_cell.faces[coarse_face_i];
-      if (std::abs(total_fine_face_area - coarse_face.area) > 1.e-6)
-        throw std::runtime_error("Coarse cell " + std::to_string(coarse_cell.global_id) + " face " +
-                                 std::to_string(coarse_face_i) + " with centroid " +
-                                 coarse_face.centroid.PrintStr() + " surface mapping failed.");
+      OpenSnRuntimeErrorIf(std::abs(total_fine_face_area - coarse_face.area) > 1.e-6,
+                           "Mesh mapping: Face " + std::to_string(coarse_face_i) +
+                             " of coarse cell " + std::to_string(coarse_cell.global_id) +
+                             " with centroid " + coarse_face.centroid.PrintStr() + " has area " +
+                             ValueStr(coarse_face.area) + ", but its fine faces have area " +
+                             ValueStr(total_fine_face_area) + ".");
     }
   }
 }
@@ -210,8 +215,9 @@ const MeshMapping::CoarseMapping&
 MeshMapping::GetCoarseMapping(const Cell& coarse_cell) const
 {
   const auto it = coarse_to_fine_.find(&coarse_cell);
-  if (it == coarse_to_fine_.end())
-    OpenSnLogicalError("Mesh mapping: Coarse cell not found in mapping.");
+  OpenSnLogicalErrorIf(it == coarse_to_fine_.end(),
+                       "Mesh mapping: Coarse cell not found in mapping. Its global ID is " +
+                         std::to_string(coarse_cell.global_id) + ".");
   return it->second;
 }
 
@@ -219,8 +225,9 @@ const MeshMapping::FineMapping&
 MeshMapping::GetFineMapping(const Cell& fine_cell) const
 {
   const auto it = fine_to_coarse_.find(&fine_cell);
-  if (it == fine_to_coarse_.end())
-    OpenSnLogicalError("Mesh mapping: Fine cell not found in mapping.");
+  OpenSnLogicalErrorIf(it == fine_to_coarse_.end(),
+                       "Mesh mapping: Fine cell not found in mapping. Its global ID is " +
+                         std::to_string(fine_cell.global_id) + ".");
   return it->second;
 }
 

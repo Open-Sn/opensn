@@ -43,8 +43,8 @@ DistributedMeshGenerator::Execute()
 
       OpenSnInvalidArgumentIf(
         not current_umesh,
-        "No mesh was generated. DistributedMeshGenerator does not build a mesh of its own; "
-        "supply a mesh-generating step via \"inputs\".");
+        "DistributedMeshGenerator: No mesh was generated. It does not build a mesh of its own, "
+        "so inputs must hold a mesh generator.");
 
       cell_pids = PartitionMesh(*current_umesh, num_partitions);
     });

@@ -5,6 +5,7 @@
 #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
 #include "framework/parameters/input_parameters.h"
 #include "framework/runtime.h"
+#include "framework/utils/error.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/io/discrete_ordinates_problem_io.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/io/lbs_problem_io.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
@@ -100,22 +101,27 @@ CrossSectionSensitivityPostprocessor::CrossSectionSensitivityPostprocessor(
   else if (type == "production")
     sensitivity_type_ = SensitivityType::PRODUCTION;
   else
-    OpenSnInvalidArgument("Unsupported sensitivity_type \"" + type + "\".");
+    OpenSnInvalidArgument("CrossSectionSensitivityPostprocessor: Unsupported sensitivity_type \"" +
+                          type + "\". Expected \"sigma_t\", \"scatter\", or \"production\".");
 
   // Adjoint solves require the standard angular operators (see
   // LBSProblem::CheckConfigurationErrors), so sensitivities are only defined for them.
   for (const auto& groupset : do_problem_->GetGroupsets())
     OpenSnInvalidArgumentIf(
       groupset.quadrature->GetOperatorConstructionMethod() != OperatorConstructionMethod::STANDARD,
-      "Cross-section sensitivities are not supported with Galerkin quadrature operators "
+      "CrossSectionSensitivityPostprocessor: Cross-section sensitivities are not supported with "
+      "Galerkin quadrature operators "
       "(groupset " +
         std::to_string(groupset.id) + "). Use operator_method='standard'.");
 
   OpenSnInvalidArgumentIf(
     selected_group_.has_value() and selected_group_.value() >= do_problem_->GetNumGroups(),
-    "'group' must be less than " + std::to_string(do_problem_->GetNumGroups()) + ".");
+    "CrossSectionSensitivityPostprocessor: group (" + std::to_string(selected_group_.value_or(0)) +
+      ") must be less than the number of groups (" + std::to_string(do_problem_->GetNumGroups()) +
+      ").");
   OpenSnInvalidArgumentIf(params.IsParameterValid("moment") and params.IsParameterValid("ell"),
-                          "Specify either 'moment' or 'ell', not both.");
+                          "CrossSectionSensitivityPostprocessor: Specify either moment or ell, "
+                          "not both.");
 
   CreateSpatialRestriction();
   CreateEnergyRestriction();
@@ -155,10 +161,9 @@ CrossSectionSensitivityPostprocessor::CreateSpatialRestriction()
     const std::uint64_t local_count = cell_local_ids_[i].size();
     std::uint64_t global_count = 0;
     mpi_comm.all_reduce(local_count, global_count, mpi::op::sum<std::uint64_t>());
-    OpenSnInvalidArgumentIf(
-      global_count == 0,
-      "Spatial restriction " + std::to_string(i) +
-        " of CrossSectionSensitivityPostprocessor does not select any mesh cells.");
+    OpenSnInvalidArgumentIf(global_count == 0,
+                            "CrossSectionSensitivityPostprocessor: Spatial restriction " +
+                              std::to_string(i) + " does not select any mesh cells.");
   }
 }
 
@@ -218,23 +223,34 @@ CrossSectionSensitivityPostprocessor::ValidateSelectedCoefficient() const
   if (sensitivity_type_ == SensitivityType::PRODUCTION)
   {
     OpenSnInvalidArgumentIf(not selected_group_.has_value(),
-                            "'group' is required for production sensitivities.");
+                            "CrossSectionSensitivityPostprocessor: group is required for "
+                            "production sensitivities.");
     OpenSnInvalidArgumentIf(selected_group_.value() >= do_problem_->GetNumGroups(),
-                            "'group' must be a valid group index.");
+                            "CrossSectionSensitivityPostprocessor: group (" +
+                              std::to_string(selected_group_.value()) +
+                              ") must be less than the number of groups (" +
+                              std::to_string(do_problem_->GetNumGroups()) + ").");
     return;
   }
 
   OpenSnInvalidArgumentIf(not from_group_.has_value() or not to_group_.has_value(),
-                          "'from_group' and 'to_group' are required for scatter sensitivities.");
+                          "CrossSectionSensitivityPostprocessor: from_group and to_group are "
+                          "required for scatter sensitivities.");
   OpenSnInvalidArgumentIf(from_group_.value() >= do_problem_->GetNumGroups() or
                             to_group_.value() >= do_problem_->GetNumGroups(),
-                          "'from_group' and 'to_group' must be valid group indices.");
+                          "CrossSectionSensitivityPostprocessor: from_group (" +
+                            std::to_string(from_group_.value()) + ") and to_group (" +
+                            std::to_string(to_group_.value()) +
+                            ") must be less than the number of groups (" +
+                            std::to_string(do_problem_->GetNumGroups()) + ").");
 
-  OpenSnInvalidArgumentIf(scattering_moments_.empty(), "No scattering moments were selected.");
+  OpenSnInvalidArgumentIf(scattering_moments_.empty(),
+                          "CrossSectionSensitivityPostprocessor: No scattering moments were "
+                          "selected.");
   for (const auto ell : scattering_moments_)
     OpenSnInvalidArgumentIf(ell > do_problem_->GetScatteringOrder(),
-                            "Selected scattering moment must not exceed the problem's scattering "
-                            "order (" +
+                            "CrossSectionSensitivityPostprocessor: Scattering moment " +
+                              std::to_string(ell) + " exceeds the problem's scattering order (" +
                               std::to_string(do_problem_->GetScatteringOrder()) + ").");
 }
 
@@ -247,14 +263,14 @@ CrossSectionSensitivityPostprocessor::LoadAngularFluxes(
   OpenSnInvalidArgumentIf(
     (forward_angular_fluxes_prefix_.empty() or adjoint_angular_fluxes_prefix_.empty()) and
       do_problem_->HasUncollidedFlux(),
-    "sigma_t sensitivities are not available with an uncollided flux: the angular flux holds only "
-    "the collided part.");
+    "CrossSectionSensitivityPostprocessor: sigma_t sensitivities are not available with an "
+    "uncollided flux, because the angular flux holds only the collided part.");
 
   if (forward_angular_fluxes_prefix_.empty())
   {
     OpenSnInvalidArgumentIf(do_problem_->IsAdjoint(),
-                            "A forward angular-flux file is required when the problem's current "
-                            "solution is adjoint.");
+                            "CrossSectionSensitivityPostprocessor: A forward angular-flux file is "
+                            "required when the problem's current solution is adjoint.");
     forward_psi = do_problem_->GetPsiNewLocal();
   }
   else
@@ -267,11 +283,12 @@ CrossSectionSensitivityPostprocessor::LoadAngularFluxes(
   if (adjoint_angular_fluxes_prefix_.empty())
   {
     OpenSnInvalidArgumentIf(not do_problem_->IsAdjoint(),
-                            "An adjoint angular-flux file is required when the problem's current "
-                            "solution is forward.");
+                            "CrossSectionSensitivityPostprocessor: An adjoint angular-flux file is "
+                            "required when the problem's current solution is forward.");
     OpenSnInvalidArgumentIf(not do_problem_->IsAdjointSolutionReoriented(),
-                            "The current adjoint angular flux is still in solver orientation; "
-                            "solve the adjoint problem first.");
+                            "CrossSectionSensitivityPostprocessor: The current adjoint angular "
+                            "flux is still in solver orientation. Solve the adjoint problem "
+                            "first.");
     adjoint_psi = do_problem_->GetPsiNewLocal();
   }
   else
@@ -282,13 +299,20 @@ CrossSectionSensitivityPostprocessor::LoadAngularFluxes(
                                                   AdjointFluxOrientation::PHYSICAL);
 
   OpenSnInvalidArgumentIf(forward_psi.empty() or adjoint_psi.empty(),
-                          "sigma_t sensitivities require forward and adjoint angular fluxes.");
+                          "CrossSectionSensitivityPostprocessor: sigma_t sensitivities require "
+                          "forward and adjoint angular fluxes.");
   OpenSnInvalidArgumentIf(forward_psi.size() != adjoint_psi.size(),
-                          "Forward and adjoint angular fluxes have different groupset counts.");
+                          "CrossSectionSensitivityPostprocessor: The forward and adjoint angular "
+                          "fluxes have different groupset counts (" +
+                            std::to_string(forward_psi.size()) + " and " +
+                            std::to_string(adjoint_psi.size()) + ").");
   for (size_t gs = 0; gs < forward_psi.size(); ++gs)
     OpenSnInvalidArgumentIf(forward_psi[gs].size() != adjoint_psi[gs].size(),
-                            "Forward and adjoint angular flux groupset " + std::to_string(gs) +
-                              " have different sizes.");
+                            "CrossSectionSensitivityPostprocessor: The forward and adjoint angular "
+                            "fluxes of groupset " +
+                              std::to_string(gs) + " have different sizes (" +
+                              std::to_string(forward_psi[gs].size()) + " and " +
+                              std::to_string(adjoint_psi[gs].size()) + ").");
 }
 
 void
@@ -298,8 +322,8 @@ CrossSectionSensitivityPostprocessor::LoadFluxMoments(std::vector<double>& forwa
   if (forward_flux_moments_prefix_.empty())
   {
     OpenSnInvalidArgumentIf(do_problem_->IsAdjoint(),
-                            "A forward flux-moment file is required when the problem's current "
-                            "solution is adjoint.");
+                            "CrossSectionSensitivityPostprocessor: A forward flux-moment file is "
+                            "required when the problem's current solution is adjoint.");
     const auto phi_new = std::as_const(do_problem_->GetPhiNewLocal()).Data();
     forward_phi.assign(phi_new.begin(), phi_new.end());
   }
@@ -314,11 +338,12 @@ CrossSectionSensitivityPostprocessor::LoadFluxMoments(std::vector<double>& forwa
   if (adjoint_flux_moments_prefix_.empty())
   {
     OpenSnInvalidArgumentIf(not do_problem_->IsAdjoint(),
-                            "An adjoint flux-moment file is required when the problem's current "
-                            "solution is forward.");
+                            "CrossSectionSensitivityPostprocessor: An adjoint flux-moment file is "
+                            "required when the problem's current solution is forward.");
     OpenSnInvalidArgumentIf(not do_problem_->IsAdjointSolutionReoriented(),
-                            "The current adjoint flux moments are still in solver orientation; "
-                            "solve the adjoint problem first.");
+                            "CrossSectionSensitivityPostprocessor: The current adjoint flux "
+                            "moments are still in solver orientation. Solve the adjoint problem "
+                            "first.");
     const auto phi_new = std::as_const(do_problem_->GetPhiNewLocal()).Data();
     adjoint_phi.assign(phi_new.begin(), phi_new.end());
   }
@@ -331,10 +356,13 @@ CrossSectionSensitivityPostprocessor::LoadFluxMoments(std::vector<double>& forwa
                                  AdjointFluxOrientation::PHYSICAL);
 
   OpenSnInvalidArgumentIf(forward_phi.empty() or adjoint_phi.empty(),
-                          "scatter and production sensitivities require forward and adjoint flux "
-                          "moments.");
+                          "CrossSectionSensitivityPostprocessor: Scatter and production "
+                          "sensitivities require forward and adjoint flux moments.");
   OpenSnInvalidArgumentIf(forward_phi.size() != adjoint_phi.size(),
-                          "Forward and adjoint flux moments have different sizes.");
+                          "CrossSectionSensitivityPostprocessor: The forward and adjoint flux "
+                          "moments have different sizes (" +
+                            std::to_string(forward_phi.size()) + " and " +
+                            std::to_string(adjoint_phi.size()) + ").");
 }
 
 void
@@ -378,12 +406,15 @@ CrossSectionSensitivityPostprocessor::Execute()
 void
 CrossSectionSensitivityPostprocessor::ApplyKEigenvalueScaling(const double k_eff)
 {
-  OpenSnInvalidArgumentIf(k_eff <= 0.0, "The forward k-eigenvalue must be positive.");
+  OpenSnInvalidArgumentIf(k_eff <= 0.0,
+                          "CrossSectionSensitivityPostprocessor: k_eff (" + ValueStr(k_eff) +
+                            ") must be positive.");
   OpenSnLogicalErrorIf(not executed_,
-                       "ApplyKEigenvalueScaling requires the sensitivities of Execute.");
+                       "CrossSectionSensitivityPostprocessor: Call Execute before "
+                       "ApplyKEigenvalueScaling.");
   OpenSnLogicalErrorIf(k_eigenvalue_scaled_,
-                       "The sensitivities are already k-eigenvalue scaled. Call Execute to "
-                       "recompute them before scaling again.");
+                       "CrossSectionSensitivityPostprocessor: The sensitivities are already "
+                       "k-eigenvalue scaled. Call Execute to recompute them before scaling again.");
 
   std::vector<double> forward_phi;
   std::vector<double> adjoint_phi;
@@ -481,8 +512,9 @@ CrossSectionSensitivityPostprocessor::ComputeScatterSensitivity(
       coefficient_groupset = &groupset;
       break;
     }
-  OpenSnLogicalErrorIf(coefficient_groupset == nullptr,
-                       "Unable to identify groupset for scattering destination group.");
+  OpenSnInternalErrorIf(coefficient_groupset == nullptr,
+                        "CrossSectionSensitivityPostprocessor: No groupset contains to_group " +
+                          std::to_string(to_group) + ".");
   const auto& quadrature = *coefficient_groupset->quadrature;
   const auto& moment_map = quadrature.GetMomentToHarmonicsIndexMap();
   const auto num_moments = moment_map.size();
@@ -556,12 +588,16 @@ CrossSectionSensitivityPostprocessor::GetFissionProductionMatrix(const MultiGrou
   // production matrix is prompt only and the delayed production is added, as in the solvers.
   const auto& F = xs.GetProductionMatrix(false);
   OpenSnLogicalErrorIf(F.size() != num_groups,
-                       "The fission production matrix does not contain all energy groups.");
+                       "CrossSectionSensitivityPostprocessor: The fission production matrix has " +
+                         std::to_string(F.size()) + " rows. Expected " +
+                         std::to_string(num_groups) + ".");
   const bool include_delayed = UseDelayedNeutronProduction(*do_problem_);
   for (unsigned int g = 0; g < num_groups; ++g)
   {
     OpenSnLogicalErrorIf(F[g].size() != num_groups,
-                         "The fission production matrix does not contain all energy groups.");
+                         "CrossSectionSensitivityPostprocessor: Row " + std::to_string(g) +
+                           " of the fission production matrix has " + std::to_string(F[g].size()) +
+                           " entries. Expected " + std::to_string(num_groups) + ".");
     for (unsigned int gp = 0; gp < num_groups; ++gp)
       production[g * num_groups + gp] =
         F[g][gp] + (include_delayed ? ComputeDelayedFissionProduction(xs, g, gp) : 0.0);
@@ -603,7 +639,10 @@ CrossSectionSensitivityPostprocessor::ComputeProductionSensitivity(
 
     const auto& nu_sigma_f = xs->GetNuSigmaF();
     OpenSnLogicalErrorIf(group >= nu_sigma_f.size(),
-                         "Production sensitivity group is outside the fission XS data.");
+                         "CrossSectionSensitivityPostprocessor: group (" + std::to_string(group) +
+                           ") is outside the nu_sigma_f data of block " +
+                           std::to_string(cell.block_id) + ", which has " +
+                           std::to_string(nu_sigma_f.size()) + " groups.");
     if (nu_sigma_f[group] == 0.0)
     {
       if (not relative_)
@@ -636,8 +675,10 @@ CrossSectionSensitivityPostprocessor::ComputeProductionSensitivity(
   auto zero_block = no_block;
   mpi_comm.all_reduce(local_zero_block, zero_block, mpi::op::min<unsigned int>());
   OpenSnInvalidArgumentIf(zero_block != no_block,
-                          "The absolute production sensitivity to group " + std::to_string(group) +
-                            " is undefined in block " + std::to_string(zero_block) +
+                          "CrossSectionSensitivityPostprocessor: The absolute production "
+                          "sensitivity to group " +
+                            std::to_string(group) + " is undefined in block " +
+                            std::to_string(zero_block) +
                             ", where nu_sigma_f of that group is zero and does not define the "
                             "fission spectrum. Use relative=True, which is zero there, or exclude "
                             "the block.");
@@ -703,7 +744,8 @@ CrossSectionSensitivityPostprocessor::ScaleForKEigenvalueSensitivity(const doubl
                                                                      const double denominator)
 {
   OpenSnInvalidArgumentIf(std::abs(denominator) == 0.0,
-                          "The fission normalization denominator <psi_adj,F psi> is zero.");
+                          "CrossSectionSensitivityPostprocessor: The fission normalization "
+                          "denominator <psi_adj,F psi> is zero.");
 
   const double scale = sensitivity_type_ == SensitivityType::PRODUCTION
                          ? k_eff / denominator

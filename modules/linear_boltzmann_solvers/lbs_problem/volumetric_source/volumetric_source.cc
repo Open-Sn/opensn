@@ -11,6 +11,7 @@
 #include "framework/runtime.h"
 #include "framework/parameters/input_parameters.h"
 #include "framework/math/math_time_stepping.h"
+#include "framework/utils/error.h"
 #include <cmath>
 #include <memory>
 #include <limits>
@@ -71,30 +72,31 @@ VolumetricSource::VolumetricSource(const InputParameters& params)
     start_time_(params.GetParamValue<double>("start_time")),
     end_time_(params.GetParamValue<double>("end_time"))
 {
-  if (not logvol_ and block_ids_.empty())
-    throw std::invalid_argument("A volumetric source must be defined with a logical volume, "
-                                "block IDs, or both. Neither were specified.");
-  if (std::isnan(start_time_) or std::isnan(end_time_))
-    throw std::invalid_argument("Volumetric source start_time and end_time cannot be NaN.");
+  OpenSnInvalidArgumentIf(not logvol_ and block_ids_.empty(),
+                          "VolumetricSource: Specify logical_volume, block_ids, or both.");
+  OpenSnInvalidArgumentIf(std::isnan(start_time_) or std::isnan(end_time_),
+                          "VolumetricSource: start_time (" + ValueStr(start_time_) +
+                            ") and end_time (" + ValueStr(end_time_) + ") cannot be NaN.");
   const bool has_strength = not strength_.empty();
   const bool has_spatial_func = static_cast<bool>(function_);
   const bool has_strength_func = static_cast<bool>(strength_function_);
-  if ((has_strength ? 1 : 0) + (has_spatial_func ? 1 : 0) + (has_strength_func ? 1 : 0) == 0)
-    throw std::invalid_argument("Either a function or the source strength must be provided.");
+  OpenSnInvalidArgumentIf(
+    (has_strength ? 1 : 0) + (has_spatial_func ? 1 : 0) + (has_strength_func ? 1 : 0) == 0,
+    "VolumetricSource: Specify one of group_strength, func, or strength_function.");
   for (std::size_t g = 0; g < strength_.size(); ++g)
-    if (not std::isfinite(strength_[g]))
-      throw std::invalid_argument("Volumetric source group_strength[" + std::to_string(g) +
-                                  "] is not finite.");
-  if ((has_strength ? 1 : 0) + (has_spatial_func ? 1 : 0) + (has_strength_func ? 1 : 0) > 1)
-    throw std::invalid_argument(
-      "Specify only one of group_strength, func, or strength_function for a volumetric source.");
-  if (function_ and has_strength)
-    throw std::invalid_argument(
-      "If a function is provided, the source strength should not be set.");
-  if (has_strength_func && (start_time_ != -std::numeric_limits<double>::infinity() ||
-                            end_time_ != std::numeric_limits<double>::infinity()))
-    throw std::invalid_argument("strength_function cannot be used with start_time/end_time. "
-                                "Define time dependence in the callback or omit the time bounds.");
+    OpenSnInvalidArgumentIf(not std::isfinite(strength_[g]),
+                            "VolumetricSource: group_strength[" + std::to_string(g) + "] (" +
+                              ValueStr(strength_[g]) + ") is not finite.");
+  OpenSnInvalidArgumentIf(
+    (has_strength ? 1 : 0) + (has_spatial_func ? 1 : 0) + (has_strength_func ? 1 : 0) > 1,
+    "VolumetricSource: Specify only one of group_strength, func, or strength_function.");
+  OpenSnInvalidArgumentIf(function_ and has_strength,
+                          "VolumetricSource: group_strength cannot be set together with func.");
+  OpenSnInvalidArgumentIf(
+    has_strength_func && (start_time_ != -std::numeric_limits<double>::infinity() ||
+                          end_time_ != std::numeric_limits<double>::infinity()),
+    "VolumetricSource: strength_function cannot be used with start_time or end_time. Define the "
+    "time dependence in the callback or omit the time bounds.");
 }
 
 void
@@ -102,10 +104,11 @@ VolumetricSource::Initialize(const LBSProblem& lbs_problem)
 {
   // Set the source strength vector
   if (not function_ and not strength_function_ and not strength_.empty())
-    if (strength_.size() != lbs_problem.GetNumGroups())
-      throw std::invalid_argument("The number of groups in the source strength vector must "
-                                  "match the number of groups in the solver the source is "
-                                  "attached to.");
+    OpenSnInvalidArgumentIf(strength_.size() != lbs_problem.GetNumGroups(),
+                            "VolumetricSource: group_strength has " +
+                              std::to_string(strength_.size()) + " values, but problem \"" +
+                              lbs_problem.GetName() + "\" has " +
+                              std::to_string(lbs_problem.GetNumGroups()) + " groups.");
 
   auto grid = lbs_problem.GetGrid();
   // Set cell subscribers based on logical volumes, block IDs, or both
@@ -187,10 +190,9 @@ VolumetricSource::Evaluate(const Cell& cell,
   // throw, and the others would wait in the next collective. The scalar-flux check after each
   // groupset solve reports them on every rank.
   if (values.size() != num_groups)
-    throw std::runtime_error("Volumetric source callback for cell " +
-                             std::to_string(cell.global_id) + " returned " +
-                             std::to_string(values.size()) + " group values, expected " +
-                             std::to_string(num_groups) + ".");
+    OpenSnRuntimeError("VolumetricSource: The callback for cell " + std::to_string(cell.global_id) +
+                       " returned " + std::to_string(values.size()) + " group values. Expected " +
+                       std::to_string(num_groups) + ".");
   return values;
 }
 

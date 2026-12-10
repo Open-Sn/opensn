@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "framework/utils/error.h"
 #include <cstddef>
 #include <type_traits>
 #include <cassert>
@@ -281,10 +282,10 @@ public:
     size_t indices[]{static_cast<size_t>(args)...};
     for (int i = 0; i < D; ++i)
     {
-      if (indices[i] >= dimensions_[i])
-        throw std::out_of_range("Array index " + std::to_string(indices[i]) + " in dimension " +
-                                std::to_string(i) + " is out of bounds. The dimension has size " +
-                                std::to_string(dimensions_[i]) + ".");
+      OpenSnOutOfRangeIf(indices[i] >= dimensions_[i],
+                         "NDArray: Index " + std::to_string(indices[i]) + " in dimension " +
+                           std::to_string(i) + " is out of bounds. The dimension has size " +
+                           std::to_string(dimensions_[i]) + ".");
     }
     return storage_[ComputeIndex(args...)];
   }
@@ -325,10 +326,10 @@ public:
     size_t indices[]{static_cast<size_t>(args)...};
     for (int i = 0; i < D; ++i)
     {
-      if (indices[i] >= dimensions_[i])
-        throw std::out_of_range("Array index " + std::to_string(indices[i]) + " in dimension " +
-                                std::to_string(i) + " is out of bounds. The dimension has size " +
-                                std::to_string(dimensions_[i]) + ".");
+      OpenSnOutOfRangeIf(indices[i] >= dimensions_[i],
+                         "NDArray: Index " + std::to_string(indices[i]) + " in dimension " +
+                           std::to_string(i) + " is out of bounds. The dimension has size " +
+                           std::to_string(dimensions_[i]) + ".");
     }
     return storage_[ComputeIndex(args...)];
   }
@@ -377,21 +378,17 @@ public:
   template <typename... Args>
   size_t MapNDtoLin(Args... args) const
   {
-    if (sizeof...(args) != D)
-    {
-      throw std::invalid_argument("Number of arguments " + std::to_string(sizeof...(args)) +
-                                  " not equal to rank " + std::to_string(D));
-    }
+    OpenSnInvalidArgumentIf(sizeof...(args) != D,
+                            "NDArray: The number of indices (" + std::to_string(sizeof...(args)) +
+                              ") does not equal the rank (" + std::to_string(D) + ").");
 
     size_t indices[]{static_cast<size_t>(args)...};
     for (int i = 0; i < D; ++i)
     {
-      if (indices[i] >= dimensions_[i])
-      {
-        throw std::out_of_range("Index " + std::to_string(i) + " out of range " +
-                                std::to_string(indices[i]) + " must be <" +
-                                std::to_string(dimensions_[i]));
-      }
+      OpenSnOutOfRangeIf(indices[i] >= dimensions_[i],
+                         "NDArray: Index " + std::to_string(indices[i]) + " in dimension " +
+                           std::to_string(i) + " is out of bounds. The dimension has size " +
+                           std::to_string(dimensions_[i]) + ".");
     }
 
     return ComputeIndex(args...);
@@ -414,8 +411,9 @@ private:
   template <typename U>
   void SetDimensions(const std::vector<U>& dims)
   {
-    if (dims.size() > D)
-      throw std::invalid_argument("Number of dimension parameters exceeds the rank.");
+    OpenSnInvalidArgumentIf(dims.size() > D,
+                            "NDArray: The number of dimensions (" + std::to_string(dims.size()) +
+                              ") exceeds the rank (" + std::to_string(D) + ").");
     std::copy(dims.begin(), dims.end(), dimensions_.begin());
   }
 
@@ -428,8 +426,9 @@ private:
   template <typename U>
   void SetDimensions(const std::initializer_list<U>& dims)
   {
-    if (dims.size() > D)
-      throw std::invalid_argument("Number of dimension parameters exceeds the rank.");
+    OpenSnInvalidArgumentIf(dims.size() > D,
+                            "NDArray: The number of dimensions (" + std::to_string(dims.size()) +
+                              ") exceeds the rank (" + std::to_string(D) + ").");
     std::copy(dims.begin(), dims.end(), dimensions_.begin());
   }
 

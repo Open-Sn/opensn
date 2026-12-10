@@ -4,6 +4,7 @@
 #include "framework/mesh/io/mesh_io.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
+#include "framework/utils/error.h"
 #include <fstream>
 #include <cstdint>
 #include <limits>
@@ -53,8 +54,8 @@ ReadReal(std::ifstream& file, int data_size)
   {
     return ReadBinary<double>(file);
   }
-  throw std::logic_error("Gmsh binary files with " + std::to_string(data_size) +
-                         "-byte real numbers are not supported.");
+  OpenSnLogicalError("Gmsh 4.1 binary mesh reader: Files with " + std::to_string(data_size) +
+                     "-byte real numbers are not supported. Expected 4 or 8.");
 }
 
 void
@@ -63,8 +64,9 @@ ExpectEndSection(std::ifstream& file, const std::string& end_name)
   file.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
   std::string line;
   std::getline(file, line);
-  if (line != end_name)
-    throw std::logic_error("Missing expected section terminator " + end_name);
+  OpenSnLogicalErrorIf(line != end_name,
+                       "Gmsh 4.1 binary mesh reader: Missing the section terminator \"" + end_name +
+                         "\".");
 }
 
 std::string
@@ -144,8 +146,8 @@ MeshIO::FromGmshV41(const UnpartitionedMesh::Options& options)
   const std::string format_section_name = "$MeshFormat";
 
   std::ifstream file(options.file_name);
-  if (not file.is_open())
-    throw std::runtime_error(fname + ": Failed to open file " + options.file_name);
+  OpenSnRuntimeErrorIf(not file.is_open(),
+                       fname + ": Failed to open \"" + options.file_name + "\".");
 
   // Check file format version
   std::string file_line;
@@ -159,8 +161,8 @@ MeshIO::FromGmshV41(const UnpartitionedMesh::Options& options)
   double gmsh_version = 0.0;
   int file_type = 0;
   int data_size = 0;
-  if (!(iss >> gmsh_version >> file_type >> data_size) or gmsh_version != 4.1)
-    throw std::logic_error(fname + ": Only Gmsh version 4.1 format is supported.");
+  OpenSnLogicalErrorIf(!(iss >> gmsh_version >> file_type >> data_size) or gmsh_version != 4.1,
+                       fname + ": \"" + options.file_name + "\" is not a Gmsh 4.1 file.");
 
   file.close();
 
@@ -169,7 +171,8 @@ MeshIO::FromGmshV41(const UnpartitionedMesh::Options& options)
   if (file_type == 0)
     return FromGmshV41ASCII(options);
 
-  throw std::logic_error(fname + ": Unsupported Gmsh file type.");
+  OpenSnLogicalError(fname + ": \"" + options.file_name + "\" has file type " +
+                     std::to_string(file_type) + ". Expected 0 (ASCII) or 1 (binary).");
 }
 
 std::shared_ptr<UnpartitionedMesh>
@@ -184,8 +187,8 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
 
   // Open file
   std::ifstream file(options.file_name);
-  if (not file.is_open())
-    throw std::runtime_error(fname + ": Failed to open file " + options.file_name);
+  OpenSnRuntimeErrorIf(not file.is_open(),
+                       fname + ": Failed to open \"" + options.file_name + "\".");
 
   std::string file_line;
   std::istringstream iss;
@@ -223,8 +226,8 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
     std::getline(file, file_line);
     iss = std::istringstream(file_line);
     int num_physical_names = 0;
-    if (not(iss >> num_physical_names))
-      throw std::logic_error(fname + ": Failed to read the number of nodes.");
+    OpenSnLogicalErrorIf(not(iss >> num_physical_names),
+                         fname + ": Failed to read the number of physical names.");
 
     for (int n = 0; n < num_physical_names; n++)
     {
@@ -232,16 +235,18 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
       iss = std::istringstream(file_line);
 
       int dim = 0;
-      if (not(iss >> dim))
-        throw std::logic_error(fname + ": Failed to read physical name dimension.");
+      OpenSnLogicalErrorIf(not(iss >> dim),
+                           fname + ": Failed to read the dimension of physical name " +
+                             std::to_string(n) + ".");
 
       int phys_name_id = 0;
-      if (not(iss >> phys_name_id))
-        throw std::logic_error(fname + ": Failed to read physical name ID.");
+      OpenSnLogicalErrorIf(not(iss >> phys_name_id),
+                           fname + ": Failed to read the tag of physical name " +
+                             std::to_string(n) + ".");
 
       std::string name;
-      if (not(iss >> name))
-        throw std::logic_error(fname + ": Failed to read physical name.");
+      OpenSnLogicalErrorIf(not(iss >> name),
+                           fname + ": Failed to read physical name " + std::to_string(n) + ".");
       name = name.substr(1, name.length() - 2);
 
       physical_names[{dim, phys_name_id}] = name;
@@ -258,8 +263,8 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
   std::getline(file, file_line);
   iss = std::istringstream(file_line);
   size_t num_points = 0, num_curves = 0, num_surfaces = 0, num_volumes = 0;
-  if (!(iss >> num_points >> num_curves >> num_surfaces >> num_volumes))
-    throw std::logic_error(fname + ": Failed to read number of entitities.");
+  OpenSnLogicalErrorIf(!(iss >> num_points >> num_curves >> num_surfaces >> num_volumes),
+                       fname + ": Failed to read the number of entities.");
 
   // Skip point entities
   for (size_t i = 0; i < num_points; ++i)
@@ -277,12 +282,12 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
       double minx = 0.0, miny = 0.0, minz = 0.0, maxx = 0.0, maxy = 0.0, maxz = 0.0;
       std::getline(file, file_line);
       iss = std::istringstream(file_line);
-      if (not(iss >> entity_tag >> minx >> miny >> minz >> maxx >> maxy >> maxz >>
-              num_physical_tags))
-        throw std::logic_error(fname + ": Failed to read an entity of the $Entities section.");
-      if (num_physical_tags > 0 and not(iss >> physical_tag))
-        throw std::logic_error(fname + ": Failed to read the physical tag of entity " +
-                               std::to_string(entity_tag) + ".");
+      OpenSnLogicalErrorIf(
+        not(iss >> entity_tag >> minx >> miny >> minz >> maxx >> maxy >> maxz >> num_physical_tags),
+        fname + ": Failed to read an entity of the $Entities section.");
+      OpenSnLogicalErrorIf(num_physical_tags > 0 and not(iss >> physical_tag),
+                           fname + ": Failed to read the physical tag of entity " +
+                             std::to_string(entity_tag) + ".");
       if (num_physical_tags > 1)
         ++num_multi_tag_entities;
       entity_map[entity_tag] = physical_tag;
@@ -303,11 +308,11 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
   std::getline(file, file_line);
   iss = std::istringstream(file_line);
   size_t num_entity_blocks = 0, num_nodes = 0, min_node_tag = 0, max_node_tag = 0;
-  if (not(iss >> num_entity_blocks >> num_nodes >> min_node_tag >> max_node_tag))
-    throw std::logic_error(fname + ": Failed to read the number of node entity blocks.");
-  if (num_nodes == 0)
-    throw std::logic_error(fname + ": The $Nodes section reports 0 nodes; at least one node is "
-                                   "required.");
+  OpenSnLogicalErrorIf(not(iss >> num_entity_blocks >> num_nodes >> min_node_tag >> max_node_tag),
+                       fname + ": Failed to read the header of the $Nodes section.");
+  OpenSnLogicalErrorIf(num_nodes == 0,
+                       fname + ": The $Nodes section reports 0 nodes. At least one node is "
+                               "required.");
 
   auto& vertices = mesh->GetVertices();
   vertices.clear();
@@ -321,8 +326,8 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
     size_t num_nodes_in_block = 0;
     if (not(iss >> entity_dim >> entity_tag >> parametric >> num_nodes_in_block))
     {
-      throw std::logic_error(fname + ": Failed to read number of nodes in block " +
-                             std::to_string(n) + ".");
+      OpenSnLogicalError(fname + ": Failed to read the number of nodes in node block " +
+                         std::to_string(n) + ".");
     }
 
     std::vector<size_t> node_tags(num_nodes_in_block);
@@ -381,8 +386,9 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
   std::getline(file, file_line);
   iss = std::istringstream(file_line);
   size_t num_elements = 0, min_element_tag = 0, max_element_tag = 0;
-  if (not(iss >> num_entity_blocks >> num_elements >> min_element_tag >> max_element_tag))
-    throw std::logic_error(fname + ": Failed to read number of element entity blocks.");
+  OpenSnLogicalErrorIf(
+    not(iss >> num_entity_blocks >> num_elements >> min_element_tag >> max_element_tag),
+    fname + ": Failed to read the header of the $Elements section.");
 
   for (size_t n = 0; n < num_entity_blocks; ++n)
   {
@@ -392,8 +398,8 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
     size_t num_elems_in_block = 0;
     if (not(iss >> entity_dim >> entity_tag >> element_type >> num_elems_in_block))
     {
-      throw std::logic_error(fname + ": Failed to read number of elements in block " +
-                             std::to_string(n));
+      OpenSnLogicalError(fname + ": Failed to read the number of elements in element block " +
+                         std::to_string(n) + ".");
     }
 
     // Skip point type element
@@ -410,8 +416,9 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
       break;
     }
 
-    if (not IsElementSupported(element_type))
-      throw std::logic_error(fname + ": Found unsupported element type.");
+    OpenSnLogicalErrorIf(not IsElementSupported(element_type),
+                         fname + ": Element block " + std::to_string(n) + " has element type " +
+                           std::to_string(element_type) + ", which is not supported.");
 
     for (size_t i = 0; i < num_elems_in_block; ++i)
       std::getline(file, file_line);
@@ -425,8 +432,9 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
 
   std::getline(file, file_line);
   iss = std::istringstream(file_line);
-  if (not(iss >> num_entity_blocks >> num_elements >> min_element_tag >> max_element_tag))
-    throw std::logic_error(fname + ": Failed to read number of element entity blocks.");
+  OpenSnLogicalErrorIf(
+    not(iss >> num_entity_blocks >> num_elements >> min_element_tag >> max_element_tag),
+    fname + ": Failed to read the header of the $Elements section.");
 
   std::vector<std::tuple<size_t, int, unsigned int, std::vector<size_t>>> element_data;
   for (size_t n = 0; n < num_entity_blocks; ++n)
@@ -437,8 +445,8 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
     size_t num_elems_in_block = 0;
     if (not(iss >> entity_dim >> entity_tag >> element_type >> num_elems_in_block))
     {
-      throw std::logic_error(fname + ": Failed to read number of elements in block " +
-                             std::to_string(n) + ".");
+      OpenSnLogicalError(fname + ": Failed to read the number of elements in element block " +
+                         std::to_string(n) + ".");
     }
 
     // Skip point type elements
@@ -458,8 +466,8 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
       physical_reg = volume_entities[entity_tag];
     if (physical_reg == -1)
     {
-      throw std::logic_error(fname + ": Failed to map physical region for block " +
-                             std::to_string(n) + ".");
+      OpenSnLogicalError(fname + ": Element block " + std::to_string(n) + " has entity dimension " +
+                         std::to_string(entity_dim) + ". Expected 1, 2, or 3.");
     }
 
     int num_cell_nodes = 0;
@@ -542,11 +550,11 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
     for (size_t i = 0; i < node_tags.size(); ++i)
       nodes[i] = node_tags[i] - 1;
     for (const auto vid : nodes)
-      if (vid >= vertices.size())
-        throw std::logic_error(fname + ": An element references vertex index " +
-                               std::to_string(vid + 1) + ", but only " +
-                               std::to_string(vertices.size()) +
-                               " vertices were read from the $Nodes section.");
+      OpenSnLogicalErrorIf(vid >= vertices.size(),
+                           fname + ": Element " + std::to_string(element_tag) +
+                             " references vertex index " + std::to_string(vid + 1) + ", but only " +
+                             std::to_string(vertices.size()) +
+                             " vertices were read from the $Nodes section.");
     cell.vertex_ids = nodes;
 
     // Populate faces
@@ -603,8 +611,8 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
     else if (element_type == 6 or element_type == 7) // prism or pyramid
       AddGmshPrismOrPyramidFaces(element_type, cell);
     else
-      throw std::runtime_error(fname + ": Gmsh element type " + std::to_string(element_type) +
-                               " is not supported.");
+      OpenSnRuntimeError(fname + ": Gmsh element type " + std::to_string(element_type) +
+                         " is not supported.");
 
   } // for elements
 
@@ -662,8 +670,8 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
   const std::string physical_names_section_name = "$PhysicalNames";
 
   std::ifstream file(options.file_name, std::ios::binary);
-  if (not file.is_open())
-    throw std::runtime_error(fname + ": Failed to open file " + options.file_name);
+  OpenSnRuntimeErrorIf(not file.is_open(),
+                       fname + ": Failed to open \"" + options.file_name + "\".");
   std::string line;
   std::istringstream iss;
 
@@ -690,8 +698,8 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
         std::getline(file, line);
         iss = std::istringstream(line);
         int num_physical_names = 0;
-        if (not(iss >> num_physical_names))
-          throw std::logic_error(fname + ": Failed to read number of physical names.");
+        OpenSnLogicalErrorIf(not(iss >> num_physical_names),
+                             fname + ": Failed to read the number of physical names.");
         for (int n = 0; n < num_physical_names; n++)
         {
           std::getline(file, line);
@@ -699,8 +707,8 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
           int dim = 0;
           int phys_name_id = 0;
           std::string name;
-          if (not(iss >> dim >> phys_name_id >> name))
-            throw std::logic_error(fname + ": Failed to read physical name.");
+          OpenSnLogicalErrorIf(not(iss >> dim >> phys_name_id >> name),
+                               fname + ": Failed to read physical name " + std::to_string(n) + ".");
           name = name.substr(1, name.length() - 2);
           physical_names[{dim, phys_name_id}] = name;
         }
@@ -726,8 +734,8 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
       {
         std::getline(file, line);
         iss = std::istringstream(line);
-        if (not(iss >> num_points >> num_curves >> num_surfaces >> num_volumes))
-          throw std::logic_error(fname + ": Failed to read number of entities.");
+        OpenSnLogicalErrorIf(not(iss >> num_points >> num_curves >> num_surfaces >> num_volumes),
+                             fname + ": Failed to read the number of entities.");
         for (size_t i = 0; i < num_points; ++i)
           std::getline(file, line);
 
@@ -741,13 +749,12 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
             double minx = 0.0, miny = 0.0, minz = 0.0, maxx = 0.0, maxy = 0.0, maxz = 0.0;
             std::getline(file, line);
             iss = std::istringstream(line);
-            if (not(iss >> entity_tag >> minx >> miny >> minz >> maxx >> maxy >> maxz >>
-                    num_physical_tags))
-              throw std::logic_error(fname +
-                                     ": Failed to read an entity of the $Entities section.");
-            if (num_physical_tags > 0 and not(iss >> physical_tag))
-              throw std::logic_error(fname + ": Failed to read the physical tag of entity " +
-                                     std::to_string(entity_tag) + ".");
+            OpenSnLogicalErrorIf(not(iss >> entity_tag >> minx >> miny >> minz >> maxx >> maxy >>
+                                     maxz >> num_physical_tags),
+                                 fname + ": Failed to read an entity of the $Entities section.");
+            OpenSnLogicalErrorIf(num_physical_tags > 0 and not(iss >> physical_tag),
+                                 fname + ": Failed to read the physical tag of entity " +
+                                   std::to_string(entity_tag) + ".");
             if (num_physical_tags > 1)
               ++num_multi_tag_entities;
             entity_map[entity_tag] = physical_tag;
@@ -766,9 +773,13 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
         num_surfaces = ReadSize(file);
         num_volumes = ReadSize(file);
         const size_t max_reasonable = 10'000'000;
-        if (num_points > max_reasonable or num_curves > max_reasonable or
-            num_surfaces > max_reasonable or num_volumes > max_reasonable)
-          throw std::logic_error(fname + ": $Entities binary counts are invalid.");
+        OpenSnLogicalErrorIf(num_points > max_reasonable or num_curves > max_reasonable or
+                               num_surfaces > max_reasonable or num_volumes > max_reasonable,
+                             fname + ": The $Entities section has invalid entity counts (" +
+                               std::to_string(num_points) + " points, " +
+                               std::to_string(num_curves) + " curves, " +
+                               std::to_string(num_surfaces) + " surfaces, " +
+                               std::to_string(num_volumes) + " volumes).");
 
         size_t num_multi_tag_entities_bin = 0;
         auto read_entity_bin = [&](std::map<int, int>& entity_map, size_t num_entities)
@@ -805,8 +816,10 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
           (void)ReadReal(file, data_size);
           const size_t num_physical_tags = ReadSize(file);
           const size_t max_tags = 1'000'000;
-          if (num_physical_tags > max_tags)
-            throw std::logic_error(fname + ": $Entities point has too many physical tags.");
+          OpenSnLogicalErrorIf(num_physical_tags > max_tags,
+                               fname + ": Point entity " + std::to_string(i) + " has " +
+                                 std::to_string(num_physical_tags) +
+                                 " physical tags, which is not valid.");
           if (num_physical_tags > 0)
             ReadUInt32(file);
           for (size_t t = 1; t < num_physical_tags; ++t)
@@ -826,9 +839,9 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
       const uint64_t num_nodes = ReadSize(file);
       ReadSize(file); // min_node_tag
       ReadSize(file); // max_node_tag
-      if (num_nodes == 0)
-        throw std::logic_error(fname + ": The $Nodes section reports 0 nodes; at least one node "
-                                       "is required.");
+      OpenSnLogicalErrorIf(num_nodes == 0,
+                           fname + ": The $Nodes section reports 0 nodes. At least one node "
+                                   "is required.");
 
       auto& vertices = mesh->GetVertices();
       vertices.clear();
@@ -860,8 +873,9 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
     }
     else if (element_section_name == line)
     {
-      if (not have_entities)
-        throw std::logic_error(fname + ": Missing $Entities section for element mapping.");
+      OpenSnLogicalErrorIf(not have_entities,
+                           fname + ": The $Entities section must come before the $Elements "
+                                   "section.");
 
       const uint64_t num_entity_blocks = ReadSize(file);
       const uint64_t num_elements = ReadSize(file);
@@ -958,8 +972,9 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
           continue;
         }
 
-        if (not IsElementSupported(element_type))
-          throw std::logic_error(fname + ": Found unsupported element type.");
+        OpenSnLogicalErrorIf(not IsElementSupported(element_type),
+                             fname + ": Element block " + std::to_string(n) + " has element type " +
+                               std::to_string(element_type) + ", which is not supported.");
 
         int physical_reg = -1;
         if (entity_dim == 1)
@@ -970,8 +985,9 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
           physical_reg = volume_entities[entity_tag];
         if (physical_reg == -1)
         {
-          throw std::logic_error(fname + ": Failed to map physical region for block " +
-                                 std::to_string(n) + ".");
+          OpenSnLogicalError(fname + ": Element block " + std::to_string(n) +
+                             " has entity dimension " + std::to_string(entity_dim) +
+                             ". Expected 1, 2, or 3.");
         }
 
         int num_cell_nodes = 0;
@@ -1040,11 +1056,11 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
           for (size_t k = 0; k < node_tags.size(); ++k)
             nodes[k] = node_tags[k] - 1;
           for (const auto vid : nodes)
-            if (vid >= mesh->GetVertices().size())
-              throw std::logic_error(fname + ": An element references vertex index " +
-                                     std::to_string(vid + 1) + ", but only " +
-                                     std::to_string(mesh->GetVertices().size()) +
-                                     " vertices were read from the $Nodes section.");
+            OpenSnLogicalErrorIf(vid >= mesh->GetVertices().size(),
+                                 fname + ": An element references vertex index " +
+                                   std::to_string(vid + 1) + ", but only " +
+                                   std::to_string(mesh->GetVertices().size()) +
+                                   " vertices were read from the $Nodes section.");
           cell.vertex_ids = nodes;
 
           if (element_type == 1)

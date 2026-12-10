@@ -5,6 +5,7 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/sweep_boundary.h"
 #include "framework/math/math.h"
+#include "framework/utils/error.h"
 #include <algorithm>
 #include <vector>
 
@@ -32,8 +33,7 @@ public:
   std::uint64_t
   GetOffsetToAngleset(const FaceNode& face_node, AngleSet& anglset, bool is_outgoing) override
   {
-    if (is_outgoing)
-      throw std::logic_error("VacuumBoundary does not support outgoing flux.");
+    OpenSnInternalErrorIf(is_outgoing, "Vacuum boundary: Outgoing angular flux is not stored.");
     return 0;
   }
 

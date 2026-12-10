@@ -17,23 +17,23 @@ FluxMomentLayout::FluxMomentLayout(std::uint64_t num_local_nodes,
     num_groups_(num_groups),
     num_local_dofs_(static_cast<std::size_t>(num_local_nodes) * num_moments * num_groups)
 {
-  OpenSnLogicalErrorIf(groupsets.empty(), "FluxMomentLayout: at least one groupset is required.");
+  OpenSnInternalErrorIf(groupsets.empty(), "Flux-moment layout: There are no groupsets.");
   unsigned int next_group = 0;
   for (std::size_t gs = 0; gs < groupsets.size(); ++gs)
   {
     const auto& range = groupsets[gs];
-    OpenSnLogicalErrorIf(range.first_group != next_group or range.num_groups == 0 or
-                           range.num_groups > num_groups - range.first_group,
-                         "FluxMomentLayout: groupset " + std::to_string(gs) + " with groups [" +
-                           std::to_string(range.first_group) + ", " +
-                           std::to_string(range.first_group + range.num_groups) +
-                           ") does not continue a consecutive partition of " +
-                           std::to_string(num_groups) + " groups.");
+    OpenSnInternalErrorIf(range.first_group != next_group or range.num_groups == 0 or
+                            range.num_groups > num_groups - range.first_group,
+                          "Flux-moment layout: Groupset " + std::to_string(gs) + " with groups [" +
+                            std::to_string(range.first_group) + ", " +
+                            std::to_string(range.first_group + range.num_groups) +
+                            ") does not continue a consecutive partition of " +
+                            std::to_string(num_groups) + " groups.");
     next_group += range.num_groups;
   }
-  OpenSnLogicalErrorIf(next_group != num_groups,
-                       "FluxMomentLayout: the groupsets cover " + std::to_string(next_group) +
-                         " of " + std::to_string(num_groups) + " groups.");
+  OpenSnInternalErrorIf(next_group != num_groups,
+                        "Flux-moment layout: The groupsets cover " + std::to_string(next_group) +
+                          " of " + std::to_string(num_groups) + " groups.");
 
   // [groupset][node][moment][group in groupset]: each groupset is one block of
   // nodes x moments x (its groups) entries, and a group's stride is the size of its groupset.
@@ -75,8 +75,8 @@ std::vector<double>
 FluxMomentLayout::ToNodeMomentGroupOrder(std::span<const double> values) const
 {
   OpenSnInvalidArgumentIf(values.size() != num_local_dofs_,
-                          "Flux moment layout conversion: got " + std::to_string(values.size()) +
-                            " values, expected " + std::to_string(num_local_dofs_) + ".");
+                          "Flux-moment layout: Got " + std::to_string(values.size()) +
+                            " values. Expected " + std::to_string(num_local_dofs_) + ".");
   std::vector<double> ordered(num_local_dofs_);
   std::size_t k = 0;
   for (std::uint64_t node = 0; node < num_local_nodes_; ++node)
@@ -90,8 +90,8 @@ std::vector<double>
 FluxMomentLayout::FromNodeMomentGroupOrder(std::span<const double> values) const
 {
   OpenSnInvalidArgumentIf(values.size() != num_local_dofs_,
-                          "Flux moment layout conversion: got " + std::to_string(values.size()) +
-                            " values, expected " + std::to_string(num_local_dofs_) + ".");
+                          "Flux-moment layout: Got " + std::to_string(values.size()) +
+                            " values. Expected " + std::to_string(num_local_dofs_) + ".");
   std::vector<double> mapped(num_local_dofs_);
   std::size_t k = 0;
   for (std::uint64_t node = 0; node < num_local_nodes_; ++node)

@@ -5,6 +5,7 @@
 
 #include "framework/parameters/parameter_block.h"
 #include "framework/data_types/vector.h"
+#include "framework/utils/error.h"
 #include <pybind11/pybind11.h>
 #include <cstddef>
 #include <functional>
@@ -72,10 +73,8 @@ pop_cast(py::kwargs& kwargs, const std::string& key, const py::object& default_v
 inline py::object
 pop_cast(py::kwargs& kwargs, const std::string& key)
 {
-  if (!kwargs.contains(key.c_str()))
-  {
-    throw std::runtime_error("Key \"" + key + "\" must be provided.\n");
-  }
+  OpenSnRuntimeErrorIf(!kwargs.contains(key.c_str()),
+                       "Keyword argument \"" + key + "\" must be provided.");
   return kwargs.attr("pop")(key);
 }
 
@@ -88,12 +87,11 @@ extract_args_tuple(py::kwargs& kwargs,
                      std::vector<std::pair<std::string, py::object>>())
 {
   // check size
-  if (required_keys.size() + optional_keys.size() != sizeof...(Args))
-  {
-    throw std::runtime_error(
-      "Mismatch number of arguments. "
-      "This is a dev bug, please contact OpenSn developpers for this issue!");
-  }
+  OpenSnRuntimeErrorIf(required_keys.size() + optional_keys.size() != sizeof...(Args),
+                       "Python binding: The binding lists " +
+                         std::to_string(required_keys.size() + optional_keys.size()) +
+                         " keyword arguments, but the function takes " +
+                         std::to_string(sizeof...(Args)) + ". This is a bug in OpenSn.");
   // initialize retriever
   std::size_t index = 0;
   auto retriever = [&](auto& arg)
@@ -118,14 +116,14 @@ extract_args_tuple(py::kwargs& kwargs,
   if (!kwargs.empty())
   {
     std::ostringstream err_log;
-    err_log << "Unknown arguments(s):";
+    err_log << "Unknown keyword argument(s):";
     for (const auto& item : kwargs)
     {
       std::string key = py::str(item.first);
       err_log << " \"" << key << "\"";
     }
     err_log << ".";
-    throw std::runtime_error(err_log.str());
+    OpenSnRuntimeError(err_log.str());
   }
   return args;
 }

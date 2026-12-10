@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_discontinuous.h"
+#include "framework/utils/error.h"
 #include "framework/math/unknown_manager/unknown_manager.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/utils/timer.h"
@@ -109,8 +110,11 @@ PieceWiseLinearDiscontinuous::OrderNodes()
   {
     const auto& global_id_list = ghost_cell_ids_consolidated.at(pid);
 
-    if (mapping_list.size() != global_id_list.size())
-      throw std::logic_error("PieceWiseLinearDiscontinuous: Ghost cell mapping error");
+    OpenSnInternalErrorIf(mapping_list.size() != global_id_list.size(),
+                          "PieceWiseLinearDiscontinuous: Rank " + std::to_string(pid) +
+                            " returned " + std::to_string(mapping_list.size()) +
+                            " ghost cell mappings for " + std::to_string(global_id_list.size()) +
+                            " requested cells.");
 
     const size_t list_size = mapping_list.size();
     for (size_t k = 0; k < list_size; ++k)
@@ -280,9 +284,9 @@ PieceWiseLinearDiscontinuous::MapDOF(const Cell& cell,
     if (not found)
     {
       std::ostringstream oss;
-      oss << "PieceWiseLinearDiscontinuous: Mapping failed for cell (global index = "
-          << cell.global_id << ", partition id = " << cell.partition_id << ")";
-      throw std::runtime_error(oss.str());
+      oss << "PieceWiseLinearDiscontinuous: Cell " << cell.global_id << " (partition "
+          << cell.partition_id << ") is neither local nor a ghost.";
+      OpenSnRuntimeError(oss.str());
     }
 
     if (storage == UnknownStorageType::BLOCK)
@@ -346,9 +350,9 @@ PieceWiseLinearDiscontinuous::MapDOFLocal(const Cell& cell,
     if (not found)
     {
       std::stringstream oss;
-      oss << "PieceWiseLinearDiscontinuous: Mapping failed for cell (global index = "
-          << cell.global_id << ", partition id = " << cell.partition_id << ")";
-      throw std::runtime_error(oss.str());
+      oss << "PieceWiseLinearDiscontinuous: Cell " << cell.global_id << " (partition "
+          << cell.partition_id << ") is neither local nor a ghost.";
+      OpenSnRuntimeError(oss.str());
     }
 
     if (storage == UnknownStorageType::BLOCK)

@@ -31,7 +31,7 @@ public:
   {
     OpenSnInvalidArgumentIf(
       not(std::isfinite(point.x) and std::isfinite(point.y) and std::isfinite(point.z)),
-      "Point interpolation requires finite coordinates.");
+      "FieldFunctionInterpolationPoint: The point of interest must have finite coordinates.");
     point_of_interest_ = point;
   }
 

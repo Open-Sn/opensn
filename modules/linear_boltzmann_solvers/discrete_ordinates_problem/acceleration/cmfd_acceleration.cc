@@ -86,9 +86,9 @@ ThrowIfAnyRankCounted(const std::vector<std::pair<std::size_t, std::string>>& lo
   std::vector<std::size_t> counts(local_counts.size(), 0);
   opensn::mpi_comm.all_reduce(local_counts, counts, mpi::op::sum<std::size_t>());
   for (std::size_t i = 0; i < counts.size(); ++i)
-    if (counts[i] > 0)
-      throw std::logic_error("CMFD homogenization: " + std::to_string(counts[i]) + " " +
-                             local_failures[i].second + ".");
+    OpenSnLogicalErrorIf(counts[i] > 0,
+                         "CMFD homogenization: " + std::to_string(counts[i]) + " " +
+                           local_failures[i].second + ".");
 }
 
 // Whether an MPI all-to-all buffer of this many values fits the int counts MPI uses.
@@ -147,8 +147,8 @@ InterfaceDiffusionCoefficient(const double owner_half_transmissibility,
   const bool owner_infinite = std::isinf(owner_half_transmissibility);
   const bool neighbor_infinite = std::isinf(neighbor_half_transmissibility);
   OpenSnLogicalErrorIf(owner_infinite and neighbor_infinite,
-                       "The centroids of two neighboring CMFD coarse cells both lie on their "
-                       "common face.");
+                       "CMFD coarse mesh: The centroids of two neighboring coarse cells both lie "
+                       "on their common face.");
   if (owner_infinite)
     return neighbor_half_transmissibility;
   if (neighbor_infinite)
@@ -228,7 +228,10 @@ NormalizedCoarseFluxChange(const std::vector<double>& phi_old,
 double
 RelativeL2Difference(const std::vector<double>& lhs, const std::vector<double>& rhs)
 {
-  OpenSnInvalidArgumentIf(lhs.size() != rhs.size(), "RelativeL2Difference vector size mismatch.");
+  OpenSnInvalidArgumentIf(lhs.size() != rhs.size(),
+                          "CMFD: The two flux vectors of a relative difference have " +
+                            std::to_string(lhs.size()) + " and " + std::to_string(rhs.size()) +
+                            " values.");
   double numerator = 0.0;
   double denominator = 0.0;
   for (std::size_t i = 0; i < lhs.size(); ++i)
@@ -392,8 +395,8 @@ OptionalDoubles(const ParameterBlock& block, const std::string& key)
   if (not block.Has(key))
     return values;
   const auto& array = block.GetParam(key);
-  if (array.GetType() != ParameterBlockType::ARRAY)
-    throw std::invalid_argument("CMFDAcceleration coarse_mesh: \"" + key + "\" must be a list.");
+  OpenSnInvalidArgumentIf(array.GetType() != ParameterBlockType::ARRAY,
+                          "CMFDAcceleration coarse_mesh: \"" + key + "\" must be a list.");
   for (const auto& element : array.GetParameters())
   {
     if (element.GetType() == ParameterBlockType::INTEGER)
@@ -401,8 +404,7 @@ OptionalDoubles(const ParameterBlock& block, const std::string& key)
     else if (element.GetType() == ParameterBlockType::FLOAT)
       values.push_back(element.GetValue().GetFloatValue());
     else
-      throw std::invalid_argument("CMFDAcceleration coarse_mesh: \"" + key +
-                                  "\" must hold numbers.");
+      OpenSnInvalidArgument("CMFDAcceleration coarse_mesh: \"" + key + "\" must hold numbers.");
   }
   return values;
 }
@@ -415,18 +417,18 @@ CMFDAcceleration::ParseCoarseMeshSpec(const InputParameters& params)
   CoarseMeshSpec spec;
   const auto& coarse_mesh = params.GetParam("coarse_mesh");
   const auto Fail = [](const std::string& message)
-  { throw std::invalid_argument("CMFDAcceleration coarse_mesh: " + message); };
+  { OpenSnInvalidArgument("CMFDAcceleration coarse_mesh: " + message); };
 
   if (coarse_mesh.GetType() == ParameterBlockType::STRING)
     spec.type = coarse_mesh.GetValue().GetStringValue();
   else if (coarse_mesh.GetType() == ParameterBlockType::BLOCK)
   {
     if (not coarse_mesh.Has("type"))
-      Fail("a dict needs a \"type\" key.");
+      Fail("A dict needs a \"type\" key.");
     spec.type = coarse_mesh.GetParamValue<std::string>("type");
   }
   else
-    Fail("expected a string or a dict.");
+    Fail("Expected a string or a dict.");
 
   const std::map<std::string, std::set<std::string>> allowed_keys = {
     {"identity", {"type"}},
@@ -437,7 +439,7 @@ CMFDAcceleration::ParseCoarseMeshSpec(const InputParameters& params)
     {"logical_volumes", {"type", "volumes"}}};
   const auto allowed = allowed_keys.find(spec.type);
   if (allowed == allowed_keys.end())
-    Fail("unknown type \"" + spec.type +
+    Fail("Unknown type \"" + spec.type +
          "\". Valid types are identity, local_aggregation, global_aggregation, "
          "reactor_lattice, cartesian, and logical_volumes.");
 
@@ -445,7 +447,7 @@ CMFDAcceleration::ParseCoarseMeshSpec(const InputParameters& params)
   {
     for (const auto& entry : coarse_mesh.GetParameters())
       if (allowed->second.count(entry.GetName()) == 0)
-        Fail("type \"" + spec.type + "\" does not take the key \"" + entry.GetName() + "\".");
+        Fail("Type \"" + spec.type + "\" does not take the key \"" + entry.GetName() + "\".");
     if (coarse_mesh.Has("size"))
       spec.size = coarse_mesh.GetParamValue<int>("size");
     spec.x_edges = OptionalDoubles(coarse_mesh, "x_edges");
@@ -461,27 +463,27 @@ CMFDAcceleration::ParseCoarseMeshSpec(const InputParameters& params)
         coarse_mesh.GetParamVectorValue<std::shared_ptr<LogicalVolume>>("volumes");
     if (spec.type == "reactor_lattice" and
         (spec.lattice_origin.empty() or spec.lattice_pitch.empty() or spec.lattice_shape.empty()))
-      Fail(R"(type "reactor_lattice" needs "origin", "pitch", and "shape".)");
+      Fail(R"(Type "reactor_lattice" needs "origin", "pitch", and "shape".)");
     if (spec.type == "logical_volumes" and spec.logical_volumes.empty())
-      Fail(R"(type "logical_volumes" needs a nonempty "volumes" list.)");
+      Fail(R"(Type "logical_volumes" needs a nonempty "volumes" list.)");
     if (spec.type == "cartesian" and spec.x_edges.empty() and spec.y_edges.empty() and
         spec.z_edges.empty())
-      Fail(R"(type "cartesian" needs at least one of "x_edges", "y_edges", "z_edges".)");
+      Fail(R"(Type "cartesian" needs at least one of "x_edges", "y_edges", "z_edges".)");
   }
   else if (spec.type == "reactor_lattice" or spec.type == "cartesian" or
            spec.type == "logical_volumes")
-    Fail("type \"" + spec.type + "\" needs a dict with its geometry.");
+    Fail("Type \"" + spec.type + "\" needs a dict with its geometry.");
 
   if (WasGiven(params, "aggregation_size"))
   {
     if (spec.type != "local_aggregation" and spec.type != "global_aggregation")
-      Fail("the deprecated aggregation_size applies only to the aggregation types.");
+      Fail("The deprecated aggregation_size applies only to the aggregation types.");
     if (coarse_mesh.GetType() == ParameterBlockType::BLOCK and coarse_mesh.Has("size"))
-      Fail("give the aggregation size once, as the \"size\" key.");
+      Fail("Give the aggregation size once, as the \"size\" key.");
     spec.size = params.GetParamValue<int>("aggregation_size");
   }
   if (spec.size < 1)
-    Fail("the aggregation \"size\" must be at least 1.");
+    Fail("The aggregation \"size\" (" + std::to_string(spec.size) + ") must be at least 1.");
   return spec;
 }
 
@@ -493,29 +495,31 @@ CMFDAcceleration::ParseGroupAggregationSize(const InputParameters& params,
   const bool given = WasGiven(params, "coarse_groups");
   if (WasGiven(params, "group_aggregation_size"))
   {
-    if (given)
-      throw std::invalid_argument("CMFDAcceleration: give coarse_groups or the deprecated "
-                                  "group_aggregation_size, not both.");
+    OpenSnInvalidArgumentIf(given,
+                            "CMFDAcceleration: Give coarse_groups or the deprecated "
+                            "group_aggregation_size, not both.");
     return static_cast<unsigned int>(params.GetParamValue<int>("group_aggregation_size"));
   }
   unsigned int target = 0;
   if (coarse_groups.GetType() == ParameterBlockType::STRING)
   {
-    if (coarse_groups.GetValue().GetStringValue() != "auto")
-      throw std::invalid_argument(
-        "CMFDAcceleration coarse_groups: expected a positive integer or \"auto\".");
+    OpenSnInvalidArgumentIf(coarse_groups.GetValue().GetStringValue() != "auto",
+                            "CMFDAcceleration: coarse_groups (\"" +
+                              coarse_groups.GetValue().GetStringValue() +
+                              "\") must be a positive integer or \"auto\".");
     target = num_groups <= auto_coarse_groups ? num_groups : auto_coarse_groups;
   }
   else if (coarse_groups.GetType() == ParameterBlockType::INTEGER)
   {
     const auto value = coarse_groups.GetValue().GetIntegerValue();
-    if (value < 1)
-      throw std::invalid_argument("CMFDAcceleration coarse_groups: must be at least 1.");
+    OpenSnInvalidArgumentIf(value < 1,
+                            "CMFDAcceleration: coarse_groups (" + std::to_string(value) +
+                              ") must be at least 1.");
     target = static_cast<unsigned int>(std::min<int64_t>(value, num_groups));
   }
   else
-    throw std::invalid_argument(
-      "CMFDAcceleration coarse_groups: expected a positive integer or \"auto\".");
+    OpenSnInvalidArgument(
+      "CMFDAcceleration: coarse_groups must be a positive integer or \"auto\".");
   return (num_groups + target - 1) / target;
 }
 
@@ -531,7 +535,7 @@ CMFDAcceleration::CMFDAcceleration(const InputParameters& params)
     num_coarse_groups_((num_groups_ + group_aggregation_size_ - 1) / group_aggregation_size_)
 {
   const auto Reject = [](const std::string& message)
-  { throw std::invalid_argument("CMFDAcceleration: " + message); };
+  { OpenSnInvalidArgument("CMFDAcceleration: " + message); };
   if (params.GetParamValue<std::string>("current_closure") != "partial")
     Reject("current_closure=\"net\" is no longer supported. CMFD uses the partial-current "
            "closure.");
@@ -561,10 +565,10 @@ CMFDAcceleration::LocalHomogenizedXS(const uint64_t coarse_cell_global_id) const
 {
   OpenSnLogicalErrorIf(coarse_mesh_.NumGlobalCells() == 0 or
                          homogenized_xs_.size() != coarse_mesh_.NumLocalCells(),
-                       "CMFD homogenized coefficients are not available before the owning "
-                       "solver's first Execute().");
+                       GetName() + ": Homogenized coefficients are not available before the "
+                                   "first Execute() of the owning solver.");
   OpenSnInvalidArgumentIf(not coarse_mesh_.HasLocalCoarseCell(coarse_cell_global_id),
-                          "CMFD coarse cell " + std::to_string(coarse_cell_global_id) +
+                          GetName() + ": Coarse cell " + std::to_string(coarse_cell_global_id) +
                             " is not owned by rank " + std::to_string(opensn::mpi_comm.rank()) +
                             ".");
   return homogenized_xs_[coarse_mesh_.LocalCellFromGlobalID(coarse_cell_global_id).local_id];
@@ -727,7 +731,7 @@ CMFDAcceleration::Initialize()
         spec.lattice_origin.at(1), spec.lattice_pitch.at(1), spec.lattice_shape.at(1)),
       spec.lattice_axial_edges);
   else
-    OpenSnLogicalError("Unknown CMFD coarse mesh type " + spec.type + ".");
+    OpenSnInternalError(GetName() + ": Unknown coarse mesh type \"" + spec.type + "\".");
 
   if (const auto& diagnostics = coarse_mesh_.OverlayDiagnostics())
   {
@@ -750,12 +754,12 @@ CMFDAcceleration::Initialize()
   // The centroid of a nonconvex coarse cell can lie on one of its faces. The diffusion coupling
   // then uses the neighbor's half alone, but a face on which both centroids lie has no coupling.
   // The geometry is rejected here on every rank, before the collective operator assembly.
-  if (const auto degenerate_faces = coarse_mesh_.CountFacesWithBothCentroidsOnFace();
-      degenerate_faces > 0)
-    throw std::invalid_argument(
-      "CMFDAcceleration coarse_mesh: " + std::to_string(degenerate_faces) +
-      " coarse-face sides lie between two coarse cells whose centroids are both on the face, so "
-      "the face has no diffusion coupling. Split the nonconvex coarse regions.");
+  const auto degenerate_faces = coarse_mesh_.CountFacesWithBothCentroidsOnFace();
+  OpenSnInvalidArgumentIf(degenerate_faces > 0,
+                          GetName() + ": " + std::to_string(degenerate_faces) +
+                            " coarse-face sides lie between two coarse cells whose centroids are "
+                            "both on the face, so the face has no diffusion coupling. Split the "
+                            "nonconvex coarse regions.");
 
   InitializeLinearSystem();
   InitializeHomogenization();
@@ -873,7 +877,8 @@ CMFDAcceleration::PrePowerIteration()
   // also the reference for an unaccelerated power update: WGS overwrites phi_old_local_.
   old_fission_production_ = ComputeFissionProduction(do_problem_, phi_old_local_.ConstBlocks());
   OpenSnLogicalErrorIf(old_fission_production_ == 0.0,
-                       "CMFDAcceleration cannot update k with zero old production.");
+                       GetName() + ": Cannot update k with zero fission production in the "
+                                   "previous iterate.");
   coarse_phi_old_ = CMFDRestrictScalarFlux(do_problem_,
                                            first_group_,
                                            num_groups_,
@@ -910,7 +915,7 @@ CMFDAcceleration::PostPowerIteration()
   const double cmfd_reference_fission_production =
     ComputeFissionProduction(do_problem_, phi_old_local_.ConstBlocks());
   OpenSnLogicalErrorIf(cmfd_reference_fission_production == 0.0,
-                       "CMFDAcceleration cannot update k with zero CMFD reference production.");
+                       GetName() + ": Cannot update k with zero reference fission production.");
   const double transport_k_eff =
     F_transport_new / cmfd_reference_fission_production * solver_->GetEigenvalue();
   const double fission_time = NowSeconds() - t0;
@@ -1478,7 +1483,9 @@ CMFDAcceleration::BuildHomogenizedXS(std::span<const double> phi, const bool use
   // use_flux, not the size of phi, selects the weights: a rank without cells has an empty phi but
   // must still join the exchange and the reduction below.
   OpenSnInvalidArgumentIf(use_flux and phi.size() != do_problem_.GetPhiNewLocal().Size(),
-                          "CMFD homogenization scalar flux vector size mismatch.");
+                          GetName() + ": The scalar flux for homogenization has " +
+                            std::to_string(phi.size()) + " local values. Expected " +
+                            std::to_string(do_problem_.GetPhiNewLocal().Size()) + ".");
 
   const auto num_groups = static_cast<std::size_t>(num_groups_);
   // The getters condense the scattering and production matrices on demand. They use the cross
@@ -1622,9 +1629,9 @@ CMFDAcceleration::BuildHomogenizedXS(std::span<const double> phi, const bool use
   std::vector<std::size_t> local_counts = {local_fallback_groups, local_invalid_buffers};
   std::vector<std::size_t> counts(local_counts.size(), 0);
   opensn::mpi_comm.all_reduce(local_counts, counts, mpi::op::sum<std::size_t>());
-  if (counts[1] > 0)
-    throw std::logic_error("CMFD homogenization: " + std::to_string(counts[1]) +
-                           " received flux-integral buffers do not match the exchange pattern.");
+  OpenSnInternalErrorIf(counts[1] > 0,
+                        GetName() + ": " + std::to_string(counts[1]) +
+                          " received flux-integral buffers do not match the exchange pattern.");
   if (counts[0] > 0 and not warned_homogenization_fallback_)
   {
     log.Log0Warning() << "CMFD used volume weights for " << counts[0]
@@ -1642,7 +1649,7 @@ CMFDAcceleration::CheckAssembledGroupCount(const MultiGroupXS& xs,
   // The cross-section objects of the last assembly are shared with the problem, so a caller can
   // change them in place after a solve. The condensation loops over the solver's groups.
   OpenSnLogicalErrorIf(xs.GetNumGroups() != num_groups_,
-                       GetName() + ": the cross sections of block " + std::to_string(block_id) +
+                       GetName() + ": The cross sections of block " + std::to_string(block_id) +
                          " no longer have the group count of the last CMFD assembly.");
 }
 
@@ -1872,7 +1879,10 @@ CMFDAcceleration::BuildCoarseFluxCache()
   std::map<int, std::vector<double>> pid_response_values;
   for (const auto& [pid, requests] : received_requests)
   {
-    OpenSnLogicalErrorIf(requests.size() % 2 != 0, "Invalid CMFD coarse-flux request buffer.");
+    OpenSnInternalErrorIf(requests.size() % 2 != 0,
+                          GetName() + ": The coarse-flux request buffer from rank " +
+                            std::to_string(pid) + " has " + std::to_string(requests.size()) +
+                            " values, which is not a multiple of 2.");
     auto& response_keys = pid_response_keys[pid];
     auto& response_values = pid_response_values[pid];
     response_keys.reserve(requests.size());
@@ -1883,7 +1893,10 @@ CMFDAcceleration::BuildCoarseFluxCache()
       const auto coarse_cell_gid = requests[r];
       const auto cg = static_cast<unsigned int>(requests[r + 1]);
       OpenSnInvalidArgumentIf(not coarse_mesh_.HasLocalCoarseCell(coarse_cell_gid),
-                              "CMFD coarse-flux request references a nonlocal coarse cell.");
+                              GetName() + ": A coarse-flux request from rank " +
+                                std::to_string(pid) + " references coarse cell " +
+                                std::to_string(coarse_cell_gid) + ", which rank " +
+                                std::to_string(opensn::mpi_comm.rank()) + " does not own.");
 
       const auto coarse_local_id = coarse_mesh_.LocalCellFromGlobalID(coarse_cell_gid).local_id;
       response_keys.push_back(coarse_cell_gid);
@@ -1899,11 +1912,14 @@ CMFDAcceleration::BuildCoarseFluxCache()
   for (const auto& [pid, keys] : received_response_keys)
   {
     const auto values_it = received_response_values.find(pid);
-    OpenSnLogicalErrorIf(values_it == received_response_values.end(),
-                         "Missing CMFD coarse-flux response values.");
+    OpenSnInternalErrorIf(values_it == received_response_values.end(),
+                          GetName() + ": Rank " + std::to_string(pid) +
+                            " sent coarse-flux response keys without values.");
     const auto& values = values_it->second;
-    OpenSnLogicalErrorIf(keys.size() % 2 != 0 or values.size() != values_per_key * keys.size() / 2,
-                         "Invalid CMFD coarse-flux response buffer.");
+    OpenSnInternalErrorIf(keys.size() % 2 != 0 or values.size() != values_per_key * keys.size() / 2,
+                          GetName() + ": The coarse-flux response from rank " +
+                            std::to_string(pid) + " has " + std::to_string(keys.size()) +
+                            " keys and " + std::to_string(values.size()) + " values.");
 
     for (std::size_t r = 0; r < keys.size() / 2; ++r)
     {
@@ -1971,7 +1987,10 @@ CMFDAcceleration::BuildFaceCurrentCache()
   std::map<int, std::vector<double>> pid_response_values;
   for (const auto& [pid, requests] : received_requests)
   {
-    OpenSnLogicalErrorIf(requests.size() % 4 != 0, "Invalid CMFD face-current request buffer.");
+    OpenSnInternalErrorIf(requests.size() % 4 != 0,
+                          GetName() + ": The face-current request buffer from rank " +
+                            std::to_string(pid) + " has " + std::to_string(requests.size()) +
+                            " values, which is not a multiple of 4.");
     auto& response_keys = pid_response_keys[pid];
     auto& response_values = pid_response_values[pid];
     response_keys.reserve(requests.size());
@@ -1985,7 +2004,10 @@ CMFDAcceleration::BuildFaceCurrentCache()
       const auto cg = static_cast<unsigned int>(requests[r + 3]);
       const auto& owner_cell = grid.GetGlobalCell(owner_cell_gid);
       OpenSnInvalidArgumentIf(owner_cell.partition_id != opensn::mpi_comm.rank(),
-                              "CMFD face-current request references a nonlocal owner cell.");
+                              GetName() + ": A face-current request from rank " +
+                                std::to_string(pid) + " references cell " +
+                                std::to_string(owner_cell_gid) + ", which rank " +
+                                std::to_string(opensn::mpi_comm.rank()) + " does not own.");
 
       bool found_face = false;
       double outflow = 0.0;
@@ -2010,7 +2032,9 @@ CMFDAcceleration::BuildFaceCurrentCache()
       }
 
       OpenSnLogicalErrorIf(not found_face,
-                           "Unable to satisfy CMFD face-current request for neighbor face.");
+                           GetName() + ": Cell " + std::to_string(owner_cell_gid) +
+                             " has no face toward cell " + std::to_string(neighbor_cell_gid) +
+                             " for a face-current request from rank " + std::to_string(pid) + ".");
       response_keys.push_back(owner_cell_gid);
       response_keys.push_back(static_cast<uint64_t>(requested_face_index));
       response_keys.push_back(neighbor_cell_gid);
@@ -2025,11 +2049,14 @@ CMFDAcceleration::BuildFaceCurrentCache()
   for (const auto& [pid, keys] : received_response_keys)
   {
     const auto values_it = received_response_values.find(pid);
-    OpenSnLogicalErrorIf(values_it == received_response_values.end(),
-                         "Missing CMFD face-current response values.");
+    OpenSnInternalErrorIf(values_it == received_response_values.end(),
+                          GetName() + ": Rank " + std::to_string(pid) +
+                            " sent face-current response keys without values.");
     const auto& values = values_it->second;
-    OpenSnLogicalErrorIf(keys.size() != 4 * values.size(),
-                         "Invalid CMFD face-current response buffer.");
+    OpenSnInternalErrorIf(keys.size() != 4 * values.size(),
+                          GetName() + ": The face-current response from rank " +
+                            std::to_string(pid) + " has " + std::to_string(keys.size()) +
+                            " keys and " + std::to_string(values.size()) + " values.");
 
     for (std::size_t r = 0; r < values.size(); ++r)
     {
@@ -2281,7 +2308,9 @@ CMFDAcceleration::ComputePartialOutwardCurrents(const CMFDCoarseCell& coarse_cel
                         coarse_group);
       const auto cached_outflow = face_current_cache_.find(key);
       OpenSnLogicalErrorIf(cached_outflow == face_current_cache_.end(),
-                           "Unable to find matching remote owner face for CMFD current.");
+                           GetName() + ": No face-current value was received for face " +
+                             std::to_string(fine_face.face_index) + " of cell " +
+                             std::to_string(fine_face.cell_id) + ".");
       owner_outflow = cached_outflow->second;
     }
     owner_partial_current += owner_outflow;
@@ -2310,15 +2339,18 @@ CMFDAcceleration::ComputePartialOutwardCurrents(const CMFDCoarseCell& coarse_cel
         }
       }
       OpenSnLogicalErrorIf(not found_face,
-                           "Unable to find matching local neighbor face for CMFD current.");
+                           GetName() + ": Cell " + std::to_string(*neighbor_id) +
+                             " has no face toward cell " + std::to_string(fine_face.cell_id) + ".");
     }
     else
     {
       const auto key = std::make_tuple(
         *neighbor_id, std::numeric_limits<std::size_t>::max(), fine_face.cell_id, coarse_group);
       const auto neighbor_outflow = face_current_cache_.find(key);
-      OpenSnLogicalErrorIf(neighbor_outflow == face_current_cache_.end(),
-                           "Unable to find matching remote neighbor face for CMFD current.");
+      OpenSnLogicalErrorIf(
+        neighbor_outflow == face_current_cache_.end(),
+        GetName() + ": No face-current value was received for the face of cell " +
+          std::to_string(*neighbor_id) + " toward cell " + std::to_string(fine_face.cell_id) + ".");
       neighbor_partial_current += neighbor_outflow->second;
     }
   }
@@ -2331,9 +2363,11 @@ CMFDAcceleration::SolveCoarseSystem(const double k_eff,
                                     const std::vector<double>& coarse_source_phi,
                                     const double held_scale) const
 {
-  OpenSnInvalidArgumentIf(coarse_source_phi.size() !=
-                            coarse_mesh_.NumLocalCells() * num_coarse_groups_,
-                          "Coarse source scalar flux vector size mismatch.");
+  OpenSnInvalidArgumentIf(
+    coarse_source_phi.size() != coarse_mesh_.NumLocalCells() * num_coarse_groups_,
+    GetName() + ": The coarse source flux has " + std::to_string(coarse_source_phi.size()) +
+      " local values. Expected " +
+      std::to_string(coarse_mesh_.NumLocalCells() * num_coarse_groups_) + ".");
   const PETScOptionsDatabase::Scope petsc_options_scope(*petsc_options_db_);
 
   AssembleRHS(rhs_, k_eff, coarse_source_phi, held_scale);
@@ -2406,9 +2440,11 @@ CMFDAcceleration::AssembleRHS(Vec rhs,
                               const std::vector<double>& coarse_source_phi,
                               const double held_scale) const
 {
-  OpenSnInvalidArgumentIf(coarse_source_phi.size() !=
-                            coarse_mesh_.NumLocalCells() * num_coarse_groups_,
-                          "Coarse source scalar flux vector size mismatch.");
+  OpenSnInvalidArgumentIf(
+    coarse_source_phi.size() != coarse_mesh_.NumLocalCells() * num_coarse_groups_,
+    GetName() + ": The coarse source flux has " + std::to_string(coarse_source_phi.size()) +
+      " local values. Expected " +
+      std::to_string(coarse_mesh_.NumLocalCells() * num_coarse_groups_) + ".");
 
   OpenSnPETScCall(VecSet(rhs, 0.0));
   // A held value's row is its restricted transport flux, and a free value next to held ones
@@ -2453,7 +2489,10 @@ CMFDAcceleration::ComputeBalanceResidual(const double k_eff,
                                          const std::vector<double>& coarse_source_phi) const
 {
   OpenSnInvalidArgumentIf(coarse_phi.size() != coarse_mesh_.NumLocalCells() * num_coarse_groups_,
-                          "Coarse scalar flux vector size mismatch.");
+                          GetName() + ": The coarse flux has " + std::to_string(coarse_phi.size()) +
+                            " local values. Expected " +
+                            std::to_string(coarse_mesh_.NumLocalCells() * num_coarse_groups_) +
+                            ".");
 
   Vec x = nullptr;
   Vec rhs = nullptr;
@@ -2500,10 +2539,15 @@ CMFDAcceleration::ComputeTransportCurrentBalanceResidual(
   const std::vector<double>& coarse_source_phi) const
 {
   OpenSnInvalidArgumentIf(coarse_phi.size() != coarse_mesh_.NumLocalCells() * num_coarse_groups_,
-                          "Coarse scalar flux vector size mismatch.");
-  OpenSnInvalidArgumentIf(coarse_source_phi.size() !=
-                            coarse_mesh_.NumLocalCells() * num_coarse_groups_,
-                          "Coarse source scalar flux vector size mismatch.");
+                          GetName() + ": The coarse flux has " + std::to_string(coarse_phi.size()) +
+                            " local values. Expected " +
+                            std::to_string(coarse_mesh_.NumLocalCells() * num_coarse_groups_) +
+                            ".");
+  OpenSnInvalidArgumentIf(
+    coarse_source_phi.size() != coarse_mesh_.NumLocalCells() * num_coarse_groups_,
+    GetName() + ": The coarse source flux has " + std::to_string(coarse_source_phi.size()) +
+      " local values. Expected " +
+      std::to_string(coarse_mesh_.NumLocalCells() * num_coarse_groups_) + ".");
 
   double local_max_abs = 0.0;
   std::vector<std::pair<double, double>> residual_rhs;
@@ -2565,7 +2609,10 @@ double
 CMFDAcceleration::ComputeCoarseFissionProduction(const std::vector<double>& coarse_phi) const
 {
   OpenSnInvalidArgumentIf(coarse_phi.size() != coarse_mesh_.NumLocalCells() * num_coarse_groups_,
-                          "Coarse scalar flux vector size mismatch.");
+                          GetName() + ": The coarse flux has " + std::to_string(coarse_phi.size()) +
+                            " local values. Expected " +
+                            std::to_string(coarse_mesh_.NumLocalCells() * num_coarse_groups_) +
+                            ".");
 
   double local_production = 0.0;
   std::vector<double> production;
@@ -2633,9 +2680,10 @@ CMFDAcceleration::ApplyFluxCorrection(std::span<const double> transport_phi_new,
   skip_reason.clear();
   const auto transport_diagnostics = AnalyzeFluxUpdate(transport_phi_new, transport_k_eff);
   OpenSnLogicalErrorIf(transport_diagnostics.has_invalid_k,
-                       "CMFD input transport update has an invalid k-eigenvalue.");
+                       GetName() + ": The transport update has an invalid k-eigenvalue (" +
+                         ValueStr(transport_k_eff) + ").");
   OpenSnLogicalErrorIf(transport_diagnostics.has_nonfinite_flux,
-                       "CMFD input transport update has non-finite scalar flux values.");
+                       GetName() + ": The transport update has non-finite scalar flux values.");
 
   const auto Skip = [&](const std::string& reason)
   {
@@ -2716,7 +2764,9 @@ CMFDAcceleration::ApplyFluxCorrection(std::span<const double> transport_phi_new,
 void
 CMFDAcceleration::SetShiftedOperator(const double k_shift)
 {
-  OpenSnLogicalErrorIf(not(k_shift > 0.0), "CMFD Wielandt shift must be positive.");
+  OpenSnLogicalErrorIf(not(k_shift > 0.0),
+                       GetName() + ": The Wielandt shift (" + ValueStr(k_shift) +
+                         ") must be positive.");
   // An infinite shift is the unshifted operator.
   if (std::isinf(k_shift))
   {

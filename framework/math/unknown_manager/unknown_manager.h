@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "framework/utils/error.h"
 #include <vector>
 #include <string>
 #include <stdexcept>
@@ -57,41 +58,38 @@ public:
     switch (type)
     {
       case UnknownType::SCALAR:
-        if (component_number >= num_components)
-          throw std::out_of_range("Attempting to access component " +
-                                  std::to_string(component_number) +
-                                  ">=1"
-                                  " for a SCALAR unknown.");
+        OpenSnOutOfRangeIf(component_number >= num_components,
+                           "Unknown: Component " + std::to_string(component_number) +
+                             " is out of range for a SCALAR unknown, which has " +
+                             std::to_string(num_components) + " components.");
         map_value = 0;
         break;
       case UnknownType::VECTOR_2:
-        if (component_number >= num_components)
-          throw std::out_of_range("Attempting to access component " +
-                                  std::to_string(component_number) +
-                                  ">=2"
-                                  " for a VECTOR_2 unknown.");
+        OpenSnOutOfRangeIf(component_number >= num_components,
+                           "Unknown: Component " + std::to_string(component_number) +
+                             " is out of range for a VECTOR_2 unknown, which has " +
+                             std::to_string(num_components) + " components.");
         map_value = map_begin + component_number;
         break;
       case UnknownType::VECTOR_3:
-        if (component_number >= num_components)
-          throw std::out_of_range("Attempting to access component " +
-                                  std::to_string(component_number) +
-                                  ">=3"
-                                  " for a VECTOR_3 unknown.");
+        OpenSnOutOfRangeIf(component_number >= num_components,
+                           "Unknown: Component " + std::to_string(component_number) +
+                             " is out of range for a VECTOR_3 unknown, which has " +
+                             std::to_string(num_components) + " components.");
         map_value = map_begin + component_number;
         break;
       case UnknownType::VECTOR_N:
-        if (component_number >= num_components)
-          throw std::out_of_range(
-            "Attempting to access component " + std::to_string(component_number) +
-            ">=" + std::to_string(num_components) + " for a VECTOR_N unknown.");
+        OpenSnOutOfRangeIf(component_number >= num_components,
+                           "Unknown: Component " + std::to_string(component_number) +
+                             " is out of range for a VECTOR_N unknown, which has " +
+                             std::to_string(num_components) + " components.");
         map_value = map_begin + component_number;
         break;
       case UnknownType::TENSOR:
-        if (component_number >= num_components)
-          throw std::out_of_range("Attempting to access component " +
-                                  std::to_string(component_number) +
-                                  ">=" + std::to_string(num_components) + " for a TENSOR unknown.");
+        OpenSnOutOfRangeIf(component_number >= num_components,
+                           "Unknown: Component " + std::to_string(component_number) +
+                             " is out of range for a TENSOR unknown, which has " +
+                             std::to_string(num_components) + " components.");
         map_value = map_begin + component_number;
         break;
       default:

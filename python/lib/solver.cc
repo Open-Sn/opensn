@@ -358,7 +358,8 @@ WrapLBS(py::module& slv)
       }
       else
       {
-        throw std::invalid_argument("Unknown scalar_flux_iterate value: \"" + scalar_flux_iterate + "\".");
+        OpenSnInvalidArgument(self.GetName() + ": Unknown scalar_flux_iterate \"" +
+                              scalar_flux_iterate + "\". Expected \"old\" or \"new\".");
       }
       return ComputeFissionRate(self, phi_ptr->ConstBlocks());
     },
@@ -401,7 +402,8 @@ WrapLBS(py::module& slv)
       }
       else
       {
-        throw std::invalid_argument("Unknown scalar_flux_iterate value: \"" + scalar_flux_iterate + "\".");
+        OpenSnInvalidArgument(self.GetName() + ": Unknown scalar_flux_iterate \"" +
+                              scalar_flux_iterate + "\". Expected \"old\" or \"new\".");
       }
       return ComputeFissionProduction(self, phi_ptr->ConstBlocks());
     },
@@ -738,8 +740,10 @@ WrapLBS(py::module& slv)
       for (py::handle surface : surfaces)
         surface_ids.push_back(surface.cast<std::string>());
 
-      if (partition.has_value() and *partition < 0)
-        throw std::invalid_argument("ReadSurfaceAngularFluxes: partition must be non-negative.");
+      OpenSnInvalidArgumentIf(partition.has_value() and *partition < 0,
+                              "ReadSurfaceAngularFluxes: partition (" +
+                                std::to_string(partition.value_or(0)) +
+                                ") must be non-negative.");
       const auto file_id = partition.has_value() ? static_cast<uint64_t>(*partition)
                                                  : static_cast<uint64_t>(opensn::mpi_comm.rank());
       const auto surface_fluxes =
@@ -877,8 +881,8 @@ WrapLBS(py::module& slv)
             sources.push_back(source.cast<std::shared_ptr<PointSource>>());
         }
         else
-          throw std::invalid_argument("SetPointSources: unknown argument '" + c_key +
-                                      "'; expected 'point_sources' or 'clear_point_sources'.");
+          OpenSnInvalidArgument(self.GetName() + ": Unknown SetPointSources argument \"" + c_key +
+                                "\". Expected point_sources or clear_point_sources.");
       }
       self.SetPointSources(sources, clear);
     },
@@ -920,9 +924,9 @@ WrapLBS(py::module& slv)
             sources.push_back(source.cast<std::shared_ptr<VolumetricSource>>());
         }
         else
-          throw std::invalid_argument("SetVolumetricSources: unknown argument '" + c_key +
-                                      "'; expected 'volumetric_sources' or "
-                                      "'clear_volumetric_sources'.");
+          OpenSnInvalidArgument(self.GetName() + ": Unknown SetVolumetricSources argument \"" +
+                                c_key + "\". Expected volumetric_sources or "
+                                "clear_volumetric_sources.");
       }
       self.SetVolumetricSources(sources, clear);
     },
@@ -968,8 +972,8 @@ WrapLBS(py::module& slv)
           }
         }
         else
-          throw std::invalid_argument("SetXSMap: unknown argument '" + c_key +
-                                      "'; expected 'xs_map'.");
+          OpenSnInvalidArgument(self.GetName() + ": Unknown SetXSMap argument \"" + c_key +
+                                "\". Expected xs_map.");
       }
       self.SetBlockID2XSMap(xs_map);
     },
@@ -1652,9 +1656,9 @@ WrapLBS(py::module& slv)
           }
         }
         else
-          throw std::invalid_argument("SetBoundaryOptions: unknown argument '" + c_key +
-                                      "'; expected 'boundary_conditions' or "
-                                      "'clear_boundary_conditions'.");
+          OpenSnInvalidArgument(self.GetName() + ": Unknown SetBoundaryOptions argument \"" +
+                                c_key + "\". Expected boundary_conditions or "
+                                "clear_boundary_conditions.");
       }
       if (clear_boundary_conditions or not boundary_params.empty())
         self.SetBoundaryOptions(boundary_params, clear_boundary_conditions);
@@ -1834,9 +1838,9 @@ WrapLBS(py::module& slv)
         {
           const auto sname = name.cast<std::string>();
           const auto bid = self.FindBoundaryID(sname);
-          if (not bid.has_value())
-            throw std::invalid_argument("ComputeLeakage: Boundary name '" + sname +
-                                        "' is not valid for this problem.");
+          OpenSnInvalidArgumentIf(not bid.has_value(),
+                                  self.GetName() + ": ComputeLeakage boundary \"" + sname +
+                                    "\" is not a boundary of the problem.");
           bndry_ids.push_back(*bid);
         }
       }

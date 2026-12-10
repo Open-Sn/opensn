@@ -19,7 +19,7 @@ ExtruderMeshGenerator::ExtruderMeshGenerator(const InputParameters& params)
   const auto& layers_param = params.GetParam("layers");
 
   OpenSnInvalidArgumentIf(layers_param.GetNumParameters() == 0,
-                          "At least one entry is required in \"layers\".");
+                          "ExtruderMeshGenerator: layers must have at least one entry.");
 
   double current_z_level = 0.0;
   for (const auto& layer_block : layers_param)
@@ -31,9 +31,9 @@ ExtruderMeshGenerator::ExtruderMeshGenerator(const InputParameters& params)
     const auto h_and_z_config =
       static_cast<int>(layer_block.Has("h")) + static_cast<int>(layer_block.Has("z"));
 
-    if (h_and_z_config != 1)
-      throw std::invalid_argument("For an ExtrusionLayer either \"h\" or \"z\" must "
-                                  "be specified and also not both.");
+    OpenSnInvalidArgumentIf(h_and_z_config != 1,
+                            "ExtruderMeshGenerator: Each entry of layers must specify exactly one "
+                            "of h and z.");
 
     double h = 0.0;
     const auto n = valid_params.GetParamValue<uint32_t>("n");
@@ -41,15 +41,19 @@ ExtruderMeshGenerator::ExtruderMeshGenerator(const InputParameters& params)
     {
       h = valid_params.GetParamValue<double>("h");
       OpenSnInvalidArgumentIf(not std::isfinite(h) or h <= 0.0,
-                              "Extrusion layer \"h\" must be finite and positive.");
+                              "ExtruderMeshGenerator: Layer h (" + ValueStr(h) +
+                                ") must be finite and positive.");
     }
     else
     {
       const auto z = valid_params.GetParamValue<double>("z");
-      OpenSnInvalidArgumentIf(not std::isfinite(z), "Extrusion layer \"z\" must be finite.");
-      if (z <= current_z_level)
-        throw std::invalid_argument("For extrusion layers, the \"z\" coordinates must "
-                                    "be monotonically increasing.");
+      OpenSnInvalidArgumentIf(not std::isfinite(z),
+                              "ExtruderMeshGenerator: Layer z (" + ValueStr(z) +
+                                ") must be finite.");
+      OpenSnInvalidArgumentIf(z <= current_z_level,
+                              "ExtruderMeshGenerator: Layer z (" + ValueStr(z) +
+                                ") must be greater than the top of the previous layer (" +
+                                ValueStr(current_z_level) + ").");
       h = z - current_z_level;
     }
     current_z_level += h;
@@ -68,11 +72,12 @@ ExtruderMeshGenerator::GenerateUnpartitionedMesh(std::shared_ptr<UnpartitionedMe
   const Vector3 khat(0.0, 0.0, 1.0);
 
   OpenSnInvalidArgumentIf(not input_umesh,
-                          "ExtruderMeshGenerator requires a 2D input mesh; supply one via "
-                          "\"inputs\".");
+                          "ExtruderMeshGenerator: inputs must hold a mesh generator that makes a "
+                          "2D mesh.");
 
-  if (input_umesh->GetDimension() != 2)
-    throw std::invalid_argument("Input mesh is not 2D. A 2D mesh is required for extrusion");
+  OpenSnInvalidArgumentIf(input_umesh->GetDimension() != 2,
+                          "ExtruderMeshGenerator: The input mesh has dimension " +
+                            std::to_string(input_umesh->GetDimension()) + ". Expected 2.");
 
   const auto& template_vertices = input_umesh->GetVertices();
   const auto& template_cells = input_umesh->GetRawCells();
@@ -80,28 +85,28 @@ ExtruderMeshGenerator::GenerateUnpartitionedMesh(std::shared_ptr<UnpartitionedMe
   const auto num_template_vertices = template_vertices.size();
   const auto num_template_cells = template_cells.size();
 
-  if (template_vertices.empty())
-    throw std::logic_error("Input mesh has no vertices.");
-  if (template_cells.empty())
-    throw std::logic_error("Input mesh has no cells.");
+  OpenSnLogicalErrorIf(template_vertices.empty(),
+                       "ExtruderMeshGenerator: The input mesh has no vertices.");
+  OpenSnLogicalErrorIf(template_cells.empty(),
+                       "ExtruderMeshGenerator: The input mesh has no cells.");
 
   // Check cells
   for (const auto& template_cell_ptr : template_cells)
   {
     const auto& template_cell = *template_cell_ptr;
-    if (template_cell.type != CellType::POLYGON)
-      throw std::logic_error("ExtruderMeshGenerator: "
-                             "Template cell error. Not of base type POLYGON");
+    OpenSnLogicalErrorIf(template_cell.type != CellType::POLYGON,
+                         "ExtruderMeshGenerator: An input mesh cell has type \"" +
+                           CellTypeName(template_cell.type) + "\". Expected polygons.");
 
     // Check cell not inverted
     const auto& v0 = template_cell.centroid;
     const auto& v1 = template_vertices[template_cell.vertex_ids[0]];
     const auto& v2 = template_vertices[template_cell.vertex_ids[1]];
 
-    if ((v1 - v0).Cross(v2 - v0).Dot(khat) < 0.0)
-      throw std::logic_error("Extruder attempting to extrude a template cell with a normal "
-                             "pointing downward. This causes erratic behavior and needs to be "
-                             "corrected.");
+    OpenSnLogicalErrorIf((v1 - v0).Cross(v2 - v0).Dot(khat) < 0.0,
+                         "ExtruderMeshGenerator: The input mesh cell with centroid " +
+                           v0.PrintStr() +
+                           " has a downward normal. Its vertices must be counterclockwise.");
   }
 
   auto umesh = std::make_shared<UnpartitionedMesh>();

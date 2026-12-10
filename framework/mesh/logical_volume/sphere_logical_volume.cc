@@ -3,6 +3,7 @@
 
 #include "framework/mesh/logical_volume/sphere_logical_volume.h"
 #include "framework/parameters/input_parameters.h"
+#include "framework/utils/error.h"
 #include <cmath>
 
 namespace opensn
@@ -36,10 +37,12 @@ SphereLogicalVolume::SphereLogicalVolume(const InputParameters& params)
     y0_(params.GetParamValue<double>("y")),
     z0_(params.GetParamValue<double>("z"))
 {
-  OpenSnInvalidArgumentIf(not std::isfinite(r_), "Sphere radius must be finite.");
+  OpenSnInvalidArgumentIf(not std::isfinite(r_),
+                          "SphereLogicalVolume: r (" + ValueStr(r_) + ") must be finite.");
   OpenSnInvalidArgumentIf(not std::isfinite(x0_) or not std::isfinite(y0_) or
                             not std::isfinite(z0_),
-                          "Sphere center coordinates must be finite.");
+                          "SphereLogicalVolume: x, y, and z (" + ValueStr(x0_) + ", " +
+                            ValueStr(y0_) + ", " + ValueStr(z0_) + ") must be finite.");
 }
 
 bool

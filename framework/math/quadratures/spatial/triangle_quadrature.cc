@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/math/quadratures/spatial/triangle_quadrature.h"
+#include "framework/utils/error.h"
 #include <stdexcept>
 
 namespace opensn
@@ -45,8 +46,8 @@ TriangleQuadrature::TriangleQuadrature(QuadratureOrder order) : SpatialQuadratur
     }
     default:
     {
-      throw std::invalid_argument("Triangular quadrature order " +
-                                  std::to_string(static_cast<int>(order)) + " is not supported.");
+      OpenSnInvalidArgument("TriangleQuadrature: Order " + std::to_string(static_cast<int>(order)) +
+                            " is not supported.");
     }
   }
 }

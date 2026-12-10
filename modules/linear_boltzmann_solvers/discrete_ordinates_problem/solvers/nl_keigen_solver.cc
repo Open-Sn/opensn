@@ -136,8 +136,8 @@ NonLinearKEigenSolver::ExecuteSolver()
   const double production =
     ComputeFissionProduction(*do_problem_, do_problem_->GetPhiOldLocal().ConstBlocks());
   OpenSnLogicalErrorIf(production <= 0.0 or not std::isfinite(production),
-                       GetName() +
-                         ": Initial guess has non-positive or non-finite fission production.");
+                       GetName() + ": The initial guess has a fission production of " +
+                         ValueStr(production) + ". Expected a finite positive value.");
   const double normalization = initial_k_eff / production;
   LBSVecOps::ScalePhiVector(*do_problem_, PhiSTLOption::PHI_OLD, normalization);
   LBSVecOps::ScalePhiVector(*do_problem_, PhiSTLOption::PHI_NEW, normalization);

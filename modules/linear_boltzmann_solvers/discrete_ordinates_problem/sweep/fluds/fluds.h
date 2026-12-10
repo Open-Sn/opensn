@@ -101,10 +101,9 @@ public:
    */
   virtual void CorrectNewDelayedAngularFlux(const DelayedFluxCorrection& /*correction*/)
   {
-    OpenSnLogicalErrorIf(HasDelayedAngularFlux(),
-                         "This FLUDS type stores delayed (lagged) angular fluxes but does not "
-                         "implement CorrectNewDelayedAngularFlux, so synthetic acceleration cannot "
-                         "correct them.");
+    OpenSnInternalErrorIf(HasDelayedAngularFlux(),
+                          "FLUDS: This sweep type stores delayed angular fluxes but cannot apply "
+                          "synthetic acceleration corrections to them.");
   }
 
   /**
@@ -138,10 +137,9 @@ public:
                                            bool /*subtract_old*/,
                                            const DelayedCurrentTally& /*tally*/) const
   {
-    OpenSnLogicalErrorIf(HasDelayedAngularFlux(),
-                         "This FLUDS type stores delayed (lagged) angular fluxes but does not "
-                         "implement TallyDelayedIncomingCurrent, so WGDSA cannot form their "
-                         "residual.");
+    OpenSnInternalErrorIf(HasDelayedAngularFlux(),
+                          "FLUDS: This sweep type stores delayed angular fluxes but cannot tally "
+                          "their incoming current for WGDSA.");
   }
 
   virtual ~FLUDS() = default;

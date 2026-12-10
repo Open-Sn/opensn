@@ -549,7 +549,8 @@ void
 UnpartitionedMesh::Scale(const double factor)
 {
   OpenSnInvalidArgumentIf(not std::isfinite(factor) or factor <= 0.0,
-                          "Mesh scale factor must be positive and finite.");
+                          "Mesh: The scale factor (" + ValueStr(factor) +
+                            ") must be positive and finite.");
   for (auto& vertex : vertices_)
     vertex *= factor;
   for (auto& cell : raw_cells_)
@@ -594,9 +595,10 @@ UnpartitionedMesh::CheckQuality()
     {
       for (auto& face : cell->faces)
       {
-        if (face.vertex_ids.size() < 2)
-          throw std::logic_error("A face of a polyhedral cell has fewer than 2 vertices, so its "
-                                 "normal cannot be computed.");
+        OpenSnLogicalErrorIf(
+          face.vertex_ids.size() < 2,
+          "Mesh: A face of the polyhedron with centroid " + cell->centroid.PrintStr() + " has " +
+            std::to_string(face.vertex_ids.size()) + " vertices. Expected at least 2.");
 
         // Compute centroid
         Vector3 face_centroid;
@@ -636,9 +638,9 @@ UnpartitionedMesh::CheckQuality()
         const auto& v0 = vertices_.at(face.vertex_ids[0]);
         const auto& v1 = vertices_.at(face.vertex_ids[1]);
         OpenSnLogicalErrorIf((v1 - v0).Norm() < 1.0e-12,
-                             "Cell " + std::to_string(cell_id) +
-                               " (centroid=" + cell->centroid.PrintStr() + ") face " +
-                               std::to_string(f) + ": Face has length < 1.0e-12.");
+                             "Mesh: Face " + std::to_string(f) + " of cell " +
+                               std::to_string(cell_id) + " (centroid " + cell->centroid.PrintStr() +
+                               ") has a length below 1e-12.");
         ++f;
       }
     } // if polygon
@@ -656,9 +658,9 @@ UnpartitionedMesh::CheckQuality()
           const auto& v1 = vertices_.at(face.vertex_ids[fvp1]);
 
           OpenSnLogicalErrorIf((v1 - v0).Norm() < 1.0e-12,
-                               "Cell " + std::to_string(cell_id) + " (centroid=" +
-                                 cell->centroid.PrintStr() + ") face " + std::to_string(f) +
-                                 " side " + std::to_string(s) + ": Side has length < 1.0e-12.");
+                               "Mesh: Side " + std::to_string(s) + " of face " + std::to_string(f) +
+                                 " of cell " + std::to_string(cell_id) + " (centroid " +
+                                 cell->centroid.PrintStr() + ") has a length below 1e-12.");
         }
 
         ++f;
@@ -689,7 +691,7 @@ UnpartitionedMesh::CheckQuality()
     const auto [measure, scale] = SignedCellMeasure(cell, vertices_);
     OpenSnLogicalErrorIf(
       not std::isfinite(measure) or not std::isfinite(scale),
-      "Cell " + std::to_string(c) +
+      "Mesh: Cell " + std::to_string(c) +
         " has a nonfinite volume or volume scale. Check mesh geometry and scale.");
     const bool degenerate = std::fabs(measure) <= degenerate_measure_tolerance * scale;
     if (not degenerate and measure > 0.0)
@@ -707,12 +709,12 @@ UnpartitionedMesh::CheckQuality()
   if (num_inverted + num_degenerate > 0)
   {
     std::ostringstream message;
-    message << "The mesh has " << num_inverted << " inverted cells and " << num_degenerate
-            << " cells of zero volume. The first is cell " << first_bad_cell << " at centroid "
-            << raw_cells_[first_bad_cell]->centroid.PrintStr() << ", with volume "
-            << std::scientific << first_bad_measure
-            << ". A cell is inverted when its faces are ordered inward, for example a polygon "
-               "whose vertices are ordered clockwise.";
+    message << "Mesh: The mesh has " << num_inverted
+            << " inverted cells (faces ordered inward, such as a polygon with clockwise "
+               "vertices) and "
+            << num_degenerate << " cells of zero volume. The first is cell " << first_bad_cell
+            << " at centroid " << raw_cells_[first_bad_cell]->centroid.PrintStr()
+            << ", with volume " << std::scientific << first_bad_measure << ".";
     OpenSnLogicalError(message.str());
   }
 }
@@ -895,26 +897,25 @@ UnpartitionedMesh::BuildMeshConnectivity()
         folded_face->neighbor = LightWeightFace().neighbor;
       }
     OpenSnLogicalError(
-      "The mesh is folded: " + std::to_string(folded_faces.size()) +
-      " interior faces have both of their cells on the same side, so the cells overlap. The first "
-      "is the face between cells " +
+      "Mesh: The mesh is folded. " + std::to_string(folded_faces.size()) +
+      " interior faces have both of their cells on the same side, and the first is the face "
+      "between cells " +
       std::to_string(first_folded_cell) + " and " + std::to_string(first_folded_neighbor) + " at " +
       first_folded_center.PrintStr() + ".");
   }
 
   if (num_shared_faces > 0)
-    OpenSnLogicalError("The mesh is not conforming: " + std::to_string(num_shared_faces) +
-                       " cell faces coincide with a face that two other cells already share. The "
-                       "first is a face of cell " +
+    OpenSnLogicalError("Mesh: The mesh is not conforming. " + std::to_string(num_shared_faces) +
+                       " cell faces coincide with a face that two other cells already share, and "
+                       "the first is a face of cell " +
                        std::to_string(first_shared_cell) + " at " + first_shared_center.PrintStr() +
                        ".");
 
   if (const auto hanging = FindHangingFaces(raw_cells_, vertices_); hanging.count > 0)
     OpenSnLogicalError(
-      "The mesh is not conforming: " + std::to_string(hanging.count) +
+      "Mesh: The mesh is not conforming. " + std::to_string(hanging.count) +
       " cell faces overlap a face of another cell without sharing its vertices (a hanging node "
-      "or T-junction). The two cells are then not connected, and both faces would become "
-      "boundaries inside the domain. The first is a face of cell " +
+      "or T-junction), and the first is a face of cell " +
       std::to_string(hanging.first_cell) + " at " + hanging.first_center.PrintStr() + ".");
 
   log.Log() << "Establishing cell boundary connectivity";

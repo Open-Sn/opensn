@@ -148,7 +148,8 @@ DiscreteOrdinatesKEigenAcceleration::NodallyAveragedPWLDVector(std::span<const d
   // The ghost communicator and the maps below index `input` through the flux-moment unknown
   // manager. This acceleration requires a single groupset, which keeps that order.
   OpenSnLogicalErrorIf(not do_problem_.GetFluxMomentLayout().IsNodeMomentGroupOrder(),
-                       GetName() + ": nodal averaging requires [node][moment][group] flux order.");
+                       GetName() + ": Nodal averaging requires flux moments ordered by node, "
+                                   "moment, then group.");
 
   const auto& vgc = ghost_info_.vector_ghost_communicator;
   const auto& dfem_dof_global2local_map = ghost_info_.ghost_global_id_2_local_map;
@@ -333,12 +334,14 @@ DiscreteOrdinatesKEigenAcceleration::ProjectBackPhi0(const std::vector<double>& 
   const auto diff_num_local_dofs = pwlc_ptr_ ? diff_sdm.GetNumLocalAndGhostDOFs(diff_uk_man)
                                              : diff_sdm.GetNumLocalDOFs(diff_uk_man);
 
-  OpenSnLogicalErrorIf(input.size() != diff_num_local_dofs,
-                       "k-eigenvalue acceleration: the input vector has the wrong size.");
+  OpenSnInternalErrorIf(input.size() != diff_num_local_dofs,
+                        GetName() + ": The diffusion flux has " + std::to_string(input.size()) +
+                          " local values. Expected " + std::to_string(diff_num_local_dofs) + ".");
 
   const auto output_size = do_problem_.GetFluxMomentLayout().GetNumLocalDOFs();
-  OpenSnLogicalErrorIf(output.size() != output_size,
-                       "k-eigenvalue acceleration: the output vector has the wrong size.");
+  OpenSnInternalErrorIf(output.size() != output_size,
+                        GetName() + ": The transport flux has " + std::to_string(output.size()) +
+                          " local values. Expected " + std::to_string(output_size) + ".");
 
   for (const auto& cell : do_problem_.GetGrid()->GetLocalCells())
   {

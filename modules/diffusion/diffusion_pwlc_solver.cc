@@ -10,6 +10,7 @@
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
+#include "framework/utils/error.h"
 
 #include <numeric>
 #include <unordered_map>
@@ -81,8 +82,8 @@ DiffusionPWLCSolver::DiffusionPWLCSolver(std::string name,
                     true,
                     verbose)
 {
-  if (sdm_.GetType() != SpatialDiscretizationType::PIECEWISE_LINEAR_CONTINUOUS)
-    throw std::logic_error("PWLC diffusion requires a PWLC discretization.");
+  OpenSnInternalErrorIf(sdm_.GetType() != SpatialDiscretizationType::PIECEWISE_LINEAR_CONTINUOUS,
+                        GetName() + ": PWLC diffusion requires a PWLC discretization.");
 }
 
 void
@@ -90,14 +91,13 @@ DiffusionPWLCSolver::AssembleAand_b(const std::vector<double>& q_vector)
 {
   const auto num_local_dofs = sdm_.GetNumLocalAndGhostDOFs(uk_man_);
   OpenSnInvalidArgumentIf(q_vector.size() != num_local_dofs,
-                          std::string("q_vector size mismatch. ") +
-                            std::to_string(q_vector.size()) + " vs " +
-                            std::to_string(num_local_dofs));
+                          GetName() + ": The diffusion source vector has " +
+                            std::to_string(q_vector.size()) + " values, but the solver has " +
+                            std::to_string(num_local_dofs) + " local and ghost unknowns.");
 
   const std::string fname = "PWLC diffusion assembly";
-  if (A_ == nullptr or rhs_ == nullptr or ksp_ == nullptr)
-    throw std::logic_error(fname + ": Some or all PETSc elements are null. "
-                                   "Check that Initialize has been called.");
+  OpenSnInternalErrorIf(A_ == nullptr or rhs_ == nullptr or ksp_ == nullptr,
+                        fname + ": The PETSc matrix, vector, or solver was not created.");
   const PETScOptionsDatabase::Scope petsc_options_scope(*petsc_options_);
   if (options.verbose)
     log.Log() << "Starting assembly";
@@ -261,8 +261,7 @@ DiffusionPWLCSolver::AssembleAand_b(const std::vector<double>& q_vector)
   {
     PetscBool symmetry = PETSC_FALSE;
     OpenSnPETScCall(MatIsSymmetric(A_, 1.0e-6, &symmetry));
-    if (symmetry == PETSC_FALSE)
-      throw std::logic_error(fname + ": The matrix symmetry check failed.");
+    OpenSnLogicalErrorIf(symmetry == PETSC_FALSE, fname + ": The matrix symmetry check failed.");
   }
 
   OpenSnPETScCall(KSPSetOperators(ksp_, A_, A_));
@@ -282,13 +281,12 @@ DiffusionPWLCSolver::Assemble_b(const std::vector<double>& q_vector)
 {
   const auto num_local_dofs = sdm_.GetNumLocalAndGhostDOFs(uk_man_);
   OpenSnInvalidArgumentIf(q_vector.size() != num_local_dofs,
-                          std::string("q_vector size mismatch. ") +
-                            std::to_string(q_vector.size()) + " vs " +
-                            std::to_string(num_local_dofs));
+                          GetName() + ": The diffusion source vector has " +
+                            std::to_string(q_vector.size()) + " values, but the solver has " +
+                            std::to_string(num_local_dofs) + " local and ghost unknowns.");
   const std::string fname = "PWLC diffusion source assembly";
-  if (A_ == nullptr or rhs_ == nullptr or ksp_ == nullptr)
-    throw std::logic_error(fname + ": Some or all PETSc elements are null. "
-                                   "Check that Initialize has been called.");
+  OpenSnInternalErrorIf(A_ == nullptr or rhs_ == nullptr or ksp_ == nullptr,
+                        fname + ": The PETSc matrix, vector, or solver was not created.");
   if (options.verbose)
     log.Log() << "Starting assembly";
 
@@ -429,15 +427,17 @@ DiffusionPWLCSolver::Assemble_b(const std::vector<double>& q_vector)
 void
 DiffusionPWLCSolver::Assemble_b(Vec petsc_q_vector)
 {
-  OpenSnLogicalErrorIf(
-    rhs_ == nullptr,
-    "PWLC diffusion: the solver must be initialized before its right-hand side is assembled.");
+  OpenSnInternalErrorIf(rhs_ == nullptr,
+                        GetName() + ": The solver must be initialized before its right-hand "
+                                    "side is assembled.");
   PetscInt expected_size = 0;
   PetscInt source_size = 0;
   OpenSnPETScCall(VecGetSize(rhs_, &expected_size));
   OpenSnPETScCall(VecGetSize(petsc_q_vector, &source_size));
   OpenSnInvalidArgumentIf(source_size != expected_size,
-                          "The PETSc diffusion source has the wrong global size.");
+                          GetName() + ": The diffusion source vector has " +
+                            std::to_string(source_size) + " global values, but the solver has " +
+                            std::to_string(expected_size) + ".");
 
   // PWLC cells can reference nodes owned by neighboring ranks. Gather their source values in
   // the discretization's local and ghost order before running the same assembly as the STL input.

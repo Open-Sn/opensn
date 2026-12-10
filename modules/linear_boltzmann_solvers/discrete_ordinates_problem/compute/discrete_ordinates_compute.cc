@@ -85,7 +85,8 @@ ComputeAdjointAbsorption(const MultiGroupXS& xs)
 
   const auto& transfer_matrices = xs.GetTransferMatrices(true);
   OpenSnLogicalErrorIf(transfer_matrices.empty(),
-                       "ComputeBalanceTable: adjoint transfer matrices were not built.");
+                       "Balance table: The adjoint transfer matrices of a material were not "
+                       "built.");
 
   const auto& S0 = transfer_matrices.front();
   for (size_t row = 0; row < S0.GetNumRows(); ++row)
@@ -180,7 +181,12 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
     auto& data = csda_material_data[block_id];
     const auto& xs = *block_id_to_xs_map.at(block_id);
     OpenSnLogicalErrorIf(xs.GetSigmaTotal().size() != num_groups,
-                         "CSDA energy balance requires one total cross section per group.");
+                         do_problem.GetName() +
+                           ": The CSDA energy balance requires one total "
+                           "cross section per group. Block " +
+                           std::to_string(block_id) + " has " +
+                           std::to_string(xs.GetSigmaTotal().size()) + " for " +
+                           std::to_string(num_groups) + " groups.");
     data.collision_loss_coeff = xs.ComputeCollisionEnergyLossCoefficients(energy);
     const auto& stopping_power = xs.GetStoppingPower();
     if (not stopping_power.empty())
@@ -616,8 +622,9 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem,
                const uint64_t boundary_id)
 {
   OpenSnInvalidArgumentIf(groupset_id >= do_problem.GetNumGroupsets(),
-                          "ComputeLeakage: groupset " + std::to_string(groupset_id) +
-                            " does not exist.");
+                          do_problem.GetName() + ": ComputeLeakage groupset " +
+                            std::to_string(groupset_id) + " does not exist. The problem has " +
+                            std::to_string(do_problem.GetNumGroupsets()) + " groupsets.");
 
   const auto& grid = do_problem.GetGrid();
   const auto& sdm = do_problem.GetSpatialDiscretization();
@@ -678,7 +685,8 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem, const std::vector<uint64_t>
   const auto uniq = grid->GetUniqueBoundaryIDs();
   for (const auto& bid : boundary_ids)
     OpenSnInvalidArgumentIf(std::find(uniq.begin(), uniq.end(), bid) == uniq.end(),
-                            "Boundary id " + std::to_string(bid) + " not found on grid.");
+                            do_problem.GetName() + ": ComputeLeakage boundary id " +
+                              std::to_string(bid) + " is not a boundary of the mesh.");
 
   const auto num_groups = do_problem.GetNumGroups();
   const auto& sdm = do_problem.GetSpatialDiscretization();

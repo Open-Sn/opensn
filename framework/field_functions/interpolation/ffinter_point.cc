@@ -23,8 +23,8 @@ FieldFunctionInterpolationPoint::RebuildPointLocationData()
 {
   log.Log0Verbose1() << "Initializing point interpolator";
 
-  if (not field_function_)
-    throw std::logic_error("Unassigned field function in point field function interpolator.");
+  OpenSnLogicalErrorIf(not field_function_,
+                       "FieldFunctionInterpolationPoint: No field function is set.");
 
   const auto& grid = field_function_->GetSpatialDiscretization().GetGrid();
   std::vector<uint64_t> cells_potentially_owning_point;
@@ -40,11 +40,10 @@ FieldFunctionInterpolationPoint::RebuildPointLocationData()
   std::vector<uint64_t> recvbuf;
   mpi_comm.all_gather(cells_potentially_owning_point, recvbuf);
 
-  if (recvbuf.empty())
-  {
-    throw std::logic_error("FieldFunctionInterpolationPoint: No cell identified "
-                           "containing the specified point.");
-  }
+  OpenSnLogicalErrorIf(recvbuf.empty(),
+                       "FieldFunctionInterpolationPoint: No cell contains the point (" +
+                         ValueStr(point_of_interest_.x) + ", " + ValueStr(point_of_interest_.y) +
+                         ", " + ValueStr(point_of_interest_.z) + ").");
 
   uint64_t owning_cell_gid = recvbuf.front();
   for (const uint64_t gid : recvbuf)
@@ -107,8 +106,9 @@ FieldFunctionInterpolationPoint::Execute()
 double
 FieldFunctionInterpolationPoint::GetPointValue() const
 {
-  if (not has_result_)
-    throw std::logic_error("Execute the point interpolator before getting its value.");
+  OpenSnLogicalErrorIf(not has_result_,
+                       "FieldFunctionInterpolationPoint: Execute must succeed before "
+                       "GetPointValue.");
   double global_point_value = 0.0;
   mpi_comm.all_reduce(point_value_, global_point_value, mpi::op::sum<double>());
   return global_point_value;

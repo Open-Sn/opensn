@@ -50,7 +50,10 @@ AAH_Sweep_FixedN(AAHSweepData& data, AngleSet& angle_set)
     const size_t cell_num_nodes = cell_data.num_nodes;
     constexpr auto expected_nodes = static_cast<size_t>(NumNodes);
     OpenSnInvalidArgumentIf(cell_num_nodes != expected_nodes,
-                            "AAH_Sweep_FixedN invoked for an incompatible cell topology.");
+                            "AAH sweep: Cell " + std::to_string(cell_local_id) + " has " +
+                              std::to_string(cell_num_nodes) +
+                              " nodes. The fixed-size sweep kernel expects " +
+                              std::to_string(expected_nodes) + ".");
 
     const auto& face_orientations = spds.GetCellFaceOrientations()[cell_local_id];
     const size_t cell_num_faces = cell_data.num_faces;

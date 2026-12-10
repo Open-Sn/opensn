@@ -3,6 +3,7 @@
 
 #include "framework/mesh/logical_volume/rcc_logical_volume.h"
 #include "framework/parameters/input_parameters.h"
+#include "framework/utils/error.h"
 #include <algorithm>
 #include <cmath>
 
@@ -44,12 +45,16 @@ RCCLogicalVolume::RCCLogicalVolume(const InputParameters& params)
     vz_(params.GetParamValue<double>("vz")),
     length_(std::hypot(vx_, vy_, vz_))
 {
-  OpenSnInvalidArgumentIf(not std::isfinite(r_), "Cylinder radius must be finite.");
+  OpenSnInvalidArgumentIf(not std::isfinite(r_),
+                          "RCCLogicalVolume: r (" + ValueStr(r_) + ") must be finite.");
   OpenSnInvalidArgumentIf(not std::isfinite(x0_) or not std::isfinite(y0_) or
                             not std::isfinite(z0_),
-                          "Cylinder base coordinates must be finite.");
+                          "RCCLogicalVolume: x0, y0, and z0 (" + ValueStr(x0_) + ", " +
+                            ValueStr(y0_) + ", " + ValueStr(z0_) + ") must be finite.");
   OpenSnInvalidArgumentIf(not std::isfinite(length_) or length_ <= 0.0,
-                          "Cylinder extrusion vector must have a finite, positive length.");
+                          "RCCLogicalVolume: The extrusion vector (vx, vy, vz) = (" +
+                            ValueStr(vx_) + ", " + ValueStr(vy_) + ", " + ValueStr(vz_) +
+                            ") must have a finite, positive length.");
   unit_axis_ = Vector3(vx_ / length_, vy_ / length_, vz_ / length_);
 }
 

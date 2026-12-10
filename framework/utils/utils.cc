@@ -98,9 +98,8 @@ AssertReadableFile(const std::string& file_name)
 {
   std::ifstream file(file_name.c_str(), std::ifstream::in);
   OpenSnLogicalErrorIf(file.fail(),
-                       "Failed to open file \"" + file_name +
-                         "\"."
-                         "Either the file does not exist or you do not have read permissions.");
+                       "Failed to open \"" + file_name +
+                         "\". The file does not exist or is not readable.");
 
   file.close();
 }

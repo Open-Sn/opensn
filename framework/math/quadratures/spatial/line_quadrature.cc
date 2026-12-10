@@ -25,9 +25,11 @@ LineQuadrature::SetRange(const std::pair<double, double>& range)
   const double h_old = old_range.second - old_range.first;
 
   OpenSnInvalidArgumentIf(h_new <= 0.0 or h_old <= 0.0,
-                          "Line quadrature range scaling requires ranges of positive length.");
+                          "LineQuadrature: Range scaling requires ranges of positive length, but "
+                          "the old range has length " +
+                            ValueStr(h_old) + " and the new range " + ValueStr(h_new) + ".");
   OpenSnInvalidArgumentIf(qpoints.empty(),
-                          "Line quadrature range scaling requires quadrature points.");
+                          "LineQuadrature: Range scaling requires quadrature points.");
 
   const double scale_factor = h_new / h_old;
   for (unsigned int i = 0; i < qpoints.size(); ++i)

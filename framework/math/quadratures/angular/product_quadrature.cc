@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/math/quadratures/angular/product_quadrature.h"
+#include "framework/utils/error.h"
 #include "framework/math/quadratures/gausslegendre_quadrature.h"
 #include "framework/math/quadratures/gausschebyshev_quadrature.h"
 #include "framework/logging/log.h"
@@ -99,9 +100,9 @@ GLProductQuadrature1DSlab::GLProductQuadrature1DSlab(unsigned int Npolar,
                                                      OperatorConstructionMethod method)
   : ProductQuadrature(1, scattering_order, method)
 {
-  if (Npolar == 0 or Npolar % 2 != 0)
-    throw std::invalid_argument(
-      "GLProductQuadrature1DSlab: Npolar must be a positive even number.");
+  OpenSnInvalidArgumentIf(Npolar == 0 or Npolar % 2 != 0,
+                          "GLProductQuadrature1DSlab: n_polar (" + std::to_string(Npolar) +
+                            ") must be a positive even number.");
 
   n_polar_ = Npolar;
   n_azimuthal_ = 1;
@@ -134,12 +135,13 @@ GLCProductQuadrature2DXY::GLCProductQuadrature2DXY(unsigned int Npolar,
                                                    OperatorConstructionMethod method)
   : ProductQuadrature(2, scattering_order, method)
 {
-  if (Npolar == 0 or Npolar % 2 != 0)
-    throw std::invalid_argument("GLCProductQuadrature2DXY: Npolar must be a positive even number.");
+  OpenSnInvalidArgumentIf(Npolar == 0 or Npolar % 2 != 0,
+                          "GLCProductQuadrature2DXY: n_polar (" + std::to_string(Npolar) +
+                            ") must be a positive even number.");
 
-  if (Nazimuthal == 0 or Nazimuthal % 4 != 0)
-    throw std::invalid_argument(
-      "GLCProductQuadrature2DXY: Nazimuthal must be a positive multiple of 4.");
+  OpenSnInvalidArgumentIf(Nazimuthal == 0 or Nazimuthal % 4 != 0,
+                          "GLCProductQuadrature2DXY: n_azimuthal (" + std::to_string(Nazimuthal) +
+                            ") must be a positive multiple of 4.");
 
   n_polar_ = Npolar;
   n_azimuthal_ = Nazimuthal;
@@ -178,13 +180,13 @@ GLCProductQuadrature3DXYZ::GLCProductQuadrature3DXYZ(unsigned int Npolar,
                                                      OperatorConstructionMethod method)
   : ProductQuadrature(3, scattering_order, method)
 {
-  if (Npolar == 0 or Npolar % 2 != 0)
-    throw std::invalid_argument(
-      "GLCProductQuadrature3DXYZ: Npolar must be a positive even number.");
+  OpenSnInvalidArgumentIf(Npolar == 0 or Npolar % 2 != 0,
+                          "GLCProductQuadrature3DXYZ: n_polar (" + std::to_string(Npolar) +
+                            ") must be a positive even number.");
 
-  if (Nazimuthal == 0 or Nazimuthal % 4 != 0)
-    throw std::invalid_argument(
-      "GLCProductQuadrature3DXYZ: Nazimuthal must be a positive multiple of 4.");
+  OpenSnInvalidArgumentIf(Nazimuthal == 0 or Nazimuthal % 4 != 0,
+                          "GLCProductQuadrature3DXYZ: n_azimuthal (" + std::to_string(Nazimuthal) +
+                            ") must be a positive multiple of 4.");
 
   n_polar_ = Npolar;
   n_azimuthal_ = Nazimuthal;

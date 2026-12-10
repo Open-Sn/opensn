@@ -332,8 +332,10 @@ AAHD_FLUDS::TallyDelayedIncomingCurrent(const AngularQuadrature& quadrature,
                                         const bool subtract_old,
                                         const DelayedCurrentTally& tally) const
 {
-  OpenSnLogicalErrorIf(angle_indices.size() != num_angles_,
-                       "AAHD_FLUDS: the number of directions does not match the FLUDS.");
+  OpenSnInternalErrorIf(angle_indices.size() != num_angles_,
+                        "AAH GPU FLUDS: " + std::to_string(angle_indices.size()) +
+                          " directions were given. The FLUDS has " + std::to_string(num_angles_) +
+                          ".");
   const auto& grid = *spds_.GetGrid();
   const auto& omegas = quadrature.GetOmegas();
   const auto& weights = quadrature.GetWeights();

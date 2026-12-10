@@ -44,7 +44,8 @@ GatherFromAllRanks(const std::vector<T>& local_values)
     displacements[rank] = static_cast<int>(total_size);
     total_size += static_cast<std::size_t>(sizes[rank]);
     OpenSnLogicalErrorIf(total_size > static_cast<std::size_t>(std::numeric_limits<int>::max()),
-                         "The material hull is too large to gather.");
+                         "Material hull: The hull is too large to gather. Its entries exceed " +
+                           std::to_string(std::numeric_limits<int>::max()) + ".");
   }
 
   // An allocation that fails on one rank is raised on every rank, so that none waits in the
@@ -107,7 +108,8 @@ std::shared_ptr<MaterialHull>
 MaterialHull::Extract(const Mesh& grid, const FaceSelection selection)
 {
   OpenSnInvalidArgumentIf(grid.GetDimension() != 3,
-                          "A material hull requires a three-dimensional mesh.");
+                          "Material hull: The mesh has dimension " +
+                            std::to_string(grid.GetDimension()) + ". Expected 3.");
 
   // Block id that stands for the exterior while the materials are not yet indexed.
   constexpr std::uint64_t exterior_block = std::numeric_limits<std::uint64_t>::max();
@@ -161,8 +163,9 @@ MaterialHull::Extract(const Mesh& grid, const FaceSelection selection)
           const auto& vertex_ids = face.vertex_ids;
           const std::size_t num_vertices = vertex_ids.size();
           OpenSnLogicalErrorIf(num_vertices < 3,
-                               "Cell " + std::to_string(cell->global_id) + " face " +
-                                 std::to_string(f) + " has fewer than three vertices.");
+                               "Material hull: Face " + std::to_string(f) + " of cell " +
+                                 std::to_string(cell->global_id) + " has " +
+                                 std::to_string(num_vertices) + " vertices. Expected at least 3.");
           // One triangle per edge of the face around the face centroid: the side triangles of the
           // piecewise-linear discretization, for a face with three vertices too.
           for (std::size_t side = 0; side < num_vertices; ++side)
@@ -179,18 +182,21 @@ MaterialHull::Extract(const Mesh& grid, const FaceSelection selection)
 
       constexpr auto max_count = static_cast<std::size_t>(std::numeric_limits<int>::max());
       OpenSnLogicalErrorIf(local_coords.size() > max_count or local_keys.size() > max_count,
-                           "The local material hull is too large to gather.");
+                           "Material hull: The local hull on rank " +
+                             std::to_string(mpi_comm.rank()) + " is too large to gather.");
     });
 
   const auto coords = GatherFromAllRanks(local_coords);
   const auto keys = GatherFromAllRanks(local_keys);
-  OpenSnLogicalErrorIf(coords.size() % COORDS_PER_TRIANGLE != 0 or
-                         keys.size() % KEYS_PER_TRIANGLE != 0 or
-                         coords.size() / COORDS_PER_TRIANGLE != keys.size() / KEYS_PER_TRIANGLE,
-                       "The gathered material hull is inconsistent.");
+  OpenSnInternalErrorIf(
+    coords.size() % COORDS_PER_TRIANGLE != 0 or keys.size() % KEYS_PER_TRIANGLE != 0 or
+      coords.size() / COORDS_PER_TRIANGLE != keys.size() / KEYS_PER_TRIANGLE,
+    "Material hull: The gathered coordinates (" + std::to_string(coords.size()) + ") and keys (" +
+      std::to_string(keys.size()) + ") do not describe the same triangles.");
   const std::size_t num_triangles = keys.size() / KEYS_PER_TRIANGLE;
   OpenSnLogicalErrorIf(num_triangles > std::numeric_limits<std::uint32_t>::max(),
-                       "The material hull has too many triangles.");
+                       "Material hull: The hull has " + std::to_string(num_triangles) +
+                         " triangles. At most 2^32 - 1 are supported.");
 
   std::set<unsigned int> unique_block_ids;
   for (std::size_t t = 0; t < num_triangles; ++t)
@@ -239,9 +245,10 @@ MaterialHull::MaterialHull(std::vector<HullTriangle> triangles, std::vector<unsi
   OpenSnInvalidArgumentIf(std::adjacent_find(block_ids_.begin(),
                                              block_ids_.end(),
                                              std::greater_equal<>()) != block_ids_.end(),
-                          "The block ids of a material hull must be sorted and unique.");
+                          "Material hull: The block IDs must be sorted and unique.");
   OpenSnInvalidArgumentIf(triangles_.size() > std::numeric_limits<std::uint32_t>::max(),
-                          "A material hull has too many triangles.");
+                          "Material hull: The hull has " + std::to_string(triangles_.size()) +
+                            " triangles. At most 2^32 - 1 are supported.");
 
   Vector3 lower(std::numeric_limits<double>::max(),
                 std::numeric_limits<double>::max(),
@@ -249,9 +256,11 @@ MaterialHull::MaterialHull(std::vector<HullTriangle> triangles, std::vector<unsi
   Vector3 upper = -1.0 * lower;
   for (const auto& triangle : triangles_)
   {
-    OpenSnInvalidArgumentIf(triangle.back_material > GetExteriorIndex() or
-                              triangle.front_material > GetExteriorIndex(),
-                            "A material hull triangle refers to an unknown material.");
+    OpenSnInvalidArgumentIf(
+      triangle.back_material > GetExteriorIndex() or triangle.front_material > GetExteriorIndex(),
+      "Material hull: A triangle refers to material " +
+        std::to_string(std::max(triangle.back_material, triangle.front_material)) +
+        ", but the hull has " + std::to_string(block_ids_.size()) + " materials and the exterior.");
     for (const auto& vertex : triangle.vertices)
     {
       lower = Vector3(
@@ -268,8 +277,8 @@ MaterialHull::GetMaterialIndex(const unsigned int block_id) const
 {
   const auto it = std::lower_bound(block_ids_.begin(), block_ids_.end(), block_id);
   OpenSnInvalidArgumentIf(it == block_ids_.end() or *it != block_id,
-                          "Block id " + std::to_string(block_id) +
-                            " does not appear in the material hull.");
+                          "Material hull: Block ID " + std::to_string(block_id) +
+                            " does not appear in the hull.");
   return static_cast<std::uint32_t>(it - block_ids_.begin());
 }
 
@@ -300,8 +309,8 @@ MaterialHull::FindEndPointExclusions(const Vector3& point, const double relative
     const bool on_boundary =
       triangle.back_material == GetExteriorIndex() or triangle.front_material == GetExteriorIndex();
     OpenSnInvalidArgumentIf(triangle.back_material != triangle.front_material and not on_boundary,
-                            "The point " + point.PrintStr() +
-                              " lies on the interface between block ids " +
+                            "Material hull: The point " + point.PrintStr() +
+                              " lies on the interface between block IDs " +
                               std::to_string(block_ids_[triangle.back_material]) + " and " +
                               std::to_string(block_ids_[triangle.front_material]) +
                               ", so a segment that ends there has no defined end material.");

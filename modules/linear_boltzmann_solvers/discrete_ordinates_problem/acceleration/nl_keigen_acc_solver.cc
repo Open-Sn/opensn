@@ -11,6 +11,7 @@
 #include "framework/math/petsc_utils/petsc_utils.h"
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
+#include "framework/utils/error.h"
 
 namespace opensn
 {
@@ -22,9 +23,9 @@ std::shared_ptr<NLKEigenDiffContext>
 GetNLKDiffContextPtr(const std::shared_ptr<NonLinearSolverContext>& context)
 {
   auto nlk_eigen_diff_context = std::dynamic_pointer_cast<NLKEigenDiffContext>(context);
-  if (not nlk_eigen_diff_context)
-    throw std::runtime_error(
-      "The nonlinear k-eigenvalue diffusion solver does not have a diffusion context.");
+  OpenSnRuntimeErrorIf(
+    not nlk_eigen_diff_context,
+    "Nonlinear k-eigenvalue diffusion solver: The solver does not have a diffusion context.");
   return nlk_eigen_diff_context;
 }
 
