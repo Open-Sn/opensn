@@ -10,9 +10,10 @@ cells. The void has an explicit zero transfer matrix. Power iteration with the a
 diffusion coefficient. Both use k_tol = 1e-10.
   KV_K_DIFF_PCM: (k - k_ref) / k_ref in pcm (0 to the k tolerance).
   KV_CONVERGED: 1 if the accelerated power iteration converged within 1000 iterations.
-  KV_SWEEPS: sweeps of the accelerated solve. V / S gives 944 (scdsa) and 348 (cmfd). The bounded
-    coefficient 1/(3e-12) of dsa_void_sigma_tr = 0 gives 1177 (scdsa), and CMFD does not
-    converge within 1000 iterations (3316 sweeps).
+  KV_POWER_ITERATIONS: power iterations of the accelerated solve. V / S gives 19 (scdsa) and 87
+    (cmfd). The bounded coefficient 1/(3e-12) of dsa_void_sigma_tr = 0 gives 23 (scdsa), and
+    CMFD does not converge within 1000 iterations. The sweep count is not checked because the
+    GMRES iterations within each power iteration vary with the platform.
 """
 
 import os
@@ -94,13 +95,13 @@ def solve(acceleration):
                                         **kwargs)
     solver.Initialize()
     solver.Execute()
-    return solver.GetEigenvalue(), solver.GetNumSweeps(), int(solver.IsConverged())
+    return solver.GetEigenvalue(), solver.GetNumPowerIterations(), int(solver.IsConverged())
 
 
 if __name__ == "__main__":
     k_ref, _, _ = solve(None)
-    k, sweeps, converged = solve(accel)
+    k, iterations, converged = solve(accel)
     if rank == 0:
-        print(f"KV_SWEEPS {sweeps}")
+        print(f"KV_POWER_ITERATIONS {iterations}")
         print(f"KV_CONVERGED {converged}")
         print(f"KV_K_DIFF_PCM {(k - k_ref) / k_ref * 1.0e5:.6e}")
