@@ -157,6 +157,19 @@ def ResolveDependencyMatches(test_objects: dict, dependency: str) -> list:
     return [test for test in test_objects.values() if test.filename == dependency]
 
 
+def RequiresSLEPc(test, test_objects: dict) -> bool:
+    """Returns true if the test, or a test it depends on directly or indirectly, requires SLEPc."""
+    visited = set()
+    while test is not None and id(test) not in visited:
+        if test.requires_slepc:
+            return True
+        visited.add(id(test))
+        matches = ([] if test.dependency is None
+                   else ResolveDependencyMatches(test_objects, test.dependency))
+        test = matches[0] if len(matches) == 1 else None
+    return False
+
+
 def ParsePositiveInt(value, default=0):
     """Parse an integer-like string and return default when unavailable/invalid."""
     try:
@@ -538,7 +551,8 @@ def ConfigureTests(test_hierarchy: dict, argv):
             sub_test_objs = ParseTestConfiguration(testdir + config_file)
             specific_test_dependencies = []
             for obj in sub_test_objs.values():
-                if obj.requires_slepc and not argv.slepc:
+                # A test that depends on a test that requires SLEPc requires it too.
+                if not argv.slepc and RequiresSLEPc(obj, sub_test_objs):
                     if argv.show_filtered:
                         print("skipping " + obj.filename + " (requires SLEPc)")
                     continue

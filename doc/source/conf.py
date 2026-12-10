@@ -48,7 +48,8 @@ if not hasattr(pyopensn.solver, "SLEPcKEigenSolver"):
     class SLEPcKEigenSolver:
         """Linear k-eigenvalue solver that uses a SLEPc eigenvalue solver (EPS).
 
-        Not available in this build. Configure OpenSn with ``OPENSN_WITH_SLEPC=ON`` to build it.
+        Not available in this build. Configure OpenSn with ``OPENSN_WITH_SLEPC=ON`` to build
+        it, as :ref:`slepc-keigen-solver` describes.
         """
 
     SLEPcKEigenSolver.__module__ = "pyopensn.solver"
