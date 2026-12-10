@@ -11,7 +11,6 @@ RUN apt update -y && \
     cmake \
     libopenmpi-dev \
     flex \
-    zlib1g-dev \
     doxygen \
     pybind11-dev \
     pandoc \

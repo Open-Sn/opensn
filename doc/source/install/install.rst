@@ -16,9 +16,7 @@ your system:
 4. CMake v3.29+
 5. MPI (OpenMPI, MPICH, and MVAPICH have been tested)
 6. ``flex`` (required by the PTSCOTCH component of PETSc)
-7. zlib development files (the HDF5 that the dependency build installs
-   requires them, and macOS includes them)
-8. Pandoc and Doxygen (only if you plan to build documentation)
+7. Pandoc and Doxygen (only if you plan to build documentation)
 
 You can install these packages using your system package manager:
 
@@ -29,7 +27,7 @@ You can install these packages using your system package manager:
       .. code-block:: shell
 
          sudo apt install build-essential python3-dev python3-pip \
-             git cmake libopenmpi-dev flex zlib1g-dev doxygen pandoc
+             git cmake libopenmpi-dev flex doxygen pandoc
          export NPROC=$(nproc)
 
    .. tab-item:: macOS

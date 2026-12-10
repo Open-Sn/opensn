@@ -161,10 +161,14 @@ if(ENABLE_HDF5)
       SOURCE_DIR ${CMAKE_BINARY_DIR}/hdf5-src
       BINARY_DIR ${CMAKE_BINARY_DIR}/hdf5-build
       # HDF5 2 builds without zlib by default. Without it, HDF5 cannot read deflate-compressed
-      # datasets, such as those in compressed Exodus meshes.
+      # datasets, such as those in compressed Exodus meshes. HDF5 downloads and builds its own
+      # static zlib, so zlib is not a system requirement.
       CMAKE_ARGS
         -DCMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX}
         -DHDF5_ENABLE_ZLIB_SUPPORT=ON
+        -DZLIB_USE_EXTERNAL=ON
+        -DHDF5_ALLOW_EXTERNAL_SUPPORT=TGZ
+        -DHDF5_USE_ZLIB_STATIC=ON
       BUILD_COMMAND
         ${CMAKE_COMMAND} --build <BINARY_DIR> -- -j${JOBS}
       INSTALL_COMMAND
