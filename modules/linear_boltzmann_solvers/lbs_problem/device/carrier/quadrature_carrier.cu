@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/lbs_problem/device/carrier/quadrature_carrier.h"
+#include "framework/gpu/device_memory.h"
 
 namespace opensn
 {
@@ -12,6 +13,7 @@ namespace opensn
 
 QuadratureCarrier::QuadratureCarrier(const LBSGroupset& groupset)
 {
+  DeviceMemoryScope memory_scope(DeviceMemoryCategory::CARRIERS);
   std::uint64_t size = ComputeSize(groupset);
   host_memory_.reserve(size);
   host_memory_.resize(size);

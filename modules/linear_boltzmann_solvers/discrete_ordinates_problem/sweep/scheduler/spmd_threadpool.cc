@@ -3,6 +3,7 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/scheduler/spmd_threadpool.h"
 #include "framework/gpu/device_binding.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep_setup_error.h"
 #include <cassert>
 
 namespace opensn
@@ -38,10 +39,17 @@ SPMD_ThreadPool::Start(std::size_t n)
   epoch_states_.assign(n, EpochState{0, 0});
   outstanding_ = 0;
 
-  for (std::size_t i = 0; i < n; ++i)
-    worker_threads_.emplace_back(&SPMD_ThreadPool::InfiniteLoop, this, i);
-
   workers_initialized_ = true;
+  try
+  {
+    for (std::size_t i = 0; i < n; ++i)
+      worker_threads_.emplace_back(&SPMD_ThreadPool::InfiniteLoop, this, i);
+  }
+  catch (...)
+  {
+    Stop();
+    throw;
+  }
 }
 
 void
@@ -94,7 +102,7 @@ void
 SPMD_ThreadPool::InfiniteLoop(std::size_t thread_idx)
 {
   // Tasks may launch GPU work, which uses the calling thread's current device
-  UseBoundDevice();
+  detail::RunSweepStepOrAbort([] { UseBoundDevice(); }, "Sweep worker device binding");
   while (true)
   {
     {

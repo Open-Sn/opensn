@@ -104,8 +104,8 @@ structure. If a problem behaves strangely in parallel:
 
 .. note::
 
-   ``CBC`` does not support cyclic sweep dependencies the way ``AAH`` does. If
-   the mesh or partitioning can create sweep-graph cycles, stay with ``AAH``.
+   ``CBC`` breaks cell cycles with ``allow_cycles=True`` on CPUs and GPUs.
+   If the cell graph is acyclic, CBC needs no cuts even with rank cycles.
 
 If imported cross sections behave unexpectedly
 ==============================================

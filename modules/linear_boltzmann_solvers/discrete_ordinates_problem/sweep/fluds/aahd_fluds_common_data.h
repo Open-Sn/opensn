@@ -10,22 +10,33 @@
 #include <ostream>
 #include <limits>
 #include <map>
-#include <unordered_map>
+#include <memory>
+#include <vector>
 #include <stdexcept>
 
 namespace opensn
 {
 
 class AAHD_AngleSet;
+class Mesh;
 class SpatialDiscretization;
 class SweepBoundary;
 
-struct FaceNodeHash
+/// Mesh offsets shared by all device AAH sweep orderings.
+class AAHD_FaceNodeLayout
 {
-  std::size_t operator()(const FaceNode& fn) const noexcept
-  {
-    return std::hash<std::uint64_t>{}(fn.GetValue());
-  }
+public:
+  AAHD_FaceNodeLayout(const Mesh& grid, const SpatialDiscretization& sdm);
+
+  std::size_t Size() const { return face_offsets_.back(); }
+
+  std::size_t GetCellBegin(std::size_t cell) const { return face_offsets_[cell_faces_[cell]]; }
+
+  std::size_t GetNodeOffset(const FaceNode& node) const;
+
+private:
+  std::vector<std::size_t> cell_faces_;
+  std::vector<std::size_t> face_offsets_;
 };
 
 /// An incoming face node of a local cell that reads delayed angular fluxes.
@@ -56,12 +67,12 @@ public:
    */
   AAHD_FLUDSCommonData(const SPDS& spds,
                        const std::vector<CellFaceNodalMapping>& grid_nodal_mappings,
-                       const SpatialDiscretization& sdm);
+                       const SpatialDiscretization& sdm,
+                       std::shared_ptr<const AAHD_FaceNodeLayout> node_layout);
 
-  /// Get constant reference to the face node tracker map.
-  const std::unordered_map<FaceNode, AAHD_NodeIndex, FaceNodeHash>& GetNodeTracker() const
+  AAHD_NodeIndex GetNodeIndex(const FaceNode& node) const
   {
-    return node_tracker_;
+    return {node_indexes_[node_layout_->GetNodeOffset(node)]};
   }
 
   /// \name Size getters
@@ -116,7 +127,7 @@ public:
   /// Append an associated angle set pointer.
   void AddAssociatedAngleSet(AAHD_AngleSet* as) const { associated_anglesets_.push_back(as); }
 
-  /// Update node tarcker with boundary data and transfer all data to device.
+  /// Update the boundary node indices and copy the table to the device.
   void UpdateBoundaryAndSyncWithDevice(
     const SpatialDiscretization& sdm,
     const std::map<uint64_t, std::shared_ptr<SweepBoundary>>& boundaries);
@@ -125,8 +136,19 @@ public:
   ~AAHD_FLUDSCommonData() override;
 
 protected:
-  /// Map face node to its associated index in the corresponding bank.
-  std::unordered_map<FaceNode, AAHD_NodeIndex, FaceNodeHash> node_tracker_;
+  /// This encoding is invalid for a delayed non-local entry because it is outgoing.
+  static constexpr std::uint64_t unassigned_node =
+    (std::uint64_t{1} << 63) | (std::uint64_t{1} << 61);
+
+  void SetNodeIndex(const FaceNode& node, AAHD_NodeIndex index)
+  {
+    node_indexes_[node_layout_->GetNodeOffset(node)] = index.GetCoreValue();
+  }
+
+  std::shared_ptr<const AAHD_FaceNodeLayout> node_layout_;
+
+  /// The device table layout. Two words per cell precede the contiguous face-node indices.
+  std::vector<std::uint64_t> node_indexes_;
   /// List of anglesets associated to this sweep ordering.
   mutable std::vector<AAHD_AngleSet*> associated_anglesets_;
 
@@ -155,10 +177,19 @@ protected:
 
   /// \name Device storage for node indexes
   /// \{
-  /// Device storage for node indexes.
+  /**
+   * Owner of the device storage for node indexes.
+   *
+   * In GPU builds, CopyNodeIndexesToDevice() sets it to a
+   * caribou::DeviceMemory<std::uint64_t>. caribou frees the memory and removes its bytes from the
+   * device memory count when the last owner is released. The type is erased so that CPU-only builds
+   * can compile this header without caribou.
+   */
+  std::shared_ptr<void> device_node_indexes_memory_;
+  /// Device storage for node indexes. Non-owning pointer into device_node_indexes_memory_.
   std::uint64_t* device_node_indexes_ = nullptr;
-  /// Construct flatten node index structure and copy it to device.
-  void CopyFlattenNodeIndexToDevice(const SpatialDiscretization& sdm);
+  /// Copy the flat node index to the device.
+  void CopyNodeIndexesToDevice();
   /// \}
 
   /// \name Index construction methods for each type of face nodes

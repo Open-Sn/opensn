@@ -5,12 +5,15 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/aahd_batch_slot.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/aahd_row_launch.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
 #include "framework/math/spatial_discretization/spatial_discretization.h"
 #include "caribou/main.hpp"
 #include <cstdint>
 #include <array>
+#include <atomic>
 #include <cmath>
+#include <map>
 #include <vector>
 
 namespace crb = caribou;
@@ -89,9 +92,17 @@ private:
     crb::HostVector<gpu_kernel::AAHD_BatchSlot> host_slots;
     /// Device copy of the run's batch slots.
     crb::DeviceMemory<gpu_kernel::AAHD_BatchSlot> device_slots;
+    /// Device source evaluation that the lane's stream waited for last.
+    std::uint64_t source_wait = 0;
   };
   /// Lanes for concurrent fused runs.
   std::vector<FusedLane> lanes_;
+  /**
+   * Device source evaluation that the stream of each angle set waited for last, by angle set ID.
+   * The constructor makes all entries, so that concurrent sweeps of angle sets do not change the
+   * map.
+   */
+  std::map<std::size_t, std::uint64_t> source_waits_;
   /**
    * Fused-kernel launch parameters.
    * They are derived once from the device's warp (wavefront) size and compute-unit count, so the
@@ -108,6 +119,31 @@ private:
   };
   /// Launch parameters of the fused kernel on this device.
   FusedLaunchParameters fused_launch_;
+
+  /**
+   * \name Row kernels
+   * The row kernels share the geometry of a cell and direction across the groups of a tile. The
+   * selection rules are those of device CBC (gpu_kernel::SelectRowKernel).
+   * \{
+   */
+  /**
+   * Get whether a launch uses the row kernel. The first such launch writes the kernel to the log.
+   *
+   * \param fixed_blocks Blocks of gpu_kernel::threshold threads that the fixed-DOF launch uses.
+   * \return True if the launch uses the row kernel.
+   */
+  bool UseRows(std::uint64_t fixed_blocks);
+  /// Launch functions of the row kernel. They are null if the groupset uses no row kernel.
+  gpu_kernel::AAHD_RowLaunches row_launches_;
+  /// Lanes in one row tile.
+  unsigned int row_tile_width_ = 0;
+  /// Use rows only for a launch whose fixed-DOF grid has fewer blocks of threshold threads.
+  std::uint64_t row_selection_limit_ = 0;
+  /// Description of the row kernel for the log.
+  const char* row_kernel_name_ = nullptr;
+  /// Set when the log reports the first row launch.
+  std::atomic_flag logged_row_selection_{};
+  /** \} */
 };
 
 } // namespace opensn

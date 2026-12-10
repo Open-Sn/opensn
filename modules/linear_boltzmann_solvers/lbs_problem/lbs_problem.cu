@@ -7,6 +7,8 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/device/device_vector_mirror.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/outflow/outflow_carrier.h"
 #include "framework/utils/error.h"
+#include "framework/utils/collective_error.h"
+#include "framework/gpu/device_memory.h"
 #include "framework/utils/caliper_scopes.h"
 
 #include "caribou/main.hpp"
@@ -21,21 +23,8 @@ namespace
 bool
 CheckIntegratedMemory()
 {
-#ifdef __NVCC__
-  int device_id;
-  crb::impl::check_error(::cudaGetDevice(&device_id));
-  int val = 0;
-  crb::impl::check_error(::cudaDeviceGetAttribute(&val, cudaDevAttrIntegrated, device_id));
-  return val != 0;
-#elif defined(__HIPCC__)
-  int device_id;
-  crb::impl::check_error(::hipGetDevice(&device_id));
-  int val = 0;
-  crb::impl::check_error(::hipDeviceGetAttribute(&val, hipDeviceAttributeIntegrated, device_id));
-  return val != 0;
-#else
-  return false;
-#endif
+  // SYCL reports false: a USM device allocation is not accessible from the host.
+  return crb::is_integrated(crb::get_current_device());
 }
 
 } // namespace
@@ -48,21 +37,35 @@ LBSProblem::HasIntegratedMemory()
 }
 
 void
-LBSProblem::InitializeGPUExtras()
+LBSProblem::InitializeLocalGPUExtras()
 {
-  // exit if GPU acceleration is not enabled
-  if (!use_gpus_)
-  {
-    return;
-  }
   CaliperRegionScope cali_gpu_setup_scope("GPUSetup", CaliperGPUSetupScopeDepth());
+  LogDeviceMemoryCheck("before the problem GPU setup", true);
   // initialize carriers
   total_xs_carrier_ = std::make_shared<TotalXSCarrier>(*this);
-  outflow_carrier_ = std::make_shared<OutflowCarrier>(*this);
+  if (not outflow_carrier_)
+    outflow_carrier_ = std::make_shared<OutflowCarrier>(*this);
   mesh_carrier_ = std::make_shared<MeshCarrier>(*this, *total_xs_carrier_, *outflow_carrier_);
   // initialize pinners
+  DeviceMemoryScope memory_scope(DeviceMemoryCategory::FLUX_MIRRORS);
   source_pinner_ = std::make_shared<DeviceVectorMirror<double>>(q_moments_local_);
   phi_pinner_ = std::make_shared<DeviceVectorMirror<double>>(phi_new_local_);
+}
+
+void
+LBSProblem::InitializeGPUExtras()
+{
+  if (not use_gpus_)
+    return;
+
+  unsigned int global_gpu_dofs = 0;
+  mpi_comm.all_reduce(max_cell_dof_count_, global_gpu_dofs, mpi::op::max<unsigned int>());
+  if (global_gpu_dofs > max_dofs_gpu)
+    throw std::runtime_error(
+      GetName() + ": GPU mesh has a cell with " + std::to_string(global_gpu_dofs) +
+      " DOFs. The maximum supported per cell is " + std::to_string(max_dofs_gpu) + ".");
+
+  RunWithCollectiveErrors([this] { InitializeLocalGPUExtras(); });
 }
 
 void
@@ -89,16 +92,20 @@ LBSProblem::RebuildOutflowDependentGPUCarriers()
   if (not use_gpus_)
     return;
 
-  if (not total_xs_carrier_)
-  {
-    ResetGPUCarriers();
-    InitializeGPUExtras();
-    return;
-  }
-  outflow_carrier_.reset();
-  mesh_carrier_.reset();
-  outflow_carrier_ = std::make_shared<OutflowCarrier>(*this);
-  mesh_carrier_ = std::make_shared<MeshCarrier>(*this, *total_xs_carrier_, *outflow_carrier_);
+  RunWithCollectiveErrors(
+    [this]
+    {
+      if (not total_xs_carrier_)
+      {
+        ResetGPUCarriers();
+        InitializeLocalGPUExtras();
+        return;
+      }
+      outflow_carrier_.reset();
+      mesh_carrier_.reset();
+      outflow_carrier_ = std::make_shared<OutflowCarrier>(*this);
+      mesh_carrier_ = std::make_shared<MeshCarrier>(*this, *total_xs_carrier_, *outflow_carrier_);
+    });
 }
 
 bool

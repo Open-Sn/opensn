@@ -1290,5 +1290,91 @@
         "abs_tol": 1e-05
       }
     ]
+  },
+  {
+    "file": "transport_2d_cyl_notch_cycle.py",
+    "comment": "RZ sweep through a cell cycle on a notched two-polygon mesh. Case 0: constant infinite-medium solution, exact for the discrete equations. Case 1: particle balance with a local source. With the lagged-face reads disabled, the CBC errors are 0.30 and 0.021.",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CASE0_ERROR",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CASE1_ERROR",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      }
+    ],
+    "outfileprefix": "transport_2d_cyl_notch_cycle_aah_1"
+  },
+  {
+    "file": "transport_2d_cyl_notch_cycle.py",
+    "comment": "RZ sweep through a cell cycle on a notched two-polygon mesh. Case 0: constant infinite-medium solution, exact for the discrete equations. Case 1: particle balance with a local source. With the lagged-face reads disabled, the CBC errors are 0.30 and 0.021.",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CASE0_ERROR",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CASE1_ERROR",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      }
+    ],
+    "outfileprefix": "transport_2d_cyl_notch_cycle_aah_2"
+  },
+  {
+    "file": "transport_2d_cyl_notch_cycle.py",
+    "comment": "RZ sweep through a cell cycle on a notched two-polygon mesh. Case 0: constant infinite-medium solution, exact for the discrete equations. Case 1: particle balance with a local source. With the lagged-face reads disabled, the CBC errors are 0.30 and 0.021. (CBC)",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CASE0_ERROR",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CASE1_ERROR",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      }
+    ],
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "outfileprefix": "transport_2d_cyl_notch_cycle_cbc_1"
+  },
+  {
+    "file": "transport_2d_cyl_notch_cycle.py",
+    "comment": "RZ sweep through a cell cycle on a notched two-polygon mesh. Case 0: constant infinite-medium solution, exact for the discrete equations. Case 1: particle balance with a local source. With the lagged-face reads disabled, the CBC errors are 0.30 and 0.021. (CBC)",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CASE0_ERROR",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CASE1_ERROR",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      }
+    ],
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "outfileprefix": "transport_2d_cyl_notch_cycle_cbc_2"
   }
 ]

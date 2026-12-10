@@ -291,8 +291,8 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
   OpenSnLogicalErrorIf(moment_to_harmonics.size() != do_problem.GetNumMoments(),
                        problem_name + ": moments/harmonics map size mismatch.");
 
-  const auto local_unknown_count = discretization.GetNumLocalDOFs(do_problem.GetUnknownManager());
-  data.local_flux_moments.assign(local_unknown_count, 0.0);
+  // A whole vector in the flux-moment layout, with its zero pad entries.
+  data.local_flux_moments.assign(do_problem.GetFluxMomentLayout().GetNumLocalDOFs(), 0.0);
   std::vector<double> uncollided_moment;
   for (size_t moment = 0; moment < moment_to_harmonics.size(); ++moment)
   {

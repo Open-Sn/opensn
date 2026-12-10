@@ -26,6 +26,13 @@ This section covers:
 Overview
 ========
 
+Steady problems with device AAH or CBC sweeps assemble eligible scattering,
+fixed sources and fission on CUDA, HIP and SYCL. Adjoint sweeps use transposed
+scattering and fission. Arbitrary fixed source functions use host assembly.
+See :doc:`../devguide/device_source` for supported source inputs and fallback
+behavior.
+
+
 OpenSn handles boundaries and sources through the problem constructor and the
 corresponding problem-level setter methods. The following interfaces are
 available for specifying boundary conditions and sources:
@@ -138,6 +145,10 @@ Example:
    {"name": "xmin", "type": "reflecting"}
 
 Use reflecting boundaries for symmetry planes or to model an infinite medium.
+A quadrature direction tangent to a planar mirror carries zero normal current.
+A GPU angle set may reflect onto itself when each direction maps to itself.
+Each such direction must satisfy :math:`|\Omega \cdot n| \le 10^{-12}` for every face of the
+reflecting boundary.
 
 .. note::
 

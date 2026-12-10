@@ -36,9 +36,7 @@ inline StreamNativeHandle get_handle(Stream & stream) { return stream; }
 // Stream creation
 // ---------------
 
-inline void create_stream(Stream & stream, bool is_nonblocking) {
-    stream = Stream(get_current_gpu_device(), ::sycl::property::queue::in_order{});
-}
+void create_stream(Stream & stream, bool is_nonblocking);
 
 inline void destroy_stream(StreamNativeHandle stream_handle) {}
 
@@ -64,6 +62,15 @@ std::uint32_t get_stream_device(const Stream & stream);
 // ----------------------
 
 inline void synchronize(Stream & stream) { stream.wait_and_throw(); }
+
+inline bool try_synchronize(Stream & stream) noexcept {
+    try {
+        stream.wait_and_throw();
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
 
 inline bool query(Stream & stream) {
 #if defined(SYCL_EXT_ONEAPI_QUEUE_EMPTY)

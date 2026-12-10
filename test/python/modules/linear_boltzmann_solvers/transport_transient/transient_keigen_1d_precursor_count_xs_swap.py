@@ -19,6 +19,7 @@ against an exact Backward Euler update for the corresponding reduced model:
 
 PRECURSOR_SWAP_PASS is 1 if the numeric scalar-flux ratio matches the piecewise
 reference within 5.0e-6 relative error at every step.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -141,6 +142,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     keigen = PowerIterationKEigenSolver(problem=problem, max_iters=200, k_tol=1.0e-10)

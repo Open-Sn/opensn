@@ -10,6 +10,7 @@
 #include "framework/math/spatial_discretization/spatial_discretization.h"
 #include "framework/math/quadratures/angular/curvilinear_product_quadrature.h"
 #include "framework/mesh/mesh/mesh.h"
+#include "framework/runtime.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -51,6 +52,7 @@ AAHSweepChunkRZ::AAHSweepChunkRZ(DiscreteOrdinatesProblem& problem, LBSGroupset&
                problem.GetNumMoments(),
                problem.GetMaxCellDOFCount(),
                problem.GetMinCellDOFCount()),
+    outflow_bank_(problem.GetOutflowBank()),
     curvilinear_quadrature_(RequireRZProductQuadrature(groupset)),
     secondary_unit_cell_matrices_(dynamic_cast<const DiscreteOrdinatesCurvilinearProblem&>(problem)
                                     .GetSecondaryUnitCellMatrices()),
@@ -106,6 +108,7 @@ AAHSweepChunkRZ::AAHSweepChunkRZ(DiscreteOrdinatesProblem& problem, LBSGroupset&
         break;
     }
   }
+  EnableMassWeightedSource(problem.GetMassWeightedSourceStorage(), opensn_num_threads);
 }
 
 void
@@ -131,6 +134,9 @@ AAHSweepChunkRZ::Sweep_Generic(AngleSet& angle_set)
   DenseMatrix<double> Atemp(max_num_cell_dofs_, max_num_cell_dofs_);
   std::vector<Vector<double>> b(groupset_.GetNumGroups(), Vector<double>(max_num_cell_dofs_));
   std::vector<double> nodal_source(static_cast<size_t>(max_num_cell_dofs_) * gs_size);
+  // M q of this sweep, if the chunk uses it. See SweepChunk::EnableMassWeightedSource().
+  const auto mass_source = GetMassWeightedSource();
+  const bool mass_weighted = mass_source.source != nullptr;
   std::vector<double> face_mu_values;
   std::vector<std::uint64_t> polar_dof_map(max_num_cell_dofs_);
 
@@ -286,8 +292,16 @@ AAHSweepChunkRZ::Sweep_Generic(AngleSet& angle_set)
         for (std::size_t i = 0; i < cell_num_nodes; ++i)
           b[gsg](i) = psi_sweep_[polar_dof_map[i] + gsg];
 
-      // Angular source q = M_n^T * q_moms at the cell nodes for all groups.
-      if (not final_direction)
+      // Angular source M_n^T * q_moms, or M_n^T * (M q_moms), at the cell nodes for all groups.
+      if (not final_direction and mass_weighted)
+        ComputeAngularSource(mass_source,
+                             MassWeightedSourceNode(cell_transport_view),
+                             cell_num_nodes,
+                             num_moments_,
+                             gs_size,
+                             m2d_row,
+                             nodal_source.data());
+      else if (not final_direction)
         ComputeAngularSource(cell_transport_view,
                              cell_num_nodes,
                              num_moments_,
@@ -307,12 +321,13 @@ AAHSweepChunkRZ::Sweep_Generic(AngleSet& angle_set)
         // b += M * q
         for (std::size_t i = 0; i < cell_num_nodes; ++i)
         {
-          double temp = 0.0;
+          double temp = mass_weighted ? nodal_source[i * gs_size + gsg] : 0.0;
           for (std::size_t j = 0; j < cell_num_nodes; ++j)
           {
             const double Mij = M(i, j);
             Atemp(i, j) = Amat(i, j) + Mij * sigma_tg;
-            temp += Mij * nodal_source[j * gs_size + gsg];
+            if (not mass_weighted)
+              temp += Mij * nodal_source[j * gs_size + gsg];
           }
           b[gsg](i) += temp;
         }
@@ -360,6 +375,7 @@ AAHSweepChunkRZ::Sweep_Generic(AngleSet& angle_set)
         const auto& face = cell.faces[f];
         const bool is_local_face = cell_transport_view.IsFaceLocal(f);
         const bool is_boundary_face = not face.has_neighbor;
+        const bool has_outflow = outflow_bank_.StoresOutflow(face.has_neighbor);
         const bool is_reflecting_boundary_face =
           (is_boundary_face and angle_set.GetBoundaries()[face.neighbor_id]->IsReflecting());
         const auto& IntF_shapeI = unit_cell_matrices_[cell_local_id].intS_shapeI[f];
@@ -374,8 +390,9 @@ AAHSweepChunkRZ::Sweep_Generic(AngleSet& angle_set)
           const int i = cell_mapping.MapFaceNode(f, fi);
 
           const double flux_i = mu_wt_f * IntF_shapeI(i);
-          for (size_t gsg = 0; gsg < gs_size; ++gsg)
-            cell_outflow_view.Add(f, gs_gi + gsg, flux_i * b[gsg](i));
+          if (has_outflow)
+            for (size_t gsg = 0; gsg < gs_size; ++gsg)
+              cell_outflow_view.Add(f, gs_gi + gsg, flux_i * b[gsg](i));
 
           double* psi = nullptr;
           if (is_local_face)
@@ -426,12 +443,15 @@ AAHSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
   constexpr std::size_t matrix_size = static_cast<std::size_t>(NumNodes) * NumNodes;
   constexpr auto idx = [](std::size_t i, std::size_t j) -> std::size_t { return i * NumNodes + j; };
 
-  std::vector<double> b(static_cast<std::size_t>(gs_size) * NumNodes, 0.0);
-  std::vector<double> sigma_block;
-  sigma_block.reserve(group_block_size_);
+  // Keep the right-hand side in node-major order. The groups of each node are contiguous for SIMD
+  // loads and stores.
+  SimdVector<double> b(static_cast<std::size_t>(gs_size) * NumNodes, 0.0);
   std::vector<double> face_mu_values;
-  std::vector<double> nodal_source(static_cast<std::size_t>(NumNodes) * gs_size);
-  std::vector<std::array<std::size_t, NumNodes>> moment_dof_map(num_moments_);
+  SimdVector<double> nodal_source(static_cast<std::size_t>(NumNodes) * gs_size);
+  // M q of this sweep, if the chunk uses it. See SweepChunk::EnableMassWeightedSource().
+  const auto mass_source = GetMassWeightedSource();
+  const bool mass_weighted = mass_source.source != nullptr;
+  std::vector<std::size_t> moment_dof_map(static_cast<std::size_t>(num_moments_) * NumNodes);
 
   const auto& spds = angle_set.GetSPDS();
   const auto& spls = spds.GetLocalSubgrid();
@@ -472,7 +492,8 @@ AAHSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
     {
       PRAGMA_UNROLL
       for (std::size_t i = 0; i < NumNodes; ++i)
-        moment_dof_map[m][i] = cell_transport_view.MapBlockDOF(i, m, gs_gi);
+        moment_dof_map[static_cast<std::size_t>(m) * NumNodes + i] =
+          cell_transport_view.MapBlockDOF(i, m, gs_gi);
     }
 
     const auto ni_deploc_face_counter = deploc_face_counter;
@@ -518,8 +539,7 @@ AAHSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
         {
           const auto jr = polar_dof_map[j];
           const double streaming = fac_streaming_operator * aux_matrix[idx(i, j)];
-          for (std::size_t gsg = 0; gsg < gs_size; ++gsg)
-            b[gsg * NumNodes + i] += streaming * psi_sweep_[jr + gsg];
+          detail::AddScaledGroups(gs_size, streaming, &psi_sweep_[jr], &b[i * gs_size]);
 
           Amat[idx(i, j)] = omega.Dot(G(i, j)) + streaming;
         }
@@ -585,8 +605,8 @@ AAHSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
             Amat[idx(i, j)] += mu_Nij;
 
             if (psi != nullptr)
-              for (std::size_t gsg = 0; gsg < gs_size; ++gsg)
-                b[gsg * NumNodes + i] += psi[gsg] * mu_Nij;
+              detail::AddScaledGroups(
+                gs_size, mu_Nij, psi, &b[static_cast<std::size_t>(i) * gs_size]);
           }
         }
       }
@@ -600,12 +620,19 @@ AAHSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
       {
         PRAGMA_UNROLL
         for (std::size_t i = 0; i < NumNodes; ++i)
-          for (std::size_t gsg = 0; gsg < gs_size; ++gsg)
-            b[gsg * NumNodes + i] = psi_sweep_[polar_dof_map[i] + gsg];
+          detail::CopyGroups(gs_size, &psi_sweep_[polar_dof_map[i]], &b[i * gs_size]);
       }
 
-      // Angular source q = M_n^T * q_moms at the cell nodes for all groups.
-      if (not final_direction)
+      // Angular source M_n^T * q_moms, or M_n^T * (M q_moms), at the cell nodes for all groups.
+      if (not final_direction and mass_weighted)
+        ComputeAngularSource(mass_source,
+                             MassWeightedSourceNode(cell_transport_view),
+                             NumNodes,
+                             num_moments_,
+                             gs_size,
+                             m2d_row,
+                             nodal_source.data());
+      else if (not final_direction)
         ComputeAngularSource(cell_transport_view,
                              NumNodes,
                              num_moments_,
@@ -619,46 +646,41 @@ AAHSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
       {
         const auto g1 = std::min(g0 + group_block_size_, gs_size);
         const auto block_len = g1 - g0;
-        sigma_block.resize(block_len);
+        // Read the cross sections of the block in place. The sweep does not write sigma_t, so the
+        // SIMD loads of the solve do not wait for narrow stores of a copy.
+        const double* sigma_block = &sigma_t[gs_gi + g0];
 
-        for (unsigned int gsg = g0; gsg < g1; ++gsg)
+        if (mass_weighted)
         {
-          const auto rel = gsg - g0;
-          sigma_block[rel] = sigma_t[gs_gi + gsg];
-
-          auto* __restrict bg = &b[static_cast<std::size_t>(gsg) * NumNodes];
+          // The angular source already has the factor M. With a = 1 the helper adds the values.
           PRAGMA_UNROLL
           for (std::size_t i = 0; i < NumNodes; ++i)
-          {
-            double temp = 0.0;
-            PRAGMA_UNROLL
-            for (std::size_t j = 0; j < NumNodes; ++j)
-              temp += mass_matrix[idx(i, j)] * nodal_source[j * gs_size + gsg];
-            bg[i] += temp;
-          }
+            detail::AddScaledGroups(
+              block_len, 1.0, &nodal_source[i * gs_size + g0], &b[i * gs_size + g0]);
         }
+        else
+          detail::AddNodeMajorMassSource<NumNodes>(
+            mass_matrix.data(), nodal_source.data(), gs_size, g0, g1, b.data());
 
         std::size_t k = 0;
         for (; k + Simd::size <= block_len; k += Simd::size)
-          detail::SimdBatchSolve<NumNodes>(
-            Amat.data(), mass_matrix.data(), &sigma_block[k], &b[(g0 + k) * NumNodes]);
+          detail::CBCSimdBatchSolve<NumNodes>(
+            Amat.data(), mass_matrix.data(), sigma_block + k, &b[g0 + k], gs_size);
 
         for (; k < block_len; ++k)
           detail::ScalarSolve<NumNodes>(
-            Amat.data(), mass_matrix.data(), sigma_block[k], &b[(g0 + k) * NumNodes]);
+            Amat.data(), mass_matrix.data(), sigma_block[k], &b[g0 + k], gs_size);
 
         // Zero-weight directions add nothing to the flux moments.
-        for (unsigned int gsg = g0; gsg < g1 and wt != 0.0; ++gsg)
-        {
-          const auto* __restrict bg = &b[static_cast<std::size_t>(gsg) * NumNodes];
-          for (unsigned int m = 0; m < num_moments_; ++m)
-          {
-            const double wn_d2m = d2m_row[m];
-            PRAGMA_UNROLL
-            for (std::size_t i = 0; i < NumNodes; ++i)
-              destination_phi_[moment_dof_map[m][i] + gsg] += wn_d2m * bg[i];
-          }
-        }
+        if (wt != 0.0)
+          detail::AccumulateNodeMajorMoments<NumNodes>(gs_size,
+                                                       g0,
+                                                       g1,
+                                                       num_moments_,
+                                                       moment_dof_map.data(),
+                                                       d2m_row,
+                                                       b.data(),
+                                                       destination_phi_.data());
       }
 
       if (SaveAngularFluxEnabled())
@@ -671,7 +693,7 @@ AAHSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
           const std::size_t imap =
             i * groupset_angle_group_stride_ + direction_num * groupset_group_stride_;
           for (std::size_t gsg = 0; gsg < gs_size; ++gsg)
-            cell_psi_data[imap + gsg] = b[gsg * NumNodes + i];
+            cell_psi_data[imap + gsg] = b[i * gs_size + gsg];
         }
       }
 
@@ -685,6 +707,7 @@ AAHSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
         const auto& face = cell.faces[f];
         const bool is_local_face = cell_transport_view.IsFaceLocal(f);
         const bool is_boundary_face = not face.has_neighbor;
+        const bool has_outflow = outflow_bank_.StoresOutflow(face.has_neighbor);
         const bool is_reflecting_boundary_face =
           (is_boundary_face and angle_set.GetBoundaries()[face.neighbor_id]->IsReflecting());
         const auto& IntF_shapeI = unit_cell_matrices_[cell_local_id].intS_shapeI[f];
@@ -699,8 +722,10 @@ AAHSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
           const int i = cell_mapping.MapFaceNode(f, fi);
 
           const double flux_i = mu_wt_f * IntF_shapeI(i);
-          for (std::size_t gsg = 0; gsg < gs_size; ++gsg)
-            cell_outflow_view.Add(f, gs_gi + gsg, flux_i * b[gsg * NumNodes + i]);
+          if (has_outflow)
+            for (std::size_t gsg = 0; gsg < gs_size; ++gsg)
+              cell_outflow_view.Add(
+                f, gs_gi + gsg, flux_i * b[static_cast<std::size_t>(i) * gs_size + gsg]);
 
           double* psi = nullptr;
           if (is_local_face)
@@ -713,10 +738,7 @@ AAHSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
             continue;
 
           if (not is_boundary_face or is_reflecting_boundary_face)
-          {
-            for (std::size_t gsg = 0; gsg < gs_size; ++gsg)
-              psi[gsg] = b[gsg * NumNodes + i];
-          }
+            detail::CopyGroups(gs_size, &b[static_cast<std::size_t>(i) * gs_size], psi);
         }
       }
 
@@ -725,9 +747,8 @@ AAHSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
       PRAGMA_UNROLL
       for (std::size_t i = 0; i < NumNodes; ++i)
       {
-        const auto ir = polar_dof_map[i];
-        for (std::size_t gsg = 0; gsg < gs_size; ++gsg)
-          psi_sweep_[ir + gsg] = f0 * b[gsg * NumNodes + i] - f1 * psi_sweep_[ir + gsg];
+        detail::AdvanceAngularEdgeFlux(
+          gs_size, f0, f1, &b[i * gs_size], &psi_sweep_[polar_dof_map[i]]);
       }
     }
   }

@@ -92,14 +92,7 @@ ClassicRichardson::Solve()
     {
       // Sources go to scratch, which starts from the owned q, so q is left unchanged.
       const auto q_override = gs_context_ptr->RedirectSourceMoments(false);
-      {
-        CALI_CXX_MARK_SCOPE("Source");
-        gs_context_ptr->set_source_function(groupset,
-                                            do_problem.GetQMomentsLocal().Blocks(),
-                                            do_problem.GetPhiOldLocal().ConstBlocks(),
-                                            scope);
-      }
-      gs_context_ptr->ApplyInverseTransportOperator(scope);
+      gs_context_ptr->AssembleAndSweep(scope);
     }
 
     // Scalar flux before acceleration, to form the DSA correction applied to the lagged angular

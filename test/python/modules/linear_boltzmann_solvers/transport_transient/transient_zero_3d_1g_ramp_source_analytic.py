@@ -6,6 +6,7 @@
 
 ODE (v=1): d(phi)/dt + sigma_t * phi = Q(t)
 Q(t) ramps linearly from 0 at t=0 to Q0 at t=t_ramp, then stays at Q0.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -101,6 +102,7 @@ if __name__ == "__main__":
             {"name": "zmax", "type": "reflecting"},
         ],
         options={"save_angular_flux": True, "verbose_inner_iterations": False},
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     solver = TransientSolver(problem=phys, initial_state="zero")

@@ -56,6 +56,16 @@ public:
             offsets_[cell_local_id + 1] - offsets_[cell_local_id]};
   }
 
+  /**
+   * Returns the orientations of the faces of all local cells in one array.
+   * The faces of the cell with local ID c start at the face count of cells 0 to c - 1. Callers
+   * that store this face offset for each cell can read the orientations without the offsets.
+   */
+  std::span<const FaceOrientation> GetAll() const noexcept { return orientations_; }
+
+  /// Prefix offsets into the flat face array, by local cell ID.
+  const std::vector<std::uint32_t>& GetOffsets() const noexcept { return offsets_; }
+
   /// Returns the number of cells.
   std::size_t size() const { return offsets_.empty() ? 0 : offsets_.size() - 1; }
 

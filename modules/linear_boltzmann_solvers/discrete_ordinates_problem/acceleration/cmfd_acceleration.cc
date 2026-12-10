@@ -1918,6 +1918,7 @@ CMFDAcceleration::BuildCoarseFluxCache()
 void
 CMFDAcceleration::BuildFaceCurrentCache()
 {
+  do_problem_.PublishOutflowForHost();
   const auto& grid = *do_problem_.GetGrid();
   const auto& outflow_views = do_problem_.GetCellOutflowViews();
 

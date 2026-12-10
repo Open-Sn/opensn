@@ -20,6 +20,9 @@ The tolerances come from the angular discretization of the collided flux, which 
 and 0.4%, and with 8 x 16 they grow to 10% and 7%. Refining the mesh at fixed quadrature
 increases them, as ray effects sharpen.
 
+sweep_type selects AAH (default) or CBC. use_gpus=True accelerates only the collided solve.
+gpu_cbc_sweep_workers (default 1) sets the number of GPU CBC sweep workers.
+
 Checks:
   UncollidedReciprocityForwardError, UncollidedReciprocityAdjointError: relative errors with
     respect to the reference (below 0.03).
@@ -59,6 +62,9 @@ single_scatter_point_response = uncollided_utils.single_scatter_point_response
 
 SOURCE = (3.03, 4.11, 3.93)
 DETECTOR = (5.03, 4.11, 3.93)
+SWEEP_TYPE = globals().get("sweep_type", "AAH")
+USE_GPUS = globals().get("use_gpus", False)
+GPU_CBC_SWEEP_WORKERS = globals().get("gpu_cbc_sweep_workers", 1)
 
 
 def near_source(point):
@@ -108,7 +114,9 @@ def solve(grid, xs, adjoint):
         ],
         xs_map=[{"block_ids": [0], "xs": xs}],
         uncollided_flux=file_name,
-        options={"adjoint": adjoint},
+        sweep_type=SWEEP_TYPE,
+        use_gpus=USE_GPUS,
+        options={"adjoint": adjoint, "gpu_cbc_sweep_workers": GPU_CBC_SWEEP_WORKERS},
     )
     solver = SteadyStateSourceSolver(problem=problem)
     solver.Initialize()

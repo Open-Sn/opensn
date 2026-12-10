@@ -37,8 +37,7 @@ public:
     CheckSize();
     const auto source = std::as_const(host_).Block(block);
     if (not source.empty())
-      crb::impl::copy_h2d(
-        device_.get() + host_.GetBlockOffset(block), source.data(), source.size());
+      crb::copy_h2d(device_.get() + host_.GetBlockOffset(block), source.data(), source.size());
   }
 
   /// Copy block `block` from device memory to its current host storage.
@@ -47,9 +46,12 @@ public:
     CheckSize();
     const auto destination = host_.Block(block);
     if (not destination.empty())
-      crb::impl::copy_d2h(
+      crb::copy_d2h(
         destination.data(), device_.get() + host_.GetBlockOffset(block), destination.size());
   }
+
+  /// Returns the allocated device extent in elements.
+  std::size_t GetSize() const { return device_.size(); }
 
   /// Get pointer to device memory.
   T* GetDevicePtr() { return device_.get(); }

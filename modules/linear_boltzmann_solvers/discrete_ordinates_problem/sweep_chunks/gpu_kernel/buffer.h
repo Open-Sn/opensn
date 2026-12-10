@@ -19,7 +19,6 @@ public:
   {
     A_.fill(0.0);
     b_.fill(0.0);
-    s_.fill(0.0);
   }
 
   /// Get pointer to the linear system matrix.
@@ -28,16 +27,11 @@ public:
   /// Get poitner to the vector containing the angular flux.
   constexpr double* b() { return b_.data(); }
 
-  /// Get pointer to the source vector.
-  constexpr double* s() { return s_.data(); }
-
 private:
   /// Linear system matrix.
   std::array<double, ndofs * ndofs> A_;
   /// Vector containing the angular flux.
   std::array<double, ndofs> b_;
-  /// Source.
-  std::array<double, ndofs> s_;
 };
 
 } // namespace opensn::gpu_kernel

@@ -16,12 +16,56 @@
 namespace opensn
 {
 
+AAHD_FaceNodeLayout::AAHD_FaceNodeLayout(const Mesh& grid, const SpatialDiscretization& sdm)
+{
+  const auto cells = grid.GetLocalCellCount();
+  if (cells > std::numeric_limits<std::size_t>::max() / 2)
+    throw std::overflow_error("AAHD cell index exceeds the supported size.");
+  cell_faces_.reserve(cells + 1);
+  face_offsets_.push_back(2 * cells);
+  for (const auto& cell : grid.GetLocalCells())
+  {
+    cell_faces_.push_back(face_offsets_.size() - 1);
+    const auto& mapping = sdm.GetCellMapping(*cell);
+    for (std::size_t f = 0; f < cell->faces.size(); ++f)
+    {
+      const auto count = mapping.GetNumFaceNodes(f);
+      if (count > std::numeric_limits<std::size_t>::max() - face_offsets_.back())
+        throw std::overflow_error("AAHD face-node index exceeds the supported size.");
+      face_offsets_.push_back(face_offsets_.back() + count);
+    }
+  }
+  cell_faces_.push_back(face_offsets_.size() - 1);
+}
+
+std::size_t
+AAHD_FaceNodeLayout::GetNodeOffset(const FaceNode& node) const
+{
+  const auto cell = node.GetCellIndex();
+  const auto face = static_cast<std::size_t>(node.GetFaceIndex());
+  const auto local_node = node.GetFaceNodeIndex();
+  const auto first_face = cell_faces_.at(cell);
+  if (face >= cell_faces_.at(static_cast<std::size_t>(cell) + 1) - first_face or
+      local_node >= face_offsets_[first_face + face + 1] - face_offsets_[first_face + face])
+    throw std::out_of_range("AAHD face node is outside the cell layout.");
+  return face_offsets_[first_face + face] + local_node;
+}
+
 AAHD_FLUDSCommonData::AAHD_FLUDSCommonData(
   const SPDS& spds,
   const std::vector<CellFaceNodalMapping>& grid_nodal_mappings,
-  const SpatialDiscretization& sdm)
-  : FLUDSCommonData(spds, grid_nodal_mappings)
+  const SpatialDiscretization& sdm,
+  std::shared_ptr<const AAHD_FaceNodeLayout> node_layout)
+  : FLUDSCommonData(spds, grid_nodal_mappings),
+    node_layout_(std::move(node_layout)),
+    node_indexes_(node_layout_->Size(), unassigned_node)
 {
+  for (std::size_t cell = 0; cell < spds_.GetGrid()->GetLocalCellCount(); ++cell)
+  {
+    const auto begin = node_layout_->GetCellBegin(cell);
+    node_indexes_[2 * cell] = begin;
+    node_indexes_[2 * cell + 1] = node_layout_->GetCellBegin(cell + 1) - begin;
+  }
   ComputeNodeIndexForNonDelayedLocalFaces(sdm);
   ComputeNodeIndexForDelayedLocalFaces(sdm);
   ComputeNodeIndexForNonLocalFaces(sdm);
@@ -48,10 +92,7 @@ AAHD_FLUDSCommonData::ComputeDelayedIncomingNodes()
       const auto num_face_nodes = grid_nodal_mappings_[cell->local_id][f].face_node_mapping_.size();
       for (std::uint32_t fnode = 0; fnode < num_face_nodes; ++fnode)
       {
-        const auto it = node_tracker_.find(FaceNode(cell->local_id, f, fnode));
-        if (it == node_tracker_.end())
-          continue;
-        const AAHD_NodeIndex& node_index = it->second;
+        const auto node_index = GetNodeIndex(FaceNode(cell->local_id, f, fnode));
         if (node_index.IsBoundary() or node_index.IsOutgoing() or not node_index.IsDelayed())
           continue;
 
@@ -102,10 +143,8 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForNonDelayedLocalFaces(const SpatialDiscr
   auto RegisterNode = [&](std::uint64_t stack_index, const AAHD_DirectedEdgeNode& new_node)
   {
     downwind_index[new_node.downwind_node.GetCellIndex()].push_back(stack_index);
-    node_tracker_.emplace(new_node.upwind_node,
-                          AAHD_NodeIndex(stack_index, true, false, true, false));
-    node_tracker_.emplace(new_node.downwind_node,
-                          AAHD_NodeIndex(stack_index, false, false, true, false));
+    SetNodeIndex(new_node.upwind_node, AAHD_NodeIndex(stack_index, true, false, true, false));
+    SetNodeIndex(new_node.downwind_node, AAHD_NodeIndex(stack_index, false, false, true, false));
   };
 
   for (const std::vector<std::uint32_t>& level : topological_levels)
@@ -218,12 +257,11 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForDelayedLocalFaces(const SpatialDiscreti
           for (std::uint32_t fnode = 0; fnode < num_face_nodes; ++fnode)
           {
             FaceNode upwind(edge.first, f, fnode);
-            node_tracker_.emplace(upwind, AAHD_NodeIndex(fas_node_index, true, false, true, true));
+            SetNodeIndex(upwind, AAHD_NodeIndex(fas_node_index, true, false, true, true));
             FaceNode downwind(edge.second,
                               face_nodal_mapping.associated_face_,
                               face_nodal_mapping.face_node_mapping_.at(fnode));
-            node_tracker_.emplace(downwind,
-                                  AAHD_NodeIndex(fas_node_index, false, false, true, true));
+            SetNodeIndex(downwind, AAHD_NodeIndex(fas_node_index, false, false, true, true));
             fas_node_index++;
           }
         }
@@ -309,7 +347,7 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForNonLocalFaces(const SpatialDiscretizati
   {
     for (const AAHD_NonLocalFaceNode& nl_en : incoming_bank[loc_idx])
     {
-      node_tracker_.emplace(nl_en.node, AAHD_NodeIndex(node_index, false, false, false, false));
+      SetNodeIndex(nl_en.node, AAHD_NodeIndex(node_index, false, false, false, false));
       node_index++;
     }
   }
@@ -318,7 +356,7 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForNonLocalFaces(const SpatialDiscretizati
   {
     for (const AAHD_NonLocalFaceNode& nl_en : delayed_incoming_bank[loc_idx])
     {
-      node_tracker_.emplace(nl_en.node, AAHD_NodeIndex(node_index, false, false, false, true));
+      SetNodeIndex(nl_en.node, AAHD_NodeIndex(node_index, false, false, false, true));
       node_index++;
     }
   }
@@ -327,7 +365,7 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForNonLocalFaces(const SpatialDiscretizati
   {
     for (const AAHD_NonLocalFaceNode& nl_en : outgoing_bank[loc_idx])
     {
-      node_tracker_.emplace(nl_en.node, AAHD_NodeIndex(node_index, true, false, false, false));
+      SetNodeIndex(nl_en.node, AAHD_NodeIndex(node_index, true, false, false, false));
       node_index++;
     }
   }
@@ -379,7 +417,7 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForParallelFaces(const SpatialDiscretizati
       // construct index for parallel faces
       for (std::uint32_t fnode = 0; fnode < num_face_nodes; ++fnode)
       {
-        node_tracker_.emplace(FaceNode(cell->local_id, f, fnode), AAHD_NodeIndex());
+        SetNodeIndex(FaceNode(cell->local_id, f, fnode), AAHD_NodeIndex());
       }
     }
   }
@@ -387,15 +425,17 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForParallelFaces(const SpatialDiscretizati
 
 #ifndef __OPENSN_WITH_GPU__
 void
-AAHD_FLUDSCommonData::CopyFlattenNodeIndexToDevice(const SpatialDiscretization& sdm)
+AAHD_FLUDSCommonData::CopyNodeIndexesToDevice()
 {
 }
+#endif
 
 void
 AAHD_FLUDSCommonData::DeallocateDeviceMemory()
 {
+  device_node_indexes_ = nullptr;
+  device_node_indexes_memory_.reset();
 }
-#endif
 
 AAHD_FLUDSCommonData::~AAHD_FLUDSCommonData()
 {

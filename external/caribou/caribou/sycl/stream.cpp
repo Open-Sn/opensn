@@ -5,13 +5,14 @@
  */
 #include "caribou/sycl/stream.hpp"
 
-#include <atomic>    // std::atomic, std::memory_order_acquire, std::memory_order_release
-#include <iostream>  // std::clog
-#include <limits>    // std::numeric_limits
-#include <memory>    // std::unique_ptr
-#include <mutex>     // std::call_once, std::once_flag
-#include <optional>  // std::optional
-#include <sstream>   // std::ostringstream
+#include <atomic>     // std::atomic, std::memory_order_acquire, std::memory_order_release
+#include <exception>  // std::rethrow_exception
+#include <iostream>   // std::clog
+#include <limits>     // std::numeric_limits
+#include <memory>     // std::unique_ptr
+#include <mutex>      // std::call_once, std::once_flag
+#include <optional>   // std::optional
+#include <sstream>    // std::ostringstream
 
 #include "caribou/sycl/device.hpp"  // caribou::impl::get_current_device, caribou::impl::get_gpu_devices,
                                     // caribou::impl::get_num_gpus
@@ -19,6 +20,13 @@
 namespace caribou::impl {
 
 namespace {
+
+// Let an explicit wait report failures to the calling thread.
+void propagate_async_error(::sycl::exception_list errors) {
+    if (errors.begin() != errors.end()) {
+        std::rethrow_exception(*errors.begin());
+    }
+}
 
 /** @brief Default (null) queue of one GPU, created when the GPU first requests it.*/
 struct DefaultQueue {
@@ -50,10 +58,16 @@ StreamNativeHandle & get_null_stream_handle(void) {
                     << gpu_device.get_info<::sycl::info::device::name>() << "\") doesn't support fp64.";
             throw ::sycl::exception(::sycl::make_error_code(::sycl::errc::runtime), message.str());
         }
-        entry.queue.emplace(gpu_device, ::sycl::property::queue::in_order{});
+        entry.queue.emplace(gpu_device, propagate_async_error, ::sycl::property::queue::in_order{});
         entry.ready.store(true, std::memory_order_release);
     });
     return *entry.queue;
+}
+
+void create_stream(Stream & stream, bool /*is_nonblocking*/) {
+    const auto & default_queue = get_null_stream_handle();
+    stream = Stream(default_queue.get_context(), default_queue.get_device(), propagate_async_error,
+                    ::sycl::property::queue::in_order{});
 }
 
 StreamNativeHandle & get_owner_stream_handle(const void * ptr) {

@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "framework/runtime.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/avx_sweep_chunk_utils.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/cbc_sweep_chunk.h"
-#include "caliper/cali.h"
 
 namespace opensn
 {
@@ -24,47 +24,19 @@ CBCSweepChunk::CBCSweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& gro
                problem.GetNumMoments(),
                problem.GetMaxCellDOFCount(),
                problem.GetMinCellDOFCount()),
-    sweep_impl_(&CBCSweepChunk::Sweep_Generic)
+    cell_data_(problem.GetAAHCellSweepData()),
+    outflow_bank_(problem.GetOutflowBank()),
+    group_block_size_(ComputeGroupBlockSize(groupset.GetNumGroups())),
+    sweep_impl_(min_num_cell_dofs_ == max_num_cell_dofs_ ? SelectSweepKernel(min_num_cell_dofs_)
+                                                         : &CBCSweepChunk::Sweep_Unified)
 {
-  if ((min_num_cell_dofs_ == max_num_cell_dofs_) and (min_num_cell_dofs_ >= 2) and
-      (min_num_cell_dofs_ <= 8))
-  {
-    switch (min_num_cell_dofs_)
-    {
-      case 2:
-        sweep_impl_ = &CBCSweepChunk::Sweep_FixedN<2>;
-        break;
-      case 3:
-        sweep_impl_ = &CBCSweepChunk::Sweep_FixedN<3>;
-        break;
-      case 4:
-        sweep_impl_ = &CBCSweepChunk::Sweep_FixedN<4>;
-        break;
-      case 5:
-        sweep_impl_ = &CBCSweepChunk::Sweep_FixedN<5>;
-        break;
-      case 6:
-        sweep_impl_ = &CBCSweepChunk::Sweep_FixedN<6>;
-        break;
-      case 7:
-        sweep_impl_ = &CBCSweepChunk::Sweep_FixedN<7>;
-        break;
-      case 8:
-        sweep_impl_ = &CBCSweepChunk::Sweep_FixedN<8>;
-        break;
-      default:
-        break;
-    }
-  }
-
-  group_block_size_ = ComputeGroupBlockSize(groupset_.GetNumGroups());
+  EnableCompactGroupsetMoments(problem.GetFluxMomentLayout());
+  EnableMassWeightedSource(problem.GetMassWeightedSourceStorage(), opensn_num_threads);
 }
 
 void
 CBCSweepChunk::SetAngleSet(AngleSet& angle_set)
 {
-  CALI_CXX_MARK_SCOPE("SetAngleSet");
-
   fluds_ = &dynamic_cast<CBC_FLUDS&>(angle_set.GetFLUDS());
   async_comm_ = &dynamic_cast<CBC_AsynchronousCommunicator&>(*angle_set.GetCommunicator());
 }
@@ -75,11 +47,24 @@ CBCSweepChunk::Sweep(AngleSet& angle_set)
   (this->*sweep_impl_)(angle_set);
 }
 
+CBCSweepChunk::SweepFunc
+CBCSweepChunk::SelectSweepKernel(unsigned int num_nodes)
+{
+  return SelectCBCSweepKernel(num_nodes,
+                              &CBCSweepChunk::Sweep_Generic,
+                              []<unsigned int N> { return &CBCSweepChunk::Sweep_FixedN<N>; });
+}
+
+void
+CBCSweepChunk::Sweep_Unified(AngleSet& angle_set)
+{
+  const auto num_nodes = cell_data_.GetCell(cell_->local_id).num_nodes;
+  (this->*SelectSweepKernel(num_nodes))(angle_set);
+}
+
 void
 CBCSweepChunk::Sweep_Generic(AngleSet& angle_set)
 {
-  CALI_CXX_MARK_SCOPE("Sweep_Generic");
-
   CBC_Sweep_Generic<false>(*this, angle_set);
 }
 

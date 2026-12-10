@@ -7,6 +7,7 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 namespace opensn
@@ -44,7 +45,7 @@ public:
   /// Index into the flux-moment vectors of cell node `node`, moment `moment`, and group `grp`.
   size_t MapDOF(uint64_t node, uint64_t moment, uint64_t grp) const
   {
-    assert(node < static_cast<uint64_t>(num_nodes_) && "CellLBSView::MapDOF node out of range.");
+    assert(std::cmp_less(node, num_nodes_) && "CellLBSView::MapDOF node out of range.");
     return layout_->MapDOF(first_node_ + node, moment, grp);
   }
 
@@ -54,8 +55,7 @@ public:
    */
   size_t MapBlockDOF(uint64_t node, uint64_t moment, uint64_t grp) const
   {
-    assert(node < static_cast<uint64_t>(num_nodes_) &&
-           "CellLBSView::MapBlockDOF node out of range.");
+    assert(std::cmp_less(node, num_nodes_) && "CellLBSView::MapBlockDOF node out of range.");
     return layout_->MapBlockDOF(first_node_ + node, moment, grp);
   }
 

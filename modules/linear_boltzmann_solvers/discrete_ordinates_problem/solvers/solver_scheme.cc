@@ -9,14 +9,27 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_linear_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/angle_set.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep_setup_error.h"
 #include "framework/utils/error.h"
 #include <algorithm>
+#include <string>
 
 namespace opensn
 {
 
 namespace
 {
+
+/// Construct a sweep chunk. All ranks report the lowest failing rank's error.
+std::shared_ptr<SweepChunk>
+MakeSweepChunkCollectively(const SweepChunkFactory& factory, LBSGroupset& groupset)
+{
+  std::shared_ptr<SweepChunk> chunk;
+  detail::RunSweepSetupCollectively(
+    [&] { chunk = factory(groupset); },
+    [&] { return "Sweep chunk construction failed for groupset " + std::to_string(groupset.id); });
+  return chunk;
+}
 
 void
 UpdateSweepWorkLimits(SolverScheme& scheme, LBSGroupset& groupset)
@@ -49,13 +62,14 @@ MakeWGSContext(DiscreteOrdinatesProblem& problem,
     APPLY_FIXED_SOURCES | APPLY_AGS_SCATTER_SOURCES | APPLY_AGS_FISSION_SOURCES;
   if (problem.IsTimeDependent())
     rhs_scope |= APPLY_PREVIOUS_PRECURSOR_SOURCES;
+  auto sweep_chunk = MakeSweepChunkCollectively(sweep_chunk_factory, groupset);
   return std::make_shared<SweepWGSContext>(problem,
                                            groupset,
                                            set_source_function,
                                            APPLY_WGS_SCATTER_SOURCES | APPLY_WGS_FISSION_SOURCES,
                                            rhs_scope,
                                            options.verbose_inner_iterations,
-                                           sweep_chunk_factory(groupset));
+                                           sweep_chunk);
 }
 
 std::shared_ptr<LinearSolver>

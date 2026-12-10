@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""Long Kobayashi case-ii regression on the coarse tetrahedral mesh."""
+"""Kobayashi case II on the coarse tetrahedral mesh."""
 
 from uncollided_kobayashi_utils import print_point_values, rank, run_kobayashi_case
 
 
 if __name__ == "__main__":
+    use_gpu = globals().get("use_gpu", False)
     result = run_kobayashi_case(
         "kobayashi_dog_leg.msh",
         "ii",
         "uncollided_kobayashi_coarse.h5",
         "uncollided_kobayashi_case_ii_coarse.csv",
-        require_existing_uncollided=True,
+        require_existing_uncollided=not use_gpu,
+        use_gpu=use_gpu,
     )
 
     if rank == 0:

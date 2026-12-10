@@ -86,22 +86,13 @@ WGSContext::MatrixAction(Mat& matrix, Vec& action_vector, Vec& action)
       groupset.angle_agg->SetOldDelayedAngularDOFsFromArray(index, v);
     }
 
-    // Setting the source using updated phi_old
-    {
-      CALI_CXX_MARK_SCOPE("Source");
-      set_source_function(groupset,
-                          do_problem.GetQMomentsLocal().Blocks(),
-                          do_problem.GetPhiOldLocal().ConstBlocks(),
-                          lhs_src_scope_);
-    }
-
-    // Disable RHS time term in Krylov operator
-    if (auto* sweep_ctx = dynamic_cast<SweepWGSContext*>(gs_context_ptr);
-        sweep_ctx and sweep_ctx->sweep_chunk->IsTimeDependent())
-      sweep_ctx->sweep_chunk->IncludeRHSTimeTerm(false);
-
-    // Apply transport operator
-    gs_context_ptr->ApplyInverseTransportOperator(lhs_src_scope_);
+    // Assemble the active groupset's source from the updated phi_old and a zero base, and apply
+    // the transport operator without the RHS time term.
+    const auto* sweep_ctx = dynamic_cast<const SweepWGSContext*>(gs_context_ptr);
+    const auto rhs_time_term = sweep_ctx and sweep_ctx->sweep_chunk->IsTimeDependent()
+                                 ? std::optional<bool>{false}
+                                 : std::nullopt;
+    gs_context_ptr->AssembleAndSweep(lhs_src_scope_, false, rhs_time_term, true);
 
     if (groupset.angle_agg)
     {

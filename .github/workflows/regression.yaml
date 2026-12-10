@@ -84,6 +84,12 @@ jobs:
         run: |
           module load cuda/13.4.2 opensn/gcc/16.2.0
           mkdir build && cd build && cmake -DOPENSN_WITH_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=native -DOPENSN_WITH_PYTHON_MODULE=ON .. && make -j && cd ..
+      - name: Test two-rank device CBC communication
+        shell: bash
+        run: |
+          module load cuda/13.4.2 opensn/gcc/16.2.0
+          mpirun -np 2 build/test/opensn-unit \
+            --gtest_filter=CBCDArrivalChain.SplitFacesArriveInBothOrders:CBCDFaceRows.FirstSweepWithLaggedFaceBeforeOrdinaryFace
       - name: test
         shell: bash
         run: |
@@ -91,6 +97,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/logs"
           test/run_tests --gpu -d test/python -j 16 -v 1 \
             --run-log "$RUNNER_TEMP/logs/regression_cuda_log.txt"
+          # Check that the affine reference ran after an actual row launch.
+          grep -Fq 'row-streamed hex kernel for 8-DOF cells' \
+            test/python/modules/linear_boltzmann_solvers/transport_steady/out/cbc_row_affine_hex_gpu.out
       - name: upload test logs
         if: always()
         uses: actions/upload-artifact@v7

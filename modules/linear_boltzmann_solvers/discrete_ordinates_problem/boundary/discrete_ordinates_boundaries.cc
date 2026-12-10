@@ -8,8 +8,10 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/arbitrary_boundary.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/angle_set.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/angle_aggregation.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/utils/caliper_scopes.h"
+#include "framework/utils/collective_error.h"
 #include "framework/utils/error.h"
 #include "framework/runtime.h"
 #include "caliper/cali.h"
@@ -95,6 +97,28 @@ RecursiveAngleSort(AngleSet* angleset,
       RecursiveAngleSort(reflected_angleset, angle_agg, reflected_maps, unsorted, sorted);
     }
   }
+}
+
+// The planarity tolerance permits small differences between a mirror's face normals.
+double
+GetLocalMaxTangentCosine(const Mesh& mesh,
+                         const std::map<std::uint64_t, std::vector<Vector3>>& fixed_directions)
+{
+  if (fixed_directions.empty())
+    return 0.0;
+
+  double local_max_mu = 0.0;
+  for (const auto& cell : mesh.GetLocalCells())
+    for (const auto& face : cell->faces)
+      if (not face.has_neighbor)
+      {
+        const auto it = fixed_directions.find(face.neighbor_id);
+        if (it != fixed_directions.end())
+          for (const auto& omega : it->second)
+            local_max_mu = std::max(local_max_mu, std::abs(omega.Dot(face.normal)));
+      }
+
+  return local_max_mu;
 }
 
 } // namespace
@@ -202,17 +226,40 @@ DiscreteOrdinatesProblem::RebuildBoundaryRuntimeData()
   if (boundary_runtime_data_initialized_)
     return;
 
-  for (auto& [bid, boundary] : sweep_boundaries_)
-    boundary->InitializeReflectingMap(groupsets_);
+  const auto initialize_reflecting_maps = [this]
+  {
+    for (auto& [bid, boundary] : sweep_boundaries_)
+      boundary->InitializeReflectingMap(groupsets_);
+  };
   if (use_gpus_)
-    SortAngleSetsAngleIndices();
+  {
+    double local_max_mu = 0.0;
+    RunWithCollectiveErrors(
+      [&]
+      {
+        initialize_reflecting_maps();
+        local_max_mu = SortAngleSetsAngleIndices();
+      });
+
+    double max_mu = 0.0;
+    mpi_comm.all_reduce(local_max_mu, max_mu, mpi::op::max<double>());
+    if (max_mu > FACE_ORIENTATION_TOLERANCE)
+      throw std::logic_error(
+        "A self-reflected direction is not tangent to every face of its boundary.");
+  }
+  else
+    initialize_reflecting_maps();
+
   for (auto& [bid, boundary] : sweep_boundaries_)
     boundary->InitializeAngleDependent(groupsets_);
   boundary_bank_.ShrinkToFit();
   boundary_bank_.DisableAllocation();
-  InitializeBoundaryCarrier();
+  if (use_gpus_ and sweep_type_ == "CBC")
+    RunWithCollectiveErrors([this] { InitializeBoundaryCarrier(); });
+  else
+    InitializeBoundaryCarrier();
   if (sweep_type_ == "AAH" and use_gpus_)
-    UpdateAAHD_FLUDSCommonDataWithBoundary();
+    RunWithCollectiveErrors([this] { UpdateAAHD_FLUDSCommonDataWithBoundary(); });
   for (auto& groupset : groupsets_)
     groupset.angle_agg->SetupAngleSetDependencies();
 
@@ -343,17 +390,12 @@ DiscreteOrdinatesProblem::InitializeBoundaries()
   }
 }
 
-void
+double
 DiscreteOrdinatesProblem::SortAngleSetsAngleIndices()
 {
+  std::map<std::uint64_t, std::vector<Vector3>> fixed_directions;
   for (auto& groupset : groupsets_)
   {
-    // build the total reflected map
-    std::vector<std::vector<std::uint32_t>> reflected_maps;
-    for (auto& [bid, boundary] : sweep_boundaries_)
-      boundary->GetReflectedMap(groupset.id, reflected_maps);
-
-    // check for each map and angle set that the mapped angle indices is also another angleset
     auto& angle_agg = *(groupset.angle_agg);
     std::list<std::set<std::uint32_t>> angle_indices_list;
     for (const auto& angleset : angle_agg)
@@ -361,8 +403,14 @@ DiscreteOrdinatesProblem::SortAngleSetsAngleIndices()
       const auto& angle_indices = angleset->GetAngleIndices();
       angle_indices_list.emplace_back(angle_indices.begin(), angle_indices.end());
     }
-    for (const auto& reflected_map : reflected_maps)
+    std::vector<std::vector<std::uint32_t>> reflected_maps;
+    for (const auto& [bid, boundary] : sweep_boundaries_)
     {
+      const auto* normal = boundary->GetNormalForReflection();
+      if (not normal)
+        continue;
+      boundary->GetReflectedMap(groupset.id, reflected_maps);
+      const auto& reflected_map = reflected_maps.back();
       std::list<std::set<std::uint32_t>> angle_indices_list_copy(angle_indices_list);
       for (auto it_in = angle_indices_list_copy.begin(); it_in != angle_indices_list_copy.end();)
       {
@@ -373,9 +421,22 @@ DiscreteOrdinatesProblem::SortAngleSetsAngleIndices()
                        [&](std::uint32_t n) { return reflected_map[n]; });
         auto it_out =
           std::find(angle_indices_list_copy.begin(), angle_indices_list_copy.end(), reflected);
-        if (it_out == it_in or it_out == angle_indices_list_copy.end())
+        if (it_out == it_in)
+        {
+          // A tangent direction carries no flux through the mirror and needs no partner.
+          for (const auto n : *it_in)
+          {
+            const auto& omega = groupset.quadrature->GetOmega(n);
+            if (reflected_map[n] != n or std::abs(omega.Dot(*normal)) > FACE_ORIENTATION_TOLERANCE)
+              throw std::logic_error(
+                "A self-reflected angle set requires pointwise tangent directions.");
+            fixed_directions[bid].push_back(omega);
+          }
+        }
+        else if (it_out == angle_indices_list_copy.end())
           throw std::logic_error("Angleset parity was broken for one of the reflected boundaries.");
-        angle_indices_list_copy.erase(it_out);
+        else
+          angle_indices_list_copy.erase(it_out);
         it_in = angle_indices_list_copy.erase(it_in);
       }
     }
@@ -395,6 +456,7 @@ DiscreteOrdinatesProblem::SortAngleSetsAngleIndices()
       RecursiveAngleSort(angleset, angle_agg, reflected_maps, unsorted_anglesets, sorted_anglesets);
     }
   }
+  return GetLocalMaxTangentCosine(*grid_, fixed_directions);
 }
 
 #ifndef __OPENSN_WITH_GPU__
@@ -407,6 +469,17 @@ void
 DiscreteOrdinatesProblem::TransferDeviceBoundaryData(int groupset_id,
                                                      bool host_to_device,
                                                      bool force)
+{
+}
+
+void
+DiscreteOrdinatesProblem::UploadDeviceBoundarySources(int groupset_id)
+{
+}
+
+void
+DiscreteOrdinatesProblem::SynchronizeCBCDReflectingFlux(int groupset_id,
+                                                        std::span<const uint64_t> boundary_ids)
 {
 }
 

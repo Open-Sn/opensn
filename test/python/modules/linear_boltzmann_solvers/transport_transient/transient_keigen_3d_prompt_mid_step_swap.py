@@ -14,6 +14,7 @@ TIME_AT_SWAP = 0.07 because we advance with dt=0.07 before swapping.
 FP_RATIO_AT_SWAP = 1.2 from sigma_f ratio 0.180/0.150 at the swap time.
 TIME_AT_SWAP verifies correct time advance. FP_RATIO_AT_SWAP verifies immediate
 response to XS swap at that time.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -82,6 +83,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     keigen = PowerIterationKEigenSolver(problem=phys)

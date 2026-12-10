@@ -7,6 +7,7 @@ The same heterogeneous absorber is solved on an x-striped and a y-striped four-r
 partition.  A restart written by the x partition is loaded on the y partition and compared with
 an independently converged y-partition solution.  Tight algebraic tolerances make the remaining
 partition-dependent iteration error negligible compared with the acceptance tolerance.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -89,6 +90,7 @@ def make_problem(grid, restart_read="", restart_write=""):
             {"name": "ymax", "type": "vacuum"},
         ],
         options=options,
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
 

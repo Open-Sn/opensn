@@ -7,8 +7,11 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/spds.h"
 #include "framework/math/spatial_discretization/spatial_discretization.h"
 #include "framework/mesh/mesh/mesh.h"
+#include "framework/gpu/device_memory.h"
 #include "caribou/main.hpp"
-#include <cinttypes>
+#include <algorithm>
+#include <memory>
+#include <utility>
 
 namespace crb = caribou;
 
@@ -20,12 +23,12 @@ AAHD_FLUDSCommonData::UpdateBoundaryAndSyncWithDevice(
   const SpatialDiscretization& sdm,
   const std::map<uint64_t, std::shared_ptr<SweepBoundary>>& boundaries)
 {
+  for (auto* angle_set : associated_anglesets_)
+    angle_set->ClearBoundaryOffsets();
   ComputeNodeIndexForBoundaryFaces(sdm, boundaries);
-  CopyFlattenNodeIndexToDevice(sdm);
-  for (auto* angleset : associated_anglesets_)
-  {
-    angleset->CopyBoundaryOffsetToDevice();
-  }
+  CopyNodeIndexesToDevice();
+  for (auto* angle_set : associated_anglesets_)
+    angle_set->CopyBoundaryOffsetToDevice();
 }
 
 void
@@ -57,11 +60,12 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForBoundaryFaces(
             std::uint64_t offset = boundary.GetOffsetToAngleset(fn, *angleset, false);
             angleset->AddBoundaryOffset(offset);
           }
-          node_tracker_[fn] = AAHD_NodeIndex(incremental_boundary_index,
-                                             false,
-                                             true,
-                                             boundary.IsReflecting(),
-                                             boundary.IsAngleDependent());
+          SetNodeIndex(fn,
+                       AAHD_NodeIndex(incremental_boundary_index,
+                                      false,
+                                      true,
+                                      boundary.IsReflecting(),
+                                      boundary.IsAngleDependent()));
           ++incremental_boundary_index;
         }
       }
@@ -75,7 +79,7 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForBoundaryFaces(
             std::uint64_t offset = boundary.GetOffsetToAngleset(fn, *angleset, true);
             angleset->AddBoundaryOffset(offset);
           }
-          node_tracker_[fn] = AAHD_NodeIndex(incremental_boundary_index, true, true, true, true);
+          SetNodeIndex(fn, AAHD_NodeIndex(incremental_boundary_index, true, true, true, true));
           ++incremental_boundary_index;
         }
       }
@@ -84,7 +88,7 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForBoundaryFaces(
         for (std::uint32_t fnode = 0; fnode < num_face_nodes; ++fnode)
         {
           FaceNode fn(cell->local_id, f, fnode);
-          node_tracker_[fn] = AAHD_NodeIndex(0, true, true, false, false);
+          SetNodeIndex(fn, AAHD_NodeIndex(0, true, true, false, false));
         }
       }
     }
@@ -92,51 +96,24 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForBoundaryFaces(
 }
 
 void
-AAHD_FLUDSCommonData::CopyFlattenNodeIndexToDevice(const SpatialDiscretization& sdm)
+AAHD_FLUDSCommonData::CopyNodeIndexesToDevice()
 {
-  // initialize flatten index and cell offset
-  crb::HostVector<std::uint64_t> cell_offset;
-  crb::HostVector<std::uint64_t> data;
-  // loop for each cell
-  const Mesh& grid = *(spds_.GetGrid());
-  std::uint64_t offset = 2 * grid.GetLocalCellCount();
-  for (const auto& cell : grid.GetLocalCells())
-  {
-    // record the offset
-    cell_offset.push_back(offset);
-    // record each face node to the data
-    std::uint64_t num_nodes = 0;
-    for (std::uint32_t f = 0; f < cell->faces.size(); ++f)
-    {
-      std::uint32_t num_face_nodes = sdm.GetCellMapping(*cell).GetNumFaceNodes(f);
-      for (std::uint32_t fnode = 0; fnode < num_face_nodes; ++fnode)
-      {
-        FaceNode node(cell->local_id, f, fnode);
-        AAHD_NodeIndex index = node_tracker_.at(node);
-        data.push_back(index.GetCoreValue());
-        ++num_nodes;
-        ++offset;
-      }
-    }
-    cell_offset.push_back(num_nodes);
-  }
-  // copy data to GPU
-  DeallocateDeviceMemory();
-  crb::DeviceMemory<std::uint64_t> device_mem_ptr(cell_offset.size() + data.size());
-  crb::copy(device_mem_ptr, cell_offset, cell_offset.size());
-  crb::copy(device_mem_ptr, data, data.size(), 0, cell_offset.size());
-  device_node_indexes_ = device_mem_ptr.release();
-}
+  const auto unassigned = std::find(node_indexes_.begin(), node_indexes_.end(), unassigned_node);
+  if (unassigned != node_indexes_.end())
+    throw std::logic_error("AAHD face-node table has an unassigned index.");
+  if (node_indexes_.empty())
+    return;
 
-void
-AAHD_FLUDSCommonData::DeallocateDeviceMemory()
-{
-  if (device_node_indexes_)
+  if (device_node_indexes_ == nullptr)
   {
-    crb::DeviceMemory<std::uint64_t> device_mem_ptr(device_node_indexes_);
-    device_mem_ptr.reset();
-    device_node_indexes_ = nullptr;
+    DeviceMemoryScope memory_scope(DeviceMemoryCategory::FACE_TABLES);
+    auto device_memory = std::make_shared<crb::DeviceMemory<std::uint64_t>>(node_indexes_.size());
+    crb::copy(*device_memory, node_indexes_, node_indexes_.size());
+    device_node_indexes_ = device_memory->get();
+    device_node_indexes_memory_ = std::move(device_memory);
   }
+  else
+    crb::copy_h2d(device_node_indexes_, node_indexes_.data(), node_indexes_.size());
 }
 
 } // namespace opensn

@@ -46,6 +46,8 @@ def solve(grid, quad, xs_map, bcs, sources):
     problem = DiscreteOrdinatesProblem(
         mesh=grid,
         num_groups=1,
+        use_gpus=globals().get("use_gpus", False),
+        sweep_type=globals().get("sweep_type", "AAH"),
         groupsets=[
             {
                 "groups_from_to": (0, 0),

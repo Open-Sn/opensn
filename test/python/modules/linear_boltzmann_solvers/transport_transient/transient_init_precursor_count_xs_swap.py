@@ -15,6 +15,7 @@ for the same kinetics equations and initial condition C_j(0)=0.
 
 PRECURSOR_INTRO_PASS is 1 if the scalar-flux ratio matches the piecewise
 Backward Euler reference within 5.0e-6 relative error for all tested time steps.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -147,6 +148,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     keigen = PowerIterationKEigenSolver(problem=problem, max_iters=200, k_tol=1.0e-10)

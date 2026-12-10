@@ -330,6 +330,8 @@ def solve(grid, materials, adjoint, groupsets=1, cmfd=False, use_precursors=True
             {"name": "zmax", "type": "reflecting"},
         ],
         options=options,
+        use_gpus=globals().get("use_gpu", False),
+        sweep_type=globals().get("sweep", "AAH"),
         **problem_settings,
     )
     if source is not None:

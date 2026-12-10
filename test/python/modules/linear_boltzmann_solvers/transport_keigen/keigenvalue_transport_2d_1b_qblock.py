@@ -4,6 +4,7 @@
 """
 2D 2G KEigenvalue::Solver test using NonLinearK
 Test: Final k-eigenvalue: 0.5969127
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -46,6 +47,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": True,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
     k_solver = NonLinearKEigenSolver(problem=phys)
     k_solver.Initialize()

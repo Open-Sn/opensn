@@ -7,6 +7,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/aahd_angle_set.h"
 #include "framework/math/quadratures/angular/angular_quadrature.h"
 #include "framework/mesh/mesh/mesh.h"
+#include "framework/gpu/device_memory.h"
 #include <algorithm>
 #include <cstring>
 #include <numeric>
@@ -69,7 +70,11 @@ AAHD_NonLocalBank::AAHD_NonLocalBank(const std::vector<std::size_t>& loc_sizes,
   : location_sizes(&loc_sizes), location_offsets(&loc_offsets), stride_size(stride)
 {
   if constexpr (not LBSProblem::use_gpu_aware_mpi)
+  {
+    DeviceMemoryScope memory_scope(DeviceMemoryCategory::COMM_STAGING);
     host_storage = crb::HostVector<double>(loc_offsets.back() * stride_size, 0.0);
+  }
+  DeviceMemoryScope memory_scope(DeviceMemoryCategory::SWEEP_BANKS);
   device_storage = crb::DeviceMemory<double>(loc_offsets.back() * stride_size);
 }
 
@@ -226,7 +231,6 @@ AAHD_FLUDS::AAHD_FLUDS(unsigned int num_groups,
                        const AAHD_FLUDSCommonData& common_data)
   : FLUDS(num_groups, num_angles, common_data.GetSPDS()),
     common_data_(common_data),
-    local_psi_(common_data_.GetLocalNodeStackSize() * num_groups_and_angles_),
     nonlocal_incoming_psi_bank_(common_data_.GetNumNonLocalIncomingNodes(),
                                 common_data_.GetNonLocalIncomingNodeOffsets(),
                                 num_groups_and_angles_),
@@ -234,6 +238,9 @@ AAHD_FLUDS::AAHD_FLUDS(unsigned int num_groups,
                                 common_data_.GetNonLocalOutgoingNodeOffsets(),
                                 num_groups_and_angles_)
 {
+  DeviceMemoryScope memory_scope(DeviceMemoryCategory::SWEEP_BANKS);
+  local_psi_ =
+    crb::DeviceMemory<double>(common_data_.GetLocalNodeStackSize() * num_groups_and_angles_);
   nonlocal_outgoing_psi_bank_.UpdateViews(deplocI_outgoing_psi_view_);
   nonlocal_incoming_psi_bank_.UpdateViews(prelocI_outgoing_psi_view_);
 }
@@ -241,6 +248,7 @@ AAHD_FLUDS::AAHD_FLUDS(unsigned int num_groups,
 void
 AAHD_FLUDS::AllocateDelayedLocalPsi()
 {
+  DeviceMemoryScope memory_scope(DeviceMemoryCategory::SWEEP_BANKS);
   delayed_local_psi_bank_ =
     AAHD_DelayedLocalBank(common_data_.GetNumDelayedLocalNodes(), num_groups_and_angles_);
   delayed_local_psi_bank_.UpdateViews(delayed_local_psi_view_, delayed_local_psi_old_view_);
@@ -249,6 +257,7 @@ AAHD_FLUDS::AllocateDelayedLocalPsi()
 void
 AAHD_FLUDS::AllocateDelayedPrelocIOutgoingPsi()
 {
+  DeviceMemoryScope memory_scope(DeviceMemoryCategory::SWEEP_BANKS);
   nonlocal_delayed_incoming_psi_bank_ =
     AAHD_NonLocalDelayedBank(common_data_.GetNumNonLocalDelayedIncomingNodes(),
                              common_data_.GetNonLocalDelayedIncomingNodeOffsets(),
@@ -262,6 +271,7 @@ AAHD_FLUDS::AllocateSaveAngularFlux(DiscreteOrdinatesProblem& problem, const LBS
 {
   if (not problem.GetPsiNewLocal()[groupset.id].empty() && save_angular_flux_.IsNotInitialized())
   {
+    DeviceMemoryScope memory_scope(DeviceMemoryCategory::SWEEP_BANKS);
     auto* mesh_carrier_ptr = problem.GetMeshCarrier();
     save_angular_flux_ = AAHD_Bank(mesh_carrier_ptr->num_nodes_total * num_groups_and_angles_);
   }

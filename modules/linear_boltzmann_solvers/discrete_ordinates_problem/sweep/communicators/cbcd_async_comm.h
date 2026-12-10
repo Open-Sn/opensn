@@ -3,136 +3,276 @@
 
 #pragma once
 
-#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/async_comm.h"
-#include "framework/data_types/byte_array.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/cbcd_message_size.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/lock_free_spsc_queue.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/scheduler/spmd_threadpool.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_mpi_buffer.h"
 #include "mpicpp-lite/mpicpp-lite.h"
+#include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <unordered_map>
+#include <memory>
+#include <span>
 #include <vector>
+
+namespace mpi = mpicpp_lite;
 
 namespace opensn
 {
 
-namespace mpi = mpicpp_lite;
+/// One MPI progress thread per groupset on ranks with ordinary sweep traffic.
+inline constexpr std::size_t CBCD_NUM_PROGRESS_THREADS = 1;
 
-class SweepCommunicator;
-class ByteArray;
-class FLUDS;
 class CBCD_FLUDS;
+class CBCD_NonLocalBank;
+class SweepCommunicator;
+struct CBCD_IncomingNonlocalFace;
 
-/// Device CBC asynchronous communicator.
-class CBCD_AsynchronousCommunicator : public AsynchronousCommunicator
+/// Map an angle set to its sweep worker. The scheduler and communicator use the same assignment.
+/// Requires a positive worker count.
+constexpr std::size_t
+CBCD_AngleSetWorker(std::size_t angle_set_id, std::size_t num_workers)
+{
+  return angle_set_id % num_workers;
+}
+
+/**
+ * Return the number of sweep workers of a groupset.
+ *
+ * The progress thread is not a sweep worker. OPENSN_NUM_THREADS does not change the count.
+ *
+ * \param num_angle_sets Number of angle sets of the groupset. Must be at least 1.
+ * \param requested_workers Requested number of workers (the `gpu_cbc_sweep_workers` option).
+ * \return min(num_angle_sets, max(requested_workers, 1)). A worker without an angle set does no
+ * work, so the number of angle sets limits the count.
+ */
+constexpr std::size_t
+CBCD_NumSweepWorkers(std::size_t num_angle_sets, std::size_t requested_workers)
+{
+  return std::min(num_angle_sets, std::max<std::size_t>(requested_workers, 1));
+}
+
+/// One outgoing nonlocal face published by a sweep worker.
+struct CBCD_OutgoingFaceRecord
+{
+  std::uint32_t angle_set_id = 0;
+  /// Index of the face among the faces that the destination rank receives from this angle set.
+  std::uint32_t destination_face_index = 0;
+  /// Offset of the face's values in the outgoing bank, in destination-node order.
+  std::size_t offset = 0;
+  std::size_t num_values = 0;
+};
+
+/**
+ * Device CBC communicator shared by a groupset's angle sets.
+ *
+ * Each contiguous run uses a control tag and a payload tag. The control starts with a 64-bit
+ * payload length in doubles. Each subsequent 64-bit entry gives the angle-set index in bits
+ * 32–63 and the receiving face index in bits 0–31. The payload follows control order.
+ * Message ordering for each source and tag pairs the controls and payloads.
+ *
+ * All ranks use the same message limit, which applies to each control and each payload chunk.
+ * A face larger than the payload limit uses consecutive chunks described by a single control.
+ *
+ * Initialize MPI with MPI_THREAD_MULTIPLE and keep it active through destruction. A rank with
+ * ordinary sends or receives uses one MPI progress thread. The calling thread exchanges lagged
+ * data after ordinary traffic finishes.
+ *
+ * The sweep communicator and FLUDS must outlive this communicator. It shares ownership of the
+ * nonlocal flux banks.
+ */
+// Deliberate padding starts the progress-thread state on its own cache line; comm_pool_ stays
+// last so its thread is joined before that state is destroyed.
+class CBCD_AsynchronousCommunicator // NOLINT(clang-analyzer-optin.performance.Padding)
 {
 public:
-  explicit CBCD_AsynchronousCommunicator(std::size_t groupset_id,
-                                         std::size_t angle_set_id,
-                                         FLUDS& fluds,
-                                         const SweepCommunicator& sweep_communicator);
+  /**
+   * Construct from all angle sets' FLUDS in angle-set order, with shared nonlocal banks.
+   *
+   * \param fluds_by_angle_set Flux data in angle-set index order.
+   * \param groupset_id Groupset index used to obtain MPI tags.
+   * \param sweep_communicator Communicator borrowed for ordinary sweep traffic.
+   * \param num_workers Scheduler worker count from CBCD_NumSweepWorkers.
+   * \param max_mpi_message_size Message limit in bytes, including the control header.
+   */
+  CBCD_AsynchronousCommunicator(const std::vector<CBCD_FLUDS*>& fluds_by_angle_set,
+                                int groupset_id,
+                                const SweepCommunicator& sweep_communicator,
+                                std::size_t num_workers,
+                                int max_mpi_message_size);
+
+  CBCD_AsynchronousCommunicator(const CBCD_AsynchronousCommunicator&) = delete;
+  CBCD_AsynchronousCommunicator& operator=(const CBCD_AsynchronousCommunicator&) = delete;
+
+  ~CBCD_AsynchronousCommunicator();
+
+  /// Destination peers use the same indices as the outgoing-bank ranges.
+  std::size_t GetNumDestinationPeers() const { return destination_peers_.size(); }
 
   /**
-   * Return writable outgoing face-psi storage for a downwind face.
+   * Borrow the unpublished queue suffix for the next submission's outgoing faces.
    *
-   * The storage is zero-initialized only when a destination-face entry is first created.
+   * The owning worker is the sole producer for this queue. It must publish the records from
+   * this borrow after the device completion event and before it borrows the next suffix.
    *
-   * \param location_id Destination location ID.
-   * \param cell_global_id Downstream cell global ID.
-   * \param face_id Downstream face ID.
-   * \param data_size Number of psi values for the destination face.
-   * \return Outgoing face-psi storage for the specified destination face.
+   * \param destination_peer Index of the destination in the outgoing-bank peer ranges.
+   * \param worker_id Index of the owning sweep worker.
+   * \return Unpublished suffix of the worker's queue for this peer.
    */
-  std::vector<double>& InitGetDownwindMessageData(int location_id,
-                                                  std::uint64_t cell_global_id,
-                                                  unsigned int face_id,
-                                                  std::size_t data_size);
-
-  /// Start or progress pending nonblocking sends.
-  bool SendData();
-
-  /// Receive available nonlocal face psi and return cells with newly received face data.
-  std::vector<std::uint64_t> ReceiveData();
-
-  /// Clear queued outgoing messages and send buffers.
-  void Reset()
+  std::span<CBCD_OutgoingFaceRecord> GetOutgoingFaceSpace(std::size_t destination_peer,
+                                                          std::size_t worker_id)
   {
-    outgoing_message_queue_.clear();
-    send_buffer_.clear();
+    return destination_peers_[destination_peer].worker_queues[worker_id]->GetAppendSpace();
   }
 
-protected:
-  /// Validated angle-set MPI message tag.
-  const mpi::Tag message_tag_;
-  /// CBCD FLUDS receiving nonlocal face psi.
-  CBCD_FLUDS& cbcd_fluds_;
-
-  /// Key for one outgoing nonlocal face message.
-  struct MessageKey
+  /**
+   * Publish the prepared faces after their submission completes.
+   *
+   * The owning worker publishes after the device completion event and before its next borrow.
+   * It appends faces in increasing payload-offset order and publishes submissions in order.
+   * The queue's release and acquire operations synchronize publication with the MPI progress
+   * thread.
+   *
+   * \param destination_peer Index of the destination in the outgoing-bank peer ranges.
+   * \param worker_id Index of the owning sweep worker and sole producer for this queue.
+   * \param end One past the last prepared record in the borrowed unpublished suffix.
+   */
+  void PublishFaces(std::size_t destination_peer,
+                    std::size_t worker_id,
+                    const CBCD_OutgoingFaceRecord* end)
   {
-    /// Destination location.
-    int location_id = 0;
-    /// Downstream cell global ID.
-    std::uint64_t cell_global_id = 0;
-    /// Downstream face ID.
-    unsigned int face_id = 0;
-    bool operator==(const MessageKey&) const = default;
-  };
+    destination_peers_[destination_peer].worker_queues[worker_id]->PublishThrough(end);
+  }
+
+  /// Take newly received downwind-cell local IDs on the owning worker. Queue acquisition makes
+  /// the corresponding offsets visible after the payload reaches the device bank. The borrowed host
+  /// span remains valid until Start resets the queues or the communicator is destroyed.
+  std::span<const std::uint32_t> TakeIncomingDependencies(std::size_t angle_set_id)
+  {
+    return incoming_cell_queues_[angle_set_id]->Take();
+  }
 
   /**
-   * Hash functor for `MessageKey`.
-   *
-   * Adapted from Wolfgang Brehm's answer to mitigate systematic hash collisions in unordered maps
-   * keyed by aggregate types (https://stackoverflow.com/a/50978188).
+   * Reset the banks and start MPI progress on ranks with sweep peers. Call serially with all
+   * workers idle.
+   * \throw std::logic_error Start is called again before Stop returns.
    */
-  struct MessageKeyHash
+  void Start();
+
+  /**
+   * Wait for all sends and expected receives to drain. Call serially after all workers
+   * finish publishing faces.
+   */
+  void Stop();
+
+private:
+  using FaceQueue = LockFreeSPSCQueue<CBCD_OutgoingFaceRecord>;
+
+  struct DestinationPeer
   {
-    /// Return a mixed hash for a message key.
-    std::size_t operator()(const MessageKey& key) const noexcept
-    {
-      auto seed = Mix(static_cast<std::uint64_t>(static_cast<std::uint32_t>(key.location_id)));
-      seed = Combine(seed, Mix(key.cell_global_id));
-      seed = Combine(seed, Mix(static_cast<std::uint64_t>(key.face_id)));
-      return static_cast<std::size_t>(seed);
-    }
-
-  private:
-    static std::uint64_t Combine(std::uint64_t seed, std::uint64_t value) noexcept
-    {
-      constexpr std::uint64_t offset = 0x9e3779b97f4a7c15ULL;
-      return Mix(seed ^ (value + offset + (seed << 6) + (seed >> 2)));
-    }
-
-    static std::uint64_t Mix(std::uint64_t value) noexcept
-    {
-      constexpr std::uint64_t multiplier = 0xe9846afb1a615dULL;
-      value ^= value >> 32;
-      value *= multiplier;
-      value ^= value >> 32;
-      value *= multiplier;
-      value ^= value >> 28;
-      return value;
-    }
+    int peer_rank = 0;
+    /// One queue per sweep worker (nullptr for workers without faces for this destination).
+    std::vector<std::unique_ptr<FaceQueue>> worker_queues;
+    std::vector<std::size_t> active_workers;
   };
 
-  /// Queued outgoing face psi by destination face.
-  std::unordered_map<MessageKey, std::vector<double>, MessageKeyHash> outgoing_message_queue_;
-
-  /// Destination-batched nonblocking send buffer.
-  struct BufferItem
+  struct MessagePairSend
   {
-    /// Destination location.
-    int destination = 0;
-    /// Active nonblocking send request.
-    mpi::Request mpi_request;
-    /// Nonblocking-send state.
-    bool send_initiated = false;
-    /// Send completion state.
-    bool completed = false;
-    /// Serialized face-psi data.
-    ByteArray data_array;
+    /// Index in destination_peers_, with the same numbering as outgoing-bank ranges.
+    std::size_t destination_peer = 0;
+    mpi::Request control_request;
+    mpi::Request payload_request;
   };
 
-  /// Active nonblocking send buffers.
-  std::vector<BufferItem> send_buffer_;
+  struct SourcePeer
+  {
+    int peer_rank = 0;
+    std::size_t num_faces = 0;
+    /// Number of faces not yet announced by a control message in the current sweep.
+    std::size_t remaining_faces = 0;
+    /// Range of the source's control entries in receive_control_.
+    std::size_t control_begin = 0;
+    std::size_t control_end = 0;
+    /// Offset of the next control message in receive_control_.
+    std::size_t control_offset = 0;
+  };
+
+  struct PayloadReceive
+  {
+    mpi::Request request;
+    /// Offset of the message pair's first face entry in receive_control_.
+    std::size_t first_face_entry = 0;
+    std::size_t num_faces = 0;
+    std::size_t* remaining_chunks = nullptr;
+    std::size_t expected_values = 0;
+    [[no_unique_address]] detail::CBCD_MPIBuffer::ReceiveOffset offset{};
+  };
+
+  void CommThreadLoop();
+
+  bool Flush();
+
+  bool PollSends();
+
+  bool PollControls();
+
+  bool PollReceives();
+
+  void PostControl(std::size_t source_id);
+
+  /// Record each face's offset, then reuse its control entry for the angle-set and cell IDs needed
+  /// when the payload completes. Each face is received once per sweep.
+  void WriteFaceOffsets(std::size_t source_id,
+                        std::size_t first_face_entry,
+                        std::size_t num_faces,
+                        std::size_t payload_offset,
+                        std::size_t num_values);
+
+  bool OutgoingQueuesEmpty() const;
+
+  /// Borrowed communicator context, immutable while the sweep workers run.
+  const SweepCommunicator& sweep_communicator_;
+  std::vector<DestinationPeer> destination_peers_;
+  /// Mailboxes of received downwind-cell IDs from the progress thread, indexed by angle set.
+  std::vector<std::unique_ptr<LockFreeSPSCQueue<std::uint32_t>>> incoming_cell_queues_;
+
+  // Read by the progress thread; set at construction.
+  mpi::Communicator comm_;
+  const cbcd_message::Limits message_limits_;
+  mpi::Tag control_tag_;
+  mpi::Tag payload_tag_;
+  std::shared_ptr<CBCD_NonLocalBank> outgoing_bank_;
+  std::shared_ptr<CBCD_NonLocalBank> incoming_bank_;
+  /// FLUDS indexed by angle set.
+  std::vector<CBCD_FLUDS*> fluds_by_angle_set_;
+  /// For each angle set, its incoming nonlocal faces indexed by source peer.
+  std::vector<std::vector<std::span<const CBCD_IncomingNonlocalFace>>> incoming_faces_;
+  /// Source peers, in increasing partition order.
+  std::vector<SourcePeer> sources_;
+  /// Control entries of the sweep's sent and received message pairs.
+  std::vector<std::uint64_t> send_control_;
+  std::vector<std::uint64_t> receive_control_;
+  std::vector<std::size_t> in_flight_;
+  std::vector<mpi::Request> control_requests_;
+
+  // Sweep state written only by the progress thread; sending_ starts on a separate cache line.
+  alignas(HardwareInterferenceSize) std::vector<MessagePairSend> sending_;
+  /// Snapshots of one destination's nonempty worker queues. The queues own the records.
+  std::vector<std::span<const CBCD_OutgoingFaceRecord>> ready_;
+  std::vector<PayloadReceive> receiving_;
+  std::vector<int> control_indices_;
+  std::vector<mpi::Status> control_statuses_;
+  /// Offset of the next unused uint64 entry in send_control_.
+  std::size_t send_control_offset_ = 0;
+  std::size_t active_controls_ = 0;
+  std::vector<std::size_t> chunked_receives_;
+  std::size_t next_chunked_receive_ = 0;
+  std::atomic<bool> stop_requested_{false};
+  bool started_ = false;
+  /// Created on first Start and reused across sweeps. Declared last so destruction joins the
+  /// thread before destroying its state.
+  SPMD_ThreadPool comm_pool_;
 };
 
 } // namespace opensn

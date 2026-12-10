@@ -53,7 +53,7 @@ void
 SMMAcceleration::CheckRequirements(std::vector<std::string>& errors) const
 {
   RequireSingleGroupset(errors);
-  RequireMultipleAAHSweeps(errors);
+  RequireMultipleSweeps(errors);
   if (do_problem_.GetScatteringOrder() != 0)
     errors.emplace_back(GetName() + " is only supported with P0 scattering.");
   if (not do_problem_.SaveAngularFluxEnabled())
@@ -441,7 +441,7 @@ SMMAcceleration::AssembleDiffusionBCs() const
 }
 
 void
-SMMAcceleration::ComputeClosures(const std::vector<std::vector<double>>& psi)
+SMMAcceleration::ComputeClosures(const std::vector<SimdVector<double>>& psi)
 {
   const auto& grid = do_problem_.GetGrid();
   const auto& pwld = do_problem_.GetSpatialDiscretization();

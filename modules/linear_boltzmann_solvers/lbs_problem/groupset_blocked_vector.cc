@@ -5,6 +5,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/flux_moment_layout.h"
 #include "framework/utils/error.h"
 #include <algorithm>
+#include <cstddef>
 #include <string>
 #include <utility>
 
@@ -22,17 +23,17 @@ GroupsetBlockedVector::Resize(const std::vector<std::size_t>& block_sizes)
   if (IsRedirected())
     ThrowRedirected("Resize");
 
-  std::vector<std::size_t> block_offset(1, 0);
-  block_offset.reserve(block_sizes.size() + 1);
-  for (const auto size : block_sizes)
-    block_offset.push_back(block_offset.back() + size);
+  auto block_offset = FluxMomentLayout::ComputeBlockOffsets(block_sizes);
 
   const double* old_address = data_.data();
   data_.assign(block_offset.back() + GetTailCapacity(), 0.0);
-  if (block_offset != block_offset_ or data_.data() != old_address)
+  if (block_offset != block_offset_ or block_sizes != block_size_ or data_.data() != old_address)
     ++generation_;
   block_offset_ = std::move(block_offset);
+  block_size_ = block_sizes;
   redirect_.assign(block_sizes.size(), Redirect{});
+  revision_ = std::make_unique<std::atomic<std::uint64_t>[]>(block_sizes.size());
+  TouchAll();
 }
 
 void
@@ -44,11 +45,12 @@ GroupsetBlockedVector::ReserveTail(std::size_t num_entries)
     return;
   const double* old_address = data_.data();
   // Reallocate explicitly rather than through resize, whose growth policy may reserve more.
-  std::vector<double> data(Size() + num_entries, 0.0);
+  SimdVector<double> data(Size() + num_entries, 0.0);
   std::copy_n(data_.begin(), Size(), data.begin());
   data_ = std::move(data);
   if (data_.data() != old_address)
     ++generation_;
+  TouchAll();
 }
 
 std::span<double>
@@ -67,14 +69,49 @@ GroupsetBlockedVector::OwnedBlockWithTail(std::size_t block, std::size_t tail_si
                           "GroupsetBlockedVector::OwnedBlockWithTail: requested " +
                             std::to_string(tail_size) + " tail entries, but the tail has " +
                             std::to_string(GetTailCapacity()) + ".");
+  Touch(block);
   return {data_.data() + block_offset_[block], GetBlockSize(block) + tail_size};
+}
+
+std::uint64_t
+GroupsetBlockedVector::NewRevision()
+{
+  // Token 0 marks a block without a token, so the counter starts at 1.
+  static std::atomic<std::uint64_t> next{1};
+  return next.fetch_add(1, std::memory_order_relaxed);
+}
+
+void
+GroupsetBlockedVector::TouchAll()
+{
+  for (std::size_t b = 0; b < GetNumBlocks(); ++b)
+    Touch(b);
+}
+
+void
+GroupsetBlockedVector::CopyBlockFrom(const GroupsetBlockedVector& source, std::size_t block)
+{
+  OpenSnInvalidArgumentIf(block >= GetNumBlocks() or block >= source.GetNumBlocks() or
+                            GetBlockSize(block) != source.GetBlockSize(block),
+                          "GroupsetBlockedVector::CopyBlockFrom: block " + std::to_string(block) +
+                            " does not exist in both vectors with the same size.");
+  const auto from = source.Block(block);
+  const auto to = Block(block);
+  if (from.data() != to.data())
+    std::copy(from.begin(), from.end(), to.begin());
+  const auto token = source.GetBlockRevision(block);
+  if (token != 0 and not redirect_[block].active)
+    revision_[block].store(token, std::memory_order_relaxed);
 }
 
 void
 GroupsetBlockedVector::Fill(double value)
 {
   const auto data = Data();
-  std::fill(data.begin(), data.end(), value);
+  // Only the blocks: the pad entries stay zero.
+  for (std::size_t b = 0; b < GetNumBlocks(); ++b)
+    std::fill_n(
+      data.begin() + static_cast<std::ptrdiff_t>(block_offset_[b]), block_size_[b], value);
 }
 
 void
@@ -91,9 +128,13 @@ GroupsetBlockedVector::Assign(std::span<const double> values)
   OpenSnInvalidArgumentIf(values.size() != data.size(),
                           "GroupsetBlockedVector::Assign: got " + std::to_string(values.size()) +
                             " values, expected " + std::to_string(data.size()) + ".");
-  // Assigning the vector its own buffer leaves it unchanged.
+  // Assigning the vector its own buffer leaves it unchanged. Only the blocks are copied, so the
+  // pad entries stay zero.
   if (values.data() != data.data())
-    std::copy(values.begin(), values.end(), data.begin());
+    for (std::size_t b = 0; b < GetNumBlocks(); ++b)
+      std::copy_n(values.begin() + static_cast<std::ptrdiff_t>(block_offset_[b]),
+                  block_size_[b],
+                  data.begin() + static_cast<std::ptrdiff_t>(block_offset_[b]));
 }
 
 void
@@ -140,6 +181,7 @@ GroupsetBlockedVector::ScopedBlockOverride::Install(bool read_only,
                           "ScopedBlockOverride: block " + std::to_string(block_) + " has " +
                             std::to_string(vector_.GetBlockSize(block_)) +
                             " entries, but the target has " + std::to_string(size) + ".");
+  vector_.Touch(block_);
   auto& redirect = vector_.redirect_[block_];
   previous_ = redirect;
   if (not previous_.active)
@@ -152,6 +194,7 @@ GroupsetBlockedVector::ScopedBlockOverride::~ScopedBlockOverride()
   vector_.redirect_[block_] = previous_;
   if (not previous_.active)
     --vector_.num_redirected_;
+  vector_.Touch(block_);
 }
 
 template <typename T>

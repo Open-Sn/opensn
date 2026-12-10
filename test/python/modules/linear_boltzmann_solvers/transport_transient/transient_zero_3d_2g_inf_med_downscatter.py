@@ -16,6 +16,8 @@ phi1(t) = exp(-v1 * sigma_t1 * t) *
           [ v1 * sigma_s(0->1) * integral_0^t exp(v1 * sigma_t1 * s) * phi0(s) ds ]
 phi0(1s) ~= 3.235,  phi1(1s) ~= 0.458
 phi0(2s) ~= 3.672,  phi1(2s) ~= 1.036
+Backward Euler with dt=0.05 for 40 steps gives phi0(2s)=3.658191, phi1(2s)=1.027355.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -77,7 +79,7 @@ if __name__ == "__main__":
                 "angular_quadrature": pquad,
                 "angle_aggregation_type": "single",
                 "inner_linear_method": "petsc_gmres",
-                "l_abs_tol": 1.0e-6,
+                "l_abs_tol": 1.0e-10,
                 "l_max_its": 500,
             },
         ],
@@ -94,6 +96,7 @@ if __name__ == "__main__":
             {"name": "zmax", "type": "reflecting"},
         ],
         options={"save_angular_flux": True},
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     solver = TransientSolver(

@@ -58,16 +58,20 @@ from one rank, raise an exception or call ``MPI.COMM_WORLD.Abort()``.
    information, make sure that the run configuration is compatible with the
    intended decomposition.
 
-The ``max_mpi_message_size`` problem option sets the largest MPI message, in
-bytes, that an AAH sweep sends, on the CPU and on the GPU. Larger angular-flux
-transfers are split into messages of at most this size. The default, 4194304
+The minimum ``max_mpi_message_size`` is 1024 bytes, including the OpenSn message
+header where present. The option sets the largest MPI message, in
+bytes, for AAH and CBC on CPUs and GPUs. These sweeps split larger angular-flux
+transfers into messages within the limit. Ordinary host CBC messages use the
+sending rank's limit. Delayed host CBC chunks use the smallest limit across all
+ranks. All ranks must use the same limit for device CBC. The limit applies
+separately to each control message and each payload chunk. The default, 4194304
 bytes (4 MiB), sends most transfers whole. Small limits split large transfers
 into many messages, and each one adds posting, matching, and polling work. With
 a 32 KiB limit, GPU sweeps on a few nodes ran up to 2.8 times slower. Messages
 below the limit are not affected, so the default rarely needs changing.
 
 The ``max_mpi_outstanding_sends`` problem option limits how many sweep messages
-each rank may have posted and not yet completed in a CPU AAH sweep. Messages
+each rank may have posted and not yet completed in a CPU AAH or CBC sweep. Messages
 beyond the limit wait in a queue and are posted as earlier ones complete. With
 CSDA, the angular-flux message and its energy-derivative partner count as two
 sends and are posted together. A pair is posted when no other send is
@@ -77,7 +81,7 @@ that OFI is failing to make progress on posting a send because of rendezvous
 message resource exhaustion, and a run can hang. Set the limit a little below
 ``FI_CXI_DEFAULT_TX_SIZE``, for example 448 for a transmit queue of 512. The
 limit does not change the solution, but a small limit can slow the sweep. The
-option requires ``sweep_type="AAH"`` and ``use_gpus=False``.
+option requires a CPU sweep (``use_gpus=False``).
 
 Running with GPUs
 =================
@@ -117,6 +121,8 @@ Practical guidance:
   possible.
 * If a GPU run fails immediately, check the build configuration, and whether the
   problem is steady-state or transient.
+* See :doc:`discrete_ordinates_problems` for GPU CBC worker and sweep setup
+  options, MPI requirements, and host-buffer support.
 
 Each MPI rank selects its GPU at startup:
 
@@ -156,12 +162,18 @@ Each MPI rank selects its GPU at startup:
    formulation. The same mesh, materials, groupsets, sources, and solver setup
    should usually be validated on CPU first.
 
+Device CBC shares face metadata across compatible angle sets and groupsets.
+Each angle set keeps its own local face flux.
+
 GPU-aware MPI
 -------------
 
-With ``-DOPENSN_USE_GPU_AWARE_MPI=ON``, AAH sweeps on the GPU pass device
-buffers directly to MPI instead of copying them through host memory. The MPI
-library must support the GPU backend. CMake checks the library when it can:
+With ``-DOPENSN_USE_GPU_AWARE_MPI=ON``, GPU AAH and CBC pass device
+angular-flux buffers directly to MPI. The MPI library must support the GPU
+backend. With the option disabled, AAH stages angular flux through host memory.
+Device CBC uses the same device storage in both MPI modes. With the option
+disabled, it copies ordinary and lagged values through pinned host buffers at
+MPI transfers. CMake's checks depend on the MPI library.
 
 * Cray MPICH: CMake links the GPU Transport Layer library (``libmpi_gtl_hsa``
   for HIP, ``libmpi_gtl_cuda`` for CUDA). Set ``MPICH_GPU_SUPPORT_ENABLED=1``
@@ -180,6 +192,61 @@ On AMD MI300A nodes with Cray MPICH, GPU-aware AAH sweeps have shown
 intermittent GPU memory access faults with Cray MPICH's intra-node GPU IPC
 path. Set ``MPICH_GPU_IPC_ENABLED=0`` to use its other intra-node path. In
 OpenSn scaling runs this cost no measurable time.
+
+Peak memory reporting
+=====================
+
+At the end of a run, the console and the Python module report peak memory usage
+in decimal GB (10⁹ bytes) with six significant digits. The decimal points
+and the units line up. A run on a GPU with OpenSn device allocations shows
+these lines:
+
+.. code-block:: text
+
+   Total peak host memory usage:           1.84236 GB
+   Total peak device memory usage:        13.2119  GB (OpenSn allocations, 8 ranks)
+   Total peak host + device memory usage: 15.0543  GB (upper bound)
+   Elapsed execution time:                00:01:23.4
+
+``Total peak host memory usage`` is the sum of the peak resident set sizes
+(RSS) of all MPI ranks. The line appears only when every rank can read its
+peak RSS.
+
+``Total peak device memory usage`` is the sum, over all MPI ranks, of the peak
+live bytes that each rank requested through OpenSn's device allocator. A rank
+without device allocations adds 0. The line appears when at least one rank
+made a device allocation. Thus it appears for device AAH and CBC runs. It does
+not appear in CPU-only builds. The line also gives the number of MPI ranks in
+the sum. Each rank's peak is an upper bound on its live
+requested bytes.
+The allocator reserves bytes before it calls the backend and releases them
+after a free or a failed allocation. It updates the peak only on success.
+Allocations and frees on different threads can overlap. Then the reported peak
+can be larger than the actual peak. The device value excludes pinned and mapped
+host memory and runtime and driver overhead. It also excludes memory that
+libraries such as PETSc, HYPRE and GPU-aware MPI allocate internally.
+
+``Total peak host + device memory usage`` is the sum of the two values above.
+It appears only when both of the other lines appear. It is an upper bound on
+the peak of host RSS plus OpenSn device bytes. The peaks of different ranks can
+occur at different times. The host and device peaks of one rank can also occur
+at different times.
+
+On MI300A, which shares physical memory between the CPU and the GPU, memory
+from ``hipMalloc`` does not appear in host RSS. Thus the sum does not count
+OpenSn device allocations twice there.
+
+Caliper records the per-rank values in bytes as
+``opensn.memory.highwatermark_bytes`` and
+``opensn.memory.device.highwatermark_bytes``. In GPU builds, every rank records
+the device value, which is 0 on a rank without device allocations.
+
+For each allocation category with activity, the console reports the maximum
+and sum across ranks in decimal GB. It includes device bytes at the device
+peak and peaks for device, pinned host, and registered host allocations.
+At verbosity 1, the console also reports each rank's category values. It
+compares the current device's tracked bytes with runtime use if the backend
+supplies that value.
 
 Typical execution pattern
 =========================

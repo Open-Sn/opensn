@@ -250,23 +250,19 @@ PowerIterationKEigenSolver::ExecuteSolver()
     phi_previous.assign(phi_old.begin(), phi_old.end());
     const double production_previous = ComputeFissionProduction(*do_problem_, phi_previous);
 
-    // Set the fission source
-    {
-      CALI_CXX_MARK_SCOPE("Source");
-      SetLBSFissionSource(std::as_const(phi_old_local_).Data(), false);
-    }
-    do_problem_->ScaleQMoments(1.0 / k_eff_);
-
-    if (acceleration_)
-    {
-      CALI_CXX_MARK_SCOPE("Acceleration");
-      acceleration_->PrePowerIteration();
-    }
-
-    // This solves the inners for transport
     auto ags_solver = do_problem_->GetAGSSolver();
     OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
-    ags_solver->Solve();
+    {
+      const auto fission_source =
+        do_problem_->BeginPIFissionSource(std::as_const(phi_old_local_).Data(), 1.0 / k_eff_);
+      if (acceleration_)
+      {
+        CALI_CXX_MARK_SCOPE("Acceleration");
+        acceleration_->PrePowerIteration();
+        do_problem_->CheckPIFissionSource();
+      }
+      ags_solver->Solve();
+    }
 
     // Get k-eigenvalue from the acceleration method
     if (acceleration_)

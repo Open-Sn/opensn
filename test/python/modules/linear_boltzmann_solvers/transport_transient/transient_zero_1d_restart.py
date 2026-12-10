@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# The option sweep_type selects "AAH" (default) or "CBC".
 
 import os
 import shutil
@@ -108,6 +109,7 @@ def make_problem(xs_path, restart_read="", restart_write=""):
             {"name": "zmax", "type": "reflecting"},
         ],
         options=options,
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
 

@@ -45,6 +45,8 @@ def run(api, rank):
         ],
         xs_map=[{"block_ids": [0], "xs": xs}],
         uncollided_flux="uncollided_parallel_equivalence.h5",
+        use_gpus=api.get("use_gpu", False),
+        sweep_type=api.get("sweep", "AAH"),
     )
     solver = SteadyStateSourceSolver(problem=problem, compute_balance=True)
     solver.Initialize()
