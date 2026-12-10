@@ -28,7 +28,7 @@ SteppingMethodStringName(SteppingMethod method)
     case SteppingMethod::THETA_SCHEME:
       return "theta_scheme";
     default:
-      throw std::logic_error(__PRETTY_FUNCTION__);
+      throw std::logic_error("Unknown time-stepping method.");
   }
 }
 #pragma GCC diagnostic pop

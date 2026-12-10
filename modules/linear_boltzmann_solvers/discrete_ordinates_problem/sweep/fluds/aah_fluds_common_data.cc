@@ -317,7 +317,7 @@ AAH_FLUDSCommonData::SlotDynamics(const Cell& cell,
     if (not found)
     {
       std::ostringstream oss;
-      oss << "AAH_FLUDSCommonData::SlotDynamics: Lock-box location not found.\n"
+      oss << "AAH sweep data: The lock-box location was not found.\n"
           << "Local cell: " << std::to_string(cell.local_id) << ", "
           << "Face: " << std::to_string(f) << ", "
           << "Looking for cell: " << std::to_string(nbr_cell_id) << ", "
@@ -783,7 +783,7 @@ AAH_FLUDSCommonData::NonLocalIncidentMapping(
           }
           if (adj_face_idx < 0)
             throw std::runtime_error(
-              "AAH_FLUDSCommonData: Associated face not found in call to InitializeBetaElements");
+              "AAH sweep data: the associated face of a non-local face was not found.");
 
           // Map dofs
           std::pair<int64_t, std::vector<int64_t>> dof_mapping;
@@ -858,7 +858,7 @@ AAH_FLUDSCommonData::NonLocalIncidentMapping(
           }
           if (adj_face_idx < 0)
             throw std::runtime_error(
-              "AAH_FLUDSCommonData: Associated face not found in call to InitializeBetaElements");
+              "AAH sweep data: the associated face of a non-local face was not found.");
 
           // Map dofs
           std::pair<int64_t, std::vector<int64_t>> dof_mapping;

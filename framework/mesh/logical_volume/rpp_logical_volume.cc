@@ -32,7 +32,7 @@ RPPLogicalVolume::GetInputParameters()
 std::shared_ptr<RPPLogicalVolume>
 RPPLogicalVolume::Create(const ParameterBlock& params)
 {
-  return CreateObject<RPPLogicalVolume>("logvol::RPPLogicalVolume", params);
+  return CreateObject<RPPLogicalVolume>("RPPLogicalVolume", params);
 }
 
 RPPLogicalVolume::RPPLogicalVolume(const InputParameters& params)

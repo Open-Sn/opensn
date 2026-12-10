@@ -43,7 +43,7 @@ namespace
 std::shared_ptr<UnpartitionedMesh::LightWeightCell>
 CreateCellFromVTKPolyhedron(vtkCell* vtk_cell)
 {
-  const std::string fname = "CreateCellFromVTKPolyhedron";
+  const std::string fname = "VTK mesh reader";
 
   CellType sub_type = CellType::POLYHEDRON;
   ;
@@ -166,7 +166,7 @@ CreateCellFromVTKPolyhedron(vtkCell* vtk_cell)
 std::shared_ptr<UnpartitionedMesh::LightWeightCell>
 CreateCellFromVTKPolygon(vtkCell* vtk_cell)
 {
-  const std::string fname = "CreateCellFromVTKPolygon";
+  const std::string fname = "VTK mesh reader";
 
   CellType sub_type = CellType::POLYGON;
   switch (vtk_cell->GetCellType())
@@ -220,7 +220,7 @@ CreateCellFromVTKPolygon(vtkCell* vtk_cell)
 std::shared_ptr<UnpartitionedMesh::LightWeightCell>
 CreateCellFromVTKLine(vtkCell* vtk_cell)
 {
-  const std::string fname = "CreateCellFromVTKPolygon";
+  const std::string fname = "VTK mesh reader";
 
   CellType sub_type = CellType::SLAB;
   switch (vtk_cell->GetCellType())
@@ -289,7 +289,7 @@ CopyUGridCellsAndPoints(std::shared_ptr<UnpartitionedMesh> mesh,
                         const std::string& block_id_array_name,
                         bool merge_coincident_vertices = false)
 {
-  const std::string fname = "CopyUGridCellsAndPoints";
+  const std::string fname = "VTK mesh reader";
 
   const vtkIdType total_cell_count = ugrid.GetNumberOfCells();
   const vtkIdType total_point_count = ugrid.GetNumberOfPoints();
@@ -524,7 +524,7 @@ SetBoundaryIDsFromBlocks(std::shared_ptr<UnpartitionedMesh> mesh,
       if (not map_found)
       {
         log.Log0Warning() << "UnpartitionedMesh::"
-                             "SetBoundaryIDsFromBlocks: Failed to map vertex " +
+                             "VTK mesh reader: Failed to map vertex " +
                                point.PrintStr() + " for boundary " + ugrid_name.second +
                                ", so the boundary assignment was skipped";
         mapping_failed = true;
@@ -963,7 +963,7 @@ MeshIO::ToExodusII(const std::shared_ptr<Mesh>& grid,
                    bool write_node_sets,
                    bool write_side_sets)
 {
-  const std::string fname = "MeshIO::ToExodusII";
+  const std::string fname = "Exodus II mesh export";
   log.Log() << "Exporting mesh to ExodusII file with base " << file_name;
 
   if (opensn::mpi_comm.size() != 1)

@@ -213,7 +213,7 @@ VolumePostprocessor::GetInputParameters()
 std::shared_ptr<VolumePostprocessor>
 VolumePostprocessor::Create(const ParameterBlock& params)
 {
-  return CreateObject<VolumePostprocessor>("lbs::VolumePostprocessor", params);
+  return CreateObject<VolumePostprocessor>("VolumePostprocessor", params);
 }
 
 VolumePostprocessor::VolumePostprocessor(const InputParameters& params)

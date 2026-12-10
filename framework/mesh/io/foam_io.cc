@@ -617,7 +617,7 @@ ReadCellZones(const std::filesystem::path& path, const std::string& fname)
 std::shared_ptr<UnpartitionedMesh>
 MeshIO::FromOpenFOAM(const UnpartitionedMesh::Options& options)
 {
-  const std::string fname = "MeshIO::FromOpenFOAM";
+  const std::string fname = "OpenFOAM mesh reader";
 
   std::filesystem::path base = options.file_name;
   const auto poly_mesh = base / "constant" / "polyMesh";

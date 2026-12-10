@@ -108,7 +108,7 @@ FromFileMeshGenerator::GetInputParameters()
 std::shared_ptr<FromFileMeshGenerator>
 FromFileMeshGenerator::Create(const ParameterBlock& params)
 {
-  return CreateObject<FromFileMeshGenerator>("mesh::FromFileMeshGenerator", params);
+  return CreateObject<FromFileMeshGenerator>("FromFileMeshGenerator", params);
 }
 
 } // namespace opensn

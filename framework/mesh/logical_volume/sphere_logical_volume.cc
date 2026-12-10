@@ -26,7 +26,7 @@ SphereLogicalVolume::GetInputParameters()
 std::shared_ptr<SphereLogicalVolume>
 SphereLogicalVolume::Create(const ParameterBlock& params)
 {
-  return CreateObject<SphereLogicalVolume>("logvol::SphereLogicalVolume", params);
+  return CreateObject<SphereLogicalVolume>("SphereLogicalVolume", params);
 }
 
 SphereLogicalVolume::SphereLogicalVolume(const InputParameters& params)

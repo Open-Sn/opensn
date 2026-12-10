@@ -460,7 +460,9 @@ PieceWiseLinearContinuous::MapDOFLocal(const Cell& cell,
 {
   const uint64_t vertex_id = cell.vertex_ids[node];
 
-  OpenSnLogicalErrorIf(node_mapping_.count(vertex_id) == 0, "Bad trouble");
+  OpenSnLogicalErrorIf(node_mapping_.count(vertex_id) == 0,
+                       "PWLC discretization: vertex " + std::to_string(vertex_id) +
+                         " has no node.");
   const int64_t node_global_id = node_mapping_.at(vertex_id);
 
   size_t num_unknowns = unknown_manager.GetTotalUnknownStructureSize();

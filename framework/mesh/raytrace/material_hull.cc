@@ -319,7 +319,7 @@ MaterialHull::FindFaceEndPointExclusions(const Vector3& point,
   // The triangles are sorted by (owner cell, face, side), so those of the face are contiguous.
   OpenSnLogicalErrorIf(not sorted_by_face_,
                        "The face lookup of a material hull needs triangles sorted by owner cell "
-                       "and face, as MaterialHull::Extract gives them.");
+                       "and face, as the extraction of the hull gives them.");
   const auto first = std::lower_bound(
     triangles_.begin(),
     triangles_.end(),

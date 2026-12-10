@@ -258,7 +258,7 @@ DiffusionSolver::Initialize()
 void
 DiffusionSolver::Solve(std::vector<double>& solution, bool use_initial_guess)
 {
-  const std::string fname = "acceleration::DiffusionMIPSolver::Solve";
+  const std::string fname = "Diffusion solve";
   const PETScOptionsDatabase::Scope petsc_options_scope(*petsc_options_);
   OpenSnPETScCall(VecSet(x_, 0.0));
 
@@ -281,7 +281,7 @@ DiffusionSolver::Solve(std::vector<double>& solution, bool use_initial_guess)
     PetscBool symmetry = PETSC_FALSE;
     OpenSnPETScCall(MatIsSymmetric(A_, 1.0e-6, &symmetry));
     if (symmetry == PETSC_FALSE)
-      throw std::logic_error(fname + ":Symmetry check failed");
+      throw std::logic_error(fname + ": The matrix symmetry check failed.");
   }
 
   if (options.verbose)
@@ -313,7 +313,7 @@ DiffusionSolver::Solve(std::vector<double>& solution, bool use_initial_guess)
 void
 DiffusionSolver::Solve(Vec petsc_solution, bool use_initial_guess)
 {
-  const std::string fname = "acceleration::DiffusionMIPSolver::Solve";
+  const std::string fname = "Diffusion solve";
   const PETScOptionsDatabase::Scope petsc_options_scope(*petsc_options_);
   OpenSnPETScCall(VecSet(x_, 0.0));
 
@@ -336,7 +336,7 @@ DiffusionSolver::Solve(Vec petsc_solution, bool use_initial_guess)
     PetscBool symmetry = PETSC_FALSE;
     OpenSnPETScCall(MatIsSymmetric(A_, 1.0e-6, &symmetry));
     if (symmetry == PETSC_FALSE)
-      throw std::logic_error(fname + ":Symmetry check failed");
+      throw std::logic_error(fname + ": The matrix symmetry check failed.");
   }
 
   if (options.verbose)

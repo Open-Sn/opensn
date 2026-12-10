@@ -31,7 +31,7 @@ SurfaceMesh::GetInputParameters()
 std::shared_ptr<SurfaceMesh>
 SurfaceMesh::Create(const ParameterBlock& params)
 {
-  return CreateObject<SurfaceMesh>("mesh::SurfaceMesh", params);
+  return CreateObject<SurfaceMesh>("SurfaceMesh", params);
 }
 
 SurfaceMesh::SurfaceMesh(const InputParameters& params)

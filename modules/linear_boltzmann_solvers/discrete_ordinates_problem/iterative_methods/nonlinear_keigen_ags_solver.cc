@@ -23,12 +23,12 @@ namespace
 {
 
 std::shared_ptr<NLKEigenAGSContext>
-GetNLKAGSContextPtr(const std::shared_ptr<NonLinearSolverContext>& context,
-                    const std::string& func_name)
+GetNLKAGSContextPtr(const std::shared_ptr<NonLinearSolverContext>& context)
 {
   auto nlk_ags_context = std::dynamic_pointer_cast<NLKEigenAGSContext>(context);
   if (not nlk_ags_context)
-    throw std::runtime_error(func_name + ": context casting failure");
+    throw std::runtime_error(
+      "The nonlinear k-eigenvalue AGS solver does not have a k-eigenvalue AGS context.");
   return nlk_ags_context;
 }
 
@@ -44,7 +44,7 @@ NLKEigenvalueAGSSolver::Solve()
 void
 NLKEigenvalueAGSSolver::PreSetupCallback()
 {
-  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_, __PRETTY_FUNCTION__);
+  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_);
 
   auto& lbs_problem = nl_context_ptr->lbs_problem;
   nl_context_ptr->groupset_ids.clear();
@@ -61,7 +61,7 @@ NLKEigenvalueAGSSolver::PreSetupCallback()
 void
 NLKEigenvalueAGSSolver::SetMonitor()
 {
-  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_, __PRETTY_FUNCTION__);
+  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_);
 
   auto& lbs_problem = nl_context_ptr->lbs_problem;
   if (lbs_problem->GetOptions().verbose_outer_iterations)
@@ -80,7 +80,7 @@ NLKEigenvalueAGSSolver::SetMonitor()
 void
 NLKEigenvalueAGSSolver::SetSystemSize()
 {
-  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_, __PRETTY_FUNCTION__);
+  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_);
 
   auto& lbs_problem = nl_context_ptr->lbs_problem;
   std::tie(num_local_dofs_, num_global_dofs_) = lbs_problem->GetNumPhiIterativeUnknowns();
@@ -97,7 +97,7 @@ NLKEigenvalueAGSSolver::SetSystem()
 void
 NLKEigenvalueAGSSolver::SetFunction()
 {
-  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_, __PRETTY_FUNCTION__);
+  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_);
 
   OpenSnPETScCall(SNESSetFunction(
     nl_solver_, r_, NLKEigenResidualFunction, &nl_context_ptr->kresid_func_context));
@@ -113,7 +113,7 @@ NLKEigenvalueAGSSolver::SetJacobian()
 void
 NLKEigenvalueAGSSolver::SetInitialGuess()
 {
-  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_, __PRETTY_FUNCTION__);
+  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_);
 
   auto& lbs_problem = nl_context_ptr->lbs_problem;
   const auto& groupset_ids = nl_context_ptr->groupset_ids;
@@ -125,7 +125,7 @@ NLKEigenvalueAGSSolver::SetInitialGuess()
 void
 NLKEigenvalueAGSSolver::PostSolveCallback()
 {
-  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_, __PRETTY_FUNCTION__);
+  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_);
 
   auto& lbs_problem = nl_context_ptr->lbs_problem;
   const auto& groupset_ids = nl_context_ptr->groupset_ids;

@@ -28,8 +28,7 @@ MeshGenerator::MeshGenerator(const InputParameters& params)
   if (params.IsParameterValid("partitioner"))
     partitioner_ = params.GetSharedPtrParam<GraphPartitioner>("partitioner");
   else
-    partitioner_ =
-      CreateObject<PETScGraphPartitioner>("mesh::PETScGraphPartitioner", ParameterBlock());
+    partitioner_ = CreateObject<PETScGraphPartitioner>("PETScGraphPartitioner", ParameterBlock());
 }
 
 std::shared_ptr<UnpartitionedMesh>
@@ -257,7 +256,7 @@ MeshGenerator::GetInputParameters()
 std::shared_ptr<MeshGenerator>
 MeshGenerator::Create(const ParameterBlock& params)
 {
-  return CreateObject<MeshGenerator>("mesh::MeshGenerator", params);
+  return CreateObject<MeshGenerator>("MeshGenerator", params);
 }
 
 void

@@ -28,7 +28,7 @@ LinearGraphPartitioner::GetInputParameters()
 std::shared_ptr<LinearGraphPartitioner>
 LinearGraphPartitioner::Create(const ParameterBlock& params)
 {
-  return CreateObject<LinearGraphPartitioner>("mesh::LinearGraphPartitioner", params);
+  return CreateObject<LinearGraphPartitioner>("LinearGraphPartitioner", params);
 }
 
 LinearGraphPartitioner::LinearGraphPartitioner(const InputParameters& params)

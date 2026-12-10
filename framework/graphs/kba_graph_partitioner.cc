@@ -42,7 +42,7 @@ KBAGraphPartitioner::GetInputParameters()
 std::shared_ptr<KBAGraphPartitioner>
 KBAGraphPartitioner::Create(const ParameterBlock& params)
 {
-  return CreateObject<KBAGraphPartitioner>("mesh::KBAGraphPartitioner", params);
+  return CreateObject<KBAGraphPartitioner>("KBAGraphPartitioner", params);
 }
 
 KBAGraphPartitioner::KBAGraphPartitioner(const InputParameters& params)

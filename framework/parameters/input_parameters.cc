@@ -50,7 +50,8 @@ InputParameters::operator+=(InputParameters other)
     auto& this_map = parameter_class_tags_;
     for (const auto& [param_name, tag] : other_map)
     {
-      OpenSnLogicalErrorIf(this_map.count(param_name) != 0, "Duplicate tags detected.");
+      OpenSnLogicalErrorIf(this_map.count(param_name) != 0,
+                           "Combined input parameters both define \"" + param_name + "\".");
       this_map[param_name] = tag;
     }
   }
@@ -59,7 +60,8 @@ InputParameters::operator+=(InputParameters other)
     auto& this_map = parameter_doc_string_;
     for (const auto& [param_name, tag] : other_map)
     {
-      OpenSnLogicalErrorIf(this_map.count(param_name) != 0, "Duplicate tags detected.");
+      OpenSnLogicalErrorIf(this_map.count(param_name) != 0,
+                           "Combined input parameters both define \"" + param_name + "\".");
       this_map[param_name] = tag;
     }
   }
@@ -68,7 +70,8 @@ InputParameters::operator+=(InputParameters other)
     auto& this_map = deprecation_warning_tags_;
     for (const auto& [param_name, tag] : other_map)
     {
-      OpenSnLogicalErrorIf(this_map.count(param_name) != 0, "Duplicate tags detected.");
+      OpenSnLogicalErrorIf(this_map.count(param_name) != 0,
+                           "Combined input parameters both define \"" + param_name + "\".");
       this_map[param_name] = tag;
     }
   }
@@ -77,7 +80,8 @@ InputParameters::operator+=(InputParameters other)
     auto& this_map = deprecation_error_tags_;
     for (const auto& [param_name, tag] : other_map)
     {
-      OpenSnLogicalErrorIf(this_map.count(param_name) != 0, "Duplicate tags detected.");
+      OpenSnLogicalErrorIf(this_map.count(param_name) != 0,
+                           "Combined input parameters both define \"" + param_name + "\".");
       this_map[param_name] = tag;
     }
   }
@@ -86,7 +90,8 @@ InputParameters::operator+=(InputParameters other)
     auto& this_map = renamed_error_tags_;
     for (const auto& [param_name, tag] : other_map)
     {
-      OpenSnLogicalErrorIf(this_map.count(param_name) != 0, "Duplicate tags detected.");
+      OpenSnLogicalErrorIf(this_map.count(param_name) != 0,
+                           "Combined input parameters both define \"" + param_name + "\".");
       this_map[param_name] = tag;
     }
   }
@@ -95,7 +100,8 @@ InputParameters::operator+=(InputParameters other)
     auto& this_map = type_mismatch_allowed_tags_;
     for (const auto& [param_name, tag] : other_map)
     {
-      OpenSnLogicalErrorIf(this_map.count(param_name) != 0, "Duplicate tags detected.");
+      OpenSnLogicalErrorIf(this_map.count(param_name) != 0,
+                           "Combined input parameters both define \"" + param_name + "\".");
       this_map[param_name] = tag;
     }
   }
@@ -104,7 +110,8 @@ InputParameters::operator+=(InputParameters other)
     auto& this_map = constraint_tags_;
     for (auto& [param_name, tag] : other_map)
     {
-      OpenSnLogicalErrorIf(this_map.count(param_name) != 0, "Duplicate tags detected.");
+      OpenSnLogicalErrorIf(this_map.count(param_name) != 0,
+                           "Combined input parameters both define \"" + param_name + "\".");
       this_map[param_name] = std::move(tag);
     }
   }

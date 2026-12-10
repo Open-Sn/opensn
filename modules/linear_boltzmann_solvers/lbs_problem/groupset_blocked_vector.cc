@@ -55,18 +55,18 @@ std::span<double>
 GroupsetBlockedVector::OwnedBlockWithTail(std::size_t block, std::size_t tail_size)
 {
   OpenSnInvalidArgumentIf(block >= GetNumBlocks(),
-                          "GroupsetBlockedVector::OwnedBlockWithTail: block " +
-                            std::to_string(block) + " does not exist; the vector has " +
-                            std::to_string(GetNumBlocks()) + " blocks.");
+                          "Groupset blocked vector: block " + std::to_string(block) +
+                            " does not exist; the vector has " + std::to_string(GetNumBlocks()) +
+                            " blocks.");
   OpenSnInvalidArgumentIf(tail_size > 0 and block + 1 != GetNumBlocks(),
-                          "GroupsetBlockedVector::OwnedBlockWithTail: only the last block can "
+                          "Groupset blocked vector: only the last block can "
                           "extend into the tail, but block " +
                             std::to_string(block) + " of " + std::to_string(GetNumBlocks()) +
                             " was given a tail of " + std::to_string(tail_size) + " entries.");
   OpenSnInvalidArgumentIf(tail_size > GetTailCapacity(),
-                          "GroupsetBlockedVector::OwnedBlockWithTail: requested " +
-                            std::to_string(tail_size) + " tail entries, but the tail has " +
-                            std::to_string(GetTailCapacity()) + ".");
+                          "Groupset blocked vector: requested " + std::to_string(tail_size) +
+                            " tail entries, but the tail has " + std::to_string(GetTailCapacity()) +
+                            ".");
   return {data_.data() + block_offset_[block], GetBlockSize(block) + tail_size};
 }
 
@@ -89,7 +89,7 @@ GroupsetBlockedVector::Assign(std::span<const double> values)
 {
   const auto data = Data();
   OpenSnInvalidArgumentIf(values.size() != data.size(),
-                          "GroupsetBlockedVector::Assign: got " + std::to_string(values.size()) +
+                          "Groupset blocked vector: got " + std::to_string(values.size()) +
                             " values, expected " + std::to_string(data.size()) + ".");
   // Assigning the vector its own buffer leaves it unchanged.
   if (values.data() != data.data())

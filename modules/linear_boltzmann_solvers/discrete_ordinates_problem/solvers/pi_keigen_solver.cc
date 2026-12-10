@@ -103,7 +103,7 @@ PowerIterationKEigenSolver::GetInputParameters()
 std::shared_ptr<PowerIterationKEigenSolver>
 PowerIterationKEigenSolver::Create(const ParameterBlock& params)
 {
-  return CreateObject<PowerIterationKEigenSolver>("lbs::PowerIterationKEigenSolver", params);
+  return CreateObject<PowerIterationKEigenSolver>("PowerIterationKEigenSolver", params);
 }
 
 PowerIterationKEigenSolver::PowerIterationKEigenSolver(const InputParameters& params)

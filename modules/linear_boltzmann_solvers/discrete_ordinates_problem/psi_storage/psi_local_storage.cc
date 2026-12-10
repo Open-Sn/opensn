@@ -132,7 +132,7 @@ PsiLocalStorage::CopyFrom(const PsiLocalStorage& other, std::size_t groupset_id)
   OpenSnLogicalErrorIf(other.Size(groupset_id) != Size(groupset_id) or
                          other.layouts_.at(groupset_id) != layouts_.at(groupset_id) or
                          other.cell_offsets_ != cell_offsets_,
-                       "PsiLocalStorage::CopyFrom: the storages have different layouts.");
+                       "PsiLocalStorage: the storages to copy between have different layouts.");
   Allocate(groupset_id);
   if (HasSameLayoutAs(other))
   {

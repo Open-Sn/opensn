@@ -147,7 +147,8 @@ SweepScheduler::InitializeAlgoDOG()
       rule_values_.push_back(new_rule_vals);
     }
     else
-      throw std::runtime_error("InitializeAlgoDOG: Failed to find location depth");
+      throw std::runtime_error(
+        "SweepScheduler: Failed to find the location depth of an angle set.");
   } // for anglesets
 
   std::stable_sort(
@@ -244,21 +245,21 @@ SweepScheduler::ScheduleAlgoFIFO(SweepChunk& sweep_chunk)
 void
 SweepScheduler::ScheduleAlgoAAO(SweepChunk& sweep_chunk)
 {
-  throw std::runtime_error("SweepScheduler::ScheduleAlgoAAO: AAO scheduling is only "
+  throw std::runtime_error("SweepScheduler: AAO scheduling is only "
                            "available for builds with GPU support.");
 }
 
 void
 SweepScheduler::ScheduleAlgoAsyncFIFO(SweepChunk& sweep_chunk)
 {
-  throw std::runtime_error("SweepScheduler::ScheduleAlgoAsyncFIFO: ASYNC_FIFO scheduling is only "
+  throw std::runtime_error("SweepScheduler: ASYNC_FIFO scheduling is only "
                            "available for builds with GPU support.");
 }
 
 void
 SweepScheduler::ScheduleAlgoAAOFused(SweepChunk& sweep_chunk)
 {
-  throw std::runtime_error("SweepScheduler::ScheduleAlgoAAOFused: ALL_AT_ONCE_FUSED scheduling "
+  throw std::runtime_error("SweepScheduler: ALL_AT_ONCE_FUSED scheduling "
                            "is only available for builds with GPU support.");
 }
 

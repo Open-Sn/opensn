@@ -41,7 +41,7 @@ std::shared_ptr<SMMAcceleration>
 SMMAcceleration::Create(const ParameterBlock& params)
 {
   log.Log0Warning() << "SMM acceleration is experimental. USE WITH CAUTION!" << std::endl;
-  return CreateObject<SMMAcceleration>("lbs::SMMAcceleration", params);
+  return CreateObject<SMMAcceleration>("SMMAcceleration", params);
 }
 
 SMMAcceleration::SMMAcceleration(const InputParameters& params)
