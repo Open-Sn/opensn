@@ -22,6 +22,7 @@ BooleanLogicalVolumeArgumentPair()
     "outside");
   params.AddRequiredParameter<std::shared_ptr<LogicalVolume>>("lv", "Logical volume.");
 
+  params.SetErrorOriginScope("BooleanLogicalVolume part");
   return params;
 }
 
