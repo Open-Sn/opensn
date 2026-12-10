@@ -127,7 +127,10 @@ public:
   /// Returns the unique boundary ids present in the problem.
   std::vector<uint64_t> GetUniqueBoundaryIDs() const;
 
-  /// Compute the geometric data for the cells and faces in the mesh.
+  /**
+   * Compute the geometric data for the cells and faces in the mesh. Throws on every rank if a cell
+   * has a nonfinite or nonpositive volume. Collective.
+   */
   void ComputeGeometricInfo();
 
   /// Method to be called if cells and nodes have been transferred to another grid.

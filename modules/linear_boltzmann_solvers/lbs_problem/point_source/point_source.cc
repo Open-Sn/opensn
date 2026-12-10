@@ -203,14 +203,11 @@ PointSource::GetStrength(const double time, const unsigned int num_groups) const
 {
   if (strength_function_)
   {
+    // Only the ranks that own the source's cells evaluate the callback, so a non-finite value is
+    // left to the scalar-flux check after each groupset solve, which reports it on every rank.
     std::vector<double> values(num_groups, 0.0);
     for (unsigned int g = 0; g < num_groups; ++g)
-    {
       values[g] = (*strength_function_)(g, time);
-      if (not std::isfinite(values[g]))
-        throw std::runtime_error("Point source callback returned a nonfinite value for group " +
-                                 std::to_string(g) + ".");
-    }
     return values;
   }
   return strength_;

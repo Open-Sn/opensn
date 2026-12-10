@@ -9,6 +9,7 @@
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -31,6 +32,12 @@ FieldFunctionInterpolationVolume::RebuildVolumeCellList()
 
   if (logical_volume_ == nullptr)
     throw std::logic_error("Unassigned logical volume in volume field function interpolator.");
+
+  // Checked here, on every rank, because only the ranks with cells in the volume call the function.
+  if (op_type_ >= FieldFunctionInterpolationOperation::OP_SUM_FUNC and
+      op_type_ <= FieldFunctionInterpolationOperation::OP_MIN_FUNC and not oper_function_)
+    throw std::logic_error("Volume field function interpolator operation requires an operation "
+                           "function. Set one with SetOperationFunction.");
 
   const auto& grid = field_function_->GetSpatialDiscretization().GetGrid();
 
@@ -63,6 +70,10 @@ FieldFunctionInterpolationVolume::Execute()
   double local_sum = 0.0;
   double local_max = -std::numeric_limits<double>::infinity();
   double local_min = std::numeric_limits<double>::infinity();
+  // Lowest global ID of a cell where the operation function is not finite. Only the owning rank
+  // sees such a cell, so the ranks reduce it before any of them reports the error.
+  constexpr auto no_cell = std::numeric_limits<uint64_t>::max();
+  uint64_t first_nonfinite_cell = no_cell;
   for (const uint64_t cell_local_id : cell_local_ids_inside_logvol_)
   {
     const auto& cell = grid->GetLocalCell(cell_local_id);
@@ -84,9 +95,8 @@ FieldFunctionInterpolationVolume::Execute()
           op_type_ == FieldFunctionInterpolationOperation::OP_MIN_FUNC)
       {
         value = oper_function_(value, cell.block_id);
-        OpenSnLogicalErrorIf(not std::isfinite(value),
-                             "Volume operation function returned a nonfinite value in cell " +
-                               std::to_string(cell.global_id) + ".");
+        if (not std::isfinite(value))
+          first_nonfinite_cell = std::min(first_nonfinite_cell, cell.global_id);
       }
       local_max = std::fmax(value, local_max);
       local_min = std::fmin(value, local_min);
@@ -103,9 +113,8 @@ FieldFunctionInterpolationVolume::Execute()
           op_type_ <= FieldFunctionInterpolationOperation::OP_MIN_FUNC)
       {
         function_value = oper_function_(ff_value, cell.block_id);
-        OpenSnLogicalErrorIf(not std::isfinite(function_value),
-                             "Volume operation function returned a nonfinite value in cell " +
-                               std::to_string(cell.global_id) + ".");
+        if (not std::isfinite(function_value))
+          first_nonfinite_cell = std::min(first_nonfinite_cell, cell.global_id);
       }
 
       const double dV = spatial_weight(fe_vol_data.QPointXYZ(qp)) * fe_vol_data.JxW(qp);
@@ -114,6 +123,17 @@ FieldFunctionInterpolationVolume::Execute()
       local_max = std::fmax(function_value, local_max);
       local_min = std::fmin(function_value, local_min);
     }
+  }
+
+  if (op_type_ >= FieldFunctionInterpolationOperation::OP_SUM_FUNC and
+      op_type_ <= FieldFunctionInterpolationOperation::OP_MIN_FUNC)
+  {
+    uint64_t global_first_nonfinite_cell = no_cell;
+    mpi_comm.all_reduce(
+      first_nonfinite_cell, global_first_nonfinite_cell, mpi::op::min<uint64_t>());
+    OpenSnLogicalErrorIf(global_first_nonfinite_cell != no_cell,
+                         "Volume operation function returned a nonfinite value in cell " +
+                           std::to_string(global_first_nonfinite_cell) + ".");
   }
 
   if (op_type_ == FieldFunctionInterpolationOperation::OP_SUM or

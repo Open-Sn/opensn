@@ -268,6 +268,8 @@ FieldFunctionInterpolationLine::ExportToCSV(std::string base_name) const
   // Send all local data to rank 0
   opensn::mpi_comm.gather(local_data, global_data, local_data_sizes, offsets, 0);
 
+  // Empty unless rank 0 fails to write the file
+  std::string write_error;
   if (opensn::mpi_comm.rank() == 0)
   {
     // Zip data and sort data by coordinate
@@ -299,26 +301,38 @@ FieldFunctionInterpolationLine::ExportToCSV(std::string base_name) const
     std::ofstream ofile;
     std::string filename = base_name + "_" + ref_ff_->GetName() + std::string(".csv");
     ofile.open(filename);
-    if (not ofile)
-      throw std::runtime_error("Failed to open CSV file \"" + filename + "\".");
-    ofile.imbue(std::locale::classic());
-    ofile << std::setprecision(std::numeric_limits<double>::max_digits10);
-    ofile << "x,y,z," << ref_ff_->GetName() << "\n";
-    for (auto point_data : values)
+    if (ofile)
     {
-      auto [x, y, z, fv] = point_data;
-      ofile << x << "," << y << "," << z << "," << fv << "\n";
+      ofile.imbue(std::locale::classic());
+      ofile << std::setprecision(std::numeric_limits<double>::max_digits10);
+      ofile << "x,y,z," << ref_ff_->GetName() << "\n";
+      for (auto point_data : values)
+      {
+        auto [x, y, z, fv] = point_data;
+        ofile << x << "," << y << "," << z << "," << fv << "\n";
+      }
+      ofile.close();
+      if (not ofile)
+        write_error = "Failed to write CSV file \"" + filename + "\".";
     }
-    ofile.close();
-    if (not ofile)
-      throw std::runtime_error("Failed to write CSV file \"" + filename + "\".");
+    else
+      write_error = "Failed to open CSV file \"" + filename + "\".";
 
-    log.Log() << "Exported CSV file for field func \"" << ref_ff_->GetName() << "\" to \""
-              << filename << "\"";
+    if (write_error.empty())
+      log.Log() << "Exported CSV file for field func \"" << ref_ff_->GetName() << "\" to \""
+                << filename << "\"";
   }
 
-  // Every rank may read the file once the export returns
-  opensn::mpi_comm.barrier();
+  // Rank 0 tells every rank whether it wrote the file, so that every rank raises a write error.
+  // Every rank may read the file once the export returns.
+  int error_length = static_cast<int>(write_error.size());
+  opensn::mpi_comm.broadcast(error_length, 0);
+  if (error_length > 0)
+  {
+    write_error.resize(error_length);
+    opensn::mpi_comm.broadcast(write_error.data(), error_length, 0);
+    throw std::runtime_error("FieldFunctionInterpolationLine::ExportToCSV: " + write_error);
+  }
 }
 
 } // namespace opensn

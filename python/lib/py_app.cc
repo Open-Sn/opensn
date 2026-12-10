@@ -34,11 +34,30 @@ PyApp::Run(int argc, char** argv)
                     << "MPI library: " << OpenSnMPILibrary() << "\n"
                     << opensn::program << " number of arguments supplied: " << argc - 1 << "\n\n";
 
+  // Every rank parses the same arguments, so every rank gets the same result.
   const auto arguments = ProcessArguments(argc, argv);
   if (arguments == ArgumentResult::HELP)
     return EXIT_SUCCESS;
   if (arguments == ArgumentResult::ERROR)
     return EXIT_FAILURE;
+
+  // The ranks may not see the same files, for example on node-local storage. They count the ranks
+  // that cannot read the input, so that every rank stops if one cannot run it, and rank 0 reports
+  // it once.
+  const bool input_found =
+    std::filesystem::exists(input_path) and std::filesystem::is_regular_file(input_path);
+  int num_ranks_missing_input = 0;
+  opensn::mpi_comm.all_reduce(input_found ? 0 : 1, num_ranks_missing_input, mpi::op::sum<int>());
+  if (num_ranks_missing_input > 0)
+  {
+    if (num_ranks_missing_input == opensn::mpi_comm.size())
+      opensn::log.Log0Error() << no_prefix << "Invalid input file: " << input_path.string();
+    else
+      opensn::log.Log0Error() << no_prefix << "Invalid input file on " << num_ranks_missing_input
+                              << " of " << opensn::mpi_comm.size()
+                              << " ranks: " << input_path.string();
+    return EXIT_FAILURE;
+  }
 
   opensn::Initialize();
   console.InitConsole();
@@ -113,11 +132,6 @@ PyApp::ProcessArguments(int argc, char** argv)
         console.GetCommandBuffer().push_back(option.value());
 
     opensn::input_path = result["input"].as<std::string>();
-    if (not std::filesystem::exists(input_path) or not std::filesystem::is_regular_file(input_path))
-    {
-      opensn::log.Log0Error() << no_prefix << "Invalid input file: " << input_path.string();
-      return ArgumentResult::ERROR;
-    }
   }
   catch (const std::exception& e)
   {
