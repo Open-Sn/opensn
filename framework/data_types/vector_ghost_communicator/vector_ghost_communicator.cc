@@ -87,11 +87,11 @@ VectorGhostCommunicator::MakeCachedParallelData()
   for (const auto& [pid, gids] : send_map)
     for (const uint64_t gid : gids)
     {
-      OpenSnLogicalErrorIf(gid < extents_[location_id_] or gid >= extents_[location_id_ + 1],
-                           "Problem determining the ghost communication pattern. Process " +
-                             std::to_string(pid) + " determined that process " +
-                             std::to_string(location_id_) + " needs to communicate global id " +
-                             std::to_string(gid) + " to it, but this id is not locally owned.");
+      OpenSnInternalErrorIf(gid < extents_[location_id_] or gid >= extents_[location_id_ + 1],
+                            "Rank " + std::to_string(pid) + " asked rank " +
+                              std::to_string(location_id_) + " for global index " +
+                              std::to_string(gid) + ", which rank " + std::to_string(location_id_) +
+                              " does not own.");
 
       local_ids_to_send.push_back(gid - extents_[location_id_]);
     }
@@ -132,7 +132,8 @@ std::optional<uint64_t>
 VectorGhostCommunicator::MapGhostToLocal(const uint64_t ghost_id) const
 {
   OpenSnInvalidArgumentIf(cached_parallel_data_.ghost_to_recv_map.count(ghost_id) == 0,
-                          "The given ghost id does not belong to this communicator.");
+                          "Vector ghost communicator: Global index " + std::to_string(ghost_id) +
+                            " is not a ghost.");
 
   auto it = std::find(ghost_ids_.begin(), ghost_ids_.end(), ghost_id);
   if (it != ghost_ids_.end())
@@ -150,8 +151,8 @@ void
 VectorGhostCommunicator::CommunicateGhostEntries(std::vector<double>& ghosted_vector) const
 {
   OpenSnInvalidArgumentIf(ghosted_vector.size() != local_size_ + ghost_ids_.size(),
-                          "Ghosted vector size mismatch: the input size is " +
-                            std::to_string(ghosted_vector.size()) + ", but it must be " +
+                          "Vector ghost communicator: The ghosted vector has " +
+                            std::to_string(ghosted_vector.size()) + " values, but it must have " +
                             std::to_string(local_size_ + ghost_ids_.size()) + ".");
 
   // Serialize the data that needs to be sent
@@ -193,7 +194,8 @@ std::vector<double>
 VectorGhostCommunicator::MakeGhostedVector(std::span<const double> local_vector) const
 {
   OpenSnInvalidArgumentIf(local_vector.size() != local_size_,
-                          "The unghosted vector has " + std::to_string(local_vector.size()) +
+                          "Vector ghost communicator: The unghosted vector has " +
+                            std::to_string(local_vector.size()) +
                             " values, but the local size is " + std::to_string(local_size_) + ".");
 
   // Add ghost indices to the back of the unghosted vector
@@ -207,7 +209,7 @@ int
 VectorGhostCommunicator::FindOwnerPID(const uint64_t global_id) const
 {
   OpenSnInvalidArgumentIf(global_id < 0 or global_id >= global_size_,
-                          "Global index " + std::to_string(global_id) +
+                          "Vector ghost communicator: Global index " + std::to_string(global_id) +
                             " is outside the vector, which has " + std::to_string(global_size_) +
                             " entries.");
 

@@ -18,8 +18,9 @@ WrapLog(py::module& module)
     "Log",
     [](const std::string& message, unsigned int verbosity, bool all_ranks)
     {
-      if (verbosity > 2)
-        throw std::invalid_argument("Log: verbosity must be 0, 1, or 2.");
+      OpenSnInvalidArgumentIf(verbosity > 2,
+                              "Log: verbosity (" + std::to_string(verbosity) +
+                                ") must be 0, 1, or 2.");
       static constexpr Logger::LOG_LVL root_levels[] = {
         Logger::LOG_0VERBOSE_0, Logger::LOG_0VERBOSE_1, Logger::LOG_0VERBOSE_2};
       static constexpr Logger::LOG_LVL all_levels[] = {

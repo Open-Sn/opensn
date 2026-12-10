@@ -4,6 +4,7 @@
 #include "framework/mesh/logical_volume/surface_mesh_logical_volume.h"
 #include "framework/mesh/surface_mesh/surface_mesh.h"
 #include "framework/parameters/input_parameters.h"
+#include "framework/utils/error.h"
 #include <vtkIdList.h>
 #include <vtkNew.h>
 #include <vtkPoints.h>
@@ -68,8 +69,9 @@ SurfaceMeshLogicalVolume::SurfaceMeshLogicalVolume(const InputParameters& params
       polygon->GetPointIds()->SetId(i, i);
     }
     triangle_ids->Reset();
-    if (not polygon->Triangulate(0, triangle_ids, triangle_points))
-      throw std::invalid_argument("Cannot triangulate a polygon in the logical-volume surface.");
+    OpenSnInvalidArgumentIf(not polygon->Triangulate(0, triangle_ids, triangle_points),
+                            "SurfaceMeshLogicalVolume: Failed to triangulate a polygon of "
+                            "surface_mesh.");
     for (vtkIdType i = 0; i < triangle_ids->GetNumberOfIds(); i += 3)
     {
       append_triangle({face->v_indices[triangle_ids->GetId(i)],
@@ -83,8 +85,8 @@ SurfaceMeshLogicalVolume::SurfaceMeshLogicalVolume(const InputParameters& params
       }
     }
   }
-  if (triangles_.empty())
-    throw std::invalid_argument("A logical-volume surface must contain faces.");
+  OpenSnInvalidArgumentIf(triangles_.empty(),
+                          "SurfaceMeshLogicalVolume: surface_mesh must contain faces.");
 
   for (const auto& vertex : vertices)
   {

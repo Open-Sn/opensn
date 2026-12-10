@@ -26,15 +26,16 @@ FromFileMeshGenerator::FromFileMeshGenerator(const InputParameters& params)
                                                                                  : SPHERICAL)
 {
   OpenSnInvalidArgumentIf(not std::isfinite(scale_) or scale_ <= 0.0,
-                          "FromFileMeshGenerator: scale must be positive and finite.");
+                          "FromFileMeshGenerator: scale (" + ValueStr(scale_) +
+                            ") must be positive and finite.");
 }
 
 std::shared_ptr<UnpartitionedMesh>
 FromFileMeshGenerator::GenerateUnpartitionedMesh(std::shared_ptr<UnpartitionedMesh> input_umesh)
 {
-  if (input_umesh != nullptr)
-    throw std::invalid_argument("FromFileMeshGenerator can not be preceded by another "
-                                "mesh generator because it cannot process an input mesh");
+  OpenSnInvalidArgumentIf(input_umesh != nullptr,
+                          "FromFileMeshGenerator: It cannot take an input mesh, so it cannot "
+                          "follow another mesh generator.");
 
   UnpartitionedMesh::Options options;
   options.file_name = filename_;
@@ -70,9 +71,10 @@ FromFileMeshGenerator::GenerateUnpartitionedMesh(std::shared_ptr<UnpartitionedMe
            std::filesystem::exists(filepath / "constant/polyMesh/points"))
     umesh = MeshIO::FromOpenFOAM(options);
   else
-    throw std::invalid_argument("Unsupported file type \"" + extension +
-                                "\". Supported types limited to "
-                                ".obj, .msh, .e, .vtu, .pvtu, .case.");
+    OpenSnInvalidArgument("FromFileMeshGenerator: The file type \"" + extension + "\" of \"" +
+                          filename_ +
+                          "\" is not supported. Expected .obj, .msh, .e, .vtu, .pvtu, .case, or "
+                          "an OpenFOAM case directory.");
 
   umesh->Scale(scale_);
   umesh->SetCoordinateSystem(coord_sys_);

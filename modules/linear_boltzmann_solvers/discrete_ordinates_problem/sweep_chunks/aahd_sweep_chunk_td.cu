@@ -49,9 +49,10 @@ AAHDSweepChunkTD::SetDestinationsFromAngularFlux(const AngleAggregation& angle_a
 {
   // The scheduler has copied psi^{n+1} of the sweep to the host. The host copy of psi^n is
   // authoritative.
-  OpenSnLogicalErrorIf(
-    not deterministic_psi_,
-    "Rebuilding time-dependent sweep destinations requires deterministic sweeps.");
+  OpenSnInternalErrorIf(not deterministic_psi_,
+                        problem_.GetName() + ": Groupset " + std::to_string(groupset_.id) +
+                          " cannot rebuild its time-dependent sweep results from the angular flux "
+                          "without deterministic_sweeps.");
   ComputeTimeDependentDestinationsFromAngularFlux(
     angle_agg, *deterministic_psi_, destination_psi_, problem_.GetTheta());
   // CopyFrom also writes the device copy.

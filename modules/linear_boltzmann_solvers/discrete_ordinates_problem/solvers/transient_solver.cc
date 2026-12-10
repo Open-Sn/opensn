@@ -18,7 +18,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <format>
 #include <iomanip>
 #include <limits>
 #include <utility>
@@ -77,7 +76,9 @@ AdvanceAngularFlux(DiscreteOrdinatesProblem& problem)
   {
     auto context =
       std::dynamic_pointer_cast<SweepWGSContext>(problem.GetWGSSolver(gsid)->GetContext());
-    OpenSnLogicalErrorIf(not context, "AdvanceAngularFlux: groupset solver is not a sweep solver.");
+    OpenSnInternalErrorIf(not context,
+                          problem.GetName() + ": The solver of groupset " + std::to_string(gsid) +
+                            " has no sweep context while advancing the angular flux.");
     context->AdvanceAngularFlux();
   }
 }
@@ -324,7 +325,7 @@ TransientSolver::CheckRequirements(std::vector<std::string>& errors) const
                         "before using this solver.");
 
   if (bdf2_ and theta_specified_)
-    errors.emplace_back("`theta` applies only to time_scheme=\"theta\".");
+    errors.emplace_back("theta applies only to time_scheme=\"theta\".");
 }
 
 void
@@ -348,9 +349,8 @@ TransientSolver::InitializeSolver()
 
   auto& phi_new_local = do_problem_->GetPhiNewLocal();
   auto& precursor_new_local = do_problem_->GetPrecursorsNewLocal();
-  OpenSnLogicalErrorIf(phi_new_local.Empty(),
-                       GetName() + ": Problem must be fully constructed before "
-                                   "TransientSolver initialization.");
+  OpenSnInternalErrorIf(phi_new_local.Empty(),
+                        GetName() + ": The problem is not fully constructed.");
 
   // BDF2 starts with a backward-Euler step unless restart data restores the history.
   std::vector<std::vector<double>>().swap(psi_history_local_);
@@ -413,11 +413,8 @@ TransientSolver::ExecuteSolver()
   const double dt_nominal = dt_;
 
   OpenSnInvalidArgumentIf(tf < t0,
-                          std::format("{}: stop_time ({}) must not be earlier than the current "
-                                      "time ({}).",
-                                      GetName(),
-                                      tf,
-                                      t0));
+                          GetName() + ": stop_time (" + ValueStr(tf) +
+                            ") must not be earlier than the current time (" + ValueStr(t0) + ").");
 
   const double tol =
     64.0 * std::numeric_limits<double>::epsilon() * std::max({1.0, std::abs(tf), std::abs(t0)});
@@ -446,7 +443,7 @@ TransientSolver::ExecuteSolver()
         pre_advance_callback_();
 
       const double dt = dt_;
-      OpenSnLogicalErrorIf(dt <= 0.0, GetName() + ": dt must be positive");
+      OpenSnLogicalErrorIf(dt <= 0.0, GetName() + ": dt (" + ValueStr(dt) + ") must be positive.");
       double step_dt = (remaining < dt) ? remaining : dt;
       // A BDF2 step may not grow by 1 + sqrt(2) or more. After a shorter step, such as the
       // shortened last step of a previous Execute, the steps double until they reach dt.
@@ -515,8 +512,10 @@ TransientSolver::AdvanceSolver()
   const double theta = do_problem_->GetTheta();
   const double end_time = current_time_ + dt;
   OpenSnInvalidArgumentIf(not std::isfinite(end_time) or end_time <= current_time_,
-                          GetName() +
-                            ": dt is too small or too large to advance the current time.");
+                          GetName() + ": dt (" + ValueStr(dt) +
+                            ") is too small or too large to advance the "
+                            "current time (" +
+                            ValueStr(current_time_) + ").");
   auto& phi_new_local = do_problem_->GetPhiNewLocal();
   auto& precursor_new_local = do_problem_->GetPrecursorsNewLocal();
   auto& psi = do_problem_->GetPsiNewLocal();
@@ -547,8 +546,7 @@ TransientSolver::AdvanceSolver()
                             GetName() +
                               ": BDF2 is unstable when the time step grows by a factor "
                               "of 1 + sqrt(2) or more. The step after dt = " +
-                              std::to_string(history_dt_) +
-                              " cannot be dt = " + std::to_string(dt) + ".");
+                              ValueStr(history_dt_) + " cannot be dt = " + ValueStr(dt) + ".");
     bdf2 = ComputeBDF2StepCoefficients(dt, history_dt_);
   }
   const double history_weight = bdf2.history_weight;
@@ -589,7 +587,7 @@ TransientSolver::AdvanceSolver()
   }
 
   auto ags_solver = do_problem_->GetAGSSolver();
-  OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
+  OpenSnInternalErrorIf(not ags_solver, GetName() + ": The problem has no across-groupset solver.");
   const auto ags_settings = ApplyAGSSettings();
 
   // Everything up to the commit of the new time and step runs here, so that a failure anywhere in
@@ -761,7 +759,7 @@ TransientSolver::CheckAngularFluxValid() const
     do_problem_->MarkAngularFluxMixed();
   OpenSnLogicalErrorIf(
     mixed,
-    GetName() + ": a previous time step on this problem failed, on this or another rank, while it "
+    GetName() + ": A previous time step on this problem failed, on this or another rank, while it "
                 "overwrote the stored angular flux with the state at the end of the step, so the "
                 "angular flux mixes two time levels. Call Initialize() with "
                 "initial_state=\"zero\" or restart data before taking another step.");
@@ -823,7 +821,7 @@ TransientSolver::ReadInitialConditionData()
     do_problem_->GetOptions().restart.read_initial_condition_path,
     true);
   OpenSnInvalidArgumentIf(
-    not success, GetName() + ": failed to read transient initial condition from restart data.");
+    not success, GetName() + ": Failed to read the transient initial condition from restart data.");
 
   // The restart data holds the steady-state time parameters; use this solver's.
   ApplyTimeParameters();
@@ -851,7 +849,7 @@ TransientSolver::ReadRestartData()
       const auto scheme_name = [](bool bdf2) { return bdf2 ? "\"bdf2\"" : "\"theta\""; };
       OpenSnInvalidArgumentIf(
         file_bdf2 != bdf2_,
-        GetName() + ": the restart data was written with time_scheme=" + scheme_name(file_bdf2) +
+        GetName() + ": The restart data was written with time_scheme=" + scheme_name(file_bdf2) +
           ", but this solver uses time_scheme=" + scheme_name(bdf2_) + ".");
       if (not bdf2_)
         return read;
@@ -873,8 +871,8 @@ TransientSolver::ReadRestartData()
           return;
         }
         OpenSnInvalidArgumentIf(size != expected_size,
-                                GetName() + ": restart dataset `" + name + "` has size " +
-                                  std::to_string(size) + " but expected " +
+                                GetName() + ": The restart dataset \"" + name + "\" has size " +
+                                  std::to_string(size) + ". Expected " +
                                   std::to_string(expected_size) + ".");
         read &= H5ReadDataset1DRanges<double>(file_id, name, {{0, size}}, history);
       };
@@ -896,7 +894,7 @@ TransientSolver::ReadRestartData()
       if (do_problem_->GetOptions().use_precursors and precursor_size > 0)
         OpenSnInvalidArgumentIf(not H5Has(file_id, "bdf2_precursor_history"),
                                 GetName() +
-                                  ": the BDF2 restart data has no precursor history, but the "
+                                  ": The BDF2 restart data has no precursor history, but the "
                                   "problem uses precursors. Set use_precursors to the value it had "
                                   "when the restart data was written.");
       if (H5Has(file_id, "bdf2_precursor_history"))

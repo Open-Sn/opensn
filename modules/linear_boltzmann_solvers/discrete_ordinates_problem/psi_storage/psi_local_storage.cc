@@ -30,21 +30,21 @@ PsiLocalStorage::Configure(const Mesh& grid,
   layouts.reserve(groupsets.size());
   for (const auto& groupset : groupsets)
   {
-    OpenSnLogicalErrorIf(not groupset.angle_agg,
-                         "PsiLocalStorage: groupset " + std::to_string(groupset.id) +
-                           " has no angle aggregation.");
+    OpenSnInternalErrorIf(not groupset.angle_agg,
+                          "Angular-flux storage: Groupset " + std::to_string(groupset.id) +
+                            " has no angle aggregation.");
     auto& layout = layouts.emplace_back();
     layout.num_groups = groupset.GetNumGroups();
     for (const auto& angle_set : *groupset.angle_agg)
       layout.angle_sets.push_back(angle_set->GetAngleIndices());
-    OpenSnLogicalErrorIf(
+    OpenSnInternalErrorIf(
       groupset.quadrature and static_cast<std::size_t>(groupset.quadrature->GetNumAngles()) !=
                                 std::accumulate(layout.angle_sets.begin(),
                                                 layout.angle_sets.end(),
                                                 std::size_t{0},
                                                 [](std::size_t n, const auto& angle_set)
                                                 { return n + angle_set.size(); }),
-      "PsiLocalStorage: the angle sets of groupset " + std::to_string(groupset.id) +
+      "Angular-flux storage: The angle sets of groupset " + std::to_string(groupset.id) +
         " do not hold every direction of its quadrature.");
   }
   Configure(grid, discretization, layouts);
@@ -64,9 +64,10 @@ PsiLocalStorage::Configure(const Mesh& grid,
   for (std::size_t c = 0; c < num_cells; ++c)
     cell_offsets[c + 1] += cell_offsets[c];
   for (const auto& cell : grid.GetLocalCells())
-    OpenSnLogicalErrorIf(discretization.MapDOFLocal(*cell, 0) != cell_offsets[cell->local_id],
-                         "PsiLocalStorage: the local nodes of cell " +
-                           std::to_string(cell->local_id) + " are not numbered in local-ID order.");
+    OpenSnInternalErrorIf(discretization.MapDOFLocal(*cell, 0) != cell_offsets[cell->local_id],
+                          "Angular-flux storage: The local nodes of cell " +
+                            std::to_string(cell->local_id) +
+                            " are not numbered in local-ID order.");
 
   // Angle offsets, validating that the angle sets of each groupset hold every direction once.
   std::vector<std::vector<std::uint64_t>> angle_offsets(layouts.size());
@@ -83,10 +84,11 @@ PsiLocalStorage::Configure(const Mesh& grid,
     for (const auto& angle_set : layout.angle_sets)
       for (const auto direction : angle_set)
       {
-        OpenSnLogicalErrorIf(direction >= num_directions or
-                               offsets[direction] != std::numeric_limits<std::uint64_t>::max(),
-                             "PsiLocalStorage: the angle sets of groupset " + std::to_string(gs) +
-                               " do not hold each of their directions exactly once.");
+        OpenSnInternalErrorIf(direction >= num_directions or
+                                offsets[direction] != std::numeric_limits<std::uint64_t>::max(),
+                              "Angular-flux storage: The angle sets of groupset " +
+                                std::to_string(gs) +
+                                " do not hold each of their directions exactly once.");
         offsets[direction] = position++ * layout.num_groups;
       }
     strides[gs] = num_directions * layout.num_groups;
@@ -129,10 +131,11 @@ PsiLocalStorage::CopyFrom(const PsiLocalStorage& other, std::size_t groupset_id)
     Release(groupset_id);
     return;
   }
-  OpenSnLogicalErrorIf(other.Size(groupset_id) != Size(groupset_id) or
-                         other.layouts_.at(groupset_id) != layouts_.at(groupset_id) or
-                         other.cell_offsets_ != cell_offsets_,
-                       "PsiLocalStorage: the storages to copy between have different layouts.");
+  OpenSnInternalErrorIf(other.Size(groupset_id) != Size(groupset_id) or
+                          other.layouts_.at(groupset_id) != layouts_.at(groupset_id) or
+                          other.cell_offsets_ != cell_offsets_,
+                        "Angular-flux storage: The storages to copy groupset " +
+                          std::to_string(groupset_id) + " between have different layouts.");
   Allocate(groupset_id);
   if (HasSameLayoutAs(other))
   {
@@ -174,9 +177,10 @@ PsiLocalStorage::SetNodalVector(std::size_t groupset_id, const std::vector<doubl
     return;
   }
   OpenSnInvalidArgumentIf(values.size() != Size(groupset_id),
-                          "PsiLocalStorage: groupset " + std::to_string(groupset_id) + " holds " +
-                            std::to_string(Size(groupset_id)) + " angular-flux values, not " +
-                            std::to_string(values.size()) + ".");
+                          "Angular-flux storage: Groupset " + std::to_string(groupset_id) +
+                            " received " + std::to_string(values.size()) +
+                            " angular-flux values. Expected " + std::to_string(Size(groupset_id)) +
+                            ".");
   Allocate(groupset_id);
   const auto& layout = layouts_.at(groupset_id);
   const auto num_groups = layout.num_groups;
@@ -202,7 +206,8 @@ std::unique_ptr<PsiLocalStorage>
 MakePsiLocalStorage(bool use_gpus)
 {
   OpenSnLogicalErrorIf(use_gpus,
-                       "GPU angular-flux storage requires OpenSn built with a GPU backend.");
+                       "Angular-flux storage: GPU angular-flux storage requires OpenSn built with "
+                       "a GPU backend (OPENSN_WITH_CUDA, OPENSN_WITH_HIP, or OPENSN_WITH_SYCL).");
   return std::make_unique<CpuPsiLocalStorage>();
 }
 #endif

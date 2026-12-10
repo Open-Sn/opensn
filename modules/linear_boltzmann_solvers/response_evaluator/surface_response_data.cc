@@ -41,10 +41,8 @@ ThrowIfAnyRankFailed(const mpi::Communicator& comm,
   comm.all_reduce(failed, mpi::op::max<int>());
   if (failed == 0)
     return;
-  if (local_error.empty())
-    throw std::logic_error(operation + " failed on another rank.");
-  throw std::logic_error(operation + " failed on rank " + std::to_string(comm.rank()) + ": " +
-                         local_error);
+  OpenSnLogicalErrorIf(local_error.empty(), operation + ": Failed on another rank.");
+  OpenSnLogicalError(operation + ": Rank " + std::to_string(comm.rank()) + ": " + local_error);
 }
 
 template <typename T>
@@ -477,7 +475,7 @@ ExchangeChunk(const mpi::Communicator& comm,
   {
     const auto n = static_cast<std::uint64_t>(recv_header_values[h + 3]);
     if (n == 0 or static_cast<std::uint64_t>(in_end - in) < FacePayloadSize(n, quadratures))
-      return "received an inconsistent surface face";
+      return "Received an inconsistent surface face.";
     const FaceCentroidKey key = {
       recv_header_values[h], recv_header_values[h + 1], recv_header_values[h + 2]};
     shard.index.emplace_back(key, shard.GetNumFaces());
@@ -499,7 +497,7 @@ ExchangeChunk(const mpi::Communicator& comm,
     shard.mass_offset.push_back(shard.mass_offset.back() + n * n);
   }
   if (in != in_end)
-    return "received surface payload that does not match its face headers";
+    return "Received a surface payload that does not match its face headers.";
   return {};
 }
 
@@ -541,12 +539,14 @@ DistributeSurfaceAngularFluxes(const std::string& file_base,
                                const mpi::Communicator& comm,
                                const std::uint64_t max_send_bytes)
 {
-  OpenSnInvalidArgumentIf(surfaces.empty(), "At least one surface name is required.");
+  OpenSnInvalidArgumentIf(surfaces.empty(),
+                          "ResponseEvaluator: \"surfaces\" must name at least one surface.");
   OpenSnInvalidArgumentIf(std::set<std::string>(surfaces.begin(), surfaces.end()).size() !=
                             surfaces.size(),
-                          "Surface names must be unique.");
-  OpenSnInvalidArgumentIf(max_send_bytes == 0, "The send budget must be positive.");
-  const std::string operation = "Reading surface angular fluxes from " + file_base;
+                          "ResponseEvaluator: The names in \"surfaces\" must be unique.");
+  OpenSnInvalidArgumentIf(max_send_bytes == 0,
+                          "ResponseEvaluator: The surface-data send budget must be positive.");
+  const std::string operation = "Surface angular-flux files \"" + file_base + "\"";
   const auto rank = comm.rank();
   const auto num_ranks = comm.size();
 
@@ -588,12 +588,10 @@ DistributeSurfaceAngularFluxes(const std::string& file_base,
   if (not root_error.empty())
   {
     comm.broadcast(root_error_is_invalid_argument, 0);
-    auto message = std::string(operation)
-                     .append(" failed: ")
-                     .append(std::string(root_error.begin(), root_error.end()));
-    if (root_error_is_invalid_argument != 0)
-      throw std::invalid_argument(message);
-    throw std::logic_error(message);
+    auto message =
+      std::string(operation).append(": ").append(std::string(root_error.begin(), root_error.end()));
+    OpenSnInvalidArgumentIf(root_error_is_invalid_argument != 0, message);
+    OpenSnLogicalError(message);
   }
 
   BroadcastStrings(comm, surface_tags, 0);
@@ -610,13 +608,13 @@ DistributeSurfaceAngularFluxes(const std::string& file_base,
     const auto other = tag.substr(0, tag.size() - 2) + (tag.ends_with("_u") ? "_d" : "_u");
     OpenSnInvalidArgumentIf(
       std::find(surface_tags.begin(), surface_tags.end(), other) == surface_tags.end(),
-      std::string("Side ")
+      std::string("ResponseEvaluator: Side \"")
         .append(tag)
-        .append(" of an interior surface was requested without its other side ")
+        .append("\" of an interior surface was requested without its other side \"")
         .append(other)
-        .append(". Request the interior surface by its name, ")
+        .append("\". Request the interior surface by its name, \"")
         .append(tag.substr(0, tag.size() - 2))
-        .append("."));
+        .append("\"."));
   }
   const auto num_partitions = header.num_partitions;
   const auto num_groupsets = header.quadratures.size();
@@ -660,8 +658,9 @@ DistributeSurfaceAngularFluxes(const std::string& file_base,
           const auto mismatch =
             DescribeHeaderMismatch(header, GetFileHeader(file_fluxes, num_surfaces));
           OpenSnLogicalErrorIf(not mismatch.empty(),
-                               std::string(file_name)
-                                 .append(" does not belong to the file set: ")
+                               std::string("Surface angular-flux file \"")
+                                 .append(file_name)
+                                 .append("\" does not belong to the file set, because ")
                                  .append(mismatch)
                                  .append("."));
         }
@@ -734,12 +733,13 @@ DistributeSurfaceAngularFluxes(const std::string& file_base,
   for (size_t s = 0; s < num_surfaces; ++s)
   {
     OpenSnLogicalErrorIf(global_face_counts[2 * s] == 0,
-                         operation + " failed: surface " + surface_tags[s] +
-                           " has no faces in any of " + std::to_string(num_partitions) + " files.");
-    OpenSnLogicalErrorIf(global_face_counts[2 * s] != global_face_counts[2 * s + 1],
-                         operation + " failed: " + std::to_string(global_face_counts[2 * s + 1]) +
-                           " faces of " + surface_tags[s] + " were sent, but " +
-                           std::to_string(global_face_counts[2 * s]) + " arrived.");
+                         operation + ": Surface \"" + surface_tags[s] +
+                           "\" has no faces in any of the " + std::to_string(num_partitions) +
+                           " files.");
+    OpenSnInternalErrorIf(global_face_counts[2 * s] != global_face_counts[2 * s + 1],
+                          operation + ": " + std::to_string(global_face_counts[2 * s + 1]) +
+                            " faces of surface \"" + surface_tags[s] + "\" were sent, but " +
+                            std::to_string(global_face_counts[2 * s]) + " arrived.");
   }
 
   for (const auto& surface_tag : surface_tags)
@@ -748,10 +748,10 @@ DistributeSurfaceAngularFluxes(const std::string& file_base,
     std::sort(shard.index.begin(), shard.index.end());
     for (size_t i = 1; i < shard.index.size() and error.empty(); ++i)
       if (shard.index[i].first == shard.index[i - 1].first)
-        error = "surface " + surface_tag +
-                " contains two faces with the same centroid key. Face centroids must differ by "
-                "more than the centroid spacing " +
-                std::to_string(data.centroid_spacing) + ".";
+        error = "Surface \"" + surface_tag +
+                "\" contains two faces with the same centroid key. Face centroids must differ "
+                "by more than the centroid spacing (" +
+                ValueStr(data.centroid_spacing) + ").";
     ThrowIfAnyRankFailed(comm, error, operation);
   }
 
@@ -833,7 +833,8 @@ DirectionSpacing(const std::vector<double>& omegas,
   {
     spacing[j] = std::min(2.0, NearestDirection(omegas, order, &omegas[3 * j], j).second);
     OpenSnInvalidArgumentIf(not(spacing[j] > 0.0),
-                            "The " + description + " contains duplicate directions.");
+                            "ResponseEvaluator: The " + description +
+                              " contains duplicate directions.");
   }
   return spacing;
 }
@@ -852,19 +853,24 @@ BuildSameDirectionMap(const SurfaceQuadrature& from,
                       const SurfaceQuadrature& to,
                       const std::string& context)
 {
-  OpenSnInvalidArgumentIf(from.num_dirs != to.num_dirs or from.num_groups != to.num_groups or
-                            from.first_group != to.first_group,
-                          "The forward and adjoint data have different direction counts or group "
-                          "ranges in " +
-                            context + ".");
+  OpenSnInvalidArgumentIf(
+    from.num_dirs != to.num_dirs or from.num_groups != to.num_groups or
+      from.first_group != to.first_group,
+    "ResponseEvaluator: In " + context + ", the forward data have " +
+      std::to_string(from.num_dirs) + " directions and " + std::to_string(from.num_groups) +
+      " groups from group " + std::to_string(from.first_group) + ", but the adjoint data have " +
+      std::to_string(to.num_dirs) + " directions and " + std::to_string(to.num_groups) +
+      " groups from group " + std::to_string(to.first_group) + ".");
   for (const auto* omegas : {&from.omegas, &to.omegas})
     OpenSnInvalidArgumentIf(
       omegas->size() != 3 * from.num_dirs or
         not std::all_of(
           omegas->begin(), omegas->end(), [](const double value) { return std::isfinite(value); }),
-      "The forward or adjoint directions of " + context + " are missing or not finite.");
+      "ResponseEvaluator: The forward or adjoint directions of " + context +
+        " are missing or not finite.");
   OpenSnInvalidArgumentIf(from.weights.size() != from.num_dirs or to.weights.size() != to.num_dirs,
-                          "The forward or adjoint weights of " + context + " are missing.");
+                          "ResponseEvaluator: The forward or adjoint weights of " + context +
+                            " are missing.");
 
   const auto from_order = SortDirectionsByZ(from.omegas);
   const auto to_order = SortDirectionsByZ(to.omegas);
@@ -880,17 +886,20 @@ BuildSameDirectionMap(const SurfaceQuadrature& from,
     if (not(distance <= DIRECTION_MATCH_TOLERANCE * to_spacing[match]))
     {
       std::ostringstream message;
-      message << std::setprecision(3) << "Forward direction " << d << " of " << context
-              << " has no matching adjoint direction. The nearest, adjoint direction " << match
-              << ", is " << distance << " away, more than " << DIRECTION_MATCH_TOLERANCE
+      message << std::setprecision(3) << "ResponseEvaluator: Forward direction " << d << " of "
+              << context << " has no matching adjoint direction. The nearest, adjoint direction "
+              << match << ", is " << distance << " away, more than " << DIRECTION_MATCH_TOLERANCE
               << " times its spacing " << to_spacing[match] << " to the next adjoint direction.";
       OpenSnInvalidArgument(message.str());
     }
     OpenSnInvalidArgumentIf(used[match],
-                            "The direction mapping of " + context + " is not one-to-one.");
+                            "ResponseEvaluator: The direction mapping of " + context +
+                              " is not one-to-one.");
     OpenSnInvalidArgumentIf(std::abs(from.weights[d] - to.weights[match]) > SAME_PROBLEM_TOLERANCE,
-                            "Forward direction " + std::to_string(d) + " of " + context +
-                              " and its matching adjoint direction have different weights.");
+                            "ResponseEvaluator: Forward direction " + std::to_string(d) + " of " +
+                              context + " has weight " + ValueStr(from.weights[d]) +
+                              ", but its matching adjoint direction " + std::to_string(match) +
+                              " has weight " + ValueStr(to.weights[match]) + ".");
     used[match] = true;
     map[d] = match;
   }
@@ -1019,17 +1028,22 @@ ComputeSurfaceResponses(const DistributedSurfaceData& forward,
                         const mpi::Communicator& comm)
 {
   OpenSnInvalidArgumentIf(forward.surfaces.empty() or adjoint.surfaces.empty(),
-                          "Both data sets must contain surface angular fluxes.");
-  OpenSnInvalidArgumentIf(forward.adjoint,
-                          "The forward data were written from a problem in adjoint mode.");
-  OpenSnInvalidArgumentIf(not adjoint.adjoint,
-                          "The adjoint data were written from a problem in forward mode.");
+                          "ResponseEvaluator: Both data sets must contain surface angular fluxes.");
+  OpenSnInvalidArgumentIf(
+    forward.adjoint,
+    "ResponseEvaluator: The forward data were written from a problem in adjoint mode.");
+  OpenSnInvalidArgumentIf(
+    not adjoint.adjoint,
+    "ResponseEvaluator: The adjoint data were written from a problem in forward mode.");
   OpenSnInvalidArgumentIf(forward.centroid_origin != adjoint.centroid_origin or
                             forward.centroid_spacing != adjoint.centroid_spacing,
-                          "The forward and adjoint data have different face-centroid origins or "
-                          "spacings. Both must be written for the same mesh.");
-  OpenSnInvalidArgumentIf(forward.groupsets.size() != adjoint.groupsets.size(),
-                          "The forward and adjoint data have different numbers of groupsets.");
+                          "ResponseEvaluator: The forward and adjoint data have different "
+                          "face-centroid origins or spacings. Both must be written for the same "
+                          "mesh.");
+  OpenSnInvalidArgumentIf(
+    forward.groupsets.size() != adjoint.groupsets.size(),
+    "ResponseEvaluator: The forward data have " + std::to_string(forward.groupsets.size()) +
+      " groupsets, but the adjoint data have " + std::to_string(adjoint.groupsets.size()) + ".");
 
   const auto num_groupsets = forward.groupsets.size();
   std::vector<std::vector<std::uint64_t>> direction_maps;
@@ -1053,15 +1067,15 @@ ComputeSurfaceResponses(const DistributedSurfaceData& forward,
     {
       const auto other = forward.surfaces.find(OtherSideTag(surface_tag));
       OpenSnInvalidArgumentIf(other == forward.surfaces.end() or not other->second.interior,
-                              "The forward data hold side " + surface_tag +
-                                " of an interior surface without its other side.");
+                              "ResponseEvaluator: The forward data hold side \"" + surface_tag +
+                                "\" of an interior surface without its other side.");
       name = surface_tag.substr(0, surface_tag.size() - 2);
       kind = SurfaceKind::INTERIOR;
     }
     const auto [it, inserted] = available_surfs.emplace(name, kind);
     OpenSnInvalidArgumentIf(not inserted and it->second != kind,
-                            "Surface name " + name +
-                              " refers to both a boundary and an interior surface.");
+                            "ResponseEvaluator: Surface name \"" + name +
+                              "\" refers to both a boundary and an interior surface.");
   }
 
   // A surface to evaluate: the name it was requested by, its kind, the name of its stored tags, and
@@ -1098,10 +1112,12 @@ ComputeSurfaceResponses(const DistributedSurfaceData& forward,
           it = available_surfs.end();
       }
       OpenSnInvalidArgumentIf(it == available_surfs.end(),
-                              "Surface " + surface + " is not in the forward data.");
+                              "ResponseEvaluator: Surface \"" + surface +
+                                "\" is not in the forward data.");
       selected.kind = it->second;
       OpenSnInvalidArgumentIf(not requested_surfs.insert(selected.stored_name).second,
-                              "Surface " + selected.stored_name + " was requested more than once.");
+                              "ResponseEvaluator: Surface \"" + selected.stored_name +
+                                "\" was requested more than once.");
       selected_surfs.push_back(std::move(selected));
     }
   }
@@ -1119,20 +1135,20 @@ ComputeSurfaceResponses(const DistributedSurfaceData& forward,
     {
       const auto partner = adjoint.surfaces.find(surface_tag);
       OpenSnInvalidArgumentIf(partner == adjoint.surfaces.end(),
-                              std::string("Surface ")
+                              std::string("ResponseEvaluator: Surface \"")
                                 .append(selected.name)
-                                .append(" requires tag ")
+                                .append("\" requires tag \"")
                                 .append(surface_tag)
-                                .append(" in the adjoint data."));
+                                .append("\" in the adjoint data."));
       OpenSnInvalidArgumentIf(
         partner->second.interior != (selected.kind != SurfaceKind::BOUNDARY),
-        std::string("Tag ")
+        std::string("ResponseEvaluator: Tag \"")
           .append(surface_tag)
-          .append(" of the adjoint data is ")
+          .append("\" of the adjoint data is ")
           .append(partner->second.interior ? "an interior surface side" : "a boundary")
-          .append(", but surface ")
+          .append(", but surface \"")
           .append(selected.name)
-          .append(" of the forward data is not."));
+          .append("\" of the forward data is not."));
     }
 
   // Per surface: outgoing and incoming contributions, and counts of anchor faces without a partner,
@@ -1317,7 +1333,8 @@ ComputeSurfaceResponses(const DistributedSurfaceData& forward,
                " matched faces with different node locations.";
   }
   OpenSnLogicalErrorIf(not message.empty(),
-                       "The forward and adjoint surface data do not cover the same faces." +
+                       "ResponseEvaluator: The forward and adjoint surface data do not cover the "
+                       "same faces." +
                          message);
 
   // Along the `_d` normal every cosine changes sign, so the directions leaving the `_d` cell become

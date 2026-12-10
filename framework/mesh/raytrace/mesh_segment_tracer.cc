@@ -46,8 +46,8 @@ OutwardThreadingSign()
   const int s1 = Orient3D(p, q, a, b);
   const int s2 = Orient3D(p, q, b, c);
   const int s3 = Orient3D(p, q, c, a);
-  OpenSnLogicalErrorIf(s1 == 0 or s1 != s2 or s2 != s3,
-                       "MeshSegmentTracer: inconsistent orientation predicates.");
+  OpenSnInternalErrorIf(s1 == 0 or s1 != s2 or s2 != s3,
+                        "MeshSegmentTracer: The orientation predicates are inconsistent.");
   return s1;
 }
 
@@ -151,7 +151,10 @@ MeshSegmentTracer::MeshSegmentTracer(const Mesh& grid, const bool split_all_cell
     for (const auto& face : cell->faces)
     {
       const size_t n = face.vertex_ids.size();
-      OpenSnInvalidArgumentIf(n < 3, "MeshSegmentTracer: a face has fewer than three vertices.");
+      OpenSnInvalidArgumentIf(n < 3,
+                              "MeshSegmentTracer: Cell " + std::to_string(cell->global_id) +
+                                " has a face with " + std::to_string(n) +
+                                " vertices. Expected at least 3.");
       cell_face_starts.push_back(static_cast<std::uint32_t>(cell_triangles.size()));
       if (n == 3)
         cell_triangles.push_back({compact_vertex.at(face.vertex_ids[0]),
@@ -322,7 +325,7 @@ MeshSegmentTracer::MeshSegmentTracer(const Mesh& grid, const bool split_all_cell
         }
       }
       OpenSnInvalidArgumentIf(not StarShapedAbout(center),
-                              "MeshSegmentTracer: cell " + std::to_string(cell->global_id) +
+                              "MeshSegmentTracer: Cell " + std::to_string(cell->global_id) +
                                 " (centroid " + interior.PrintStr() +
                                 ") is not star-shaped about any point, so it cannot be traced "
                                 "through side tetrahedra.");
@@ -402,7 +405,8 @@ MeshSegmentTracer::MeshSegmentTracer(const Mesh& grid, const bool split_all_cell
   for (const auto& [key, tris] : triangle_pieces)
   {
     OpenSnLogicalErrorIf(tris.size() > 2,
-                         "MeshSegmentTracer: a triangle is shared by more than two pieces.");
+                         "MeshSegmentTracer: A triangle is shared by " +
+                           std::to_string(tris.size()) + " pieces. Expected at most 2.");
     if (tris.size() == 2)
     {
       const auto PieceOf = [&](const std::uint32_t t)
@@ -418,11 +422,11 @@ MeshSegmentTracer::MeshSegmentTracer(const Mesh& grid, const bool split_all_cell
                             (t1.a == t0.b and t1.b == t0.a and t1.c == t0.c) or
                             (t1.a == t0.c and t1.b == t0.b and t1.c == t0.a);
       OpenSnInvalidArgumentIf(not opposite,
-                              "MeshSegmentTracer: cells " +
+                              "MeshSegmentTracer: Cells " +
                                 std::to_string(cells[piece_cell_[PieceOf(tris[0])]]->global_id) +
                                 " and " +
                                 std::to_string(cells[piece_cell_[PieceOf(tris[1])]]->global_id) +
-                                " lie on the same side of a face they share: the mesh is "
+                                " lie on the same side of a face they share. The mesh is "
                                 "inverted or self-overlapping.");
       triangles_[tris[0]].across = PieceOf(tris[1]);
       triangles_[tris[1]].across = PieceOf(tris[0]);
@@ -512,7 +516,7 @@ MeshSegmentTracer::ExitTriangle(const std::uint32_t piece, const Vector3& p, con
 {
   const Triangle* exit = Threaded(piece, p, q, true);
   OpenSnLogicalErrorIf(exit == nullptr,
-                       "MeshSegmentTracer: a line leaves a convex piece through no triangle.");
+                       "MeshSegmentTracer: A line leaves a convex piece through no triangle.");
   return *exit;
 }
 
@@ -563,7 +567,7 @@ MeshSegmentTracer::FindStartPiece(const std::uint32_t cell,
       piece = exit->across;
     }
     OpenSnLogicalError(
-      "MeshSegmentTracer: the start of a segment does not leave a cycle of pieces.");
+      "MeshSegmentTracer: The start of a segment does not leave a cycle of pieces.");
   };
   const auto TryCell = [&](const std::uint32_t c) -> std::optional<std::uint32_t>
   {
@@ -711,7 +715,7 @@ MeshSegmentTracer::Walk(const std::uint32_t start_cell,
       return end_near_boundary ? Outcome::left_near_end : Outcome::left;
     piece = exit.across;
   }
-  OpenSnLogicalError("MeshSegmentTracer: a segment did not terminate after " +
+  OpenSnLogicalError("MeshSegmentTracer: A segment did not terminate after " +
                      std::to_string(max_steps) + " pieces.");
 }
 
@@ -1022,7 +1026,7 @@ MeshSegmentTracer::Trace(const std::uint32_t start_cell,
 {
   const auto reached = Resolve(start_cell, start, end, segments);
   OpenSnLogicalErrorIf(not reached,
-                       "MeshSegmentTracer: the start " + start.PrintStr() + " of the segment to " +
+                       "MeshSegmentTracer: The start " + start.PrintStr() + " of the segment to " +
                          end.PrintStr() + " does not lie in, on, or near its start cell " +
                          std::to_string(start_cell) + ".");
   return *reached;

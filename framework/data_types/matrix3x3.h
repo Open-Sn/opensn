@@ -4,6 +4,7 @@
 #pragma once
 
 #include "framework/data_types/vector3.h"
+#include "framework/utils/error.h"
 #include <cmath>
 #include <sstream>
 #include <array>
@@ -171,8 +172,7 @@ struct Matrix3x3
     // Get determinant
     double det = Det();
 
-    if (det == 0.0)
-      throw std::runtime_error("Matrix is singular and cannot be inverted.");
+    OpenSnRuntimeErrorIf(det == 0.0, "Matrix3x3: The matrix is singular and cannot be inverted.");
 
     return oMT * (1.0 / det); // Multiply by reciprocal of determinant
   }

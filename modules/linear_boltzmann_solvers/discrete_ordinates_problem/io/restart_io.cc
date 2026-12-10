@@ -29,23 +29,12 @@ ReadSizedDoubleVector(hid_t file_id,
   if (success)
   {
     OpenSnInvalidArgumentIf(values.size() != expected_size,
-                            problem_name + ": restart dataset `" + dataset_name + "` has size " +
-                              std::to_string(values.size()) + " but expected " +
+                            problem_name + ": Restart dataset \"" + dataset_name + "\" has size " +
+                              std::to_string(values.size()) + ". Expected " +
                               std::to_string(expected_size) + ".");
     destination = std::move(values);
   }
   return success;
-}
-
-/**
- * Throws std::invalid_argument with `message` if `condition` holds. The reader uses it in the
- * lambda that holds its rank-local work, where the error macros would name the lambda.
- */
-void
-ThrowInvalidArgumentIf(bool condition, const std::string& message)
-{
-  if (condition)
-    throw std::invalid_argument(message);
 }
 
 } // namespace
@@ -80,9 +69,9 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
       if (H5Aexists(file_id, "adjoint_solution_reoriented") > 0)
         success &= H5ReadAttribute<bool>(
           file_id, "adjoint_solution_reoriented", file_adjoint_solution_reoriented);
-      ThrowInvalidArgumentIf(file_adjoint_solution_reoriented and not do_problem.IsAdjoint(),
-                             do_problem.GetName() +
-                               ": a forward restart cannot contain a reoriented adjoint solution.");
+      OpenSnInvalidArgumentIf(
+        file_adjoint_solution_reoriented and not do_problem.IsAdjoint(),
+        do_problem.GetName() + ": A forward restart cannot contain a reoriented adjoint solution.");
       if (H5Aexists(file_id, "time_dependent") > 0)
         success &= H5ReadAttribute<bool>(file_id, "time_dependent", file_time_dependent);
 
@@ -91,16 +80,17 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
                                               (not file_time_dependent);
       full_time_dependent_restart =
         do_problem.IsTimeDependent() and not steady_to_transient_initial_condition;
-      ThrowInvalidArgumentIf(file_time_dependent != do_problem.IsTimeDependent() and
-                               not steady_to_transient_initial_condition,
-                             do_problem.GetName() +
-                               ": restart time-dependent mode does not match the configured "
-                               "problem mode.");
-      ThrowInvalidArgumentIf(
+      OpenSnInvalidArgumentIf(
+        file_time_dependent != do_problem.IsTimeDependent() and
+          not steady_to_transient_initial_condition,
+        do_problem.GetName() + ": The restart is " +
+          (file_time_dependent ? "time-dependent" : "steady-state") + ", but the problem is " +
+          (do_problem.IsTimeDependent() ? "time-dependent" : "steady-state") + ".");
+      OpenSnInvalidArgumentIf(
         repartitioned and file_time_dependent,
         do_problem.GetName() +
-          ": repartitioning a transient restart is not supported because delayed and local "
-          "angular flux state depends on the original decomposition.");
+          ": A time-dependent restart cannot be read with another partition, because its delayed "
+          "and local angular flux state depend on the original decomposition.");
 
       if (not repartitioned)
       {
@@ -116,11 +106,13 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
             const auto new_name = "psi_new_gs" + std::to_string(gsid);
             const auto old_name = "psi_old_gs" + std::to_string(gsid);
             const bool has_psi_new = H5Has(file_id, new_name);
-            ThrowInvalidArgumentIf(
-              not has_psi_new and not H5Has(file_id, old_name),
-              do_problem.GetName() +
-                ": time-dependent restart requires saved angular flux state for groupset " +
-                std::to_string(gsid) + ".");
+            OpenSnInvalidArgumentIf(not has_psi_new and not H5Has(file_id, old_name),
+                                    std::format("{}: The time-dependent restart has no angular "
+                                                "flux (\"{}\" or \"{}\") for groupset {}.",
+                                                do_problem.GetName(),
+                                                new_name,
+                                                old_name,
+                                                gsid));
 
             std::vector<double> psi;
             const bool read =
@@ -153,9 +145,9 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
           }
         }
       }
-      ThrowInvalidArgumentIf(not success,
-                             do_problem.GetName() +
-                               ": a dataset or attribute of the restart file could not be read.");
+      OpenSnInvalidArgumentIf(not success,
+                              do_problem.GetName() +
+                                ": A dataset or attribute of the restart file could not be read.");
     });
 
   // Every rank's file must come from the same mode, so that all ranks take the same path below.
@@ -165,7 +157,7 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
   opensn::mpi_comm.all_reduce(local_flags, 3, flags, mpi::op::max<int>());
   OpenSnInvalidArgumentIf(flags[1] == 1 and flags[2] == 1,
                           do_problem.GetName() +
-                            ": some restart files are time-dependent and others are not.");
+                            ": Some restart files are time-dependent and others are not.");
   if (flags[0] != 0)
     ThrowLocalErrorOnEveryRank<std::invalid_argument>(local_error);
 
@@ -199,8 +191,8 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
         if (H5ReadAttribute<std::uint64_t>(file_id, layout_name, file_layout))
           layout_matches = file_layout == gs.angle_agg->GetDelayedAngularDOFLayoutFingerprint();
         else
-          read_error =
-            do_problem.GetName() + ": failed to read the restart attribute `" + layout_name + "`.";
+          read_error = do_problem.GetName() + ": Failed to read the restart attribute \"" +
+                       layout_name + "\".";
       }
       if (has_psi and not read_error)
       {
@@ -208,7 +200,7 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
           layout_matches = layout_matches and psi.size() == expected_delayed_size;
         else
           read_error =
-            do_problem.GetName() + ": failed to read the restart dataset `" + delayed_name + "`.";
+            do_problem.GetName() + ": Failed to read the restart dataset \"" + delayed_name + "\".";
       }
       if (full_time_dependent_restart and expected_delayed_size > 0 and not has_psi)
         layout_matches = false;
@@ -227,11 +219,11 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
       else
       {
         OpenSnInvalidArgumentIf(full_time_dependent_restart,
-                                do_problem.GetName() + ": the lagged angular flux `" +
+                                do_problem.GetName() + ": The lagged angular flux \"" +
                                   delayed_name +
-                                  "` of the time-dependent restart does not match this problem's "
-                                  "sweep layout (feedback arc set, angle aggregation, quadrature "
-                                  "or local cell order).");
+                                  "\" of the time-dependent restart does not match this "
+                                  "problem's sweep layout (feedback arc set, angle aggregation, "
+                                  "quadrature, or local cell order).");
         log.Log0Warning() << do_problem.GetName() << ": the lagged angular flux `" << delayed_name
                           << "` of the restart does not match this problem's sweep layout and "
                              "is not used. The solve starts from zero lagged angular flux.";

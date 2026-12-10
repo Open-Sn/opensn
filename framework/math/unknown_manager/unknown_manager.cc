@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/math/unknown_manager/unknown_manager.h"
+#include "framework/utils/error.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
 
@@ -16,9 +17,10 @@ CheckUnknownID(const std::size_t unknown_id,
                const std::size_t num_unknowns,
                const std::string& operation)
 {
-  if (unknown_id >= num_unknowns)
-    throw std::runtime_error("Cannot " + operation + " unknown " + std::to_string(unknown_id) +
-                             ": there are only " + std::to_string(num_unknowns) + " unknowns.");
+  OpenSnRuntimeErrorIf(unknown_id >= num_unknowns,
+                       "UnknownManager: Cannot " + operation + " unknown " +
+                         std::to_string(unknown_id) + ". There are only " +
+                         std::to_string(num_unknowns) + " unknowns.");
 }
 
 void
@@ -27,10 +29,10 @@ CheckComponent(const std::size_t unknown_id,
                const unsigned int num_components,
                const std::string& operation)
 {
-  if (component >= num_components)
-    throw std::runtime_error("Cannot " + operation + " component " + std::to_string(component) +
-                             " of unknown " + std::to_string(unknown_id) + ": it has only " +
-                             std::to_string(num_components) + " components.");
+  OpenSnRuntimeErrorIf(component >= num_components,
+                       "UnknownManager: Cannot " + operation + " component " +
+                         std::to_string(component) + " of unknown " + std::to_string(unknown_id) +
+                         ". It has only " + std::to_string(num_components) + " components.");
 }
 
 } // namespace
@@ -62,15 +64,15 @@ UnknownManager::AddUnknown(UnknownType unk_type, unsigned int dimension)
     if (dimension == 0)
     {
       std::ostringstream oss;
-      oss << "UnknownManager: When adding unknown of type VECTOR_N, dimension cannot be 0";
-      throw std::runtime_error(oss.str());
+      oss << "UnknownManager: An unknown of type VECTOR_N must have a positive dimension.";
+      OpenSnRuntimeError(oss.str());
     }
 
     unknowns.emplace_back(UnknownType::VECTOR_N, dimension, last_unknown_end);
     unknowns.back().name = "Unknown_" + std::to_string(unknowns.size() - 1);
   }
   else
-    throw std::runtime_error("The unknown type is not supported.");
+    OpenSnRuntimeError("UnknownManager: The unknown type is not supported.");
 
   return unknowns.size();
 }

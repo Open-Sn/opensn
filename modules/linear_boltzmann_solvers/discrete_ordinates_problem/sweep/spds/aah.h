@@ -4,6 +4,7 @@
 #pragma once
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/spds.h"
+#include "framework/utils/error.h"
 #include <cstdint>
 #include <stdexcept>
 #include <utility>
@@ -81,8 +82,8 @@ public:
   /// Sets the sparse global sweep graph edges.
   void SetGlobalEdges(std::vector<GlobalSweepEdge> edges)
   {
-    if (global_edges_initialized_ or global_sweep_metadata_built_)
-      throw std::logic_error("AAH_SPDS: Global sweep edges have already been set.");
+    OpenSnInternalErrorIf(global_edges_initialized_ or global_sweep_metadata_built_,
+                          "AAH SPDS: The global sweep edges have already been set.");
     global_edges_ = std::move(edges);
     global_edges_initialized_ = true;
   }

@@ -3,6 +3,7 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/boundary_bank.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
+#include "framework/utils/error.h"
 
 namespace opensn
 {
@@ -23,9 +24,10 @@ BoundaryBank::BoundaryBank(const std::vector<LBSGroupset>& groupsets)
 double*
 BoundaryBank::ExtendBoundaryFlux(int groupset_id, std::size_t append_size)
 {
-  if (disable_allocation_)
-    throw std::runtime_error("Allocation is disabled. BoundaryFlux can only be extended in "
-                             "constructor or in InitializeAngleDependent");
+  OpenSnRuntimeErrorIf(disable_allocation_,
+                       "Boundary bank: The boundary flux of groupset " +
+                         std::to_string(groupset_id) +
+                         " can be extended only while the boundaries are initialized.");
   auto& boundary_flux = common_data_[groupset_id].boundary_flux;
   auto old_size = boundary_flux.size();
   boundary_flux.resize(old_size + append_size, 0.0);

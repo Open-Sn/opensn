@@ -83,7 +83,9 @@ GraphPartitioner::FillEmptyPartitions(const std::vector<std::vector<uint64_t>>& 
                                       std::vector<int>& cell_pids,
                                       const int num_partitions)
 {
-  OpenSnInvalidArgumentIf(num_partitions < 1, "Graph partitioning: num_partitions must be >= 1.");
+  OpenSnInvalidArgumentIf(num_partitions < 1,
+                          "Graph partitioning: The number of partitions (" +
+                            std::to_string(num_partitions) + ") must be at least 1.");
   OpenSnInvalidArgumentIf(graph.size() != cell_pids.size(),
                           "Graph partitioning: The graph has " + std::to_string(graph.size()) +
                             " cells, but " + std::to_string(cell_pids.size()) +

@@ -7,6 +7,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/aah_fluds.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
+#include "framework/utils/error.h"
 #include <algorithm>
 #include <stdexcept>
 #include <utility>
@@ -35,8 +36,7 @@ AAH_ASynchronousCommunicator::AAH_ASynchronousCommunicator(
     send_window_(std::move(send_window)),
     send_unit_size_(csda_enabled ? 2 : 1)
 {
-  if (not send_window_)
-    throw std::invalid_argument("AAH_ASynchronousCommunicator: Missing send window.");
+  OpenSnInvalidArgumentIf(not send_window_, "AAH sweep communicator: No send window was given.");
   // CSDA psi and psiE messages use separate tag blocks.
   num_message_tag_blocks_ = csda_enabled_ ? 2 : 1;
   BuildMessageStructure();
@@ -126,8 +126,9 @@ AAH_ASynchronousCommunicator::Reset()
   sends_queued_ = false;
   next_send_unit_ = 0;
   next_delayed_send_unit_ = 0;
-  if (not posted_requests_.empty())
-    throw std::logic_error("AAH_ASynchronousCommunicator: Reset with sweep sends outstanding.");
+  OpenSnInternalErrorIf(not posted_requests_.empty(),
+                        "AAH sweep communicator: Reset with " +
+                          std::to_string(posted_requests_.size()) + " sweep sends outstanding.");
 
   for (auto& rcv_flags : preloc_msg_received_)
     rcv_flags.assign(rcv_flags.size(), false);
@@ -141,8 +142,8 @@ AAH_ASynchronousCommunicator::BuildMessageStructure()
 {
   const auto& spds = fluds_.GetSPDS();
   auto* aah_fluds = dynamic_cast<AAH_FLUDS*>(&fluds_);
-  if (aah_fluds == nullptr)
-    throw std::runtime_error("AAH_ASynchronousCommunicator does not get AAH_FLUDS.\n");
+  OpenSnRuntimeErrorIf(aah_fluds == nullptr,
+                       "AAH sweep communicator: The flux data structure is not an AAH FLUDS.");
   // Predecessor locations
   SetupMessageData(
     spds.GetLocationDependencies(),

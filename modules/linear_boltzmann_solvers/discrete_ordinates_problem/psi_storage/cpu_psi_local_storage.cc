@@ -52,7 +52,8 @@ CpuPsiLocalStorage&
 AsCpuPsiLocalStorage(PsiLocalStorage& psi)
 {
   auto* cpu_psi = dynamic_cast<CpuPsiLocalStorage*>(&psi);
-  OpenSnLogicalErrorIf(cpu_psi == nullptr, "Host sweep chunks require CPU angular-flux storage.");
+  OpenSnInternalErrorIf(cpu_psi == nullptr,
+                        "Angular-flux storage: Host sweeps require CPU angular-flux storage.");
   return *cpu_psi;
 }
 
@@ -60,7 +61,8 @@ const CpuPsiLocalStorage&
 AsCpuPsiLocalStorage(const PsiLocalStorage& psi)
 {
   const auto* cpu_psi = dynamic_cast<const CpuPsiLocalStorage*>(&psi);
-  OpenSnLogicalErrorIf(cpu_psi == nullptr, "Host sweep chunks require CPU angular-flux storage.");
+  OpenSnInternalErrorIf(cpu_psi == nullptr,
+                        "Angular-flux storage: Host sweeps require CPU angular-flux storage.");
   return *cpu_psi;
 }
 

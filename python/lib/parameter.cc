@@ -111,9 +111,8 @@ ToParameterBlock(const std::string& key, const py::object& obj, const std::strin
   TO_PARAMBLOCK(AngularFluxFunction);
   TO_PARAMBLOCK(AngularFluxTimeFunction);
 
-  throw std::invalid_argument("Parameter \"" + path + "\" has the unsupported Python type " +
-                              py::str(py::type::of(obj).attr("__name__")).cast<std::string>() +
-                              ".");
+  OpenSnInvalidArgument("Parameter \"" + path + "\" has the unsupported Python type " +
+                        py::str(py::type::of(obj).attr("__name__")).cast<std::string>() + ".");
 }
 
 } // namespace

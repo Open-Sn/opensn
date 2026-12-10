@@ -7,6 +7,7 @@
 #include "framework/data_types/byte_array.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
+#include "framework/utils/error.h"
 #include <iomanip>
 #include <set>
 
@@ -92,8 +93,11 @@ CellFace::GetNeighborLocalID(const Mesh* grid) const
 
   const auto& adj_cell = grid->GetGlobalCell(neighbor_id);
 
-  if (adj_cell.partition_id != opensn::mpi_comm.rank())
-    throw std::logic_error("Cell local ID requested from a non-local cell.");
+  OpenSnLogicalErrorIf(adj_cell.partition_id != opensn::mpi_comm.rank(),
+                       "Cell face: Neighbor cell " + std::to_string(neighbor_id) +
+                         " is on partition " + std::to_string(adj_cell.partition_id) +
+                         ", not on this rank (" + std::to_string(opensn::mpi_comm.rank()) +
+                         "), so it has no local ID.");
 
   return adj_cell.local_id;
 }
@@ -106,8 +110,9 @@ CellFace::GetNeighborAdjacentFaceIndex(const Mesh* grid) const
   if (not cur_face.has_neighbor)
   {
     std::stringstream outstr;
-    outstr << "The face has no neighbor cell, so it has no associated face.";
-    throw std::logic_error(outstr.str());
+    outstr << "Cell face: The face with centroid " << cur_face.centroid.PrintStr()
+           << " has no neighbor cell, so it has no adjacent face.";
+    OpenSnLogicalError(outstr.str());
   }
 
   const auto& adj_cell = grid->GetGlobalCell(cur_face.neighbor_id);
@@ -135,15 +140,10 @@ CellFace::GetNeighborAdjacentFaceIndex(const Mesh* grid) const
   if (adj_face_idx < 0)
   {
     std::stringstream outstr;
-    outstr << "Could not find the associated face of a face in the neighbor cell.\n"
-           << "Reference face with centroid at: " << cur_face.centroid.PrintStr() << "\n"
-           << "Adjacent cell: " << adj_cell.global_id << "\n";
-    for (size_t afi = 0; afi < adj_cell.faces.size(); ++afi)
-    {
-      outstr << "Adjacent cell face " << afi << " centroid "
-             << adj_cell.faces[afi].centroid.PrintStr();
-    }
-    throw std::runtime_error(outstr.str());
+    outstr << "Cell face: Neighbor cell " << adj_cell.global_id
+           << " has no face with the vertices of the face with centroid "
+           << cur_face.centroid.PrintStr() << ". The mesh is not conformal there.";
+    OpenSnRuntimeError(outstr.str());
   }
 
   return adj_face_idx;
@@ -177,7 +177,7 @@ CellFace::ComputeGeometricInfo(const Mesh* grid, const Cell& cell)
         area = 4.0 * M_PI * centroid.z * centroid.z;
         break;
       default:
-        throw std::logic_error("Unrecognized coordinate system type.");
+        OpenSnInternalError("Cell face: Unknown coordinate system.");
     }
   }
   else if (vertex_ids.size() == 2)
@@ -313,8 +313,9 @@ Cell::Cell(const CellType cell_type, const CellType cell_sub_type)
 Cell&
 Cell::operator=(const Cell& other)
 {
-  if (cell_type_ != other.cell_type_ or cell_sub_type_ != other.cell_sub_type_)
-    throw std::runtime_error("Cannot copy from cells of different types.");
+  OpenSnRuntimeErrorIf(cell_type_ != other.cell_type_ or cell_sub_type_ != other.cell_sub_type_,
+                       "Cell: Cannot copy a cell of type \"" + CellTypeName(other.cell_sub_type_) +
+                         "\" to a cell of type \"" + CellTypeName(cell_sub_type_) + "\".");
 
   global_id = other.global_id;
   local_id = other.local_id;
@@ -392,8 +393,8 @@ Cell::ComputeGeometricInfo(const Mesh* grid)
       break;
     }
     default:
-      throw std::runtime_error("Cannot compute the geometry of cell " + std::to_string(global_id) +
-                               ", which has an unknown cell type.");
+      OpenSnRuntimeError("Cannot compute the geometry of cell " + std::to_string(global_id) +
+                         ", which has an unknown cell type.");
   }
 }
 

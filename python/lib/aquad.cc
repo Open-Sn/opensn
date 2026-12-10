@@ -33,9 +33,9 @@ GetScatteringOrder(py::kwargs& params)
   if (params.contains("operator_method"))
     method_str = py::str(params["operator_method"]).cast<std::string>();
   const auto method = op_cons_type_map.find(method_str);
-  if (method == op_cons_type_map.end())
-    throw std::invalid_argument("Unknown operator_method '" + method_str +
-                                "'. Valid options are standard, galerkin_one, and galerkin_three.");
+  OpenSnInvalidArgumentIf(method == op_cons_type_map.end(),
+                          "Angular quadrature: Unknown operator_method \"" + method_str +
+                            "\". Valid options are standard, galerkin_one, and galerkin_three.");
   if (method->second == OperatorConstructionMethod::GALERKIN_ONE)
     return pop_cast(params, "scattering_order", py::int_(0)).cast<unsigned int>();
   else

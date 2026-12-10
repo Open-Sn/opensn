@@ -16,13 +16,13 @@ namespace opensn
 void
 SweepChunk::Sweep(AngleSet& angle_set)
 {
-  OpenSnLogicalError("This sweep chunk does not implement a sweep.");
+  OpenSnInternalError("Sweep: This sweep chunk does not implement a sweep.");
 }
 
 void
 SweepChunk::SetAngleSet(AngleSet& angle_set)
 {
-  OpenSnLogicalError("This sweep chunk does not take an angle set.");
+  OpenSnInternalError("Sweep: This sweep chunk does not take an angle set.");
 }
 
 void
@@ -153,7 +153,8 @@ void
 SweepChunk::ComputeDestinationsFromAngularFlux(const AngleAggregation& angle_agg)
 {
   OpenSnLogicalErrorIf(not SaveAngularFluxEnabled(),
-                       "Rebuilding sweep destinations requires stored angular fluxes.");
+                       "Sweep: Rebuilding the sweep destinations of groupset " +
+                         std::to_string(groupset_.id) + " requires stored angular fluxes.");
   FetchFluxBlocks();
   const auto gs = groupset_.id;
   const PsiLocalStorage& psi = destination_psi_;
@@ -200,7 +201,8 @@ SweepChunk::ComputeTimeDependentDestinationsFromAngularFlux(const AngleAggregati
 {
   const auto gs = groupset_.id;
   OpenSnLogicalErrorIf(not psi_new.IsAllocated(gs) or not psi_old.IsAllocated(gs),
-                       "Time-dependent sweep destinations require the previous angular flux.");
+                       "Sweep: The time-dependent sweep destinations of groupset " +
+                         std::to_string(gs) + " require the previous angular flux.");
   FetchFluxBlocks();
   const auto compute = [&](const auto& load_psi)
   {
@@ -256,11 +258,12 @@ void
 SweepChunk::EnableCompactGroupsetMoments(const FluxMomentLayout& layout)
 {
   const auto first_group = groupset_.first_group;
-  OpenSnLogicalErrorIf(
+  OpenSnInternalErrorIf(
     layout.GetGroupBlock(first_group) != flux_block_ or layout.GetNumMoments() != num_moments_ or
       destination_phi_owner_.GetBlockSize(flux_block_) != layout.GetBlockSize(flux_block_) or
       source_moments_owner_.GetBlockSize(flux_block_) != layout.GetBlockSize(flux_block_),
-    "SweepChunk: the flux moments do not follow the flux-moment layout.");
+    "Sweep: The flux moments of groupset " + std::to_string(groupset_.id) +
+      " do not follow the flux-moment layout.");
   num_node_moments_ = static_cast<std::size_t>(layout.GetNumLocalNodes()) * num_moments_;
   groupset_base_ = layout.GetNumLocalNodes() > 0 ? layout.MapBlockDOF(0, 0, first_group) : 0;
   moment_stride_ = layout.GetMomentStride(first_group);
@@ -302,13 +305,13 @@ SweepChunk::EndSweep()
 SweepChunk::GroupsetMoments
 SweepChunk::GetGroupsetMoments()
 {
-  OpenSnLogicalErrorIf(moment_stride_ == 0,
-                       "SweepChunk: EnableCompactGroupsetMoments must be called before "
-                       "GetGroupsetMoments.");
+  OpenSnInternalErrorIf(moment_stride_ == 0,
+                        "Sweep: The groupset moment layout of groupset " +
+                          std::to_string(groupset_.id) + " is not set.");
   if (compact_groupset_moments_)
   {
-    OpenSnLogicalErrorIf(compact_phi_.empty(),
-                         "SweepChunk: compact groupset moments used outside a sweep.");
+    OpenSnInternalErrorIf(compact_phi_.empty(),
+                          "Sweep: Compact groupset moments were used outside a sweep.");
     const std::size_t gs_size = groupset_.GetNumGroups();
     return {compact_source_.data(), compact_phi_.data(), num_moments_ * gs_size, gs_size, 0};
   }

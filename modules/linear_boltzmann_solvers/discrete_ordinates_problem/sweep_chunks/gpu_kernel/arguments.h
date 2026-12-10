@@ -66,7 +66,8 @@ struct Arguments
     // The inverse velocities of a block follow its total cross sections, so they are offset by the
     // group count of the carrier, not that of the problem.
     const auto* total_xs = problem.GetTotalXSCarrier();
-    OpenSnLogicalErrorIf(total_xs == nullptr, "Device sweeps require the total cross sections.");
+    OpenSnLogicalErrorIf(total_xs == nullptr,
+                         "Device sweep: The total cross sections are not on the device.");
     xs_num_groups = total_xs->num_groups;
     // Get mesh and quadrature data
     auto* mesh = problem.GetMeshCarrier();
@@ -155,7 +156,8 @@ inline GpuPsiLocalStorage&
 AsGpuPsiLocalStorage(PsiLocalStorage& psi)
 {
   auto* gpu_psi = dynamic_cast<GpuPsiLocalStorage*>(&psi);
-  OpenSnLogicalErrorIf(gpu_psi == nullptr, "Device sweep chunks require GPU angular-flux storage.");
+  OpenSnInternalErrorIf(gpu_psi == nullptr,
+                        "Device sweep: Device sweeps require GPU angular-flux storage.");
   return *gpu_psi;
 }
 
@@ -170,10 +172,11 @@ CheckAngularFluxCellOffsets(DiscreteOrdinatesProblem& problem, const PsiLocalSto
   std::size_t position = 0;
   for (const auto& cell : problem.GetGrid()->GetLocalCells())
   {
-    OpenSnLogicalErrorIf(position >= saved_psi_offset.size() or
-                           saved_psi_offset[position] != psi.GetCellNodeOffset(cell->local_id),
-                         "The angular-flux storage and the device mesh number the nodes of cell " +
-                           std::to_string(cell->local_id) + " differently.");
+    OpenSnInternalErrorIf(position >= saved_psi_offset.size() or
+                            saved_psi_offset[position] != psi.GetCellNodeOffset(cell->local_id),
+                          "Device sweep: The angular-flux storage and the device mesh number the "
+                          "nodes of cell " +
+                            std::to_string(cell->local_id) + " differently.");
     ++position;
   }
 }
@@ -213,7 +216,9 @@ SetAngularFluxArguments(Arguments<k>& args,
   if (time_dependent)
   {
     OpenSnLogicalErrorIf(psi.GetDeviceData(groupset_id) == nullptr and psi.Size(groupset_id) > 0,
-                         "A time-dependent device sweep requires the angular-flux storage.");
+                         "Device sweep: The angular flux of groupset " +
+                           std::to_string(groupset_id) +
+                           " is not on the device for a time-dependent sweep.");
     args.psi_old = psi.GetDeviceData(groupset_id);
     args.theta = problem.GetTheta();
     args.inv_theta_dt = 1.0 / (problem.GetTheta() * problem.GetTimeStep());

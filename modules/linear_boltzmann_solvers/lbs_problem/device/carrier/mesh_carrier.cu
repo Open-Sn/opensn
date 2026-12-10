@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/lbs_problem/device/carrier/mesh_carrier.h"
+#include "framework/utils/error.h"
 #include <format>
 
 namespace opensn
@@ -99,10 +100,10 @@ MeshCarrier::Assemble(LBSProblem& lbs_problem, TotalXSCarrier& xs, OutflowCarrie
     // check for cell num nodes compatibility with sweep kernel
     if (cell_num_nodes > LBSProblem::max_dofs_gpu)
     {
-      throw std::runtime_error(
-        std::format("GPU acceleration error: Cell local ID {} has {} DOFs which exceeds the "
-                    "maximum supported DOFs per cell on GPU: {}.",
-                    cell->local_id,
+      OpenSnRuntimeError(
+        std::format("{}: Cell {} has {} nodes, but GPU sweeps support at most {} nodes per cell.",
+                    lbs_problem.GetName(),
+                    cell->global_id,
                     cell_num_nodes,
                     LBSProblem::max_dofs_gpu));
     }

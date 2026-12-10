@@ -5,6 +5,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/boundary_bank.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/sweep_boundary.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
+#include "framework/utils/error.h"
 
 namespace opensn
 {
@@ -12,9 +13,9 @@ namespace opensn
 BoundaryCarrier::BoundaryCarrier(BoundaryBank& bank, const std::vector<LBSGroupset>& groupsets)
   : bank_(bank)
 {
-  if (not bank.IsAllocationDisabled())
-    throw std::runtime_error("Cannot create a BoundaryCarrier while BoundaryBank allocation is "
-                             "enabled.");
+  OpenSnRuntimeErrorIf(not bank.IsAllocationDisabled(),
+                       "GPU boundary fluxes: The boundary flux storage must be complete before "
+                       "it is copied to the device.");
 
   device_boundary_flux_.reserve(groupsets.size());
   device_boundary_flux_.resize(groupsets.size());

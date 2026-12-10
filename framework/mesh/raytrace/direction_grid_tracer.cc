@@ -88,12 +88,13 @@ DirectionGridTracer::DirectionGridTracer(std::shared_ptr<const HullSegmentTracer
     excluded_triangles_(std::move(excluded_triangles)),
     num_bins_(num_bins)
 {
-  OpenSnInvalidArgumentIf(not tracer_, "A direction grid requires a segment tracer.");
+  OpenSnInvalidArgumentIf(not tracer_, "Direction grid: A segment tracer is required.");
   OpenSnInvalidArgumentIf(num_bins_ == 0 or num_bins_ > 4096,
-                          "The number of bins of a direction grid must be between 1 and 4096.");
+                          "Direction grid: The number of bins (" + ValueStr(num_bins_) +
+                            ") must be between 1 and 4096.");
   OpenSnInvalidArgumentIf(
     not std::is_sorted(excluded_triangles_.begin(), excluded_triangles_.end()),
-    "The excluded triangles of a direction grid must be sorted.");
+    "Direction grid: The excluded triangles must be sorted.");
 
   // The peak memory of the grid while it is built, counted before it is allocated; num_bins <=
   // 4096 keeps these products far from overflow. It is the offsets of the bins and, for each

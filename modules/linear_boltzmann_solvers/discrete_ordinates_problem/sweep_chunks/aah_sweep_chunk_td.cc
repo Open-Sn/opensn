@@ -29,8 +29,8 @@ AAHSweepChunkTD::AAHSweepChunkTD(DiscreteOrdinatesProblem& problem, LBSGroupset&
     problem_(problem),
     psi_old_(AsCpuPsiLocalStorage(destination_psi_))
 {
-  if (problem.UseGPUs())
-    throw std::runtime_error("Time-dependent calculations do not yet support GPUs.\n");
+  OpenSnRuntimeErrorIf(problem.UseGPUs(),
+                       problem.GetName() + ": Time-dependent calculations do not support GPUs.");
 
   if (problem.GetOptions().deterministic_sweeps)
     deterministic_psi_ = problem.CreateAngularFluxStorage(groupset.id);
@@ -158,9 +158,10 @@ AAHSweepChunkTD::~AAHSweepChunkTD() = default;
 void
 AAHSweepChunkTD::SetDestinationsFromAngularFlux(const AngleAggregation& angle_agg)
 {
-  OpenSnLogicalErrorIf(
-    not deterministic_psi_,
-    "Rebuilding time-dependent sweep destinations requires deterministic sweeps.");
+  OpenSnInternalErrorIf(not deterministic_psi_,
+                        problem_.GetName() + ": Groupset " + std::to_string(groupset_.id) +
+                          " cannot rebuild its time-dependent sweep results from the angular flux "
+                          "without deterministic_sweeps.");
   ComputeTimeDependentDestinationsFromAngularFlux(
     angle_agg, *deterministic_psi_, psi_old_, problem_.GetTheta());
   if (advance_angular_flux_)

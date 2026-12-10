@@ -78,7 +78,7 @@ GaussLegendreQuadrature::FindRoots(unsigned int N, unsigned int max_iters, doubl
   // few thousand this is already minutes of work for a single quadrature. Reject implausibly
   // large orders that could appear as a hang.
   OpenSnInvalidArgumentIf(N > 10000,
-                          "GaussLegendreQuadrature: requested order (" + std::to_string(N) +
+                          "GaussLegendreQuadrature: The requested order (" + std::to_string(N) +
                             ") is implausibly large. Values greater than 10000 are rejected.");
 
   // Populate initial guess

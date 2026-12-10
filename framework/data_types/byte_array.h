@@ -4,6 +4,7 @@
 #pragma once
 
 #include <vector>
+#include "framework/utils/error.h"
 #include <stdexcept>
 #include <string>
 #include <cstring>
@@ -50,11 +51,10 @@ public:
   T Read()
   {
     const size_t num_bytes = sizeof(T);
-    if ((offset_ + num_bytes - 1) >= raw_data_.size())
-      throw std::out_of_range(
-        std::string("ByteArray reading error. ") + " Typename: " + std::string(typeid(T).name()) +
-        " m_offset: " + std::to_string(offset_) + " size: " + std::to_string(raw_data_.size()) +
-        " num_bytes to read: " + std::to_string(num_bytes));
+    OpenSnOutOfRangeIf((offset_ + num_bytes - 1) >= raw_data_.size(),
+                       "ByteArray: Reading " + std::to_string(num_bytes) + " bytes at offset " +
+                         std::to_string(offset_) + " exceeds the size " +
+                         std::to_string(raw_data_.size()) + ".");
 
     T value;
     std::memcpy(&value, &raw_data_[offset_], num_bytes);
@@ -80,11 +80,10 @@ public:
   T Read(const size_t address, size_t* next_address = nullptr) const
   {
     const size_t num_bytes = sizeof(T);
-    if ((address + num_bytes - 1) >= raw_data_.size())
-      throw std::logic_error(
-        std::string("ByteArray reading error. ") + " Typename: " + std::string(typeid(T).name()) +
-        " address: " + std::to_string(address) + " size: " + std::to_string(raw_data_.size()) +
-        " num_bytes to read: " + std::to_string(num_bytes));
+    OpenSnLogicalErrorIf((address + num_bytes - 1) >= raw_data_.size(),
+                         "ByteArray: Reading " + std::to_string(num_bytes) + " bytes at address " +
+                           std::to_string(address) + " exceeds the size " +
+                           std::to_string(raw_data_.size()) + ".");
 
     T value;
     std::memcpy(&value, &raw_data_[address], num_bytes);

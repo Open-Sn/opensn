@@ -160,7 +160,8 @@ BVHSegmentTracer::BVHSegmentTracer(std::shared_ptr<const MaterialHull> hull,
   : HullSegmentTracer(std::move(hull)), max_leaf_size_(max_leaf_size)
 {
   OpenSnInvalidArgumentIf(max_leaf_size_ == 0,
-                          "A leaf of a bounding volume hierarchy holds at least one triangle.");
+                          "BVH segment tracer: hull_tracer_leaf_size (" + ValueStr(max_leaf_size_) +
+                            ") must be at least 1.");
   Build();
 }
 
@@ -170,7 +171,8 @@ BVHSegmentTracer::Build()
   const auto& triangles = hull_->GetTriangles();
   // A tree over N triangles has at most 2 N - 1 nodes, whose indices must fit in 32 bits.
   OpenSnInvalidArgumentIf(triangles.size() > (std::size_t{1} << 31),
-                          "A bounding volume hierarchy supports at most 2^31 hull triangles.");
+                          "BVH segment tracer: The hull has " + std::to_string(triangles.size()) +
+                            " triangles. A bounding volume hierarchy supports at most 2^31.");
   const auto num_triangles = static_cast<std::uint32_t>(triangles.size());
   nodes_.clear();
   triangle_ids_.resize(num_triangles);

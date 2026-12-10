@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/math/quadratures/angular/curvilinear_product_quadrature.h"
+#include "framework/utils/error.h"
 #include "framework/math/quadratures/gausschebyshev_quadrature.h"
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
@@ -28,8 +29,9 @@ GLProductQuadrature1DSpherical::GLProductQuadrature1DSpherical(unsigned int Npol
                                                                OperatorConstructionMethod method)
   : CurvilinearProductQuadrature(1, scattering_order, method)
 {
-  if (Npolar % 2 != 0)
-    throw std::invalid_argument("GLProductQuadrature1DSpherical: Npolar must be even.");
+  OpenSnInvalidArgumentIf(Npolar % 2 != 0,
+                          "GLProductQuadrature1DSpherical: n_polar (" + std::to_string(Npolar) +
+                            ") must be even.");
 
   n_polar_ = Npolar;
   n_azimuthal_ = 1;
@@ -49,10 +51,8 @@ GLProductQuadrature1DSpherical::Initialize(unsigned int Npolar, const bool verbo
   // Verifications and corrections (if possible)
   const auto eps = std::numeric_limits<double>::epsilon();
 
-  if (polar_quad.weights.empty())
-    throw std::invalid_argument("GLProductQuadrature1DSpherical: "
-                                "Invalid polar quadrature size = " +
-                                std::to_string(polar_quad.weights.size()));
+  OpenSnInvalidArgumentIf(polar_quad.weights.empty(),
+                          "GLProductQuadrature1DSpherical: The polar quadrature has no points.");
 
   // Verifications on polar quadrature
   const double polar_quad_sum_weights = 1.0;
@@ -69,8 +69,8 @@ GLProductQuadrature1DSpherical::Initialize(unsigned int Npolar, const bool verbo
         w *= fac;
   }
   else
-    throw std::invalid_argument("GLProductQuadrature1DSpherical: "
-                                "Polar quadrature weights sum to zero.");
+    OpenSnInvalidArgument("GLProductQuadrature1DSpherical: The polar quadrature weights sum to "
+                          "zero.");
 
   // Defined on range [-1;+1]
   if (std::abs(polar_quad.GetRange().first - polar_quad_span.first) > eps or
@@ -79,9 +79,10 @@ GLProductQuadrature1DSpherical::Initialize(unsigned int Npolar, const bool verbo
 
   // Abscissae sorted in ascending order
   auto lt_qp = [](const Vector3& qp0, const Vector3& qp1) { return qp0[0] < qp1[0]; };
-  if (not std::is_sorted(polar_quad.qpoints.begin(), polar_quad.qpoints.end(), lt_qp))
-    throw std::invalid_argument("GLProductQuadrature1DSpherical: "
-                                "Polar quadrature abscissae not in ascending order.");
+  OpenSnInvalidArgumentIf(
+    not std::is_sorted(polar_quad.qpoints.begin(), polar_quad.qpoints.end(), lt_qp),
+    "GLProductQuadrature1DSpherical: The polar quadrature abscissae are not "
+    "in ascending order.");
 
   // Existence of zero-weight abscissae at the start and at the end of the interval
   if (std::abs(polar_quad.weights.front()) > eps and
@@ -215,11 +216,13 @@ GLCProductQuadrature2DRZ::GLCProductQuadrature2DRZ(unsigned int Npolar,
                                                    OperatorConstructionMethod method)
   : CurvilinearProductQuadrature(2, scattering_order, method)
 {
-  if (Npolar % 2 != 0)
-    throw std::invalid_argument("GLCProductQuadrature2DRZ: Npolar must be even.");
+  OpenSnInvalidArgumentIf(Npolar % 2 != 0,
+                          "GLCProductQuadrature2DRZ: n_polar (" + std::to_string(Npolar) +
+                            ") must be even.");
 
-  if (Nazimuthal % 4 != 0)
-    throw std::invalid_argument("GLCProductQuadrature2DRZ: Nazimuthal must be a multiple of 4.");
+  OpenSnInvalidArgumentIf(Nazimuthal % 4 != 0,
+                          "GLCProductQuadrature2DRZ: n_azimuthal (" + std::to_string(Nazimuthal) +
+                            ") must be a multiple of 4.");
 
   n_polar_ = Npolar;
   n_azimuthal_ = Nazimuthal;
@@ -247,22 +250,19 @@ GLCProductQuadrature2DRZ::Initialize(const GaussQuadrature& quad_polar,
   const auto eps = std::numeric_limits<double>::epsilon();
 
   //  consistency among polar quadrature and azimuthal quadratures
-  if (polar_quad.weights.size() != azimu_quad_vec.size())
-    throw std::invalid_argument("GLCProductQuadrature2DRZ: "
-                                "Number of azimuthal quadratures does not correspond "
-                                "to number of polar points of the polar quadrature.");
+  OpenSnInvalidArgumentIf(polar_quad.weights.size() != azimu_quad_vec.size(),
+                          "GLCProductQuadrature2DRZ: The number of azimuthal quadratures (" +
+                            std::to_string(azimu_quad_vec.size()) +
+                            ") does not match the number of polar points (" +
+                            std::to_string(polar_quad.weights.size()) + ").");
 
   // At present, this class does not handle correctly reduced geometries
-  if (polar_quad.weights.empty())
-    throw std::invalid_argument("GLCProductQuadrature2DRZ: "
-                                "Invalid polar quadrature size = " +
-                                std::to_string(polar_quad.weights.size()));
+  OpenSnInvalidArgumentIf(polar_quad.weights.empty(),
+                          "GLCProductQuadrature2DRZ: The polar quadrature has no points.");
 
   for (const auto& azimu_quad : azimu_quad_vec)
-    if (azimu_quad.weights.empty())
-      throw std::invalid_argument("GLCProductQuadrature2DRZ: "
-                                  "Invalid azimuthal quadrature size = " +
-                                  std::to_string(azimu_quad.weights.size()));
+    OpenSnInvalidArgumentIf(azimu_quad.weights.empty(),
+                            "GLCProductQuadrature2DRZ: An azimuthal quadrature has no points.");
 
   // Verifications on polar quadrature
   const double polar_quad_sum_weights = 2;
@@ -279,8 +279,7 @@ GLCProductQuadrature2DRZ::Initialize(const GaussQuadrature& quad_polar,
         w *= fac;
   }
   else
-    throw std::invalid_argument("GLCProductQuadrature2DRZ: "
-                                "Polar quadrature weights sum to zero.");
+    OpenSnInvalidArgument("GLCProductQuadrature2DRZ: The polar quadrature weights sum to zero.");
 
   // Defined on range [-1;+1]
   if (std::abs(polar_quad.GetRange().first - polar_quad_span.first) > eps or
@@ -304,8 +303,8 @@ GLCProductQuadrature2DRZ::Initialize(const GaussQuadrature& quad_polar,
           w *= fac;
     }
     else
-      throw std::invalid_argument("GLCProductQuadrature2DRZ: "
-                                  "Azimuthal quadrature weights sum to zero.");
+      OpenSnInvalidArgument("GLCProductQuadrature2DRZ: An azimuthal quadrature's weights sum to "
+                            "zero.");
 
     // Defined on range [-1;+1]
     if (std::abs(azimu_quad.GetRange().first - azimu_quad_span.first) > eps or
@@ -314,9 +313,9 @@ GLCProductQuadrature2DRZ::Initialize(const GaussQuadrature& quad_polar,
 
     // Abscissae sorted in ascending order
     auto lt_qp = [](const Vector3& qp0, const Vector3& qp1) { return qp0[0] < qp1[0]; };
-    if (!std::is_sorted(azimu_quad.qpoints.begin(), azimu_quad.qpoints.end(), lt_qp))
-      throw std::invalid_argument("GLCProductQuadrature2DRZ: "
-                                  "Azimuthal quadrature abscissae not in ascending order.");
+    OpenSnInvalidArgumentIf(
+      !std::is_sorted(azimu_quad.qpoints.begin(), azimu_quad.qpoints.end(), lt_qp),
+      "GLCProductQuadrature2DRZ: An azimuthal quadrature's abscissae are not in ascending order.");
 
     // Existence of zero-weight abscissae at the start and at the end of the interval
     if (std::abs(azimu_quad.weights.front()) > eps and

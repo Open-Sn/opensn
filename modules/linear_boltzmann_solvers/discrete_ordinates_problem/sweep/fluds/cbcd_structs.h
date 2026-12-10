@@ -4,6 +4,7 @@
 #pragma once
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/fluds_structs.h"
+#include "framework/utils/error.h"
 
 namespace opensn
 {
@@ -33,8 +34,9 @@ public:
    */
   CBCD_NodeIndex(std::uint64_t index, bool is_outgoing, bool is_local)
   {
-    if (index >= (std::uint64_t{1} << 61) - 1)
-      throw std::runtime_error("Cannot hold an index greater than 2^61.");
+    OpenSnRuntimeErrorIf(index >= (std::uint64_t{1} << 61) - 1,
+                         "CBC GPU sweep: Face node index " + std::to_string(index) +
+                           " exceeds the limit of 2^61 - 2.");
     SetInOut(is_outgoing);
     SetLocal(is_local);
     SetBoundary(false);
@@ -48,8 +50,9 @@ public:
    */
   CBCD_NodeIndex(std::uint64_t index, bool is_outgoing)
   {
-    if (index >= (std::uint64_t{1} << 61) - 1)
-      throw std::runtime_error("Cannot hold an index greater than 2^61.");
+    OpenSnRuntimeErrorIf(index >= (std::uint64_t{1} << 61) - 1,
+                         "CBC GPU sweep: Face node index " + std::to_string(index) +
+                           " exceeds the limit of 2^61 - 2.");
     SetInOut(is_outgoing);
     SetLocal(true);
     SetBoundary(true);

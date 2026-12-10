@@ -6,6 +6,7 @@
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
 #include "framework/utils/utils.h"
+#include "framework/utils/error.h"
 #include <algorithm>
 
 namespace opensn
@@ -16,6 +17,7 @@ MultiGroupXS::LoadFromOpenSn(const std::string& filename)
 {
   XSFile xsf(filename);
   xsf.Read();
+  const auto context = "OpenSn cross-section file \"" + filename + "\": ";
 
   MultiGroupXS mgxs;
   mgxs.num_groups_ = xsf.num_groups_;
@@ -48,29 +50,26 @@ MultiGroupXS::LoadFromOpenSn(const std::string& filename)
     {
       // Check for non-delayed fission neutron yield data
       OpenSnLogicalErrorIf(xsf.nu_.empty() and xsf.nu_prompt_.empty(),
-                           "Either the total or prompt fission neutron yield must be specified "
-                           "for fissionable materials.");
+                           context + "Fissionable materials need either NU or NU_PROMPT.");
       OpenSnLogicalErrorIf(not xsf.nu_.empty() and not xsf.nu_prompt_.empty(),
-                           "Ambiguous fission neutron yield. Only one of the total and prompt "
-                           "fission neutron yield should be specified.");
+                           context + "Ambiguous fission neutron yield. Specify only one of NU and "
+                                     "NU_PROMPT.");
 
       // Check for fission spectrum data
       OpenSnLogicalErrorIf(xsf.chi_.empty() and xsf.chi_prompt_.empty(),
-                           "Either the steady-state or prompt fission spectrum must be specified "
-                           "for fissionable materials.");
+                           context + "Fissionable materials need either CHI or CHI_PROMPT.");
       OpenSnLogicalErrorIf(not xsf.chi_.empty() and not xsf.chi_prompt_.empty(),
-                           "Ambiguous fission spectrum data. Only one of the steady-state and "
-                           "prompt fission spectrum should be specified.");
+                           context +
+                             "Ambiguous fission spectrum. Specify only one of CHI and CHI_PROMPT.");
 
       // Check for compatibility
       if ((not xsf.nu_.empty() and xsf.chi_.empty()) or
           (xsf.nu_.empty() and not xsf.chi_.empty()) or
           (not xsf.nu_prompt_.empty() and xsf.chi_prompt_.empty()) or
           (xsf.nu_prompt_.empty() and not xsf.chi_prompt_.empty()))
-        OpenSnLogicalError(
-          "Ambiguous fission data. Either the total fission neutron yield with the "
-          "steady-state fission spectrum or the prompt fission neutron yield with "
-          "the prompt fission spectrum should be specified.");
+        OpenSnLogicalError(context +
+                           "Ambiguous fission data. Specify either NU with CHI or NU_PROMPT with "
+                           "CHI_PROMPT.");
 
       // Initialize total fission neutron yield from prompt
       if (not xsf.nu_prompt_.empty())
@@ -82,24 +81,25 @@ MultiGroupXS::LoadFromOpenSn(const std::string& filename)
         // Check that decay data was specified
         OpenSnLogicalErrorIf(
           xsf.decay_constants_.empty(),
-          "Precursor decay constants are required when precursors are specified.");
+          context + "PRECURSOR_DECAY_CONSTANTS is required when NUM_PRECURSORS is positive.");
 
         // Check that yield data was specified
         OpenSnLogicalErrorIf(xsf.fractional_yields_.empty(),
-                             "Precursor yields are required when precursors are specified.");
+                             context + "PRECURSOR_FRACTIONAL_YIELDS is required when "
+                                       "NUM_PRECURSORS is positive.");
 
         // Check that prompt data was specified
         OpenSnLogicalErrorIf(xsf.chi_prompt_.empty() or xsf.nu_prompt_.empty(),
-                             "Both the prompt fission spectrum and prompt fission neutron yield "
-                             "must be specified when delayed neutron precursors are specified.");
+                             context + "CHI_PROMPT and NU_PROMPT are required when "
+                                       "NUM_PRECURSORS is positive.");
 
         // Check that delayed neutron production and emission spectra were specified
         OpenSnLogicalErrorIf(xsf.nu_delayed_.empty() or
                                std::any_of(xsf.emission_spectra_.begin(),
                                            xsf.emission_spectra_.end(),
                                            [](const std::vector<double>& x) { return x.empty(); }),
-                             "Both the delay emission spectra and delayed fission neutron yield "
-                             "must be specified when precursors are specified.");
+                             context + "CHI_DELAYED for every precursor and NU_DELAYED are "
+                                       "required when NUM_PRECURSORS is positive.");
 
         // Add delayed fission neutron yield to total
         for (unsigned int g = 0; g < xsf.num_groups_; ++g)
@@ -171,13 +171,11 @@ MultiGroupXS::LoadFromOpenSn(const std::string& filename)
       //       neutron-induced fission than for photo-fission.
 
       OpenSnLogicalErrorIf(xsf.num_precursors_ > 0,
-                           "Currently, production matrix specification is not allowed when "
-                           "delayed neutrons are present.");
+                           context + "PRODUCTION_MATRIX is not supported with delayed neutron "
+                                     "precursors.");
 
       // Check for fission cross sections
-      OpenSnLogicalErrorIf(xsf.sigma_f_.empty(),
-                           "When a production matrix is specified, it must "
-                           "be accompanied with a fission cross section.");
+      OpenSnLogicalErrorIf(xsf.sigma_f_.empty(), context + "PRODUCTION_MATRIX requires SIGMA_F.");
 
       mgxs.sigma_f_ = xsf.sigma_f_;
       mgxs.production_matrix_ = xsf.production_matrix_;
@@ -194,13 +192,13 @@ MultiGroupXS::LoadFromOpenSn(const std::string& filename)
         if (xsf.sigma_f_[g] > 0.0)
           nu[g] /= xsf.sigma_f_[g];
 
-      OpenSnLogicalErrorIf(
-        not IsNonNegative(nu),
-        "The production matrix implies an invalid negative average fission neutron yield.");
+      OpenSnLogicalErrorIf(not IsNonNegative(nu),
+                           context +
+                             "PRODUCTION_MATRIX implies a negative average fission neutron yield.");
       OpenSnLogicalErrorIf(
         not std::all_of(nu.begin(), nu.end(), [](double x) { return x == 0.0 or x > 1.0; }),
-        "Incompatible fission data encountered. The computed nu is not either zero or "
-        "greater than one.");
+        context + "PRODUCTION_MATRIX and SIGMA_F imply a fission neutron yield that is neither "
+                  "zero nor greater than one.");
 
       if (std::any_of(nu.begin(), nu.end(), [](double x) { return x > 8.0; }))
         log.Log0Warning() << "A computed nu greater than 8.0 was encountered";
@@ -208,7 +206,7 @@ MultiGroupXS::LoadFromOpenSn(const std::string& filename)
 
     OpenSnLogicalErrorIf(
       xsf.sigma_f_.empty(),
-      "Fissionable materials are required to have a defined fission cross section.");
+      context + "Fissionable materials need a fission cross section (SIGMA_F or NU_SIGMA_F).");
   } // if fissionable
 
   // Clear fission data if not fissionable

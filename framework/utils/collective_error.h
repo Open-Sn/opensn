@@ -4,6 +4,7 @@
 #pragma once
 
 #include "framework/runtime.h"
+#include "framework/utils/error.h"
 #include <exception>
 #include <optional>
 #include <stdexcept>
@@ -56,6 +57,7 @@ ThrowLocalErrorOnEveryRank(const std::optional<std::string>& local_error)
   mpi_comm.broadcast(length, failure_rank);
   message.resize(length);
   mpi_comm.broadcast(message.data(), length, failure_rank);
+  // error-message-ok: The exception type is a template parameter, which the macros cannot express.
   throw Exception("Rank " + std::to_string(failure_rank) + ": " + message);
 }
 
