@@ -29,18 +29,17 @@ from mpi4py import MPI
 rank = MPI.COMM_WORLD.rank
 size = MPI.COMM_WORLD.size
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.aquad import GLCProductQuadrature3DXYZ
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.solver import (
-        DiscreteOrdinatesProblem,
-        SteadyStateSourceSolver,
-        UncollidedProblem,
-        UncollidedSolver,
-    )
-    from pyopensn.source import PointSource
-    from pyopensn.xs import MultiGroupXS
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.aquad import GLCProductQuadrature3DXYZ
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.solver import (
+    DiscreteOrdinatesProblem,
+    SteadyStateSourceSolver,
+    UncollidedProblem,
+    UncollidedSolver,
+)
+from pyopensn.source import PointSource
+from pyopensn.xs import MultiGroupXS
 
 FORWARD_FILE_IN_ADJOINT = "was generated in forward mode, but the problem is in adjoint mode"
 ADJOINT_FILE_IN_FORWARD = "was generated in adjoint mode, but the problem is in forward mode"
