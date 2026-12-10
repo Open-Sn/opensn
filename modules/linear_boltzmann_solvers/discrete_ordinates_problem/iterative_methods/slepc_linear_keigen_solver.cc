@@ -16,14 +16,25 @@
 #include <exception>
 #include <iomanip>
 #include <limits>
+#include <memory>
 #include <sstream>
 #include <string>
+#include <type_traits>
 
 namespace opensn
 {
 
 namespace
 {
+
+/// Destroys a PETSc vector. A destructor cannot report an error, so the error code is ignored.
+struct VecDestroyer
+{
+  void operator()(Vec vec) const { VecDestroy(&vec); }
+};
+
+/// Owns a PETSc vector, so that it is destroyed when an exception leaves its scope.
+using OwnedVec = std::unique_ptr<std::remove_pointer_t<Vec>, VecDestroyer>;
 
 /// Restores the problem's flux, source, and lagged angular flux vectors when destroyed.
 struct SavedTransportState
@@ -324,8 +335,11 @@ SLEPcLinearKEigenSolver::Solve()
   PetscScalar kr = 0.0;
   PetscScalar ki = 0.0;
   Vec x = CreateVector(num_local_dofs_, num_global_dofs_);
+  const OwnedVec x_owner(x);
   Vec y = CreateVector(num_local_dofs_, num_global_dofs_);
+  const OwnedVec y_owner(y);
   Vec residual = CreateVector(num_local_dofs_, num_global_dofs_);
+  const OwnedVec residual_owner(residual);
   OpenSnPETScCall(EPSGetEigenpair(eps_, 0, &kr, &ki, x, nullptr));
   LBSVecOps::SetPrimarySTLvectorFromGroupScopedPETScVec(
     do_problem, 0, num_groups - 1, x, PhiSTLOption::PHI_OLD);
@@ -368,10 +382,6 @@ SLEPcLinearKEigenSolver::Solve()
   ctx->last_operator_residual = (x_norm > 0.0) ? residual_norm / x_norm : residual_norm;
   OpenSnLogicalErrorIf(not std::isfinite(ctx->last_operator_residual),
                        "SLEPcLinearKEigenSolver: final operator residual is not finite.");
-
-  OpenSnPETScCall(VecDestroy(&x));
-  OpenSnPETScCall(VecDestroy(&y));
-  OpenSnPETScCall(VecDestroy(&residual));
 
   if (ctx->inner_status == IterationStatus::FAILED or ctx->inner_status == IterationStatus::LIMIT)
   {
