@@ -540,7 +540,10 @@ OpenSn transport calculations. Construct the problem and solver, then call
 ``Initialize`` and ``Execute``:
 
 Uncollided generation is restricted to three-dimensional Cartesian meshes and
-must run with exactly one MPI rank. Rays are traced through the cells with exact
+to steady sources: a point source is given by ``strength``, without a
+``strength_function`` or a start or end time. It runs with exactly one MPI rank,
+except with ``method="ray_trace"`` and ``ray_tracer="material_hull"``, which run
+on any number of ranks (see below). Rays are traced through the cells with exact
 geometric predicates, so a ray cannot be lost between cells of a conforming
 mesh whatever the cell shapes, sizes, or coordinates. A convex cell is traced as
 one piece. Any other cell is traced through the tetrahedra formed by an interior
@@ -653,14 +656,16 @@ the same projection and the same conservation correction.
    Cross sections are constant in a block, so only the faces across which the
    block id changes, and the domain boundary, change the optical depth. These
    faces, the *material hull*, are extracted once and a path is intersected
-   with them only. The cost of a path grows with the logarithm of the number of
-   hull triangles and with the number of interfaces it crosses, not with the
-   number of cells. Prefer it when the near-source region is large, when there
-   are reflecting boundaries, whose image sources are traced from every cell,
-   or when the mesh is fine compared with the material regions.
+   with them only. With the default BVH backend the cost of a path typically
+   grows with the logarithm of the number of hull triangles and with the number
+   of interfaces it crosses, not with the number of cells; the ``"brute_force"``
+   backend tests every hull triangle. Prefer it when the near-source region is
+   large, when there are reflecting boundaries, whose image sources are traced
+   from every cell, or when the mesh is fine compared with the material regions.
 
    A point source may lie on the domain boundary but not on a face between two
-   block ids. The output reports the size of the hull and the number of retries
+   block ids, nor within :math:`10^{-6}` of one, where the mesh places it on
+   that face. The output reports the size of the hull and the number of retries
    of paths traced again from a displaced start point; a path traced again
    twice counts twice. The count is zero unless a path passes within round-off
    of a hull edge, or reaches a source on the boundary from outside the mesh,
@@ -760,7 +765,10 @@ ray-traced cells: the smallest and largest scale factor :math:`\alpha`, the
 number of cell-group pairs in bands of :math:`|\alpha - 1|`, the number of
 pairs in which the removal vanishes and the outgoing faces share the source
 equally, and the largest balance residual left in a cell, relative to what
-enters the cell. The residual is at round-off, in voids too.
+enters the cell. The residual is at round-off, in voids too, except where the
+removal vanishes and the outgoing faces share what enters: there it is the
+removal left in the cell, at most :math:`10^{-12}` of what enters, and zero in a
+void.
 
 The scale factor reconciles two quadratures of the same ray-traced field, the
 leakage through the faces and the removal in the volume. It is close to one
@@ -973,7 +981,8 @@ singular where the true source is smooth.
 With ``method="ray_trace"`` and ``ray_tracer="material_hull"``, a source that is
 constant in each block can instead be given directly as
 :py:class:`pyopensn.source.VolumetricSource` objects with ``block_ids`` and
-``group_strength``, without a start or end time. Each quadrature point then integrates the emission along
+``group_strength``, without a start or end time; a block listed twice counts
+once. Each quadrature point then integrates the emission along
 rays over an angular quadrature (``volumetric_source_directions``), exactly
 along each ray, so the flux inside the source is as accurate as outside. This
 flux is not corrected for conservation.
@@ -1045,8 +1054,12 @@ its attribute ``source strength`` holds the whole strength. Of the fraction
 :math:`2^{-k}`, what the source cells do not subtend leaves through vacuum
 boundaries that contain the source and is counted as outflow; at the corner of
 three reflecting planes nothing leaves that way. The collided problem, given the
-same reflecting boundaries, reads the production and the outflow from the file,
-so its balance closes and its production rate is the rate in the domain: with
+same reflecting boundaries, reads the production and the outflow from the file.
+Its balance then closes to the residual of the uncollided flux: to round-off
+with the conservation correction when the source lies on every reflecting plane
+and so has no images, and less closely when images, whose flux is not
+corrected, or ``conservation_correction=False`` leave a residual. Its production
+rate is the rate in the domain: with
 the octant of a source of strength :math:`S`, every entry of the balance is
 :math:`1/8` of that of the whole problem. An integrated result, such as a
 reaction rate or a leakage over the octant, divided by the production rate

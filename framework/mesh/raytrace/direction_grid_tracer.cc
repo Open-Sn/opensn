@@ -139,8 +139,10 @@ DirectionGridTracer::DirectionGridTracer(std::shared_ptr<const HullSegmentTracer
     const auto& triangle = triangles[t].vertices;
     const std::array<Vector3, 3> vertices = {
       triangle[0] - apex_, triangle[1] - apex_, triangle[2] - apex_};
+    // Relative to the apex, as the rest of the grid: in absolute coordinates far from the origin
+    // the projection on the plane of the triangle rounds by more than near_distance_.
     const double distance =
-      (ClosestPointOnTriangle(apex_, triangle[0], triangle[1], triangle[2]) - apex_).Norm();
+      ClosestPointOnTriangle(Vector3(0.0, 0.0, 0.0), vertices[0], vertices[1], vertices[2]).Norm();
     if (not(distance > near_distance_))
     {
       near_triangles_.push_back(t);

@@ -733,12 +733,13 @@ protected:
                                    double tolerance = 1.0e-12);
 
   /**
-   * Compute the uncollided flux of a point source at a point of a cell, without allocation.
+   * Compute the uncollided flux of a point source at a point of a cell, into buffers of the
+   * caller.
    *
-   * Writes into pre-allocated phi_out and reuses the three scratch vectors. All four buffers
-   * must be sized to num_groups_ before the first call (they are reset internally each call, so
-   * no manual clearing is needed between calls). The optical depth is computed by the ray
-   * tracer selected with the "ray_tracer" parameter.
+   * phi_out must hold num_groups_ values before the call. The three scratch vectors are reset in
+   * each call and reused from call to call, so they need no size and grow only until they hold
+   * the largest path. The optical depth is computed by the ray tracer selected with the
+   * "ray_tracer" parameter.
    *
    * \param cell Cell that contains the point.
    * \param qp_xyz Point at which the flux is computed.

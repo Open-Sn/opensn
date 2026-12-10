@@ -1072,6 +1072,36 @@ TEST(DirectionGridTracerTest, CrossingsAreThoseOfTheTracer)
   }
 }
 
+TEST(DirectionGridTracerTest, HullFarFromTheOriginKeepsTheCrossing)
+{
+  // A triangle far from the origin, with integer offsets from the apex that the coordinates hold
+  // exactly. The distance from the apex to the triangle, 10.9, is below the length of the
+  // segment, 11.7; projected in absolute coordinates it rounds to 12, and the crossing was lost.
+  const Vector3 apex(1.0e16, 1.0e16, 1.0e16);
+  HullTriangle triangle;
+  triangle.vertices = {apex + Vector3(8.0, 12.0, 8.0),
+                       apex + Vector3(-6.0, -2.0, 16.0),
+                       apex + Vector3(-12.0, 14.0, -4.0)};
+  triangle.back_material = 0;
+  triangle.front_material = 1;
+  const auto hull = std::make_shared<const MaterialHull>(std::vector<HullTriangle>{triangle},
+                                                         std::vector<unsigned int>{0});
+  const std::vector<HullSegment> segments = {{apex + Vector3(-6.0, 8.0, 6.0), apex}};
+
+  HullCrossings expected;
+  HullSegmentTracer::Create("brute_force", hull)->Trace(segments, {}, expected);
+  ASSERT_EQ(expected.crossings.size(), 1U);
+  const std::shared_ptr<const HullSegmentTracer> tracer = HullSegmentTracer::Create("bvh", hull);
+  for (const unsigned int num_bins : {1U, 16U})
+  {
+    const DirectionGridTracer grid(tracer, apex, {}, num_bins);
+    HullCrossings found;
+    HullTraceCounters counters;
+    grid.Trace(segments, found, counters);
+    ExpectSameCrossings(expected.crossings, found.crossings);
+  }
+}
+
 TEST(DirectionGridTracerTest, OtherSegmentsAreTracedByTheTracer)
 {
   const auto model = MakeDoglegVoxelModel();

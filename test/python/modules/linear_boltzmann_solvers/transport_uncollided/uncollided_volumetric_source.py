@@ -9,7 +9,8 @@ at the four points below were computed independently (pyramid quadrature with th
 apex, converged to 1e-11). Two points are inside the source. The flux is computed cell by cell, so
 it does not depend on the partitioning.
 
-The problem is then executed again with a point source added and the volumetric source removed:
+The problem is executed again with the source block listed twice, which must not change the flux.
+It is then executed again with a point source added and the volumetric source removed:
 its flux must be that of a new problem with the point source alone, with nothing left of the
 volumetric source.
 """
@@ -95,6 +96,16 @@ if __name__ == "__main__":
     whole = RPPLogicalVolume(infx=True, infy=True, infz=True)
     flux_sum = volume_integral(scalar_flux, whole, FieldFunctionInterpolationVolume)
 
+    # A block listed twice is one block of the source: the flux is the same.
+    problem.SetVolumetricSources(
+        clear_volumetric_sources=True,
+        volumetric_sources=[VolumetricSource(block_ids=[1, 1], group_strength=[1.0])],
+    )
+    solver.Execute()
+    repeated_sum = volume_integral(
+        problem.GetScalarFluxFieldFunction()[0], whole, FieldFunctionInterpolationVolume
+    )
+
     # Replace the volumetric source by a point source inside a cell and execute again.
     point_location = [2.2, 1.3, 0.7]
     problem.SetPointSources(point_sources=[PointSource(location=point_location, strength=[1.0])])
@@ -132,6 +143,7 @@ if __name__ == "__main__":
         print(f"VolumetricSourceMaxRelativeError={max_error:.9f}")
         print(f"VolumetricSourceFluxSum={flux_sum:.15e}")
         print(f"VolumetricSourceRemovedMatchesPointSource={int(replaced_sum == point_sum)}")
+        print(f"VolumetricSourceRepeatedBlockMatches={int(repeated_sum == flux_sum)}")
         sys.stdout.flush()
     remove_file(file_name)
     remove_file(point_file_name)

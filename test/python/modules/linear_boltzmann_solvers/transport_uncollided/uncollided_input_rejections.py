@@ -98,6 +98,40 @@ if __name__ == "__main__":
             "not currently supported for uncollided generation" in str(error)
         )
 
+    # Generation is steady and traces the group strengths of a point source, so a source given by
+    # a strength function, or on only part of the time, is rejected.
+    steady_message = "must be given by strength only, without a strength_function"
+    strength_function_rejected = False
+    try:
+        UncollidedProblem(
+            mesh=grid,
+            num_groups=1,
+            groupsets=[{"groups_from_to": [0, 0]}],
+            xs_map=[{"block_ids": [0], "xs": xs}],
+            point_sources=[
+                PointSource(location=[0.25, -0.2, 0.3], strength_function=lambda group, time: 1.0)
+            ],
+            near_source=[whole_domain],
+        )
+    except Exception as error:
+        strength_function_rejected = steady_message in str(error)
+
+    time_window_rejected = True
+    for window in ({"start_time": 1.0}, {"end_time": 2.0}):
+        rejected = False
+        try:
+            UncollidedProblem(
+                mesh=grid,
+                num_groups=1,
+                groupsets=[{"groups_from_to": [0, 0]}],
+                xs_map=[{"block_ids": [0], "xs": xs}],
+                point_sources=[PointSource(location=[0.25, -0.2, 0.3], strength=[1.0], **window)],
+                near_source=[whole_domain],
+            )
+        except Exception as error:
+            rejected = steady_message in str(error)
+        time_window_rejected = time_window_rejected and rejected
+
     two_dimensional_rejected = False
     planar_grid = OrthogonalMeshGenerator(node_sets=[[-1.0, 0.0, 1.0]] * 2).Execute()
     planar_grid.SetUniformBlockID(0)
@@ -164,6 +198,8 @@ if __name__ == "__main__":
         print(f"UncollidedFaceOrVertexSourceRejected={int(face_or_vertex_source_rejected)}")
         print(f"UncollidedNearBoundarySharedSourceRejected={int(near_boundary_shared_rejected)}")
         print(f"UncollidedTwoDimensionalMeshRejected={int(two_dimensional_rejected)}")
+        print(f"UncollidedStrengthFunctionSourceRejected={int(strength_function_rejected)}")
+        print(f"UncollidedTimeWindowSourceRejected={int(time_window_rejected)}")
         sys.stdout.flush()
 
     if not uncorrected_sweep_rejected:
@@ -188,3 +224,11 @@ if __name__ == "__main__":
         )
     if not two_dimensional_rejected:
         raise RuntimeError("Uncollided generation accepted a two-dimensional mesh.")
+    if not strength_function_rejected:
+        raise RuntimeError(
+            "Uncollided generation accepted a point source with a strength function."
+        )
+    if not time_window_rejected:
+        raise RuntimeError(
+            "Uncollided generation accepted a point source with a start or end time."
+        )

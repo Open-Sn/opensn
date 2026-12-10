@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Verify that volumetric sources are rejected with method = "sweep", with a logical volume, and
-with a start or end time."""
+with a start or end time, and that their angular quadrature is limited."""
 
 import importlib
 import os
@@ -72,6 +72,16 @@ if __name__ == "__main__":
             volumetric_sources=[VolumetricSource(block_ids=[0], group_strength=[1.0], **window)],
             method="ray_trace",
             ray_tracer="material_hull",
+        )
+
+    # The polar quadrature is capped at 1024 points, near and far, for the cost of its roots.
+    for directions in ([1025, 64, 16, 32], [32, 64, 1025, 32], [32, 64, 16]):
+        rejected = rejected and rejected_with(
+            "with polar numbers between 1 and 1024",
+            volumetric_sources=[VolumetricSource(block_ids=[0], group_strength=[1.0])],
+            method="ray_trace",
+            ray_tracer="material_hull",
+            volumetric_source_directions=directions,
         )
 
     if rank == 0:

@@ -372,7 +372,11 @@ method, so for them ``"auto"`` is always ``"source_directions"``.
   ``DirectionGridTracer::TooLarge`` when their memory while the grid is built,
   the entries being held twice for the sort, would exceed a limit, 2 GiB by
   default. The problem then traces the paths to that source with ``Trace``, and
-  warns.
+  warns. The limit applies to this estimate, not to the peak memory: the
+  outlines and the triangles near the source, which grow with the number of
+  triangles and not with the number of bins, are not counted, and while the list
+  of entries grows its old and new storage coexist, up to a fifth more near the
+  limit.
 
 For a path to an image source, ``"source_directions"`` uses the grid of its
 physical source in the unfolded hull (below): ``ProjectReflectedImageSources``
@@ -565,8 +569,9 @@ where :math:`\tau_{k,g}` is the optical depth from the point to the start of
 piece :math:`k`. The walk along the crossings takes the crossings at one
 position together, as for the lengths per material, and stops where the ray
 leaves the domain through a vacuum boundary. At a reflecting boundary the ray
-is folded, as the paths to image sources are, and the triangles of the
-reflecting boundaries are excluded from the search.
+is folded back into the domain, and the triangles of the reflecting boundaries
+are excluded from the search; the paths to image sources are instead traced
+straight in the unfolded hull.
 
 The scalar flux and the moments at each volume quadrature point follow from an
 angular quadrature, and are projected on the cell as the flux of the image

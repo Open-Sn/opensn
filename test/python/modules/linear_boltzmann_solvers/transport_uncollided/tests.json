@@ -1,7 +1,7 @@
 [
   {
     "file": "uncollided_input_rejections.py",
-    "comment": "Uncollided generation rejects missing point sources, near-source mismatches, and boundary-aligned point sources, and a point source on a material interface with the material-hull ray tracer, and conservation_correction=False with a bulk sweep, a source shared by cells 5e-7 inside the boundary",
+    "comment": "Uncollided generation rejects missing point sources, near-source mismatches, and boundary-aligned point sources, and a point source on a material interface with the material-hull ray tracer, and conservation_correction=False with a bulk sweep, a source shared by cells 5e-7 inside the boundary, and a point source with a strength function or a start or end time",
     "num_procs": 1,
     "checks": [
       {
@@ -43,6 +43,18 @@
       {
         "type": "KeyValuePair",
         "key": "UncollidedNearBoundarySharedSourceRejected=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedStrengthFunctionSourceRejected=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedTimeWindowSourceRejected=",
         "goldvalue": 1.0,
         "abs_tol": 0.0
       }
@@ -5285,6 +5297,12 @@
         "key": "VolumetricSourceRemovedMatchesPointSource=",
         "goldvalue": 1.0,
         "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "VolumetricSourceRepeatedBlockMatches=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
       }
     ]
   },
@@ -5309,6 +5327,12 @@
       {
         "type": "KeyValuePair",
         "key": "VolumetricSourceRemovedMatchesPointSource=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "VolumetricSourceRepeatedBlockMatches=",
         "goldvalue": 1.0,
         "abs_tol": 0.0
       }

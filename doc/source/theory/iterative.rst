@@ -1378,17 +1378,23 @@ Notes:
    no cell order is needed. Only this mode runs on several MPI ranks, and only
    with the material-hull tracer (``ray_tracer="material_hull"``); with the
    cell walk it requires one rank too. Each rank then traces its own cells
-   without communication, and the correction, when it is enabled, is done for
-   the cells of all ranks on one rank, in an order that depends only on the
-   mesh, so the result does not depend on the partitioning.
+   without communication. The correction, when it is enabled, is split by
+   energy group: each of the first :math:`\min(\text{groups}, \text{ranks})`
+   ranks corrects the cells of all ranks in its own range of groups, in an
+   order that depends only on the mesh, so the result does not depend on the
+   partitioning.
 
 #. Near a localized source the uncollided flux varies too steeply for the
    far-field treatment, and the cells that contain the source need a
    treatment of their own. The flux of a point source is singular at the
    source, and a small volumetric source has no singularity but a similarly
-   steep near field. OpenSn's uncollided generator accepts point sources
-   only. A volumetric source can be supplied as weighted point sources at
-   its volume-quadrature points (see the note on finite-volume sources below).
+   steep near field. OpenSn's uncollided generator takes point sources, and,
+   when every cell is ray traced with the material-hull tracer, steady
+   volumetric sources given by blocks, whose emission is integrated along
+   rays (see :ref:`material-hull-tracer`) and is not corrected for
+   conservation. In the other modes a volumetric source can be supplied as
+   weighted point sources at its volume-quadrature points (see the note on
+   finite-volume sources below).
    Within the near-source region, OpenSn ray-traces both a volumetric
    least-squares projection of the scalar flux onto the local PWLD basis
    (from which cell removal is computed) and the outgoing face currents,

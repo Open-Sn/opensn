@@ -29,8 +29,10 @@ UncollidedSolver::GetInputParameters()
   params.AddOptionalParameter(
     "diagnostics_file",
     "",
-    "Name of an HDF5 file that receives the scale factor and the balance residual of every cell "
-    "after the conservation correction. Not written when empty.");
+    "Name of an HDF5 file that receives, for each point source, the scale factor and the balance "
+    "residual of every ray-traced cell after the conservation correction, and the balance "
+    "residual of every swept cell, which has no scale factor; with conservation_correction = "
+    "false it holds no data for the sources. Not written when empty.");
   params.ConstrainParameterRange("progress_interval", AllowableRangeLowLimit::New(0));
   params.ConstrainParameterRange("progress_interval", AllowableRangeHighLimit::New(100));
 

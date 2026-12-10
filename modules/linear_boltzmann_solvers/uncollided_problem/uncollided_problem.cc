@@ -178,9 +178,9 @@ CreateUncollidedFile(const std::string& file_name, const std::string& error_mess
     const H5IdHandle access(H5Pcreate(H5P_FILE_ACCESS), H5Pclose);
     const bool access_set =
       access.Id() >= 0 and H5Pset_fapl_mpio(access.Id(), opensn::mpi_comm, MPI_INFO_NULL) >= 0;
-    const hid_t raw_file = access_set
-                             ? H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, access.Id())
-                             : H5I_INVALID_HID;
+    // H5Fcreate is collective with MPI-IO: every rank calls it, or none does.
+    RequireOnEveryRank(access_set, error_message);
+    const hid_t raw_file = H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, access.Id());
     if (raw_file >= 0)
       file_handle.emplace(raw_file);
     int all_created = raw_file >= 0 ? 1 : 0;
@@ -482,7 +482,8 @@ UncollidedProblem::GetInputParameters()
     "Numbers of directions of the angular quadrature of the volumetric sources, as [polar, "
     "azimuthal] near or inside the bounding sphere of the emitting cells (the whole sphere of "
     "directions), then [polar, azimuthal] farther away (the cone that holds the bounding "
-    "sphere).");
+    "sphere). The polar numbers are between 1 and 1024 and the azimuthal numbers between 1 and "
+    "4096.");
 
   params.AddOptionalParameter(
     "ray_tracer",
@@ -602,6 +603,16 @@ UncollidedProblem::CheckConfigurationErrors(std::vector<std::string>& errors) co
       errors.emplace_back("volumetric source " + std::to_string(i) +
                           " must be given by block_ids and group_strength only, without a "
                           "logical volume, a function, or a start or end time.");
+  }
+  // The same holds for a point source: the generator traces its group strengths, which a source
+  // given by a strength function does not have.
+  for (size_t i = 0; i < GetPointSources().size(); ++i)
+  {
+    const auto& source = GetPointSources()[i];
+    if (source->GetStrength().empty() or source->HasTimeWindow())
+      errors.emplace_back("point source " + std::to_string(i) +
+                          " must be given by strength only, without a strength_function or a "
+                          "start or end time: uncollided generation is steady.");
   }
   if (GetPointSources().empty() and GetVolumetricSources().empty())
     errors.emplace_back("at least one point source or volumetric source is required.");
@@ -737,13 +748,17 @@ UncollidedProblem::UncollidedProblem(const InputParameters& params)
   if (hull_image_search_ == HullSearch::CELL_SHAFT)
     hull_image_search_ = HullSearch::SEGMENT;
 
+  // The roots of the Gauss-Legendre polar quadrature are searched on a grid that becomes ten
+  // times finer above 768 and again above 2056 points: past 1024 points the search takes
+  // seconds, and minutes at 4096, on every rank.
   const auto directions = params.GetParamVectorValue<unsigned int>("volumetric_source_directions");
-  OpenSnInvalidArgumentIf(directions.size() != 4 or
-                            std::any_of(directions.begin(),
-                                        directions.end(),
-                                        [](const unsigned int n) { return n == 0 or n > 4096; }),
-                          GetName() + ": volumetric_source_directions must hold four numbers "
-                                      "between 1 and 4096.");
+  OpenSnInvalidArgumentIf(directions.size() != 4 or directions[0] == 0 or directions[0] > 1024 or
+                            directions[1] == 0 or directions[1] > 4096 or directions[2] == 0 or
+                            directions[2] > 1024 or directions[3] == 0 or directions[3] > 4096,
+                          GetName() + ": volumetric_source_directions must hold four numbers, "
+                                      "[polar, azimuthal, polar, azimuthal], with polar numbers "
+                                      "between 1 and 1024 and azimuthal numbers between 1 and "
+                                      "4096.");
   volumetric_near_directions_ = {directions[0], directions[1]};
   volumetric_far_directions_ = {directions[2], directions[3]};
 
@@ -1858,11 +1873,13 @@ UncollidedProblem::BuildMaterialHull()
     }
     OpenSnLogicalErrorIf(lowest_material > highest_material,
                          GetName() + ": point source " + std::to_string(i) + " has no cell.");
+    // The mesh places a source within 1e-6 of a face on that face (Mesh::CheckPointInsideCellFace),
+    // so a source that close to an interface belongs to cells of both materials.
     OpenSnInvalidArgumentIf(lowest_material != highest_material,
                             GetName() + ": point source " + std::to_string(i) + " at " +
                               source_point.location.PrintStr() +
-                              " lies on an interface between two materials, which the "
-                              "material-hull ray tracer does not support.");
+                              " lies on, or within 1e-6 of, an interface between two materials, "
+                              "which the material-hull ray tracer does not support.");
     source_point.hull_material = lowest_material;
   }
 
@@ -2505,7 +2522,13 @@ UncollidedProblem::BuildVolumetricSources()
   const std::uint32_t exterior = hull_->GetExteriorIndex();
   hull_source_.assign(static_cast<size_t>(exterior) + 1, std::vector<double>(num_groups_, 0.0));
   for (const auto& source : GetVolumetricSources())
-    for (const auto block_id : source->GetBlockIDs())
+  {
+    // A block listed twice is one block of the source, as for the collided problem.
+    std::vector<unsigned int> source_blocks = source->GetBlockIDs();
+    std::sort(source_blocks.begin(), source_blocks.end());
+    source_blocks.erase(std::unique(source_blocks.begin(), source_blocks.end()),
+                        source_blocks.end());
+    for (const auto block_id : source_blocks)
     {
       const auto& block_ids = hull_->GetBlockIDs();
       OpenSnInvalidArgumentIf(not std::binary_search(block_ids.begin(), block_ids.end(), block_id),
@@ -2516,6 +2539,7 @@ UncollidedProblem::BuildVolumetricSources()
       for (size_t g = 0; g < num_groups_; ++g)
         hull_source_[material][g] += strength[g];
     }
+  }
 
   // Bounding box of the emitting cells of all ranks.
   constexpr double big = std::numeric_limits<double>::max();
@@ -2708,7 +2732,14 @@ UncollidedProblem::TraceVolumetricRay(const Cell& cell,
       pieces.push_back({piece_start, piece_end});
     }
     ++statistics.paths;
+    const auto search_start = hull_tracer_statistics_ ? std::chrono::steady_clock::now()
+                                                      : std::chrono::steady_clock::time_point();
     hull_tracer_->Trace(pieces, hull_reflecting_triangles_, crossings, statistics.counters);
+    if (hull_tracer_statistics_)
+      statistics.search_time +=
+        static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                     std::chrono::steady_clock::now() - search_start)
+                                     .count());
     // The boundary triangles at a start point on the boundary are crossed at the start of the
     // first piece, if at all: a straight piece from a point of a flat triangle cannot cross it
     // again. A later piece, folded back at a reflecting plane, can, and that crossing is where

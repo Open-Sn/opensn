@@ -1169,8 +1169,9 @@ WrapLBS(py::module& slv)
         reflecting plane. No image is made across a reflecting plane that
         contains a source.
     point_sources : List[pyopensn.source.PointSource], default=[]
-        Explicit point sources. At least one point or volumetric source is
-        required. Inside
+        Explicit point sources, each given by ``strength``, without a
+        ``strength_function`` or a start or end time: generation is steady.
+        At least one point or volumetric source is required. Inside
         the domain a source must belong to a single cell; sources exactly on
         faces, edges, or vertices shared by more than one cell are rejected.
         A source on the domain boundary may be shared by several cells, for
@@ -1206,7 +1207,10 @@ WrapLBS(py::module& slv)
         sphere at points within 1.25 radii of the centre of the sphere that
         bounds the emitting cells and their images across the reflecting
         boundaries, then the numbers over the cone that holds that sphere at
-        points farther away. The cost of the volumetric sources is
+        points farther away: exactly four numbers, [polar, azimuthal, polar,
+        azimuthal], the polar numbers between 1 and 1024, a cap that bounds
+        the cost of finding the Gauss-Legendre roots, and the azimuthal
+        numbers between 1 and 4096. The cost of the volumetric sources is
         proportional to the number of directions; the error is that of the
         angular quadrature of a flux with the edges of the sources in it.
     near_source : List[pyopensn.logvol.LogicalVolume]
@@ -1326,7 +1330,8 @@ WrapLBS(py::module& slv)
         of it spent building the candidate sets. The counts do not depend on
         the machine. The timing adds two clock readings per path. The same
         numbers are written to the diagnostics file, as attributes for the
-        totals and as datasets for each cell. Ignored with ``'cell_walk'``.
+        totals and as datasets for each cell. Ignored with ``'cell_walk'``,
+        which writes none of them.
 
     Notes
     -----
@@ -2390,7 +2395,8 @@ WrapUncollidedSolver(py::module& slv)
         ``conservation correction`` is 1 or 0. With
         ``conservation_correction=False`` on the problem there are no scale
         factors, and the file holds none of these datasets. With
-        ``hull_tracer_statistics`` on the problem, the attributes
+        ``hull_tracer_statistics`` and ``ray_tracer='material_hull'`` on the
+        problem, and only then, the attributes
         ``hull tracer paths``, ``hull tracer segments``,
         ``hull tracer box tests``, ``hull tracer triangle tests``,
         ``hull tracer crossings``, ``hull tracer candidate sets``,
@@ -2422,10 +2428,12 @@ WrapUncollidedSolver(py::module& slv)
     sources as they are when it runs, including sources replaced after
     :meth:`Initialize`.
 
-    :meth:`Execute` reports, for each source, the smallest and largest scale
-    factor of the conservation correction, the number of cell-group pairs by
-    the size of the correction, and the largest balance residual left in a
-    cell. A scale factor far from one marks a cell whose flux the spatial
+    With the conservation correction, :meth:`Execute` reports, for each
+    point source, the smallest and largest scale factor of the correction,
+    the number of cell-group pairs by the size of the correction, and the
+    largest balance residual left in a cell; with
+    ``conservation_correction=False`` it reports that the correction is off
+    instead. A scale factor far from one marks a cell whose flux the spatial
     quadratures do not resolve, such as a cell cut by the shadow of a material
     edge. It ends with the wall time of each phase.
 
