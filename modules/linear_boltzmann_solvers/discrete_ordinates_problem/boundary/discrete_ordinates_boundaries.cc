@@ -331,7 +331,8 @@ DiscreteOrdinatesProblem::InitializeBoundaries()
       }
       default:
       {
-        throw std::logic_error("Boundary type not implemented.");
+        throw std::logic_error("Boundary " + std::to_string(bid) +
+                               " has an unsupported boundary type.");
       }
     }
   }

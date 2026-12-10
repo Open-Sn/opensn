@@ -392,7 +392,8 @@ Cell::ComputeGeometricInfo(const Mesh* grid)
       break;
     }
     default:
-      throw std::runtime_error("Unknown cell type.");
+      throw std::runtime_error("Cannot compute the geometry of cell " + std::to_string(global_id) +
+                               ", which has an unknown cell type.");
   }
 }
 

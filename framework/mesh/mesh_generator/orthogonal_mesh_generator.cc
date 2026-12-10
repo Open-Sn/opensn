@@ -511,7 +511,7 @@ OrthogonalMeshGenerator::GenerateUnpartitionedMesh(
     return CreateUnpartitioned3DOrthoMesh(node_sets_[0], node_sets_[1], node_sets_[2], coord_sys_);
 
   // This will never get triggered because of the checks in constructor
-  throw std::logic_error("");
+  throw std::logic_error("OrthogonalMeshGenerator: node_sets must have 1, 2, or 3 entries.");
 }
 
 std::shared_ptr<Mesh>

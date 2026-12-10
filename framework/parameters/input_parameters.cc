@@ -31,9 +31,9 @@ InputErrorStr(const std::string& error_scope,
 }
 
 std::string
-ParamNotPresentErrorStr(const std::string& operation, const std::string& param_name)
+ParamNotPresentErrorStr(const std::string& action, const std::string& param_name)
 {
-  return operation + ": Parameter \"" + param_name + "\" is not present.";
+  return "Cannot " + action + " parameter \"" + param_name + "\", which is not present.";
 }
 
 } // namespace
@@ -339,7 +339,7 @@ InputParameters::MarkParameterDeprecatedWarning(const std::string& param_name,
   if (Has(param_name))
     deprecation_warning_tags_[param_name] = deprecation_message;
   else
-    throw std::logic_error(ParamNotPresentErrorStr("MarkParameterDeprecatedWarning", param_name));
+    throw std::logic_error(ParamNotPresentErrorStr("deprecate", param_name));
 }
 
 void
@@ -349,7 +349,7 @@ InputParameters::MarkParameterDeprecatedError(const std::string& param_name,
   if (Has(param_name))
     deprecation_error_tags_[param_name] = deprecation_message;
   else
-    throw std::logic_error(ParamNotPresentErrorStr("MarkParameterDeprecatedError", param_name));
+    throw std::logic_error(ParamNotPresentErrorStr("deprecate", param_name));
 }
 
 void
@@ -359,7 +359,7 @@ InputParameters::MarkParameterRenamed(const std::string& param_name,
   if (Has(param_name))
     renamed_error_tags_[param_name] = renaming_description;
   else
-    throw std::logic_error(ParamNotPresentErrorStr("MarkParameterRenamed", param_name));
+    throw std::logic_error(ParamNotPresentErrorStr("rename", param_name));
 }
 
 void
@@ -376,7 +376,7 @@ InputParameters::ConstrainParameterRange(const std::string& param_name,
     constraint_tags_[param_name] = allowable_range;
   }
   else
-    throw std::logic_error(ParamNotPresentErrorStr("ConstrainParameterRange", param_name));
+    throw std::logic_error(ParamNotPresentErrorStr("constrain", param_name));
 }
 
 void

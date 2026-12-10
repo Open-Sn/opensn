@@ -745,9 +745,8 @@ MeshIO::FromOpenFOAM(const UnpartitionedMesh::Options& options)
     ReadFoamList(in, n_faces, read_lab, fname, "neighbour");
 
     if (neigh.size() != n_faces)
-      throw std::logic_error(fname + ": neigh.size() != n_faces (expected " +
-                             std::to_string(n_faces) + ", but got " + std::to_string(neigh.size()) +
-                             ").");
+      throw std::logic_error(fname + ": The neighbour file has " + std::to_string(neigh.size()) +
+                             " entries, but its header gives " + std::to_string(n_faces) + ".");
   }
 
   // mesh count statistics
@@ -756,9 +755,8 @@ MeshIO::FromOpenFOAM(const UnpartitionedMesh::Options& options)
   const size_t ninternal_faces = neigh.size();
 
   if (owner.size() != n_faces)
-    throw std::logic_error(fname + ": owner.size() != n_faces (expected " +
-                           std::to_string(n_faces) + ", but got " + std::to_string(owner.size()) +
-                           ").");
+    throw std::logic_error(fname + ": The owner file has " + std::to_string(owner.size()) +
+                           " entries, but the mesh has " + std::to_string(n_faces) + " faces.");
 
   int max_cell = -1;
   for (int v : owner)

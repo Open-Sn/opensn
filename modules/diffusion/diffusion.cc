@@ -130,7 +130,9 @@ DiffusionSolver::AddToRHS(const std::vector<double>& values)
 {
   const auto num_local_dofs = sdm_.GetNumLocalDOFs(uk_man_);
   if (num_local_dofs != values.size())
-    throw std::invalid_argument("Vector size mismatch.");
+    throw std::invalid_argument("The diffusion source vector has " + std::to_string(values.size()) +
+                                " values, but the solver has " + std::to_string(num_local_dofs) +
+                                " local unknowns.");
 
   PetscScalar* rhs_ptr = nullptr;
   OpenSnPETScCall(VecGetArray(rhs_, &rhs_ptr));

@@ -53,7 +53,8 @@ ReadReal(std::ifstream& file, int data_size)
   {
     return ReadBinary<double>(file);
   }
-  throw std::logic_error("Unsupported Gmsh data size.");
+  throw std::logic_error("Gmsh binary files with " + std::to_string(data_size) +
+                         "-byte real numbers are not supported.");
 }
 
 void
@@ -602,7 +603,8 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
     else if (element_type == 6 or element_type == 7) // prism or pyramid
       AddGmshPrismOrPyramidFaces(element_type, cell);
     else
-      throw std::runtime_error(fname + ": Unsupported cell type.");
+      throw std::runtime_error(fname + ": Gmsh element type " + std::to_string(element_type) +
+                               " is not supported.");
 
   } // for elements
 
