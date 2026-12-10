@@ -15,13 +15,19 @@ namespace opensn
 namespace
 {
 
+/**
+ * Formats an input error as "Input error in <object type or scope>:" followed by the message. The
+ * scope is printed on its own line first only when it differs from the object type.
+ */
 std::string
 InputErrorStr(const std::string& error_scope,
               const std::string& object_type,
               const std::string& err_msg)
 {
-  return (error_scope.empty() ? "" : error_scope + "\n") + "Input error: " + object_type + "\n" +
-         err_msg;
+  const auto& origin = object_type.empty() ? error_scope : object_type;
+  const bool scope_line = not error_scope.empty() and error_scope != origin;
+  return (scope_line ? error_scope + "\n" : "") + "Input error" +
+         (origin.empty() ? "" : " in " + origin) + ":\n" + err_msg;
 }
 
 std::string

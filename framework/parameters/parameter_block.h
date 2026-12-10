@@ -219,7 +219,7 @@ public:
   T GetValue() const
   {
     if (value_ptr_ == nullptr)
-      throw std::logic_error(error_origin_scope_ + std::string(__PRETTY_FUNCTION__) +
+      throw std::logic_error(ErrorPrefix() + std::string(__PRETTY_FUNCTION__) +
                              ": Value not available for block type " +
                              ParameterBlockTypeName(GetType()));
     try
@@ -228,7 +228,7 @@ public:
     }
     catch (const std::exception& exc)
     {
-      throw std::logic_error(error_origin_scope_ + ":" + GetName() + " " + exc.what());
+      throw std::logic_error(ErrorPrefix() + GetName() + " " + exc.what());
     }
   }
 
@@ -243,8 +243,8 @@ public:
     }
     catch (const std::out_of_range& oor)
     {
-      throw std::out_of_range(error_origin_scope_ + std::string(__PRETTY_FUNCTION__) +
-                              ": Parameter \"" + param_name + "\" not present in block");
+      throw std::out_of_range(ErrorPrefix() + std::string(__PRETTY_FUNCTION__) + ": Parameter \"" +
+                              param_name + "\" not present in block");
     }
   }
 
@@ -266,7 +266,7 @@ public:
     if (!value)
     {
       if (check)
-        throw std::logic_error(error_origin_scope_ + std::string(__PRETTY_FUNCTION__) +
+        throw std::logic_error(ErrorPrefix() + std::string(__PRETTY_FUNCTION__) +
                                ": shared_ptr param is null");
       return nullptr;
     }
@@ -275,7 +275,7 @@ public:
       if (auto derived_value = std::dynamic_pointer_cast<Derived>(value))
         return derived_value;
 
-      throw std::logic_error(error_origin_scope_ + std::string(__PRETTY_FUNCTION__) +
+      throw std::logic_error(ErrorPrefix() + std::string(__PRETTY_FUNCTION__) +
                              ": Supplied object is not derived from " + typeid(T).name());
     }
     else
@@ -292,7 +292,7 @@ public:
   std::vector<T> GetVectorValue() const
   {
     if (GetType() != ParameterBlockType::ARRAY)
-      throw std::logic_error(error_origin_scope_ + std::string(__PRETTY_FUNCTION__) +
+      throw std::logic_error(ErrorPrefix() + std::string(__PRETTY_FUNCTION__) +
                              ": Invalid type requested for parameter of type " +
                              ParameterBlockTypeName(GetType()));
 
@@ -421,7 +421,11 @@ private:
   std::string name_;
   std::shared_ptr<Varying> value_ptr_ = nullptr;
   std::vector<ParameterBlock> parameters_;
-  std::string error_origin_scope_ = "Unknown Scope";
+  /// Empty until SetErrorOriginScope gives one.
+  std::string error_origin_scope_;
+
+  /// Returns the error origin scope followed by ": ", or an empty string without a scope.
+  std::string ErrorPrefix() const;
 };
 
 } // namespace opensn

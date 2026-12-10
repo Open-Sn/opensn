@@ -100,6 +100,7 @@ DiscreteOrdinatesProblem::GetBoundaryOptionsBlock()
   params.ConstrainParameterRange(
     "type", AllowableRangeList::New({"vacuum", "isotropic", "reflecting", "arbitrary"}));
 
+  params.SetErrorOriginScope("DiscreteOrdinatesProblem boundary condition");
   return params;
 }
 
