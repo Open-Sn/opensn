@@ -121,10 +121,8 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
     }
     else if (first_word == "usemtl")
     {
-      if (block_data.empty())
-        throw std::runtime_error(options.file_name + ":" + std::to_string(line_no) +
-                                 ": OBJ material must appear after an object declaration.");
-      log.Log0Verbose1() << "New material at cell count: " << block_data.back().cells.size();
+      log.Log0Verbose1() << "New material at cell count: "
+                         << (block_data.empty() ? 0 : block_data.back().cells.size());
 
       if (not material_id.has_value())
         material_id = 0;

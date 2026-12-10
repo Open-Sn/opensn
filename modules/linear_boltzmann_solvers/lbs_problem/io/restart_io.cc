@@ -4,6 +4,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/io/lbs_problem_io.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
 #include "framework/utils/error.h"
+#include "framework/utils/collective_error.h"
 #include "framework/utils/hdf_utils.h"
 #include "framework/logging/log.h"
 #include "framework/mesh/mesh/mesh.h"
@@ -41,35 +42,15 @@ struct RestartMeshData
 };
 
 /**
- * Runs rank-local restart reading that makes no MPI calls. If it throws on any rank, every rank
- * throws std::invalid_argument with the error of the lowest failing rank, so no rank is left
- * waiting in a later collective. Collective.
+ * Throws std::invalid_argument with `message` if `condition` holds. The restart readers use it in
+ * the rank-local work that RunWithCollectiveErrors runs, where the error macros would name the
+ * lambda.
  */
-template <typename Function>
 void
-ReadOnEveryRank(const Function& read)
+ThrowInvalidArgumentIf(bool condition, const std::string& message)
 {
-  std::string local_error;
-  try
-  {
-    read();
-  }
-  catch (const std::exception& error)
-  {
-    local_error = error.what();
-  }
-
-  const int comm_size = opensn::mpi_comm.size();
-  const int local_failure_rank = local_error.empty() ? comm_size : opensn::mpi_comm.rank();
-  int failure_rank = comm_size;
-  opensn::mpi_comm.all_reduce(local_failure_rank, failure_rank, mpi::op::min<int>());
-  if (failure_rank == comm_size)
-    return;
-  int length = static_cast<int>(local_error.size());
-  opensn::mpi_comm.broadcast(length, failure_rank);
-  local_error.resize(length);
-  opensn::mpi_comm.broadcast(local_error.data(), length, failure_rank);
-  throw std::invalid_argument("Rank " + std::to_string(failure_rank) + ": " + local_error);
+  if (condition)
+    throw std::invalid_argument(message);
 }
 
 std::filesystem::path
@@ -456,11 +437,11 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
     // Each rank reads its own file. A failure on one rank is raised on every rank, because the
     // others would otherwise wait in the collective calls that follow.
     const H5FileHandle file(H5Fopen(fname.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
-    ReadOnEveryRank(
+    RunWithCollectiveErrors<std::invalid_argument>(
       [&]()
       {
         success &= (file.Id() >= 0);
-        OpenSnInvalidArgumentIf(
+        ThrowInvalidArgumentIf(
           file.Id() < 0, GetName() + ": failed to open restart file `" + fname.string() + "`.");
 
         const size_t expected_phi_size = phi_old_local_.Size();
@@ -469,7 +450,7 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
         {
           int restart_mpi_size = 0;
           success &= H5ReadAttribute<int>(file.Id(), "mpi_size", restart_mpi_size);
-          OpenSnInvalidArgumentIf(
+          ThrowInvalidArgumentIf(
             restart_mpi_size != opensn::mpi_comm.size(),
             GetName() + ": legacy restart was written with " + std::to_string(restart_mpi_size) +
               " MPI ranks but this run uses " + std::to_string(opensn::mpi_comm.size()) + ".");
@@ -478,11 +459,10 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
         {
           int restart_mpi_rank = -1;
           success &= H5ReadAttribute<int>(file.Id(), "mpi_rank", restart_mpi_rank);
-          OpenSnInvalidArgumentIf(restart_mpi_rank != opensn::mpi_comm.rank(),
-                                  GetName() + ": legacy restart file rank metadata is " +
-                                    std::to_string(restart_mpi_rank) +
-                                    " but this process rank is " +
-                                    std::to_string(opensn::mpi_comm.rank()) + ".");
+          ThrowInvalidArgumentIf(restart_mpi_rank != opensn::mpi_comm.rank(),
+                                 GetName() + ": legacy restart file rank metadata is " +
+                                   std::to_string(restart_mpi_rank) + " but this process rank is " +
+                                   std::to_string(opensn::mpi_comm.rank()) + ".");
         }
 
         // Legacy files hold each rank's flux in [node][moment][group] order.
@@ -519,9 +499,9 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
         success &= H5ReadOptionalAttribute<double>(file.Id(), "dt", dt);
         success &= H5ReadOptionalAttribute<double>(file.Id(), "theta", theta);
         success &= H5ReadOptionalAttribute<bool>(file.Id(), "adjoint", adjoint);
-        OpenSnInvalidArgumentIf(adjoint != GetOptions().adjoint,
-                                GetName() + ": restart adjoint mode does not match the configured "
-                                            "problem mode.");
+        ThrowInvalidArgumentIf(adjoint != GetOptions().adjoint,
+                               GetName() + ": restart adjoint mode does not match the configured "
+                                           "problem mode.");
         if (success)
         {
           SetTime(time);
@@ -566,7 +546,7 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
       local_writer_path = RankRestartPath(fname, opensn::mpi_comm.rank());
     else
       same_partition = false;
-    ReadOnEveryRank(
+    RunWithCollectiveErrors<std::invalid_argument>(
       [&]()
       {
         for (int writer_rank = opensn::mpi_comm.rank(); writer_rank < writer_mpi_size;
@@ -574,15 +554,15 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
         {
           const auto writer_path = RankRestartPath(fname, writer_rank);
           const H5FileHandle writer_file(H5Fopen(writer_path.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
-          OpenSnInvalidArgumentIf(writer_file.Id() < 0,
-                                  GetName() + ": failed to open restart file `" +
-                                    writer_path.string() + "`.");
+          ThrowInvalidArgumentIf(writer_file.Id() < 0,
+                                 GetName() + ": failed to open restart file `" +
+                                   writer_path.string() + "`.");
           for (const auto* attribute : {"time", "dt", "theta"})
           {
             double expected = 0.0;
             double actual = 0.0;
             const bool header_has = H5Aexists(header_file.Id(), attribute) > 0;
-            OpenSnInvalidArgumentIf(
+            ThrowInvalidArgumentIf(
               header_has != (H5Aexists(writer_file.Id(), attribute) > 0) or
                 (header_has and
                  (not H5ReadAttribute(header_file.Id(), attribute, expected) or
@@ -593,16 +573,16 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
           if (writer_rank == opensn::mpi_comm.rank())
           {
             RestartMeshData local_data;
-            OpenSnInvalidArgumentIf(not ReadRestartMeshData(writer_file.Id(), local_data),
-                                    GetName() + ": failed to read the mesh data in restart file `" +
-                                      writer_path.string() + "`.");
+            ThrowInvalidArgumentIf(not ReadRestartMeshData(writer_file.Id(), local_data),
+                                   GetName() + ": failed to read the mesh data in restart file `" +
+                                     writer_path.string() + "`.");
             same_partition = same_partition and SameLocalPartition(*this, local_data);
           }
         }
       });
     opensn::mpi_comm.all_reduce(same_partition, mpi::op::logical_and<bool>());
 
-    ReadOnEveryRank(
+    RunWithCollectiveErrors<std::invalid_argument>(
       [&]()
       {
         success &= ReadCellwiseDataset(fname,
@@ -640,9 +620,9 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
         success &= H5ReadOptionalAttribute<double>(header_file.Id(), "dt", dt);
         success &= H5ReadOptionalAttribute<double>(header_file.Id(), "theta", theta);
         success &= H5ReadOptionalAttribute<bool>(header_file.Id(), "adjoint", adjoint);
-        OpenSnInvalidArgumentIf(adjoint != GetOptions().adjoint,
-                                GetName() + ": restart adjoint mode does not match the configured "
-                                            "problem mode.");
+        ThrowInvalidArgumentIf(adjoint != GetOptions().adjoint,
+                               GetName() + ": restart adjoint mode does not match the configured "
+                                           "problem mode.");
         if (success)
         {
           SetTime(time);
@@ -701,7 +681,10 @@ LBSProblem::WriteRestartData(const RestartDataHook& extra_writer)
   auto tmp_fname = fname;
   tmp_fname += ".tmp";
   H5FileHandle file(H5Fcreate(tmp_fname.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
-  bool success = (file.Id() >= 0);
+  // A rank removes the temporary file after a failure only if it created it, because another
+  // process may own a file of that name.
+  const bool created = file.Id() >= 0;
+  bool success = created;
   if (file.Id() >= 0)
   {
     success &= H5CreateAttribute<unsigned int>(
@@ -739,7 +722,8 @@ LBSProblem::WriteRestartData(const RestartDataHook& extra_writer)
   if (not all_success)
   {
     std::error_code error;
-    std::filesystem::remove(tmp_fname, error);
+    if (created)
+      std::filesystem::remove(tmp_fname, error);
     if (not success)
       log.LogAllWarning() << "Failed to write restart file " << fname;
     log.Log0Warning() << "Failed to write restart data. Any previous restart files are kept.";

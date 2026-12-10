@@ -79,7 +79,9 @@ DiffusionPWLCSolver::DiffusionPWLCSolver(std::string name,
                     unit_cell_matrices,
                     suppress_bcs,
                     true,
-                    verbose)
+                    verbose),
+    dirichlet_values_(suppress_bcs_ ? std::unordered_map<uint64_t, double>{}
+                                    : DirichletVertexValues(*grid_, bcs_))
 {
   if (sdm_.GetType() != SpatialDiscretizationType::PIECEWISE_LINEAR_CONTINUOUS)
     throw std::logic_error("acceleration::DiffusionPWLCSolver can only be used with PWLC.");
@@ -105,9 +107,6 @@ DiffusionPWLCSolver::AssembleAand_b(const std::vector<double>& q_vector)
 
   const unsigned int num_groups = uk_man_.unknowns.front().num_components;
 
-  const auto dirichlet_values =
-    suppress_bcs_ ? std::unordered_map<uint64_t, double>{} : DirichletVertexValues(*grid_, bcs_);
-
   OpenSnPETScCall(VecSet(rhs_, 0.0));
   for (const auto& cell : grid_->GetLocalCells())
   {
@@ -126,7 +125,8 @@ DiffusionPWLCSolver::AssembleAand_b(const std::vector<double>& q_vector)
     // cell, not only of this one.
     std::vector<std::pair<bool, double>> node_is_dirichlet(num_nodes, {false, 0.0});
     for (size_t i = 0; i < num_nodes; ++i)
-      if (const auto it = dirichlet_values.find(cell->vertex_ids[i]); it != dirichlet_values.end())
+      if (const auto it = dirichlet_values_.find(cell->vertex_ids[i]);
+          it != dirichlet_values_.end())
         node_is_dirichlet[i] = {true, it->second};
 
     DenseMatrix<double> cell_A(num_nodes, num_nodes);
@@ -296,9 +296,6 @@ DiffusionPWLCSolver::Assemble_b(const std::vector<double>& q_vector)
 
   const unsigned int num_groups = uk_man_.unknowns.front().num_components;
 
-  const auto dirichlet_values =
-    suppress_bcs_ ? std::unordered_map<uint64_t, double>{} : DirichletVertexValues(*grid_, bcs_);
-
   OpenSnPETScCall(VecSet(rhs_, 0.0));
   for (const auto& cell : grid_->GetLocalCells())
   {
@@ -318,7 +315,8 @@ DiffusionPWLCSolver::Assemble_b(const std::vector<double>& q_vector)
     // cell, not only of this one.
     std::vector<std::pair<bool, double>> node_is_dirichlet(num_nodes, {false, 0.0});
     for (size_t i = 0; i < num_nodes; ++i)
-      if (const auto it = dirichlet_values.find(cell->vertex_ids[i]); it != dirichlet_values.end())
+      if (const auto it = dirichlet_values_.find(cell->vertex_ids[i]);
+          it != dirichlet_values_.end())
         node_is_dirichlet[i] = {true, it->second};
 
     Vector<double> cell_rhs(num_nodes);

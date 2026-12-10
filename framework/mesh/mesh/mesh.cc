@@ -10,6 +10,7 @@
 #include "framework/data_types/ndarray.h"
 #include "framework/logging/log.h"
 #include "framework/utils/error.h"
+#include "framework/utils/collective_error.h"
 #include "framework/runtime.h"
 #include <algorithm>
 #include <array>
@@ -129,28 +130,24 @@ Mesh::GetUniqueBoundaryIDs() const
 void
 Mesh::ComputeGeometricInfo()
 {
-  // Lowest global ID of a cell with a nonfinite or nonpositive volume. Only the ranks that own or
-  // ghost such a cell see it, so the ranks reduce it before any of them reports it.
-  constexpr auto no_cell = std::numeric_limits<uint64_t>::max();
-  uint64_t first_bad_cell = no_cell;
-  const auto compute_cell_geometry = [this, &first_bad_cell](Cell& cell)
-  {
-    cell.ComputeGeometricInfo(this);
-    if (not std::isfinite(cell.volume) or cell.volume <= 0.0)
-      first_bad_cell = std::min(first_bad_cell, cell.global_id);
-  };
-
-  for (auto& cell : local_cells_)
-    compute_cell_geometry(*cell);
-
-  for (const auto& ghost_id : GetGhostGlobalIDs())
-    compute_cell_geometry(GetGlobalCell(ghost_id));
-
-  uint64_t global_first_bad_cell = no_cell;
-  mpi_comm.all_reduce(first_bad_cell, global_first_bad_cell, mpi::op::min<uint64_t>());
-  OpenSnLogicalErrorIf(global_first_bad_cell != no_cell,
-                       "Cell " + std::to_string(global_first_bad_cell) +
-                         " has a nonfinite or nonpositive volume. Check mesh geometry and scale.");
+  // Only the ranks that own or ghost a cell compute its geometry, so a failure there, including a
+  // cell with a nonfinite or nonpositive volume, is raised on every rank.
+  RunWithCollectiveErrors<std::logic_error>(
+    [this]()
+    {
+      const auto compute_cell_geometry = [this](Cell& cell)
+      {
+        cell.ComputeGeometricInfo(this);
+        if (not std::isfinite(cell.volume) or cell.volume <= 0.0)
+          throw std::logic_error("Cell " + std::to_string(cell.global_id) +
+                                 " has a nonfinite or nonpositive volume. Check mesh geometry "
+                                 "and scale.");
+      };
+      for (auto& cell : local_cells_)
+        compute_cell_geometry(*cell);
+      for (const auto& ghost_id : GetGhostGlobalIDs())
+        compute_cell_geometry(GetGlobalCell(ghost_id));
+    });
 }
 
 void

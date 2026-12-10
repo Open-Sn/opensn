@@ -148,7 +148,7 @@ VolumetricSource::Initialize(const LBSProblem& lbs_problem)
   // Only the ranks that own subscribing cells evaluate the function, so a function that returns
   // the wrong number of group values is found here, on every rank, before a solve uses it.
   if (function_)
-    RunWithCollectiveErrors(
+    RunWithCollectiveErrors<std::invalid_argument>(
       [&]()
       {
         if (subscribers_.empty())

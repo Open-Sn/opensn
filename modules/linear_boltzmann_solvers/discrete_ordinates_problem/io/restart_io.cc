@@ -4,6 +4,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/io/discrete_ordinates_problem_io.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "framework/utils/error.h"
+#include "framework/utils/collective_error.h"
 #include "framework/utils/hdf_utils.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
@@ -34,6 +35,17 @@ ReadSizedDoubleVector(hid_t file_id,
   return success;
 }
 
+/**
+ * Throws std::invalid_argument with `message` if `condition` holds. The reader uses it in the
+ * rank-local work that RunWithCollectiveErrors runs, where the error macros would name the lambda.
+ */
+void
+ThrowInvalidArgumentIf(bool condition, const std::string& message)
+{
+  if (condition)
+    throw std::invalid_argument(message);
+}
+
 } // namespace
 
 bool
@@ -42,19 +54,32 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
                                             bool allow_transient_initialization_from_steady,
                                             bool repartitioned)
 {
+  // Each rank reads its own file. A check that fails on one rank is raised on every rank, because
+  // the others would otherwise wait in the collective calls that follow.
   bool success = true;
 
   bool file_adjoint_solution_reoriented = false;
-  if (H5Aexists(file_id, "adjoint_solution_reoriented") > 0)
-    success &= H5ReadAttribute<bool>(
-      file_id, "adjoint_solution_reoriented", file_adjoint_solution_reoriented);
-  OpenSnInvalidArgumentIf(file_adjoint_solution_reoriented and not do_problem.IsAdjoint(),
-                          do_problem.GetName() +
-                            ": a forward restart cannot contain a reoriented adjoint solution.");
-
   bool file_time_dependent = do_problem.IsTimeDependent();
-  if (H5Aexists(file_id, "time_dependent") > 0)
-    success &= H5ReadAttribute<bool>(file_id, "time_dependent", file_time_dependent);
+  RunWithCollectiveErrors<std::invalid_argument>(
+    [&]()
+    {
+      if (H5Aexists(file_id, "adjoint_solution_reoriented") > 0)
+        success &= H5ReadAttribute<bool>(
+          file_id, "adjoint_solution_reoriented", file_adjoint_solution_reoriented);
+      ThrowInvalidArgumentIf(file_adjoint_solution_reoriented and not do_problem.IsAdjoint(),
+                             do_problem.GetName() +
+                               ": a forward restart cannot contain a reoriented adjoint solution.");
+      if (H5Aexists(file_id, "time_dependent") > 0)
+        success &= H5ReadAttribute<bool>(file_id, "time_dependent", file_time_dependent);
+    });
+
+  // Every rank's file must come from the same mode, so that all ranks take the same path below.
+  int local_modes[2] = {file_time_dependent ? 1 : 0, file_time_dependent ? 0 : 1};
+  int modes[2] = {0, 0};
+  opensn::mpi_comm.all_reduce(local_modes, 2, modes, mpi::op::max<int>());
+  OpenSnInvalidArgumentIf(modes[0] == 1 and modes[1] == 1,
+                          do_problem.GetName() +
+                            ": some restart files are time-dependent and others are not.");
 
   const bool steady_to_transient_initial_condition = allow_transient_initialization_from_steady and
                                                      do_problem.IsTimeDependent() and
@@ -107,8 +132,11 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
         }
       }
       else if (has_psi)
-        success &= ReadSizedDoubleVector(
-          file_id, delayed_name, psi, expected_delayed_size, do_problem.GetName());
+      {
+        // A size that differs on one rank is agreed on below, like a different layout.
+        success &= H5ReadDataset1D<double>(file_id, delayed_name, psi);
+        layout_matches = psi.size() == expected_delayed_size;
+      }
       if (full_time_dependent_restart and expected_delayed_size > 0 and not has_psi)
         layout_matches = false;
 
@@ -135,82 +163,87 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
     ++gs_id;
   }
 
-  if (do_problem.IsTimeDependent())
-  {
-    if (not steady_to_transient_initial_condition)
+  // The angular flux is read rank by rank, so a bad dataset on one rank is raised on every rank.
+  RunWithCollectiveErrors<std::invalid_argument>(
+    [&]()
     {
-      auto& psi_old_local = do_problem.GetPsiOldLocal();
-      auto& psi_new_local = do_problem.GetPsiNewLocal();
-      std::vector<size_t> expected_psi_old_sizes;
-      std::vector<size_t> expected_psi_new_sizes;
-      expected_psi_old_sizes.reserve(psi_old_local.size());
-      expected_psi_new_sizes.reserve(psi_new_local.size());
-      for (const auto& psi : psi_old_local)
-        expected_psi_old_sizes.push_back(psi.size());
-      for (const auto& psi : psi_new_local)
-        expected_psi_new_sizes.push_back(psi.size());
-      psi_old_local.clear();
-      psi_new_local.clear();
-      psi_old_local.reserve(do_problem.GetGroupsets().size());
-      psi_new_local.reserve(do_problem.GetGroupsets().size());
-
-      for (size_t gsid = 0; gsid < do_problem.GetGroupsets().size(); ++gsid)
+      if (do_problem.IsTimeDependent())
       {
-        std::vector<double> psi_old;
-        std::vector<double> psi_new;
-        const auto old_name = "psi_old_gs" + std::to_string(gsid);
-        const auto new_name = "psi_new_gs" + std::to_string(gsid);
-        const bool has_psi_old = H5Has(file_id, old_name);
-        const bool has_psi_new = H5Has(file_id, new_name);
-        const size_t expected_old_size = expected_psi_old_sizes.at(gsid);
-        const size_t expected_new_size = expected_psi_new_sizes.at(gsid);
+        if (not steady_to_transient_initial_condition)
+        {
+          auto& psi_old_local = do_problem.GetPsiOldLocal();
+          auto& psi_new_local = do_problem.GetPsiNewLocal();
+          std::vector<size_t> expected_psi_old_sizes;
+          std::vector<size_t> expected_psi_new_sizes;
+          expected_psi_old_sizes.reserve(psi_old_local.size());
+          expected_psi_new_sizes.reserve(psi_new_local.size());
+          for (const auto& psi : psi_old_local)
+            expected_psi_old_sizes.push_back(psi.size());
+          for (const auto& psi : psi_new_local)
+            expected_psi_new_sizes.push_back(psi.size());
+          psi_old_local.clear();
+          psi_new_local.clear();
+          psi_old_local.reserve(do_problem.GetGroupsets().size());
+          psi_new_local.reserve(do_problem.GetGroupsets().size());
 
-        OpenSnInvalidArgumentIf(
-          not has_psi_old and not has_psi_new,
-          do_problem.GetName() +
-            ": time-dependent restart requires saved angular flux state for groupset " +
-            std::to_string(gsid) + ".");
+          for (size_t gsid = 0; gsid < do_problem.GetGroupsets().size(); ++gsid)
+          {
+            std::vector<double> psi_old;
+            std::vector<double> psi_new;
+            const auto old_name = "psi_old_gs" + std::to_string(gsid);
+            const auto new_name = "psi_new_gs" + std::to_string(gsid);
+            const bool has_psi_old = H5Has(file_id, old_name);
+            const bool has_psi_new = H5Has(file_id, new_name);
+            const size_t expected_old_size = expected_psi_old_sizes.at(gsid);
+            const size_t expected_new_size = expected_psi_new_sizes.at(gsid);
 
-        if (has_psi_old)
-          success &= ReadSizedDoubleVector(
-            file_id, old_name, psi_old, expected_old_size, do_problem.GetName());
-        if (has_psi_new)
-          success &= ReadSizedDoubleVector(
-            file_id, new_name, psi_new, expected_new_size, do_problem.GetName());
-        else
-          psi_new = psi_old;
-        if (psi_old.empty())
-          psi_old = psi_new;
+            ThrowInvalidArgumentIf(
+              not has_psi_old and not has_psi_new,
+              do_problem.GetName() +
+                ": time-dependent restart requires saved angular flux state for groupset " +
+                std::to_string(gsid) + ".");
 
-        psi_old_local.push_back(std::move(psi_old));
-        psi_new_local.push_back(std::move(psi_new));
+            if (has_psi_old)
+              success &= ReadSizedDoubleVector(
+                file_id, old_name, psi_old, expected_old_size, do_problem.GetName());
+            if (has_psi_new)
+              success &= ReadSizedDoubleVector(
+                file_id, new_name, psi_new, expected_new_size, do_problem.GetName());
+            else
+              psi_new = psi_old;
+            if (psi_old.empty())
+              psi_old = psi_new;
+
+            psi_old_local.push_back(std::move(psi_old));
+            psi_new_local.push_back(std::move(psi_new));
+          }
+        }
       }
-    }
-  }
 
-  // A steady-state restart that includes the angular flux supplies it for a transient initial
-  // condition. The switch to time-dependent mode keeps a stored angular flux instead of
-  // reconstructing it from the flux moments.
-  if (not full_time_dependent_restart and do_problem.GetOptions().save_angular_flux)
-  {
-    auto& psi_old_local = do_problem.GetPsiOldLocal();
-    auto& psi_new_local = do_problem.GetPsiNewLocal();
-    for (size_t gsid = 0; gsid < psi_new_local.size(); ++gsid)
-    {
-      const auto new_name = "psi_new_gs" + std::to_string(gsid);
-      if (psi_new_local[gsid].empty() or not H5Has(file_id, new_name))
-        continue;
-      std::vector<double> psi_new;
-      success &= ReadSizedDoubleVector(
-        file_id, new_name, psi_new, psi_new_local[gsid].size(), do_problem.GetName());
-      if (success)
+      // A steady-state restart that includes the angular flux supplies it for a transient initial
+      // condition. The switch to time-dependent mode keeps a stored angular flux instead of
+      // reconstructing it from the flux moments.
+      if (not full_time_dependent_restart and do_problem.GetOptions().save_angular_flux)
       {
-        psi_new_local[gsid] = psi_new;
-        if (gsid < psi_old_local.size() and psi_old_local[gsid].size() == psi_new.size())
-          psi_old_local[gsid] = std::move(psi_new);
+        auto& psi_old_local = do_problem.GetPsiOldLocal();
+        auto& psi_new_local = do_problem.GetPsiNewLocal();
+        for (size_t gsid = 0; gsid < psi_new_local.size(); ++gsid)
+        {
+          const auto new_name = "psi_new_gs" + std::to_string(gsid);
+          if (psi_new_local[gsid].empty() or not H5Has(file_id, new_name))
+            continue;
+          std::vector<double> psi_new;
+          success &= ReadSizedDoubleVector(
+            file_id, new_name, psi_new, psi_new_local[gsid].size(), do_problem.GetName());
+          if (success)
+          {
+            psi_new_local[gsid] = psi_new;
+            if (gsid < psi_old_local.size() and psi_old_local[gsid].size() == psi_new.size())
+              psi_old_local[gsid] = std::move(psi_new);
+          }
+        }
       }
-    }
-  }
+    });
 
   do_problem.NormalizeLoadedAdjointSolutionOrientation(file_adjoint_solution_reoriented);
 

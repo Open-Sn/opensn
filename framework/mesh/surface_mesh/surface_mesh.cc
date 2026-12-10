@@ -394,7 +394,7 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
   // stored, so they are checked here. Forward references are allowed.
   for (const auto& face : faces_)
     for (const int index : face.vt_index)
-      if (index >= static_cast<int>(tex_vertices_.size()))
+      if (index >= 0 and static_cast<size_t>(index) >= tex_vertices_.size())
         throw std::invalid_argument("OBJ face texture index " + std::to_string(index + 1) +
                                     " is out of range in " + fileName + ".");
 

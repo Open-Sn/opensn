@@ -13,10 +13,10 @@ namespace opensn
 
 /**
  * Runs rank-local work that makes no MPI calls and propagates a failure to every rank. If the work
- * throws on any rank, every rank throws std::runtime_error with the message from the lowest failing
- * rank, so no rank is left waiting in a later collective. Collective.
+ * throws on any rank, every rank throws Exception, std::runtime_error by default, with the message
+ * from the lowest failing rank, so no rank is left waiting in a later collective. Collective.
  */
-template <typename Function>
+template <typename Exception = std::runtime_error, typename Function>
 void
 RunWithCollectiveErrors(const Function& function)
 {
@@ -43,7 +43,7 @@ RunWithCollectiveErrors(const Function& function)
   mpi_comm.broadcast(length, failure_rank);
   message.resize(length);
   mpi_comm.broadcast(message.data(), length, failure_rank);
-  throw std::runtime_error("Rank " + std::to_string(failure_rank) + ": " + message);
+  throw Exception("Rank " + std::to_string(failure_rank) + ": " + message);
 }
 
 } // namespace opensn

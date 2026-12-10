@@ -13,6 +13,7 @@
 #include <vtkLine.h>
 #include <vtkVertex.h>
 #include <vtkUnstructuredGrid.h>
+#include <vtkVariant.h>
 #include <vtkCellData.h>
 #include <vtkPointData.h>
 #include <vtkSmartPointer.h>
@@ -318,22 +319,31 @@ CopyUGridCellsAndPoints(std::shared_ptr<UnpartitionedMesh> mesh,
 
   if (has_global_ids)
   {
+    // VTK files may store global IDs as any integer type, for example Int32 or Int64.
     const auto sorted_source_indices = [&fname](vtkDataArray* global_ids, vtkIdType count)
     {
-      auto* ids = vtkIdTypeArray::SafeDownCast(global_ids);
-      if (not ids or ids->GetNumberOfComponents() != 1 or ids->GetNumberOfTuples() != count)
-        throw std::invalid_argument(fname + ": invalid VTK global ID array.");
+      if (not global_ids or not global_ids->IsIntegral() or
+          global_ids->GetNumberOfComponents() != 1 or global_ids->GetNumberOfTuples() != count)
+        throw std::invalid_argument(fname + ": VTK global IDs must be one integer per entry.");
+      std::vector<vtkTypeInt64> ids(count);
+      for (vtkIdType i = 0; i < count; ++i)
+      {
+        bool valid = false;
+        ids[i] = global_ids->GetVariantValue(i).ToTypeInt64(&valid);
+        if (not valid)
+          throw std::invalid_argument(fname + ": invalid VTK global ID at entry " +
+                                      std::to_string(i) + ".");
+      }
 
       std::vector<vtkIdType> indices(count);
       std::iota(indices.begin(), indices.end(), vtkIdType{0});
       std::sort(indices.begin(),
                 indices.end(),
-                [ids](vtkIdType lhs, vtkIdType rhs)
-                { return ids->GetValue(lhs) < ids->GetValue(rhs); });
+                [&ids](vtkIdType lhs, vtkIdType rhs) { return ids[lhs] < ids[rhs]; });
       if (std::adjacent_find(indices.begin(),
                              indices.end(),
-                             [ids](vtkIdType a, vtkIdType b)
-                             { return ids->GetValue(a) == ids->GetValue(b); }) != indices.end())
+                             [&ids](vtkIdType a, vtkIdType b)
+                             { return ids[a] == ids[b]; }) != indices.end())
         throw std::invalid_argument(fname + ": duplicate VTK global IDs.");
       return indices;
     };

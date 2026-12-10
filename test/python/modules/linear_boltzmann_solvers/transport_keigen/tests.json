@@ -680,7 +680,8 @@
     "comment": "Adjoint heterogeneous spatial homogenization and energy collapse use transposed transfer and production matrices, and the diffusion coefficient uses the adjoint transport cross section from the P1 in-scatter sums",
     "num_procs": 1,
     "args": [
-      "adjoint=True; collapse_energy=True"
+      "adjoint=True",
+      "collapse_energy=True"
     ],
     "checks": [
       {

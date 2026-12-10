@@ -44,7 +44,7 @@ PyApp::Run(int argc, char** argv)
     return EXIT_FAILURE;
 
   // The ranks may not see the same files, for example on node-local storage. They count the ranks
-  // that cannot read the input, so that every rank stops if one cannot run it, and rank 0 reports
+  // that cannot find the input, so that every rank stops if one cannot run it, and rank 0 reports
   // it once. The error_code overload returns false for a path that cannot be inspected, such as a
   // symbolic link loop, instead of throwing on this rank alone.
   std::error_code inspect_error;
