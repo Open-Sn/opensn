@@ -31,10 +31,9 @@ InputErrorStr(const std::string& error_scope,
 }
 
 std::string
-ParamNotPresentErrorStr(const std::string& function_name, const std::string& param_name)
+ParamNotPresentErrorStr(const std::string& operation, const std::string& param_name)
 {
-  return std::string(__PRETTY_FUNCTION__) + ": Parameter \"" + param_name +
-         "\" not present in list of parameters.";
+  return operation + ": Parameter \"" + param_name + "\" is not present.";
 }
 
 } // namespace
@@ -117,6 +116,7 @@ void
 InputParameters::SetObjectType(const std::string& obj_type)
 {
   class_name_ = obj_type;
+  SetErrorOriginScope(obj_type);
 }
 
 std::string
@@ -315,6 +315,8 @@ InputParameters::AssignParameters(const ParameterBlock& params)
     if (log.GetVerbosity() >= 2)
       log.Log0Verbose2() << "Setting parameter " << param_name;
     input_param = param;
+    // The value comes from the user's block, so it is given this block's scope.
+    input_param.SetErrorOriginScope(GetErrorOriginScope());
     parameter_valid_[param_name] = true;
   } // for input params
 
@@ -330,7 +332,7 @@ InputParameters::MarkParameterDeprecatedWarning(const std::string& param_name,
   if (Has(param_name))
     deprecation_warning_tags_[param_name] = deprecation_message;
   else
-    throw std::logic_error(ParamNotPresentErrorStr(__PRETTY_FUNCTION__, param_name));
+    throw std::logic_error(ParamNotPresentErrorStr("MarkParameterDeprecatedWarning", param_name));
 }
 
 void
@@ -340,7 +342,7 @@ InputParameters::MarkParameterDeprecatedError(const std::string& param_name,
   if (Has(param_name))
     deprecation_error_tags_[param_name] = deprecation_message;
   else
-    throw std::logic_error(ParamNotPresentErrorStr(__PRETTY_FUNCTION__, param_name));
+    throw std::logic_error(ParamNotPresentErrorStr("MarkParameterDeprecatedError", param_name));
 }
 
 void
@@ -350,7 +352,7 @@ InputParameters::MarkParameterRenamed(const std::string& param_name,
   if (Has(param_name))
     renamed_error_tags_[param_name] = renaming_description;
   else
-    throw std::logic_error(ParamNotPresentErrorStr(__PRETTY_FUNCTION__, param_name));
+    throw std::logic_error(ParamNotPresentErrorStr("MarkParameterRenamed", param_name));
 }
 
 void
@@ -367,7 +369,7 @@ InputParameters::ConstrainParameterRange(const std::string& param_name,
     constraint_tags_[param_name] = allowable_range;
   }
   else
-    throw std::logic_error(ParamNotPresentErrorStr(__PRETTY_FUNCTION__, param_name));
+    throw std::logic_error(ParamNotPresentErrorStr("ConstrainParameterRange", param_name));
 }
 
 void
