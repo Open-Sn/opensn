@@ -20,7 +20,8 @@ ToPetscInt(const int64_t value, const char* name)
 {
   OpenSnLogicalErrorIf(value < static_cast<int64_t>(std::numeric_limits<PetscInt>::min()) or
                          value > static_cast<int64_t>(std::numeric_limits<PetscInt>::max()),
-                       std::string(name) + " is out of PetscInt range");
+                       std::string(name) + " (" + std::to_string(value) +
+                         ") is outside the range of PETSc integers.");
   return static_cast<PetscInt>(value);
 }
 } // namespace
@@ -349,8 +350,8 @@ CopyVecToSTLvector(Vec x, std::vector<double>& data, size_t N, bool resize_STL)
   }
   else
     OpenSnLogicalErrorIf(data.size() < N,
-                         "data.size() < N, " + std::to_string(data.size()) + " < " +
-                           std::to_string(N));
+                         "The destination vector has " + std::to_string(data.size()) +
+                           " values, fewer than the " + std::to_string(N) + " to copy.");
 
   const PetscScalar* x_ref = nullptr;
   OpenSnPETScCall(VecGetArrayRead(x, &x_ref));
@@ -370,8 +371,8 @@ CopyVecToSTLvectorWithGhosts(Vec x, std::vector<double>& data, size_t N, bool re
   }
   else
     OpenSnLogicalErrorIf(data.size() != N,
-                         "data.size() != N, " + std::to_string(data.size()) + " < " +
-                           std::to_string(N));
+                         "The destination vector has " + std::to_string(data.size()) +
+                           " values, but " + std::to_string(N) + " are copied.");
 
   auto info = GetGhostVectorLocalViewRead(x);
   const PetscScalar* x_ref = info.x_localized_raw;

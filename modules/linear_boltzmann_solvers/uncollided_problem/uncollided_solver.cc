@@ -49,8 +49,7 @@ UncollidedSolver::UncollidedSolver(const InputParameters& params)
 void
 UncollidedSolver::ValidateState() const
 {
-  OpenSnLogicalErrorIf(not problem_->IsBuilt(),
-                       GetName() + ": the problem was not created through its Create().");
+  OpenSnLogicalErrorIf(not problem_->IsBuilt(), GetName() + ": The problem has not been built.");
   problem_->ValidateConfiguration();
 }
 

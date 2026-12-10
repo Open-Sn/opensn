@@ -139,7 +139,9 @@ SpatialDiscretization::MakeInternalFaceNodeMappings(const double tolerance) cons
             }
           } // for ai
           if (face_adj_mapping[fi] < 0)
-            throw std::logic_error("Face node mapping failed");
+            throw std::logic_error("Face " + std::to_string(f) + " of cell " +
+                                   std::to_string(cell->global_id) +
+                                   " has a node that matches no node of the neighbor cell.");
         } // for fi
       } // if internal face
 

@@ -119,7 +119,9 @@ BuildSolvers(DiscreteOrdinatesProblem& problem,
   {
     auto& groupset = problem.GetGroupset(gsid);
     const auto& wgs_context = result.wgs_contexts[gsid];
-    OpenSnLogicalErrorIf(not wgs_context, problem.GetName() + ": Null WGS context.");
+    OpenSnLogicalErrorIf(not wgs_context,
+                         problem.GetName() + ": Groupset " + std::to_string(gsid) +
+                           " has no within-group solver context.");
     result.wgs_solvers.push_back(
       MakeWGSSolver(groupset, wgs_context, options.verbose_inner_iterations));
   }

@@ -361,7 +361,8 @@ MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
     else if (element_type == 6 or element_type == 7) // prism or pyramid
       AddGmshPrismOrPyramidFaces(element_type, cell);
     else
-      throw std::runtime_error(fname + ": Unsupported cell type");
+      throw std::runtime_error(fname + ": Gmsh element type " + std::to_string(element_type) +
+                               " is not supported.");
 
   } // for elements
 

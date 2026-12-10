@@ -20,8 +20,14 @@ namespace opensn
 std::shared_ptr<FieldFunctionGridBased>
 LBSProblem::CreateScalarFluxFieldFunction(unsigned int g, unsigned int m)
 {
-  OpenSnLogicalErrorIf(g >= num_groups_, GetName() + ": Group index out of range.");
-  OpenSnLogicalErrorIf(m >= num_moments_, GetName() + ": Moment index out of range.");
+  OpenSnLogicalErrorIf(g >= num_groups_,
+                       GetName() + ": Group " + std::to_string(g) +
+                         " does not exist. The problem has " + std::to_string(num_groups_) +
+                         " groups.");
+  OpenSnLogicalErrorIf(m >= num_moments_,
+                       GetName() + ": Moment " + std::to_string(m) +
+                         " does not exist. The problem has " + std::to_string(num_moments_) +
+                         " moments.");
 
   auto ff_ptr = CreateEmptyFieldFunction(MakeScalarFluxFieldFunctionName(g, m));
   UpdateScalarFluxFieldFunction(*ff_ptr, g, m);

@@ -529,7 +529,8 @@ XSFile::Read()
 
     catch (...)
     {
-      throw std::runtime_error("Unknown error encountered.");
+      throw std::runtime_error("Error reading OpenSn cross-section file \"" + file_name_ +
+                               "\" at line " + std::to_string(line_number) + ".");
     }
 
     word = "";

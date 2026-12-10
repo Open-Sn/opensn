@@ -123,8 +123,8 @@ ParallelSTLVector::BlockSet(const std::vector<double>& y,
                             uint64_t num_values)
 {
   OpenSnInvalidArgumentIf(y.size() < num_values,
-                          "y.size() < num_values " + std::to_string(y.size()) + " < " +
-                            std::to_string(num_values));
+                          "The source vector has " + std::to_string(y.size()) +
+                            " values, fewer than the " + std::to_string(num_values) + " to set.");
 
   const auto local_end = local_offset + num_values;
   OpenSnInvalidArgumentIf(local_end > local_size_,

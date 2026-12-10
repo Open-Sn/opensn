@@ -52,7 +52,9 @@ PackGroupsetXS(const BlockID2XSMap& blkid_to_xs_map,
                double time_absorption_scale)
 {
   OpenSnInvalidArgumentIf(last_group_index < first_grp_index,
-                          "last_grp_index must be >= first_grp_index");
+                          "The last group (" + std::to_string(last_group_index) +
+                            ") of an accelerated group range precedes its first group (" +
+                            std::to_string(first_grp_index) + ").");
   const unsigned int num_gs_groups = last_group_index - first_grp_index + 1;
 
   std::map<unsigned int, Multigroup_D_and_sigR> matid_2_mgxs_map;

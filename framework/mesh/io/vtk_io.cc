@@ -931,7 +931,7 @@ MeshIO::ToOBJ(const std::shared_ptr<Mesh>& grid, const char* file_name, bool per
   // PER MATERIAL
   else
   {
-    throw std::logic_error("Per-material OBJ is gone.");
+    throw std::logic_error("OBJ export no longer supports one file per material.");
   } // if per material
   opensn::mpi_comm.barrier();
 }

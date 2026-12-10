@@ -131,7 +131,7 @@ WrapSettings(py::module& context)
       // check if caliper is already initialized
       if (use_caliper)
       {
-        throw std::runtime_error("Caliper is already set.");
+        throw std::runtime_error("Caliper is already enabled.");
       }
       use_caliper = true;
       // initialize Caliper
