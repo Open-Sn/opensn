@@ -264,6 +264,40 @@ Named lambdas should use `Pascal` style.
 
    auto MyLambda = [](...) { ... };
 
+Errors
+~~~~~~
+
+Raise errors with the macros in ``framework/utils/error.h``, not with ``throw`` directly. Each has
+an ``If`` form that takes a condition first.
+
+* ``OpenSnInvalidArgument``: the input is not valid. Python raises ``ValueError``.
+* ``OpenSnLogicalError``: a call or state is not valid, for example a solve before ``Initialize``.
+  Python raises ``RuntimeError``.
+* ``OpenSnRuntimeError``: work failed, for example a file could not be read or an external library
+  failed. Python raises ``RuntimeError``.
+* ``OpenSnOutOfRange``: an index is outside the valid range. Python raises ``IndexError``.
+* ``OpenSnInternalError``: an internal invariant does not hold, which no input should cause. The
+  message is prefixed with ``Internal error:``. Python raises ``RuntimeError``.
+
+A message tells the user what is wrong and where, in a short sentence or two:
+
+* Start with the context: the name of the object (``GetName()``) when it has one, otherwise its
+  type, the input block, or the file. Separate it with a colon, and start the rest with a capital
+  letter.
+* Give the offending value, index, or name, and what is expected. Format numbers with
+  ``ValueStr`` from ``framework/utils/error.h``, which writes ``0.1`` rather than ``0.100000``.
+* Name inputs as the user writes them: parameters, Python classes, and Python methods. Do not
+  name C++ functions or write code expressions.
+* End with a period.
+
+For example::
+
+  OpenSnInvalidArgumentIf(dt <= 0.0, GetName() + ": dt (" + ValueStr(dt) + ") must be positive.");
+
+``tools/developer/check-messages.py`` checks the rules it can: no direct ``throw`` of the standard
+exceptions, no C++ function or ``Class::Method`` names, and a final period. To allow one finding, put ``error-message-ok: <reason>`` in a comment on the
+reported line or the line before it.
+
 Problem and solver validation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

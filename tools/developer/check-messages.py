@@ -3,9 +3,9 @@
 # SPDX-License-Identifier: MIT
 
 """
-Check that OpenSn C++ sources write terminal output through the logger.
+Check terminal output and error messages in OpenSn C++ sources.
 
-The check reports three kinds of findings:
+Terminal output goes through the logger. These checks report three kinds of findings:
 
   direct-output     A write to std::cout, std::cerr, or std::clog, or a call to printf, fprintf,
                     puts, fputs, or py::print. Flushing a stream is allowed.
@@ -21,9 +21,22 @@ A line that ends with a value, or text built elsewhere and then logged, is not c
 after an abbreviation such as "e.g." reads as a sentence end. A punctuation finding is reported on
 the line of the text that ends the message line.
 
-The logger itself, framework/logging/, is not checked. To allow one finding, put the comment
-"terminal-output-ok: <reason>" on the reported line or on the line before it. Each such comment
-allows one finding. The text counts only in a comment.
+The logger itself, framework/logging/, is not checked for terminal output. To allow one of these
+findings, put the comment "terminal-output-ok: <reason>" on the reported line or on the line before
+it.
+
+Errors are raised with the macros in framework/utils/error.h, with messages that follow "Errors" in
+doc/source/devguide/coding_standard.rst. These checks report four kinds of findings:
+
+  raw-throw         A throw of std::invalid_argument, std::logic_error, std::runtime_error, or
+                    std::out_of_range instead of the error macros.
+  function-name     A use of __PRETTY_FUNCTION__, __FUNCTION__, or __func__.
+  cxx-name          A C++ name with "::", such as Class::Method, in the text of an error message.
+  error-period      An error message whose text ends without a period. A message that ends with a
+                    value is not checked.
+
+To allow one of these findings, put the comment "error-message-ok: <reason>" on the reported line or
+on the line before it. Each opt-out comment allows one finding. The text counts only in a comment.
 
 Usage:
   tools/developer/check-terminal-output.py            Check framework/, modules/, python/,
@@ -40,8 +53,10 @@ import sys
 
 SOURCE_DIRS = ["framework", "modules", "python", "pyopensn"]
 SOURCE_EXTENSIONS = (".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".cu", ".cuh")
-EXEMPT_PREFIXES = ("framework/logging/",)
-OPT_OUT = "terminal-output-ok:"
+OUTPUT_EXEMPT_PREFIXES = ("framework/logging/",)
+ERROR_EXEMPT_FILES = ("framework/utils/error.h",)
+OUTPUT_OPT_OUT = "terminal-output-ok:"
+ERROR_OPT_OUT = "error-message-ok:"
 
 DIRECT_OUTPUT = re.compile(
     r"\bstd::(cout|cerr|clog)\b(?!\s*\.\s*flush\s*\(\s*\)|\s*<<\s*std::flush\s*;)"
@@ -59,27 +74,35 @@ ENDL = re.compile(r"^(?:std::)?endl$")
 SENTENCE_BREAK = re.compile(r"[.!?][\"')\]]*\s+\S")
 VALUE = "\0"
 
+ERROR_MACRO = re.compile(
+    r"\bOpenSn(InvalidArgument|LogicalError|RuntimeError|OutOfRange|InternalError)(If)?\s*\(")
+RAW_THROW = re.compile(
+    r"\bthrow\s+std::(invalid_argument|logic_error|runtime_error|out_of_range)\b")
+FUNCTION_NAME = re.compile(r"\b__(PRETTY_FUNCTION|FUNCTION|func)__\b")
+CXX_NAME = re.compile(r"\b[A-Za-z_]\w*::~?[A-Za-z_]\w*")
+
 
 def Lex(source):
     """
     Returns the source with comments blanked, the source with comments and string and character
-    literals blanked, the string literals as (start, end, text) spans, and the number of opt-out
-    comments on each line. Blanking keeps every newline, so positions and line numbers match the
-    source.
+    literals blanked, the string literals as (start, end, text) spans, and, for each opt-out marker,
+    the number of opt-out comments on each line. Blanking keeps every newline, so positions and line
+    numbers match the source.
     """
     no_comments = list(source)
     code = list(source)
     literals = []
-    opt_outs = {}
+    opt_outs = {OUTPUT_OPT_OUT: {}, ERROR_OPT_OUT: {}}
     i = 0
     n = len(source)
 
     def CountOptOuts(start, end):
-        k = source.find(OPT_OUT, start, end)
-        while k >= 0:
-            line = LineOf(source, k)
-            opt_outs[line] = opt_outs.get(line, 0) + 1
-            k = source.find(OPT_OUT, k + len(OPT_OUT), end)
+        for marker, counts in opt_outs.items():
+            k = source.find(marker, start, end)
+            while k >= 0:
+                line = LineOf(source, k)
+                counts[line] = counts.get(line, 0) + 1
+                k = source.find(marker, k + len(marker), end)
 
     def Blank(chars, start, end):
         for k in range(start, end):
@@ -231,42 +254,98 @@ def LineOf(source, position):
     return source.count("\n", 0, position) + 1
 
 
-def CheckFile(path):
+def ErrorMessageSpan(code, open_paren, has_condition):
+    """Returns the (start, end) span of the message argument of an error macro call."""
+    close = StatementEnd(code, open_paren + 1)
+    start = open_paren + 1
+    if has_condition:
+        depth = 0
+        for k in range(start, close):
+            c = code[k]
+            if c in "([{":
+                depth += 1
+            elif c in ")]}":
+                depth -= 1
+            elif c == "," and depth == 0:
+                return k + 1, close
+        return close, close
+    return start, close
+
+
+def EndsWithPeriod(text):
+    """Returns whether a message text, without trailing space or closing marks, ends a sentence."""
+    ending = text.rstrip().rstrip("\"'`)]")
+    return ending.endswith((".", "!", "?"))
+
+
+def CheckFile(path, check_output, check_errors):
     with open(path, encoding="utf-8", errors="replace") as file:
         source = file.read()
     no_comments, code, literals, opt_outs = Lex(source)
     findings = []
 
-    def Report(position, kind, message):
+    def Report(position, kind, message, marker):
         # An opt-out comment on the reported line or the line before it allows one finding.
         line = LineOf(source, position)
+        counts = opt_outs[marker]
         for opt_out_line in (line, line - 1):
-            if opt_outs.get(opt_out_line, 0) > 0:
-                opt_outs[opt_out_line] -= 1
+            if counts.get(opt_out_line, 0) > 0:
+                counts[opt_out_line] -= 1
                 return
         findings.append((path, line, kind, message))
 
-    for match in DIRECT_OUTPUT.finditer(code):
-        Report(match.start(), "direct-output",
-               f"'{match.group(0).strip()}' writes to the terminal without the logger")
-    for match in MANUAL_TIMESTAMP.finditer(code):
-        Report(match.start(), "manual-timestamp", "the logger already prints the elapsed time")
+    if check_output:
+        for match in DIRECT_OUTPUT.finditer(code):
+            Report(match.start(), "direct-output",
+                   f"'{match.group(0).strip()}' writes to the terminal without the logger",
+                   OUTPUT_OPT_OUT)
+        for match in MANUAL_TIMESTAMP.finditer(code):
+            Report(match.start(), "manual-timestamp", "the logger already prints the elapsed time",
+                   OUTPUT_OPT_OUT)
 
-    for match in LOG_CALL.finditer(code):
-        call_end = StatementEnd(code, match.end())
-        end = StatementEnd(code, call_end + 1)
-        items = StreamItems(code, call_end + 1, end)
-        if not items:
-            continue
-        text, positions = MessageText(code, no_comments, literals, items)
-        line_start = 0
-        for message_line in text.split("\n"):
-            problem = PunctuationProblem(message_line)
-            if problem:
-                last = line_start + len(message_line.rstrip()) - 1
-                Report(positions[last], "punctuation",
-                       f"{problem}: \"{message_line.strip().replace(VALUE, '<value>')}\"")
-            line_start += len(message_line) + 1
+        for match in LOG_CALL.finditer(code):
+            call_end = StatementEnd(code, match.end())
+            end = StatementEnd(code, call_end + 1)
+            items = StreamItems(code, call_end + 1, end)
+            if not items:
+                continue
+            text, positions = MessageText(code, no_comments, literals, items)
+            line_start = 0
+            for message_line in text.split("\n"):
+                problem = PunctuationProblem(message_line)
+                if problem:
+                    last = line_start + len(message_line.rstrip()) - 1
+                    Report(positions[last], "punctuation",
+                           f"{problem}: \"{message_line.strip().replace(VALUE, '<value>')}\"",
+                           OUTPUT_OPT_OUT)
+                line_start += len(message_line) + 1
+
+    if check_errors:
+        for match in RAW_THROW.finditer(code):
+            Report(match.start(), "raw-throw",
+                   f"'{match.group(0)}' instead of the error macros in framework/utils/error.h",
+                   ERROR_OPT_OUT)
+        for match in FUNCTION_NAME.finditer(code):
+            Report(match.start(), "function-name",
+                   f"'{match.group(0)}' puts a C++ function name in a message", ERROR_OPT_OUT)
+        for match in ERROR_MACRO.finditer(code):
+            start, end = ErrorMessageSpan(code, match.end() - 1, match.group(2) is not None)
+            message_literals = [lit for lit in literals if start <= lit[0] and lit[1] <= end]
+            for literal_start, _, text in message_literals:
+                name = CXX_NAME.search(text)
+                if name:
+                    Report(literal_start, "cxx-name",
+                           f"'{name.group(0)}' names C++ code in an error message", ERROR_OPT_OUT)
+            # The message ends with text when its last string literal is outside any call and
+            # nothing follows it. Text that a call returns, such as Describe("x"), is not checked.
+            if message_literals:
+                last_start, last_end, last_text = message_literals[-1]
+                depth = code[start:last_start].count("(") - code[start:last_start].count(")")
+                ends_with_text = depth == 0 and code[last_end:end].strip() == ""
+                if ends_with_text and not EndsWithPeriod(last_text):
+                    Report(last_start, "error-period",
+                           f"an error message does not end with a period: \"{last_text.strip()}\"",
+                           ERROR_OPT_OUT)
     return findings
 
 
@@ -292,15 +371,14 @@ def main(argv):
     findings = []
     for path in paths:
         relative = os.path.relpath(os.path.abspath(path), root).replace(os.sep, "/")
-        if relative.startswith(EXEMPT_PREFIXES):
-            continue
-        findings.extend(CheckFile(path))
+        findings.extend(CheckFile(path, not relative.startswith(OUTPUT_EXEMPT_PREFIXES),
+                                  relative not in ERROR_EXEMPT_FILES))
     findings.sort(key=lambda finding: (finding[0], finding[1]))
     for path, line, kind, message in findings:
         print(f"{os.path.relpath(path)}:{line}: [{kind}] {message}")
     if findings:
-        print(f"\n{len(findings)} terminal-output finding(s). "
-              "See \"Terminal output\" in AGENTS.md.")
+        print(f"\n{len(findings)} finding(s). See \"Terminal output\" and \"Error messages\" in "
+              "AGENTS.md.")
         return 1
     return 0
 
