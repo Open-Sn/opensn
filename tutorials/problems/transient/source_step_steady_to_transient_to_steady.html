@@ -141,65 +141,64 @@
 <span class="n">size</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">COMM_WORLD</span><span class="o">.</span><span class="n">size</span>
 <span class="n">rank</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">COMM_WORLD</span><span class="o">.</span><span class="n">rank</span>
 
-<span class="k">if</span> <span class="s2">"opensn_console"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">globals</span><span class="p">():</span>
-    <span class="c1"># In notebooks, __file__ is typically undefined. Prefer cwd as the tutorial dir.</span>
-    <span class="n">tutorial_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parent</span> <span class="k">if</span> <span class="s2">"__file__"</span> <span class="ow">in</span> <span class="nb">globals</span><span class="p">()</span> <span class="k">else</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span>
-    <span class="c1"># If launched from repo root (or another directory), recover the tutorial directory.</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">tutorial_dir</span> <span class="o">/</span> <span class="s2">"xs1g_prompt_crit.cxs"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-        <span class="n">candidate</span> <span class="o">=</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span> <span class="o">/</span> <span class="s2">"doc/source/tutorials/problems/transient"</span>
-        <span class="k">if</span> <span class="n">candidate</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-            <span class="n">tutorial_dir</span> <span class="o">=</span> <span class="n">candidate</span>
-    <span class="n">repo_root</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="n">build_dir</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="c1"># Prefer normal environment import (e.g., site-packages), then fall back to local build.</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="kn">import</span><span class="w"> </span><span class="nn">pyopensn</span>
-    <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
-        <span class="c1"># Find repo root robustly by walking upward.</span>
-        <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">[</span><span class="n">tutorial_dir</span><span class="p">,</span> <span class="o">*</span><span class="n">tutorial_dir</span><span class="o">.</span><span class="n">parents</span><span class="p">]:</span>
-            <span class="n">has_src_pyopensn</span> <span class="o">=</span> <span class="p">(</span><span class="n">p</span> <span class="o">/</span> <span class="s2">"pyopensn"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="ow">and</span> <span class="p">(</span><span class="n">p</span> <span class="o">/</span> <span class="s2">"CMakeLists.txt"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span>
-            <span class="n">has_bld_pyopensn</span> <span class="o">=</span> <span class="p">(</span><span class="n">p</span> <span class="o">/</span> <span class="s2">"build"</span> <span class="o">/</span> <span class="s2">"pyopensn"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span>
-            <span class="k">if</span> <span class="n">has_bld_pyopensn</span> <span class="ow">or</span> <span class="n">has_src_pyopensn</span><span class="p">:</span>
-                <span class="n">repo_root</span> <span class="o">=</span> <span class="n">p</span>
-                <span class="k">break</span>
-        <span class="k">if</span> <span class="n">repo_root</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">repo_root</span> <span class="o">=</span> <span class="n">tutorial_dir</span>
-        <span class="n">build_dir</span> <span class="o">=</span> <span class="n">repo_root</span> <span class="o">/</span> <span class="s2">"build"</span>
-        <span class="k">if</span> <span class="p">(</span><span class="n">build_dir</span> <span class="o">/</span> <span class="s2">"pyopensn"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-            <span class="c1"># Avoid stale module path order issues.</span>
-            <span class="n">sys</span><span class="o">.</span><span class="n">path</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span> <span class="k">if</span> <span class="n">p</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">build_dir</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">repo_root</span><span class="p">))]</span>
-            <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">build_dir</span><span class="p">))</span>
-        <span class="c1"># Preload local libopensn if available (Linux/macOS).</span>
-        <span class="n">lib_candidates</span> <span class="o">=</span> <span class="p">(</span>
-            <span class="n">build_dir</span> <span class="o">/</span> <span class="s2">"libopensn.so"</span><span class="p">,</span>
-            <span class="n">build_dir</span> <span class="o">/</span> <span class="s2">"libopensn.dylib"</span><span class="p">,</span>
-            <span class="n">build_dir</span> <span class="o">/</span> <span class="s2">"lib"</span> <span class="o">/</span> <span class="s2">"libopensn.so"</span><span class="p">,</span>
-            <span class="n">build_dir</span> <span class="o">/</span> <span class="s2">"lib"</span> <span class="o">/</span> <span class="s2">"libopensn.dylib"</span><span class="p">,</span>
-        <span class="p">)</span>
-        <span class="k">for</span> <span class="n">lib_path</span> <span class="ow">in</span> <span class="n">lib_candidates</span><span class="p">:</span>
-            <span class="k">if</span> <span class="n">lib_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-                <span class="n">ctypes</span><span class="o">.</span><span class="n">CDLL</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">lib_path</span><span class="p">),</span> <span class="n">mode</span><span class="o">=</span><span class="n">ctypes</span><span class="o">.</span><span class="n">RTLD_GLOBAL</span><span class="p">)</span>
-                <span class="k">break</span>
-        <span class="kn">import</span><span class="w"> </span><span class="nn">pyopensn</span>
-        <span class="c1"># If we used fallback import, ensure we loaded from local build.</span>
-        <span class="n">pyopensn_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">pyopensn</span><span class="o">.</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
-        <span class="n">expected_parent</span> <span class="o">=</span> <span class="p">(</span><span class="n">build_dir</span> <span class="o">/</span> <span class="s2">"pyopensn"</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">expected_parent</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="ow">and</span> <span class="n">expected_parent</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">pyopensn_path</span><span class="o">.</span><span class="n">parents</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"Imported pyopensn from unexpected location: </span><span class="si">{</span><span class="n">pyopensn_path</span><span class="si">}</span><span class="s2">. "</span>
-                <span class="sa">f</span><span class="s2">"Expected under </span><span class="si">{</span><span class="n">expected_parent</span><span class="si">}</span><span class="s2">"</span>
-            <span class="p">)</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.context</span><span class="w"> </span><span class="kn">import</span> <span class="n">Finalize</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">OrthogonalMeshGenerator</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.xs</span><span class="w"> </span><span class="kn">import</span> <span class="n">MultiGroupXS</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.source</span><span class="w"> </span><span class="kn">import</span> <span class="n">VolumetricSource</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.aquad</span><span class="w"> </span><span class="kn">import</span> <span class="n">GLProductQuadrature1DSlab</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.solver</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-        <span class="n">DiscreteOrdinatesProblem</span><span class="p">,</span>
-        <span class="n">SteadyStateSourceSolver</span><span class="p">,</span>
-        <span class="n">TransientSolver</span><span class="p">,</span>
+<span class="c1"># In notebooks, __file__ is typically undefined. Prefer cwd as the tutorial dir.</span>
+<span class="n">tutorial_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parent</span> <span class="k">if</span> <span class="s2">"__file__"</span> <span class="ow">in</span> <span class="nb">globals</span><span class="p">()</span> <span class="k">else</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span>
+<span class="c1"># If launched from repo root (or another directory), recover the tutorial directory.</span>
+<span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">tutorial_dir</span> <span class="o">/</span> <span class="s2">"xs1g_prompt_crit.cxs"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+    <span class="n">candidate</span> <span class="o">=</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span> <span class="o">/</span> <span class="s2">"doc/source/tutorials/problems/transient"</span>
+    <span class="k">if</span> <span class="n">candidate</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+        <span class="n">tutorial_dir</span> <span class="o">=</span> <span class="n">candidate</span>
+<span class="n">repo_root</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="n">build_dir</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="c1"># Prefer normal environment import (e.g., site-packages), then fall back to local build.</span>
+<span class="k">try</span><span class="p">:</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">pyopensn</span>
+<span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+    <span class="c1"># Find repo root robustly by walking upward.</span>
+    <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="p">[</span><span class="n">tutorial_dir</span><span class="p">,</span> <span class="o">*</span><span class="n">tutorial_dir</span><span class="o">.</span><span class="n">parents</span><span class="p">]:</span>
+        <span class="n">has_src_pyopensn</span> <span class="o">=</span> <span class="p">(</span><span class="n">p</span> <span class="o">/</span> <span class="s2">"pyopensn"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="ow">and</span> <span class="p">(</span><span class="n">p</span> <span class="o">/</span> <span class="s2">"CMakeLists.txt"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span>
+        <span class="n">has_bld_pyopensn</span> <span class="o">=</span> <span class="p">(</span><span class="n">p</span> <span class="o">/</span> <span class="s2">"build"</span> <span class="o">/</span> <span class="s2">"pyopensn"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">has_bld_pyopensn</span> <span class="ow">or</span> <span class="n">has_src_pyopensn</span><span class="p">:</span>
+            <span class="n">repo_root</span> <span class="o">=</span> <span class="n">p</span>
+            <span class="k">break</span>
+    <span class="k">if</span> <span class="n">repo_root</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">repo_root</span> <span class="o">=</span> <span class="n">tutorial_dir</span>
+    <span class="n">build_dir</span> <span class="o">=</span> <span class="n">repo_root</span> <span class="o">/</span> <span class="s2">"build"</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">build_dir</span> <span class="o">/</span> <span class="s2">"pyopensn"</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+        <span class="c1"># Avoid stale module path order issues.</span>
+        <span class="n">sys</span><span class="o">.</span><span class="n">path</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">path</span> <span class="k">if</span> <span class="n">p</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">build_dir</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">repo_root</span><span class="p">))]</span>
+        <span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">build_dir</span><span class="p">))</span>
+    <span class="c1"># Preload local libopensn if available (Linux/macOS).</span>
+    <span class="n">lib_candidates</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">build_dir</span> <span class="o">/</span> <span class="s2">"libopensn.so"</span><span class="p">,</span>
+        <span class="n">build_dir</span> <span class="o">/</span> <span class="s2">"libopensn.dylib"</span><span class="p">,</span>
+        <span class="n">build_dir</span> <span class="o">/</span> <span class="s2">"lib"</span> <span class="o">/</span> <span class="s2">"libopensn.so"</span><span class="p">,</span>
+        <span class="n">build_dir</span> <span class="o">/</span> <span class="s2">"lib"</span> <span class="o">/</span> <span class="s2">"libopensn.dylib"</span><span class="p">,</span>
     <span class="p">)</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.post</span><span class="w"> </span><span class="kn">import</span> <span class="n">VolumePostprocessor</span>
+    <span class="k">for</span> <span class="n">lib_path</span> <span class="ow">in</span> <span class="n">lib_candidates</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">lib_path</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
+            <span class="n">ctypes</span><span class="o">.</span><span class="n">CDLL</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">lib_path</span><span class="p">),</span> <span class="n">mode</span><span class="o">=</span><span class="n">ctypes</span><span class="o">.</span><span class="n">RTLD_GLOBAL</span><span class="p">)</span>
+            <span class="k">break</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">pyopensn</span>
+    <span class="c1"># If we used fallback import, ensure we loaded from local build.</span>
+    <span class="n">pyopensn_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">pyopensn</span><span class="o">.</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+    <span class="n">expected_parent</span> <span class="o">=</span> <span class="p">(</span><span class="n">build_dir</span> <span class="o">/</span> <span class="s2">"pyopensn"</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">expected_parent</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="ow">and</span> <span class="n">expected_parent</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">pyopensn_path</span><span class="o">.</span><span class="n">parents</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Imported pyopensn from unexpected location: </span><span class="si">{</span><span class="n">pyopensn_path</span><span class="si">}</span><span class="s2">. "</span>
+            <span class="sa">f</span><span class="s2">"Expected under </span><span class="si">{</span><span class="n">expected_parent</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.context</span><span class="w"> </span><span class="kn">import</span> <span class="n">Finalize</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">OrthogonalMeshGenerator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.xs</span><span class="w"> </span><span class="kn">import</span> <span class="n">MultiGroupXS</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.source</span><span class="w"> </span><span class="kn">import</span> <span class="n">VolumetricSource</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.aquad</span><span class="w"> </span><span class="kn">import</span> <span class="n">GLProductQuadrature1DSlab</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.solver</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">DiscreteOrdinatesProblem</span><span class="p">,</span>
+    <span class="n">SteadyStateSourceSolver</span><span class="p">,</span>
+    <span class="n">TransientSolver</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.post</span><span class="w"> </span><span class="kn">import</span> <span class="n">VolumePostprocessor</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">total_flux</span><span class="p">(</span><span class="n">problem</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""Volume-integrated scalar flux summed over all groups."""</span>
     <span class="n">integral</span> <span class="o">=</span> <span class="n">VolumePostprocessor</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">,</span> <span class="n">value_type</span><span class="o">=</span><span class="s2">"integral"</span><span class="p">)</span>
@@ -513,7 +512,9 @@
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
-<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="s2">"opensn_console"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">globals</span><span class="p">():</span>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+
+<span class="k">if</span> <span class="s2">"IPython"</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">modules</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">IPython</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_ipython</span>
 
     <span class="k">if</span> <span class="n">get_ipython</span><span class="p">()</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>

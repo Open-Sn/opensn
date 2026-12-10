@@ -104,8 +104,17 @@
 The bindings are generated using the <a class="reference external" href="https://github.com/pybind/pybind11">pybind11</a>
 library. Additional packages such as <a class="reference external" href="https://numpy.org">NumPy</a> are also
 required to build the bindings.</p>
-<p>Currently, there are two ways to access the Python bindings: either through a
-<strong>console</strong> or through a <strong>module</strong>.</p>
+<p>There are two ways to access the Python bindings: through the <strong>console</strong> or
+through the <strong>module</strong>. Both provide the same <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> package with the same
+submodules, so inputs import the same names in both. <code class="docutils literal notranslate"><span class="pre">py_pyopensn</span></code> binds the
+package. The module calls it when Python imports it, and the console, which
+does not load the module, registers it as a built-in module. An application
+built on the console binds its own classes in a submodule with
+<code class="docutils literal notranslate"><span class="pre">Console::BindModule(submodule,</span> <span class="pre">bind_function)</span></code>, so that its inputs import
+them from <code class="docutils literal notranslate"><span class="pre">pyopensn.&lt;submodule&gt;</span></code>. An application links the <code class="docutils literal notranslate"><span class="pre">opensn::opensn</span></code>
+and <code class="docutils literal notranslate"><span class="pre">opensn::libopensnpy</span></code> CMake targets. <code class="docutils literal notranslate"><span class="pre">libopensnpy</span></code> holds the console,
+which provides <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> as a built-in module, and links
+<code class="docutils literal notranslate"><span class="pre">opensn::libopensnpy_bindings</span></code>, the bindings that the Python module also uses.</p>
 <p>All binding code is located in the <code class="docutils literal notranslate"><span class="pre">python/lib</span></code> directory.</p>
 <section id="namespaces">
 <h2>Namespaces<a class="headerlink" href="#namespaces" title="Link to this heading"></a></h2>
@@ -114,7 +123,7 @@ namespaces to organize related functionality:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">aquad</span></code> — for angular quadrature</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">context</span></code> — for program context and settings, such as verbosity, color
-output, and Caliper profiling (accessible only through the module)</p></li>
+output, and Caliper profiling</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">fieldfunc</span></code> — for field functions</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">logvol</span></code> — for logical volumes</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">math</span></code> — for math-related functionality</p></li>

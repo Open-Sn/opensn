@@ -289,12 +289,15 @@ users and developers working on the OpenSn code base.</p>
 <p><strong>OpenSn</strong> provides a Python interface. It is available in two formats: a
 console application <code class="docutils literal notranslate"><span class="pre">opensn</span></code> and a Python module <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code>.</p>
 <p>Classes and functions in the Python interface are detailed in <a class="reference internal" href="../pyapi/index.html#pyapi"><span class="std std-ref">Python API</span></a>.</p>
-<div class="admonition attention">
-<p class="admonition-title">Attention</p>
-<p>The console and the module are <strong>not compatible</strong> with each other. Attempting
-to import the module within the console will result in an import error. Users
-should select one approach and maintain consistent coding style throughout.</p>
+<p>An input imports OpenSn’s classes and functions from the submodules of
+<code class="docutils literal notranslate"><span class="pre">pyopensn</span></code>, and the same input runs in the console and with the module:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">OrthogonalMeshGenerator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.solver</span><span class="w"> </span><span class="kn">import</span> <span class="n">DiscreteOrdinatesProblem</span>
+</pre></div>
 </div>
+<p>The console does not load the Python module. It is built with the same
+bindings and provides <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> itself, so it runs inputs without the
+module installed, and a <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> installed in its Python is not used.</p>
 <section id="console-application">
 <h3>Console application<a class="headerlink" href="#console-application" title="Link to this heading"></a></h3>
 <p>To compile the console application:</p>
@@ -337,12 +340,15 @@ exit, so disable leak detection:</p>
 </pre></div>
 </div>
 </div>
-<div class="admonition danger">
-<p class="admonition-title">Danger</p>
-<p>In the console application, all classes and functions are implicitly imported
-into the <code class="docutils literal notranslate"><span class="pre">__main__</span></code> module at startup. Therefore, omit submodule prefixes
-when referring to class or function names. Additionally, avoid redefining any
-<strong>OpenSn</strong> class or function names to prevent naming conflicts.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Earlier consoles did not provide <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code>. They defined every class and
+function in the input’s globals, and <code class="docutils literal notranslate"><span class="pre">opensn_console</span></code>, which inputs
+checked to import from <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> only with the module. The console still
+defines these names, so such inputs run, and it warns when an input uses a
+name without importing it or checks for <code class="docutils literal notranslate"><span class="pre">opensn_console</span></code>. These names are
+deprecated, and a future release will remove them. Import from <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code>
+instead.</p>
 </div>
 <p>The console initializes and finalizes MPI on <code class="docutils literal notranslate"><span class="pre">MPI_COMM_WORLD</span></code>. An input uses
 <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> for its own MPI work, as it does with the module, and <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code>
@@ -353,6 +359,12 @@ neither initializes nor finalizes MPI in the console:</p>
 <span class="n">size</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">COMM_WORLD</span><span class="o">.</span><span class="n">size</span>
 </pre></div>
 </div>
+<p>Finalization differs. In the console, <code class="docutils literal notranslate"><span class="pre">context.Finalize</span></code> does nothing, and
+an input that calls <code class="docutils literal notranslate"><span class="pre">MPI.Finalize()</span></code> stops the console with an error. A
+notebook that finalizes OpenSn and MPI itself, as Jupyter requires, does so
+only when it runs under IPython, as the documentation of
+<code class="docutils literal notranslate"><span class="pre">context.Finalize</span></code> shows. The same input then runs in the console and with
+the module.</p>
 </section>
 <section id="gpu-builds">
 <h3>GPU builds<a class="headerlink" href="#gpu-builds" title="Link to this heading"></a></h3>

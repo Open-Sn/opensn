@@ -52,15 +52,14 @@
     "\n",
     "rank = MPI.COMM_WORLD.rank\n",
     "\n",
-    "if \"opensn_console\" not in globals():\n",
-    "    from pyopensn.aquad import GLProductQuadrature1DSpherical\n",
-    "    from pyopensn.context import Finalize, UseColor\n",
-    "    from pyopensn.fieldfunc import FieldFunctionInterpolationVolume\n",
-    "    from pyopensn.logvol import RPPLogicalVolume\n",
-    "    from pyopensn.mesh import OrthogonalMeshGenerator\n",
-    "    from pyopensn.solver import DiscreteOrdinatesCurvilinearProblem, SteadyStateSourceSolver\n",
-    "    from pyopensn.xs import MultiGroupXS\n",
-    "    UseColor(False)"
+    "from pyopensn.aquad import GLProductQuadrature1DSpherical\n",
+    "from pyopensn.context import Finalize, UseColor\n",
+    "from pyopensn.fieldfunc import FieldFunctionInterpolationVolume\n",
+    "from pyopensn.logvol import RPPLogicalVolume\n",
+    "from pyopensn.mesh import OrthogonalMeshGenerator\n",
+    "from pyopensn.solver import DiscreteOrdinatesCurvilinearProblem, SteadyStateSourceSolver\n",
+    "from pyopensn.xs import MultiGroupXS\n",
+    "UseColor(False)"
    ]
   },
   {
@@ -376,7 +375,9 @@
    "metadata": {},
    "outputs": [],
    "source": [
-    "if \"opensn_console\" not in globals():\n",
+    "import sys\n",
+    "\n",
+    "if \"IPython\" in sys.modules:\n",
     "    from IPython import get_ipython\n",
     "\n",
     "    if get_ipython() is not None:\n",

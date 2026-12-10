@@ -193,7 +193,7 @@
 <section id="Geometry">
 <h2><span class="section-number">6.2.4.2. </span>Geometry<a class="headerlink" href="#Geometry" title="Link to this heading"></a></h2>
 <p>In this example, we define a 2D multigroup, source-driven detector response problem. The neutron source is modeled as a circular region of Cf-252 encased in 0.1 cm of stainless steel (SS-316). Two He-3 detectors are then defined as circular regions of He-3 within SS-316 sleeves, each embedded in a <span class="math notranslate nohighlight">\(10\text{cm}\times 10\text{cm}\)</span> block of high-density polyethylene (HDPE). The geometric layout of the problem is shown below:</p>
-<p><img alt="07431f573bc846918fe20a25ce34a08e" src="../../../../_images/glovebox_geom.png" /></p>
+<p><img alt="1a94ab8916304d3fb82bf111b1d77b76" src="../../../../_images/glovebox_geom.png" /></p>
 <hr class="docutils" />
 </section>
 <section id="Mesh">
@@ -212,9 +212,9 @@
 </pre></div>
 </div>
 </div>
-<p><img alt="82a29c20a1334a57b2df2b924c84e213" src="../../../../_images/glovebox_mesh.png" /></p>
-<p><img alt="75a5d046181e41ff8b43e3beff45957d" class="no-scaled-link" src="../../../../_images/det_mesh.png" width="400" /></p>
-<p><img alt="c7434370da164d23b7e0bc8be48bd9c0" class="no-scaled-link" src="../../../../_images/src_mesh.png" width="400" /></p>
+<p><img alt="9d8ae432b993465f8548e1d2127421b9" src="../../../../_images/glovebox_mesh.png" /></p>
+<p><img alt="dc577820ec054135bf4bb9a5e8c91885" class="no-scaled-link" src="../../../../_images/det_mesh.png" width="400" /></p>
+<p><img alt="81fd0c0811184e44b1ed282143cdbc5e" class="no-scaled-link" src="../../../../_images/src_mesh.png" width="400" /></p>
 <p>The total cell count for this mesh is 8,214.</p>
 <section id="Cross-Sections">
 <h3><span class="section-number">6.2.4.3.1. </span>Cross Sections<a class="headerlink" href="#Cross-Sections" title="Link to this heading"></a></h3>
@@ -482,14 +482,14 @@
 </div>
 <p>Detector 1:</p>
 <p>[1.353, 2.231] MeV</p>
-<p><img alt="7b9f8a56d1c64eceb72b79c2c4050cd1" src="../../../../_images/det1_g3.png" /></p>
+<p><img alt="6aa7a7ad28704140a39c0191dda88c94" src="../../../../_images/det1_g3.png" /></p>
 <p>[2.2e-07, 2.5e-07] MeV</p>
-<p><img alt="62d2af1d35064248b8fb5d613ed20329" src="../../../../_images/det1_g52.png" /></p>
+<p><img alt="88f6271625b34df391d3803b8c8115bf" src="../../../../_images/det1_g52.png" /></p>
 <p>Detector 2:</p>
 <p>[1.353, 2.231] MeV</p>
-<p><img alt="743b5ce3488946c384e27626ad618e6e" src="../../../../_images/det2_g3.png" /></p>
+<p><img alt="92f0c5dd26104619ab56d70ae187dc9c" src="../../../../_images/det2_g3.png" /></p>
 <p>[2.2e-07, 2.5e-07] MeV</p>
-<p><img alt="e7e5169dd2094de28f5efb4a9cb582c6" src="../../../../_images/det2_g52.png" /></p>
+<p><img alt="1c1483009a1444868d479e16f710fec5" src="../../../../_images/det2_g52.png" /></p>
 </section>
 </section>
 <section id="Finalize-(for-Jupyter-Notebook-only)">
@@ -500,15 +500,18 @@
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
-<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">IPython</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_ipython</span>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">finalize_env</span><span class="p">():</span>
     <span class="n">Finalize</span><span class="p">()</span>
     <span class="n">MPI</span><span class="o">.</span><span class="n">Finalize</span><span class="p">()</span>
 
-<span class="n">ipython_instance</span> <span class="o">=</span> <span class="n">get_ipython</span><span class="p">()</span>
-<span class="k">if</span> <span class="n">ipython_instance</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-    <span class="n">ipython_instance</span><span class="o">.</span><span class="n">events</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"post_execute"</span><span class="p">,</span> <span class="n">finalize_env</span><span class="p">)</span>
+<span class="k">if</span> <span class="s2">"IPython"</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">modules</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">IPython</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_ipython</span>
+
+    <span class="n">ipython_instance</span> <span class="o">=</span> <span class="n">get_ipython</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">ipython_instance</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">ipython_instance</span><span class="o">.</span><span class="n">events</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"post_execute"</span><span class="p">,</span> <span class="n">finalize_env</span><span class="p">)</span>
 
 <span class="c1"># Every rank must finish reading the files before rank 0 removes them</span>
 <span class="n">barrier</span><span class="p">()</span>

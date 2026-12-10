@@ -486,9 +486,8 @@ multiple-program MPI launch with the receiver.</p>
 <span class="go">mpirun -np 8 &lt;receiver&gt; -parallel        # in a second terminal or job step</span>
 </pre></div>
 </div>
-<p>In the Python module, replace <code class="docutils literal notranslate"><span class="pre">opensn</span> <span class="pre">-i</span></code> with <code class="docutils literal notranslate"><span class="pre">python</span></code>. In the console,
-<code class="docutils literal notranslate"><span class="pre">PreciceAdapter</span></code> is available without an import; in the Python module, import
-it from <code class="docutils literal notranslate"><span class="pre">pyopensn.coupling</span></code>.</p>
+<p>In the Python module, replace <code class="docutils literal notranslate"><span class="pre">opensn</span> <span class="pre">-i</span></code> with <code class="docutils literal notranslate"><span class="pre">python</span></code>. In both, import
+<code class="docutils literal notranslate"><span class="pre">PreciceAdapter</span></code> from <code class="docutils literal notranslate"><span class="pre">pyopensn.coupling</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">WriteSteadyCellPower</span></code> blocks until the coupling finishes and may be called
 once per adapter. Before transferring, it checks that the coupled mesh is
 nonempty and that every cell power is finite and nonnegative, and logs the total:</p>
@@ -535,14 +534,13 @@ CSDA data and energies in MeV; <code class="docutils literal notranslate"><span 
 
 <span class="n">rank</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">COMM_WORLD</span><span class="o">.</span><span class="n">rank</span>
 
-<span class="k">if</span> <span class="s2">"opensn_console"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">globals</span><span class="p">():</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">OrthogonalMeshGenerator</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.logvol</span><span class="w"> </span><span class="kn">import</span> <span class="n">RPPLogicalVolume</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.xs</span><span class="w"> </span><span class="kn">import</span> <span class="n">MultiGroupXS</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.source</span><span class="w"> </span><span class="kn">import</span> <span class="n">VolumetricSource</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.aquad</span><span class="w"> </span><span class="kn">import</span> <span class="n">GLCProductQuadrature2DXY</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.solver</span><span class="w"> </span><span class="kn">import</span> <span class="n">DiscreteOrdinatesProblem</span><span class="p">,</span> <span class="n">SteadyStateSourceSolver</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.coupling</span><span class="w"> </span><span class="kn">import</span> <span class="n">PreciceAdapter</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">OrthogonalMeshGenerator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.logvol</span><span class="w"> </span><span class="kn">import</span> <span class="n">RPPLogicalVolume</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.xs</span><span class="w"> </span><span class="kn">import</span> <span class="n">MultiGroupXS</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.source</span><span class="w"> </span><span class="kn">import</span> <span class="n">VolumetricSource</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.aquad</span><span class="w"> </span><span class="kn">import</span> <span class="n">GLCProductQuadrature2DXY</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.solver</span><span class="w"> </span><span class="kn">import</span> <span class="n">DiscreteOrdinatesProblem</span><span class="p">,</span> <span class="n">SteadyStateSourceSolver</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.coupling</span><span class="w"> </span><span class="kn">import</span> <span class="n">PreciceAdapter</span>
 
 <span class="n">xs_file</span> <span class="o">=</span> <span class="s2">"electrons.bxslib"</span>           <span class="c1"># CEPXS library with CSDA data, energies in MeV</span>
 <span class="n">num_groups</span> <span class="o">=</span> <span class="mi">3</span>                         <span class="c1"># groups in xs_file</span>
@@ -638,13 +636,12 @@ as the target and omit <code class="docutils literal notranslate"><span class="p
 
 <span class="n">rank</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">COMM_WORLD</span><span class="o">.</span><span class="n">rank</span>
 
-<span class="k">if</span> <span class="s2">"opensn_console"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="nb">globals</span><span class="p">():</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">OrthogonalMeshGenerator</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.logvol</span><span class="w"> </span><span class="kn">import</span> <span class="n">RCCLogicalVolume</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.xs</span><span class="w"> </span><span class="kn">import</span> <span class="n">MultiGroupXS</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.aquad</span><span class="w"> </span><span class="kn">import</span> <span class="n">GLCProductQuadrature2DXY</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.solver</span><span class="w"> </span><span class="kn">import</span> <span class="n">DiscreteOrdinatesProblem</span><span class="p">,</span> <span class="n">PowerIterationKEigenSolver</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.coupling</span><span class="w"> </span><span class="kn">import</span> <span class="n">PreciceAdapter</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">OrthogonalMeshGenerator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.logvol</span><span class="w"> </span><span class="kn">import</span> <span class="n">RCCLogicalVolume</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.xs</span><span class="w"> </span><span class="kn">import</span> <span class="n">MultiGroupXS</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.aquad</span><span class="w"> </span><span class="kn">import</span> <span class="n">GLCProductQuadrature2DXY</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.solver</span><span class="w"> </span><span class="kn">import</span> <span class="n">DiscreteOrdinatesProblem</span><span class="p">,</span> <span class="n">PowerIterationKEigenSolver</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.coupling</span><span class="w"> </span><span class="kn">import</span> <span class="n">PreciceAdapter</span>
 
 <span class="n">fuel_xs_file</span> <span class="o">=</span> <span class="s2">"XS_UO2.xs"</span>             <span class="c1"># fissile material, OpenSn format</span>
 <span class="n">water_xs_file</span> <span class="o">=</span> <span class="s2">"XS_water.xs"</span>          <span class="c1"># moderator, OpenSn format</span>

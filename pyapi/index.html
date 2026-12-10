@@ -866,8 +866,8 @@ configured angular-flux storage setting is otherwise unchanged.</p>
 <section id="logging">
 <h2>Logging<a class="headerlink" href="#logging" title="Link to this heading"></a></h2>
 <p>These functions write to the OpenSn log, which starts every line with the rank
-and the elapsed program time. In the module mode they are in
-<code class="docutils literal notranslate"><span class="pre">pyopensn.context</span></code>. In the console mode they are available without an import.</p>
+and the elapsed program time. They are in <code class="docutils literal notranslate"><span class="pre">pyopensn.context</span></code> in the console
+and the module.</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="generated/pyopensn.context.Log.html#pyopensn.context.Log" title="pyopensn.context.Log"><code class="xref py py-obj docutils literal notranslate"><span class="pre">context.Log</span></code></a></p></td>
@@ -884,10 +884,11 @@ and the elapsed program time. In the module mode they are in
 </section>
 <section id="settings">
 <h2>Settings<a class="headerlink" href="#settings" title="Link to this heading"></a></h2>
-<div class="admonition important">
-<p class="admonition-title">Important</p>
-<p>Functions in this section are only available to the module mode. For the
-console mode, refer to <code class="docutils literal notranslate"><span class="pre">opensn</span> <span class="pre">--help</span></code> for more information.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>In the console, the command-line options listed by <code class="docutils literal notranslate"><span class="pre">opensn</span> <span class="pre">--help</span></code> also
+set these. In the console, <code class="docutils literal notranslate"><span class="pre">context.Finalize</span></code> does nothing, because the
+console finalizes OpenSn after the input ends.</p>
 </div>
 <section id="logs">
 <h3>Logs<a class="headerlink" href="#logs" title="Link to this heading"></a></h3>

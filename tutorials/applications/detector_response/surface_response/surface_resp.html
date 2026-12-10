@@ -194,7 +194,7 @@ source, which shows where the response passes through the problem.</p>
 <section id="Geometry">
 <h2><span class="section-number">6.2.5.2. </span>Geometry<a class="headerlink" href="#Geometry" title="Link to this heading"></a></h2>
 <p>The geometry is that of the glovebox examples: a Cf-252 source encased in 0.1 cm of SS-316 at <span class="math notranslate nohighlight">\((27, 10)\)</span> cm, and two He-3 detectors in SS-316 sleeves, each embedded in a <span class="math notranslate nohighlight">\(10\text{cm}\times 10\text{cm}\)</span> block of high-density polyethylene (HDPE), at <span class="math notranslate nohighlight">\((7, 10)\)</span> cm (detector-1) and <span class="math notranslate nohighlight">\((47, 10)\)</span> cm (detector-2):</p>
-<p><img alt="8e48610d43774f59bfe595d7ad2bfe6f" src="../../../../_images/glovebox_geom.png" /></p>
+<p><img alt="942061d0e6a749848858580c5ad9b411" src="../../../../_images/glovebox_geom.png" /></p>
 </section>
 <section id="Mesh">
 <h2><span class="section-number">6.2.5.3. </span>Mesh<a class="headerlink" href="#Mesh" title="Link to this heading"></a></h2>
@@ -212,7 +212,7 @@ source, which shows where the response passes through the problem.</p>
 </pre></div>
 </div>
 </div>
-<p><img alt="2466bb3e11dc43c1ac3557a7f564545b" src="../../../../_images/glovebox_mesh_slices.png" /></p>
+<p><img alt="c23d3cfb0acc4853ac881b63a5863ba3" src="../../../../_images/glovebox_mesh_slices.png" /></p>
 <section id="Cross-Sections">
 <h3><span class="section-number">6.2.5.3.1. </span>Cross Sections<a class="headerlink" href="#Cross-Sections" title="Link to this heading"></a></h3>
 <p>In this problem we are running a multigroup problem for the absorption reaction rate in a He-3 glovebox. This begins with importing our multigroup cross sections. In this case we will be using the WIMS69 group structure for 5 materials:</p>
@@ -599,15 +599,18 @@ along <span class="math notranslate nohighlight">\(-x\)</span>, as <code class="
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
-<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">IPython</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_ipython</span>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 
 <span class="k">def</span><span class="w"> </span><span class="nf">finalize_env</span><span class="p">():</span>
     <span class="n">Finalize</span><span class="p">()</span>
     <span class="n">MPI</span><span class="o">.</span><span class="n">Finalize</span><span class="p">()</span>
 
-<span class="n">ipython_instance</span> <span class="o">=</span> <span class="n">get_ipython</span><span class="p">()</span>
-<span class="k">if</span> <span class="n">ipython_instance</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-    <span class="n">ipython_instance</span><span class="o">.</span><span class="n">events</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"post_execute"</span><span class="p">,</span> <span class="n">finalize_env</span><span class="p">)</span>
+<span class="k">if</span> <span class="s2">"IPython"</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">modules</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">IPython</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_ipython</span>
+
+    <span class="n">ipython_instance</span> <span class="o">=</span> <span class="n">get_ipython</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">ipython_instance</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">ipython_instance</span><span class="o">.</span><span class="n">events</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"post_execute"</span><span class="p">,</span> <span class="n">finalize_env</span><span class="p">)</span>
 
 <span class="n">os</span><span class="o">.</span><span class="n">system</span><span class="p">(</span><span class="s2">"rm -rf Data"</span><span class="p">)</span>
 </pre></div>

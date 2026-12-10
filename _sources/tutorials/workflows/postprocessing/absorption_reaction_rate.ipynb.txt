@@ -96,8 +96,11 @@
     "    print(f\"Absorption reaction rate={absorption_rate:.8e}\")\n",
     "assert abs(absorption_rate - 1.2) < 1.0e-6\n",
     "\n",
-    "if \"opensn_console\" not in globals():\n",
+    "import sys\n",
+    "\n",
+    "if \"IPython\" in sys.modules:\n",
     "    from IPython import get_ipython\n",
+    "\n",
     "    if get_ipython() is not None:\n",
     "        Finalize()\n",
     "        MPI.Finalize()"
