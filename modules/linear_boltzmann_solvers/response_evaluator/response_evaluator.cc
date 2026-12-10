@@ -66,6 +66,7 @@ ResponseEvaluator::GetOptionsBlock()
     "sources", ParameterBlock(), "An array of tables containing source specification information.");
   // Each "sources" entry follows the "response::SourceOptionsBlock" parameter-block schema.
 
+  params.SetErrorOriginScope("ResponseEvaluator options");
   return params;
 }
 
@@ -120,6 +121,7 @@ ResponseEvaluator::GetDataOptionsBlock()
     "names (both stored sides are read). A single side tag is accepted only together with its "
     "other side.");
 
+  params.SetErrorOriginScope("ResponseEvaluator data options");
   return params;
 }
 
@@ -193,6 +195,7 @@ ResponseEvaluator::GetSourceOptionsBlock()
   // Each "boundary" entry follows the "response::BoundarySourceOptionsBlock" parameter-block
   // schema.
 
+  params.SetErrorOriginScope("ResponseEvaluator source options");
   return params;
 }
 
@@ -210,6 +213,7 @@ ResponseEvaluator::GetBoundarySourceOptionsBlock()
                                            "of isotropic strength per group");
   params.ConstrainParameterRange("type", AllowableRangeList::New({"isotropic"}));
 
+  params.SetErrorOriginScope("ResponseEvaluator boundary source");
   return params;
 }
 
@@ -278,6 +282,7 @@ ResponseEvaluator::GetMaterialSourceOptionsBlock()
   params.AddRequiredParameter<unsigned int>("block_id", "The block id the source belongs to.");
   params.AddRequiredParameterArray("strength", "The group-wise material source strength.");
 
+  params.SetErrorOriginScope("ResponseEvaluator material source");
   return params;
 }
 
