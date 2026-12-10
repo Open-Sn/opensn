@@ -5,10 +5,9 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-if "opensn_console" not in globals():
-    from pyopensn.logvol import SurfaceMeshLogicalVolume
-    from pyopensn.math import Vector3
-    from pyopensn.mesh import SurfaceMesh
+from pyopensn.logvol import SurfaceMeshLogicalVolume
+from pyopensn.math import Vector3
+from pyopensn.mesh import SurfaceMesh
 
 with TemporaryDirectory(dir=".") as folder:
     mesh_file = Path(folder) / "tetrahedron.obj"

@@ -5,8 +5,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-if "opensn_console" not in globals():
-    from pyopensn.mesh import FromFileMeshGenerator, OrthogonalMeshGenerator
+from pyopensn.mesh import FromFileMeshGenerator, OrthogonalMeshGenerator
 
 mesh = OrthogonalMeshGenerator(node_sets=[[0, 1, 2, 3], [0, 2, 4]]).Execute()
 mesh.SetUniformBlockID(0)
