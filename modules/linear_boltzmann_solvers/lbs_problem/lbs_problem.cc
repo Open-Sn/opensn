@@ -617,7 +617,6 @@ InputParameters
 LBSProblem::GetOptionsBlock()
 {
   InputParameters params;
-  params.SetErrorOriginScope("LBSProblem options");
 
   params.AddOptionalParameter("max_mpi_message_size",
                               4194304,
@@ -758,6 +757,8 @@ LBSProblem::GetOptionsBlock()
     "power_default_kappa",
     AllowableRangeLowHighLimit::New(0.0, std::numeric_limits<double>::max(), false));
 
+  // Set last, so that every option names the block in its errors.
+  params.SetErrorOriginScope("LBSProblem options");
   return params;
 }
 
@@ -767,6 +768,7 @@ LBSProblem::GetXSMapEntryBlock()
   InputParameters params;
   params.AddRequiredParameterArray("block_ids", "Mesh block IDs");
   params.AddRequiredParameter<std::shared_ptr<MultiGroupXS>>("xs", "Cross-section object");
+  params.SetErrorOriginScope("LBSProblem xs_map entry");
   return params;
 }
 
