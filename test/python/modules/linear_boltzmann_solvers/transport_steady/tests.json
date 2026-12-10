@@ -3562,5 +3562,77 @@
         "abs_tol": 0
       }
     ]
+  },
+  {
+    "file": "transport_2d_dsa_void_gap.py",
+    "comment": "Forward WGDSA and TGDSA with a void gap (V / S = 3 cm). The flux equals the unaccelerated GMRES flux to the solver tolerances. TGDSA collapses V / S in the void: 50 sweeps (within max(2, 2%)), 60 with the bounded coefficient of dsa_void_sigma_tr = 0.",
+    "num_procs": 2,
+    "args": [
+      "mode=\"tgdsa\""
+    ],
+    "outfileprefix": "transport_2d_dsa_void_gap_tgdsa",
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "DSA_VOID_SWEEPS",
+        "goldvalue": 50,
+        "abs_tol": 2
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DSA_VOID_REL_DIFF",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      }
+    ]
+  },
+  {
+    "file": "transport_2d_dsa_void_gap.py",
+    "comment": "Adjoint WGDSA and TGDSA with a void gap. The adjoint response over the source square equals the forward response over the detector square (reciprocity), and the flux equals the unaccelerated adjoint flux. 55 sweeps (within max(2, 2%)), 66 with the bounded coefficient of dsa_void_sigma_tr = 0.",
+    "num_procs": 2,
+    "args": [
+      "mode=\"adjoint\""
+    ],
+    "outfileprefix": "transport_2d_dsa_void_gap_adjoint",
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "DSA_VOID_SWEEPS",
+        "goldvalue": 55,
+        "abs_tol": 2
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DSA_VOID_REL_DIFF",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DSA_VOID_RECIPROCITY_REL_DIFF",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      }
+    ]
+  },
+  {
+    "file": "transport_2d_dsa_void_gap.py",
+    "comment": "Three backward Euler steps with WGDSA and TGDSA and a void gap, whose coefficient includes the time absorption as D0 / (1 + 3 D0 tau) with D0 = V / S. The flux equals that of the unaccelerated transient to the solver tolerances.",
+    "num_procs": 2,
+    "args": [
+      "mode=\"transient\""
+    ],
+    "outfileprefix": "transport_2d_dsa_void_gap_transient",
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "DSA_VOID_REL_DIFF",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      }
+    ]
   }
 ]

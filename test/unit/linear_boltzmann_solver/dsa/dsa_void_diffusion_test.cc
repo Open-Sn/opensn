@@ -3,6 +3,7 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_curvilinear_problem/discrete_ordinates_curvilinear_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/acceleration.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/math/quadratures/angular/curvilinear_product_quadrature.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
@@ -92,11 +93,14 @@ ProblemParams(const std::shared_ptr<Mesh>& grid,
               const std::shared_ptr<AngularQuadrature>& quadrature,
               const std::shared_ptr<MultiGroupXS>& scatterer,
               const std::shared_ptr<MultiGroupXS>& inner,
-              double void_sigma_tr)
+              double void_sigma_tr,
+              bool apply_tgdsa = false)
 {
   ParameterBlock groupset("0");
   groupset.AddParameter(ParameterBlock("groups_from_to", std::vector<int>{0, num_groups - 1}));
   groupset.AddParameter("angular_quadrature", quadrature);
+  if (apply_tgdsa)
+    groupset.AddParameter("apply_tgdsa", true);
   ParameterBlock groupsets("groupsets");
   groupsets.AddParameter(groupset);
   groupsets.ChangeToArray();
@@ -205,4 +209,105 @@ TEST(DSAVoidDiffusionTest, CylindricalRegionUsesRevolvedVolumeAndArea)
     ProblemParams(grid, 1, quadrature, OneGroupXS(1.0), void_xs, 1.0e-12));
 
   ExpectRelativeNear(problem->GetDSADiffusionCoefficient(*void_xs)[0], 11.0 / 30.0);
+}
+
+// PackGroupsetXS adds the time absorption tau = 1/(v theta dt) to the coefficient of a void group
+// as D0 / (1 + 3 D0 tau) with D0 = V / S. A slab cell of unit width with walls on both sides has
+// V / S = 1/2, and 1/v = 2 with 1/(theta dt) = 1/4 gives tau = 1/2, so D = (1/2)/(7/4) = 2/7.
+// The scatterer (sigma_tr = 1) gets 1/(3 (1 + 1/2)) = 2/9.
+TEST(DSAVoidDiffusionTest, PackGroupsetXSAddsTimeAbsorptionToVoidCoefficient)
+{
+  auto grid = BuildMesh({Nodes(3, 4)}, "cartesian");
+  grid->SetUniformBlockID(0);
+  SetBlock1(*grid, {{"zmin", 1.0}, {"zmax", 2.0}}, {"infx", "infy"});
+
+  auto scatterer = LoadXS("NUM_GROUPS 1\nNUM_MOMENTS 1\n"
+                          "SIGMA_T_BEGIN\n0 1.0\nSIGMA_T_END\n"
+                          "INV_VELOCITY_BEGIN\n0 2.0\nINV_VELOCITY_END\n");
+  auto void_xs = LoadXS("NUM_GROUPS 1\nNUM_MOMENTS 1\n"
+                        "SIGMA_T_BEGIN\n0 0.0\nSIGMA_T_END\n"
+                        "INV_VELOCITY_BEGIN\n0 2.0\nINV_VELOCITY_END\n");
+  const auto quadrature =
+    std::shared_ptr<AngularQuadrature>(std::make_shared<GLProductQuadrature1DSlab>(2, 0));
+  auto problem = DiscreteOrdinatesProblem::Create(
+    ProblemParams(grid, 1, quadrature, scatterer, void_xs, 1.0e-12));
+
+  const auto steady = PackGroupsetXS(*problem, 0, 0, 0.0);
+  ExpectRelativeNear(steady.at(1).Dg.at(0), 0.5);
+  ExpectRelativeNear(steady.at(0).Dg.at(0), 1.0 / 3.0);
+
+  const auto transient = PackGroupsetXS(*problem, 0, 0, 0.25);
+  ExpectRelativeNear(transient.at(1).Dg.at(0), 2.0 / 7.0);
+  ExpectRelativeNear(transient.at(1).sigR.at(0), 0.5);
+  ExpectRelativeNear(transient.at(0).Dg.at(0), 2.0 / 9.0);
+}
+
+// The void groups and regions follow the mode. With sigma_t = (2, 1) and the P1 transfer
+// S1[1][0] = 0.9995, the forward transport cross sections are (2 - 0.9995, 1) and the adjoint
+// ones (2, 1 - 0.9995). With the threshold 1e-3 only adjoint group 1 is void, so the forward
+// problem keeps 1/(3 sigma_tr) in both groups. Switching to adjoint mode rebuilds the regions and
+// gives group 1 the V / S of the slab cell, 1/2.
+TEST(DSAVoidDiffusionTest, AdjointModeUsesAdjointTransportCrossSection)
+{
+  auto grid = BuildMesh({Nodes(3, 4)}, "cartesian");
+  grid->SetUniformBlockID(0);
+  SetBlock1(*grid, {{"zmin", 1.0}, {"zmax", 2.0}}, {"infx", "infy"});
+
+  auto scatterer = LoadXS("NUM_GROUPS 2\nNUM_MOMENTS 1\n"
+                          "SIGMA_T_BEGIN\n0 1.0\n1 1.0\nSIGMA_T_END\n");
+  auto forward_peaked = LoadXS("NUM_GROUPS 2\nNUM_MOMENTS 2\n"
+                               "SIGMA_T_BEGIN\n0 2.0\n1 1.0\nSIGMA_T_END\n"
+                               "TRANSFER_MOMENTS_BEGIN\n"
+                               "M_GFROM_GTO_VAL 0 0 1 1.0\n"
+                               "M_GFROM_GTO_VAL 1 0 1 0.9995\n"
+                               "TRANSFER_MOMENTS_END\n");
+  const auto quadrature =
+    std::shared_ptr<AngularQuadrature>(std::make_shared<GLProductQuadrature1DSlab>(2, 1));
+  auto problem = DiscreteOrdinatesProblem::Create(
+    ProblemParams(grid, 2, quadrature, scatterer, forward_peaked, 1.0e-3));
+
+  auto diffusion = problem->GetDSADiffusionCoefficient(*forward_peaked);
+  ASSERT_EQ(diffusion.size(), 2U);
+  ExpectRelativeNear(diffusion[0], 1.0 / (3.0 * (2.0 - 0.9995)));
+  ExpectRelativeNear(diffusion[1], 1.0 / 3.0);
+
+  problem->SetAdjoint(true);
+  diffusion = problem->GetDSADiffusionCoefficient(*forward_peaked);
+  ExpectRelativeNear(diffusion[0], 1.0 / 6.0);
+  ExpectRelativeNear(diffusion[1], 0.5);
+
+  problem->SetAdjoint(false);
+  diffusion = problem->GetDSADiffusionCoefficient(*forward_peaked);
+  ExpectRelativeNear(diffusion[0], 1.0 / (3.0 * (2.0 - 0.9995)));
+  ExpectRelativeNear(diffusion[1], 1.0 / 3.0);
+}
+
+// TGDSA collapses the coefficients of the acceleration methods. A void material has no
+// group-to-group scattering, so its two-grid spectrum is flat and its collapsed coefficient is
+// the V / S of the slab cell, 1/2, in both groups.
+TEST(DSAVoidDiffusionTest, TwoGridCollapsedCoefficientUsesVoidCoefficient)
+{
+  auto grid = BuildMesh({Nodes(3, 4)}, "cartesian");
+  grid->SetUniformBlockID(0);
+  SetBlock1(*grid, {{"zmin", 1.0}, {"zmax", 2.0}}, {"infx", "infy"});
+
+  auto scatterer = LoadXS("NUM_GROUPS 2\nNUM_MOMENTS 1\n"
+                          "SIGMA_T_BEGIN\n0 1.0\n1 2.0\nSIGMA_T_END\n"
+                          "TRANSFER_MOMENTS_BEGIN\n"
+                          "M_GFROM_GTO_VAL 0 0 0 0.8\n"
+                          "M_GFROM_GTO_VAL 0 0 1 0.15\n"
+                          "M_GFROM_GTO_VAL 0 1 0 0.05\n"
+                          "M_GFROM_GTO_VAL 0 1 1 1.9\n"
+                          "TRANSFER_MOMENTS_END\n");
+  auto void_xs = LoadXS("NUM_GROUPS 2\nNUM_MOMENTS 1\n"
+                        "SIGMA_T_BEGIN\n0 0.0\n1 0.0\nSIGMA_T_END\n"
+                        "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.0\n"
+                        "TRANSFER_MOMENTS_END\n");
+  const auto quadrature =
+    std::shared_ptr<AngularQuadrature>(std::make_shared<GLProductQuadrature1DSlab>(2, 0));
+  auto problem = DiscreteOrdinatesProblem::Create(
+    ProblemParams(grid, 2, quadrature, scatterer, void_xs, 1.0e-12, true));
+
+  const auto& tginfo = problem->GetGroupsets().at(0).tg_acceleration_info_.map_mat_id_2_tginfo;
+  ExpectRelativeNear(tginfo.at(1).collapsed_D, 0.5);
 }

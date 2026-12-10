@@ -2222,5 +2222,65 @@
       {"type": "KeyValuePair", "key": "KHET_EDEP_REFL_REL_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
       {"type": "KeyValuePair", "key": "KHET_EDEP_ABSENT_MAX=", "goldvalue": 0, "abs_tol": 0}
     ]
+  },
+  {
+    "file": "keigen_dsa_void_gap.py",
+    "comment": "SCDSA power iteration with a void gap (V / S = 3 cm). k equals unaccelerated power iteration to the k tolerance. 944 sweeps (within max(2, 2%)), 1177 with the bounded coefficient of dsa_void_sigma_tr = 0.",
+    "num_procs": 2,
+    "args": [
+      "accel=\"scdsa\""
+    ],
+    "outfileprefix": "keigen_dsa_void_gap_scdsa",
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "KV_CONVERGED",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KV_SWEEPS",
+        "goldvalue": 944,
+        "abs_tol": 19
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KV_K_DIFF_PCM",
+        "goldvalue": 0.0,
+        "abs_tol": 0.001
+      }
+    ]
+  },
+  {
+    "file": "keigen_dsa_void_gap.py",
+    "comment": "CMFD power iteration with a void gap. k equals unaccelerated power iteration to the k tolerance. 348 sweeps (within max(2, 2%)). With the bounded coefficient of dsa_void_sigma_tr = 0 CMFD does not converge within 1000 iterations.",
+    "num_procs": 2,
+    "args": [
+      "accel=\"cmfd\""
+    ],
+    "outfileprefix": "keigen_dsa_void_gap_cmfd",
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "KV_CONVERGED",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KV_SWEEPS",
+        "goldvalue": 348,
+        "abs_tol": 7
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KV_K_DIFF_PCM",
+        "goldvalue": 0.0,
+        "abs_tol": 0.001
+      }
+    ]
   }
 ]
