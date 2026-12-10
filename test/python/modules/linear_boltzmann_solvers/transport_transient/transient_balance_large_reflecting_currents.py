@@ -4,12 +4,11 @@
 """Strong circulating currents must cancel before calculating net particle rate."""
 from mpi4py import MPI
 
-if "opensn_console" not in globals():
-    from pyopensn.aquad import GLProductQuadrature1DSlab
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.solver import DiscreteOrdinatesProblem, TransientSolver
-    from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+from pyopensn.aquad import GLProductQuadrature1DSlab
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.solver import DiscreteOrdinatesProblem, TransientSolver
+from pyopensn.source import VolumetricSource
+from pyopensn.xs import MultiGroupXS
 
 mesh = OrthogonalMeshGenerator(node_sets=[[0.0, 0.5, 1.0]]).Execute()
 mesh.SetUniformBlockID(0)

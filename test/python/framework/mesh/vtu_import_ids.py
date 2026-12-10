@@ -7,8 +7,7 @@ Import a VTU with an Int64 material array and sparse, unordered global cell IDs.
 The two triangles have areas 1.0 and 1.5. Each material must keep the area of its own cell.
 """
 
-if "opensn_console" not in globals():
-    from pyopensn.mesh import FromFileMeshGenerator
+from pyopensn.mesh import FromFileMeshGenerator
 
 fixture = """<?xml version="1.0"?>
 <VTKFile type="UnstructuredGrid" version="0.1" byte_order="LittleEndian">
