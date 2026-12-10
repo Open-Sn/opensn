@@ -26,7 +26,7 @@ public:
   InputParameters() = default;
   InputParameters& operator+=(InputParameters other);
 
-  /// Sets the object type string for more descriptive error messages.
+  /// Sets the object type string for more descriptive error messages. It is also the error scope.
   void SetObjectType(const std::string& obj_type);
 
   /// Returns the object type string.
