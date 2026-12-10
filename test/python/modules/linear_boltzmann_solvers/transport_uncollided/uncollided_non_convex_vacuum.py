@@ -17,7 +17,9 @@ the right arm then reaches the source from outside the mesh, through the missing
 zero flux, while the points with x < 2 reach it from inside and have the point kernel. With
 reflecting=True, on one rank, the plane z = 0 is reflecting. The path to the image source of a
 hidden point then leaves the mesh too, which is an error for both tracers; the script prints
-whether the error was raised.
+whether the error was raised. With reentrant_reflecting=True the face x = 2 of the upper arm,
+which faces the missing corner, is reflecting. It is planar, but the right arm lies beyond its
+plane, so it is not a symmetry plane, and the problem rejects it on any number of ranks.
 
 Prints:
   NonConvexHiddenMaxFlux: the largest scalar flux at points of cells that the source cannot see
@@ -28,6 +30,8 @@ Prints:
     not depend on the partition or, to round-off, on the tracer.
   NonConvexImagePathRejected (reflecting=True only): 1 if generation failed with the error for a
     path to an image source that leaves the mesh.
+  NonConvexReentrantPlaneRejected (reentrant_reflecting=True only): 1 if the problem was
+    rejected because the mesh extends beyond the reflecting plane.
 """
 
 import importlib
@@ -62,6 +66,8 @@ if "reflecting" not in globals():
     reflecting = False
 if "boundary_source" not in globals():
     boundary_source = False
+if "reentrant_reflecting" not in globals():
+    reentrant_reflecting = False
 
 
 if __name__ == "__main__":
@@ -80,6 +86,12 @@ if __name__ == "__main__":
         bottom = RPPLogicalVolume(infx=True, infy=True, zmin=-0.01, zmax=0.01)
         grid.SetBoundaryIDFromLogicalVolume(bottom, "zmin", True)
         boundary_conditions = [{"name": "zmin", "type": "reflecting"}]
+    if reentrant_reflecting:
+        # The faces x = 2 of the upper arm, for 2 < y < 4. The faces y = 2 of the right arm have
+        # their centroids at x > 2.25, outside this volume.
+        reentrant = RPPLogicalVolume(xmin=1.99, xmax=2.01, ymin=2.0, ymax=4.0, infz=True)
+        grid.SetBoundaryIDFromLogicalVolume(reentrant, "reentrant", True)
+        boundary_conditions = [{"name": "reentrant", "type": "reflecting"}]
 
     sigma_t = 0.5
     xs = MultiGroupXS()
@@ -103,60 +115,82 @@ if __name__ == "__main__":
     file_name = f"uncollided_non_convex_vacuum{variant}_{ray_tracer}_np{size}.h5"
     if rank == 0 and os.path.exists(file_name):
         os.remove(file_name)
-    problem = UncollidedProblem(
-        mesh=grid,
-        num_groups=1,
-        groupsets=[{"groups_from_to": [0, 0]}],
-        xs_map=[{"block_ids": [0], "xs": xs}],
-        point_sources=[PointSource(location=list(source), strength=[1.0])],
-        boundary_conditions=boundary_conditions,
-        exact_near_source_leakage=True,
-        scattering_order=0,
-        method="ray_trace",
-        ray_tracer=ray_tracer,
-    )
-    solver = UncollidedSolver(problem=problem, file_name=file_name)
-    solver.Initialize()
-
-    if reflecting:
+    if reentrant_reflecting:
         rejected = False
         try:
-            solver.Execute()
+            UncollidedProblem(
+                mesh=grid,
+                num_groups=1,
+                groupsets=[{"groups_from_to": [0, 0]}],
+                xs_map=[{"block_ids": [0], "xs": xs}],
+                point_sources=[PointSource(location=list(source), strength=[1.0])],
+                boundary_conditions=boundary_conditions,
+                scattering_order=0,
+                method="ray_trace",
+                ray_tracer=ray_tracer,
+            )
         except Exception as error:
-            rejected = "leaves the mesh" in str(error) or "left the mesh" in str(error)
+            rejected = 'reflecting boundary "reentrant" is not a symmetry plane' in str(error)
         if rank == 0:
-            print(f"NonConvexImagePathRejected={int(rejected)}")
+            print(f"NonConvexReentrantPlaneRejected={int(rejected)}")
             sys.stdout.flush()
-            if os.path.exists(file_name):
-                os.remove(file_name)
         if not rejected:
-            raise RuntimeError("A path to an image source that leaves the mesh was accepted.")
+            raise RuntimeError("A reflecting boundary that the mesh extends beyond was accepted.")
     else:
-        solver.Execute()
+        problem = UncollidedProblem(
+            mesh=grid,
+            num_groups=1,
+            groupsets=[{"groups_from_to": [0, 0]}],
+            xs_map=[{"block_ids": [0], "xs": xs}],
+            point_sources=[PointSource(location=list(source), strength=[1.0])],
+            boundary_conditions=boundary_conditions,
+            exact_near_source_leakage=True,
+            scattering_order=0,
+            method="ray_trace",
+            ray_tracer=ray_tracer,
+        )
+        solver = UncollidedSolver(problem=problem, file_name=file_name)
+        solver.Initialize()
 
-        scalar_flux = problem.GetScalarFluxFieldFunction()[0]
-        hidden_max = 0.0
-        visible_max_error = 0.0
-        flux_sum = 0.0
-        for point in hidden_points:
-            value = point_value(scalar_flux, point, FieldFunctionInterpolationPoint, Vector3)
-            hidden_max = max(hidden_max, abs(value))
-            flux_sum += value
-        for point in visible_points:
-            value = point_value(scalar_flux, point, FieldFunctionInterpolationPoint, Vector3)
-            exact = uncollided_3d(1.0, sigma_t, source, point)
-            visible_max_error = max(visible_max_error, relative_error(value, exact))
-            flux_sum += value
+        if reflecting:
+            rejected = False
+            try:
+                solver.Execute()
+            except Exception as error:
+                rejected = "leaves the mesh" in str(error) or "left the mesh" in str(error)
+            if rank == 0:
+                print(f"NonConvexImagePathRejected={int(rejected)}")
+                sys.stdout.flush()
+                if os.path.exists(file_name):
+                    os.remove(file_name)
+            if not rejected:
+                raise RuntimeError("A path to an image source that leaves the mesh was accepted.")
+        else:
+            solver.Execute()
 
-        if rank == 0:
-            print(f"NonConvexHiddenMaxFlux={hidden_max:.8e}")
-            print(f"NonConvexVisibleMaxRelativeError={visible_max_error:.8e}")
-            print(f"NonConvexFluxSum={flux_sum:.14e}")
-            sys.stdout.flush()
-            if os.path.exists(file_name):
-                os.remove(file_name)
+            scalar_flux = problem.GetScalarFluxFieldFunction()[0]
+            hidden_max = 0.0
+            visible_max_error = 0.0
+            flux_sum = 0.0
+            for point in hidden_points:
+                value = point_value(scalar_flux, point, FieldFunctionInterpolationPoint, Vector3)
+                hidden_max = max(hidden_max, abs(value))
+                flux_sum += value
+            for point in visible_points:
+                value = point_value(scalar_flux, point, FieldFunctionInterpolationPoint, Vector3)
+                exact = uncollided_3d(1.0, sigma_t, source, point)
+                visible_max_error = max(visible_max_error, relative_error(value, exact))
+                flux_sum += value
 
-        if hidden_max != 0.0:
-            raise RuntimeError(f"Hidden cells have a nonzero flux: {hidden_max}")
-        if visible_max_error > 0.1:
-            raise RuntimeError(f"Scalar-flux error is too large: {visible_max_error}")
+            if rank == 0:
+                print(f"NonConvexHiddenMaxFlux={hidden_max:.8e}")
+                print(f"NonConvexVisibleMaxRelativeError={visible_max_error:.8e}")
+                print(f"NonConvexFluxSum={flux_sum:.14e}")
+                sys.stdout.flush()
+                if os.path.exists(file_name):
+                    os.remove(file_name)
+
+            if hidden_max != 0.0:
+                raise RuntimeError(f"Hidden cells have a nonzero flux: {hidden_max}")
+            if visible_max_error > 0.1:
+                raise RuntimeError(f"Scalar-flux error is too large: {visible_max_error}")

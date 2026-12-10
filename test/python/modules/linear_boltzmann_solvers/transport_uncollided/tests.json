@@ -4872,6 +4872,40 @@
   },
   {
     "file": "uncollided_non_convex_vacuum.py",
+    "comment": "A reflecting boundary on the re-entrant face of an L-shaped domain, planar but with the other arm beyond its plane, is not a symmetry plane and is rejected on 1 rank",
+    "num_procs": 1,
+    "args": [
+      "reentrant_reflecting=True"
+    ],
+    "outfileprefix": "uncollided_non_convex_vacuum_reentrant_reflecting_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexReentrantPlaneRejected=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "uncollided_non_convex_vacuum.py",
+    "comment": "A reflecting boundary on the re-entrant face of an L-shaped domain, planar but with the other arm beyond its plane, is not a symmetry plane and is rejected on 2 ranks",
+    "num_procs": 2,
+    "args": [
+      "reentrant_reflecting=True"
+    ],
+    "outfileprefix": "uncollided_non_convex_vacuum_reentrant_reflecting_np2",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexReentrantPlaneRejected=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "uncollided_non_convex_vacuum.py",
     "comment": "Every cell of an L-shaped domain with vacuum boundaries ray traced against the material hull on 1 rank, with the source on the vacuum face that faces the missing corner: paths from the far arm reach the source from outside the mesh and give zero flux, the number of such paths, point kernel where the source is reached from inside, same flux as the cell walk, balance to round-off",
     "num_procs": 1,
     "args": [

@@ -176,10 +176,11 @@ CreateUncollidedFile(const std::string& file_name, const std::string& error_mess
   if (WritesFileInParallel())
   {
     const H5IdHandle access(H5Pcreate(H5P_FILE_ACCESS), H5Pclose);
-    const bool access_set =
-      access.Id() >= 0 and H5Pset_fapl_mpio(access.Id(), opensn::mpi_comm, MPI_INFO_NULL) >= 0;
-    // H5Fcreate is collective with MPI-IO: every rank calls it, or none does.
-    RequireOnEveryRank(access_set, error_message);
+    // H5Pset_fapl_mpio duplicates the communicator and H5Fcreate is collective with MPI-IO:
+    // the ranks agree before each, so that every rank calls it, or none does.
+    RequireOnEveryRank(access.Id() >= 0, error_message);
+    RequireOnEveryRank(H5Pset_fapl_mpio(access.Id(), opensn::mpi_comm, MPI_INFO_NULL) >= 0,
+                       error_message);
     const hid_t raw_file = H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, access.Id());
     if (raw_file >= 0)
       file_handle.emplace(raw_file);
@@ -911,11 +912,37 @@ UncollidedProblem::ComputeReflectionPlanes(std::vector<std::string>& errors) con
     }
 
     if (not found_face)
+    {
       errors.emplace_back("reflecting boundary \"" + name + "\" has no faces.");
-    else if (not planar)
+      continue;
+    }
+    if (not planar)
+    {
       errors.emplace_back("reflecting boundary \"" + name + "\" is not planar.");
-    else
-      planes.push_back({boundary_id, normal, offset, min_edge});
+      continue;
+    }
+
+    // The images and the folded paths assume that the plane bounds the whole mesh: a path that
+    // crosses the plane is folded back to the domain side, so a cell beyond the plane would be
+    // traced with the materials of its mirror image. The mesh must lie on the domain side of
+    // the plane, as on a face of its bounding box. Its vertices on the plane lie there to
+    // round-off.
+    double beyond = 0.0;
+    for (const auto& cell : grid_->GetLocalCells())
+      for (const auto vertex_id : cell->vertex_ids)
+        beyond = std::max(beyond, normal.Dot(grid_->GlobalVertex(vertex_id)) - offset);
+    if (opensn::mpi_comm.size() > 1)
+      opensn::mpi_comm.all_reduce(beyond, mpi::op::max<double>());
+    if (beyond > std::max(tolerance, 1.0e-8 * min_edge))
+    {
+      std::ostringstream message;
+      message << "reflecting boundary \"" << name << "\" is not a symmetry plane: the mesh "
+              << "extends " << std::scientific << std::setprecision(3) << beyond
+              << " beyond its plane. A reflecting boundary must bound the whole mesh.";
+      errors.emplace_back(message.str());
+      continue;
+    }
+    planes.push_back({boundary_id, normal, offset, min_edge});
   }
 
   for (size_t i = 0; i < planes.size(); ++i)
@@ -2567,8 +2594,11 @@ UncollidedProblem::BuildVolumetricSources()
       opensn::mpi_comm.all_reduce(lower[d], mpi::op::min<double>());
       opensn::mpi_comm.all_reduce(upper[d], mpi::op::max<double>());
     }
+  // Every block of a source is a block of the mesh, so no cell emits only when the strengths
+  // are zero in every group.
   OpenSnInvalidArgumentIf(lower[0] > upper[0],
-                          GetName() + ": the volumetric sources emit in no cell of the mesh.");
+                          GetName() + ": the volumetric sources have zero strength in every "
+                                      "group of every block they name.");
 
   // The images of the box across every combination of the reflecting planes: the rays are
   // folded at the planes, so the emitting region they see is the box with its images.

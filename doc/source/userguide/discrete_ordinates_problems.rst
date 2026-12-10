@@ -1001,7 +1001,10 @@ planes, each physical source point inside the domain produces :math:`2^N-1`
 image contributions.
 
 This construction supports up to three planar, mutually orthogonal symmetry
-planes, such as ``xmin``, ``ymin``, and ``zmin``:
+planes, such as ``xmin``, ``ymin``, and ``zmin``. Each must bound the whole
+mesh: the mesh lies on the domain side of its plane, as on a face of its
+bounding box. A reflecting boundary on a re-entrant face of a non-convex mesh,
+which has cells beyond its plane, is rejected.
 
 .. code-block:: python
 

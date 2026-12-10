@@ -209,7 +209,8 @@ protected:
   void BuildSweepOrdering(const SourcePoint& source_point);
 
   /// Returns the planes of the reflecting boundaries and appends an error for each invalid
-  /// boundary condition.
+  /// boundary condition, including a reflecting boundary that the mesh extends beyond.
+  /// Collective.
   std::vector<ReflectionPlane> ComputeReflectionPlanes(std::vector<std::string>& errors) const;
 
   /**
@@ -656,7 +657,8 @@ protected:
    * reflecting planes, and the polar quadratures of the directions. Collective.
    *
    * \throw std::invalid_argument If a volumetric source names a block that is not a block of
-   *        the mesh, or if the volumetric sources emit in no cell.
+   *        the mesh, or if the volumetric sources have zero strength in every group of every
+   *        block they name.
    */
   void BuildVolumetricSources();
 
