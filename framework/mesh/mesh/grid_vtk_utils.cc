@@ -4,7 +4,11 @@
 #include "framework/mesh/mesh/grid_vtk_utils.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/runtime.h"
+#include "framework/utils/collective_error.h"
+#include "framework/utils/error.h"
 #include "framework/logging/log.h"
+#include <vtkErrorCode.h>
+#include <vtkObjectFactory.h>
 #include <vtkPoints.h>
 #include <vtkPointData.h>
 #include <vtkCellData.h>
@@ -14,6 +18,7 @@
 #include <vtkXMLUnstructuredGridWriter.h>
 #include <vtkXMLPUnstructuredGridWriter.h>
 #include <filesystem>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 
@@ -280,7 +285,7 @@ FindHighestDimension(std::vector<vtkUGridPtrAndName>& ugrid_blocks)
     for (int64_t c = 0; c < num_cells; ++c)
     {
       auto* cell = ugrid.first->GetCell(c);
-      OpenSnLogicalErrorIf(not cell, "Failed to obtain VTK-cell pointer");
+      OpenSnInternalErrorIf(not cell, "Failed to obtain VTK cell " + std::to_string(c) + ".");
       max_dim = std::max(max_dim, cell->GetCellDimension());
     }
   } // for ugrid in block
@@ -292,7 +297,7 @@ vtkUGridPtr
 ConsolidateGridBlocks(std::vector<vtkUGridPtrAndName>& ugrid_blocks,
                       const std::string& block_id_array_name)
 {
-  const std::string fname = "ConsolidateGridBlocks";
+  const std::string fname = "VTK grid block consolidation";
 
   // Determine if all blocks have global-ids
   bool has_global_ids = true;
@@ -309,9 +314,9 @@ ConsolidateGridBlocks(std::vector<vtkUGridPtrAndName>& ugrid_blocks,
     if (not has_block_ids)
     {
       std::ostringstream err;
-      err << fname << ": Grid block " << ugrid_name.second << " does not have \""
-          << block_id_array_name << "\" array.";
-      throw std::logic_error(err.str());
+      err << fname << ": Grid block \"" << ugrid_name.second << "\" does not have a \""
+          << block_id_array_name << "\" cell array.";
+      OpenSnLogicalError(err.str());
     }
   } // for grid_name pairs
 
@@ -333,22 +338,22 @@ ConsolidateGridBlocks(std::vector<vtkUGridPtrAndName>& ugrid_blocks,
                      << consolidated_ugrid->GetNumberOfCells() << " "
                      << consolidated_ugrid->GetNumberOfPoints();
 
-  if (has_global_ids)
+  if (has_global_ids and consolidated_ugrid->GetNumberOfPoints() > 0)
   {
-    const vtkIdType num_points = consolidated_ugrid->GetNumberOfPoints();
-    vtkIdType min_id = num_points;
-    vtkIdType max_id = 0;
-    for (vtkIdType p = 0; p < num_points; ++p)
+    auto* point_gids =
+      vtkIdTypeArray::SafeDownCast(consolidated_ugrid->GetPointData()->GetGlobalIds());
+    if (point_gids)
     {
-      auto* point_gids =
-        vtkIdTypeArray::SafeDownCast(consolidated_ugrid->GetPointData()->GetGlobalIds());
-      auto point_gid = point_gids->GetValue(p);
-
-      min_id = std::min(min_id, point_gid);
-      max_id = std::max(max_id, point_gid);
+      vtkIdType min_id = std::numeric_limits<vtkIdType>::max();
+      vtkIdType max_id = std::numeric_limits<vtkIdType>::min();
+      for (vtkIdType p = 0; p < point_gids->GetNumberOfTuples(); ++p)
+      {
+        const auto point_gid = point_gids->GetValue(p);
+        min_id = std::min(min_id, point_gid);
+        max_id = std::max(max_id, point_gid);
+      }
+      log.Log() << "Minimum and Maximum node-ids " << min_id << " " << max_id;
     }
-
-    log.Log() << "Minimum and Maximum node-ids " << min_id << " " << max_id;
   }
 
   std::map<std::string, size_t> cell_type_count_map;
@@ -356,7 +361,7 @@ ConsolidateGridBlocks(std::vector<vtkUGridPtrAndName>& ugrid_blocks,
   for (int64_t c = 0; c < num_cells; ++c)
   {
     auto* cell = consolidated_ugrid->GetCell(c);
-    OpenSnLogicalErrorIf(not cell, "Failed to obtain VTK-cell pointer");
+    OpenSnInternalErrorIf(not cell, "Failed to obtain VTK cell " + std::to_string(c) + ".");
 
     const auto* cell_type_name = cell->GetClassName();
     cell_type_count_map[cell_type_name] += 1;
@@ -452,81 +457,6 @@ SetBlockIDArrays(std::vector<vtkUGridPtrAndName>& ugrid_blocks)
   }
 }
 
-std::vector<int>
-BuildCellBlockIDsFromField(vtkUGridPtr& ugrid,
-                           const std::string& field_name,
-                           const std::string& file_name)
-{
-  const auto total_cell_count = ugrid->GetNumberOfCells();
-  std::vector<int> block_ids(total_cell_count, -1);
-
-  // Determine if reading cell identifiers
-  vtkDataArray* cell_id_array_ptr = nullptr;
-  if (field_name.empty())
-  {
-    log.Log0Warning() << "A user-supplied field name from which to recover block identifiers has "
-                         "not been found. Block-ids will be left unassigned.";
-    return block_ids;
-  }
-  else
-  {
-    auto* cell_data = ugrid->GetCellData();
-    auto* vtk_abstract_array_ptr = cell_data->GetAbstractArray(field_name.c_str());
-
-    if (not vtk_abstract_array_ptr)
-    {
-      log.Log0Warning() << "The VTU file : \"" << file_name << "\" "
-                        << "does not contain a vtkCellData field of name : \"" << field_name
-                        << "\". Block-ids will be left unassigned.";
-      return block_ids;
-    }
-
-    cell_id_array_ptr = vtkArrayDownCast<vtkDataArray>(vtk_abstract_array_ptr);
-    if (not cell_id_array_ptr)
-    {
-      log.Log0Warning() << "The VTU file : \"" << file_name << "\" "
-                        << "with vtkCellData field of name : \"" << field_name << "\" "
-                        << "cannot be downcast to vtkDataArray. Block-ids will be left "
-                           "unassigned.";
-      return block_ids;
-    }
-
-    const auto cell_id_n_tup = cell_id_array_ptr->GetNumberOfTuples();
-    if (cell_id_n_tup != total_cell_count)
-    {
-      log.Log0Warning() << "The VTU file : \"" << file_name << "\" "
-                        << "with vtkCellData field of name : \"" << field_name
-                        << "\" has n. tuples : " << cell_id_n_tup
-                        << ", but differs from the value expected : " << total_cell_count
-                        << ". Block-ids will be left unassigned.";
-      return block_ids;
-    }
-
-    const auto cell_id_n_val = cell_id_array_ptr->GetNumberOfValues();
-    if (cell_id_n_val != total_cell_count)
-    {
-      log.Log0Warning() << "The VTU file : \"" << file_name << "\" "
-                        << "with vtkCellData field of name : \"" << field_name
-                        << "\" has n. values : " << cell_id_n_val
-                        << ", but differs from the value expected : " << total_cell_count
-                        << ". Block-ids will be left unassigned.";
-      return block_ids;
-    }
-  }
-
-  //  apply cell identifier
-  for (vtkIdType c = 0; c < total_cell_count; ++c)
-  {
-    std::vector<double> cell_id_vec(1);
-    cell_id_array_ptr->GetTuple(c, cell_id_vec.data());
-    const auto mat_id = static_cast<int>(cell_id_vec.front());
-
-    block_ids[c] = mat_id;
-  }
-
-  return block_ids;
-}
-
 vtkNew<vtkUnstructuredGrid>
 PrepareVtkUnstructuredGrid(const std::shared_ptr<Mesh> grid, bool discontinuous)
 {
@@ -542,14 +472,10 @@ PrepareVtkUnstructuredGrid(const std::shared_ptr<Mesh> grid, bool discontinuous)
   block_array->SetName("Block");
   partition_id_array->SetName("Partition");
 
+  constexpr auto not_written = std::numeric_limits<uint64_t>::max();
   std::vector<uint64_t> vertex_map;
   if (not discontinuous)
-  {
-    vertex_map.assign(grid->GetGlobalVertexCount(), 0);
-    const size_t num_verts = grid->GetGlobalVertexCount();
-    for (size_t v = 0; v < num_verts; ++v)
-      vertex_map[v] = v;
-  }
+    vertex_map.assign(grid->GetGlobalVertexCount(), not_written);
 
   // Populate cell information
   int64_t node_count = 0;
@@ -559,13 +485,12 @@ PrepareVtkUnstructuredGrid(const std::shared_ptr<Mesh> grid, bool discontinuous)
       UploadCellGeometryDiscontinuous(grid, *cell, node_count, points, ugrid);
     else
     {
-      for (uint64_t vid : cell->vertex_ids)
-      {
-        const auto& vertex = grid->GlobalVertex(vid);
-        points->InsertNextPoint(vertex.x, vertex.y, vertex.z);
-        vertex_map[vid] = node_count;
-        ++node_count;
-      }
+      for (const uint64_t vid : cell->vertex_ids)
+        if (vertex_map[vid] == not_written)
+        {
+          const auto& vertex = grid->GlobalVertex(vid);
+          vertex_map[vid] = points->InsertNextPoint(vertex.x, vertex.y, vertex.z);
+        }
       UploadCellGeometryContinuous(*cell, vertex_map, ugrid);
     }
 
@@ -580,6 +505,35 @@ PrepareVtkUnstructuredGrid(const std::shared_ptr<Mesh> grid, bool discontinuous)
   return ugrid;
 }
 
+namespace
+{
+
+// VTK builds the piece list from successful WritePiece calls. The owning
+// ranks write the VTU files before rank zero generates the summary.
+class PVTUSummaryWriter : public vtkXMLPUnstructuredGridWriter
+{
+public:
+  static PVTUSummaryWriter* New();
+
+protected:
+  int WritePiece(int /*index*/) override { return 1; }
+};
+
+vtkStandardNewMacro(PVTUSummaryWriter);
+
+void
+WriteVTKFile(vtkXMLWriter& writer, const std::string& filename)
+{
+  writer.SetFileName(filename.c_str());
+  // Write() can report success after a pipeline error. An existing file may be stale.
+  const bool written = writer.Write();
+  OpenSnRuntimeErrorIf(not written or writer.GetErrorCode() != vtkErrorCode::NoError or
+                         not std::filesystem::is_regular_file(filename),
+                       "PVTU export: Failed to write \"" + filename + "\".");
+}
+
+} // namespace
+
 void
 WritePVTUFiles(vtkNew<vtkUnstructuredGrid>& ugrid, const std::string& file_base_name)
 {
@@ -588,38 +542,34 @@ WritePVTUFiles(vtkNew<vtkUnstructuredGrid>& ugrid, const std::string& file_base_
   std::string location_filename = base_filename + std::string("_") +
                                   std::to_string(opensn::mpi_comm.rank()) + std::string(".vtu");
 
-  // Write master file
-  if (opensn::mpi_comm.rank() == 0)
-  {
-    std::string pvtu_file_name = base_filename + std::string(".pvtu");
+  // Synchronize piece writes before publishing the summary file.
+  RunWithCollectiveErrors(
+    [&]()
+    {
+      auto grid_writer = vtkSmartPointer<vtkXMLUnstructuredGridWriter>::New();
+      // Inline binary arrays are readable by older ParaView VTK XML readers.
+      grid_writer->SetDataModeToBinary();
+      grid_writer->SetInputData(ugrid);
+      WriteVTKFile(*grid_writer, location_filename);
+    });
 
-    auto pgrid_writer = vtkSmartPointer<vtkXMLPUnstructuredGridWriter>::New();
+  RunWithCollectiveErrors(
+    [&]()
+    {
+      if (opensn::mpi_comm.rank() != 0)
+        return;
 
-    pgrid_writer->EncodeAppendedDataOff();
-    pgrid_writer->SetFileName(pvtu_file_name.c_str());
-    pgrid_writer->SetNumberOfPieces(opensn::mpi_comm.size());
-    pgrid_writer->SetStartPiece(opensn::mpi_comm.rank());
-    pgrid_writer->SetEndPiece(opensn::mpi_comm.size() - 1);
-    pgrid_writer->SetInputData(ugrid);
+      std::string pvtu_file_name = base_filename + std::string(".pvtu");
 
-    // vtkXMLWriter::Write() is not a reliable success indicator: for some failures (e.g. an
-    // unwritable output path) VTK logs an internal pipeline error but still returns 1. Checking
-    // that the file actually landed on disk is the only way to reliably detect that case.
-    const bool write_ok = pgrid_writer->Write() and std::filesystem::exists(pvtu_file_name);
-    if (not write_ok)
-      throw std::runtime_error("WritePVTUFiles: Failed to write \"" + pvtu_file_name + "\".");
-  }
-  opensn::mpi_comm.barrier();
+      vtkNew<PVTUSummaryWriter> pgrid_writer;
+      pgrid_writer->SetController(nullptr);
+      pgrid_writer->SetNumberOfPieces(opensn::mpi_comm.size());
+      pgrid_writer->SetStartPiece(opensn::mpi_comm.rank());
+      pgrid_writer->SetEndPiece(opensn::mpi_comm.size() - 1);
+      pgrid_writer->SetInputData(ugrid);
 
-  // Serial output each piece
-  auto grid_writer = vtkSmartPointer<vtkXMLUnstructuredGridWriter>::New();
-
-  grid_writer->SetInputData(ugrid);
-  grid_writer->SetFileName(location_filename.c_str());
-
-  const bool write_ok = grid_writer->Write() and std::filesystem::exists(location_filename);
-  if (not write_ok)
-    throw std::runtime_error("WritePVTUFiles: Failed to write \"" + location_filename + "\".");
+      WriteVTKFile(*pgrid_writer, pvtu_file_name);
+    });
 }
 
 } // namespace opensn

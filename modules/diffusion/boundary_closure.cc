@@ -23,8 +23,10 @@ QuadratureHalfRangeMoment(const std::vector<Vector3>& omegas,
                           const Vector3& normal)
 {
   OpenSnInvalidArgumentIf(omegas.size() != weights.size() or omegas.empty(),
-                          "QuadratureHalfRangeMoment: directions and weights must be non-empty "
-                          "and of equal size.");
+                          "Diffusion boundary closure: The quadrature has " +
+                            std::to_string(omegas.size()) + " directions and " +
+                            std::to_string(weights.size()) +
+                            " weights. Expected the same nonzero number.");
   double sum_w = 0.0;
   double sum_w_mu = 0.0;
   for (size_t d = 0; d < omegas.size(); ++d)
@@ -32,7 +34,9 @@ QuadratureHalfRangeMoment(const std::vector<Vector3>& omegas,
     sum_w += weights[d];
     sum_w_mu += weights[d] * std::fabs(omegas[d].Dot(normal));
   }
-  OpenSnInvalidArgumentIf(sum_w <= 0.0, "QuadratureHalfRangeMoment: weights must sum to > 0.");
+  OpenSnInvalidArgumentIf(sum_w <= 0.0,
+                          "Diffusion boundary closure: The quadrature weights sum to " +
+                            ValueStr(sum_w) + ". Expected a positive sum.");
   return 0.5 * sum_w_mu / sum_w;
 }
 
@@ -63,7 +67,9 @@ FaceOrthogonalLength(const Cell& cell, unsigned int f)
         return volume / face_area;
       return 6.0 * volume / surface_area;
     default:
-      OpenSnLogicalError("FaceOrthogonalLength: unsupported cell type.");
+      OpenSnLogicalError("Diffusion penalty: The orthogonal length of face " + std::to_string(f) +
+                         " of cell " + std::to_string(cell.global_id) +
+                         " is not defined. Expected a slab, polygon, or polyhedron.");
   }
 }
 
@@ -84,8 +90,10 @@ FaceSideLength(const Mesh& grid, const Cell& cell, unsigned int f)
       const double edge = (v1 - v0).Norm();
       const double twice_area = std::fabs((v0 - xc).Cross(v1 - xc).z);
       OpenSnLogicalErrorIf(edge <= 0.0 or twice_area <= 0.0,
-                           "FaceSideLength: degenerate face or side triangle (cell centroid on the "
-                           "line of a face).");
+                           "Diffusion penalty: Face " + std::to_string(f) + " of cell " +
+                             std::to_string(cell.global_id) +
+                             " has a degenerate side triangle. The cell centroid lies on the "
+                             "line of the face.");
       return 2.0 * twice_area / edge;
     }
     case CellType::POLYHEDRON:
@@ -107,12 +115,16 @@ FaceSideLength(const Mesh& grid, const Cell& cell, unsigned int f)
         hmin = std::min(hmin, std::fabs(normal_x2.Dot(xc - xf)) / twice_tri);
       }
       OpenSnLogicalErrorIf(hmin == std::numeric_limits<double>::max() or hmin <= 0.0,
-                           "FaceSideLength: degenerate face or side tetrahedron (cell centroid on "
-                           "the plane of a face).");
+                           "Diffusion penalty: Face " + std::to_string(f) + " of cell " +
+                             std::to_string(cell.global_id) +
+                             " has a degenerate side tetrahedron. The cell centroid lies on the "
+                             "plane of the face.");
       return 2.0 * hmin;
     }
     default:
-      OpenSnLogicalError("FaceSideLength: unsupported cell type.");
+      OpenSnLogicalError("Diffusion penalty: The side length of face " + std::to_string(f) +
+                         " of cell " + std::to_string(cell.global_id) +
+                         " is not defined. Expected a slab, polygon, or polyhedron.");
   }
 }
 
@@ -122,7 +134,9 @@ MaxEigenvalueOnStiffnessRange(const DenseMatrix<double>& N, const DenseMatrix<do
   const size_t n = K.Rows();
   OpenSnInvalidArgumentIf(
     K.Columns() != n or N.Rows() != n or N.Columns() != n,
-    "MaxEigenvalueOnStiffnessRange: matrices must be square and of equal size.");
+    "Diffusion penalty: The matrices must be square and of equal size. They are " +
+      std::to_string(N.Rows()) + "x" + std::to_string(N.Columns()) + " and " +
+      std::to_string(K.Rows()) + "x" + std::to_string(K.Columns()) + ".");
 
   // K is singular on the constants and N vanishes on them, so the maximum of v'Nv / v'Kv over the
   // range of K equals the maximum generalized eigenvalue of N against K + alpha 1 1' (any alpha >
@@ -161,8 +175,8 @@ MaxEigenvalueOnStiffnessRange(const DenseMatrix<double>& N, const DenseMatrix<do
               &info);
   OpenSnLogicalErrorIf(
     info != 0,
-    "MaxEigenvalueOnStiffnessRange: LAPACK sygv failed (info = " + std::to_string(info) +
-      "); the stiffness matrix may have a null space beyond the constants.");
+    "Diffusion penalty: The LAPACK generalized eigenvalue solve failed (info = " +
+      std::to_string(info) + "). The stiffness matrix may have a null space beyond the constants.");
   return *std::max_element(w.begin(), w.end());
 }
 

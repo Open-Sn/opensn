@@ -6,6 +6,7 @@
 #include "framework/mesh/mesh/cell.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/mpi/mpi_utils.h"
+#include "framework/utils/error.h"
 #include <boost/unordered/unordered_flat_map.hpp>
 #include <cassert>
 #include <limits>
@@ -97,8 +98,7 @@ CBC_FLUDSCommonData::CBC_FLUDSCommonData(
 void
 CBC_FLUDSCommonData::FinalizeBeta()
 {
-  if (finalized_)
-    throw std::logic_error("CBC FLUDS common data has already been finalized");
+  OpenSnInternalErrorIf(finalized_, "CBC FLUDS: The common data has already been finalized.");
   const auto& grid = *spds_.GetGrid();
   const auto& face_orientations = spds_.GetCellFaceOrientations();
   boost::unordered_flat_map<int, std::size_t> outgoing_peer_index_by_location;

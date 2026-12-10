@@ -85,7 +85,8 @@ ComputeAdjointAbsorption(const MultiGroupXS& xs)
 
   const auto& transfer_matrices = xs.GetTransferMatrices(true);
   OpenSnLogicalErrorIf(transfer_matrices.empty(),
-                       "ComputeBalanceTable: adjoint transfer matrices were not built.");
+                       "Balance table: The adjoint transfer matrices of a material were not "
+                       "built.");
 
   const auto& S0 = transfer_matrices.front();
   for (size_t row = 0; row < S0.GetNumRows(); ++row)
@@ -151,6 +152,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
   // Compute absorption, material-source and in-flow
   double local_out_flow = 0.0;
   double local_in_flow = 0.0;
+  double local_net_in_flow = 0.0;
   double local_absorption = 0.0;
   double local_production = 0.0;
   double local_initial = 0.0;
@@ -161,6 +163,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
   double local_csda_energy_production = 0.0;
   double local_csda_energy_in_flow = 0.0;
   double local_csda_energy_out_flow = 0.0;
+  double local_csda_energy_net_in_flow = 0.0;
 
   // CSDA per-material data, built once on the first local cell of each block.
   struct CSDAMaterialData
@@ -178,7 +181,12 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
     auto& data = csda_material_data[block_id];
     const auto& xs = *block_id_to_xs_map.at(block_id);
     OpenSnLogicalErrorIf(xs.GetSigmaTotal().size() != num_groups,
-                         "CSDA energy balance requires one total cross section per group.");
+                         do_problem.GetName() +
+                           ": The CSDA energy balance requires one total "
+                           "cross section per group. Block " +
+                           std::to_string(block_id) + " has " +
+                           std::to_string(xs.GetSigmaTotal().size()) + " for " +
+                           std::to_string(num_groups) + " groups.");
     data.collision_loss_coeff = xs.ComputeCollisionEnergyLossCoefficients(energy);
     const auto& stopping_power = xs.GetStoppingPower();
     if (not stopping_power.empty())
@@ -247,9 +255,15 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
                     const auto g = groupset.first_group + gsg;
                     const double psi =
                       *bndry->PsiIncoming(cell->local_id, f, fi, n, groupset.id, gsg);
-                    local_in_flow -= mu * wt * psi * IntFi_shapeI;
+                    const double inflow = -mu * wt * psi * IntFi_shapeI;
+                    local_in_flow += inflow;
+                    local_net_in_flow += inflow;
                     if (compute_csda_energy_balance)
-                      local_csda_energy_in_flow -= energy.centers[g] * mu * wt * psi * IntFi_shapeI;
+                    {
+                      const double energy_inflow = energy.centers[g] * inflow;
+                      local_csda_energy_in_flow += energy_inflow;
+                      local_csda_energy_net_in_flow += energy_inflow;
+                    }
                   } // for group
                 } // for fi
               } // if mu < 0
@@ -259,16 +273,26 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
       } // if boundary
     } // for f
 
-    // Outflow: Only physical boundary leakage contributes to the global particle balance.
+    // Report the gross outflow on every boundary. Reflecting faces have zero net current.
     for (size_t f = 0; f < cell->faces.size(); ++f)
       if (not cell->faces[f].has_neighbor)
+      {
+        const bool reflecting = sweep_boundaries.at(cell->faces[f].neighbor_id)->IsReflecting();
         for (unsigned int g = 0; g < num_groups; ++g)
         {
           const double outflow = outflow_view.Get(f, g);
           local_out_flow += outflow;
+          if (not reflecting)
+            local_net_in_flow -= outflow;
           if (compute_csda_energy_balance)
-            local_csda_energy_out_flow += energy.centers[g] * outflow;
+          {
+            const double energy_outflow = energy.centers[g] * outflow;
+            local_csda_energy_out_flow += energy_outflow;
+            if (not reflecting)
+              local_csda_energy_net_in_flow -= energy_outflow;
+          }
         }
+      }
 
     // Absorption and sources
     const auto& xs = transport_view.GetXS();
@@ -399,10 +423,10 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
     }
   } // for cell
 
-  // Compute local balance
-  double local_balance = local_production + local_in_flow - local_absorption - local_out_flow;
+  // Reduce net boundary current separately so large reflected partial currents cannot hide
+  // smaller source, absorption, or non-reflecting boundary contributions.
   std::vector<double> local_balance_table = {
-    local_absorption, local_production, local_in_flow, local_out_flow, local_balance};
+    local_absorption, local_production, local_in_flow, local_out_flow, local_net_in_flow};
   if (time_dependent)
   {
     local_balance_table.push_back(local_initial);
@@ -422,15 +446,17 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
   double global_production = global_balance_table.at(1);
   double global_in_flow = global_balance_table.at(2);
   double global_out_flow = global_balance_table.at(3);
-  double global_balance = global_balance_table.at(4);
+  double global_net_in_flow = global_balance_table.at(4);
   std::optional<double> uncollided_outflow_rate;
   if (do_problem.HasUncollidedFlux())
   {
     uncollided_outflow_rate = do_problem.GetUncollidedOutflowRate();
     global_production += do_problem.GetUncollidedSourceRate();
     global_out_flow += do_problem.GetUncollidedOutflowRate();
-    global_balance = global_production + global_in_flow - (global_absorption + global_out_flow);
+    global_net_in_flow -= do_problem.GetUncollidedOutflowRate();
   }
+  global_production *= scaling_factor;
+  const double global_balance = (global_production - global_absorption) + global_net_in_flow;
   double global_initial = 0.0;
   double global_final = 0.0;
   double global_csda_particle_deposition = 0.0;
@@ -455,7 +481,8 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
                                                            local_csda_energy_continuous_loss,
                                                            local_csda_energy_production,
                                                            local_csda_energy_in_flow,
-                                                           local_csda_energy_out_flow};
+                                                           local_csda_energy_out_flow,
+                                                           local_csda_energy_net_in_flow};
     std::vector<double> global_csda_energy_balance_table(local_csda_energy_balance_table.size(),
                                                          0.0);
     mpi_comm.all_reduce(local_csda_energy_balance_table.data(),
@@ -468,35 +495,13 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
     global_csda_energy_in_flow = global_csda_energy_balance_table.at(3);
     global_csda_energy_out_flow = global_csda_energy_balance_table.at(4);
 
+    global_csda_energy_production *= scaling_factor;
+    const double global_csda_energy_net_in_flow = global_csda_energy_balance_table.at(5);
     csda_particle_deposition_rate = global_csda_particle_deposition;
-    csda_particle_balance = global_production + global_in_flow -
-                            (global_absorption + global_out_flow + global_csda_particle_deposition);
-    csda_energy_balance = global_csda_energy_production + global_csda_energy_in_flow -
-                          (global_csda_energy_out_flow + global_csda_energy_collision_loss +
-                           global_csda_energy_continuous_loss);
-  }
-
-  if (scaling_factor != 1.0)
-  {
-    global_production *= scaling_factor;
-    global_balance = global_production + global_in_flow - (global_absorption + global_out_flow);
-    if (csda_particle_balance.has_value())
-    {
-      csda_particle_balance =
-        global_production + global_in_flow -
-        (global_absorption + global_out_flow + global_csda_particle_deposition);
-    }
-    if (csda_energy_balance.has_value())
-    {
-      global_csda_energy_production *= scaling_factor;
-      csda_energy_balance = global_csda_energy_production + global_csda_energy_in_flow -
-                            (global_csda_energy_out_flow + global_csda_energy_collision_loss +
-                             global_csda_energy_continuous_loss);
-    }
-  }
-
-  if (options.csda_enabled)
-  {
+    csda_particle_balance = global_balance - global_csda_particle_deposition;
+    csda_energy_balance = (global_csda_energy_production - global_csda_energy_collision_loss -
+                           global_csda_energy_continuous_loss) +
+                          global_csda_energy_net_in_flow;
     csda_particle_balance = ComputeSignedRelativeBalance(global_production + global_in_flow,
                                                          csda_particle_balance.value());
     csda_energy_balance = ComputeSignedRelativeBalance(
@@ -616,7 +621,10 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem,
                const unsigned int groupset_id,
                const uint64_t boundary_id)
 {
-  OpenSnInvalidArgumentIf(groupset_id >= do_problem.GetNumGroupsets(), "Invalid groupset id.");
+  OpenSnInvalidArgumentIf(groupset_id >= do_problem.GetNumGroupsets(),
+                          do_problem.GetName() + ": ComputeLeakage groupset " +
+                            std::to_string(groupset_id) + " does not exist. The problem has " +
+                            std::to_string(do_problem.GetNumGroupsets()) + " groupsets.");
 
   const auto& grid = do_problem.GetGrid();
   const auto& sdm = do_problem.GetSpatialDiscretization();
@@ -677,7 +685,8 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem, const std::vector<uint64_t>
   const auto uniq = grid->GetUniqueBoundaryIDs();
   for (const auto& bid : boundary_ids)
     OpenSnInvalidArgumentIf(std::find(uniq.begin(), uniq.end(), bid) == uniq.end(),
-                            "Boundary id " + std::to_string(bid) + " not found on grid.");
+                            do_problem.GetName() + ": ComputeLeakage boundary id " +
+                              std::to_string(bid) + " is not a boundary of the mesh.");
 
   const auto num_groups = do_problem.GetNumGroups();
   const auto& sdm = do_problem.GetSpatialDiscretization();

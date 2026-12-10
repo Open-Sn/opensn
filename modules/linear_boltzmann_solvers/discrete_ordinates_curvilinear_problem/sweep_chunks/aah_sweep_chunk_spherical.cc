@@ -10,6 +10,7 @@
 #include "framework/math/spatial_discretization/spatial_discretization.h"
 #include "framework/math/quadratures/angular/curvilinear_product_quadrature.h"
 #include "framework/mesh/mesh/mesh.h"
+#include "framework/utils/error.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -29,9 +30,10 @@ RequireSphericalQuadrature(const LBSGroupset& groupset)
 {
   const auto* quadrature =
     dynamic_cast<const GLProductQuadrature1DSpherical*>(groupset.quadrature.get());
-  if (quadrature == nullptr)
-    throw std::invalid_argument(
-      "AAHSweepChunkSpherical: 1D spherical geometry requires a GLProductQuadrature1DSpherical.");
+  OpenSnInvalidArgumentIf(quadrature == nullptr,
+                          "1D spherical sweep: The quadrature of groupset " +
+                            std::to_string(groupset.id) +
+                            " must be a GLProductQuadrature1DSpherical.");
   return *quadrature;
 }
 

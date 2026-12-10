@@ -22,6 +22,7 @@ BooleanLogicalVolumeArgumentPair()
     "outside");
   params.AddRequiredParameter<std::shared_ptr<LogicalVolume>>("lv", "Logical volume.");
 
+  params.SetErrorOriginScope("BooleanLogicalVolume part");
   return params;
 }
 
@@ -43,7 +44,7 @@ BooleanLogicalVolume::GetInputParameters()
 std::shared_ptr<BooleanLogicalVolume>
 BooleanLogicalVolume::Create(const ParameterBlock& params)
 {
-  return CreateObject<BooleanLogicalVolume>("logvol::BooleanLogicalVolume", params);
+  return CreateObject<BooleanLogicalVolume>("BooleanLogicalVolume", params);
 }
 
 BooleanLogicalVolume::BooleanLogicalVolume(const InputParameters& params) : LogicalVolume(params)
@@ -51,7 +52,7 @@ BooleanLogicalVolume::BooleanLogicalVolume(const InputParameters& params) : Logi
   const auto& input_parts = params.GetParam("parts");
   input_parts.RequireBlockTypeIs(ParameterBlockType::ARRAY);
   OpenSnInvalidArgumentIf(input_parts.GetNumParameters() == 0,
-                          "At least one entry is required in \"parts\".");
+                          "BooleanLogicalVolume: parts must have at least one entry.");
 
   for (size_t p = 0; p < input_parts.GetNumParameters(); ++p)
   {

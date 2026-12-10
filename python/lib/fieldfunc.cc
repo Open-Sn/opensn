@@ -107,7 +107,8 @@ WrapFieldFunctionGridBased(py::module& ffunc)
       Parameters
       ----------
       ff_list: List[opensn.FieldFunctionGridBased]
-          List of "field function grid based" to export.
+          Nonempty list of non-null field functions based on the same grid.
+          The resulting point-data array names must be unique.
       base_name: str
           Base name.
     )",
@@ -241,8 +242,8 @@ WrapFieldFunctionInterpolation(py::module& ffunc)
     Export field function interpolation to CSV files.
 
     Only line interpolations write files; for other interpolation types this does nothing. For a
-    line interpolation, rank 0 writes the files. Collective: every rank must call it, and the files
-    are complete on every rank when it returns.
+    line interpolation, call this after a successful ``Execute()``. Rank 0 writes the files.
+    Collective: every rank must call it, and the files are complete on every rank when it returns.
 
     Parameters
     ----------
@@ -285,7 +286,7 @@ WrapFieldFunctionInterpolation(py::module& ffunc)
     Parameters
     ----------
     point: pyopensn.math.Vector3
-        Coordinates of the point of interest.
+        Finite coordinates of the point of interest.
     )",
     py::arg("point")
   );
@@ -295,8 +296,8 @@ WrapFieldFunctionInterpolation(py::module& ffunc)
     R"(
     Get the most recently computed point value.
 
-    Call ``Execute()`` after changing the point or field function to refresh
-    the stored result. For a point on a face of a discontinuous field, the value
+    Call ``Execute()`` first. Call it again after changing the point or field function to
+    refresh the stored result. For a point on a face of a discontinuous field, the value
     is taken from the containing cell with the smallest global id. Collective.
     )"
   );
@@ -402,9 +403,9 @@ WrapFieldFunctionInterpolation(py::module& ffunc)
     [](FieldFunctionInterpolationVolume& self, const std::string& op_type)
     {
       const auto it = ff_op_type_map.find(op_type);
-      if (it == ff_op_type_map.end())
-        throw std::runtime_error("Unknown field-function operation '" + op_type +
-                                 "'. Valid options are: " + OpToString());
+      OpenSnRuntimeErrorIf(it == ff_op_type_map.end(),
+                           "FieldFunctionInterpolationVolume: Unknown operation type \"" +
+                             op_type + "\". Valid options are: " + OpToString() + ".");
       self.SetOperationType(it->second);
     },
     R"(
@@ -440,8 +441,8 @@ WrapFieldFunctionInterpolation(py::module& ffunc)
     R"(
     Return the most recently computed interpolation value.
 
-    Call ``Execute()`` after changing the logical volume, operation, operation
-    function, or field function to refresh the stored result.
+    Call ``Execute()`` first. Call it again after changing the logical volume, operation,
+    operation function, or field function to refresh the stored result.
     )"
   );
   // clang-format on

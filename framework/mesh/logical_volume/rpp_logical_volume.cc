@@ -4,6 +4,7 @@
 #include "framework/mesh/logical_volume/rpp_logical_volume.h"
 #include "framework/parameters/input_parameters.h"
 #include "framework/utils/error.h"
+#include <cmath>
 #include <limits>
 
 namespace opensn
@@ -31,7 +32,7 @@ RPPLogicalVolume::GetInputParameters()
 std::shared_ptr<RPPLogicalVolume>
 RPPLogicalVolume::Create(const ParameterBlock& params)
 {
-  return CreateObject<RPPLogicalVolume>("logvol::RPPLogicalVolume", params);
+  return CreateObject<RPPLogicalVolume>("RPPLogicalVolume", params);
 }
 
 RPPLogicalVolume::RPPLogicalVolume(const InputParameters& params)
@@ -46,11 +47,23 @@ RPPLogicalVolume::RPPLogicalVolume(const InputParameters& params)
     infy_(params.GetParamValue<bool>("infy")),
     infz_(params.GetParamValue<bool>("infz"))
 {
+  OpenSnInvalidArgumentIf(not infx_ and (std::isnan(xmin_) or std::isnan(xmax_)),
+                          "RPPLogicalVolume: xmin and xmax must not be NaN.");
+  OpenSnInvalidArgumentIf(not infy_ and (std::isnan(ymin_) or std::isnan(ymax_)),
+                          "RPPLogicalVolume: ymin and ymax must not be NaN.");
+  OpenSnInvalidArgumentIf(not infz_ and (std::isnan(zmin_) or std::isnan(zmax_)),
+                          "RPPLogicalVolume: zmin and zmax must not be NaN.");
   // An inverted range (e.g. xmin > xmax) silently defines an empty volume rather than the
   // swapped range a typo would suggest -- reject it.
-  OpenSnInvalidArgumentIf(not infx_ and xmin_ > xmax_, "xmin must not be greater than xmax.");
-  OpenSnInvalidArgumentIf(not infy_ and ymin_ > ymax_, "ymin must not be greater than ymax.");
-  OpenSnInvalidArgumentIf(not infz_ and zmin_ > zmax_, "zmin must not be greater than zmax.");
+  OpenSnInvalidArgumentIf(not infx_ and xmin_ > xmax_,
+                          "RPPLogicalVolume: xmin (" + ValueStr(xmin_) +
+                            ") must not be greater than xmax (" + ValueStr(xmax_) + ").");
+  OpenSnInvalidArgumentIf(not infy_ and ymin_ > ymax_,
+                          "RPPLogicalVolume: ymin (" + ValueStr(ymin_) +
+                            ") must not be greater than ymax (" + ValueStr(ymax_) + ").");
+  OpenSnInvalidArgumentIf(not infz_ and zmin_ > zmax_,
+                          "RPPLogicalVolume: zmin (" + ValueStr(zmin_) +
+                            ") must not be greater than zmax (" + ValueStr(zmax_) + ").");
 }
 
 bool

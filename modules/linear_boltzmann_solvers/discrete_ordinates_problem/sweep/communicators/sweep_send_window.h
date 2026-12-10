@@ -3,7 +3,9 @@
 
 #pragma once
 
+#include "framework/utils/error.h"
 #include <stdexcept>
+#include <string>
 
 namespace opensn
 {
@@ -34,8 +36,9 @@ public:
   explicit SweepSendWindow(int max_outstanding_sends)
     : max_outstanding_sends_(max_outstanding_sends)
   {
-    if (max_outstanding_sends_ < 0)
-      throw std::invalid_argument("SweepSendWindow: The send limit must not be negative.");
+    OpenSnInvalidArgumentIf(max_outstanding_sends_ < 0,
+                            "Sweep: max_mpi_outstanding_sends (" +
+                              std::to_string(max_outstanding_sends_) + ") must not be negative.");
   }
 
   /**
@@ -50,8 +53,9 @@ public:
    */
   bool TryAcquire(int count)
   {
-    if (count <= 0)
-      throw std::invalid_argument("SweepSendWindow: A send unit must hold at least one send.");
+    OpenSnInvalidArgumentIf(count <= 0,
+                            "Sweep send window: A send unit must hold at least one send. Got " +
+                              std::to_string(count) + ".");
     if (max_outstanding_sends_ > 0 and num_outstanding_ > 0 and
         count > max_outstanding_sends_ - num_outstanding_)
       return false;
@@ -67,8 +71,9 @@ public:
    */
   void Release(int count)
   {
-    if (count < 0 or count > num_outstanding_)
-      throw std::logic_error("SweepSendWindow: Released more sends than are outstanding.");
+    OpenSnInternalErrorIf(count < 0 or count > num_outstanding_,
+                          "Sweep send window: Released " + std::to_string(count) + " sends with " +
+                            std::to_string(num_outstanding_) + " outstanding.");
     num_outstanding_ -= count;
   }
 

@@ -102,9 +102,10 @@ ComputePointwisePsiChange(DiscreteOrdinatesProblem& do_problem,
                           const std::vector<double>& psi_new,
                           const std::vector<double>& psi_old)
 {
-  OpenSnLogicalErrorIf(psi_new.size() != psi_old.size(),
-                       "ComputePointwisePsiChange: new and old delayed angular unknowns differ in "
-                       "size.");
+  OpenSnInternalErrorIf(psi_new.size() != psi_old.size(),
+                        "Pointwise angular flux change: Groupset " + std::to_string(groupset.id) +
+                          " has " + std::to_string(psi_new.size()) + " new and " +
+                          std::to_string(psi_old.size()) + " old delayed angular unknowns.");
 
   double pw_change = 0.0;
   if (not psi_new.empty())
@@ -131,12 +132,15 @@ ComputePointwisePsiChange(DiscreteOrdinatesProblem& do_problem,
       const auto dof = transport_views[cell_local_id].MapDOF(node, 0, first_group + group_idx);
       return std::max(std::fabs(phi_new[dof]), std::fabs(phi_old[dof]));
     };
-    OpenSnLogicalErrorIf(not groupset.angle_agg,
-                         "ComputePointwisePsiChange: groupset has no angle aggregation.");
+    OpenSnInternalErrorIf(not groupset.angle_agg,
+                          "Pointwise angular flux change: Groupset " + std::to_string(groupset.id) +
+                            " has no angle aggregation.");
     const auto scales = groupset.angle_agg->MapNodalValuesToDelayedAngularDOFs(phi_scale);
-    OpenSnLogicalErrorIf(scales.size() != psi_new.size(),
-                         "ComputePointwisePsiChange: delayed angular unknowns differ in size from "
-                         "the groupset's delayed storage.");
+    OpenSnInternalErrorIf(scales.size() != psi_new.size(),
+                          "Pointwise angular flux change: Groupset " + std::to_string(groupset.id) +
+                            " has " + std::to_string(psi_new.size()) +
+                            " delayed angular unknowns, but its delayed storage has " +
+                            std::to_string(scales.size()) + ".");
 
     for (size_t i = 0; i < psi_new.size(); ++i)
     {

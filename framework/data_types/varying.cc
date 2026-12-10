@@ -34,11 +34,9 @@ VaryingDataTypeStringName(VaryingDataType type)
 void
 Varying::CheckTypeMatch(const VaryingDataType type_A, const VaryingDataType type_B_required) const
 {
-  if (type_A != type_B_required)
-    throw std::logic_error("Varying data type " + GetTypeName() +
-                           " does not "
-                           "correspond to the required type, " +
-                           VaryingDataTypeStringName(type_B_required));
+  OpenSnLogicalErrorIf(type_A != type_B_required,
+                       "The value has type " + GetTypeName() + ", but type " +
+                         VaryingDataTypeStringName(type_B_required) + " is required.");
 }
 
 // Constructors

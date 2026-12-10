@@ -3,6 +3,7 @@
 
 #include "framework/materials/multi_group_xs/xsfile.h"
 #include "framework/utils/utils.h"
+#include "framework/utils/error.h"
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
 #include "framework/utils/caliper_scopes.h"
@@ -24,7 +25,7 @@ XSFile::XSFile(const std::string& file_name)
     num_precursors_(0)
 {
   OpenSnLogicalErrorIf(not file_.is_open(),
-                       "Failed to open cross-section file " + file_name_ + ".");
+                       "OpenSn cross-section file: Failed to open \"" + file_name_ + "\".");
   opensn::log.Log() << "Reading OpenSn cross-section file \"" << file_name_ << "\"\n";
 }
 
@@ -40,9 +41,17 @@ XSFile::Read()
   bool read_num_precursors = false;
   std::unordered_set<std::string> seen_sections;
 
+  // Errors name the file and the line being read.
+  const auto line_context = [&]()
+  {
+    return "Error reading OpenSn cross-section file \"" + file_name_ + "\".\nLine number " +
+           std::to_string(line_number) + "\n";
+  };
+  const auto file_context = "OpenSn cross-section file \"" + file_name_ + "\": ";
+
   const auto mark_unique_header = [&](const std::string& name, bool& flag)
   {
-    OpenSnLogicalErrorIf(flag, "Duplicate top-level header \"" + name + "\" encountered.");
+    OpenSnLogicalErrorIf(flag, line_context() + "Duplicate top-level header \"" + name + "\".");
     flag = true;
   };
   const auto mark_unique_section = [&](const std::string& name)
@@ -80,11 +89,13 @@ XSFile::Read()
       mark_unique_header("NUM_GROUPS", read_num_groups);
       int n_groups = 0;
       OpenSnLogicalErrorIf(not(static_cast<bool>(line_stream >> n_groups)),
-                           "Failed parsing NUM_GROUPS value.");
-      OpenSnLogicalErrorIf(n_groups <= 0, "The number of energy groups must be positive.");
+                           line_context() + "Failed parsing the NUM_GROUPS value.");
+      OpenSnLogicalErrorIf(n_groups <= 0,
+                           line_context() + "NUM_GROUPS (" + std::to_string(n_groups) +
+                             ") must be positive.");
       // Reject implausibly large groups counts before they can exhaust available memory
       OpenSnLogicalErrorIf(n_groups > 5000,
-                           "The number of energy groups (" + std::to_string(n_groups) +
+                           line_context() + "NUM_GROUPS (" + std::to_string(n_groups) +
                              ") is implausibly large. Values greater than 5000 are rejected.");
       num_groups_ = n_groups;
       continue;
@@ -96,12 +107,14 @@ XSFile::Read()
       mark_unique_header("NUM_MOMENTS", read_num_moments);
       int n_moments = 0;
       OpenSnLogicalErrorIf(not(static_cast<bool>(line_stream >> n_moments)),
-                           "Failed parsing NUM_MOMENTS value.");
-      OpenSnLogicalErrorIf(n_moments < 0, "The number of scattering moments must be non-negative.");
+                           line_context() + "Failed parsing the NUM_MOMENTS value.");
+      OpenSnLogicalErrorIf(n_moments < 0,
+                           line_context() + "NUM_MOMENTS (" + std::to_string(n_moments) +
+                             ") must be non-negative.");
       // ReadTransferMatrices allocates one SparseMatrix(num_groups, num_groups) per moment. Reject
       // implausibly large counts before they can exhaust available memory.
       OpenSnLogicalErrorIf(n_moments > 1000,
-                           "The number of scattering moments (" + std::to_string(n_moments) +
+                           line_context() + "NUM_MOMENTS (" + std::to_string(n_moments) +
                              ") is implausibly large. Values greater than 1000 are rejected.");
       scattering_order_ = std::max(0, n_moments - 1);
       continue;
@@ -113,11 +126,12 @@ XSFile::Read()
       mark_unique_header("NUM_PRECURSORS", read_num_precursors);
       int n_prec = 0;
       OpenSnLogicalErrorIf(not(static_cast<bool>(line_stream >> n_prec)),
-                           "Failed parsing NUM_PRECURSORS value.");
+                           line_context() + "Failed parsing the NUM_PRECURSORS value.");
       OpenSnLogicalErrorIf(n_prec < 0,
-                           "The number of delayed neutron precursors must be non-negative.");
+                           line_context() + "NUM_PRECURSORS (" + std::to_string(n_prec) +
+                             ") must be non-negative.");
       OpenSnLogicalErrorIf(n_prec > 100,
-                           "The number of delayed neutron precursors (" + std::to_string(n_prec) +
+                           line_context() + "NUM_PRECURSORS (" + std::to_string(n_prec) +
                              ") is implausibly large. Values greater than 100 are rejected.");
       num_precursors_ = n_prec;
       precursors_.resize(num_precursors_);
@@ -142,6 +156,9 @@ XSFile::Read()
         mark_unique_section("GROUP_STRUCTURE");
         ReadGroupStructure("GROUP_STRUCTURE", e_bounds_, num_groups_, f, ls, ln);
       }
+      OpenSnLogicalErrorIf((fw == "INV_VELOCITY_BEGIN" and seen_sections.count("VELOCITY") > 0) or
+                             (fw == "VELOCITY_BEGIN" and seen_sections.count("INV_VELOCITY") > 0),
+                           "Specify only one of VELOCITY_BEGIN and INV_VELOCITY_BEGIN.");
       if (fw == "INV_VELOCITY_BEGIN")
       {
         require_num_groups();
@@ -152,7 +169,7 @@ XSFile::Read()
         OpenSnLogicalErrorIf(not IsFiniteVector(inv_velocity_),
                              "Inverse velocity values must be finite.");
       }
-      if (fw == "VELOCITY_BEGIN" and inv_velocity_.empty())
+      if (fw == "VELOCITY_BEGIN")
       {
         require_num_groups();
         mark_unique_section("VELOCITY");
@@ -448,9 +465,9 @@ XSFile::Read()
           require_num_precursors();
           mark_unique_section("PRECURSOR_FRACTIONAL_YIELDS");
           Read1DData("PRECURSOR_FRACTIONAL_YIELDS", fractional_yields_, num_precursors_, f, ls, ln);
-          OpenSnLogicalErrorIf(
-            not HasNonZero(fractional_yields_),
-            "Delayed neutron precursor fractional yields must contain at least one non-zero.");
+          OpenSnLogicalErrorIf(not HasNonZero(fractional_yields_),
+                               "Delayed neutron precursor fractional yields must contain at least "
+                               "one non-zero value.");
           OpenSnLogicalErrorIf(
             not std::all_of(fractional_yields_.begin(),
                             fractional_yields_.end(),
@@ -510,31 +527,25 @@ XSFile::Read()
 
     catch (const std::runtime_error& err)
     {
-      throw std::runtime_error("Error reading OpenSn cross-section file "
-                               "\"" +
-                               file_name_ + "\".\n" + "Line number " + std::to_string(line_number) +
-                               "\n" + err.what());
+      OpenSnRuntimeError(line_context() + err.what());
     }
 
     catch (const std::logic_error& err)
     {
-      throw std::logic_error("Error reading OpenSn cross-section file "
-                             "\"" +
-                             file_name_ + "\".\n" + "Line number " + std::to_string(line_number) +
-                             "\n" + err.what());
+      OpenSnLogicalError(line_context() + err.what());
     }
 
     catch (...)
     {
-      throw std::runtime_error("Unknown error encountered.");
+      OpenSnRuntimeError(line_context() + "Reading the line failed.");
     }
 
     word = "";
   } // while not EOF, read each lines
 
-  OpenSnLogicalErrorIf(not read_num_groups, "Cross-section file is missing required NUM_GROUPS.");
+  OpenSnLogicalErrorIf(not read_num_groups, file_context + "NUM_GROUPS is missing.");
   OpenSnLogicalErrorIf(sigma_t_.empty() and sigma_a_.empty(),
-                       "Cross-section file must provide at least one of SIGMA_T or SIGMA_A.");
+                       file_context + "At least one of SIGMA_T and SIGMA_A is required.");
 
   // Cross-consistency checks for fission data.
   if (not sigma_f_.empty() and not nu_.empty() and not nu_sigma_f_.empty())
@@ -547,15 +558,18 @@ XSFile::Read()
       const double diff = std::fabs(expected - nu_sigma_f_[g]);
       const double scale = std::max({1.0, std::fabs(expected), std::fabs(nu_sigma_f_[g])});
       OpenSnLogicalErrorIf(diff > abs_tol + rel_tol * scale,
-                           "Inconsistent fission data at group " + std::to_string(g) +
-                             ": NU_SIGMA_F differs from NU*SIGMA_F.");
+                           file_context + "NU_SIGMA_F (" + ValueStr(nu_sigma_f_[g]) +
+                             ") of group " + std::to_string(g) + " differs from NU*SIGMA_F (" +
+                             ValueStr(expected) + ").");
     }
   }
 
   if (not nu_.empty() and not nu_prompt_.empty())
-    OpenSnLogicalError("Ambiguous fission neutron yield. Both NU and NU_PROMPT were specified.");
+    OpenSnLogicalError(file_context +
+                       "Ambiguous fission neutron yield. Both NU and NU_PROMPT were specified.");
   if (not chi_.empty() and not chi_prompt_.empty())
-    OpenSnLogicalError("Ambiguous fission spectrum. Both CHI and CHI_PROMPT were specified.");
+    OpenSnLogicalError(file_context +
+                       "Ambiguous fission spectrum. Both CHI and CHI_PROMPT were specified.");
 }
 
 void
@@ -574,7 +588,7 @@ XSFile::ReadGroupStructure(const std::string& keyword,
 
   // Read the block
   OpenSnLogicalErrorIf(not std::getline(file, line),
-                       "Unexpected EOF encountered while parsing " + keyword + ".");
+                       "Unexpected end of file while parsing " + keyword + ".");
   line_stream = std::istringstream(line);
   ++line_number;
   while (true)
@@ -583,7 +597,7 @@ XSFile::ReadGroupStructure(const std::string& keyword,
     if (not(line_stream >> token))
     {
       OpenSnLogicalErrorIf(not std::getline(file, line),
-                           "Unexpected EOF encountered while parsing " + keyword + ".");
+                           "Unexpected end of file while parsing " + keyword + ".");
       line_stream = std::istringstream(line);
       ++line_number;
       continue;
@@ -593,7 +607,7 @@ XSFile::ReadGroupStructure(const std::string& keyword,
     if (token.front() == '#')
     {
       OpenSnLogicalErrorIf(not std::getline(file, line),
-                           "Unexpected EOF encountered while parsing " + keyword + ".");
+                           "Unexpected end of file while parsing " + keyword + ".");
       line_stream = std::istringstream(line);
       ++line_number;
       continue;
@@ -607,25 +621,22 @@ XSFile::ReadGroupStructure(const std::string& keyword,
       msg.append(token).append("\" encountered while parsing ").append(keyword).append(".");
       OpenSnLogicalError(msg);
     }
-    OpenSnLogicalErrorIf(not std::isfinite(bound), "Group-structure values must be finite.");
+    OpenSnLogicalErrorIf(not std::isfinite(bound), keyword + " values must be finite.");
     destination.push_back(bound);
     OpenSnLogicalErrorIf(count++ >= n_grps + 1,
-                         "Too many entries encountered when parsing group structure.\n"
-                         "The expected number of entries is " +
+                         "Too many entries in " + keyword + ". Expected " +
                            std::to_string(n_grps + 1) + ".");
 
     // Go to next line
     OpenSnLogicalErrorIf(not std::getline(file, line),
-                         "Unexpected EOF encountered while parsing " + keyword + ".");
+                         "Unexpected end of file while parsing " + keyword + ".");
     line_stream = std::istringstream(line);
     ++line_number;
   }
 
   OpenSnLogicalErrorIf(destination.size() != n_grps + 1,
-                       "Incorrect number of entries encountered when parsing group structure.\n"
-                       "The expected number of entries is " +
-                         std::to_string(n_grps + 1) + ", but " +
-                         std::to_string(destination.size()) + " were provided.");
+                       keyword + " has " + std::to_string(destination.size()) +
+                         " entries. Expected " + std::to_string(n_grps + 1) + ".");
 }
 
 void
@@ -644,7 +655,7 @@ XSFile::Read1DData(const std::string& keyword,
 
   // Read the block
   OpenSnLogicalErrorIf(not std::getline(file, line),
-                       "Unexpected EOF encountered while parsing " + keyword + ".");
+                       "Unexpected end of file while parsing " + keyword + ".");
   line_stream = std::istringstream(line);
   ++line_number;
   while (true)
@@ -723,13 +734,13 @@ XSFile::Read1DData(const std::string& keyword,
         }
 
         OpenSnLogicalErrorIf(i >= n_entries,
-                             "1D data index out of range. Found index " + std::to_string(i) +
-                               " for expected size " + std::to_string(n_entries) + ".");
+                             "Index " + std::to_string(i) + " in " + keyword +
+                               " is out of range. Expected " + std::to_string(n_entries) +
+                               " entries.");
         OpenSnLogicalErrorIf(seen.at(i),
-                             "Duplicate 1D data index encountered: " + std::to_string(i) + ".");
+                             "Duplicate index " + std::to_string(i) + " in " + keyword + ".");
         OpenSnLogicalErrorIf(count >= n_entries,
-                             "Too many entries encountered when parsing 1D data.\n"
-                             "The expected number of entries is " +
+                             "Too many entries in " + keyword + ". Expected " +
                                std::to_string(n_entries) + ".");
 
         destination.at(i) = value;
@@ -740,7 +751,7 @@ XSFile::Read1DData(const std::string& keyword,
 
     // Go to next line
     OpenSnLogicalErrorIf(not std::getline(file, line),
-                         "Unexpected EOF encountered while parsing " + keyword + ".");
+                         "Unexpected end of file while parsing " + keyword + ".");
     line_stream = std::istringstream(line);
     ++line_number;
   }
@@ -765,7 +776,7 @@ XSFile::Read2DData(const std::string& keyword,
 
   // Read the block
   OpenSnLogicalErrorIf(not std::getline(file, line),
-                       "Unexpected EOF encountered while parsing " + keyword + ".");
+                       "Unexpected end of file while parsing " + keyword + ".");
   line_stream = std::istringstream(line);
   ++line_number;
   while (true)
@@ -773,7 +784,7 @@ XSFile::Read2DData(const std::string& keyword,
     if (not(line_stream >> word))
     {
       OpenSnLogicalErrorIf(not std::getline(file, line),
-                           "Unexpected EOF encountered while parsing " + keyword + ".");
+                           "Unexpected end of file while parsing " + keyword + ".");
       line_stream = std::istringstream(line);
       ++line_number;
       continue;
@@ -786,38 +797,41 @@ XSFile::Read2DData(const std::string& keyword,
     if (word == entry_prefix)
     {
       // Get data from current line
-      OpenSnLogicalErrorIf(
-        not(static_cast<bool>(line_stream >> i >> j)) or not ReadDecimalNumber(line_stream, value),
-        "Failed parsing 2D data line for entry prefix \"" + entry_prefix + "\".");
-      OpenSnLogicalErrorIf(not std::isfinite(value), "2D data values must be finite.");
+      OpenSnLogicalErrorIf(not(static_cast<bool>(line_stream >> i >> j)) or
+                             not ReadDecimalNumber(line_stream, value),
+                           std::format("Failed parsing a {} line in {}.", entry_prefix, keyword));
+      OpenSnLogicalErrorIf(not std::isfinite(value), keyword + " values must be finite.");
       if (entry_prefix == "G_PRECURSOR_VAL")
       {
         // File format is (group, precursor, value), destination storage is [precursor][group].
         OpenSnLogicalErrorIf(i >= n_cols,
-                             "2D group index out of range. Found index " + std::to_string(i) +
-                               " for expected size " + std::to_string(n_cols) + ".");
+                             "Group " + std::to_string(i) + " in " + keyword +
+                               " is out of range. There are " + std::to_string(n_cols) +
+                               " groups.");
         OpenSnLogicalErrorIf(j >= n_rows,
-                             "2D precursor index out of range. Found index " + std::to_string(j) +
-                               " for expected size " + std::to_string(n_rows) + ".");
+                             "Precursor " + std::to_string(j) + " in " + keyword +
+                               " is out of range. There are " + std::to_string(n_rows) +
+                               " precursors.");
         const auto key = j * n_cols + i;
         OpenSnLogicalErrorIf(seen.count(key) > 0,
-                             "Duplicate 2D data index encountered at (group=" + std::to_string(i) +
-                               ", precursor=" + std::to_string(j) + ").");
+                             "Duplicate entry for group " + std::to_string(i) + " and precursor " +
+                               std::to_string(j) + " in " + keyword + ".");
         seen.insert(key);
         destination.at(j).at(i) = value; // hack
       }
       else
       {
         OpenSnLogicalErrorIf(i >= n_rows,
-                             "2D row index out of range. Found index " + std::to_string(i) +
-                               " for expected size " + std::to_string(n_rows) + ".");
+                             "Row " + std::to_string(i) + " in " + keyword +
+                               " is out of range. There are " + std::to_string(n_rows) + " rows.");
         OpenSnLogicalErrorIf(j >= n_cols,
-                             "2D column index out of range. Found index " + std::to_string(j) +
-                               " for expected size " + std::to_string(n_cols) + ".");
+                             "Column " + std::to_string(j) + " in " + keyword +
+                               " is out of range. There are " + std::to_string(n_cols) +
+                               " columns.");
         const auto key = i * n_cols + j;
         OpenSnLogicalErrorIf(seen.count(key) > 0,
-                             "Duplicate 2D data index encountered at (" + std::to_string(i) + "," +
-                               std::to_string(j) + ").");
+                             "Duplicate entry (" + std::to_string(i) + ", " + std::to_string(j) +
+                               ") in " + keyword + ".");
         seen.insert(key);
         destination.at(i).at(j) = value;
       }
@@ -831,7 +845,7 @@ XSFile::Read2DData(const std::string& keyword,
 
     // Go to next line
     OpenSnLogicalErrorIf(not std::getline(file, line),
-                         "Unexpected EOF encountered while parsing " + keyword + ".");
+                         "Unexpected end of file while parsing " + keyword + ".");
     line_stream = std::istringstream(line);
     ++line_number;
   }
@@ -856,7 +870,7 @@ XSFile::ReadTransferMatrices(const std::string& keyword,
 
   // Read the block
   OpenSnLogicalErrorIf(not std::getline(file, line),
-                       "Unexpected EOF encountered while parsing " + keyword + ".");
+                       "Unexpected end of file while parsing " + keyword + ".");
   line_stream = std::istringstream(line);
   ++line_number;
   while (true)
@@ -864,7 +878,7 @@ XSFile::ReadTransferMatrices(const std::string& keyword,
     if (not(line_stream >> word))
     {
       OpenSnLogicalErrorIf(not std::getline(file, line),
-                           "Unexpected EOF encountered while parsing " + keyword + ".");
+                           "Unexpected end of file while parsing " + keyword + ".");
       line_stream = std::istringstream(line);
       ++line_number;
       continue;
@@ -879,25 +893,22 @@ XSFile::ReadTransferMatrices(const std::string& keyword,
       // Get data from current line
       OpenSnLogicalErrorIf(not(static_cast<bool>(line_stream >> ell >> gfrom >> gto)) or
                              not ReadDecimalNumber(line_stream, value),
-                           "Failed parsing transfer-matrix data line.");
-      OpenSnLogicalErrorIf(not std::isfinite(value), "Transfer-matrix values must be finite.");
+                           "Failed parsing an M_GFROM_GTO_VAL line in " + keyword + ".");
+      OpenSnLogicalErrorIf(not std::isfinite(value), keyword + " values must be finite.");
       OpenSnLogicalErrorIf(ell >= n_moms,
-                           "Transfer-matrix moment index out of range. Found index " +
-                             std::to_string(ell) + " for expected size " + std::to_string(n_moms) +
-                             ".");
+                           "Moment " + std::to_string(ell) + " in " + keyword +
+                             " is out of range. There are " + std::to_string(n_moms) + " moments.");
       OpenSnLogicalErrorIf(gfrom >= n_grps,
-                           "Transfer-matrix from-group index out of range. Found index " +
-                             std::to_string(gfrom) + " for expected size " +
-                             std::to_string(n_grps) + ".");
+                           "From-group " + std::to_string(gfrom) + " in " + keyword +
+                             " is out of range. There are " + std::to_string(n_grps) + " groups.");
       OpenSnLogicalErrorIf(gto >= n_grps,
-                           "Transfer-matrix to-group index out of range. Found index " +
-                             std::to_string(gto) + " for expected size " + std::to_string(n_grps) +
-                             ".");
+                           "To-group " + std::to_string(gto) + " in " + keyword +
+                             " is out of range. There are " + std::to_string(n_grps) + " groups.");
       const auto key = (ell * n_grps + gfrom) * n_grps + gto;
-      OpenSnLogicalErrorIf(
-        seen.count(key) > 0,
-        "Duplicate transfer-matrix entry encountered at (ell=" + std::to_string(ell) +
-          ", gfrom=" + std::to_string(gfrom) + ", gto=" + std::to_string(gto) + ").");
+      OpenSnLogicalErrorIf(seen.count(key) > 0,
+                           "Duplicate entry (moment " + std::to_string(ell) + ", from-group " +
+                             std::to_string(gfrom) + ", to-group " + std::to_string(gto) + ") in " +
+                             keyword + ".");
       seen.insert(key);
       destination.at(ell).Insert(gto, gfrom, value);
     }
@@ -910,7 +921,7 @@ XSFile::ReadTransferMatrices(const std::string& keyword,
 
     // Go to next line
     OpenSnLogicalErrorIf(not std::getline(file, line),
-                         "Unexpected EOF encountered while parsing " + keyword + ".");
+                         "Unexpected end of file while parsing " + keyword + ".");
     line_stream = std::istringstream(line);
     ++line_number;
   }

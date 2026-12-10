@@ -161,8 +161,10 @@ public:
   /// are sorted by index, so their names must be integers.
   void ChangeToArray();
 
-  /// Sets a string to be displayed alongside exceptions that give some notion of the origin of the
-  /// error.
+  /**
+   * Sets a string, such as the name of the object or block, that the errors of this block and of
+   * its parameters start with. Parameters added later inherit it.
+   */
   void SetErrorOriginScope(const std::string& scope);
 
   /// Gets a string that allows error messages to print the scope of an error.
@@ -218,34 +220,24 @@ public:
   template <typename T>
   T GetValue() const
   {
-    if (value_ptr_ == nullptr)
-      throw std::logic_error(error_origin_scope_ + std::string(__PRETTY_FUNCTION__) +
-                             ": Value not available for block type " +
-                             ParameterBlockTypeName(GetType()));
+    OpenSnLogicalErrorIf(value_ptr_ == nullptr,
+                         ErrorPrefix() + "Parameter \"" + GetName() + "\" of type " +
+                           ParameterBlockTypeName(GetType()) + " has no value.");
     try
     {
       return GetValue().GetValue<T>();
     }
     catch (const std::exception& exc)
     {
-      throw std::logic_error(error_origin_scope_ + ":" + GetName() + " " + exc.what());
+      OpenSnLogicalError(ErrorPrefix() + "Parameter \"" + GetName() + "\": " + exc.what());
     }
   }
 
-  /// Fetches the parameter with the given name and returns it value.
+  /// Fetches the parameter with the given name and returns its value.
   template <typename T>
   T GetParamValue(const std::string& param_name) const
   {
-    try
-    {
-      const auto& param = GetParam(param_name);
-      return param.GetValue<T>();
-    }
-    catch (const std::out_of_range& oor)
-    {
-      throw std::out_of_range(error_origin_scope_ + std::string(__PRETTY_FUNCTION__) +
-                              ": Parameter \"" + param_name + "\" not present in block");
-    }
+    return GetParam(param_name).GetValue<T>();
   }
 
   /**
@@ -265,9 +257,7 @@ public:
     auto value = this->GetParamValue<std::shared_ptr<T>>(param_name);
     if (!value)
     {
-      if (check)
-        throw std::logic_error(error_origin_scope_ + std::string(__PRETTY_FUNCTION__) +
-                               ": shared_ptr param is null");
+      OpenSnLogicalErrorIf(check, ErrorPrefix() + "Parameter \"" + param_name + "\" is null.");
       return nullptr;
     }
     if constexpr (!std::is_same_v<T, Derived>)
@@ -275,8 +265,8 @@ public:
       if (auto derived_value = std::dynamic_pointer_cast<Derived>(value))
         return derived_value;
 
-      throw std::logic_error(error_origin_scope_ + std::string(__PRETTY_FUNCTION__) +
-                             ": Supplied object is not derived from " + typeid(T).name());
+      OpenSnLogicalError(ErrorPrefix() + "Parameter \"" + param_name +
+                         "\": The object does not have the required type.");
     }
     else
     {
@@ -291,10 +281,10 @@ public:
   template <typename T>
   std::vector<T> GetVectorValue() const
   {
-    if (GetType() != ParameterBlockType::ARRAY)
-      throw std::logic_error(error_origin_scope_ + std::string(__PRETTY_FUNCTION__) +
-                             ": Invalid type requested for parameter of type " +
-                             ParameterBlockTypeName(GetType()));
+    OpenSnLogicalErrorIf(GetType() != ParameterBlockType::ARRAY,
+                         ErrorPrefix() + "Parameter \"" + GetName() +
+                           "\" must be an array, but it has type " +
+                           ParameterBlockTypeName(GetType()) + ".");
 
     // Each entry is converted on its own, so integers may be mixed with floating point values.
     std::vector<T> vec;
@@ -314,9 +304,9 @@ public:
           if (param.GetType() == ParameterBlockType::INTEGER)
           {
             const auto value = param.GetValue<int64_t>();
-            if (std::is_signed_v<T> or value >= 0)
-              throw std::out_of_range(
-                "Parameter \"" + name_ + "\": entry " + std::to_string(k) + " is " +
+            OpenSnOutOfRangeIf(
+              std::is_signed_v<T> or value >= 0,
+              ErrorPrefix() + "Parameter \"" + name_ + "\": Entry " + std::to_string(k) + " is " +
                 std::to_string(value) + ", which is outside the range [" +
                 std::to_string(std::numeric_limits<T>::min()) + ", " +
                 std::to_string(std::numeric_limits<T>::max()) + "] of this parameter.");
@@ -332,9 +322,10 @@ public:
           required = "INTEGER values";
         else if constexpr (std::is_same_v<T, std::string>)
           required = "STRING values";
-        throw std::logic_error("Parameter \"" + name_ + "\": entry " + std::to_string(k) +
-                               " has type " + ParameterBlockTypeName(param.GetType()) +
-                               ", but this parameter requires " + required + ".");
+        OpenSnLogicalError(ErrorPrefix() + "Parameter \"" + name_ + "\": Entry " +
+                           std::to_string(k) + " has type " +
+                           ParameterBlockTypeName(param.GetType()) +
+                           ", but this parameter requires " + required + ".");
       }
     }
 
@@ -421,7 +412,14 @@ private:
   std::string name_;
   std::shared_ptr<Varying> value_ptr_ = nullptr;
   std::vector<ParameterBlock> parameters_;
-  std::string error_origin_scope_ = "Unknown Scope";
+  /// Empty until SetErrorOriginScope gives one.
+  std::string error_origin_scope_;
+
+  /// Returns the error origin scope followed by ": ", or an empty string without a scope.
+  std::string ErrorPrefix() const;
+
+  /// Describes `parameter`, such as `"x"` or `with index 3`, as a parameter this block lacks.
+  std::string MissingParameterStr(const std::string& parameter) const;
 };
 
 } // namespace opensn

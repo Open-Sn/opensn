@@ -47,8 +47,8 @@ CBCD_AngleSet::GetCommunicator()
 AngleSetStatus
 CBCD_AngleSet::AngleSetAdvance(SweepChunk& sweep_chunk, AngleSetStatus permission)
 {
-  OpenSnLogicalError("CBCD_AngleSet::AngleSetAdvance should not be called. Routine is handled by "
-                     "SweepScheduler::ScheduleAlgoAsyncFIFO.");
+  OpenSnInternalError("CBC GPU sweep: Angle sets are advanced by the asynchronous FIFO sweep "
+                      "scheduler, not individually.");
 }
 
 void

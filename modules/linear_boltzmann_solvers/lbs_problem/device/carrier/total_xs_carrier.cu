@@ -3,6 +3,7 @@
 
 #include "modules/linear_boltzmann_solvers/lbs_problem/device/carrier/total_xs_carrier.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h"
+#include "framework/utils/error.h"
 
 namespace opensn
 {
@@ -33,7 +34,9 @@ TotalXSCarrier::ComputeSize(LBSProblem& lbs_problem)
     }
     else if (num_groups != xs->GetNumGroups())
     {
-      throw std::runtime_error("Provided cross sections don't have the same number of groups.\n");
+      OpenSnRuntimeError(lbs_problem.GetName() + ": The cross sections of block " +
+                         std::to_string(block_id) + " have " + std::to_string(xs->GetNumGroups()) +
+                         " groups, but other blocks have " + std::to_string(num_groups) + ".");
     }
   }
   // compute size

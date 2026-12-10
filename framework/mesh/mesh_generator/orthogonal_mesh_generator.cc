@@ -8,9 +8,11 @@
 #include "framework/parameters/input_parameters.h"
 #include "framework/runtime.h"
 #include "framework/utils/collective_error.h"
+#include "framework/utils/error.h"
 #include "framework/logging/log.h"
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <map>
 #include <unordered_map>
 
@@ -48,7 +50,8 @@ MakeOrthoCellInfo(const std::vector<std::vector<double>>& node_sets)
     info.node_counts = {node_sets[0].size(), node_sets[1].size(), node_sets[2].size()};
   }
   else
-    throw std::logic_error("Unsupported orthogonal mesh dimension.");
+    OpenSnInternalError("OrthogonalMeshGenerator: node_sets has " +
+                        std::to_string(node_sets.size()) + " entries. Expected 1, 2, or 3.");
 
   return info;
 }
@@ -437,27 +440,26 @@ OrthogonalMeshGenerator::OrthogonalMeshGenerator(const InputParameters& params)
     for (const auto& node_list_block : node_sets_param)
     {
       OpenSnInvalidArgumentIf(node_list_block.GetType() != ParameterBlockType::ARRAY,
-                              "The entries of \"node_sets\" are required to be of type \"Array\".");
+                              "OrthogonalMeshGenerator: Each entry of node_sets must be a list.");
 
       node_sets_.push_back(node_list_block.GetVectorValue<double>());
     }
   }
 
   // Check they were not empty and <=3
-  if (node_sets_.empty())
-    throw std::invalid_argument(
-      "No nodes have been provided. At least one node set must be provided");
-  if (node_sets_.size() > 3)
-    throw std::invalid_argument(
-      "More than 3 node sets have been provided. The maximum allowed is 3.");
+  OpenSnInvalidArgumentIf(node_sets_.empty(),
+                          "OrthogonalMeshGenerator: node_sets must have at least one entry.");
+  OpenSnInvalidArgumentIf(node_sets_.size() > 3,
+                          "OrthogonalMeshGenerator: node_sets has " +
+                            std::to_string(node_sets_.size()) + " entries. The maximum is 3.");
 
   size_t ns = 0;
   for (const auto& node_set : node_sets_)
   {
-    if (node_set.size() < 2)
-      throw std::invalid_argument("Node set " + std::to_string(ns) + " only has " +
-                                  std::to_string(node_set.size()) + " nodes. " +
-                                  "A minimum of 2 is required to define a cell.");
+    OpenSnInvalidArgumentIf(node_set.size() < 2,
+                            "OrthogonalMeshGenerator: node_sets[" + std::to_string(ns) + "] has " +
+                              std::to_string(node_set.size()) +
+                              " nodes. At least 2 are required to define a cell.");
     ++ns;
   }
 
@@ -465,9 +467,11 @@ OrthogonalMeshGenerator::OrthogonalMeshGenerator(const InputParameters& params)
   size_t set_number = 0;
   for (const auto& node_set : node_sets_)
   {
-    if (node_set.empty())
-      throw std::invalid_argument("Node set " + std::to_string(set_number) + " " +
-                                  "in parameter \"node_sets\" may not be empty");
+    for (size_t k = 0; k < node_set.size(); ++k)
+      OpenSnInvalidArgumentIf(not std::isfinite(node_set[k]),
+                              "OrthogonalMeshGenerator: node_sets[" + std::to_string(set_number) +
+                                "][" + std::to_string(k) + "] (" + ValueStr(node_set[k]) +
+                                ") must be finite.");
 
     bool monotonic = true;
     auto prev_value = node_set[0];
@@ -485,9 +489,8 @@ OrthogonalMeshGenerator::OrthogonalMeshGenerator(const InputParameters& params)
       std::stringstream outstr;
       for (const auto value : node_set)
         outstr << value << " ";
-      throw std::invalid_argument("Node sets in parameter \"node_sets\" requires all "
-                                  "values to be monotonically increasing. Node set: " +
-                                  outstr.str());
+      OpenSnInvalidArgument("OrthogonalMeshGenerator: node_sets[" + std::to_string(set_number) +
+                            "] must be strictly increasing. It is: " + outstr.str() + ".");
     }
     ++set_number;
   }
@@ -497,9 +500,9 @@ std::shared_ptr<UnpartitionedMesh>
 OrthogonalMeshGenerator::GenerateUnpartitionedMesh(
   const std::shared_ptr<UnpartitionedMesh> input_umesh)
 {
-  if (input_umesh != nullptr)
-    throw std::invalid_argument("OrthogonalMeshGenerator can not be preceded by another"
-                                " mesh generator because it cannot process an input mesh");
+  OpenSnInvalidArgumentIf(input_umesh != nullptr,
+                          "OrthogonalMeshGenerator: It cannot take an input mesh, so it cannot "
+                          "follow another mesh generator.");
 
   if (node_sets_.size() == 1)
     return CreateUnpartitioned1DOrthoMesh(node_sets_[0], coord_sys_);
@@ -509,7 +512,7 @@ OrthogonalMeshGenerator::GenerateUnpartitionedMesh(
     return CreateUnpartitioned3DOrthoMesh(node_sets_[0], node_sets_[1], node_sets_[2], coord_sys_);
 
   // This will never get triggered because of the checks in constructor
-  throw std::logic_error("");
+  OpenSnInternalError("OrthogonalMeshGenerator: node_sets must have 1, 2, or 3 entries.");
 }
 
 std::shared_ptr<Mesh>
@@ -518,13 +521,13 @@ OrthogonalMeshGenerator::Execute()
   if (not distributed_generation_)
     return MeshGenerator::Execute();
 
-  if (not inputs_.empty())
-    throw std::invalid_argument("OrthogonalMeshGenerator with distributed_generation=true cannot "
-                                "be preceded by another mesh generator.");
+  OpenSnInvalidArgumentIf(not inputs_.empty(),
+                          "OrthogonalMeshGenerator: With distributed_generation=True, it cannot "
+                          "follow another mesh generator in inputs.");
 
-  if (replicated_)
-    throw std::invalid_argument("OrthogonalMeshGenerator with distributed_generation=true does not "
-                                "support replicated_mesh=true.");
+  OpenSnInvalidArgumentIf(replicated_,
+                          "OrthogonalMeshGenerator: distributed_generation=True does not support "
+                          "replicated_mesh=True.");
 
   const auto info = MakeOrthoCellInfo(node_sets_);
   const auto total_num_cells = TotalCellCount(info);
@@ -557,9 +560,10 @@ OrthogonalMeshGenerator::Execute()
       cell_pids = partitioner_->Partition(cell_graph, cell_centroids, num_partitions);
       GraphPartitioner::FillEmptyPartitions(cell_graph, cell_pids, num_partitions);
 
-      if (cell_pids.size() != total_num_cells)
-        throw std::logic_error("OrthogonalMeshGenerator distributed generation received an "
-                               "invalid partition vector.");
+      OpenSnInternalErrorIf(cell_pids.size() != total_num_cells,
+                            "OrthogonalMeshGenerator: The partitioner returned " +
+                              std::to_string(cell_pids.size()) + " partition IDs for " +
+                              std::to_string(total_num_cells) + " cells.");
     });
 
   local_cell_payload = BuildLocalCellPayload(info, cell_pids, num_partitions, partI_num_cells);
@@ -579,11 +583,13 @@ OrthogonalMeshGenerator::Execute()
   if (mpi_comm.rank() == 0)
     log.Log() << "Number of cells per partition (max,min,avg) = " << max_num_cells << ","
               << min_num_cells << "," << avg_num_cells;
-  if (min_num_cells == 0)
-    throw std::runtime_error("Partitioning failed. At least one partition contains no cells.");
+  OpenSnRuntimeErrorIf(min_num_cells == 0,
+                       "OrthogonalMeshGenerator: The partitioner left at least one of the " +
+                         std::to_string(num_partitions) + " partitions without cells.");
 
-  if (local_cell_payload.size() % 2 != 0)
-    throw std::logic_error("OrthogonalMeshGenerator received an invalid local cell payload.");
+  OpenSnInternalErrorIf(local_cell_payload.size() % 2 != 0,
+                        "OrthogonalMeshGenerator: The local cell payload has odd size " +
+                          std::to_string(local_cell_payload.size()) + ".");
 
   std::vector<uint64_t> cells_needed;
   std::unordered_map<uint64_t, int> local_cell_pids;
@@ -666,7 +672,7 @@ OrthogonalMeshGenerator::GetInputParameters()
 std::shared_ptr<OrthogonalMeshGenerator>
 OrthogonalMeshGenerator::Create(const ParameterBlock& params)
 {
-  return CreateObject<OrthogonalMeshGenerator>("mesh::OrthogonalMeshGenerator", params);
+  return CreateObject<OrthogonalMeshGenerator>("OrthogonalMeshGenerator", params);
 }
 
 std::shared_ptr<UnpartitionedMesh>

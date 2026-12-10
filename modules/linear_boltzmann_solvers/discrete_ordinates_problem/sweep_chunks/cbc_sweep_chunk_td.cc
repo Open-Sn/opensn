@@ -6,6 +6,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/cbc_sweep_chunk_td.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/cbc_sweep_kernels.h"
 #include "caliper/cali.h"
+#include "framework/utils/error.h"
 #include <stdexcept>
 
 namespace opensn
@@ -30,8 +31,8 @@ CBCSweepChunkTD::CBCSweepChunkTD(DiscreteOrdinatesProblem& problem, LBSGroupset&
     psi_old_(problem.GetPsiOldLocal()[groupset.id]),
     sweep_impl_td_(&CBCSweepChunkTD::Sweep_Generic)
 {
-  if (problem.UseGPUs())
-    throw std::runtime_error("Time-dependent calculations do not yet support GPUs.\n");
+  OpenSnRuntimeErrorIf(problem.UseGPUs(),
+                       problem.GetName() + ": Time-dependent calculations do not support GPUs.");
 
   if ((min_num_cell_dofs_ == max_num_cell_dofs_) and (min_num_cell_dofs_ >= 2) and
       (min_num_cell_dofs_ <= 8))

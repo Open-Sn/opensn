@@ -167,12 +167,11 @@ AngularQuadrature::BuildDiscreteToMomentOperator()
       }
 
       // Check dimensions
-      if (num_angles != num_moms)
-      {
-        throw std::runtime_error("Cannot invert M2D operator: number of directions (" +
-                                 std::to_string(num_angles) + ") != number of moments (" +
-                                 std::to_string(num_moms) + ")");
-      }
+      OpenSnRuntimeErrorIf(num_angles != num_moms,
+                           "AngularQuadrature: operator_method \"galerkin_one\" requires as many "
+                           "directions as moments, but " +
+                             GetName() + " has " + std::to_string(num_angles) + " directions and " +
+                             std::to_string(num_moms) + " moments.");
 
       try
       {
@@ -185,7 +184,9 @@ AngularQuadrature::BuildDiscreteToMomentOperator()
       catch (const std::exception& e)
       {
         log.LogAllError() << "Failed to invert M2D operator with PETSc: " << e.what();
-        throw std::runtime_error("Galerkin Method One failed: unable to invert M2D operator");
+        OpenSnRuntimeError("AngularQuadrature: operator_method \"galerkin_one\" failed to invert "
+                           "the moment-to-discrete operator of " +
+                           GetName() + ".");
       }
       break;
     }
@@ -525,17 +526,17 @@ AngularQuadrature::MapOppositeDirections() const
         const double weight_tolerance =
           64.0 * std::numeric_limits<double>::epsilon() *
           std::max({1.0, std::abs(weights_[n]), std::abs(weights_[m])});
-        if (std::abs(weights_[n] - weights_[m]) > weight_tolerance)
-          throw std::logic_error(
-            "AngularQuadrature: Opposite directions have unequal weights for direction " +
+        OpenSnLogicalErrorIf(
+          std::abs(weights_[n] - weights_[m]) > weight_tolerance,
+          "AngularQuadrature: Opposite directions have unequal weights for direction " +
             std::to_string(n) + " in " + GetName() + ".");
         opposite[n] = m;
         found = true;
       }
 
-    if (not found)
-      throw std::logic_error("AngularQuadrature: No opposite direction found for direction " +
-                             std::to_string(n) + " " + omega.PrintStr() + " in " + GetName() + ".");
+    OpenSnLogicalErrorIf(not found,
+                         "AngularQuadrature: No opposite direction found for direction " +
+                           std::to_string(n) + " " + omega.PrintStr() + " in " + GetName() + ".");
   }
   return opposite;
 }

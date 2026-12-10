@@ -32,7 +32,8 @@ ParseSweepKind(const std::string& sweep_type, const std::string& problem_name)
     return SweepKind::AAH;
   if (sweep_type == "CBC")
     return SweepKind::CBC;
-  OpenSnInvalidArgument(problem_name + ": Unsupported sweep type \"" + sweep_type + "\"");
+  OpenSnInvalidArgument(problem_name + ": Unsupported sweep type \"" + sweep_type +
+                        "\". Expected \"AAH\" or \"CBC\".");
 }
 
 void
@@ -54,8 +55,8 @@ DiscreteOrdinatesProblem::CreateAAHD_FLUDS(unsigned int num_groups,
                                            std::size_t num_angles,
                                            const FLUDSCommonData& common_data)
 {
-  throw std::runtime_error(
-    "DiscreteOrdinatesProblem::CreateAAHD_FLUDS : OPENSN_WITH_CUDA not enabled.");
+  OpenSnRuntimeError(GetName() + ": GPU sweeps require OpenSn built with OPENSN_WITH_CUDA, "
+                                 "OPENSN_WITH_HIP, or OPENSN_WITH_SYCL.");
   return {};
 }
 
@@ -70,16 +71,16 @@ DiscreteOrdinatesProblem::CreateAAHD_AngleSet(
   int maximum_message_size,
   const SweepCommunicator& sweep_communicator)
 {
-  throw std::runtime_error(
-    "DiscreteOrdinatesProblem::CreateAAHD_AngleSet : OPENSN_WITH_CUDA not enabled.");
+  OpenSnRuntimeError(GetName() + ": GPU sweeps require OpenSn built with OPENSN_WITH_CUDA, "
+                                 "OPENSN_WITH_HIP, or OPENSN_WITH_SYCL.");
   return {};
 }
 
 std::shared_ptr<SweepChunk>
 DiscreteOrdinatesProblem::CreateAAHD_SweepChunk(LBSGroupset& groupset)
 {
-  throw std::runtime_error(
-    "DiscreteOrdinatesProblem::CreateAAHD_SweepChunk : OPENSN_WITH_CUDA not enabled.");
+  OpenSnRuntimeError(GetName() + ": GPU sweeps require OpenSn built with OPENSN_WITH_CUDA, "
+                                 "OPENSN_WITH_HIP, or OPENSN_WITH_SYCL.");
   return {};
 }
 
@@ -92,8 +93,8 @@ DiscreteOrdinatesProblem::CreateCBCD_FLUDS(std::size_t num_groups,
                                            const SpatialDiscretization& sdm,
                                            bool save_angular_flux)
 {
-  throw std::runtime_error(
-    "DiscreteOrdinatesProblem::CreateCBCD_FLUDS : OPENSN_WITH_CUDA not enabled.");
+  OpenSnRuntimeError(GetName() + ": GPU sweeps require OpenSn built with OPENSN_WITH_CUDA, "
+                                 "OPENSN_WITH_HIP, or OPENSN_WITH_SYCL.");
   return {};
 }
 
@@ -107,16 +108,16 @@ DiscreteOrdinatesProblem::CreateCBCD_AngleSet(
   std::map<uint64_t, std::shared_ptr<SweepBoundary>>& boundaries,
   const SweepCommunicator& sweep_communicator)
 {
-  throw std::runtime_error(
-    "DiscreteOrdinatesProblem::CreateCBCD_AngleSet : OPENSN_WITH_CUDA not enabled.");
+  OpenSnRuntimeError(GetName() + ": GPU sweeps require OpenSn built with OPENSN_WITH_CUDA, "
+                                 "OPENSN_WITH_HIP, or OPENSN_WITH_SYCL.");
   return {};
 }
 
 std::shared_ptr<SweepChunk>
 DiscreteOrdinatesProblem::CreateCBCDSweepChunk(LBSGroupset& groupset)
 {
-  throw std::runtime_error(
-    "DiscreteOrdinatesProblem::CreateCBCDSweepChunk : OPENSN_WITH_CUDA not enabled.");
+  OpenSnRuntimeError(GetName() + ": GPU sweeps require OpenSn built with OPENSN_WITH_CUDA, "
+                                 "OPENSN_WITH_HIP, or OPENSN_WITH_SYCL.");
   return {};
 }
 #endif
@@ -278,7 +279,7 @@ DiscreteOrdinatesProblem::SetSweepChunk(LBSGroupset& groupset)
         return CreateCBCDSweepChunk(groupset);
       return std::make_shared<CBCSweepChunk>(*this, groupset);
   }
-  OpenSnLogicalError("Unreachable: unknown SweepKind.");
+  OpenSnInternalError(GetName() + ": Unknown sweep type.");
 }
 
 } // namespace opensn

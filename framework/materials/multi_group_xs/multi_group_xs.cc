@@ -3,6 +3,7 @@
 
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/runtime.h"
+#include "framework/utils/error.h"
 #include "framework/logging/log.h"
 #include <algorithm>
 #include <cmath>
@@ -35,6 +36,14 @@ EnergyGroupBoundsMatch(const std::pair<double, double>& a, const std::pair<doubl
 MultiGroupXS
 MultiGroupXS::CreateSimpleOneGroup(double sigma_t, double c, double velocity)
 {
+  OpenSnInvalidArgumentIf(not std::isfinite(sigma_t) or sigma_t < 0.0,
+                          "MultiGroupXS: sigma_t (" + ValueStr(sigma_t) +
+                            ") must be finite and non-negative.");
+  OpenSnInvalidArgumentIf(not std::isfinite(c) or c < 0.0,
+                          "MultiGroupXS: c (" + ValueStr(c) + ") must be finite and non-negative.");
+  OpenSnInvalidArgumentIf(not std::isfinite(velocity),
+                          "MultiGroupXS: velocity (" + ValueStr(velocity) + ") must be finite.");
+
   MultiGroupXS mgxs;
 
   mgxs.num_groups_ = 1;
@@ -71,6 +80,13 @@ MultiGroupXS::Combine(
   {
     // Get the cross section
     auto xs = combo.first;
+    OpenSnInvalidArgumentIf(not xs,
+                            "MultiGroupXS: Cross section " + std::to_string(xsecs.size()) +
+                              " being combined is None.");
+    OpenSnInvalidArgumentIf(not std::isfinite(combo.second),
+                            "MultiGroupXS: The density weight (" + ValueStr(combo.second) +
+                              ") of cross section " + std::to_string(xsecs.size()) +
+                              " being combined must be finite.");
     xsecs.push_back(xs);
 
     // Increment densities
@@ -87,7 +103,9 @@ MultiGroupXS::Combine(
       mgxs.num_groups_ = n_grps;
     }
     OpenSnLogicalErrorIf(xs->GetNumGroups() != n_grps,
-                         "All cross sections being combined must have the same group structure.");
+                         "MultiGroupXS: Cross section " + std::to_string(xsecs.size() - 1) +
+                           " being combined has " + std::to_string(xs->GetNumGroups()) +
+                           " groups, but the first has " + std::to_string(n_grps) + ".");
 
     // Inputs may omit energy bounds, but all supplied bounds must match per group.
     if (xs->HasEnergyGroupBounds())
@@ -101,7 +119,8 @@ MultiGroupXS::Combine(
         for (unsigned int g = 0; g < n_grps; ++g)
           OpenSnLogicalErrorIf(
             not EnergyGroupBoundsMatch(xs->GetEnergyGroupBounds(g), mgxs.GetEnergyGroupBounds(g)),
-            "All cross sections being combined must have the same group energy bounds.");
+            "MultiGroupXS: The energy bounds of group " + std::to_string(g) +
+              " differ among the cross sections being combined.");
     }
 
     if (xs->particle_types_.size() == n_grps)
@@ -116,8 +135,8 @@ MultiGroupXS::Combine(
           OpenSnLogicalErrorIf(input_type != ParticleType::UNKNOWN and
                                  combined_type != ParticleType::UNKNOWN and
                                  input_type != combined_type,
-                               "All cross sections being combined must have compatible particle "
-                               "species.");
+                               "MultiGroupXS: The particle species of group " + std::to_string(g) +
+                                 " differ among the cross sections being combined.");
           if (combined_type == ParticleType::UNKNOWN)
             combined_type = input_type;
         }
@@ -142,8 +161,8 @@ MultiGroupXS::Combine(
   if (n_precs > 0)
     for (const auto& xs : xsecs)
       OpenSnLogicalErrorIf(xs->IsFissionable() and xs->GetPrecursors().empty(),
-                           "If precursors are specified, all fissionable cross sections must "
-                           "specify precursors.");
+                           "MultiGroupXS: A fissionable cross section being combined has no "
+                           "precursors, but another has. All or none must have precursors.");
 
   // Initialize the data
   mgxs.scattering_order_ = 0;
@@ -195,7 +214,8 @@ MultiGroupXS::Combine(
     const double density = combinations[x].second;
 
     // Fraction of fissile density
-    const auto ff_i = xs->IsFissionable() ? density / Nf_total : 0.0;
+    const bool include_fission = mgxs.is_fissionable_ and xs->IsFissionable();
+    const auto ff_i = include_fission ? density / Nf_total : 0.0;
 
     // Combine cross sections
     const auto& sig_t = xs->GetSigmaTotal();
@@ -232,7 +252,7 @@ MultiGroupXS::Combine(
         mgxs.stopping_power_[g] += density * xsecs[x]->GetStoppingPower()[g];
       }
 
-      if (xs->IsFissionable())
+      if (include_fission)
       {
         mgxs.sigma_f_[g] += density * sig_f[g];
         if (not chi.empty())
@@ -257,7 +277,7 @@ MultiGroupXS::Combine(
     // precursor yields must be scaled based on the fraction of the total density of materials
     // with precursors they make up.
 
-    if (mgxs.is_fissionable_ and xs->IsFissionable() and not xs->GetPrecursors().empty())
+    if (include_fission and not xs->GetPrecursors().empty())
     {
       const auto& precursors = xs->GetPrecursors();
       for (unsigned int j = 0; j < precursors.size(); ++j)
@@ -273,12 +293,12 @@ MultiGroupXS::Combine(
     }
 
     // Set inverse velocity data
-    if (x == 0 and not xs->GetInverseVelocity().empty())
-      mgxs.inv_velocity_ = xs->GetInverseVelocity();
-    if (not mgxs.inv_velocity_.empty())
-      OpenSnLogicalErrorIf(
-        xs->GetInverseVelocity() != mgxs.inv_velocity_,
-        "All cross sections being combined must have the same group-wise velocities.");
+    const auto& inverse_velocity = xs->GetInverseVelocity();
+    if (x == 0)
+      mgxs.inv_velocity_ = inverse_velocity;
+    OpenSnLogicalErrorIf(inverse_velocity != mgxs.inv_velocity_,
+                         "MultiGroupXS: The inverse velocities of cross section " +
+                           std::to_string(x) + " being combined differ from those of the first.");
 
     // Combine transfer matrices
 
@@ -377,8 +397,8 @@ const std::vector<double>&
 MultiGroupXS::GetCustomXS(const std::string& name) const
 {
   const auto it = custom_xs_.find(name);
-  if (it == custom_xs_.end())
-    throw std::runtime_error("MultiGroupXS: Custom XS not found: " + name);
+  OpenSnRuntimeErrorIf(it == custom_xs_.end(),
+                       "MultiGroupXS: No custom cross section named \"" + name + "\".");
   return it->second;
 }
 
@@ -395,8 +415,8 @@ MultiGroupXS::GetCustomXSNames() const
 std::vector<double>
 MultiGroupXS::GetDeltaE() const
 {
-  if (e_bounds_.size() != num_groups_ + 1)
-    throw std::runtime_error("MultiGroupXS: energy bounds not initialized for delta_e");
+  OpenSnRuntimeErrorIf(e_bounds_.size() != num_groups_ + 1,
+                       "MultiGroupXS: The cross sections have no energy group bounds.");
 
   std::vector<double> delta_e;
   delta_e.reserve(num_groups_);
@@ -412,9 +432,10 @@ MultiGroupXS::GetDeltaE() const
 std::pair<double, double>
 MultiGroupXS::GetEnergyGroupBounds(const unsigned int g) const
 {
-  if (not HasEnergyGroupBounds() or g >= num_groups_)
-    throw std::out_of_range("MultiGroupXS: energy group bounds are unavailable or group index is "
-                            "out of range");
+  OpenSnOutOfRangeIf(not HasEnergyGroupBounds() or g >= num_groups_,
+                     "MultiGroupXS: No energy bounds for group " + std::to_string(g) +
+                       ". The cross sections have " + std::to_string(num_groups_) + " groups" +
+                       (HasEnergyGroupBounds() ? "." : " and no energy bounds."));
 
   return {e_upper_bounds_.empty() ? e_bounds_.at(g) : e_upper_bounds_.at(g),
           e_bounds_.at(static_cast<size_t>(g) + 1)};
@@ -451,9 +472,12 @@ MultiGroupXS::ResolveEnergyGroupStructure(
   for (const auto& [block_id, xs] : xs_map)
   {
     const auto context = "Material block " + std::to_string(block_id);
-    if (xs->GetNumGroups() != num_groups)
-      throw std::invalid_argument(context + ": cross sections are incompatible with the configured "
-                                            "number of groups.");
+    OpenSnInvalidArgumentIf(xs->GetNumGroups() != num_groups,
+                            context + ": The cross sections have " +
+                              std::to_string(xs->GetNumGroups()) +
+                              " groups, which is incompatible with the configured number of "
+                              "groups (" +
+                              std::to_string(num_groups) + ").");
     if (not xs->HasEnergyGroupBounds())
       continue;
 
@@ -462,21 +486,20 @@ MultiGroupXS::ResolveEnergyGroupStructure(
     {
       const auto group_bounds = xs->GetEnergyGroupBounds(g);
       const auto [upper, lower] = group_bounds;
-      if (not std::isfinite(upper) or not std::isfinite(lower) or lower < 0.0 or upper <= lower)
-        throw std::invalid_argument(context + ": invalid energy bounds for group " +
-                                    std::to_string(g) + ".");
+      OpenSnInvalidArgumentIf(
+        not std::isfinite(upper) or not std::isfinite(lower) or lower < 0.0 or upper <= lower,
+        context + ": Group " + std::to_string(g) + " has energy bounds (" + ValueStr(upper) + ", " +
+          ValueStr(lower) + "). Expected finite bounds with 0 <= lower < upper.");
       if (first)
         bounds.push_back(group_bounds);
       else if (not EnergyGroupBoundsMatch(group_bounds, bounds[g]))
-        throw std::invalid_argument(context +
-                                    ": all supplied energy group structures must match; "
-                                    "conflicting bounds for group " +
-                                    std::to_string(g) + ".");
+        OpenSnInvalidArgument(context + ": The energy bounds of group " + std::to_string(g) +
+                              " differ from another material, but all supplied energy group "
+                              "structures must match.");
     }
   }
-  if (bounds.empty())
-    throw std::invalid_argument(
-      "At least one material must provide a complete energy group structure.");
+  OpenSnInvalidArgumentIf(bounds.empty(),
+                          "At least one material must provide a complete energy group structure.");
 
   EnergyGroupStructure structure;
   structure.centers.reserve(num_groups);
@@ -492,10 +515,11 @@ MultiGroupXS::ResolveEnergyGroupStructure(
 std::vector<double>
 MultiGroupXS::ComputeCollisionEnergyLossCoefficients(const EnergyGroupStructure& energy) const
 {
-  if (sigma_t_.size() != num_groups_ or energy.centers.size() != num_groups_)
-    throw std::invalid_argument(
-      "Collision energy-loss coefficients require one total cross section and energy-group "
-      "center per group.");
+  OpenSnInvalidArgumentIf(
+    sigma_t_.size() != num_groups_ or energy.centers.size() != num_groups_,
+    "MultiGroupXS: Collision energy-loss coefficients need " + std::to_string(num_groups_) +
+      " total cross sections and energy-group centers, but there are " +
+      std::to_string(sigma_t_.size()) + " and " + std::to_string(energy.centers.size()) + ".");
 
   std::vector<double> coefficients(num_groups_, 0.0);
   for (unsigned int g = 0; g < num_groups_; ++g)
@@ -535,8 +559,7 @@ MultiGroupXS::GetByName(const std::string& xs_name) const
   if (HasCustomXS(xs_name))
     return &GetCustomXS(xs_name);
 
-  throw std::logic_error("Unknown 1D cross section \"" + xs_name +
-                         "\" requested for field function generation.");
+  OpenSnLogicalError("MultiGroupXS: Unknown 1D cross section \"" + xs_name + "\".");
 }
 
 void
@@ -672,6 +695,9 @@ MultiGroupXS::ComputeDiffusionParameters()
 void
 MultiGroupXS::Scale(const double factor)
 {
+  OpenSnInvalidArgumentIf(not std::isfinite(factor) or factor < 0.0,
+                          "MultiGroupXS: The scale factor (" + ValueStr(factor) +
+                            ") must be finite and non-negative.");
   InitializeBaseXS();
   scaling_factor_ = factor;
 

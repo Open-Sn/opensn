@@ -344,12 +344,34 @@ collective participation merely to produce diagnostics.
   sentences, such as an AGS iteration reason, also ends with a period. A line
   that introduces a list may end with a colon. Exception messages are not
   covered by this rule.
-- `tools/developer/check-terminal-output.py` checks these rules. To allow one
+- `tools/developer/check-messages.py` checks these rules. To allow one
   finding, put `terminal-output-ok: <reason>` in a comment on the reported line
   or the line before it.
 - `FloatCompare`, `StrCompare`, and `IntCompareCheck` checks count words from
   the start of the line, so the rank and the time are words 0 and 1 of a logged
   line. A line printed by Python `print` has neither.
+
+### Error messages
+
+- Raise errors with the macros in `framework/utils/error.h`, never with
+  `throw std::...` directly. Each has an `If` form that takes a condition first:
+  - `OpenSnInvalidArgument`: the input is not valid (Python `ValueError`).
+  - `OpenSnLogicalError`: a call or state is not valid (`RuntimeError`).
+  - `OpenSnRuntimeError`: work failed, such as I/O or an external library
+    (`RuntimeError`).
+  - `OpenSnOutOfRange`: an index is out of range (`IndexError`).
+  - `OpenSnInternalError`: an internal invariant does not hold, which no input
+    can cause. The message is prefixed with `Internal error:`.
+- A message tells the user what is wrong and where, in a sentence or two:
+  `<context>: <problem>.` The context is the object's name (`GetName()`),
+  otherwise its type, input block, or file. Give the offending value, index, or
+  name and what is expected, formatting numbers with `ValueStr`. Name inputs as
+  the user writes them (parameters, Python classes and methods), never C++
+  functions, `Class::Method`, or code expressions. End with a period.
+- See "Errors" in `doc/source/devguide/coding_standard.rst`.
+  `tools/developer/check-messages.py` checks the mechanical rules. To allow one
+  finding, put `error-message-ok: <reason>` in a comment on the reported line or
+  the line before it.
 
 ## Tests
 
@@ -560,10 +582,11 @@ Python CI uses:
 flake8 . --count --show-source --statistics
 ```
 
-CI checks the terminal-output rules (see "Terminal output") with:
+CI checks the terminal-output and error-message rules (see "Terminal output"
+and "Error messages") with:
 
 ```sh
-tools/developer/check-terminal-output.py
+tools/developer/check-messages.py
 ```
 
 Apply checks to changed files first. Do not rewrite unrelated files to resolve

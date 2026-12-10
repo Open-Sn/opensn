@@ -51,8 +51,7 @@ Problem::GetInfoWithPreCheck(const ParameterBlock& params) const
 {
   if (not params.Has("name"))
   {
-    log.LogAllWarning() << "Problem::GetInfo called without "
-                           "\"name\" in the parameter list";
+    log.LogAllWarning() << "A problem info query requires \"name\" in the parameters";
     return ParameterBlock{};
   }
   return GetInfo(params);

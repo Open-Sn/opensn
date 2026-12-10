@@ -11,6 +11,7 @@
 #include "framework/math/petsc_utils/petsc_utils.h"
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
+#include "framework/utils/error.h"
 
 namespace opensn
 {
@@ -19,12 +20,12 @@ namespace
 {
 
 std::shared_ptr<NLKEigenDiffContext>
-GetNLKDiffContextPtr(const std::shared_ptr<NonLinearSolverContext>& context,
-                     const std::string& func_name)
+GetNLKDiffContextPtr(const std::shared_ptr<NonLinearSolverContext>& context)
 {
   auto nlk_eigen_diff_context = std::dynamic_pointer_cast<NLKEigenDiffContext>(context);
-  if (not nlk_eigen_diff_context)
-    throw std::runtime_error(std::string(func_name) + ": context casting failure");
+  OpenSnRuntimeErrorIf(
+    not nlk_eigen_diff_context,
+    "Nonlinear k-eigenvalue diffusion solver: The solver does not have a diffusion context.");
   return nlk_eigen_diff_context;
 }
 
@@ -33,7 +34,7 @@ GetNLKDiffContextPtr(const std::shared_ptr<NonLinearSolverContext>& context,
 void
 NLKEigenDiffSolver::SetMonitor()
 {
-  auto nl_context_ptr = GetNLKDiffContextPtr(context_ptr_, __PRETTY_FUNCTION__);
+  auto nl_context_ptr = GetNLKDiffContextPtr(context_ptr_);
 
   if (nl_context_ptr->verbosity_level >= 1)
     OpenSnPETScCall(SNESMonitorSet(
@@ -51,7 +52,7 @@ NLKEigenDiffSolver::SetMonitor()
 void
 NLKEigenDiffSolver::SetSystemSize()
 {
-  auto nl_context_ptr = GetNLKDiffContextPtr(context_ptr_, __PRETTY_FUNCTION__);
+  auto nl_context_ptr = GetNLKDiffContextPtr(context_ptr_);
 
   auto& diff_solver = nl_context_ptr->diff_solver;
   std::tie(num_local_dofs_, num_global_dofs_) = diff_solver.GetNumPhiIterativeUnknowns();
@@ -68,7 +69,7 @@ NLKEigenDiffSolver::SetSystem()
 void
 NLKEigenDiffSolver::SetFunction()
 {
-  auto nl_context_ptr = GetNLKDiffContextPtr(context_ptr_, __PRETTY_FUNCTION__);
+  auto nl_context_ptr = GetNLKDiffContextPtr(context_ptr_);
 
   OpenSnPETScCall(SNESSetFunction(
     nl_solver_, r_, NLKEigenAccResidualFunction, &nl_context_ptr->kresid_func_context));
@@ -90,7 +91,7 @@ NLKEigenDiffSolver::SetInitialGuess()
 void
 NLKEigenDiffSolver::PostSolveCallback()
 {
-  auto nl_context_ptr = GetNLKDiffContextPtr(context_ptr_, __PRETTY_FUNCTION__);
+  auto nl_context_ptr = GetNLKDiffContextPtr(context_ptr_);
 
   auto& do_problem = nl_context_ptr->do_problem;
   const auto& groupsets = do_problem.GetGroupsets();

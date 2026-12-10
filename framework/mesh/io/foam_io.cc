@@ -5,6 +5,7 @@
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
 #include "framework/utils/utils.h"
+#include "framework/utils/error.h"
 #include <algorithm>
 #include <fstream>
 
@@ -207,14 +208,14 @@ ReadFoamList(std::istream& in,
 
   // read count
   SkipWSAndComments(in);
-  if (not(in >> count_out))
-    throw std::logic_error(fname + ": Bad " + std::string(name) + " count.");
+  OpenSnLogicalErrorIf(not(in >> count_out),
+                       fname + ": Failed to read the " + std::string(name) + " count.");
 
   // detect opener: '(' ( list ) or '{' ( uniform repeat )
   SkipWSAndComments(in);
   int opener = in.peek();
-  if (opener != '(' and opener != '{')
-    throw std::logic_error(fname + ": Expected '(' or '{' after " + std::string(name) + " count.");
+  OpenSnLogicalErrorIf(opener != '(' and opener != '{',
+                       fname + ": Expected '(' or '{' after the " + std::string(name) + " count.");
   in.get(); // consume opener
 
   const bool brace_uniform = (opener == '{');
@@ -223,9 +224,9 @@ ReadFoamList(std::istream& in,
   {
     // Parenthesis list: read count_out items normally
     for (size_t i = 0; i < count_out; ++i)
-      if (not item_fn(in, i))
-        throw std::logic_error(fname + ": Failed reading " + std::string(name) + " item " +
-                               std::to_string(i));
+      OpenSnLogicalErrorIf(not item_fn(in, i),
+                           fname + ": Failed to read " + std::string(name) + " item " +
+                             std::to_string(i) + ".");
 
     // find closing ')'
     SkipWSAndComments(in);
@@ -247,8 +248,8 @@ ReadFoamList(std::istream& in,
           break;
         }
       }
-      if (not closed)
-        throw std::logic_error(fname + ": Missing ')' for " + std::string(name));
+      OpenSnLogicalErrorIf(
+        not closed, fname + ": Missing ')' at the end of the " + std::string(name) + " list.");
     }
   }
   else
@@ -264,9 +265,9 @@ ReadFoamList(std::istream& in,
     {
       in.clear();
       in.seekg(value_pos);
-      if (not item_fn(in, i))
-        throw std::logic_error(fname + ": Failed reading repeated " + std::string(name) +
-                               " value (brace syntax) at item " + std::to_string(i));
+      OpenSnLogicalErrorIf(not item_fn(in, i),
+                           fname + ": Failed to read the repeated " + std::string(name) +
+                             " value (brace syntax) at item " + std::to_string(i) + ".");
     }
 
     // catch closure char ' } '
@@ -288,8 +289,8 @@ ReadFoamList(std::istream& in,
           break;
         }
       }
-      if (not closed)
-        throw std::logic_error(fname + ": Missing '}' for " + std::string(name));
+      OpenSnLogicalErrorIf(
+        not closed, fname + ": Missing '}' at the end of the " + std::string(name) + " list.");
     }
   }
 }
@@ -368,11 +369,13 @@ ReadBoundaryFile(const std::filesystem::path& path, const std::string& fname)
   int npatches_i = 0;
   {
     std::string line;
-    if (not ReadNextContentLine(in, line) or not ExtractFirstIntToken(line, npatches_i))
-      throw std::logic_error(fname + ": Bad or missing boundary patch count.");
+    OpenSnLogicalErrorIf(
+      not ReadNextContentLine(in, line) or not ExtractFirstIntToken(line, npatches_i),
+      fname + ": Failed to read the boundary patch count in \"" + path.string() + "\".");
 
-    if (not SkipUntil(in, '('))
-      throw std::logic_error(fname + ": Missing '(' starting boundary patch list.");
+    OpenSnLogicalErrorIf(not SkipUntil(in, '('),
+                         fname + ": Missing '(' at the start of the boundary patch list in \"" +
+                           path.string() + "\".");
   }
 
   const auto npatches = static_cast<size_t>(npatches_i);
@@ -383,20 +386,21 @@ ReadBoundaryFile(const std::filesystem::path& path, const std::string& fname)
   for (size_t p = 0; p < npatches; ++p)
   {
     std::string line;
-    if (not ReadNextContentLine(in, line))
-      throw std::logic_error(fname + ": Unexpected EOF while reading boundary patch #" +
-                             std::to_string(p));
+    OpenSnLogicalErrorIf(not ReadNextContentLine(in, line),
+                         fname + ": Unexpected end of file while reading boundary patch " +
+                           std::to_string(p) + ".");
 
-    if (line == ")")
-      throw std::logic_error(fname + ": Unexpected ')' while reading boundary patch #" +
-                             std::to_string(p));
+    OpenSnLogicalErrorIf(line == ")",
+                         fname + ": Unexpected ')' while reading boundary patch " +
+                           std::to_string(p) + ". The file lists fewer patches than its count (" +
+                           std::to_string(npatches) + ").");
 
     BoundaryPatchEntry patch;
     patch.name = line;
 
-    if (not ReadNextContentLine(in, line) or line != "{")
-      throw std::logic_error(fname + ": Expected '{' after boundary patch name '" + patch.name +
-                             "'.");
+    OpenSnLogicalErrorIf(not ReadNextContentLine(in, line) or line != "{",
+                         fname + ": Expected '{' after boundary patch name \"" + patch.name +
+                           "\".");
 
     bool found_n_faces = false;
     bool found_start_face = false;
@@ -431,9 +435,9 @@ ReadBoundaryFile(const std::filesystem::path& path, const std::string& fname)
       }
     }
 
-    if (not found_n_faces or not found_start_face)
-      throw std::logic_error(fname + ": Boundary patch '" + patch.name +
-                             "' missing n_faces and/or start_face.");
+    OpenSnLogicalErrorIf(not found_n_faces or not found_start_face,
+                         fname + ": Boundary patch \"" + patch.name +
+                           "\" must have both nFaces and startFace.");
 
     patches.emplace_back(std::move(patch));
   }
@@ -454,20 +458,23 @@ AssignBoundaryIDsFromOpenFOAMPatches(std::shared_ptr<UnpartitionedMesh> mesh,
   uint64_t bid = 0;
   for (const auto& patch : patches)
   {
-    if (patch.n_faces < 0 or patch.start_face < 0)
-      throw std::logic_error(fname + ": Negative n_faces/start_face for boundary patch '" +
-                             patch.name + "'.");
+    OpenSnLogicalErrorIf(patch.n_faces < 0 or patch.start_face < 0,
+                         fname + ": Boundary patch \"" + patch.name + "\" has a negative nFaces (" +
+                           std::to_string(patch.n_faces) + ") or startFace (" +
+                           std::to_string(patch.start_face) + ").");
 
     const auto start = static_cast<size_t>(patch.start_face);
     const auto end = start + static_cast<size_t>(patch.n_faces);
 
-    if (start < ninternal_faces)
-      throw std::logic_error(fname + ": Boundary patch '" + patch.name +
-                             "' starts inside the internal-face range.");
+    OpenSnLogicalErrorIf(start < ninternal_faces,
+                         fname + ": Boundary patch \"" + patch.name + "\" starts at face " +
+                           std::to_string(start) + ", inside the internal faces (0 to " +
+                           std::to_string(ninternal_faces) + ").");
 
-    if (end > n_faces)
-      throw std::logic_error(fname + ": Boundary patch '" + patch.name +
-                             "' exceeds total number of faces.");
+    OpenSnLogicalErrorIf(end > n_faces,
+                         fname + ": Boundary patch \"" + patch.name + "\" ends at face " +
+                           std::to_string(end) + ", but the mesh has " + std::to_string(n_faces) +
+                           " faces.");
 
     mesh->AddBoundary(bid, patch.name);
 
@@ -475,9 +482,9 @@ AssignBoundaryIDsFromOpenFOAMPatches(std::shared_ptr<UnpartitionedMesh> mesh,
     for (size_t f = start; f < end; ++f)
     {
       const auto& loc = owner_face_location.at(f);
-      if (not loc.valid)
-        throw std::logic_error(fname + ": Missing owner face location for boundary face " +
-                               std::to_string(f) + " in patch '" + patch.name + "'.");
+      OpenSnLogicalErrorIf(not loc.valid,
+                           fname + ": Boundary face " + std::to_string(f) + " in patch \"" +
+                             patch.name + "\" has no owner cell.");
 
       auto& face = raw_cells.at(loc.cell_id)->faces.at(loc.local_face_id);
 
@@ -507,11 +514,12 @@ ReadCellZones(const std::filesystem::path& path, const std::string& fname)
   int nzones_i = 0;
   {
     std::string l;
-    if (not ReadNextContentLine(in, l) or not ExtractFirstIntToken(l, nzones_i))
-      throw std::logic_error(fname + ": Bad or missing zones count.");
+    OpenSnLogicalErrorIf(not ReadNextContentLine(in, l) or not ExtractFirstIntToken(l, nzones_i),
+                         fname + ": Failed to read the zone count in \"" + path.string() + "\".");
 
-    if (not SkipUntil(in, '('))
-      throw std::logic_error(fname + ": Missing '(' starting zones list.");
+    OpenSnLogicalErrorIf(not SkipUntil(in, '('),
+                         fname + ": Missing '(' at the start of the zone list in \"" +
+                           path.string() + "\".");
   }
   const auto nzones = static_cast<size_t>(nzones_i);
 
@@ -532,8 +540,7 @@ ReadCellZones(const std::filesystem::path& path, const std::string& fname)
 
     if (not ReadNextContentLine(in2, line))
       return false;
-    if (line != "{")
-      throw std::logic_error(fname + ": Expected '{' after zone name '" + z.name + "'.");
+    OpenSnLogicalErrorIf(line != "{", fname + ": Expected '{' after zone name \"" + z.name + "\".");
 
     while (std::getline(in2, line))
     {
@@ -565,33 +572,35 @@ ReadCellZones(const std::filesystem::path& path, const std::string& fname)
           std::string l2;
           while (true)
           {
-            if (not ReadNextContentLine(in2, l2))
-              throw std::logic_error(fname + ": EOF looking for cellLabels count in zone '" +
-                                     z.name + "'.");
+            OpenSnLogicalErrorIf(not ReadNextContentLine(in2, l2),
+                                 fname + ": Unexpected end of file while looking for the " +
+                                   "cellLabels count of zone \"" + z.name + "\".");
             if (ExtractFirstIntToken(l2, nlab) and nlab >= 0)
               break;
           }
         }
 
-        if (not SkipUntil(in2, '('))
-          throw std::logic_error(fname + ": missing '(' after count in zone '" + z.name + "'.");
+        OpenSnLogicalErrorIf(not SkipUntil(in2, '('),
+                             fname + ": Missing '(' after the cellLabels count of zone \"" +
+                               z.name + "\".");
 
         std::vector<int> labels;
         labels.reserve(static_cast<size_t>(nlab));
-        if (not ReadNInts(in2, nlab, labels))
-          throw std::logic_error(fname + ": Failed reading cellZones ids for zone '" + z.name +
-                                 "'.");
+        OpenSnLogicalErrorIf(not ReadNInts(in2, nlab, labels),
+                             fname + ": Failed to read the " + std::to_string(nlab) +
+                               " cell labels of zone \"" + z.name + "\".");
 
-        if (not SkipUntil(in2, ')'))
-          throw std::logic_error(fname + ": missing ')' after ids in zone '" + z.name + "'.");
+        OpenSnLogicalErrorIf(not SkipUntil(in2, ')'),
+                             fname + ": Missing ')' after the cell labels of zone \"" + z.name +
+                               "\".");
 
         z.cells = std::move(labels);
         continue;
       }
     }
 
-    if (z.cells.empty())
-      throw std::logic_error("[cellZones] Zone '" + z.name + "': no cellLabels found (empty)");
+    OpenSnLogicalErrorIf(z.cells.empty(),
+                         fname + ": Zone \"" + z.name + "\" in cellZones has no cellLabels.");
 
     log.Log() << "Read cellZone Id: " << idx << "\n"
               << "\tname: " << z.name << "\n"
@@ -603,8 +612,9 @@ ReadCellZones(const std::filesystem::path& path, const std::string& fname)
 
   for (size_t i = 0; i < nzones; ++i)
   {
-    if (not read_zone(in, i))
-      throw std::logic_error(fname + ": Failed reading zone #" + std::to_string(i));
+    OpenSnLogicalErrorIf(not read_zone(in, i),
+                         fname + ": Failed to read zone " + std::to_string(i) + " of " +
+                           std::to_string(nzones) + " in \"" + path.string() + "\".");
   }
 
   SkipUntil(in, ')');
@@ -617,18 +627,18 @@ ReadCellZones(const std::filesystem::path& path, const std::string& fname)
 std::shared_ptr<UnpartitionedMesh>
 MeshIO::FromOpenFOAM(const UnpartitionedMesh::Options& options)
 {
-  const std::string fname = "MeshIO::FromOpenFOAM";
+  const std::string fname = "OpenFOAM mesh reader";
 
   std::filesystem::path base = options.file_name;
   const auto poly_mesh = base / "constant" / "polyMesh";
   if (std::filesystem::is_directory(poly_mesh))
     base = poly_mesh;
   else
-    throw std::logic_error(fname + ": polyMesh not found under '" + options.file_name +
-                           "'. Point to <case>/constant/polyMesh or the polyMesh folder.");
+    OpenSnLogicalError(fname + ": No constant/polyMesh directory under \"" + options.file_name +
+                       "\". Expected the case directory.");
 
-  if (base.string().find("processor") != std::string::npos)
-    throw std::logic_error(fname + ": Decomposed meshes (processor*/polyMesh) are not supported.");
+  OpenSnLogicalErrorIf(base.string().find("processor") != std::string::npos,
+                       fname + ": Decomposed meshes (processor*/polyMesh) are not supported.");
 
   const auto points_p = base / "points";
   const auto faces_p = base / "faces";
@@ -636,9 +646,9 @@ MeshIO::FromOpenFOAM(const UnpartitionedMesh::Options& options)
   const auto neigh_p = base / "neighbour";
   const auto boundary_p = base / "boundary";
 
-  if (not std::filesystem::exists(neigh_p))
-    throw std::logic_error(fname + ": Missing 'neighbour'. Even with zero internal faces it "
-                                   "should exist with count 0.");
+  OpenSnLogicalErrorIf(not std::filesystem::exists(neigh_p),
+                       fname + ": Missing \"" + neigh_p.string() +
+                         "\". A mesh without internal faces needs it with count 0.");
 
   auto mesh = std::make_shared<UnpartitionedMesh>();
   log.Log() << "Reading OpenFOAM polyMesh from " << base.string();
@@ -647,8 +657,8 @@ MeshIO::FromOpenFOAM(const UnpartitionedMesh::Options& options)
 
   {
     std::ifstream in(points_p);
-    if (not in.is_open())
-      throw std::runtime_error(fname + ": Failed to open " + points_p.string());
+    OpenSnRuntimeErrorIf(not in.is_open(),
+                         fname + ": Failed to open \"" + points_p.string() + "\".");
     SkipFoamHeader(in);
 
     size_t npoints = 0;
@@ -663,10 +673,9 @@ MeshIO::FromOpenFOAM(const UnpartitionedMesh::Options& options)
     };
     ReadFoamList(in, npoints, read_pt, fname, "points");
 
-    if (verts.size() != npoints)
-      throw std::logic_error(fname + ": number of points mismatch (expected " +
-                             std::to_string(npoints) + ", but got " + std::to_string(verts.size()) +
-                             ").");
+    OpenSnLogicalErrorIf(verts.size() != npoints,
+                         fname + ": The points file has " + std::to_string(verts.size()) +
+                           " entries, but its header gives " + std::to_string(npoints) + ".");
 
     mesh->GetVertices() = std::move(verts);
   }
@@ -676,8 +685,8 @@ MeshIO::FromOpenFOAM(const UnpartitionedMesh::Options& options)
   std::vector<std::vector<int>> face_verts;
   {
     std::ifstream in(faces_p);
-    if (not in.is_open())
-      throw std::runtime_error(fname + ": Failed to open " + faces_p.string());
+    OpenSnRuntimeErrorIf(not in.is_open(),
+                         fname + ": Failed to open \"" + faces_p.string() + "\".");
     SkipFoamHeader(in);
 
     size_t n_faces = 0;
@@ -692,10 +701,9 @@ MeshIO::FromOpenFOAM(const UnpartitionedMesh::Options& options)
     };
     ReadFoamList(in, n_faces, read_face, fname, "faces");
 
-    if (face_verts.size() != n_faces)
-      throw std::logic_error(fname + ": number of faces mismatch (expected " +
-                             std::to_string(n_faces) + ", but got " +
-                             std::to_string(face_verts.size()) + ").");
+    OpenSnLogicalErrorIf(face_verts.size() != n_faces,
+                         fname + ": The faces file has " + std::to_string(face_verts.size()) +
+                           " entries, but its header gives " + std::to_string(n_faces) + ".");
   }
 
   // read owner
@@ -703,8 +711,8 @@ MeshIO::FromOpenFOAM(const UnpartitionedMesh::Options& options)
   std::vector<int> owner;
   {
     std::ifstream in(owner_p);
-    if (not in.is_open())
-      throw std::runtime_error(fname + ": Failed to open " + owner_p.string());
+    OpenSnRuntimeErrorIf(not in.is_open(),
+                         fname + ": Failed to open \"" + owner_p.string() + "\".");
     SkipFoamHeader(in);
 
     size_t n_faces = 0;
@@ -718,10 +726,9 @@ MeshIO::FromOpenFOAM(const UnpartitionedMesh::Options& options)
     };
     ReadFoamList(in, n_faces, read_lab, fname, "owner");
 
-    if (owner.size() != n_faces)
-      throw std::logic_error(fname + ": owner faces count mismatch (expected " +
-                             std::to_string(n_faces) + ", but got " + std::to_string(owner.size()) +
-                             ").");
+    OpenSnLogicalErrorIf(owner.size() != n_faces,
+                         fname + ": The owner file has " + std::to_string(owner.size()) +
+                           " entries, but its header gives " + std::to_string(n_faces) + ".");
   }
 
   // read neighbour
@@ -729,8 +736,8 @@ MeshIO::FromOpenFOAM(const UnpartitionedMesh::Options& options)
   std::vector<int> neigh;
   {
     std::ifstream in(neigh_p);
-    if (not in.is_open())
-      throw std::runtime_error(fname + ": Failed to open " + neigh_p.string());
+    OpenSnRuntimeErrorIf(not in.is_open(),
+                         fname + ": Failed to open \"" + neigh_p.string() + "\".");
     SkipFoamHeader(in);
 
     size_t n_faces = 0;
@@ -744,10 +751,9 @@ MeshIO::FromOpenFOAM(const UnpartitionedMesh::Options& options)
     };
     ReadFoamList(in, n_faces, read_lab, fname, "neighbour");
 
-    if (neigh.size() != n_faces)
-      throw std::logic_error(fname + ": neigh.size() != n_faces (expected " +
-                             std::to_string(n_faces) + ", but got " + std::to_string(neigh.size()) +
-                             ").");
+    OpenSnLogicalErrorIf(neigh.size() != n_faces,
+                         fname + ": The neighbour file has " + std::to_string(neigh.size()) +
+                           " entries, but its header gives " + std::to_string(n_faces) + ".");
   }
 
   // mesh count statistics
@@ -755,10 +761,9 @@ MeshIO::FromOpenFOAM(const UnpartitionedMesh::Options& options)
   const size_t n_faces = face_verts.size();
   const size_t ninternal_faces = neigh.size();
 
-  if (owner.size() != n_faces)
-    throw std::logic_error(fname + ": owner.size() != n_faces (expected " +
-                           std::to_string(n_faces) + ", but got " + std::to_string(owner.size()) +
-                           ").");
+  OpenSnLogicalErrorIf(owner.size() != n_faces,
+                       fname + ": The owner file has " + std::to_string(owner.size()) +
+                         " entries, but the mesh has " + std::to_string(n_faces) + " faces.");
 
   int max_cell = -1;
   for (int v : owner)
@@ -766,8 +771,7 @@ MeshIO::FromOpenFOAM(const UnpartitionedMesh::Options& options)
   for (int v : neigh)
     max_cell = std::max(max_cell, v);
   const size_t ncells = max_cell + 1;
-  if (ncells == 0)
-    throw std::logic_error(fname + ": Number of cells computed cannot be zero.");
+  OpenSnLogicalErrorIf(ncells == 0, fname + ": The owner and neighbour files reference no cells.");
 
   // construct cells from the face notation in OpenFOAM
 
@@ -778,10 +782,11 @@ MeshIO::FromOpenFOAM(const UnpartitionedMesh::Options& options)
     const int c_o = owner[f];
     const int c_n = neigh[f];
 
-    if (c_o < 0 or std::cmp_greater_equal(c_o, ncells) or c_n < 0 or
-        std::cmp_greater_equal(c_n, ncells))
-      throw std::logic_error(fname + ": owner/neighbour id out of range (face " +
-                             std::to_string(f) + ").");
+    OpenSnLogicalErrorIf(c_o < 0 or std::cmp_greater_equal(c_o, ncells) or c_n < 0 or
+                           std::cmp_greater_equal(c_n, ncells),
+                         fname + ": Internal face " + std::to_string(f) + " has owner " +
+                           std::to_string(c_o) + " and neighbour " + std::to_string(c_n) +
+                           ". Expected cell ids from 0 to " + std::to_string(ncells - 1) + ".");
 
     cell_faces[c_o].push_back(static_cast<int64_t>(f));
     cell_faces[c_n].push_back(-static_cast<int64_t>(f) - 1);
@@ -790,9 +795,10 @@ MeshIO::FromOpenFOAM(const UnpartitionedMesh::Options& options)
   for (size_t f = ninternal_faces; f < n_faces; ++f)
   {
     const int c_o = owner[f];
-    if (c_o < 0 or std::cmp_greater_equal(c_o, ncells))
-      throw std::logic_error(fname + ": owner id out of range (boundary face " + std::to_string(f) +
-                             ").");
+    OpenSnLogicalErrorIf(c_o < 0 or std::cmp_greater_equal(c_o, ncells),
+                         fname + ": Boundary face " + std::to_string(f) + " has owner " +
+                           std::to_string(c_o) + ". Expected a cell id from 0 to " +
+                           std::to_string(ncells - 1) + ".");
 
     cell_faces[c_o].push_back(static_cast<int64_t>(f));
   }

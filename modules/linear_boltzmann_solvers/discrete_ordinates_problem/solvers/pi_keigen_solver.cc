@@ -18,6 +18,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/convergence.h"
 #include "caliper/cali.h"
 #include <cmath>
+#include <limits>
 #include <iomanip>
 #include <utility>
 
@@ -78,7 +79,10 @@ PowerIterationKEigenSolver::GetInputParameters()
     "change of the cell fission sources, each divided by the total fission production, must be "
     "below fission_source_tol (1 - rho), with rho as for k_tol. This test is applied in addition "
     "to the k_tol test. Zero disables it.");
-  params.ConstrainParameterRange("fission_source_tol", AllowableRangeLowLimit::New(0.0));
+  constexpr auto max_finite = std::numeric_limits<double>::max();
+  params.ConstrainParameterRange("k_tol", AllowableRangeLowHighLimit::New(-max_finite, max_finite));
+  params.ConstrainParameterRange("fission_source_tol",
+                                 AllowableRangeLowHighLimit::New(0.0, max_finite));
   params.AddOptionalParameter(
     "sweeps_per_update",
     0,
@@ -95,7 +99,7 @@ PowerIterationKEigenSolver::GetInputParameters()
 std::shared_ptr<PowerIterationKEigenSolver>
 PowerIterationKEigenSolver::Create(const ParameterBlock& params)
 {
-  return CreateObject<PowerIterationKEigenSolver>("lbs::PowerIterationKEigenSolver", params);
+  return CreateObject<PowerIterationKEigenSolver>("PowerIterationKEigenSolver", params);
 }
 
 PowerIterationKEigenSolver::PowerIterationKEigenSolver(const InputParameters& params)
@@ -140,7 +144,7 @@ PowerIterationKEigenSolver::PrepareProblem()
   const bool print_ags_iters =
     options.verbose_inner_iterations and do_problem_->GetNumGroupsets() > 1;
   auto ags_solver = do_problem_->GetAGSSolver();
-  OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
+  OpenSnInternalErrorIf(not ags_solver, GetName() + ": The problem has no across-groupset solver.");
   ags_solver->SetVerbosity(print_ags_iters);
 
   return WGSContext::OverrideSourceScopes(*do_problem_,
@@ -192,7 +196,8 @@ PowerIterationKEigenSolver::ExecuteSolver()
     // groupsets: the fission source is lagged anyway, so the power iteration converges the
     // coupling between groupsets together with the fission source.
     auto ags_solver = do_problem_->GetAGSSolver();
-    OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
+    OpenSnInternalErrorIf(not ags_solver,
+                          GetName() + ": The problem has no across-groupset solver.");
     if (do_problem_->GetNumGroupsets() > 1)
       ags_solver->SetMaxIterations(do_problem_->GetOptions().max_ags_iterations.value_or(1));
   }
@@ -243,7 +248,9 @@ PowerIterationKEigenSolver::ExecuteSolver()
     CALI_CXX_MARK_LOOP_ITERATION(pi_iteration, nit);
 
     OpenSnLogicalErrorIf(k_eff_ <= 0.0 or not std::isfinite(k_eff_),
-                         GetName() + ": invalid k_eff encountered: " + std::to_string(k_eff_));
+                         GetName() + ": The k-eigenvalue (" + ValueStr(k_eff_) +
+                           ") at the start of power iteration " + std::to_string(nit + 1) +
+                           " is not finite and positive.");
 
     // The iterate at the start of this power iteration, for the convergence-rate estimate
     const auto phi_old = std::as_const(phi_old_local_).Data();
@@ -265,7 +272,8 @@ PowerIterationKEigenSolver::ExecuteSolver()
 
     // This solves the inners for transport
     auto ags_solver = do_problem_->GetAGSSolver();
-    OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
+    OpenSnInternalErrorIf(not ags_solver,
+                          GetName() + ": The problem has no across-groupset solver.");
     ags_solver->Solve();
 
     // Get k-eigenvalue from the acceleration method
@@ -279,13 +287,16 @@ PowerIterationKEigenSolver::ExecuteSolver()
     {
       const auto F_new = ComputeFissionProduction(*do_problem_, phi_new_local_.ConstBlocks());
       OpenSnLogicalErrorIf(
-        F_prev_ == 0.0, GetName() + ": previous fission production is zero. Cannot update k_eff.");
+        F_prev_ == 0.0,
+        GetName() + ": The previous fission production is zero. Cannot update the k-eigenvalue.");
       k_eff_ = F_new / F_prev_ * k_eff_;
       F_prev_ = F_new;
     }
 
     OpenSnLogicalErrorIf(k_eff_ <= 0.0 or not std::isfinite(k_eff_),
-                         GetName() + ": invalid k_eff computed: " + std::to_string(k_eff_));
+                         GetName() + ": Power iteration " + std::to_string(nit + 1) +
+                           " computed a k-eigenvalue of " + ValueStr(k_eff_) +
+                           ". Expected a finite positive value.");
 
     const double reactivity = (k_eff_ - 1.0) / k_eff_;
 
@@ -333,7 +344,9 @@ PowerIterationKEigenSolver::ExecuteSolver()
       {
         auto context =
           std::dynamic_pointer_cast<WGSContext>(do_problem_->GetWGSSolver(gsid)->GetContext());
-        OpenSnLogicalErrorIf(not context, GetName() + ": Cast to WGSContext failed.");
+        OpenSnInternalErrorIf(not context,
+                              GetName() + ": The solver of groupset " + std::to_string(gsid) +
+                                " has no groupset context.");
         if (HasIterationStatus(context->last_solve))
           wgs_summaries.emplace_back(context->last_solve);
       }

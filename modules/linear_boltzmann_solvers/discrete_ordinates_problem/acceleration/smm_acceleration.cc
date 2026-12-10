@@ -3,6 +3,7 @@
 #include "framework/parameters/input_parameters.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
+#include "framework/utils/error.h"
 #include "framework/data_types/parallel_vector/ghosted_parallel_stl_vector.h"
 #include "framework/data_types/parallel_vector/parallel_stl_vector.h"
 #include "framework/math/spatial_discretization/finite_element/finite_element_data.h"
@@ -38,7 +39,7 @@ std::shared_ptr<SMMAcceleration>
 SMMAcceleration::Create(const ParameterBlock& params)
 {
   log.Log0Warning() << "SMM acceleration is experimental. USE WITH CAUTION!" << std::endl;
-  return CreateObject<SMMAcceleration>("lbs::SMMAcceleration", params);
+  return CreateObject<SMMAcceleration>("SMMAcceleration", params);
 }
 
 SMMAcceleration::SMMAcceleration(const InputParameters& params)
@@ -790,10 +791,10 @@ SMMAcceleration::SetNodalDiffusionFissionSource(const std::vector<double>& phi0,
   const auto num_local_diff_dofs =
     pwlc_ptr_ ? diff_sd.GetNumLocalAndGhostDOFs(diff_uk_man) : diff_sd.GetNumLocalDOFs(diff_uk_man);
 
-  if (phi0.size() != num_local_diff_dofs)
-    throw std::invalid_argument("Vector size mismatch. The flux used to construct the "
-                                "diffusion fission source must have the same size as the "
-                                "local diffusion solver.");
+  OpenSnInvalidArgumentIf(phi0.size() != num_local_diff_dofs,
+                          GetName() + ": The flux for the diffusion fission source has " +
+                            std::to_string(phi0.size()) + " local values. Expected " +
+                            std::to_string(num_local_diff_dofs) + ".");
 
   std::vector<double> phi;
   ProjectBackPhi0(phi0, phi);
@@ -818,10 +819,10 @@ SMMAcceleration::SetNodalDiffusionScatterSource(const std::vector<double>& phi0,
   const auto num_local_diff_dofs =
     pwlc_ptr_ ? diff_sd.GetNumLocalAndGhostDOFs(diff_uk_man) : diff_sd.GetNumLocalDOFs(diff_uk_man);
 
-  if (phi0.size() != num_local_diff_dofs)
-    throw std::invalid_argument("Vector size mismatch. The flux used to construct the "
-                                "diffusion fission source must have the same size as the "
-                                "local diffusion solver.");
+  OpenSnInvalidArgumentIf(phi0.size() != num_local_diff_dofs,
+                          GetName() + ": The flux for the diffusion scattering source has " +
+                            std::to_string(phi0.size()) + " local values. Expected " +
+                            std::to_string(num_local_diff_dofs) + ".");
 
   std::vector<double> phi;
   ProjectBackPhi0(phi0, phi);
@@ -898,7 +899,7 @@ SMMAcceleration::MapAssociatedFaceNode(const Vector3& node,
     if ((node - nbr_nodes[j]).NormSquare() < epsilon)
       return j;
 
-  throw std::logic_error("Associated neighbor node not found.");
+  OpenSnLogicalError("SMM acceleration: No node of the neighbor face matches a face node.");
 }
 
 } // namespace opensn

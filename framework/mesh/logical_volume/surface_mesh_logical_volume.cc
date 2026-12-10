@@ -3,8 +3,16 @@
 
 #include "framework/mesh/logical_volume/surface_mesh_logical_volume.h"
 #include "framework/mesh/surface_mesh/surface_mesh.h"
-#include "framework/mesh/raytrace/raytracer.h"
 #include "framework/parameters/input_parameters.h"
+#include "framework/utils/error.h"
+#include <vtkIdList.h>
+#include <vtkNew.h>
+#include <vtkPoints.h>
+#include <vtkPolygon.h>
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <numbers>
 #include <utility>
 
 namespace opensn
@@ -24,17 +32,62 @@ SurfaceMeshLogicalVolume::GetInputParameters()
 std::shared_ptr<SurfaceMeshLogicalVolume>
 SurfaceMeshLogicalVolume::Create(const ParameterBlock& params)
 {
-  return CreateObject<SurfaceMeshLogicalVolume>("logvol::SurfaceMeshLogicalVolume", params);
+  return CreateObject<SurfaceMeshLogicalVolume>("SurfaceMeshLogicalVolume", params);
 }
 
 SurfaceMeshLogicalVolume::SurfaceMeshLogicalVolume(const InputParameters& params)
   : LogicalVolume(params),
-    surf_mesh_(params.GetSharedPtrParam<SurfaceMesh>("surface_mesh")),
     xbounds_({1.0e6, -1.0e6}),
     ybounds_({1.0e6, -1.0e6}),
     zbounds_({1.0e6, -1.0e6})
 {
-  const auto& vertices = surf_mesh_->GetVertices();
+  const auto surface = params.GetSharedPtrParam<SurfaceMesh>("surface_mesh");
+  const auto& vertices = surface->GetVertices();
+  const auto append_triangle = [&](const std::array<int, 3>& ids)
+  {
+    const std::array<Vector3, 3> points{
+      vertices.at(ids[0]), vertices.at(ids[1]), vertices.at(ids[2])};
+    const auto normal = (points[1] - points[0]).Cross(points[2] - points[0]).Normalized();
+    triangles_.push_back({points, normal});
+  };
+  for (const auto& face : surface->GetTriangles())
+    append_triangle(face.v_index);
+
+  vtkNew<vtkPolygon> polygon;
+  vtkNew<vtkIdList> triangle_ids;
+  vtkNew<vtkPoints> triangle_points;
+  polygon->GetPoints()->SetDataTypeToDouble();
+  for (const auto& face : surface->GetPolygons())
+  {
+    const auto count = static_cast<vtkIdType>(face->v_indices.size());
+    polygon->GetPoints()->SetNumberOfPoints(count);
+    polygon->GetPointIds()->SetNumberOfIds(count);
+    for (vtkIdType i = 0; i < count; ++i)
+    {
+      const auto& vertex = vertices.at(face->v_indices[i]);
+      polygon->GetPoints()->SetPoint(i, vertex.x, vertex.y, vertex.z);
+      polygon->GetPointIds()->SetId(i, i);
+    }
+    triangle_ids->Reset();
+    OpenSnInvalidArgumentIf(not polygon->Triangulate(0, triangle_ids, triangle_points),
+                            "SurfaceMeshLogicalVolume: Failed to triangulate a polygon of "
+                            "surface_mesh.");
+    for (vtkIdType i = 0; i < triangle_ids->GetNumberOfIds(); i += 3)
+    {
+      append_triangle({face->v_indices[triangle_ids->GetId(i)],
+                       face->v_indices[triangle_ids->GetId(i + 1)],
+                       face->v_indices[triangle_ids->GetId(i + 2)]});
+      auto& triangle = triangles_.back();
+      if (triangle.normal.Dot(face->geometric_normal) < 0.0)
+      {
+        std::swap(triangle.vertices[1], triangle.vertices[2]);
+        triangle.normal *= -1.0;
+      }
+    }
+  }
+  OpenSnInvalidArgumentIf(triangles_.empty(),
+                          "SurfaceMeshLogicalVolume: surface_mesh must contain faces.");
+
   for (const auto& vertex : vertices)
   {
     const double x = vertex.x;
@@ -64,143 +117,59 @@ SurfaceMeshLogicalVolume::SurfaceMeshLogicalVolume(const InputParameters& params
 bool
 SurfaceMeshLogicalVolume::Inside(const Vector3& point) const
 {
-  double tolerance = 1.0e-5;
-
-  // Boundbox check
-  double x = point.x;
-  double y = point.y;
-  double z = point.z;
-
-  if ((x < xbounds_[0]) or (x > xbounds_[1]))
-    return false;
-  if ((y < ybounds_[0]) or (y > ybounds_[1]))
-    return false;
-  if ((z < zbounds_[0]) or (z > zbounds_[1]))
+  if (not std::isfinite(point.x) or not std::isfinite(point.y) or not std::isfinite(point.z) or
+      point.x < xbounds_[0] or point.x > xbounds_[1] or point.y < ybounds_[0] or
+      point.y > ybounds_[1] or point.z < zbounds_[0] or point.z > zbounds_[1])
     return false;
 
-  // Cheapshot pass
-  // This pass purely checks if the point have a
-  // negative sense with all the faces of the surface.
-  // If it does then .. bonus .. we don't need to do
-  // anything more because the surface is probably convex.
-  bool cheap_pass = true; // now try to disprove
-  for (const auto& face : surf_mesh_->GetTriangles())
+  constexpr double roundoff = 64.0 * std::numeric_limits<double>::epsilon();
+
+  // Cheap pass. A point on the inner side of every face plane of a closed, outward-oriented
+  // surface is inside, even when the surface is not convex. A point within roundoff of a
+  // plane counts as on its inner side, as on a face in the solid-angle pass below.
+  bool inside_all_planes = true;
+  for (const auto& triangle : triangles_)
   {
-    Vector3 fc = face.face_centroid;
-    Vector3 p_to_fc = fc - point;
-
-    p_to_fc = p_to_fc / p_to_fc.Norm();
-
-    double sense = p_to_fc.Dot(face.geometric_normal);
-
-    if (sense < (0.0 - tolerance))
+    const Vector3 offset = triangle.vertices[0] - point;
+    if (offset.Dot(triangle.normal) < -roundoff * offset.Norm())
     {
-      cheap_pass = false;
+      inside_all_planes = false;
       break;
     }
-  } // for f
-
-  // if (!cheap_pass) return false;
-  if (cheap_pass)
+  }
+  if (inside_all_planes)
     return true;
 
-  // Expensive pass
-  // Getting to here means the cheap pass produced
-  // a negative and now we need to do more work.
-  for (size_t f = 0; f < surf_mesh_->GetTriangles().size(); ++f)
+  // A closed oriented surface subtends +/-4 pi inside and zero outside. This is linear
+  // in the number of triangles, including on nonconvex skins.
+  double solid_angle = 0.0;
+  for (const auto& triangle : triangles_)
   {
-    Vector3 fc = surf_mesh_->GetTriangles()[f].face_centroid;
-    Vector3 p_to_fc = fc - point;
-    double distance_to_face = p_to_fc.Norm();
-    double closest_distance = 1.0e16;
-    bool closest_sense_pos = false;
+    const auto& [v0, v1, v2] = triangle.vertices;
+    const std::array<Vector3, 3> offset{v0 - point, v1 - point, v2 - point};
+    const std::array<double, 3> length{offset[0].Norm(), offset[1].Norm(), offset[2].Norm()};
+    if (length[0] == 0.0 or length[1] == 0.0 or length[2] == 0.0)
+      return true;
 
-    p_to_fc = p_to_fc / p_to_fc.Norm();
-
-    double sense = p_to_fc.Dot(surf_mesh_->GetTriangles()[f].geometric_normal);
-
-    bool good_to_go = true;
-    if (sense < (0.0 - tolerance))
+    // Handle points on a face or edge explicitly. The solid angle is ambiguous there.
+    if (std::abs(offset[0].Dot(triangle.normal)) <=
+        roundoff * std::max({length[0], length[1], length[2]}))
     {
-      good_to_go = false;
-      for (size_t fi = 0; fi < surf_mesh_->GetTriangles().size(); ++fi)
-      {
-        if (fi == f)
-          continue; // Skip same face
+      const auto& normal = triangle.normal;
+      const double area_tolerance = roundoff * (v1 - v0).Cross(v2 - v0).Norm();
+      if ((v1 - v0).Cross(-1.0 * offset[0]).Dot(normal) >= -area_tolerance and
+          (v2 - v1).Cross(-1.0 * offset[1]).Dot(normal) >= -area_tolerance and
+          (v0 - v2).Cross(-1.0 * offset[2]).Dot(normal) >= -area_tolerance)
+        return true;
+    }
 
-        // Get all the vertices
-        int v0_i = surf_mesh_->GetTriangles()[fi].v_index[0];
-        int v1_i = surf_mesh_->GetTriangles()[fi].v_index[1];
-        int v2_i = surf_mesh_->GetTriangles()[fi].v_index[2];
-        Vector3 v0 = surf_mesh_->GetVertices()[v0_i];
-        Vector3 v1 = surf_mesh_->GetVertices()[v1_i];
-        Vector3 v2 = surf_mesh_->GetVertices()[v2_i];
+    const auto a = offset[0] / length[0];
+    const auto b = offset[1] / length[1];
+    const auto c = offset[2] / length[2];
+    solid_angle += 2.0 * std::atan2(a.Dot(b.Cross(c)), 1.0 + a.Dot(b) + b.Dot(c) + c.Dot(a));
+  }
 
-        // Check if the line intersects plane
-        Vector3 intp; // Intersection point
-        std::pair<double, double> weights;
-        bool intersects_plane = CheckPlaneLineIntersect(
-          surf_mesh_->GetTriangles()[fi].geometric_normal, v0, point, fc, intp, &weights);
-        if (not intersects_plane)
-          continue;
-
-        // Check if the line intersects the triangle
-        bool intersects_triangle = true;
-
-        // Compute the legs
-        Vector3 v01 = v1 - v0;
-        Vector3 v12 = v2 - v1;
-        Vector3 v20 = v0 - v2;
-
-        // Compute the vertices to the point
-        Vector3 v0p = intp - v0;
-        Vector3 v1p = intp - v1;
-        Vector3 v2p = intp - v2;
-
-        // Compute the cross products
-        Vector3 x0p = v01.Cross(v0p);
-        Vector3 x1p = v12.Cross(v1p);
-        Vector3 x2p = v20.Cross(v2p);
-
-        // Normalize them
-        x0p = x0p / x0p.Norm();
-        x1p = x1p / x1p.Norm();
-        x2p = x2p / x2p.Norm();
-
-        Vector3 face_norm = surf_mesh_->GetTriangles()[fi].geometric_normal /
-                            surf_mesh_->GetTriangles()[fi].geometric_normal.Norm();
-
-        if (x0p.Dot(face_norm) < 0.0)
-          intersects_triangle = false;
-        if (x1p.Dot(face_norm) < 0.0)
-          intersects_triangle = false;
-        if (x2p.Dot(face_norm) < 0.0)
-          intersects_triangle = false;
-
-        if (not intersects_triangle)
-          continue;
-
-        // Determine the sense with the triangle
-        double sense_with_this_tri = p_to_fc.Dot(surf_mesh_->GetTriangles()[fi].geometric_normal);
-        double distance_to_triangle = weights.second * distance_to_face;
-
-        if (distance_to_triangle < closest_distance)
-        {
-          closest_distance = distance_to_triangle;
-          closest_sense_pos = (sense_with_this_tri > 0.0);
-        } //
-
-      } // for inner iter face
-    } // if sense negative
-
-    if ((closest_distance < distance_to_face) and closest_sense_pos)
-      good_to_go = true;
-
-    if (not good_to_go)
-      return false;
-  } // for f
-
-  return true;
+  return std::abs(solid_angle) > 2.0 * std::numbers::pi;
 }
 
 } // namespace opensn

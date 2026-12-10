@@ -3,6 +3,10 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/arbitrary_boundary.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
+#include "framework/utils/error.h"
+#include <cmath>
+#include <stdexcept>
+#include <string>
 #include <utility>
 
 namespace opensn
@@ -51,6 +55,11 @@ ArbitraryBoundary::UpdateBoundaryFlux(const std::vector<LBSGroupset>& groupsets)
         unsigned int group = groupset.first_group + g;
         angular_boundary_flux[g] = (*angular_flux_function_)(
           static_cast<int>(group), static_cast<int>(dir_num), evaluation_time_);
+        OpenSnRuntimeErrorIf(not std::isfinite(angular_boundary_flux[g]),
+                             "Arbitrary boundary: The angular flux function returned " +
+                               ValueStr(angular_boundary_flux[g]) + " for group " +
+                               std::to_string(group) + ", direction " + std::to_string(dir_num) +
+                               ". Expected a finite value.");
       }
     }
   }
@@ -92,8 +101,7 @@ ArbitraryBoundary::GetOffsetToAngleset(const FaceNode& face_node,
                                        AngleSet& anglset,
                                        bool is_outgoing)
 {
-  if (is_outgoing)
-    throw std::logic_error("ArbitraryBoundary does not support outgoing flux.");
+  OpenSnInternalErrorIf(is_outgoing, "Arbitrary boundary: Outgoing angular flux is not stored.");
   int groupset_id = anglset.GetGroupsetID();
   auto& extra_data = extra_data_[groupset_id];
   auto internal_angle_index = extra_data.map_dirnum[anglset.GetAngleIndices()[0]];

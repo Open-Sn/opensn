@@ -3,6 +3,7 @@
 
 #include "framework/mesh/logical_volume/rcc_logical_volume.h"
 #include "framework/parameters/input_parameters.h"
+#include "framework/utils/error.h"
 #include <algorithm>
 #include <cmath>
 
@@ -14,7 +15,7 @@ RCCLogicalVolume::GetInputParameters()
 {
   InputParameters params = LogicalVolume::GetInputParameters();
 
-  params.AddOptionalParameter("r", 1.0, "Radius of the sphere.");
+  params.AddOptionalParameter("r", 1.0, "Radius of the cylinder.");
   params.AddOptionalParameter("x0", 0.0, "X-coordinate of the volume base");
   params.AddOptionalParameter("y0", 0.0, "Y-coordinate of the volume base");
   params.AddOptionalParameter("z0", 0.0, "Z-coordinate of the volume base");
@@ -30,7 +31,7 @@ RCCLogicalVolume::GetInputParameters()
 std::shared_ptr<RCCLogicalVolume>
 RCCLogicalVolume::Create(const ParameterBlock& params)
 {
-  return CreateObject<RCCLogicalVolume>("logvol::RCCLogicalVolume", params);
+  return CreateObject<RCCLogicalVolume>("RCCLogicalVolume", params);
 }
 
 RCCLogicalVolume::RCCLogicalVolume(const InputParameters& params)
@@ -41,51 +42,32 @@ RCCLogicalVolume::RCCLogicalVolume(const InputParameters& params)
     z0_(params.GetParamValue<double>("z0")),
     vx_(params.GetParamValue<double>("vx")),
     vy_(params.GetParamValue<double>("vy")),
-    vz_(params.GetParamValue<double>("vz"))
+    vz_(params.GetParamValue<double>("vz")),
+    length_(std::hypot(vx_, vy_, vz_))
 {
+  OpenSnInvalidArgumentIf(not std::isfinite(r_),
+                          "RCCLogicalVolume: r (" + ValueStr(r_) + ") must be finite.");
+  OpenSnInvalidArgumentIf(not std::isfinite(x0_) or not std::isfinite(y0_) or
+                            not std::isfinite(z0_),
+                          "RCCLogicalVolume: x0, y0, and z0 (" + ValueStr(x0_) + ", " +
+                            ValueStr(y0_) + ", " + ValueStr(z0_) + ") must be finite.");
+  OpenSnInvalidArgumentIf(not std::isfinite(length_) or length_ <= 0.0,
+                          "RCCLogicalVolume: The extrusion vector (vx, vy, vz) = (" +
+                            ValueStr(vx_) + ", " + ValueStr(vy_) + ", " + ValueStr(vz_) +
+                            ") must have a finite, positive length.");
+  unit_axis_ = Vector3(vx_ / length_, vy_ / length_, vz_ / length_);
 }
 
 bool
 RCCLogicalVolume::Inside(const Vector3& point) const
 {
-  const auto& pr = point;                   // reference point
-  const Vector3 p0(x0_, y0_, z0_);          // cylinder root
-  const Vector3 cyl_dir_vec(vx_, vy_, vz_); // cylinder direction vector
-  const Vector3 k_hat(0.0, 0.0, 1.0);       // k_hat
-
-  const Vector3 p0r = pr - p0;
-  const Vector3 cyl_unit_dir = cyl_dir_vec.Normalized(); // aka cud
-  const double cyl_length = cyl_dir_vec.Norm();
-
-  // Check if point is within normal extents
-  const double p0r_dot_cud = p0r.Dot(cyl_unit_dir);
-  if (p0r_dot_cud < 0.0 or p0r_dot_cud > cyl_length)
+  const Vector3 offset = point - Vector3(x0_, y0_, z0_);
+  const double axial_distance = offset.Dot(unit_axis_);
+  if (axial_distance < 0.0 or axial_distance > length_)
     return false;
 
-  // Building rotation matrix
-  // This rotation matrix must be such that,
-  // when a coordinate system is rotated with it,
-  // the new normal vector points along the
-  Vector3 binorm;
-  Vector3 tangent;
-  if (std::abs(cyl_dir_vec.Dot(k_hat) / cyl_dir_vec.Norm()) > (1.0 - 1.0e-12))
-  {
-    binorm = Vector3(0.0, 1.0, 0.0);
-    tangent = Vector3(1.0, 0.0, 0.0);
-  }
-  else
-  {
-    binorm = k_hat.Cross(cyl_dir_vec);
-    binorm = binorm / binorm.Norm();
-    tangent = binorm.Cross(cyl_dir_vec);
-    tangent = tangent / tangent.Norm();
-  }
-
-  // Project p0r onto the binorm and tangent
-  const Vector3 p0r_projected(p0r.Dot(tangent), p0r.Dot(binorm), 0.0);
-
-  // Determine if point is within cylinder
-  return p0r_projected.NormSquare() <= (r_ * r_);
+  const Vector3 radial = offset.Cross(unit_axis_);
+  return radial.Norm() <= r_;
 }
 
 bool

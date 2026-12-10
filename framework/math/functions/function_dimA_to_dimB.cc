@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/math/functions/function_dimA_to_dimB.h"
+#include "framework/utils/error.h"
 #include "framework/logging/log.h"
 
 namespace opensn
@@ -30,17 +31,20 @@ FunctionDimAToDimB::FunctionDimAToDimB(const InputParameters& params)
 double
 FunctionDimAToDimB::GetScalarFunction1Parameter(double /* unused */) const
 {
-  OpenSnLogicalError("No available function");
+  OpenSnLogicalError(
+    "FunctionDimAToDimB: This function does not provide the requested evaluation.");
 }
 double
 FunctionDimAToDimB::GetScalarFunctionSlope1Parameter(double /* unused */) const
 {
-  OpenSnLogicalError("No available function");
+  OpenSnLogicalError(
+    "FunctionDimAToDimB: This function does not provide the requested evaluation.");
 }
 double
 FunctionDimAToDimB::GetScalarFunctionCurvature1Parameter(double /* unused */) const
 {
-  OpenSnLogicalError("No available function");
+  OpenSnLogicalError(
+    "FunctionDimAToDimB: This function does not provide the requested evaluation.");
 }
 
 double
@@ -49,7 +53,8 @@ FunctionDimAToDimB::GetScalarFunction4Parameters(double /* unused */,
                                                  double /* unused */,
                                                  double /* unused */) const
 {
-  OpenSnLogicalError("No available function");
+  OpenSnLogicalError(
+    "FunctionDimAToDimB: This function does not provide the requested evaluation.");
 }
 
 double
@@ -58,7 +63,8 @@ FunctionDimAToDimB::GetScalarFunctionSlope4Parameters(double /* unused */,
                                                       double /* unused */,
                                                       double /* unused */) const
 {
-  OpenSnLogicalError("No available function");
+  OpenSnLogicalError(
+    "FunctionDimAToDimB: This function does not provide the requested evaluation.");
 }
 double
 FunctionDimAToDimB::GetScalarFunctionCurvature4Parameters(double /* unused */,
@@ -66,6 +72,7 @@ FunctionDimAToDimB::GetScalarFunctionCurvature4Parameters(double /* unused */,
                                                           double /* unused */,
                                                           double /* unused */) const
 {
-  OpenSnLogicalError("No available function");
+  OpenSnLogicalError(
+    "FunctionDimAToDimB: This function does not provide the requested evaluation.");
 }
 } // namespace opensn

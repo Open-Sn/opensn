@@ -213,7 +213,7 @@ VolumePostprocessor::GetInputParameters()
 std::shared_ptr<VolumePostprocessor>
 VolumePostprocessor::Create(const ParameterBlock& params)
 {
-  return CreateObject<VolumePostprocessor>("lbs::VolumePostprocessor", params);
+  return CreateObject<VolumePostprocessor>("VolumePostprocessor", params);
 }
 
 VolumePostprocessor::VolumePostprocessor(const InputParameters& params)
@@ -237,17 +237,21 @@ VolumePostprocessor::VolumePostprocessor(const InputParameters& params)
                      ? std::make_optional(params.GetParamValue<std::string>("xs_multiplier"))
                      : std::nullopt)
 {
-  if (selected_group_.has_value() && selected_groupset_.has_value())
-    throw std::invalid_argument("'group' and 'groupset' cannot be specified together");
+  OpenSnInvalidArgumentIf(selected_group_.has_value() && selected_groupset_.has_value(),
+                          "VolumePostprocessor: group and groupset cannot be specified together.");
 
-  if (selected_group_.has_value() && selected_group_.value() >= lbs_problem_->GetNumGroups())
-    throw std::invalid_argument("'group' must be less than " +
-                                std::to_string(lbs_problem_->GetNumGroups()));
+  OpenSnInvalidArgumentIf(
+    selected_group_.has_value() && selected_group_.value() >= lbs_problem_->GetNumGroups(),
+    "VolumePostprocessor: group (" + std::to_string(selected_group_.value_or(0)) +
+      ") must be less than the number of groups (" + std::to_string(lbs_problem_->GetNumGroups()) +
+      ").");
 
-  if (selected_groupset_.has_value() &&
-      selected_groupset_.value() >= lbs_problem_->GetGroupsets().size())
-    throw std::invalid_argument("'groupset' must be less than " +
-                                std::to_string(lbs_problem_->GetGroupsets().size()));
+  OpenSnInvalidArgumentIf(selected_groupset_.has_value() &&
+                            selected_groupset_.value() >= lbs_problem_->GetGroupsets().size(),
+                          "VolumePostprocessor: groupset (" +
+                            std::to_string(selected_groupset_.value_or(0)) +
+                            ") must be less than the number of groupsets (" +
+                            std::to_string(lbs_problem_->GetGroupsets().size()) + ").");
 
   const auto value_type_str = params.GetParamValue<std::string>("value_type");
   if (value_type_str == "max")
@@ -259,7 +263,8 @@ VolumePostprocessor::VolumePostprocessor(const InputParameters& params)
   else if (value_type_str == "avg")
     value_type_ = ValueType::AVERAGE;
   else
-    throw std::invalid_argument("'value_type' can be only 'min', 'max', 'integral', or 'avg'");
+    OpenSnInvalidArgument("VolumePostprocessor: Unsupported value_type \"" + value_type_str +
+                          "\". Expected \"min\", \"max\", \"integral\", or \"avg\".");
 
   CreateSpatialRestriction();
   CreateEnergyRestriction();
@@ -310,8 +315,8 @@ VolumePostprocessor::CreateSpatialRestriction()
   for (std::size_t i = 0; i < counts.size(); ++i)
     OpenSnInvalidArgumentIf(counts[i] == 0,
                             "VolumePostprocessor: " +
-                              (logical_volumes_.empty() ? std::string("the block restriction")
-                                                        : "logical volume " + std::to_string(i)) +
+                              (logical_volumes_.empty() ? std::string("The block restriction")
+                                                        : "Logical volume " + std::to_string(i)) +
                               " selects no mesh cells.");
 }
 
@@ -334,7 +339,10 @@ VolumePostprocessor::CreateMultipliers()
            not xs_multiplier_.has_value())
   {
     OpenSnInvalidArgumentIf(group_multipliers_.value().size() != n_groups,
-                            "Must provide one multiplier per group");
+                            "VolumePostprocessor: group_multipliers has " +
+                              std::to_string(group_multipliers_.value().size()) +
+                              " values. Expected one per group (" + std::to_string(n_groups) +
+                              ").");
     multipliers_ = group_multipliers_.value();
   }
   else if (not const_multiplier_.has_value() and not group_multipliers_.has_value() and
@@ -344,8 +352,8 @@ VolumePostprocessor::CreateMultipliers()
     // computation
   }
   else
-    throw std::invalid_argument(
-      "Specify at most one of 'multiplier', 'group_multipliers', and 'xs_multiplier'.");
+    OpenSnInvalidArgument("VolumePostprocessor: Specify at most one of multiplier, "
+                          "group_multipliers, and xs_multiplier.");
 }
 
 void
@@ -395,7 +403,7 @@ VolumePostprocessor::Execute()
         // An unknown name, or a custom cross section missing from a selected material, is invalid
         // input.
         if (selected)
-          throw std::invalid_argument("VolumePostprocessor: " + std::string(error.what()));
+          OpenSnInvalidArgument("VolumePostprocessor: " + std::string(error.what()));
         continue;
       }
       // Any material that has the cross section shows that the problem defines it.
@@ -403,14 +411,15 @@ VolumePostprocessor::Execute()
       if (not selected)
         continue;
       OpenSnInvalidArgumentIf(coeffs != nullptr and coeffs->size() != num_groups,
-                              "VolumePostprocessor: cross section \"" + xs_multiplier_.value() +
-                                "\" on block " + std::to_string(block_id) +
-                                " does not have one value per group.");
+                              "VolumePostprocessor: Cross section \"" + xs_multiplier_.value() +
+                                "\" on block " + std::to_string(block_id) + " has " +
+                                std::to_string(coeffs->size()) + " values. Expected " +
+                                std::to_string(num_groups) + ".");
     }
     // A material without the cross section contributes zero, but a problem without it would
     // silently report zero.
     OpenSnInvalidArgumentIf(not any_block_has_xs,
-                            "VolumePostprocessor: no material in the problem has cross section \"" +
+                            "VolumePostprocessor: No material in the problem has cross section \"" +
                               xs_multiplier_.value() + "\".");
     zero_coefficients_.assign(num_groups, 0.0);
   }

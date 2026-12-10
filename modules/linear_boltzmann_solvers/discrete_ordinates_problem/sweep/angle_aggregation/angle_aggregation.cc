@@ -9,6 +9,7 @@
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/math/quadratures/angular/curvilinear_product_quadrature.h"
 #include "caliper/cali.h"
+#include "framework/utils/error.h"
 #include <algorithm>
 #include <unordered_map>
 
@@ -395,11 +396,10 @@ AngleAggregation::SetNewDelayedAngularDOFsFromSTLVector(const std::vector<double
 
   auto psi_size = GetNumDelayedAngularDOFs();
   size_t stl_size = stl_vector.size();
-  if (stl_size != psi_size.first)
-    throw std::logic_error(std::string(__FUNCTION__) +
-                           ": STL-vector size "
-                           "is incompatible with number angular unknowns stored "
-                           "in the angle-aggregation object.");
+  OpenSnLogicalErrorIf(stl_size != psi_size.first,
+                       "Angle aggregation: The vector has " + std::to_string(stl_size) +
+                         " entries, but the angle aggregation stores " +
+                         std::to_string(psi_size.first) + " delayed angular unknowns.");
 
   size_t index = 0;
   for (auto& [bid, bndry] : boundaries_)
@@ -544,11 +544,10 @@ AngleAggregation::SetOldDelayedAngularDOFsFromSTLVector(const std::vector<double
 
   auto psi_size = GetNumDelayedAngularDOFs();
   size_t stl_size = stl_vector.size();
-  if (stl_size != psi_size.first)
-    throw std::logic_error(std::string(__FUNCTION__) +
-                           ": STL-vector size "
-                           "is incompatible with number angular unknowns stored "
-                           "in the angle-aggregation object.");
+  OpenSnLogicalErrorIf(stl_size != psi_size.first,
+                       "Angle aggregation: The vector has " + std::to_string(stl_size) +
+                         " entries, but the angle aggregation stores " +
+                         std::to_string(psi_size.first) + " delayed angular unknowns.");
 
   size_t index = 0;
   for (auto& [bid, bndry] : boundaries_)

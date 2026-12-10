@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/math/unknown_manager/unknown_manager.h"
+#include "framework/utils/error.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
 
@@ -35,16 +36,15 @@ UnknownManager::AddUnknown(UnknownType unk_type, unsigned int dimension)
     if (dimension == 0)
     {
       std::ostringstream oss;
-      oss << "UnknownManager: When adding unknown of type VECTOR_N, dimension cannot be 0";
-      throw std::runtime_error(oss.str());
+      oss << "UnknownManager: An unknown of type VECTOR_N must have a positive dimension.";
+      OpenSnRuntimeError(oss.str());
     }
 
     unknowns.emplace_back(UnknownType::VECTOR_N, dimension, last_unknown_end);
     unknowns.back().name = "Unknown_" + std::to_string(unknowns.size() - 1);
   }
   else
-    throw std::runtime_error(
-      "UnknownManager: Invalid call to AddUnknown. Unknown type not supported.");
+    OpenSnRuntimeError("UnknownManager: The unknown type is not supported.");
 
   return unknowns.size();
 }
@@ -55,8 +55,9 @@ UnknownManager::MapUnknown(std::size_t unknown_id, unsigned int component) const
   if (unknown_id >= unknowns.size())
   {
     std::ostringstream oss;
-    oss << "UnknownManager: Call to MapUnknown failed (id = " << unknown_id << ")";
-    throw std::runtime_error(oss.str());
+    oss << "UnknownManager: Unknown " << unknown_id << " does not exist. The manager has "
+        << unknowns.size() << " unknowns.";
+    OpenSnRuntimeError(oss.str());
   }
   return unknowns[unknown_id].GetMap(component);
 }
@@ -76,9 +77,9 @@ UnknownManager::SetUnknownNumOffBlockConnections(std::size_t unknown_id, int num
   if (unknown_id >= unknowns.size())
   {
     std::ostringstream oss;
-    oss << "UnknownManager: Call to SetUnknownNumOffBlockConnections failed (id = " << unknown_id
-        << ")";
-    throw std::runtime_error(oss.str());
+    oss << "UnknownManager: Unknown " << unknown_id << " does not exist. The manager has "
+        << unknowns.size() << " unknowns.";
+    OpenSnRuntimeError(oss.str());
   }
 
   for (auto& val : unknowns[unknown_id].num_off_block_connections)
@@ -93,17 +94,18 @@ UnknownManager::SetUnknownComponentNumOffBlockConnections(std::size_t unknown_id
   if (unknown_id >= unknowns.size())
   {
     std::ostringstream oss;
-    oss << "UnknownManager: Call to SetUnknownComponentNumOffBlockConnections failed "
-        << "(id = " << unknown_id << ")";
-    throw std::runtime_error(oss.str());
+    oss << "UnknownManager: Unknown " << unknown_id << " does not exist. The manager has "
+        << unknowns.size() << " unknowns.";
+    OpenSnRuntimeError(oss.str());
   }
 
   if (component < 0 or component >= unknowns[unknown_id].num_components)
   {
     std::ostringstream oss;
-    oss << "UnknownManager: Call to SetUnknownComponentNumOffBlockConnections failed "
-        << "(component id = " << component << ")";
-    throw std::runtime_error(oss.str());
+    oss << "UnknownManager: Component " << component << " of unknown " << unknown_id
+        << " does not exist. The unknown has " << unknowns[unknown_id].num_components
+        << " components.";
+    OpenSnRuntimeError(oss.str());
   }
 
   unknowns[unknown_id].num_off_block_connections[component] = num_conn;
@@ -115,8 +117,9 @@ UnknownManager::SetUnknownName(std::size_t unknown_id, const std::string& unk_na
   if (unknown_id >= unknowns.size())
   {
     std::ostringstream oss;
-    oss << "UnknownManager: Call to SetUnknownName failed (id = " << unknown_id << ")";
-    throw std::runtime_error(oss.str());
+    oss << "UnknownManager: Unknown " << unknown_id << " does not exist. The manager has "
+        << unknowns.size() << " unknowns.";
+    OpenSnRuntimeError(oss.str());
   }
 
   unknowns[unknown_id].name = unk_name;
@@ -130,16 +133,18 @@ UnknownManager::SetUnknownComponentName(std::size_t unknown_id,
   if (unknown_id >= unknowns.size())
   {
     std::ostringstream oss;
-    oss << "UnknownManager: Call to SetUnknownComponentName failed (id = " << unknown_id << ")";
-    throw std::runtime_error(oss.str());
+    oss << "UnknownManager: Unknown " << unknown_id << " does not exist. The manager has "
+        << unknowns.size() << " unknowns.";
+    OpenSnRuntimeError(oss.str());
   }
 
   if (component < 0 or component >= unknowns[unknown_id].num_components)
   {
     std::ostringstream oss;
-    oss << "UnknownManager: Call to SetUnknownComponentName failed "
-        << "(component id = " << component << ")";
-    throw std::runtime_error(oss.str());
+    oss << "UnknownManager: Component " << component << " of unknown " << unknown_id
+        << " does not exist. The unknown has " << unknowns[unknown_id].num_components
+        << " components.";
+    OpenSnRuntimeError(oss.str());
   }
 
   unknowns[unknown_id].component_names[component] = component_name;

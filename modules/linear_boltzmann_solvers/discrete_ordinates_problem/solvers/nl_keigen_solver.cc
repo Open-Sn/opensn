@@ -13,6 +13,7 @@
 #include "framework/runtime.h"
 #include "caliper/cali.h"
 #include <cmath>
+#include <limits>
 
 namespace opensn
 {
@@ -43,6 +44,15 @@ NonLinearKEigenSolver::GetInputParameters()
                               "The number of initial power iterations to execute before entering "
                               "the non-linear algorithm");
   params.ConstrainParameterRange("num_initial_power_iterations", AllowableRangeLowLimit::New(0));
+  constexpr auto max_finite = std::numeric_limits<double>::max();
+  for (const auto* name : {"nl_abs_tol",
+                           "nl_rel_tol",
+                           "nl_sol_tol",
+                           "l_abs_tol",
+                           "l_rel_tol",
+                           "l_div_tol",
+                           "l_gmres_breakdown_tol"})
+    params.ConstrainParameterRange(name, AllowableRangeLowHighLimit::New(-max_finite, max_finite));
 
   return params;
 }
@@ -50,7 +60,7 @@ NonLinearKEigenSolver::GetInputParameters()
 std::shared_ptr<NonLinearKEigenSolver>
 NonLinearKEigenSolver::Create(const ParameterBlock& params)
 {
-  return CreateObject<NonLinearKEigenSolver>("lbs::NonLinearKEigenSolver", params);
+  return CreateObject<NonLinearKEigenSolver>("NonLinearKEigenSolver", params);
 }
 
 NonLinearKEigenSolver::NonLinearKEigenSolver(const InputParameters& params)
@@ -126,8 +136,8 @@ NonLinearKEigenSolver::ExecuteSolver()
   const double production =
     ComputeFissionProduction(*do_problem_, do_problem_->GetPhiOldLocal().ConstBlocks());
   OpenSnLogicalErrorIf(production <= 0.0 or not std::isfinite(production),
-                       GetName() +
-                         ": Initial guess has non-positive or non-finite fission production.");
+                       GetName() + ": The initial guess has a fission production of " +
+                         ValueStr(production) + ". Expected a finite positive value.");
   const double normalization = initial_k_eff / production;
   LBSVecOps::ScalePhiVector(*do_problem_, PhiSTLOption::PHI_OLD, normalization);
   LBSVecOps::ScalePhiVector(*do_problem_, PhiSTLOption::PHI_NEW, normalization);

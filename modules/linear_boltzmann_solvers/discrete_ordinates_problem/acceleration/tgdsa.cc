@@ -19,9 +19,9 @@ TGDSA::Init(DiscreteOrdinatesProblem& do_problem, LBSGroupset& groupset)
     CALI_CXX_MARK_SCOPE("Acceleration/TGDSA");
 
     // DiscreteOrdinatesProblem::CheckConfigurationErrors rejects single-group groupsets.
-    OpenSnLogicalErrorIf(groupset.GetNumGroups() < 2,
-                         do_problem.GetName() + ": TGDSA on single-group groupset " +
-                           std::to_string(groupset.id) + ".");
+    OpenSnInternalErrorIf(groupset.GetNumGroups() < 2,
+                          do_problem.GetName() + ": TGDSA requires at least two groups. Groupset " +
+                            std::to_string(groupset.id) + " has one.");
 
     const auto& sdm = do_problem.GetSpatialDiscretization();
     const auto& uk_man = sdm.UNITARY_UNKNOWN_MANAGER;

@@ -7,6 +7,7 @@
 #include "framework/math/spatial_weight_function.h"
 #include "framework/runtime.h"
 #include "framework/utils/error.h"
+#include <cmath>
 #include <iomanip>
 #include <memory>
 #include <sstream>
@@ -19,8 +20,14 @@ namespace opensn
 std::shared_ptr<FieldFunctionGridBased>
 LBSProblem::CreateScalarFluxFieldFunction(unsigned int g, unsigned int m)
 {
-  OpenSnLogicalErrorIf(g >= num_groups_, GetName() + ": Group index out of range.");
-  OpenSnLogicalErrorIf(m >= num_moments_, GetName() + ": Moment index out of range.");
+  OpenSnLogicalErrorIf(g >= num_groups_,
+                       GetName() + ": Group " + std::to_string(g) +
+                         " does not exist. The problem has " + std::to_string(num_groups_) +
+                         " groups.");
+  OpenSnLogicalErrorIf(m >= num_moments_,
+                       GetName() + ": Moment " + std::to_string(m) +
+                         " does not exist. The problem has " + std::to_string(num_moments_) +
+                         " moments.");
 
   auto ff_ptr = CreateEmptyFieldFunction(MakeScalarFluxFieldFunctionName(g, m));
   UpdateScalarFluxFieldFunction(*ff_ptr, g, m);
@@ -31,8 +38,8 @@ LBSProblem::CreateScalarFluxFieldFunction(unsigned int g, unsigned int m)
     {
       auto owner = weak_owner.lock();
       OpenSnLogicalErrorIf(not owner,
-                           "Cannot update field function after its owning problem has "
-                           "been destroyed.");
+                           "Scalar flux field function \"" + ff.GetName() +
+                             "\": Cannot update it after its problem has been destroyed.");
       owner->UpdateScalarFluxFieldFunction(ff, g, m);
     },
     [weak_owner]() { return not weak_owner.expired(); });
@@ -44,6 +51,9 @@ LBSProblem::CreateFieldFunction(const std::string& name,
                                 const std::string& xs_name,
                                 const double power_normalization_target)
 {
+  OpenSnInvalidArgumentIf(not std::isfinite(power_normalization_target),
+                          GetName() + ": power_normalization_target (" +
+                            ValueStr(power_normalization_target) + ") must be finite.");
   const std::string ff_name = MakeFieldFunctionName(name);
   auto ff_ptr = CreateEmptyFieldFunction(ff_name);
 
@@ -57,8 +67,8 @@ LBSProblem::CreateFieldFunction(const std::string& name,
     {
       auto owner = weak_owner.lock();
       OpenSnLogicalErrorIf(not owner,
-                           "Cannot update field function after its owning problem has "
-                           "been destroyed.");
+                           "Field function \"" + ff.GetName() +
+                             "\": Cannot update it after its problem has been destroyed.");
       owner->UpdateDerivedFieldFunction(ff, xs_name, power_normalization_target);
     },
     [weak_owner]() { return not weak_owner.expired(); });
@@ -162,8 +172,10 @@ LBSProblem::ComputeScalarFluxFieldFunctionData(const unsigned int g, const unsig
 double
 LBSProblem::ComputeFieldFunctionPowerScaleFactor(const double power_normalization_target) const
 {
-  OpenSnInvalidArgumentIf(power_normalization_target <= 0.0,
-                          GetName() + ": power_normalization_target must be positive.");
+  OpenSnInvalidArgumentIf(
+    not std::isfinite(power_normalization_target) or power_normalization_target <= 0.0,
+    GetName() + ": power_normalization_target (" + ValueStr(power_normalization_target) +
+      ") must be finite and positive.");
 
   double local_total_power = 0.0;
   auto power_vector = ComputePowerFieldFunctionData(local_total_power);
@@ -172,10 +184,15 @@ LBSProblem::ComputeFieldFunctionPowerScaleFactor(const double power_normalizatio
   double global_total_power = 0.0;
   mpi_comm.all_reduce(local_total_power, global_total_power, mpi::op::sum<double>());
   OpenSnLogicalErrorIf(
-    global_total_power <= 0.0,
-    GetName() + ": Power normalization requested, but global total power is non-positive.");
+    not std::isfinite(global_total_power) or global_total_power <= 0.0,
+    GetName() + ": Power normalization requires a finite and positive global total power. It is " +
+      ValueStr(global_total_power) + ".");
 
-  return power_normalization_target / global_total_power;
+  const double scale_factor = power_normalization_target / global_total_power;
+  OpenSnLogicalErrorIf(not std::isfinite(scale_factor) or scale_factor == 0.0,
+                       GetName() + ": The power normalization scale factor (" +
+                         ValueStr(scale_factor) + ") is out of range.");
+  return scale_factor;
 }
 
 std::optional<std::vector<double>>
@@ -203,8 +220,9 @@ LBSProblem::ComputeXSFieldFunctionData(const std::string& xs_name) const
       continue;
 
     OpenSnLogicalErrorIf(coeffs->size() != num_groups_,
-                         GetName() + ": 1D cross section \"" + xs_name +
-                           "\" has incompatible group size for field function generation.");
+                         GetName() + ": Cross section \"" + xs_name + "\" has " +
+                           std::to_string(coeffs->size()) + " groups. Expected " +
+                           std::to_string(num_groups_) + ".");
 
     for (size_t i = 0; i < num_nodes; ++i)
     {

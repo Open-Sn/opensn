@@ -86,6 +86,7 @@ public:
   const std::vector<Vector3>& GetVertices() const { return vertices_; }
 
   const std::vector<Face>& GetTriangles() const { return faces_; }
+  const std::vector<std::shared_ptr<PolyFace>>& GetPolygons() const { return poly_faces_; }
 
   SurfaceMesh();
   ~SurfaceMesh();
@@ -104,10 +105,8 @@ public:
   int ImportFromMshFiles(const char* fileName, bool as_poly);
 
   /**
-   * Runs over the faces of the surfacemesh and determines neighbors. The algorithm first
-   * establishes which cells subscribe to each vertex and then loops over faces and edges. For each
-   * edge, only the subscribing faces are searched for neighbors. This routine has time complexity
-   * O(N).
+   * Finds opposing directed edges within the triangle and polygon lists.
+   * Neighbor indices refer to the same face list as the original edge.
    */
   void UpdateInternalConnectivity();
 

@@ -56,13 +56,13 @@ std::vector<std::shared_ptr<FieldFunctionGridBased>>
 DiscreteOrdinatesProblem::CreateAngularFluxFieldFunctionList(
   const std::vector<unsigned int>& groups, const std::vector<size_t>& angles)
 {
-  OpenSnLogicalErrorIf(discretization_ == nullptr || grid_ == nullptr || groupsets_.empty(),
-                       "CreateAngularFluxFieldFunctionList: problem not fully constructed.");
+  OpenSnInternalErrorIf(discretization_ == nullptr || grid_ == nullptr || groupsets_.empty(),
+                        GetName() + ": The problem is not fully constructed.");
 
   OpenSnLogicalErrorIf(groups.empty(),
-                       "CreateAngularFluxFieldFunctionList: groups cannot be empty.");
+                       GetName() + ": GetAngularFieldFunctionList requires at least one group.");
   OpenSnLogicalErrorIf(angles.empty(),
-                       "CreateAngularFluxFieldFunctionList: angles cannot be empty.");
+                       GetName() + ": GetAngularFieldFunctionList requires at least one angle.");
 
   std::vector<std::shared_ptr<FieldFunctionGridBased>> result;
   result.reserve(groups.size() * angles.size());
@@ -70,7 +70,9 @@ DiscreteOrdinatesProblem::CreateAngularFluxFieldFunctionList(
   for (const auto g : groups)
   {
     OpenSnLogicalErrorIf(g >= num_groups_,
-                         "CreateAngularFluxFieldFunctionList: group index out of range.");
+                         GetName() + ": GetAngularFieldFunctionList group " + std::to_string(g) +
+                           " is out of range. The problem has " + std::to_string(num_groups_) +
+                           " groups.");
 
     const LBSGroupset* gs_ptr = nullptr;
     size_t gs_id = 0;
@@ -81,8 +83,8 @@ DiscreteOrdinatesProblem::CreateAngularFluxFieldFunctionList(
         gs_id = groupset.id;
         break;
       }
-    OpenSnLogicalErrorIf(gs_ptr == nullptr,
-                         "CreateAngularFluxFieldFunctionList: group not found in any groupset.");
+    OpenSnInternalErrorIf(gs_ptr == nullptr,
+                          GetName() + ": Group " + std::to_string(g) + " is in no groupset.");
 
     const auto& groupset = *gs_ptr;
     const auto num_angles = groupset.quadrature->GetNumAngles();
@@ -90,9 +92,9 @@ DiscreteOrdinatesProblem::CreateAngularFluxFieldFunctionList(
     for (const auto a : angles)
     {
       OpenSnLogicalErrorIf(a >= num_angles,
-                           "CreateAngularFluxFieldFunctionList: angle index out of range for "
-                           "groupset " +
-                             std::to_string(gs_id) + ".");
+                           GetName() + ": GetAngularFieldFunctionList angle " + std::to_string(a) +
+                             " is out of range. Groupset " + std::to_string(gs_id) + " has " +
+                             std::to_string(num_angles) + " angles.");
 
       auto ff_ptr = CreateEmptyFieldFunction(MakeAngularFieldFunctionName(gs_id, g, a));
       UpdateAngularFluxFieldFunction(*ff_ptr, gs_id, g, a);
@@ -102,12 +104,12 @@ DiscreteOrdinatesProblem::CreateAngularFluxFieldFunctionList(
         {
           auto owner = weak_owner.lock();
           OpenSnLogicalErrorIf(not owner,
-                               "Cannot update field function after its owning problem has "
-                               "been destroyed.");
+                               "Angular flux field function \"" + ff.GetName() +
+                                 "\": Cannot update it after its problem has been destroyed.");
           auto do_owner = std::dynamic_pointer_cast<DiscreteOrdinatesProblem>(owner);
-          OpenSnLogicalErrorIf(not do_owner,
-                               "Angular flux field function owner is not a "
-                               "DiscreteOrdinatesProblem.");
+          OpenSnInternalErrorIf(not do_owner,
+                                "Angular flux field function \"" + ff.GetName() +
+                                  "\": Its problem is not a DiscreteOrdinatesProblem.");
           do_owner->UpdateAngularFluxFieldFunction(ff, gs_id, g, a);
         },
         [weak_owner]() { return not weak_owner.expired(); });
@@ -228,10 +230,14 @@ DiscreteOrdinatesProblem::ComputeDerivedFieldFunctionData(const std::string& xs_
       data.delta_e = energy.widths;
       OpenSnLogicalErrorIf(stopping_power.size() != num_groups_,
                            GetName() + ": Field function \"" + xs_name +
-                             "\" requires stopping power with one value per group.");
+                             "\" requires stopping power with one value per group. It has " +
+                             std::to_string(stopping_power.size()) + " values for " +
+                             std::to_string(num_groups_) + " groups.");
       OpenSnLogicalErrorIf(data.delta_e.size() != num_groups_,
                            GetName() + ": Field function \"" + xs_name +
-                             "\" requires energy-bin widths with one value per group.");
+                             "\" requires energy-bin widths with one value per group. They have " +
+                             std::to_string(data.delta_e.size()) + " values for " +
+                             std::to_string(num_groups_) + " groups.");
       data.charged_ranges = xs.GetStoppingPowerGroupRanges();
     }
 
@@ -254,7 +260,9 @@ DiscreteOrdinatesProblem::ComputeDerivedFieldFunctionData(const std::string& xs_
     if (data.raw_coeffs != nullptr)
       OpenSnLogicalErrorIf(data.raw_coeffs->size() != num_groups_,
                            GetName() + ": Field function \"" + xs_name +
-                             "\" has incompatible raw deposition XS group size.");
+                             "\": The deposition cross section has " +
+                             std::to_string(data.raw_coeffs->size()) + " groups. Expected " +
+                             std::to_string(num_groups_) + ".");
     return data;
   };
 

@@ -11,6 +11,7 @@
 #include "framework/utils/error.h"
 #include "framework/runtime.h"
 #include "framework/math/math_time_stepping.h"
+#include <cmath>
 #include <numeric>
 #include <stdexcept>
 #include <limits>
@@ -43,7 +44,7 @@ PointSource::GetInputParameters()
 std::shared_ptr<PointSource>
 PointSource::Create(const ParameterBlock& params)
 {
-  return CreateObject<PointSource>("lbs::PointSource", params);
+  return CreateObject<PointSource>("PointSource", params);
 }
 
 PointSource::PointSource(const InputParameters& params)
@@ -53,17 +54,28 @@ PointSource::PointSource(const InputParameters& params)
     start_time_(params.GetParamValue<double>("start_time")),
     end_time_(params.GetParamValue<double>("end_time"))
 {
+  OpenSnInvalidArgumentIf(
+    not(std::isfinite(location_.x) and std::isfinite(location_.y) and std::isfinite(location_.z)),
+    "PointSource: The location " + location_.PrintStr() + " must have finite coordinates.");
+  for (std::size_t g = 0; g < strength_.size(); ++g)
+    OpenSnInvalidArgumentIf(not std::isfinite(strength_[g]),
+                            "PointSource: strength[" + std::to_string(g) + "] (" +
+                              ValueStr(strength_[g]) + ") is not finite.");
+  OpenSnInvalidArgumentIf(std::isnan(start_time_) or std::isnan(end_time_),
+                          "PointSource: start_time (" + ValueStr(start_time_) + ") and end_time (" +
+                            ValueStr(end_time_) + ") cannot be NaN.");
+
   const bool has_strength = not strength_.empty();
   const bool has_strength_func = static_cast<bool>(strength_function_);
-  if ((has_strength ? 1 : 0) + (has_strength_func ? 1 : 0) == 0)
-    throw std::invalid_argument("Either a strength vector or strength_function must be provided.");
-  if ((has_strength ? 1 : 0) + (has_strength_func ? 1 : 0) > 1)
-    throw std::invalid_argument(
-      "Specify only one of strength or strength_function for a point source.");
-  if (has_strength_func && (start_time_ != -std::numeric_limits<double>::infinity() ||
-                            end_time_ != std::numeric_limits<double>::infinity()))
-    throw std::invalid_argument("strength_function cannot be used with start_time/end_time. "
-                                "Define time dependence in the callback or omit the time bounds.");
+  OpenSnInvalidArgumentIf((has_strength ? 1 : 0) + (has_strength_func ? 1 : 0) == 0,
+                          "PointSource: Specify strength or strength_function.");
+  OpenSnInvalidArgumentIf((has_strength ? 1 : 0) + (has_strength_func ? 1 : 0) > 1,
+                          "PointSource: Specify only one of strength or strength_function.");
+  OpenSnInvalidArgumentIf(
+    has_strength_func && (start_time_ != -std::numeric_limits<double>::infinity() ||
+                          end_time_ != std::numeric_limits<double>::infinity()),
+    "PointSource: strength_function cannot be used with start_time or end_time. Define the time "
+    "dependence in the callback or omit the time bounds.");
   if (not strength_.empty() &&
       std::all_of(strength_.begin(), strength_.end(), [](double x) { return x == 0.0; }))
     log.Log0Warning() << "Point source at " << location_.PrintStr() << " "
@@ -75,11 +87,11 @@ PointSource::Initialize(const LBSProblem& lbs_problem)
 {
   if (not strength_function_)
   {
-    if (strength_.size() != lbs_problem.GetNumGroups())
-      throw std::invalid_argument("Point source at " + location_.PrintStr() + " has " +
-                                  std::to_string(strength_.size()) +
-                                  " strength values, but the problem has " +
-                                  std::to_string(lbs_problem.GetNumGroups()) + " groups.");
+    OpenSnInvalidArgumentIf(strength_.size() != lbs_problem.GetNumGroups(),
+                            "PointSource at " + location_.PrintStr() + ": strength has " +
+                              std::to_string(strength_.size()) + " values, but problem \"" +
+                              lbs_problem.GetName() + "\" has " +
+                              std::to_string(lbs_problem.GetNumGroups()) + " groups.");
   }
 
   // Get info from solver
@@ -174,8 +186,8 @@ PointSource::Initialize(const LBSProblem& lbs_problem)
 
   // Catch and gracefully exit if the source has no subscribing cells.
   OpenSnInvalidArgumentIf(num_global_subscribers_ == 0,
-                          "Point source at " + location_.PrintStr() +
-                            " does not lie in any local or ghost cell.");
+                          "PointSource at " + location_.PrintStr() +
+                            ": The location does not lie in any cell of the mesh.");
 
   log.LogAll() << "Point source has " << num_local_subs << " subscribing cells on processor "
                << mpi_comm.rank();
@@ -193,6 +205,8 @@ PointSource::GetStrength(const double time, const unsigned int num_groups) const
 {
   if (strength_function_)
   {
+    // Only the ranks that own the source's cells evaluate the callback, so a non-finite value is
+    // left to the scalar-flux check after each groupset solve, which reports it on every rank.
     std::vector<double> values(num_groups, 0.0);
     for (unsigned int g = 0; g < num_groups; ++g)
       values[g] = (*strength_function_)(g, time);

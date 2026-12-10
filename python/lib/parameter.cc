@@ -96,8 +96,8 @@ pyobj_to_param_block(const std::string& key, const py::object& obj)
   TO_PARAMBLOCK(AngularFluxFunction);
   TO_PARAMBLOCK(AngularFluxTimeFunction);
 
-  // throw and return
-  throw std::invalid_argument("Unsupported argument type.");
+  OpenSnInvalidArgument("Parameter \"" + key + "\" has the unsupported Python type " +
+                        py::str(py::type::of(obj).attr("__name__")).cast<std::string>() + ".");
 }
 
 // Translate a Python dictionary into a ParameterBlock

@@ -9,6 +9,7 @@
 #include "framework/math/quadratures/angular/curvilinear_product_quadrature.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
+#include "framework/utils/error.h"
 #include <algorithm>
 #include <unordered_map>
 
@@ -147,7 +148,8 @@ SweepScheduler::InitializeAlgoDOG()
       rule_values_.push_back(new_rule_vals);
     }
     else
-      throw std::runtime_error("InitializeAlgoDOG: Failed to find location depth");
+      OpenSnRuntimeError("Sweep scheduler: Angle set " + std::to_string(angleset->GetID()) +
+                         " has no location depth.");
   } // for anglesets
 
   std::stable_sort(
@@ -244,22 +246,21 @@ SweepScheduler::ScheduleAlgoFIFO(SweepChunk& sweep_chunk)
 void
 SweepScheduler::ScheduleAlgoAAO(SweepChunk& sweep_chunk)
 {
-  throw std::runtime_error("SweepScheduler::ScheduleAlgoAAO: AAO scheduling is only "
-                           "available for builds with GPU support.");
+  OpenSnRuntimeError("Sweep scheduler: AAO scheduling requires OpenSn built with GPU support.");
 }
 
 void
 SweepScheduler::ScheduleAlgoAsyncFIFO(SweepChunk& sweep_chunk)
 {
-  throw std::runtime_error("SweepScheduler::ScheduleAlgoAsyncFIFO: ASYNC_FIFO scheduling is only "
-                           "available for builds with GPU support.");
+  OpenSnRuntimeError(
+    "Sweep scheduler: ASYNC_FIFO scheduling requires OpenSn built with GPU support.");
 }
 
 void
 SweepScheduler::ScheduleAlgoAAOFused(SweepChunk& sweep_chunk)
 {
-  throw std::runtime_error("SweepScheduler::ScheduleAlgoAAOFused: ALL_AT_ONCE_FUSED scheduling "
-                           "is only available for builds with GPU support.");
+  OpenSnRuntimeError(
+    "Sweep scheduler: ALL_AT_ONCE_FUSED scheduling requires OpenSn built with GPU support.");
 }
 
 #endif // __OPENSN_WITH_GPU__

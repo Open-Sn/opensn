@@ -83,9 +83,11 @@ GraphPartitioner::FillEmptyPartitions(const std::vector<std::vector<uint64_t>>& 
                                       std::vector<int>& cell_pids,
                                       const int num_partitions)
 {
-  OpenSnInvalidArgumentIf(num_partitions < 1, "FillEmptyPartitions: num_partitions must be >= 1.");
+  OpenSnInvalidArgumentIf(num_partitions < 1,
+                          "Graph partitioning: The number of partitions (" +
+                            std::to_string(num_partitions) + ") must be at least 1.");
   OpenSnInvalidArgumentIf(graph.size() != cell_pids.size(),
-                          "FillEmptyPartitions: The graph has " + std::to_string(graph.size()) +
+                          "Graph partitioning: The graph has " + std::to_string(graph.size()) +
                             " cells, but " + std::to_string(cell_pids.size()) +
                             " partition ids were given.");
 
@@ -95,8 +97,8 @@ GraphPartitioner::FillEmptyPartitions(const std::vector<std::vector<uint64_t>>& 
   {
     const int pid = cell_pids[c];
     OpenSnInvalidArgumentIf(pid < 0 or pid >= num_partitions,
-                            "FillEmptyPartitions: Cell " + std::to_string(c) +
-                              " has partition id " + std::to_string(pid) + ", outside [0, " +
+                            "Graph partitioning: Cell " + std::to_string(c) + " has partition id " +
+                              std::to_string(pid) + ", outside [0, " +
                               std::to_string(num_partitions) + ").");
     ++cells_per_partition[pid];
   }
@@ -110,7 +112,7 @@ GraphPartitioner::FillEmptyPartitions(const std::vector<std::vector<uint64_t>>& 
   for (size_t c = 0; c < num_cells; ++c)
     for (const auto neighbor : graph[c])
       OpenSnInvalidArgumentIf(neighbor >= num_cells,
-                              "FillEmptyPartitions: Cell " + std::to_string(c) + " has neighbor " +
+                              "Graph partitioning: Cell " + std::to_string(c) + " has neighbor " +
                                 std::to_string(neighbor) + ", but there are " +
                                 std::to_string(num_cells) + " cells.");
   const size_t target = num_cells / num_parts;

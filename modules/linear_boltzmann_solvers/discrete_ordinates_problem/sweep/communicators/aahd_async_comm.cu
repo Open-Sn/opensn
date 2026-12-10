@@ -4,6 +4,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/aahd_async_comm.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/spds.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/aahd_fluds.h"
+#include "framework/utils/error.h"
 #include <functional>
 #include <numeric>
 
@@ -46,8 +47,8 @@ AAHD_ASynchronousCommunicator::BuildMessageStructure()
 {
   const auto& spds = fluds_.GetSPDS();
   auto* aahd_fluds = dynamic_cast<AAHD_FLUDS*>(&fluds_);
-  if (aahd_fluds == nullptr)
-    throw std::runtime_error("AAHD_ASynchronousCommunicator does not get AAHD_FLUDS.\n");
+  OpenSnRuntimeErrorIf(aahd_fluds == nullptr,
+                       "AAH GPU sweep communicator: The flux data structure is not an AAHD FLUDS.");
   // Predecessor locations
   SetupMessageData(
     spds.GetLocationDependencies(),

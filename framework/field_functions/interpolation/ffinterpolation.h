@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "framework/utils/error.h"
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -65,8 +66,10 @@ public:
 
   void SetFieldFunction(std::shared_ptr<FieldFunction> ff)
   {
-    ClearFieldFunctions();
-    AddFieldFunction(std::move(ff));
+    auto gbff = std::dynamic_pointer_cast<FieldFunctionGridBased>(ff);
+    OpenSnRuntimeErrorIf(
+      not gbff, "FieldFunctionInterpolation: The field function must be a FieldFunctionGridBased.");
+    field_function_ = std::move(gbff);
   }
 
   void AddFieldFunction(std::shared_ptr<FieldFunction> ff)
@@ -74,14 +77,15 @@ public:
     auto gbff = std::dynamic_pointer_cast<FieldFunctionGridBased>(ff);
     if (gbff)
     {
-      if (field_function_)
-        throw std::runtime_error(
-          "FieldFunctionInterpolation currently supports exactly one field function. "
-          "Use SetFieldFunction to replace it or ClearFieldFunctions before adding another.");
+      OpenSnRuntimeErrorIf(field_function_,
+                           "FieldFunctionInterpolation: Only one field function is supported. "
+                           "Use SetFieldFunction to replace it or ClearFieldFunctions before "
+                           "adding another.");
       field_function_ = std::move(gbff);
     }
     else
-      throw std::runtime_error("Expected FieldFunctionGridBased field function");
+      OpenSnRuntimeError(
+        "FieldFunctionInterpolation: The field function must be a FieldFunctionGridBased.");
   }
 
   FieldFunctionInterpolationType Type() const { return type_; }

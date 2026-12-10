@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "framework/utils/error.h"
 #include <vector>
 #include <array>
 #include <iostream>
@@ -120,16 +121,14 @@ struct Vector3
   /// Vector component-wise division by scalar. \f$ w_i = \frac{x_i}{\alpha} \f$
   Vector3 operator/(double value) const
   {
-    if (value == 0.0)
-      throw std::runtime_error("Division by zero in Vector3 operator/");
+    OpenSnRuntimeErrorIf(value == 0.0, "Vector3: Division by zero.");
     return Vector3{x / value, y / value, z / value};
   }
 
   /// Vector in-place component-wise division by scalar. \f$ x_i = \frac{x_i}{\alpha} \f$
   Vector3& operator/=(double value)
   {
-    if (value == 0.0)
-      throw std::runtime_error("Division by zero in Vector3 operator/=");
+    OpenSnRuntimeErrorIf(value == 0.0, "Vector3: Division by zero.");
     x /= value;
     y /= value;
     z /= value;
@@ -139,16 +138,16 @@ struct Vector3
   /// Vector component-wise division. \f$ w_i = \frac{x_i}{y_i} \f$
   Vector3 operator/(const Vector3& that) const
   {
-    if (that.x == 0.0 || that.y == 0.0 || that.z == 0.0)
-      throw std::runtime_error("Division by zero in Vector3 operator/ (component-wise)");
+    OpenSnRuntimeErrorIf(that.x == 0.0 || that.y == 0.0 || that.z == 0.0,
+                         "Vector3: Component-wise division by a vector with a zero component.");
     return Vector3{x / that.x, y / that.y, z / that.z};
   }
 
   /// Vector in-place component-wise division. \f$ x_i = \frac{x_i}{y_i} \f$
   Vector3& operator/=(const Vector3& that)
   {
-    if (that.x == 0.0 || that.y == 0.0 || that.z == 0.0)
-      throw std::runtime_error("Division by zero in Vector3 operator/= (component-wise)");
+    OpenSnRuntimeErrorIf(that.x == 0.0 || that.y == 0.0 || that.z == 0.0,
+                         "Vector3: Component-wise division by a vector with a zero component.");
     x /= that.x;
     y /= that.y;
     z /= that.z;
@@ -158,16 +157,16 @@ struct Vector3
   /// Returns a copy of the value at the given index.
   double operator[](size_t i) const
   {
-    if (i > 2)
-      throw std::out_of_range("Index out of range in Vector3 operator[]");
+    OpenSnOutOfRangeIf(
+      i > 2, "Vector3: Index " + std::to_string(i) + " is out of range. Expected 0, 1, or 2.");
     return i == 0 ? x : (i == 1 ? y : z);
   }
 
   /// Returns a reference of the value at the given index.
   double& operator()(size_t i)
   {
-    if (i > 2)
-      throw std::out_of_range("Index out of range in Vector3 operator()");
+    OpenSnOutOfRangeIf(
+      i > 2, "Vector3: Index " + std::to_string(i) + " is out of range. Expected 0, 1, or 2.");
     return i == 0 ? x : (i == 1 ? y : z);
   }
 
@@ -198,8 +197,7 @@ struct Vector3
   void Normalize()
   {
     double norm = Norm();
-    if (norm == 0.0)
-      throw std::runtime_error("Cannot normalize a zero-length vector.");
+    OpenSnRuntimeErrorIf(norm == 0.0, "Vector3: Cannot normalize a zero-length vector.");
     x /= norm;
     y /= norm;
     z /= norm;
@@ -209,8 +207,7 @@ struct Vector3
   Vector3 Normalized() const
   {
     double norm = Norm();
-    if (norm == 0.0)
-      throw std::runtime_error("Cannot normalize a zero-length vector.");
+    OpenSnRuntimeErrorIf(norm == 0.0, "Vector3: Cannot normalize a zero-length vector.");
     return Vector3{x / norm, y / norm, z / norm};
   }
 
@@ -237,8 +234,9 @@ struct Vector3
   /// Inverts each component without checking for division by zero.
   Vector3 Inverse() const
   {
-    if (x == 0.0 || y == 0.0 || z == 0.0)
-      throw std::runtime_error("Division by zero in Vector3::Inverse.");
+    OpenSnRuntimeErrorIf(
+      x == 0.0 || y == 0.0 || z == 0.0,
+      "The component-wise inverse of a vector with a zero component is undefined.");
     return Vector3{1.0 / x, 1.0 / y, 1.0 / z};
   }
 

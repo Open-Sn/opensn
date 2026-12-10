@@ -15,6 +15,7 @@
 #include <cmath>
 #include <limits>
 #include <span>
+#include <unordered_set>
 #include <petsc.h>
 #include <vtkUnstructuredGrid.h>
 #include <vtkCellData.h>
@@ -217,7 +218,10 @@ FieldFunctionGridBased::FieldFunctionGridBased(
     local_grid_bounding_box_(discretization_->GetGrid()->GetLocalBoundingBox())
 {
   OpenSnInvalidArgumentIf(field_vector.size() != ghosted_field_vector_->GetLocalSize(),
-                          "Constructor called with incompatible size field vector.");
+                          "Field function \"" + GetName() + "\": The field vector has " +
+                            std::to_string(field_vector.size()) +
+                            " values, but the local size is " +
+                            std::to_string(ghosted_field_vector_->GetLocalSize()) + ".");
 
   ghosted_field_vector_->Set(field_vector);
 }
@@ -263,7 +267,10 @@ void
 FieldFunctionGridBased::UpdateFieldVector(const std::vector<double>& field_vector)
 {
   OpenSnInvalidArgumentIf(field_vector.size() < ghosted_field_vector_->GetLocalSize(),
-                          "Attempted update with a vector of insufficient size.");
+                          "Field function \"" + GetName() + "\": The field vector has " +
+                            std::to_string(field_vector.size()) +
+                            " values, fewer than the local size " +
+                            std::to_string(ghosted_field_vector_->GetLocalSize()) + ".");
 
   ghosted_field_vector_->Set(field_vector);
   ghosted_field_vector_->CommunicateGhostEntries();
@@ -355,13 +362,14 @@ FieldFunctionGridBased::GetPointValue(const Vector3& point) const
   size_t global_num_point_hits = 0;
   mpi_comm.all_reduce(local_num_point_hits, global_num_point_hits, mpi::op::sum<size_t>());
   OpenSnLogicalErrorIf(global_num_point_hits == 0,
-                       "FieldFunctionGridBased::GetPointValue: No cell identified containing "
-                       "the specified point.");
+                       "Field function \"" + GetName() + "\": No cell contains the point (" +
+                         ValueStr(point.x) + ", " + ValueStr(point.y) + ", " + ValueStr(point.z) +
+                         ").");
 
   std::vector<double> global_point_value(num_components, 0.0);
   OpenSnLogicalErrorIf(num_components > static_cast<size_t>(std::numeric_limits<int>::max()),
-                       "FieldFunctionGridBased::GetPointValue: Number of components exceeds "
-                       "MPI reduction count limit.");
+                       "Field function \"" + GetName() +
+                         "\": The number of components exceeds the MPI reduction count limit.");
   const auto point_value_size = static_cast<int>(num_components);
   mpi_comm.all_reduce(
     local_point_value.data(), point_value_size, global_point_value.data(), mpi::op::sum<double>());
@@ -375,18 +383,19 @@ std::vector<std::vector<std::vector<double>>>
 FieldFunctionGridBased::GetPointValues(const FFList& field_functions,
                                        const std::vector<Vector3>& points)
 {
-  const std::string fname = "FieldFunctionGridBased::GetPointValues";
-  OpenSnInvalidArgumentIf(field_functions.empty(), fname + ": Field-function list is empty.");
+  const std::string fname = "Field function point values";
+  OpenSnInvalidArgumentIf(field_functions.empty(), fname + ": The field-function list is empty.");
   OpenSnInvalidArgumentIf(not field_functions.front(),
-                          fname + ": Field-function list contains null.");
+                          fname + ": The field-function list contains a null entry.");
 
   const auto& master = *field_functions.front();
   const auto master_grid = master.discretization_->GetGrid();
   for (const auto& field_function : field_functions)
   {
-    OpenSnInvalidArgumentIf(not field_function, fname + ": Field-function list contains null.");
+    OpenSnInvalidArgumentIf(not field_function,
+                            fname + ": The field-function list contains a null entry.");
     OpenSnInvalidArgumentIf(field_function->discretization_->GetGrid() != master_grid,
-                            fname + ": Field functions use different meshes.");
+                            fname + ": The field functions use different meshes.");
   }
 
   std::vector<size_t> component_offsets(field_functions.size() + 1, 0);
@@ -397,11 +406,11 @@ FieldFunctionGridBased::GetPointValues(const FFList& field_functions,
 
   OpenSnInvalidArgumentIf(num_components != 0 and
                             points.size() > std::numeric_limits<size_t>::max() / num_components,
-                          fname + ": Result size exceeds addressable memory.");
+                          fname + ": The result size exceeds addressable memory.");
   const size_t num_values = points.size() * num_components;
   OpenSnInvalidArgumentIf(points.size() > static_cast<size_t>(std::numeric_limits<int>::max()) or
                             num_values > static_cast<size_t>(std::numeric_limits<int>::max()),
-                          fname + ": MPI reduction count limit exceeded.");
+                          fname + ": The MPI reduction count limit is exceeded.");
 
   std::vector<size_t> local_num_point_hits(points.size(), 0);
   std::vector<double> local_values(num_values, 0.0);
@@ -462,8 +471,7 @@ FieldFunctionGridBased::GetPointValues(const FFList& field_functions,
                         mpi::op::sum<size_t>());
   for (size_t p = 0; p < points.size(); ++p)
     OpenSnLogicalErrorIf(global_num_point_hits[p] == 0,
-                         fname + ": No cell identified containing point " + std::to_string(p) +
-                           ".");
+                         fname + ": No cell contains point " + std::to_string(p) + ".");
 
   std::vector<double> global_values(num_values, 0.0);
   if (not global_values.empty())
@@ -511,12 +519,14 @@ FieldFunctionGridBased::ExportMultipleToPVTU(
   const std::string& file_base_name,
   const std::vector<std::shared_ptr<const FieldFunctionGridBased>>& ff_list)
 {
-  const std::string fname = "FieldFunctionGridBased::ExportMultipleToPVTU";
+  const std::string fname = "Field function PVTU export";
   log.Log() << "Exporting field functions to PVTU with file base \"" << file_base_name << "\"";
 
-  if (ff_list.empty())
-    throw std::logic_error(fname + ": Cannot be used with empty field-function"
-                                   " list");
+  OpenSnLogicalErrorIf(ff_list.empty(), fname + ": The field-function list is empty.");
+
+  OpenSnInvalidArgumentIf(
+    std::any_of(ff_list.begin(), ff_list.end(), [](const auto& field) { return not field; }),
+    fname + ": The field-function list contains a null entry.");
 
   // Setup master and check slaves
   const auto& master_ff_ptr = ff_list.front();
@@ -524,9 +534,9 @@ FieldFunctionGridBased::ExportMultipleToPVTU(
 
   for (const auto& ff_ptr : ff_list)
     if (ff_ptr != master_ff_ptr)
-      if (ff_ptr->discretization_->GetGrid() != master_ff_ptr->discretization_->GetGrid())
-        throw std::logic_error(fname +
-                               ": Cannot be used with field functions based on different grids.");
+      OpenSnLogicalErrorIf(ff_ptr->discretization_->GetGrid() !=
+                             master_ff_ptr->discretization_->GetGrid(),
+                           fname + ": The field functions use different meshes.");
 
   // Get grid
   const auto& grid = master_ff.discretization_->GetGrid();
@@ -535,6 +545,8 @@ FieldFunctionGridBased::ExportMultipleToPVTU(
 
   // Upload cell/point data
   auto* point_data = ugrid->GetPointData();
+  // VTK replaces an existing point array when another array has the same name.
+  std::unordered_set<std::string> array_names;
   for (const auto& ff_ptr : ff_list)
   {
     const auto field_vector = ff_ptr->GetGhostedFieldVector();
@@ -549,6 +561,12 @@ FieldFunctionGridBased::ExportMultipleToPVTU(
       std::string component_name = ff_ptr->GetName() + unknown.name;
       if (num_comps > 1)
         component_name += unknown.component_names[c];
+      if (not array_names.insert(component_name).second)
+      {
+        std::string message = fname;
+        message += ": Duplicate point-data array name \"" + component_name + "\".";
+        OpenSnInvalidArgument(message);
+      }
 
       vtkNew<vtkDoubleArray> point_array;
 
@@ -616,7 +634,9 @@ FieldFunctionGridBased::MakeSpatialDiscretization(const InputParameters& params)
     const auto max_order = static_cast<uint32_t>(QuadratureOrder::FORTYTHIRD);
     const auto q_order_int = params.GetParamValue<uint32_t>("quadrature_order");
     OpenSnInvalidArgumentIf(q_order_int > max_order,
-                            "Invalid quadrature point order " + std::to_string(q_order_int));
+                            "FieldFunctionGridBased: quadrature_order (" +
+                              std::to_string(q_order_int) + ") must not exceed " +
+                              std::to_string(max_order) + ".");
     q_order = static_cast<QuadratureOrder>(q_order_int);
   }
   else // Defaulted
@@ -628,7 +648,7 @@ FieldFunctionGridBased::MakeSpatialDiscretization(const InputParameters& params)
     else if (cs == "spherical")
       q_order = QuadratureOrder::FOURTH;
     else
-      throw std::logic_error("Unrecognized coordinate system.");
+      OpenSnInternalError("FieldFunctionGridBased: Unrecognized coord_sys \"" + cs + "\".");
   }
 
   if (sdm_type == "PWLC")
@@ -637,7 +657,7 @@ FieldFunctionGridBased::MakeSpatialDiscretization(const InputParameters& params)
     return PieceWiseLinearDiscontinuous::New(grid, q_order);
 
   // If not returned by now
-  OpenSnInvalidArgument("Unsupported discretization \"" + sdm_type + "\"");
+  OpenSnInvalidArgument("FieldFunctionGridBased: Unsupported discretization \"" + sdm_type + "\".");
 }
 
 std::unique_ptr<GhostedParallelSTLVector>

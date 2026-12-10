@@ -6,6 +6,7 @@
 #include "framework/logging/log.h"
 #include "framework/utils/hdf_utils.h"
 #include "framework/utils/utils.h"
+#include "framework/utils/error.h"
 #include <numeric>
 #include <algorithm>
 #include <cmath>
@@ -15,6 +16,13 @@ namespace opensn
 
 namespace
 {
+
+/// Returns the context that starts an error message about the given OpenMC file.
+std::string
+OpenMCContext(const std::string& file_name)
+{
+  return "OpenMC cross-section file \"" + file_name + "\": ";
+}
 
 bool
 IsFinite(const std::vector<double>& values)
@@ -68,16 +76,17 @@ ReadOpenMCVector(hid_t file_id,
                  const std::string& file_name)
 {
   std::vector<double> values;
+  const auto context = OpenMCContext(file_name);
   OpenSnLogicalErrorIf(not H5ReadDataset1D<double>(file_id, path + name, values),
-                       "Failed to read the one-dimensional dataset \"" + path + name + "\" from " +
-                         file_name + ".");
+                       context + "Failed to read the one-dimensional dataset \"" + path + name +
+                         "\".");
   OpenSnLogicalErrorIf(values.size() != size,
-                       "Dataset \"" + path + name + "\" in " + file_name + " has " +
-                         std::to_string(values.size()) + " values; expected " +
+                       context + "Dataset \"" + path + name + "\" has " +
+                         std::to_string(values.size()) + " values. Expected " +
                          std::to_string(size) + ".");
   OpenSnLogicalErrorIf(not IsFinite(values) or not IsNonNegative(values),
-                       "Dataset \"" + path + name + "\" in " + file_name +
-                         " must be finite and non-negative.");
+                       context + "Dataset \"" + path + name +
+                         "\" must be finite and non-negative.");
   return values;
 }
 
@@ -93,39 +102,43 @@ ReadOpenMCFamilyData(hid_t file_id,
                      const unsigned int num_groups,
                      const std::string& file_name)
 {
+  const auto context = OpenMCContext(file_name);
   std::vector<std::vector<double>> values;
   if (not H5ReadDataset2D<double>(file_id, path + name, values))
   {
     std::vector<double> values_1d;
     OpenSnLogicalErrorIf(not H5ReadDataset1D<double>(file_id, path + name, values_1d),
-                         "Failed to read dataset \"" + path + name + "\" from " + file_name +
-                           ". Delayed-neutron data must be a [delayed group][group] array "
+                         context + "Failed to read dataset \"" + path + name +
+                           "\". Delayed-neutron data must be a [delayed group][group] array "
                            "(matrix and angular representations are not supported).");
     OpenSnLogicalErrorIf(num_families != 1,
-                         "Dataset \"" + path + name + "\" in " + file_name +
-                           " is one-dimensional, but the file has " + std::to_string(num_families) +
-                           " delayed groups.");
+                         context + "Dataset \"" + path + name +
+                           "\" is one-dimensional, but the file has " +
+                           std::to_string(num_families) + " delayed groups.");
     values.push_back(std::move(values_1d));
   }
   OpenSnLogicalErrorIf(values.size() != num_families or values.front().size() != num_groups,
-                       "Dataset \"" + path + name + "\" in " + file_name + " must have shape [" +
+                       context + "Dataset \"" + path + name + "\" must have shape [" +
                          std::to_string(num_families) + "][" + std::to_string(num_groups) + "].");
   const bool valid = std::all_of(values.begin(),
                                  values.end(),
                                  [](const std::vector<double>& family)
                                  { return IsFinite(family) and IsNonNegative(family); });
-  OpenSnLogicalErrorIf(not valid,
-                       "Dataset \"" + path + name + "\" in " + file_name +
-                         " must be finite and non-negative.");
+  OpenSnLogicalErrorIf(
+    not valid, context + "Dataset \"" + path + name + "\" must be finite and non-negative.");
   return values;
 }
 
 /// Normalizes a non-negative spectrum to unit sum.
 void
-NormalizeOpenMCSpectrum(std::vector<double>& spectrum, const std::string& description)
+NormalizeOpenMCSpectrum(std::vector<double>& spectrum,
+                        const std::string& description,
+                        const std::string& file_name)
 {
   const double sum = std::accumulate(spectrum.begin(), spectrum.end(), 0.0);
-  OpenSnLogicalErrorIf(not(sum > 0.0), description + " must have at least one non-zero value.");
+  OpenSnLogicalErrorIf(not(sum > 0.0),
+                       OpenMCContext(file_name) + description +
+                         " must have at least one non-zero value.");
   for (auto& value : spectrum)
     value /= sum;
 }
@@ -139,26 +152,26 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
                              const std::vector<std::string>& extra_xs_names)
 {
   MultiGroupXS mgxs;
+  const auto context = OpenMCContext(file_name);
 
   // Open file
   const H5FileHandle file(H5Fopen(file_name.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
-  if (file.Id() < 0)
-  {
-    std::string err_msg = "Unable to open " + file_name + " or it is not a valid HDF5 file.\n";
-    throw std::logic_error(err_msg);
-  }
+  OpenSnLogicalErrorIf(file.Id() < 0,
+                       context + "Failed to open the file, or it is not a valid HDF5 file.");
 
   // Check file type
   std::string filetype;
   H5ReadAttribute<std::string>(file.Id(), "filetype", filetype);
-  if (filetype != "mgxs")
-    throw std::runtime_error(file_name + " is not a valid OpenMC library file");
+  OpenSnRuntimeErrorIf(filetype != "mgxs",
+                       context + "The filetype attribute is \"" + filetype +
+                         "\". Expected \"mgxs\".");
 
   log.Log() << "Reading OpenMC cross-section file \"" << file_name << "\"\n";
 
   // Number of groups
-  if (not H5ReadAttribute<unsigned int>(file.Id(), "energy_groups", mgxs.num_groups_))
-    throw std::runtime_error("Failure reading \"energy_groups\" from " + file_name);
+  OpenSnRuntimeErrorIf(
+    not H5ReadAttribute<unsigned int>(file.Id(), "energy_groups", mgxs.num_groups_),
+    context + "Failed to read the \"energy_groups\" attribute.");
 
   // Group structure: OpenMC stores the ascending group bounds in eV as an optional root
   // attribute. OpenSn stores them descending.
@@ -184,44 +197,43 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
   std::stringstream ss;
   ss << std::fixed << std::setprecision(0) << mgxs.temperature_ << "K";
   std::string path = "/" + dataset_name + "/" + ss.str() + "/";
-  if (!H5Has(file.Id(), path))
-  {
-    throw std::runtime_error("Could not find dataset " + dataset_name + "/" + ss.str() + " in " +
-                             file_name);
-  }
+  OpenSnRuntimeErrorIf(!H5Has(file.Id(), path),
+                       context + "Dataset \"" + dataset_name + "/" + ss.str() + "\" not found.");
   mgxs.temperature_ = temperature;
 
   // Scattering order
-  if (not H5ReadGroupAttribute<unsigned int>(
-        file.Id(), dataset_name, "order", mgxs.scattering_order_))
-    throw std::runtime_error("Failure reading \"order\" from " + file_name);
+  OpenSnRuntimeErrorIf(not H5ReadGroupAttribute<unsigned int>(
+                         file.Id(), dataset_name, "order", mgxs.scattering_order_),
+                       context + "Failed to read the \"order\" attribute of \"" + dataset_name +
+                         "\".");
 
   // Scattering shape
   std::string scatter_shape;
   H5ReadGroupAttribute<std::string>(file.Id(), dataset_name, "scatter_shape", scatter_shape);
-  if (scatter_shape != "[G][G'][Order]")
-    throw std::runtime_error(file_name + " has an unsupported scatter shape");
+  OpenSnRuntimeErrorIf(scatter_shape != "[G][G'][Order]",
+                       context + "Scatter shape \"" + scatter_shape +
+                         "\" is not supported. Expected \"[G][G'][Order]\".");
 
   // Number of precursors
   int delayed_groups = 0;
   OpenSnLogicalErrorIf(
     not H5ReadOptionalAttribute<int>(file.Id(), "delayed_groups", delayed_groups),
-    "Failure reading \"delayed_groups\" from " + file_name + ".");
+    context + "Failed to read the \"delayed_groups\" attribute.");
   OpenSnLogicalErrorIf(delayed_groups < 0,
-                       "\"delayed_groups\" in " + file_name + " must be non-negative.");
+                       context + "delayed_groups (" + std::to_string(delayed_groups) +
+                         ") must be non-negative.");
   mgxs.num_precursors_ = static_cast<unsigned int>(delayed_groups);
 
-  // Inverse velocity
-  H5ReadDataset1D<double>(file.Id(), path + "inverse-velocity", mgxs.inv_velocity_);
-  OpenSnLogicalErrorIf(not IsNonNegative(mgxs.inv_velocity_),
-                       "Only positive inverse velocity values are permitted.");
+  OpenSnLogicalErrorIf(mgxs.num_groups_ == 0,
+                       context + "The cross sections must have at least one energy group.");
+
+  // Inverse velocity is optional, but a table that is present must cover every group.
+  if (H5Has(file.Id(), path + "inverse-velocity"))
+    mgxs.inv_velocity_ =
+      ReadOpenMCVector(file.Id(), path, "inverse-velocity", mgxs.num_groups_, file_name);
 
   // Total
-  H5ReadDataset1D<double>(file.Id(), path + "total", mgxs.sigma_t_);
-  OpenSnLogicalErrorIf(mgxs.sigma_t_.empty(),
-                       "\"total\" data block not found in " + file_name + ".");
-  OpenSnLogicalErrorIf(not IsNonNegative(mgxs.sigma_t_),
-                       "Only non-negative total cross-section values are permitted.");
+  mgxs.sigma_t_ = ReadOpenMCVector(file.Id(), path, "total", mgxs.num_groups_, file_name);
 
   // Absorption
   // We do not read OpenMC absorption values (even when available) but prefer to re-compute them
@@ -233,18 +245,60 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
   // uses.
   if (H5Has(file.Id(), path + "scatter_data/scatter_matrix"))
   {
-    mgxs.transfer_matrices_.assign(mgxs.scattering_order_ + 1,
-                                   SparseMatrix(mgxs.num_groups_, mgxs.num_groups_));
+    const auto scatter_path = path + "scatter_data/";
     std::vector<double> flat_scatter_matrix;
-    H5ReadDataset1D<double>(file.Id(), path + "scatter_data/scatter_matrix", flat_scatter_matrix);
     std::vector<int> g_min, g_max;
-    H5ReadDataset1D<int>(file.Id(), path + "scatter_data/g_min", g_min);
-    H5ReadDataset1D<int>(file.Id(), path + "scatter_data/g_max", g_max);
-    int fidx = 0;
+    OpenSnLogicalErrorIf(
+      not H5ReadDataset1D<double>(file.Id(), scatter_path + "scatter_matrix", flat_scatter_matrix),
+      context + "Failed to read dataset \"" + scatter_path + "scatter_matrix\".");
+    OpenSnLogicalErrorIf(not H5ReadDataset1D<int>(file.Id(), scatter_path + "g_min", g_min) or
+                           g_min.size() != mgxs.num_groups_,
+                         context + "Dataset \"" + scatter_path + "g_min\" must have " +
+                           std::to_string(mgxs.num_groups_) + " entries, one per group.");
+    OpenSnLogicalErrorIf(not H5ReadDataset1D<int>(file.Id(), scatter_path + "g_max", g_max) or
+                           g_max.size() != mgxs.num_groups_,
+                         context + "Dataset \"" + scatter_path + "g_max\" must have " +
+                           std::to_string(mgxs.num_groups_) + " entries, one per group.");
+
+    const size_t moments = static_cast<size_t>(mgxs.scattering_order_) + 1;
+    OpenSnLogicalErrorIf(flat_scatter_matrix.size() % moments != 0 or
+                           not IsFinite(flat_scatter_matrix),
+                         context + "Scattering matrix values must be finite, with " +
+                           std::to_string(moments) + " values (one per moment) per group pair.");
+    const auto pairs = flat_scatter_matrix.size() / moments;
+    size_t expected_pairs = 0;
+    const auto num_groups = static_cast<int>(mgxs.num_groups_);
     for (unsigned int gp = 0; gp < mgxs.num_groups_; ++gp)
-      for (int g = g_min[gp]; g <= g_max[gp]; ++g)
-        for (unsigned int n = 0; n < mgxs.scattering_order_ + 1; ++n, ++fidx)
-          mgxs.transfer_matrices_.at(n).Insert(g - 1, gp, flat_scatter_matrix[fidx]);
+    {
+      // An inverted range represents an empty row.
+      if (g_min[gp] > g_max[gp])
+        continue;
+      OpenSnLogicalErrorIf(g_min[gp] < 1 or g_max[gp] > num_groups,
+                           context + "The scattering range [" + std::to_string(g_min[gp]) + ", " +
+                             std::to_string(g_max[gp]) + "] of group " + std::to_string(gp) +
+                             " lies outside groups 1 to " + std::to_string(num_groups) + ".");
+      const auto range = static_cast<size_t>(g_max[gp] - g_min[gp]) + 1;
+      OpenSnLogicalErrorIf(range > pairs - expected_pairs,
+                           context +
+                             "The scattering matrix has fewer entries than its group ranges "
+                             "require.");
+      expected_pairs += range;
+    }
+    OpenSnLogicalErrorIf(expected_pairs != pairs,
+                         context +
+                           "The scattering matrix has more entries than its group ranges require.");
+
+    mgxs.transfer_matrices_.assign(moments, SparseMatrix(mgxs.num_groups_, mgxs.num_groups_));
+    size_t index = 0;
+    for (unsigned int gp = 0; gp < mgxs.num_groups_; ++gp)
+    {
+      if (g_min[gp] > g_max[gp])
+        continue;
+      for (int g = g_min[gp] - 1; g < g_max[gp]; ++g)
+        for (size_t n = 0; n < moments; ++n)
+          mgxs.transfer_matrices_[n].Insert(
+            static_cast<unsigned int>(g), gp, flat_scatter_matrix[index++]);
+    }
   }
 
   if (mgxs.sigma_a_.empty())
@@ -304,17 +358,16 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
         for (unsigned int g = 0; g < num_groups; ++g)
           nu_prompt_sigma_f[g] -= nu_delayed_sigma_f[g];
         OpenSnLogicalErrorIf(not IsNonNegative(nu_prompt_sigma_f),
-                             "\"delayed-nu-fission\" in " + file_name +
-                               " exceeds \"nu-fission\" in some group.");
+                             context + "\"delayed-nu-fission\" exceeds \"nu-fission\" in some "
+                                       "group.");
       }
     }
     else
     {
       mgxs.nu_sigma_f_ = ReadOpenMCVector(file.Id(), path, "nu-fission", num_groups, file_name);
     }
-    OpenSnLogicalErrorIf(
-      not IsNonNegative(mgxs.nu_sigma_f_),
-      "Only non-negative total fission multiplication cross-section values are permitted.");
+    OpenSnLogicalErrorIf(not IsNonNegative(mgxs.nu_sigma_f_),
+                         context + "Only non-negative nu-fission values are permitted.");
     if (not HasNonZero(mgxs.nu_sigma_f_))
     {
       log.Log0Warning() << "The production cross section specified in "
@@ -336,12 +389,13 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
     else
     {
       H5ReadDataset1D<double>(file.Id(), path + "chi", mgxs.chi_);
-      OpenSnLogicalErrorIf(mgxs.chi_.empty(), "\"chi\" data block not found in " + file_name + ".");
+      OpenSnLogicalErrorIf(mgxs.chi_.empty(), context + "Dataset \"chi\" not found.");
       OpenSnLogicalErrorIf(mgxs.chi_.size() != num_groups,
-                           "\"chi\" in " + file_name + " must have one value per group.");
+                           context + "Dataset \"chi\" has " + std::to_string(mgxs.chi_.size()) +
+                             " values. Expected " + std::to_string(num_groups) + ".");
       OpenSnLogicalErrorIf(not IsNonNegative(mgxs.chi_),
-                           "Steady-state fission spectrum must be non-negative.");
-      NormalizeOpenMCSpectrum(mgxs.chi_, "Steady-state fission spectrum");
+                           context + "Dataset \"chi\" must be non-negative.");
+      NormalizeOpenMCSpectrum(mgxs.chi_, "Dataset \"chi\"", file_name);
     }
 
     // Nu (computed)
@@ -350,12 +404,12 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
       if (mgxs.sigma_f_[g] > 0.0)
         nu[g] /= mgxs.sigma_f_[g];
     OpenSnLogicalErrorIf(not IsNonNegative(nu),
-                         "The fission data imply an invalid negative average fission neutron "
-                         "yield.");
+                         context + "The fission data imply a negative average fission neutron "
+                                   "yield.");
     OpenSnLogicalErrorIf(
       not std::all_of(nu.begin(), nu.end(), [](double x) { return x == 0.0 or x > 1.0; }),
-      "Incompatible fission data encountered. The computed nu is not either zero or "
-      "greater than one.");
+      context + "The fission data imply a fission neutron yield that is neither zero nor greater "
+                "than one.");
     if (std::any_of(nu.begin(), nu.end(), [](double x) { return x > 8.0; }))
       log.Log0Warning() << "A computed nu greater than 8.0 was encountered";
 
@@ -387,8 +441,8 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
             nu_prompt_sigma_f[g] -= delayed_nu_sigma_f_by_family[j][g];
           }
         OpenSnLogicalErrorIf(not IsNonNegative(nu_prompt_sigma_f),
-                             "\"beta\" in " + file_name +
-                               " sums to more than one over the delayed groups.");
+                             context + "Dataset \"beta\" sums to more than one over the "
+                                       "delayed groups.");
         chi_prompt = mgxs.chi_;
         chi_delayed_by_family.assign(num_families, mgxs.chi_);
       }
@@ -397,25 +451,25 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
         chi_delayed_by_family =
           ReadOpenMCFamilyData(file.Id(), path, "chi-delayed", num_families, num_groups, file_name);
         for (auto& family : chi_delayed_by_family)
-          NormalizeOpenMCSpectrum(family, "Each delayed group's \"chi-delayed\"");
+          NormalizeOpenMCSpectrum(family, "Each delayed group's \"chi-delayed\"", file_name);
 
         if (H5Has(file.Id(), path + "chi-prompt"))
           chi_prompt = ReadOpenMCVector(file.Id(), path, "chi-prompt", num_groups, file_name);
         else
         {
           OpenSnLogicalErrorIf(mgxs.chi_.empty(),
-                               "Neither \"chi-prompt\" nor \"chi\" found in " + file_name + ".");
+                               context + "Neither \"chi-prompt\" nor \"chi\" was found.");
           log.Log0Warning() << "OpenMC delayed-neutron data found in \"" << file_name
                             << "\" without chi-prompt. Using chi as the prompt spectrum.";
           chi_prompt = mgxs.chi_;
         }
-        NormalizeOpenMCSpectrum(chi_prompt, "\"chi-prompt\"");
+        NormalizeOpenMCSpectrum(chi_prompt, "Dataset \"chi-prompt\"", file_name);
       }
 
       auto decay_constants =
         ReadOpenMCVector(file.Id(), path, "decay-rate", num_families, file_name);
       OpenSnLogicalErrorIf(not IsPositive(decay_constants),
-                           "\"decay-rate\" in " + file_name + " must be positive.");
+                           context + "Dataset \"decay-rate\" must be positive.");
 
       // OpenSn gives each precursor family one fractional yield, its share of the delayed
       // nu-fission summed over the groups. This reproduces the data only when the share does not
@@ -486,25 +540,23 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
 
   for (const auto& xs_name : extra_xs_names)
   {
-    if (!H5Has(file.Id(), path + xs_name))
-    {
-      std::string msg = "Requested XS \"";
-      msg += xs_name;
-      msg += "\" not found in ";
-      msg += file_name;
-      throw std::runtime_error(msg);
-    }
+    OpenSnRuntimeErrorIf(
+      !H5Has(file.Id(), path + xs_name),
+      std::format("{}Requested cross section \"{}\" not found.", context, xs_name));
     std::vector<double> xs_vals;
-    if (!H5ReadDataset1D<double>(file.Id(), path + xs_name, xs_vals))
-    {
-      std::string msg = "Failed to read XS \"";
-      msg += xs_name;
-      msg += "\" from ";
-      msg += file_name;
-      throw std::runtime_error(msg);
-    }
-    if (xs_vals.size() != mgxs.num_groups_)
-      throw std::runtime_error("Requested XS \"" + xs_name + "\" does not have num_groups entries");
+    OpenSnRuntimeErrorIf(
+      !H5ReadDataset1D<double>(file.Id(), path + xs_name, xs_vals),
+      std::format("{}Failed to read requested cross section \"{}\".", context, xs_name));
+    OpenSnRuntimeErrorIf(xs_vals.size() != mgxs.num_groups_,
+                         std::format("{}Requested cross section \"{}\" has {} values. Expected {}.",
+                                     context,
+                                     xs_name,
+                                     xs_vals.size(),
+                                     mgxs.num_groups_));
+    OpenSnRuntimeErrorIf(not IsFinite(xs_vals),
+                         std::format("{}Requested cross section \"{}\" must contain finite values.",
+                                     context,
+                                     xs_name));
     mgxs.custom_xs_[xs_name] = std::move(xs_vals);
   }
 

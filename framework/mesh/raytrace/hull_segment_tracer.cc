@@ -166,7 +166,7 @@ IntersectSegmentTriangle(const HullSegmentFrame& frame,
 HullSegmentTracer::HullSegmentTracer(std::shared_ptr<const MaterialHull> hull)
   : hull_(std::move(hull))
 {
-  OpenSnInvalidArgumentIf(not hull_, "A segment tracer requires a material hull.");
+  OpenSnInvalidArgumentIf(not hull_, "Hull segment tracer: The material hull must not be null.");
 }
 
 void
@@ -194,7 +194,7 @@ void
 HullSegmentTracer::CheckExcludedTriangles(const std::vector<std::uint32_t>& excluded_triangles)
 {
   OpenSnInvalidArgumentIf(not std::is_sorted(excluded_triangles.begin(), excluded_triangles.end()),
-                          "The excluded triangles must be sorted.");
+                          "Hull segment tracer: The excluded triangles must be sorted.");
 }
 
 void
@@ -217,7 +217,9 @@ HullSegmentTracer::TraceLengths(const std::vector<HullSegment>& segments,
 {
   const std::uint32_t num_materials = hull_->GetNumMaterials() + 1;
   OpenSnInvalidArgumentIf(end_material >= num_materials,
-                          "The end material is not a material of the hull.");
+                          "Hull segment tracer: End material " + std::to_string(end_material) +
+                            " is not a material of the hull. Expected an index below " +
+                            std::to_string(num_materials) + ".");
 
   Trace(segments, excluded_triangles, scratch);
   lengths.resize(segments.size() * num_materials);
@@ -238,7 +240,7 @@ HullSegmentTracer::Create(const std::string& backend, std::shared_ptr<const Mate
     return std::make_unique<BVHSegmentTracer>(std::move(hull));
   if (backend == "brute_force")
     return std::make_unique<BruteForceSegmentTracer>(std::move(hull));
-  OpenSnInvalidArgument("Unknown segment tracer backend \"" + backend +
+  OpenSnInvalidArgument("Hull segment tracer: Unknown backend \"" + backend +
                         "\". Supported backends are \"bvh\" and \"brute_force\".");
 }
 

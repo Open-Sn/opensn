@@ -159,7 +159,9 @@ WGSContext::OverrideSourceScopes(DiscreteOrdinatesProblem& do_problem,
   {
     auto context =
       std::dynamic_pointer_cast<WGSContext>(do_problem.GetWGSSolver(gsid)->GetContext());
-    OpenSnLogicalErrorIf(not context, "OverrideSourceScopes: WGS solver has no WGS context.");
+    OpenSnInternalErrorIf(not context,
+                          do_problem.GetName() + ": The solver of groupset " +
+                            std::to_string(gsid) + " has no groupset context.");
     saved.push_back({context, context->lhs_src_scope_, context->rhs_src_scope_});
   }
 

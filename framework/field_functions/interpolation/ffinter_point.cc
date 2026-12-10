@@ -23,8 +23,8 @@ FieldFunctionInterpolationPoint::RebuildPointLocationData()
 {
   log.Log0Verbose1() << "Initializing point interpolator";
 
-  if (not field_function_)
-    throw std::logic_error("Unassigned field function in point field function interpolator.");
+  OpenSnLogicalErrorIf(not field_function_,
+                       "FieldFunctionInterpolationPoint: No field function is set.");
 
   const auto& grid = field_function_->GetSpatialDiscretization().GetGrid();
   std::vector<uint64_t> cells_potentially_owning_point;
@@ -40,11 +40,10 @@ FieldFunctionInterpolationPoint::RebuildPointLocationData()
   std::vector<uint64_t> recvbuf;
   mpi_comm.all_gather(cells_potentially_owning_point, recvbuf);
 
-  if (recvbuf.empty())
-  {
-    throw std::logic_error("FieldFunctionInterpolationPoint::Initialize: No cell identified "
-                           "containing the specified point.");
-  }
+  OpenSnLogicalErrorIf(recvbuf.empty(),
+                       "FieldFunctionInterpolationPoint: No cell contains the point (" +
+                         ValueStr(point_of_interest_.x) + ", " + ValueStr(point_of_interest_.y) +
+                         ", " + ValueStr(point_of_interest_.z) + ").");
 
   uint64_t owning_cell_gid = recvbuf.front();
   for (const uint64_t gid : recvbuf)
@@ -66,10 +65,14 @@ FieldFunctionInterpolationPoint::RebuildPointLocationData()
 void
 FieldFunctionInterpolationPoint::Execute()
 {
+  has_result_ = false;
   RebuildPointLocationData();
 
   if (not locally_owned_)
+  {
+    has_result_ = true;
     return;
+  }
 
   const auto& ref_ff = *field_function_;
   const auto& sdm = ref_ff.GetSpatialDiscretization();
@@ -97,11 +100,15 @@ FieldFunctionInterpolationPoint::Execute()
   point_value_ = 0.0;
   for (size_t i = 0; i < num_nodes; ++i)
     point_value_ += node_dof_values[i] * shape_values(i);
+  has_result_ = true;
 }
 
 double
 FieldFunctionInterpolationPoint::GetPointValue() const
 {
+  OpenSnLogicalErrorIf(not has_result_,
+                       "FieldFunctionInterpolationPoint: Execute must succeed before "
+                       "GetPointValue.");
   double global_point_value = 0.0;
   mpi_comm.all_reduce(point_value_, global_point_value, mpi::op::sum<double>());
   return global_point_value;

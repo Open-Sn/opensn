@@ -4,6 +4,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/power_iteration_keigen.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
+#include "framework/utils/error.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/ags_linear_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/iterative_methods/iteration_logging.h"
@@ -25,10 +26,10 @@ PowerIterationKEigen(LBSProblem& lbs_problem,
   CaliperPhaseScope cali_solve_phase("Solve", CaliperSolvePhaseDepth());
   CaliperRegionScope cali_pi("PI", CaliperPIScopeDepth());
 
-  const std::string fname = "PowerIterationKEigen";
   auto* do_problem = dynamic_cast<DiscreteOrdinatesProblem*>(&lbs_problem);
-  if (not do_problem)
-    throw std::logic_error(fname + ": requires a DiscreteOrdinatesProblem.");
+  OpenSnInternalErrorIf(not do_problem,
+                        lbs_problem.GetName() +
+                          ": Power iteration requires a DiscreteOrdinatesProblem.");
 
   // Fission is the power-iteration source, not part of the WGS operator. Restored on return.
   const auto scopes =

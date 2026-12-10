@@ -7,6 +7,7 @@
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/math/math.h"
 #include "framework/runtime.h"
+#include "framework/utils/error.h"
 #include <utility>
 
 namespace opensn
@@ -36,8 +37,8 @@ AAH_FLUDS::AAH_FLUDS(unsigned int num_groups,
     csda_enabled_(csda_enabled),
     delayed_local_psi_Gn_block_strideG_(0)
 {
-  if (not common_data_.IsFinalized())
-    throw std::logic_error("AAH FLUDS common data must be finalized before use");
+  OpenSnInternalErrorIf(not common_data_.IsFinalized(),
+                        "AAH FLUDS: The common data must be finalized before use.");
 
   delayed_local_psi_Gn_block_strideG_ =
     common_data_.delayed_local_psi_Gn_block_stride_ * num_groups_;
@@ -109,9 +110,10 @@ AAH_FLUDS::NLOutgoingPsi(int outb_face_counter, std::size_t face_dof, std::size_
                              common_data_.nonlocal_outb_face_deplocI_slot_.size()))
   {
     std::ostringstream oss;
-    oss << "AAH_FLUDS: Invalid value for outb_face_counter " << outb_face_counter << " (max "
-        << "allowed = " << common_data_.nonlocal_outb_face_deplocI_slot_.size() << ")";
-    throw std::runtime_error(oss.str());
+    oss << "AAH FLUDS: Non-local outgoing face " << outb_face_counter
+        << " is out of range. The FLUDS has "
+        << common_data_.nonlocal_outb_face_deplocI_slot_.size() << " non-local outgoing faces.";
+    OpenSnRuntimeError(oss.str());
   }
 
   int depLocI = common_data_.nonlocal_outb_face_deplocI_slot_[outb_face_counter].first;
@@ -124,10 +126,9 @@ AAH_FLUDS::NLOutgoingPsi(int outb_face_counter, std::size_t face_dof, std::size_
   if (index >= deplocI_outgoing_psi_[depLocI].size())
   {
     std::stringstream oss;
-    oss << "AAH_FLUDS: Invalid index " << index
-        << " encountered in non-local outgoing psi (max allowed = "
-        << deplocI_outgoing_psi_[depLocI].size() << ")";
-    throw std::runtime_error(oss.str());
+    oss << "AAH FLUDS: Index " << index << " of the non-local outgoing psi is out of range. "
+        << "The buffer has " << deplocI_outgoing_psi_[depLocI].size() << " values.";
+    OpenSnRuntimeError(oss.str());
   }
 
   return &deplocI_outgoing_psi_[depLocI][index];
@@ -141,9 +142,10 @@ AAH_FLUDS::NLOutgoingPsiE(int outb_face_counter, std::size_t face_dof, std::size
                              common_data_.nonlocal_outb_face_deplocI_slot_.size()))
   {
     std::ostringstream oss;
-    oss << "AAH_FLUDS: Invalid value for outb_face_counter " << outb_face_counter << " (max "
-        << "allowed = " << common_data_.nonlocal_outb_face_deplocI_slot_.size() << ")";
-    throw std::runtime_error(oss.str());
+    oss << "AAH FLUDS: Non-local outgoing face " << outb_face_counter
+        << " is out of range. The FLUDS has "
+        << common_data_.nonlocal_outb_face_deplocI_slot_.size() << " non-local outgoing faces.";
+    OpenSnRuntimeError(oss.str());
   }
 
   int depLocI = common_data_.nonlocal_outb_face_deplocI_slot_[outb_face_counter].first;
@@ -156,10 +158,9 @@ AAH_FLUDS::NLOutgoingPsiE(int outb_face_counter, std::size_t face_dof, std::size
   if (index >= deplocI_outgoing_psiE_[depLocI].size())
   {
     std::stringstream oss;
-    oss << "AAH_FLUDS: Invalid index " << index
-        << " encountered in non-local outgoing psiE (max allowed = "
-        << deplocI_outgoing_psiE_[depLocI].size() << ")";
-    throw std::runtime_error(oss.str());
+    oss << "AAH FLUDS: Index " << index << " of the non-local outgoing psiE is out of range. "
+        << "The buffer has " << deplocI_outgoing_psiE_[depLocI].size() << " values.";
+    OpenSnRuntimeError(oss.str());
   }
 
   return &deplocI_outgoing_psiE_[depLocI][index];
@@ -568,8 +569,10 @@ AAH_FLUDS::TallyDelayedIncomingCurrent(const AngularQuadrature& quadrature,
                                        const bool subtract_old,
                                        const DelayedCurrentTally& tally) const
 {
-  OpenSnLogicalErrorIf(angle_indices.size() != num_angles_,
-                       "AAH_FLUDS: the number of directions does not match the FLUDS.");
+  OpenSnInternalErrorIf(angle_indices.size() != num_angles_,
+                        "AAH FLUDS: " + std::to_string(angle_indices.size()) +
+                          " directions were given. The FLUDS has " + std::to_string(num_angles_) +
+                          ".");
   const auto& grid = *spds_.GetGrid();
   const auto& omegas = quadrature.GetOmegas();
   const auto& weights = quadrature.GetWeights();

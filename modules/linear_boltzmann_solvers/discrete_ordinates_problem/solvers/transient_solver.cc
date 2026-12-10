@@ -13,6 +13,7 @@
 #include "framework/utils/hdf_utils.h"
 #include "framework/runtime.h"
 #include "caliper/cali.h"
+#include <cmath>
 #include <iomanip>
 #include <limits>
 #include <utility>
@@ -83,12 +84,13 @@ TransientSolver::GetInputParameters()
   InputParameters params = DiscreteOrdinatesSolver::GetInputParameters();
   params.ChangeExistingParamToOptional("name", "TransientSolver");
   params.AddOptionalParameter<double>("dt", 2.0e-3, "Time step");
-  params.ConstrainParameterRange("dt", AllowableRangeLowLimit::New(1.0e-18));
+  params.ConstrainParameterRange(
+    "dt", AllowableRangeLowHighLimit::New(1.0e-18, std::numeric_limits<double>::max()));
   params.AddOptionalParameter<double>("stop_time", 0.1, "Final (absolute) time of the transient");
-  params.ConstrainParameterRange("stop_time", AllowableRangeLowLimit::New(1.0e-16));
+  params.ConstrainParameterRange(
+    "stop_time", AllowableRangeLowHighLimit::New(1.0e-16, std::numeric_limits<double>::max()));
   params.AddOptionalParameter<double>("theta", 0.5, "Time differencing scheme");
-  params.ConstrainParameterRange("theta", AllowableRangeLowLimit::New(1.0e-16));
-  params.ConstrainParameterRange("theta", AllowableRangeHighLimit::New(1.0));
+  params.ConstrainParameterRange("theta", AllowableRangeLowHighLimit::New(1.0e-16, 1.0));
   params.AddOptionalParameter("verbose", true, "Verbose logging");
   params.AddOptionalParameter(
     "initial_state", "existing", "Initial state for the transient solve.");
@@ -165,7 +167,7 @@ TransientSolver::ComputeBalanceTable() const
 std::shared_ptr<TransientSolver>
 TransientSolver::Create(const ParameterBlock& params)
 {
-  return CreateObject<TransientSolver>("lbs::TransientSolver", params);
+  return CreateObject<TransientSolver>("TransientSolver", params);
 }
 
 TransientSolver::TransientSolver(const InputParameters& params) : DiscreteOrdinatesSolver(params)
@@ -258,9 +260,8 @@ TransientSolver::InitializeSolver()
   auto& phi_new_local = do_problem_->GetPhiNewLocal();
   auto& precursor_new_local = do_problem_->GetPrecursorsNewLocal();
   auto& psi_new_local = do_problem_->GetPsiNewLocal();
-  OpenSnLogicalErrorIf(phi_new_local.Empty(),
-                       GetName() + ": Problem must be fully constructed before "
-                                   "TransientSolver initialization.");
+  OpenSnInternalErrorIf(phi_new_local.Empty(),
+                        GetName() + ": The problem is not fully constructed.");
 
   if (not options.restart.read_path.empty())
     restart_successful = ReadRestartData();
@@ -312,7 +313,9 @@ TransientSolver::ExecuteSolver()
   const double tf = stop_time_;
   const double dt_nominal = dt_;
 
-  OpenSnInvalidArgumentIf(tf < t0, GetName() + ": stop_time must be >= current_time");
+  OpenSnInvalidArgumentIf(tf < t0,
+                          GetName() + ": stop_time (" + ValueStr(tf) +
+                            ") must not be earlier than the current time (" + ValueStr(t0) + ").");
 
   const double tol =
     64.0 * std::numeric_limits<double>::epsilon() * std::max({1.0, std::abs(tf), std::abs(t0)});
@@ -341,7 +344,7 @@ TransientSolver::ExecuteSolver()
         pre_advance_callback_();
 
       const double dt = dt_;
-      OpenSnLogicalErrorIf(dt <= 0.0, GetName() + ": dt must be positive");
+      OpenSnLogicalErrorIf(dt <= 0.0, GetName() + ": dt (" + ValueStr(dt) + ") must be positive.");
       const double step_dt = (remaining < dt) ? remaining : dt;
       do_problem_->SetTimeStep(step_dt);
       do_problem_->SetTheta(theta_);
@@ -407,6 +410,12 @@ TransientSolver::AdvanceSolver()
 
   const double dt = do_problem_->GetTimeStep();
   const double theta = do_problem_->GetTheta();
+  const double end_time = current_time_ + dt;
+  OpenSnInvalidArgumentIf(not std::isfinite(end_time) or end_time <= current_time_,
+                          GetName() + ": dt (" + ValueStr(dt) +
+                            ") is too small or too large to advance the "
+                            "current time (" +
+                            ValueStr(current_time_) + ").");
   auto& phi_new_local = do_problem_->GetPhiNewLocal();
   auto& precursor_new_local = do_problem_->GetPrecursorsNewLocal();
   const bool has_fissionable_material = HasFissionableMaterial(*do_problem_);
@@ -418,7 +427,7 @@ TransientSolver::AdvanceSolver()
     precursor_prev_local_.clear();
 
   auto ags_solver = do_problem_->GetAGSSolver();
-  OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
+  OpenSnInternalErrorIf(not ags_solver, GetName() + ": The problem has no across-groupset solver.");
 
   try
   {
@@ -486,7 +495,7 @@ TransientSolver::AdvanceSolver()
     log.Log() << GetName() << " FP = " << std::scientific << std::setprecision(6) << FP_new;
   }
 
-  current_time_ += dt;
+  current_time_ = end_time;
   last_dt_ = dt;
   last_theta_ = theta;
   do_problem_->SetTime(current_time_);
@@ -556,7 +565,7 @@ TransientSolver::ReadInitialConditionData()
     do_problem_->GetOptions().restart.read_initial_condition_path,
     true);
   OpenSnInvalidArgumentIf(
-    not success, GetName() + ": failed to read transient initial condition from restart data.");
+    not success, GetName() + ": Failed to read the transient initial condition from restart data.");
 
   // The restart data holds the steady-state time parameters; use this solver's.
   ApplyTimeParameters();

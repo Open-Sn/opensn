@@ -98,9 +98,8 @@ AssertReadableFile(const std::string& file_name)
 {
   std::ifstream file(file_name.c_str(), std::ifstream::in);
   OpenSnLogicalErrorIf(file.fail(),
-                       "Failed to open file \"" + file_name +
-                         "\"."
-                         "Either the file does not exist or you do not have read permissions.");
+                       "Failed to open \"" + file_name +
+                         "\". The file does not exist or is not readable.");
 
   file.close();
 }
@@ -159,7 +158,7 @@ ReadDecimalNumber(std::istream& stream, double& value)
   // underflow, and gives an infinite value on overflow.
   static locale_t c_locale = newlocale(LC_ALL_MASK, "C", static_cast<locale_t>(nullptr));
   OpenSnLogicalErrorIf(c_locale == static_cast<locale_t>(nullptr),
-                       "ReadDecimalNumber: failed to create the C locale.");
+                       "Failed to create the C locale for reading decimal numbers.");
   char* end = nullptr;
   const double converted = strtod_l(text.c_str(), &end, c_locale);
   if (text.empty() or end != text.c_str() + text.size() or std::isinf(converted))

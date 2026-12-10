@@ -41,7 +41,8 @@ BuildAAHGPUFludsCommonData(SweepRuntime& runtime,
   static_cast<void>(runtime);
   static_cast<void>(discretization);
   static_cast<void>(grid_nodal_mappings);
-  throw std::runtime_error("BuildAAHGPUFludsCommonData: OPENSN_WITH_CUDA not enabled.");
+  OpenSnRuntimeError("Sweep: GPU sweeps require OpenSn built with OPENSN_WITH_CUDA, "
+                     "OPENSN_WITH_HIP, or OPENSN_WITH_SYCL.");
 }
 
 void
@@ -52,7 +53,8 @@ BuildCBCGPUFludsCommonData(SweepRuntime& runtime,
   static_cast<void>(runtime);
   static_cast<void>(discretization);
   static_cast<void>(grid_nodal_mappings);
-  throw std::runtime_error("BuildCBCGPUFludsCommonData: OPENSN_WITH_CUDA not enabled.");
+  OpenSnRuntimeError("Sweep: GPU sweeps require OpenSn built with OPENSN_WITH_CUDA, "
+                     "OPENSN_WITH_HIP, or OPENSN_WITH_SYCL.");
 }
 
 } // namespace detail
@@ -165,8 +167,8 @@ RunSweepSetupCollectively(const Function& function, const std::string& sweep_typ
 
   opensn::mpi_comm.broadcast(
     error_buffer.data(), static_cast<int>(error_buffer.size()), failure_rank);
-  throw std::logic_error(sweep_type + " sweep setup failed on rank " +
-                         std::to_string(failure_rank) + ": " + error_buffer.data());
+  OpenSnLogicalError(sweep_type + " sweep setup failed on rank " + std::to_string(failure_rank) +
+                     ": " + error_buffer.data());
 }
 
 // Abort if work containing collectives fails because peers may already be blocked.
@@ -209,10 +211,10 @@ AssociateSOsAndDirections(const std::string& problem_name,
                           AngleAggregationType agg_type,
                           GeometryType geometry_type)
 {
-  if (quadrature.GetOmegas().empty())
-    throw std::logic_error(problem_name + ": Quadrature with no omegas cannot be used");
-  if (quadrature.GetWeights().empty())
-    throw std::logic_error(problem_name + ": Quadrature with no weights cannot be used");
+  OpenSnLogicalErrorIf(quadrature.GetOmegas().empty(),
+                       problem_name + ": The angular quadrature has no directions.");
+  OpenSnLogicalErrorIf(quadrature.GetWeights().empty(),
+                       problem_name + ": The angular quadrature has no weights.");
 
   UniqueSOGroupings unique_so_groupings;
   switch (agg_type)
@@ -246,17 +248,15 @@ AssociateSOsAndDirections(const std::string& problem_name,
     }
     case AngleAggregationType::POLAR:
     {
-      if (grid->GetType() != ORTHOGONAL and grid->GetDimension() != 2 and not grid->Extruded())
-        throw std::logic_error(
-          problem_name +
-          ": The simulation is using polar angle aggregation for which only certain geometry "
-          "types are supported, i.e., ORTHOGONAL, 2D or 3D EXTRUDED");
+      OpenSnLogicalErrorIf(grid->GetType() != ORTHOGONAL and grid->GetDimension() != 2 and
+                             not grid->Extruded(),
+                           problem_name + ": angle_aggregation_type=\"polar\" requires an "
+                                          "orthogonal, 2D, or extruded 3D mesh.");
 
       const auto quad_type = quadrature.GetType();
-      if (quad_type != AngularQuadratureType::PRODUCT_QUADRATURE)
-        throw std::logic_error(problem_name +
-                               ": The simulation is using polar angle aggregation for which only "
-                               "Product-type quadratures are supported");
+      OpenSnLogicalErrorIf(quad_type != AngularQuadratureType::PRODUCT_QUADRATURE,
+                           problem_name +
+                             ": angle_aggregation_type=\"polar\" requires a product quadrature.");
 
       try
       {
@@ -295,25 +295,22 @@ AssociateSOsAndDirections(const std::string& problem_name,
       }
       catch (const std::bad_cast&)
       {
-        throw std::runtime_error(problem_name +
-                                 ": Casting the angular quadrature to the product quadrature base "
-                                 "failed");
+        OpenSnRuntimeError(problem_name + ": The angular quadrature is not a product quadrature.");
       }
 
       break;
     }
     case AngleAggregationType::AZIMUTHAL:
     {
-      if (geometry_type != GeometryType::ONED_SPHERICAL and
-          geometry_type != GeometryType::TWOD_CYLINDRICAL)
-        throw std::logic_error(problem_name +
-                               ": AZIMUTHAL aggregation is only valid for TWOD_CYLINDRICAL and "
-                               "ONED_SPHERICAL geometries");
+      OpenSnLogicalErrorIf(geometry_type != GeometryType::ONED_SPHERICAL and
+                             geometry_type != GeometryType::TWOD_CYLINDRICAL,
+                           problem_name + ": angle_aggregation_type=\"azimuthal\" requires 2D "
+                                          "cylindrical (RZ) or 1D spherical geometry.");
 
       const auto quad_type = quadrature.GetType();
-      if (quad_type != AngularQuadratureType::PRODUCT_QUADRATURE)
-        throw std::logic_error(problem_name +
-                               ": AZIMUTHAL aggregation requires a product quadrature.");
+      OpenSnLogicalErrorIf(
+        quad_type != AngularQuadratureType::PRODUCT_QUADRATURE,
+        problem_name + ": angle_aggregation_type=\"azimuthal\" requires a product quadrature.");
 
       try
       {
@@ -343,9 +340,7 @@ AssociateSOsAndDirections(const std::string& problem_name,
       }
       catch (const std::bad_cast&)
       {
-        throw std::runtime_error(problem_name +
-                                 ": Casting the angular quadrature to the product quadrature base "
-                                 "failed");
+        OpenSnRuntimeError(problem_name + ": The angular quadrature is not a product quadrature.");
       }
 
       break;
@@ -354,18 +349,18 @@ AssociateSOsAndDirections(const std::string& problem_name,
     case AngleAggregationType::OCTANT:
     {
       const bool octant = agg_type == AngleAggregationType::OCTANT;
-      if (grid->GetType() != MeshType::ORTHOGONAL or
-          (octant and geometry_type != GeometryType::THREED_CARTESIAN) or
-          (not octant and geometry_type != GeometryType::TWOD_CARTESIAN))
-        throw std::logic_error(problem_name + ": " + (octant ? "OCTANT" : "QUADRANT") +
-                               " angle aggregation requires a matching Cartesian orthogonal "
-                               "mesh.");
+      OpenSnLogicalErrorIf(grid->GetType() != MeshType::ORTHOGONAL or
+                             (octant and geometry_type != GeometryType::THREED_CARTESIAN) or
+                             (not octant and geometry_type != GeometryType::TWOD_CARTESIAN),
+                           problem_name + ": angle_aggregation_type=" +
+                             (octant ? "\"octant\" requires an orthogonal 3D Cartesian mesh."
+                                     : "\"quadrant\" requires an orthogonal 2D Cartesian mesh."));
       unique_so_groupings =
         detail::GroupDirectionsByOrthant(problem_name, quadrature, grid->GetDimension());
       break;
     }
     default:
-      throw std::invalid_argument(problem_name + ": Called with UNDEFINED angle aggregation type");
+      OpenSnInvalidArgument(problem_name + ": Undefined angle aggregation type.");
   }
 
   return {unique_so_groupings, BuildDirectionToSweepOrderingMap(unique_so_groupings)};
@@ -393,16 +388,14 @@ BuildSweepOrderingGroups(
     if (allow_cycles_map.count(groupset.quadrature) == 0)
       allow_cycles_map[groupset.quadrature] = groupset.allow_cycles;
     else if (allow_cycles_map.at(groupset.quadrature) != groupset.allow_cycles)
-      throw std::invalid_argument(problem_name +
-                                  ": Groupsets sharing a quadrature must use the same "
-                                  "allow_cycles setting.");
+      OpenSnInvalidArgument(problem_name + ": Groupsets sharing a quadrature must use the same "
+                                           "allow_cycles setting.");
 
     if (angle_aggregation_map.count(groupset.quadrature) == 0)
       angle_aggregation_map[groupset.quadrature] = groupset.angleagg_method;
     else if (angle_aggregation_map.at(groupset.quadrature) != groupset.angleagg_method)
-      throw std::invalid_argument(problem_name +
-                                  ": Groupsets sharing a quadrature must use the same angle "
-                                  "aggregation type.");
+      OpenSnInvalidArgument(problem_name + ": Groupsets sharing a quadrature must use the same "
+                                           "angle_aggregation_type.");
   }
 }
 
@@ -501,8 +494,10 @@ BuildCBCSPDS(
                                  omega, grid, face_neighbor_info, allow_cycles_map.at(quadrature));
                                // Task dependencies retain the original faces, including cycle
                                // edges, so a local cycle would leave tasks unresolved.
-                               if (not spds->GetLocalSweepFAS().empty())
-                                 throw std::logic_error("CBC does not support local sweep cycles.");
+                               OpenSnLogicalErrorIf(
+                                 not spds->GetLocalSweepFAS().empty(),
+                                 "CBC sweep: The local cell graph has cycles, which CBC sweeps do "
+                                 "not support.");
                                return spds;
                              });
 }
@@ -524,7 +519,7 @@ GetAAHSPDSList(const SweepRuntime& runtime)
 int
 GetSweepGraphOwner(size_t spds_ordinal, size_t num_spds)
 {
-  OpenSnLogicalErrorIf(num_spds == 0, "Cannot assign an owner without AAH sweep graphs.");
+  OpenSnInternalErrorIf(num_spds == 0, "AAH sweep graph: There are no sweep graphs to assign.");
   const auto comm_size = static_cast<size_t>(opensn::mpi_comm.size());
   if (num_spds <= comm_size)
     return static_cast<int>((spds_ordinal * comm_size) / num_spds);
@@ -554,7 +549,7 @@ GatherAAHGlobalEdgeWeights(const std::vector<std::shared_ptr<AAH_SPDS>>& spds_li
   const int comm_size = opensn::mpi_comm.size();
   const int rank = opensn::mpi_comm.rank();
   const size_t batch_size = batch_end - batch_begin;
-  const char* const error_message = "AAH sweep graph edge count exceeds the MPI count limit.";
+  const char* const error_message = "AAH sweep graph: The edge count exceeds the MPI count limit.";
 
   // The deterministic owner map also gives every rank its batch ownership count.
   std::vector<int> owner(batch_size);
@@ -576,7 +571,8 @@ GatherAAHGlobalEdgeWeights(const std::vector<std::shared_ptr<AAH_SPDS>>& spds_li
     edges = spds_list[batch_begin + local_i]->ComputeLocalLocationEdgeWeights();
     const auto num_edges = edges.size();
     OpenSnLogicalErrorIf(num_edges > static_cast<size_t>(std::numeric_limits<int>::max()),
-                         "Too many local AAH sweep graph edges.");
+                         "AAH sweep graph: " + std::to_string(num_edges) +
+                           " local edges exceed the MPI count limit.");
     auto& int_count = send_int_counts[owner[local_i]];
     OpenSnLogicalErrorIf(static_cast<size_t>(int_count) >
                            static_cast<size_t>(std::numeric_limits<int>::max()) - (2 + num_edges),
@@ -648,21 +644,28 @@ GatherAAHGlobalEdgeWeights(const std::vector<std::shared_ptr<AAH_SPDS>>& spds_li
     const size_t double_end = double_offset + static_cast<size_t>(receive_double_counts[source]);
     while (int_offset < int_end)
     {
-      OpenSnLogicalErrorIf(int_end - int_offset < 2, "Malformed AAH sweep graph edge record.");
+      OpenSnInternalErrorIf(int_end - int_offset < 2,
+                            "AAH sweep graph: Rank " + std::to_string(source) +
+                              " sent a truncated edge record.");
       const int local_i = receive_int_buffer[int_offset++];
       const int num_edges = receive_int_buffer[int_offset++];
-      OpenSnLogicalErrorIf(
+      OpenSnInternalErrorIf(
         local_i < 0 or std::cmp_greater_equal(local_i, batch_size) or num_edges < 0 or
           static_cast<size_t>(num_edges) > int_end - int_offset or double_offset > double_end or
           static_cast<size_t>(num_edges) > double_end - double_offset,
-        "Malformed AAH sweep graph edge record.");
+        "AAH sweep graph: Rank " + std::to_string(source) + " sent an edge record for graph " +
+          std::to_string(local_i) + " with " + std::to_string(num_edges) +
+          " edges that does not fit the received buffer.");
       auto& edges = global_edges[static_cast<size_t>(local_i)];
       edges.reserve(edges.size() + static_cast<size_t>(num_edges));
       for (int k = 0; k < num_edges; ++k)
         edges.push_back(
           {source, receive_int_buffer[int_offset++], receive_double_buffer[double_offset++]});
     }
-    OpenSnLogicalErrorIf(double_offset != double_end, "Malformed AAH sweep graph edge record.");
+    OpenSnInternalErrorIf(double_offset != double_end,
+                          "AAH sweep graph: " + std::to_string(double_end - double_offset) +
+                            " edge weights from rank " + std::to_string(source) +
+                            " were not read.");
   }
 
   for (size_t local_i = 0; local_i < batch_size; ++local_i)
@@ -691,7 +694,10 @@ DistributeAAHGlobalSweepMetadata(
       graph_metadata.location_depths.size() != static_cast<size_t>(comm_size) or
         graph_metadata.delayed_dependencies.size() != static_cast<size_t>(comm_size) or
         graph_metadata.delayed_successors.size() != static_cast<size_t>(comm_size),
-      "Invalid AAH sweep graph metadata size.");
+      "AAH sweep graph: The metadata of graph " + std::to_string(i) +
+        " does not have one entry "
+        "for each of the " +
+        std::to_string(comm_size) + " ranks.");
 
     for (int r = 0; r < comm_size; ++r)
     {
@@ -700,13 +706,13 @@ DistributeAAHGlobalSweepMetadata(
       OpenSnLogicalErrorIf(record_size > static_cast<size_t>(std::numeric_limits<int>::max()) or
                              static_cast<size_t>(send_counts[r]) >
                                static_cast<size_t>(std::numeric_limits<int>::max()) - record_size,
-                           "AAH sweep metadata exceeds the MPI count limit.");
+                           "AAH sweep graph: The metadata exceeds the MPI count limit.");
       send_counts[r] += static_cast<int>(record_size);
     }
   }
 
   const auto send_offsets =
-    BuildOffsets(send_counts, "AAH sweep metadata exceeds the MPI count limit.");
+    BuildOffsets(send_counts, "AAH sweep graph: The metadata exceeds the MPI count limit.");
   send_buffer.resize(static_cast<size_t>(send_offsets.back()) +
                      static_cast<size_t>(send_counts.back()));
 
@@ -738,7 +744,7 @@ DistributeAAHGlobalSweepMetadata(
   opensn::mpi_comm.all_to_all(send_counts, receive_counts);
 
   const auto receive_offsets =
-    BuildOffsets(receive_counts, "AAH sweep metadata exceeds the MPI count limit.");
+    BuildOffsets(receive_counts, "AAH sweep graph: The metadata exceeds the MPI count limit.");
   std::vector<int> receive_buffer;
   opensn::mpi_comm.all_to_all(
     send_buffer, send_counts, send_offsets, receive_buffer, receive_counts, receive_offsets);
@@ -750,18 +756,22 @@ DistributeAAHGlobalSweepMetadata(
     const size_t end = offset + receive_counts[source];
     while (offset < end)
     {
-      OpenSnLogicalErrorIf(end - offset < 4, "Malformed AAH sweep metadata record.");
+      OpenSnInternalErrorIf(end - offset < 4,
+                            "AAH sweep graph: Rank " + std::to_string(source) +
+                              " sent a truncated metadata record.");
       const int batch_offset = receive_buffer[offset++];
       const int location_depth = receive_buffer[offset++];
       const int num_dependencies = receive_buffer[offset++];
       const int num_successors = receive_buffer[offset++];
-      OpenSnLogicalErrorIf(batch_offset < 0 or
-                             static_cast<size_t>(batch_offset) >= received.size() or
-                             received[batch_offset] or num_dependencies < 0 or num_successors < 0 or
-                             static_cast<size_t>(num_dependencies) > end - offset or
-                             static_cast<size_t>(num_successors) >
-                               end - offset - static_cast<size_t>(num_dependencies),
-                           "Malformed AAH sweep metadata record.");
+      OpenSnInternalErrorIf(
+        batch_offset < 0 or static_cast<size_t>(batch_offset) >= received.size() or
+          received[batch_offset] or num_dependencies < 0 or num_successors < 0 or
+          static_cast<size_t>(num_dependencies) > end - offset or
+          static_cast<size_t>(num_successors) >
+            end - offset - static_cast<size_t>(num_dependencies),
+        "AAH sweep graph: Rank " + std::to_string(source) + " sent a metadata record for graph " +
+          std::to_string(batch_offset) +
+          " that is a duplicate or does not fit the received buffer.");
 
       const auto record_begin =
         receive_buffer.begin() + static_cast<std::vector<int>::difference_type>(offset);
@@ -773,8 +783,8 @@ DistributeAAHGlobalSweepMetadata(
       offset += static_cast<size_t>(num_dependencies) + num_successors;
     }
   }
-  OpenSnLogicalErrorIf(std::find(received.begin(), received.end(), false) != received.end(),
-                       "Missing AAH sweep metadata record.");
+  OpenSnInternalErrorIf(std::find(received.begin(), received.end(), false) != received.end(),
+                        "AAH sweep graph: A sweep graph received no metadata record.");
 }
 
 void
@@ -789,8 +799,11 @@ BuildAAHGlobalSweepGraph(SweepRuntime& runtime)
                               static_cast<int>(local_bounds.size()),
                               global_bounds.data(),
                               mpi::op::max<size_t>());
-  OpenSnLogicalErrorIf(global_bounds[0] != size_max - global_bounds[1],
-                       "AAH SPDS count differs across MPI ranks.");
+  OpenSnInternalErrorIf(global_bounds[0] != size_max - global_bounds[1],
+                        "AAH sweep graph: The number of sweep graphs differs across MPI ranks "
+                        "(from " +
+                          std::to_string(size_max - global_bounds[1]) + " to " +
+                          std::to_string(global_bounds[0]) + ").");
 
   const auto batch_size = static_cast<size_t>(opensn::mpi_comm.size());
   for (size_t batch_begin = 0; batch_begin < spds_list.size(); batch_begin += batch_size)
@@ -941,7 +954,8 @@ BuildSweepRuntime(const std::string& problem_name,
       },
       "CBC");
   else
-    OpenSnInvalidArgument("Unsupported sweep type \"" + sweep_type + "\"");
+    OpenSnInvalidArgument(problem_name + ": Unsupported sweep type \"" + sweep_type +
+                          "\". Expected \"AAH\" or \"CBC\".");
 
   opensn::mpi_comm.barrier();
 

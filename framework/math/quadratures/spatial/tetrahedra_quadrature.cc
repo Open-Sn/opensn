@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/math/quadratures/spatial/tetrahedra_quadrature.h"
+#include "framework/utils/error.h"
 #include <stdexcept>
 
 namespace opensn
@@ -73,8 +74,8 @@ TetrahedraQuadrature::TetrahedraQuadrature(QuadratureOrder order) : SpatialQuadr
     }
     default:
     {
-      throw std::invalid_argument(std::string(__FUNCTION__) +
-                                  " Invalid tetrahedral quadrature order");
+      OpenSnInvalidArgument("TetrahedraQuadrature: Order " +
+                            std::to_string(static_cast<int>(order)) + " is not supported.");
     }
   } // switch order
 }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_continuous.h"
+#include "framework/utils/error.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
@@ -108,7 +109,10 @@ PieceWiseLinearContinuous::OrderNodes()
 
     for (const uint64_t node_id : node_list)
       if (node_mapping_.count(node_id) == 0)
-        throw std::logic_error("PieceWiseLinearContinuous: Error mapping query node");
+        OpenSnInternalError("PieceWiseLinearContinuous: Rank " + std::to_string(pid) +
+                            " asked rank " + std::to_string(opensn::mpi_comm.rank()) +
+                            " for node " + std::to_string(node_id) + ", which rank " +
+                            std::to_string(opensn::mpi_comm.rank()) + " does not own.");
       else
       {
         const int64_t mapping = node_mapping_.at(node_id);
@@ -130,8 +134,10 @@ PieceWiseLinearContinuous::OrderNodes()
       const auto& node_list = pid_node_ids.second;
       const auto& mappings = nonlocal_node_ids_map_mapped.at(pid);
 
-      if (mappings.size() != node_list.size())
-        throw std::logic_error("PieceWiseLinearContinuous: mappings.size() != node_list.size()");
+      OpenSnLogicalErrorIf(mappings.size() != node_list.size(),
+                           "Rank " + std::to_string(pid) + " returned " +
+                             std::to_string(mappings.size()) + " node mappings for " +
+                             std::to_string(node_list.size()) + " requested nodes.");
 
       const size_t num_nodes = node_list.size();
       for (size_t i = 0; i < num_nodes; ++i)
@@ -143,13 +149,15 @@ PieceWiseLinearContinuous::OrderNodes()
   }
   catch (const std::out_of_range& oor)
   {
-    throw std::out_of_range("PieceWiseLinearContinuous: Processing non-local mapping failed");
+    OpenSnOutOfRange("PieceWiseLinearContinuous: A rank returned no mappings for the requested "
+                     "nodes.");
   }
   catch (const std::logic_error& lerr)
   {
     std::ostringstream oss;
-    oss << "PieceWiseLinearContinuous: Processing non-local mapping failed: " << lerr.what();
-    throw std::logic_error(oss.str());
+    oss << "PieceWiseLinearContinuous: Processing the non-local node mapping failed. "
+        << lerr.what();
+    OpenSnInternalError(oss.str());
   }
 }
 
@@ -196,7 +204,10 @@ PieceWiseLinearContinuous::BuildSparsityPattern(std::vector<int64_t>& nodal_nnz_
 
   // Writes a message on ir error
   auto IR_MAP_ERROR = []()
-  { throw std::runtime_error("PieceWiseLinearContinuous: ir mapping error"); };
+  {
+    OpenSnRuntimeError(
+      "PieceWiseLinearContinuous: A received sparsity-pattern row is not owned by this rank.");
+  };
 
   // Checks whether an integer is already in a vector
   auto IS_VALUE_IN_VECTOR = [](const std::vector<uint64_t>& vec, uint64_t val)
@@ -423,7 +434,8 @@ PieceWiseLinearContinuous::MapDOF(const Cell& cell,
   const uint64_t vertex_id = cell.vertex_ids[node];
 
   OpenSnLogicalErrorIf(node_mapping_.count(vertex_id) == 0,
-                       std::string("Bad trouble mapping vertex ") + std::to_string(vertex_id));
+                       "PWLC discretization: vertex " + std::to_string(vertex_id) +
+                         " has no node.");
   const int64_t global_id = node_mapping_.at(vertex_id);
 
   size_t num_unknowns = unknown_manager.GetTotalUnknownStructureSize();
@@ -460,7 +472,9 @@ PieceWiseLinearContinuous::MapDOFLocal(const Cell& cell,
 {
   const uint64_t vertex_id = cell.vertex_ids[node];
 
-  OpenSnLogicalErrorIf(node_mapping_.count(vertex_id) == 0, "Bad trouble");
+  OpenSnLogicalErrorIf(node_mapping_.count(vertex_id) == 0,
+                       "PWLC discretization: vertex " + std::to_string(vertex_id) +
+                         " has no node.");
   const int64_t node_global_id = node_mapping_.at(vertex_id);
 
   size_t num_unknowns = unknown_manager.GetTotalUnknownStructureSize();

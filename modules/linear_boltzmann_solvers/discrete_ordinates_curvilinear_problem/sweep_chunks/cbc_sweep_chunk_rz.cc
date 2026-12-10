@@ -10,6 +10,7 @@
 #include "framework/math/quadratures/angular/curvilinear_product_quadrature.h"
 #include "framework/math/spatial_discretization/spatial_discretization.h"
 #include "framework/mesh/mesh/mesh.h"
+#include "framework/utils/error.h"
 #include "caliper/cali.h"
 #include <algorithm>
 #include <array>
@@ -29,9 +30,9 @@ const CurvilinearProductQuadrature&
 RequireRZProductQuadrature(const LBSGroupset& groupset)
 {
   const auto* quadrature = dynamic_cast<const GLCProductQuadrature2DRZ*>(groupset.quadrature.get());
-  if (quadrature == nullptr)
-    throw std::invalid_argument("CBCSweepChunkRZ::CBCSweepChunkRZ: the groupset quadrature must be "
-                                "a GLCProductQuadrature2DRZ");
+  OpenSnInvalidArgumentIf(quadrature == nullptr,
+                          "RZ sweep: The quadrature of groupset " + std::to_string(groupset.id) +
+                            " must be a GLCProductQuadrature2DRZ.");
   return *quadrature;
 }
 

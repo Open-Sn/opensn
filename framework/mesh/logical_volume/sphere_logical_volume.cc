@@ -3,6 +3,7 @@
 
 #include "framework/mesh/logical_volume/sphere_logical_volume.h"
 #include "framework/parameters/input_parameters.h"
+#include "framework/utils/error.h"
 #include <cmath>
 
 namespace opensn
@@ -26,7 +27,7 @@ SphereLogicalVolume::GetInputParameters()
 std::shared_ptr<SphereLogicalVolume>
 SphereLogicalVolume::Create(const ParameterBlock& params)
 {
-  return CreateObject<SphereLogicalVolume>("logvol::SphereLogicalVolume", params);
+  return CreateObject<SphereLogicalVolume>("SphereLogicalVolume", params);
 }
 
 SphereLogicalVolume::SphereLogicalVolume(const InputParameters& params)
@@ -36,6 +37,12 @@ SphereLogicalVolume::SphereLogicalVolume(const InputParameters& params)
     y0_(params.GetParamValue<double>("y")),
     z0_(params.GetParamValue<double>("z"))
 {
+  OpenSnInvalidArgumentIf(not std::isfinite(r_),
+                          "SphereLogicalVolume: r (" + ValueStr(r_) + ") must be finite.");
+  OpenSnInvalidArgumentIf(not std::isfinite(x0_) or not std::isfinite(y0_) or
+                            not std::isfinite(z0_),
+                          "SphereLogicalVolume: x, y, and z (" + ValueStr(x0_) + ", " +
+                            ValueStr(y0_) + ", " + ValueStr(z0_) + ") must be finite.");
 }
 
 bool

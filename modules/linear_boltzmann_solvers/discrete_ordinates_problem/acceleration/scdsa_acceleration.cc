@@ -33,7 +33,7 @@ SCDSAAcceleration::GetInputParameters()
 std::shared_ptr<SCDSAAcceleration>
 SCDSAAcceleration::Create(const ParameterBlock& params)
 {
-  return CreateObject<SCDSAAcceleration>("lbs::SCDSAAcceleration", params);
+  return CreateObject<SCDSAAcceleration>("SCDSAAcceleration", params);
 }
 
 SCDSAAcceleration::SCDSAAcceleration(const InputParameters& params)
@@ -57,7 +57,9 @@ SCDSAAcceleration::Initialize()
 {
   front_wgs_solver_ = do_problem_.GetWGSSolver(front_gs_.id);
   front_wgs_context_ = std::dynamic_pointer_cast<WGSContext>(front_wgs_solver_->GetContext());
-  OpenSnLogicalErrorIf(not front_wgs_context_, ": Casting failed");
+  OpenSnInternalErrorIf(not front_wgs_context_,
+                        GetName() + ": The solver of groupset " + std::to_string(front_gs_.id) +
+                          " has no WGS context.");
 
   // Make UnknownManager
   const auto num_gs_groups = front_gs_.GetNumGroups();

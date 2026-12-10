@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/math/quadratures/angular/sldfe_sq_quadrature.h"
+#include "framework/utils/error.h"
 #include "framework/math/quadratures/angular/legendre_poly/legendrepoly.h"
 #include "framework/data_types/vector3.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <limits>
 #include <stdexcept>
@@ -22,15 +24,13 @@ SLDFEsqQuadrature::SLDFEsqQuadrature(int level,
   : AngularQuadrature(AngularQuadratureType::SLDFE_SQ, dimension, scattering_order, method),
     level_(level)
 {
-  if (level < 0)
-    throw std::invalid_argument("SLDFEsqQuadrature: level must be non-negative");
+  OpenSnInvalidArgumentIf(
+    level < 0, "SLDFEsqQuadrature: level (" + std::to_string(level) + ") must be non-negative.");
   // The reference-face vertex grid is (level+2) x (level+2), so memory use grows quadratically
   // with level. Reject level values that are not pratical.
-  if (level > 100)
-    throw std::invalid_argument("SLDFEsqQuadrature: level (" + std::to_string(level) +
-                                ") is implausibly large. Values greater than 100 are rejected "
-                                "(the number of quadrature points grows quadratically with "
-                                "level, and a larger value would exhaust available memory).");
+  OpenSnInvalidArgumentIf(level > 100,
+                          "SLDFEsqQuadrature: level (" + std::to_string(level) +
+                            ") is implausibly large. Values greater than 100 are rejected.");
 }
 
 std::array<std::array<Vector3, 4>, 4>
@@ -688,12 +688,17 @@ SLDFEsqQuadrature::PrintQuadratureToFile(const std::string& file_base)
   log.Log() << "Writing SLDFEsq quadrature to file";
 
   std::ofstream vert_file, cell_file, points_file;
+  const auto close_output = [](std::ofstream& file, const std::string& path)
+  {
+    file.close();
+    OpenSnRuntimeErrorIf(not file, "SLDFEsqQuadrature: Failed to write \"" + path + "\".");
+  };
 
   // Vertex file generation for plotting - is written to the path above
   vert_file.open(file_base + "_verts.csv");
-  if (not vert_file.is_open())
-    throw std::runtime_error("SLDFEsqQuadrature::PrintQuadratureToFile: Failed to open \"" +
-                             file_base + "_verts.csv\" for writing.");
+  OpenSnRuntimeErrorIf(not vert_file.is_open(),
+                       "SLDFEsqQuadrature: Failed to open \"" + file_base +
+                         "_verts.csv\" for writing.");
   {
     vert_file << "x,y,z\n";
     for (const auto& sq : deployed_SQs)
@@ -713,13 +718,13 @@ SLDFEsqQuadrature::PrintQuadratureToFile(const std::string& file_base)
       }
     }
   }
-  vert_file.close();
+  close_output(vert_file, file_base + "_verts.csv");
 
   // Indexing file for polygons for plotting
   cell_file.open(file_base + "_cells.csv");
-  if (not cell_file.is_open())
-    throw std::runtime_error("SLDFEsqQuadrature::PrintQuadratureToFile: Failed to open \"" +
-                             file_base + "_cells.csv\" for writing.");
+  OpenSnRuntimeErrorIf(not cell_file.is_open(),
+                       "SLDFEsqQuadrature: Failed to open \"" + file_base +
+                         "_cells.csv\" for writing.");
   {
     cell_file << "Cell Index\n";
 
@@ -732,13 +737,13 @@ SLDFEsqQuadrature::PrintQuadratureToFile(const std::string& file_base)
       cell_file << "\n";
     }
   }
-  cell_file.close();
+  close_output(cell_file, file_base + "_cells.csv");
 
   // Formatted cell index file for each polygon
   points_file.open(file_base + "_points.csv");
-  if (not points_file.is_open())
-    throw std::runtime_error("SLDFEsqQuadrature::PrintQuadratureToFile: Failed to open \"" +
-                             file_base + "_points.csv\" for writing.");
+  OpenSnRuntimeErrorIf(not points_file.is_open(),
+                       "SLDFEsqQuadrature: Failed to open \"" + file_base +
+                         "_points.csv\" for writing.");
   {
     points_file << "x,y,z,weights\n";
 
@@ -751,7 +756,7 @@ SLDFEsqQuadrature::PrintQuadratureToFile(const std::string& file_base)
       points_file << point[0] << "," << point[1] << "," << point[2] << "," << raw_weight << "\n";
     }
   }
-  points_file.close();
+  close_output(points_file, file_base + "_points.csv");
 }
 
 std::array<SLDFEsqQuadrature::SphericalQuadrilateral, 4>
@@ -805,6 +810,11 @@ SLDFEsqQuadrature::LocallyRefine(const Vector3& ref_dir,
                                  const double cone_size,
                                  const bool dir_as_plane_normal)
 {
+  const double max_cone_size = dir_as_plane_normal ? M_PI_2 : M_PI;
+  OpenSnInvalidArgumentIf(
+    not std::isfinite(cone_size) or cone_size < 0.0 or cone_size > max_cone_size,
+    "SLDFEsqQuadrature: The local refinement cone size (" + ValueStr(cone_size) +
+      ") must be finite and in [0, " + ValueStr(max_cone_size) + "] radians.");
   auto ref_dir_n = ref_dir.Normalized();
   double mu_cone = cos(cone_size);
   std::vector<SphericalQuadrilateral> new_deployment;
@@ -845,12 +855,13 @@ SLDFEsqQuadrature::LocallyRefine(const Vector3& ref_dir,
           ++num_angles;
 
     const auto num_moments = SelectGalerkinHarmonics(num_angles).size();
-    if (num_moments != num_angles)
-      throw std::invalid_argument(
-        "GALERKIN_ONE requires one harmonic per direction, but the harmonic selection rule gives " +
+    OpenSnInvalidArgumentIf(
+      num_moments != num_angles,
+      "SLDFEsqQuadrature: operator_method \"galerkin_one\" requires one harmonic per direction, "
+      "but the harmonic selection rule gives " +
         std::to_string(num_moments) + " harmonics for the refined quadrature (" +
         std::to_string(dimension_) + "D, " + std::to_string(num_angles) +
-        " directions). Use another operator construction method to refine this quadrature.");
+        " directions). Use another operator_method to refine this quadrature.");
   }
 
   deployed_SQs.clear();

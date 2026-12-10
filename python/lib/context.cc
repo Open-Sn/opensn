@@ -105,10 +105,9 @@ WrapSettings(py::module& context)
     "SetCaliperConfig",
     [](const std::string& config)
     {
-      if (use_caliper)
-      {
-        throw std::runtime_error("This function can only be called before enabling Cailper.");
-      }
+      OpenSnRuntimeErrorIf(use_caliper,
+                           "SetCaliperConfig: Caliper is already enabled. Call SetCaliperConfig "
+                           "before EnableCaliper.");
       cali_config = config;
     },
     R"(
@@ -129,10 +128,7 @@ WrapSettings(py::module& context)
     []()
     {
       // check if caliper is already initialized
-      if (use_caliper)
-      {
-        throw std::runtime_error("Caliper is already set.");
-      }
+      OpenSnRuntimeErrorIf(use_caliper, "EnableCaliper: Caliper is already enabled.");
       use_caliper = true;
       // initialize Caliper
       cali_mgr.add(cali_config.c_str());
@@ -175,8 +171,8 @@ WrapSysArgv(py::module& context)
         // the value of an option, which must follow it
         const auto value = [&]()
         {
-          if (i_arg + 1 >= sys_argv.size())
-            throw std::runtime_error("Missing value for argument: " + arg + "\n");
+          OpenSnRuntimeErrorIf(i_arg + 1 >= sys_argv.size(),
+                               "InitializeWithArgv: Missing value for argument \"" + arg + "\".");
           return sys_argv[++i_arg].cast<std::string>();
         };
         // verbosity
@@ -230,7 +226,7 @@ WrapSysArgv(py::module& context)
           continue;
         }
         // throw error for invalid argument
-        throw std::runtime_error("Invalid argument: " + arg + "\n");
+        OpenSnRuntimeError("InitializeWithArgv: Invalid argument \"" + arg + "\".");
       }
     },
     R"(

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/math/spatial_weight_function.h"
+#include "framework/utils/error.h"
 #include <stdexcept>
 
 #include <cmath>
@@ -19,7 +20,7 @@ SpatialWeightFunction::FromCoordinateType(CoordinateSystemType coord_sys)
   else if (coord_sys == CoordinateSystemType::CYLINDRICAL)
     return std::make_shared<CylindricalSpatialWeightFunction>();
   else
-    throw std::runtime_error("Undefined coordinate system type");
+    OpenSnRuntimeError("Spatial weight function: The coordinate system is undefined.");
 }
 
 double
@@ -34,7 +35,7 @@ IntegralMeasureScale(CoordinateSystemType coord_sys)
     case CoordinateSystemType::SPHERICAL:
       return 4.0 * M_PI;
     default:
-      throw std::runtime_error("Undefined coordinate system type");
+      OpenSnRuntimeError("Spatial weight function: The coordinate system is undefined.");
   }
 }
 

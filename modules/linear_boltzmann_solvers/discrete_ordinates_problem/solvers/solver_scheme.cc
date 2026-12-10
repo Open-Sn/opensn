@@ -110,16 +110,20 @@ BuildSolvers(DiscreteOrdinatesProblem& problem,
       MakeWGSContext(problem, groupset, set_source_function, sweep_chunk_factory));
   }
 
-  OpenSnLogicalErrorIf(result.wgs_contexts.empty(),
-                       problem.GetName() + ": Cannot initialize WGS solvers before WGS contexts.");
-  OpenSnLogicalErrorIf(result.wgs_contexts.size() != problem.GetNumGroupsets(),
-                       problem.GetName() + ": WGS context count does not match groupset count.");
+  OpenSnInternalErrorIf(result.wgs_contexts.empty(),
+                        problem.GetName() + ": The groupset solvers have no contexts.");
+  OpenSnInternalErrorIf(
+    result.wgs_contexts.size() != problem.GetNumGroupsets(),
+    problem.GetName() + ": There are " + std::to_string(result.wgs_contexts.size()) +
+      " groupset solver contexts for " + std::to_string(problem.GetNumGroupsets()) + " groupsets.");
 
   for (size_t gsid = 0; gsid < problem.GetNumGroupsets(); ++gsid)
   {
     auto& groupset = problem.GetGroupset(gsid);
     const auto& wgs_context = result.wgs_contexts[gsid];
-    OpenSnLogicalErrorIf(not wgs_context, problem.GetName() + ": Null WGS context.");
+    OpenSnInternalErrorIf(not wgs_context,
+                          problem.GetName() + ": Groupset " + std::to_string(gsid) +
+                            " has no within-group solver context.");
     result.wgs_solvers.push_back(
       MakeWGSSolver(groupset, wgs_context, options.verbose_inner_iterations));
   }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/math/functions/piecewise_linear_1d.h"
+#include "framework/utils/error.h"
 
 namespace opensn
 {
@@ -26,11 +27,14 @@ PiecewiseLinear1D::PiecewiseLinear1D(const InputParameters& params)
     y_values_(params.GetParamVectorValue<double>("y_values")),
     num_vals_(x_values_.size())
 {
-  OpenSnInvalidArgumentIf(y_values_.size() != num_vals_,
-                          std::string("Number of y-values (") + std::to_string(y_values_.size()) +
-                            ") must match number of x-values (" + std::to_string(num_vals_) + ".");
+  OpenSnInvalidArgumentIf(
+    y_values_.size() != num_vals_,
+    "PiecewiseLinear1D: The number of y_values (" + std::to_string(y_values_.size()) +
+      ") must match the number of x_values (" + std::to_string(num_vals_) + ").");
 
-  OpenSnInvalidArgumentIf(y_values_.size() < 2, "Number of pairs must at least be 2");
+  OpenSnInvalidArgumentIf(y_values_.size() < 2,
+                          "PiecewiseLinear1D: At least 2 points are required, but " +
+                            std::to_string(y_values_.size()) + " are given.");
 
   delta_x_values_.assign(num_vals_ - 1, 0.0);
   slopes_.assign(num_vals_ - 1, 0.0);
@@ -39,8 +43,10 @@ PiecewiseLinear1D::PiecewiseLinear1D(const InputParameters& params)
   {
     delta_x_values_[k] = x_values_[k + 1] - x_values_[k];
     OpenSnInvalidArgumentIf(delta_x_values_[k] <= 0.0,
-                            "x-values not monitonically "
-                            "increasing");
+                            "PiecewiseLinear1D: x_values must be strictly increasing. Entry " +
+                              std::to_string(k + 1) + " (" + ValueStr(x_values_[k + 1]) +
+                              ") does not exceed entry " + std::to_string(k) + " (" +
+                              ValueStr(x_values_[k]) + ").");
     slopes_[k] = (y_values_[k + 1] - y_values_[k]) / delta_x_values_[k];
   }
 }
@@ -48,8 +54,9 @@ PiecewiseLinear1D::PiecewiseLinear1D(const InputParameters& params)
 std::vector<double>
 PiecewiseLinear1D::Evaluate(const std::vector<double>& values) const
 {
-  if (values.size() != 1)
-    OpenSnInvalidArgument("Can only be called with 1 argument.");
+  OpenSnInvalidArgumentIf(values.size() != 1,
+                          "PiecewiseLinear1D: Expected 1 argument, but got " +
+                            std::to_string(values.size()) + ".");
 
   return {GetScalarFunction1Parameter(values.front())};
 }
@@ -57,8 +64,9 @@ PiecewiseLinear1D::Evaluate(const std::vector<double>& values) const
 std::vector<double>
 PiecewiseLinear1D::EvaluateSlope(const std::vector<double>& values) const
 {
-  if (values.size() != 1)
-    OpenSnInvalidArgument("Can only be called with 1 argument.");
+  OpenSnInvalidArgumentIf(values.size() != 1,
+                          "PiecewiseLinear1D: Expected 1 argument, but got " +
+                            std::to_string(values.size()) + ".");
 
   return {GetScalarFunctionSlope1Parameter(values.front())};
 }
@@ -80,7 +88,7 @@ PiecewiseLinear1D::GetScalarFunction1Parameter(double x) const
              delta_x_values_[k];
     }
 
-  OpenSnLogicalError("Bad trouble");
+  OpenSnLogicalError("PiecewiseLinear1D: No interval contains the argument " + ValueStr(x) + ".");
 }
 
 double
@@ -99,7 +107,7 @@ PiecewiseLinear1D::GetScalarFunctionSlope1Parameter(double x) const
       return slopes_[k];
     }
 
-  OpenSnLogicalError("Bad trouble");
+  OpenSnLogicalError("PiecewiseLinear1D: No interval contains the argument " + ValueStr(x) + ".");
 }
 
 } // namespace opensn

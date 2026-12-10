@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/boundary_definition.h"
+#include "framework/utils/error.h"
+#include <cmath>
 #include <map>
 #include <sstream>
 #include <stdexcept>
@@ -57,9 +59,8 @@ CheckForbiddenParams(const InputParameters& params,
                      const std::string& boundary_type,
                      const std::string& param_name)
 {
-  if (params.IsParameterValid(param_name))
-    throw std::invalid_argument(
-      UnsupportedParameterMessage(boundary_name, boundary_type, param_name));
+  OpenSnInvalidArgumentIf(params.IsParameterValid(param_name),
+                          UnsupportedParameterMessage(boundary_name, boundary_type, param_name));
 }
 
 void
@@ -68,8 +69,8 @@ CheckRequiredParams(const InputParameters& params,
                     const std::string& boundary_type,
                     const std::string& param_name)
 {
-  if (not params.IsParameterValid(param_name))
-    throw std::invalid_argument(MissingParameterMessage(boundary_name, boundary_type, param_name));
+  OpenSnInvalidArgumentIf(not params.IsParameterValid(param_name),
+                          MissingParameterMessage(boundary_name, boundary_type, param_name));
 }
 
 void
@@ -80,9 +81,9 @@ CheckRequiredParams(const InputParameters& params,
                     const std::string& param_name2)
 {
   bool is_valid = (params.IsParameterValid(param_name1) xor params.IsParameterValid(param_name2));
-  if (not is_valid)
-    throw std::invalid_argument(
-      MissingEitherParameterMessage(boundary_name, boundary_type, param_name1, param_name2));
+  OpenSnInvalidArgumentIf(
+    not is_valid,
+    MissingEitherParameterMessage(boundary_name, boundary_type, param_name1, param_name2));
 }
 
 } // namespace
@@ -92,11 +93,10 @@ BoundaryDefinition::BoundaryDefinition(const InputParameters& params, unsigned i
   const auto boundary_name = params.GetParamValue<std::string>("name");
   const auto boundary_type = params.GetParamValue<std::string>("type");
   auto it = type_map.find(boundary_type);
-  if (it == type_map.end())
-  {
-    throw std::invalid_argument("Boundary \"" + boundary_name + "\" has unknown type \"" +
-                                boundary_type + "\".");
-  }
+  OpenSnInvalidArgumentIf(it == type_map.end(),
+                          "Boundary \"" + boundary_name + "\" has unknown type \"" + boundary_type +
+                            "\". Expected \"vacuum\", \"isotropic\", \"reflecting\", or "
+                            "\"arbitrary\".");
   type = it->second;
 
   switch (type)
@@ -115,8 +115,13 @@ BoundaryDefinition::BoundaryDefinition(const InputParameters& params, unsigned i
                 << R"(' with type="isotropic" expected "group_strength" to contain )" << num_groups
                 << " entries, one for each solver group, but received "
                 << param_group_strength.size() << ".";
-        throw std::invalid_argument(message.str());
+        OpenSnInvalidArgument(message.str());
       }
+      for (std::size_t g = 0; g < param_group_strength.size(); ++g)
+        OpenSnInvalidArgumentIf(not std::isfinite(param_group_strength[g]),
+                                "Boundary '" + boundary_name + "' group_strength[" +
+                                  std::to_string(g) + "] (" + ValueStr(param_group_strength[g]) +
+                                  ") must be finite.");
       group_strength = std::move(param_group_strength);
       if (params.IsParameterValid("start_time"))
         start_time = params.GetParamValue<double>("start_time");
@@ -128,8 +133,8 @@ BoundaryDefinition::BoundaryDefinition(const InputParameters& params, unsigned i
         message << "Boundary '" << boundary_name
                 << "' with type=\"isotropic\" expected \"start_time\" to be less than or "
                    "equal to \"end_time\", but received start_time="
-                << start_time << " and end_time=" << end_time << ".";
-        throw std::invalid_argument(message.str());
+                << ValueStr(start_time) << " and end_time=" << ValueStr(end_time) << ".";
+        OpenSnInvalidArgument(message.str());
       }
       break;
     }
@@ -149,7 +154,7 @@ BoundaryDefinition::BoundaryDefinition(const InputParameters& params, unsigned i
           message << "Boundary '" << boundary_name
                   << "' with type=\"arbitrary\" expected parameter \"function\" to hold a "
                      "non-null AngularFluxFunction.";
-          throw std::invalid_argument(message.str());
+          OpenSnInvalidArgument(message.str());
         }
         time_angular_flux_function = std::make_shared<AngularFluxTimeFunction>(
           [angular_flux_function =
@@ -166,7 +171,7 @@ BoundaryDefinition::BoundaryDefinition(const InputParameters& params, unsigned i
           message << "Boundary '" << boundary_name
                   << "' with type=\"arbitrary\" expected parameter \"time_function\" to hold a "
                      "non-null AngularFluxFunction.";
-          throw std::invalid_argument(message.str());
+          OpenSnInvalidArgument(message.str());
         }
         time_angular_flux_function = std::move(param_angular_flux_function);
       }

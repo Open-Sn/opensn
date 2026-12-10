@@ -220,7 +220,8 @@ TEST(Vector3Test, Inverse)
       }
       catch (const std::runtime_error& e)
       {
-        EXPECT_STREQ("Division by zero in Vector3::Inverse.", e.what());
+        EXPECT_STREQ("The component-wise inverse of a vector with a zero component is undefined.",
+                     e.what());
         throw;
       }
     },

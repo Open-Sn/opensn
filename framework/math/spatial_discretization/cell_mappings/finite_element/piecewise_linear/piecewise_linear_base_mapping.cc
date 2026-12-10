@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/math/spatial_discretization/cell_mappings/finite_element/piecewise_linear/piecewise_linear_base_mapping.h"
+#include "framework/utils/error.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
@@ -40,8 +41,9 @@ PieceWiseLinearBaseMapping::MakeFaceNodeMapping(const Cell& cell)
           break;
         }
       } // for cell i
-      if (mapping < 0)
-        throw std::runtime_error("Unknown face mapping encountered.");
+      OpenSnRuntimeErrorIf(mapping < 0,
+                           "Piecewise-linear cell mapping: Face vertex " + std::to_string(fvid) +
+                             " is not a vertex of cell " + std::to_string(cell.global_id) + ".");
 
       face_dof_mapping.push_back(mapping);
     } // for face i

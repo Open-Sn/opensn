@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/math/math_time_stepping.h"
+#include "framework/utils/error.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -28,7 +29,8 @@ SteppingMethodStringName(SteppingMethod method)
     case SteppingMethod::THETA_SCHEME:
       return "theta_scheme";
     default:
-      throw std::logic_error(__PRETTY_FUNCTION__);
+      OpenSnInternalError("Unknown time-stepping method " +
+                          std::to_string(static_cast<int>(method)) + ".");
   }
 }
 #pragma GCC diagnostic pop

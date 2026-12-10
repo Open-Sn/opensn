@@ -26,8 +26,8 @@ ReadSizedDoubleVector(hid_t file_id,
   if (success)
   {
     OpenSnInvalidArgumentIf(values.size() != expected_size,
-                            problem_name + ": restart dataset `" + dataset_name + "` has size " +
-                              std::to_string(values.size()) + " but expected " +
+                            problem_name + ": Restart dataset \"" + dataset_name + "\" has size " +
+                              std::to_string(values.size()) + ". Expected " +
                               std::to_string(expected_size) + ".");
     destination = std::move(values);
   }
@@ -50,7 +50,7 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
       file_id, "adjoint_solution_reoriented", file_adjoint_solution_reoriented);
   OpenSnInvalidArgumentIf(file_adjoint_solution_reoriented and not do_problem.IsAdjoint(),
                           do_problem.GetName() +
-                            ": a forward restart cannot contain a reoriented adjoint solution.");
+                            ": A forward restart cannot contain a reoriented adjoint solution.");
 
   bool file_time_dependent = do_problem.IsTimeDependent();
   if (H5Aexists(file_id, "time_dependent") > 0)
@@ -60,17 +60,18 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
                                                      do_problem.IsTimeDependent() and
                                                      (not file_time_dependent);
 
-  OpenSnInvalidArgumentIf(file_time_dependent != do_problem.IsTimeDependent() and
-                            not steady_to_transient_initial_condition,
-                          do_problem.GetName() +
-                            ": restart time-dependent mode does not match the configured "
-                            "problem mode.");
+  OpenSnInvalidArgumentIf(
+    file_time_dependent != do_problem.IsTimeDependent() and
+      not steady_to_transient_initial_condition,
+    do_problem.GetName() + ": The restart is " +
+      (file_time_dependent ? "time-dependent" : "steady-state") + ", but the problem is " +
+      (do_problem.IsTimeDependent() ? "time-dependent" : "steady-state") + ".");
 
   OpenSnInvalidArgumentIf(
     repartitioned and file_time_dependent,
     do_problem.GetName() +
-      ": repartitioning a transient restart is not supported because delayed and local angular "
-      "flux state depends on the original decomposition.");
+      ": A time-dependent restart cannot be read with another partition, because its delayed "
+      "and local angular flux state depend on the original decomposition.");
 
   if (repartitioned)
   {
@@ -122,11 +123,11 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
       else
       {
         OpenSnInvalidArgumentIf(full_time_dependent_restart,
-                                do_problem.GetName() + ": the lagged angular flux `" +
+                                do_problem.GetName() + ": The lagged angular flux \"" +
                                   delayed_name +
-                                  "` of the time-dependent restart does not match this problem's "
-                                  "sweep layout (feedback arc set, angle aggregation, quadrature "
-                                  "or local cell order).");
+                                  "\" of the time-dependent restart does not match this "
+                                  "problem's sweep layout (feedback arc set, angle aggregation, "
+                                  "quadrature, or local cell order).");
         log.Log0Warning() << do_problem.GetName() << ": the lagged angular flux `" << delayed_name
                           << "` of the restart does not match this problem's sweep layout and "
                              "is not used. The solve starts from zero lagged angular flux.";
@@ -165,11 +166,13 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
         const size_t expected_old_size = expected_psi_old_sizes.at(gsid);
         const size_t expected_new_size = expected_psi_new_sizes.at(gsid);
 
-        OpenSnInvalidArgumentIf(
-          not has_psi_old and not has_psi_new,
-          do_problem.GetName() +
-            ": time-dependent restart requires saved angular flux state for groupset " +
-            std::to_string(gsid) + ".");
+        OpenSnInvalidArgumentIf(not has_psi_old and not has_psi_new,
+                                std::format("{}: The time-dependent restart has no angular flux "
+                                            "(\"{}\" or \"{}\") for groupset {}.",
+                                            do_problem.GetName(),
+                                            old_name,
+                                            new_name,
+                                            gsid));
 
         if (has_psi_old)
           success &= ReadSizedDoubleVector(

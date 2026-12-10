@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
+#include <limits>
 #include <fstream>
 #include <cstring>
 #include <cassert>
@@ -107,7 +108,9 @@ LBSProblem::SetTime(double time)
 void
 LBSProblem::SetTimeStep(double dt)
 {
-  OpenSnInvalidArgumentIf(dt <= 0.0, GetName() + ": dt must be greater than zero.");
+  OpenSnInvalidArgumentIf(not std::isfinite(dt) or dt <= 0.0,
+                          GetName() + ": dt (" + ValueStr(dt) +
+                            ") must be finite and greater than zero.");
   dt_ = dt;
 }
 
@@ -120,8 +123,8 @@ LBSProblem::GetTimeStep() const
 void
 LBSProblem::SetTheta(double theta)
 {
-  OpenSnInvalidArgumentIf(theta <= 0.0 or theta > 1.0,
-                          GetName() + ": theta must be in (0.0, 1.0].");
+  OpenSnInvalidArgumentIf(not std::isfinite(theta) or theta <= 0.0 or theta > 1.0,
+                          GetName() + ": theta (" + ValueStr(theta) + ") must be in (0.0, 1.0].");
   theta_ = theta;
 }
 
@@ -140,8 +143,8 @@ LBSProblem::IsTimeDependent() const
 void
 LBSProblem::SetTimeDependentMode()
 {
-  throw std::invalid_argument(GetName() +
-                              ": Time-dependent mode is not supported for this problem type.");
+  OpenSnInvalidArgument(GetName() +
+                        ": Time-dependent mode is not supported for this problem type.");
 }
 
 void
@@ -228,10 +231,28 @@ LBSProblem::GetNumGroupsets() const
   return groupsets_.size();
 }
 
+namespace
+{
+
+template <typename Source>
+void
+CheckSourcePointers(const std::string& problem_name,
+                    const std::vector<std::shared_ptr<Source>>& sources,
+                    const char* parameter)
+{
+  for (size_t i = 0; i < sources.size(); ++i)
+    OpenSnInvalidArgumentIf(not sources[i],
+                            problem_name + ": " + std::string(parameter) + "[" + std::to_string(i) +
+                              "] must be a source object.");
+}
+
+} // namespace
+
 void
 LBSProblem::SetPointSources(const std::vector<std::shared_ptr<PointSource>>& sources,
                             bool clear_existing)
 {
+  CheckSourcePointers(GetName(), sources, "point_sources");
   auto new_sources = clear_existing ? std::vector<std::shared_ptr<PointSource>>{} : point_sources_;
   for (const auto& source : sources)
   {
@@ -265,6 +286,7 @@ void
 LBSProblem::SetVolumetricSources(const std::vector<std::shared_ptr<VolumetricSource>>& sources,
                                  bool clear_existing)
 {
+  CheckSourcePointers(GetName(), sources, "volumetric_sources");
   auto new_sources =
     clear_existing ? std::vector<std::shared_ptr<VolumetricSource>>{} : volumetric_sources_;
   for (const auto& source : sources)
@@ -486,10 +508,10 @@ void
 LBSProblem::CheckExtSrcMomentsSize(std::size_t size) const
 {
   if (not phi_old_local_.Empty())
-    OpenSnLogicalErrorIf(
-      size != phi_old_local_.Size(),
-      "SetExtSrcMomentsFrom size mismatch. Provided size=" + std::to_string(size) +
-        ", expected local DOFs=" + std::to_string(phi_old_local_.Size()) + ".");
+    OpenSnLogicalErrorIf(size != phi_old_local_.Size(),
+                         GetName() + ": The external source moments have " + std::to_string(size) +
+                           " local values. Expected " + std::to_string(phi_old_local_.Size()) +
+                           ".");
   assert((ext_src_moments_local_.empty() or size == ext_src_moments_local_.size()) &&
          "SetExtSrcMomentsFrom size mismatch.");
 }
@@ -518,10 +540,10 @@ LBSProblem::RequireSourceMoments() const
   int missing = 0;
   mpi_comm.all_reduce(local_missing, missing, mpi::op::max<int>());
   if (missing != 0)
-    throw std::invalid_argument(
-      GetName() + ": `use_source_moments=True` requires source moments, but none have been "
-                  "provided. Load them (e.g. with ReadSourceMoments or "
-                  "ReadFluxMomentsAndMakeSourceMoments) before solving.");
+    OpenSnInvalidArgument(GetName() +
+                          ": use_source_moments=True requires source moments, but none have been "
+                          "provided. Load them with ReadSourceMoments or "
+                          "ReadFluxMomentsAndMakeSourceMoments before solving.");
 }
 
 GroupsetBlockedVector&
@@ -732,9 +754,14 @@ LBSProblem::GetOptionsBlock()
   params.ConstrainParameterRange("fused_aao_lanes", AllowableRangeLowLimit::New(1));
   params.ConstrainParameterRange("write_restart_time_interval", AllowableRangeLowLimit::New(0));
   params.ConstrainParameterRange("max_ags_iterations", AllowableRangeLowLimit::New(0));
-  params.ConstrainParameterRange("ags_tolerance", AllowableRangeLowLimit::New(1.0e-18));
-  params.ConstrainParameterRange("power_default_kappa", AllowableRangeLowLimit::New(0.0, false));
+  params.ConstrainParameterRange(
+    "ags_tolerance", AllowableRangeLowHighLimit::New(1.0e-18, std::numeric_limits<double>::max()));
+  params.ConstrainParameterRange(
+    "power_default_kappa",
+    AllowableRangeLowHighLimit::New(0.0, std::numeric_limits<double>::max(), false));
 
+  // Set last, so that every option names the block in its errors.
+  params.SetErrorOriginScope("LBSProblem options");
   return params;
 }
 
@@ -744,6 +771,7 @@ LBSProblem::GetXSMapEntryBlock()
   InputParameters params;
   params.AddRequiredParameterArray("block_ids", "Mesh block IDs");
   params.AddRequiredParameter<std::shared_ptr<MultiGroupXS>>("xs", "Cross-section object");
+  params.SetErrorOriginScope("LBSProblem xs_map entry");
   return params;
 }
 
@@ -854,8 +882,9 @@ LBSProblem::ParseOptions(const InputParameters& input)
   // from the assignment.
   const bool delayed_neutrons_given = params_at_assignment.Has("delayed_neutrons");
   OpenSnInvalidArgumentIf(params_at_assignment.Has("use_precursors") and delayed_neutrons_given,
-                          "options.use_precursors and options.delayed_neutrons are the same "
-                          "option. Give only one of them.");
+                          GetName() +
+                            ": options.use_precursors and options.delayed_neutrons are the same "
+                            "option. Give only one of them.");
   if (delayed_neutrons_given)
     options_.use_precursors = delayed_neutrons.value_or(options_.use_precursors);
   else
@@ -914,8 +943,8 @@ LBSProblem::BuildRuntime()
     int failed = 0;
     opensn::mpi_comm.all_reduce(local_failed, failed, mpi::op::max<int>());
     if (failed != 0)
-      throw std::invalid_argument(GetName() + ": could not create the restart directory " +
-                                  dir.string() + ", or it exists and is not a directory.");
+      OpenSnInvalidArgument(GetName() + ": could not create the restart directory \"" +
+                            dir.string() + "\", or it exists and is not a directory.");
     options_.restart.MarkWriteComplete();
   }
 
@@ -956,14 +985,13 @@ ThrowConfigurationErrors(const std::string& name, const std::vector<std::string>
   if (errors.empty())
     return;
 
-  // Thrown directly: the message names the problem or solver, which is the useful context.
-  if (errors.size() == 1)
-    throw std::invalid_argument(name + ": " + errors.front());
+  // The message names the problem or solver, which is the useful context.
+  OpenSnInvalidArgumentIf(errors.size() == 1, name + ": " + errors.front());
 
   std::string message = name + ": invalid configuration:";
   for (const auto& error : errors)
     message += "\n  - " + error;
-  throw std::invalid_argument(message);
+  OpenSnInvalidArgument(message);
 }
 
 void
@@ -1178,7 +1206,7 @@ LBSProblem::InitializeGroupsets(const InputParameters& params)
   {
     const auto& groupset_params = groupsets_array.GetParam(gs);
     InputParameters gs_input_params = LBSGroupset::GetInputParameters();
-    gs_input_params.SetObjectType("LBSProblem:LBSGroupset");
+    gs_input_params.SetObjectType("LBSProblem groupset");
     gs_input_params.AssignParameters(groupset_params);
     groupsets_.emplace_back(gs_input_params, gs, *this);
   }
@@ -1407,10 +1435,10 @@ LBSProblem::InitializeParrays()
 
     // The flux-moment layout numbers nodes like the discretization's local node map.
     for (size_t i = 0; i < num_nodes; ++i)
-      OpenSnLogicalErrorIf(discretization_->MapDOFLocal(*cell, i) != node_counter + i,
-                           GetName() + ": local cell " + std::to_string(cell->local_id) + " node " +
-                             std::to_string(i) +
-                             " is not numbered consecutively in local cell order.");
+      OpenSnInternalErrorIf(discretization_->MapDOFLocal(*cell, i) != node_counter + i,
+                            GetName() + ": Local cell " + std::to_string(cell->local_id) +
+                              " node " + std::to_string(i) +
+                              " is not numbered consecutively in local cell order.");
 
     max_cell_dof_count_ = std::max(max_cell_dof_count_, static_cast<unsigned int>(num_nodes));
     min_cell_dof_count_ = std::min(min_cell_dof_count_, static_cast<unsigned int>(num_nodes));
@@ -1424,10 +1452,10 @@ LBSProblem::InitializeParrays()
                                        neighbor_cell_ptrs);
     node_counter += num_nodes;
   } // for local cell
-  OpenSnLogicalErrorIf(node_counter != local_node_count_,
-                       GetName() + ": the local cells have " + std::to_string(node_counter) +
-                         " nodes, but the discretization has " + std::to_string(local_node_count_) +
-                         " local nodes.");
+  OpenSnInternalErrorIf(node_counter != local_node_count_,
+                        GetName() + ": The local cells have " + std::to_string(node_counter) +
+                          " nodes, but the discretization has " +
+                          std::to_string(local_node_count_) + " local nodes.");
   cell_outflow_views_.clear();
   outflow_bank_ = OutflowBank(*grid_, num_groups_, store_internal_outflows_);
   cell_outflow_views_ = outflow_bank_.GetCellOutflowViews();
@@ -1509,7 +1537,9 @@ void
 LBSProblem::ReverseMomentDirections(std::span<double> phi) const
 {
   OpenSnLogicalErrorIf(phi.size() != flux_moment_layout_.GetNumLocalDOFs(),
-                       GetName() + ": ReverseMomentDirections size mismatch.");
+                       GetName() + ": The flux moments have " + std::to_string(phi.size()) +
+                         " local values. Expected " +
+                         std::to_string(flux_moment_layout_.GetNumLocalDOFs()) + ".");
   for (const auto& groupset : groupsets_)
   {
     const auto& moment_map = groupset.quadrature->GetMomentToHarmonicsIndexMap();
@@ -1538,10 +1568,9 @@ LBSProblem::MakeSourceMomentsFromPhi(std::span<const double> phi)
   OpenSnLogicalErrorIf(not active_set_source_function_,
                        GetName() + ": MakeSourceMomentsFromPhi requires a source function, "
                                    "but this problem type has none.");
-  OpenSnInvalidArgumentIf(
-    phi.size() != num_local_dofs,
-    "MakeSourceMomentsFromPhi size mismatch. Provided size=" + std::to_string(phi.size()) +
-      ", expected local DOFs=" + std::to_string(num_local_dofs) + ".");
+  OpenSnInvalidArgumentIf(phi.size() != num_local_dofs,
+                          GetName() + ": The flux moments have " + std::to_string(phi.size()) +
+                            " local values. Expected " + std::to_string(num_local_dofs) + ".");
 
   std::vector<double> source_moments(num_local_dofs, 0.0);
   const GroupsetBlockedSpan<double> q_blocks(source_moments, flux_moment_layout_);

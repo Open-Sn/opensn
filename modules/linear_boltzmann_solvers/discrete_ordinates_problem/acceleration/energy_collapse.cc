@@ -6,6 +6,7 @@
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
+#include "framework/utils/error.h"
 #include <algorithm>
 #include <cmath>
 #include <vector>
@@ -57,13 +58,13 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
                          const double time_absorption_scale,
                          const bool adjoint)
 {
-  const std::string fname = "acceleration::MakeTwoGridCollapsedInfo";
+  const std::string fname = "Two-grid energy collapse";
 
   const auto num_groups = xs.GetNumGroups();
-  if (first_group > last_group or last_group >= num_groups)
-    throw std::logic_error(fname + ": invalid group range [" + std::to_string(first_group) + ", " +
-                           std::to_string(last_group) + "] for a cross section with " +
-                           std::to_string(num_groups) + " groups.");
+  OpenSnLogicalErrorIf(first_group > last_group or last_group >= num_groups,
+                       fname + ": Invalid group range [" + std::to_string(first_group) + ", " +
+                         std::to_string(last_group) + "] for a cross section with " +
+                         std::to_string(num_groups) + " groups.");
   // The two-grid error mode lives in the groups of the accelerated groupset. Groups outside it are
   // not iterated with the groupset, so they are excluded from the collapse; scattering from the
   // groupset to them is removal (it is part of the total cross section).
@@ -82,9 +83,9 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
   if (time_absorption_scale > 0.0)
   {
     const auto& inv_velocity = xs.GetInverseVelocity();
-    if (inv_velocity.size() < num_groups)
-      throw std::logic_error(fname + ": time-dependent two-grid acceleration requires inverse "
-                                     "velocities.");
+    OpenSnLogicalErrorIf(inv_velocity.size() < num_groups,
+                         fname + ": Time-dependent two-grid acceleration requires inverse "
+                                 "velocities in the cross section.");
     for (unsigned int i = 0; i < n; ++i)
     {
       const double tau = inv_velocity[first_group + i] * time_absorption_scale;
@@ -95,8 +96,8 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
   }
 
   // Make a Dense matrix from sparse transfer matrix
-  if (xs.GetTransferMatrices(adjoint).empty())
-    throw std::logic_error(fname + ": list of scattering matrices empty.");
+  OpenSnLogicalErrorIf(xs.GetTransferMatrices(adjoint).empty(),
+                       fname + ": The cross section has no scattering matrices.");
 
   const auto& isotropic_transfer_matrix = xs.GetTransferMatrix(0, adjoint);
 

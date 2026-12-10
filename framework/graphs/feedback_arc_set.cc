@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/graphs/feedback_arc_set.h"
+#include "framework/utils/error.h"
 #include <boost/graph/strong_components.hpp>
 #include <algorithm>
 #include <bit>
@@ -217,9 +218,9 @@ std::vector<std::pair<Vertex, Vertex>>
 FindExactMinimumFAS(const Graph& g, const std::vector<Vertex>& scc_vertices)
 {
   const size_t n = scc_vertices.size();
-  if (n > MAX_EXACT_FAS_SCC_SIZE)
-    throw std::logic_error(
-      "FindExactMinimumFAS: Strongly connected component is too large for an exact FAS.");
+  OpenSnInternalErrorIf(n > MAX_EXACT_FAS_SCC_SIZE,
+                        "Feedback arc set: A strongly connected component with " +
+                          std::to_string(n) + " vertices is too large for an exact FAS.");
 
   // Edge existence and summed weight between component vertices, by position in scc_vertices.
   std::vector<std::vector<bool>> has_edge(n, std::vector<bool>(n, false));

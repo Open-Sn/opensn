@@ -1,5 +1,15 @@
 [
   {
+    "file": "transient_balance_large_reflecting_currents.py",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "Reflecting currents cancel before computing particle balance"
+      }
+    ]
+  },
+  {
     "file": "transient_time_dependent_boundary.py",
     "comment": "Time-dependent isotropic and arbitrary boundary conditions",
     "num_procs": 4,

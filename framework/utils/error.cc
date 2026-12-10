@@ -27,7 +27,7 @@ ThrowMPIError(int ierr, const char* expr, const char* file, int line)
   message << "MPI call failed at " << file << ":" << line << " in expression \"" << expr
           << "\" with error code " << ierr << ". " << mpicpp_lite::error_message(ierr);
 
-  throw std::runtime_error(message.str());
+  OpenSnRuntimeError(message.str());
 }
 
 [[noreturn]] void
@@ -45,7 +45,7 @@ ThrowPETScError(int ierr, const char* expr, const char* file, int line)
   if (ierr_desc_specific != nullptr)
     ss << " (" << ierr_desc_specific << ")";
 
-  throw std::runtime_error(ss.str());
+  OpenSnRuntimeError(ss.str());
 }
 
 } // namespace opensn

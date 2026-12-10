@@ -191,6 +191,7 @@ WriteOpenMCFile(const Datasets& set1,
   }
 
   EXPECT_TRUE(H5CreateGroup(file.Id(), "/set1/294K"));
+  EXPECT_TRUE(H5CreateGroup(file.Id(), "/set1/294K/scatter_data"));
   const hid_t xs = H5Gopen2(file.Id(), "/set1/294K", H5P_DEFAULT);
   EXPECT_GE(xs, 0);
   for (const auto& [name, dataset] : set1)
@@ -213,12 +214,14 @@ WriteOpenMCFile(const Datasets& set1,
 }
 
 MultiGroupXS
-Load(const Datasets& set1, const std::int64_t delayed_groups = 2)
+Load(const Datasets& set1,
+     const std::int64_t delayed_groups = 2,
+     const std::vector<std::string>& extra_xs_names = {})
 {
   const auto file_name = WriteOpenMCFile(set1, delayed_groups);
   try
   {
-    auto xs = MultiGroupXS::LoadFromOpenMC(file_name, "set1", 294.0);
+    auto xs = MultiGroupXS::LoadFromOpenMC(file_name, "set1", 294.0, extra_xs_names);
     std::filesystem::remove(file_name);
     return xs;
   }
@@ -528,4 +531,41 @@ TEST(OpenMCImportTest, DelayedGroupsAttribute)
   }
   EXPECT_THROW(MultiGroupXS::LoadFromOpenMC(file_name, "set1", 294.0), std::logic_error);
   std::filesystem::remove(file_name);
+}
+
+TEST(OpenMCImportTest, RejectsIncompleteCompressedScatteringData)
+{
+  const auto valid = With(PromptDelayedForm(),
+                          {{"scatter_data/scatter_matrix", Dataset1D({0.1, 0.2, 0.3, 0.4})},
+                           {"scatter_data/g_min", Dataset1D({1.0, 1.0})},
+                           {"scatter_data/g_max", Dataset1D({2.0, 2.0})}});
+  EXPECT_NO_THROW(Load(valid));
+  EXPECT_THROW(Load(With(valid, {{"total", Dataset1D({1.0})}})), std::logic_error);
+  EXPECT_THROW(Load(With(valid, {{"scatter_data/g_min", std::nullopt}})), std::logic_error);
+  EXPECT_THROW(Load(With(valid, {{"scatter_data/g_max", Dataset1D({2.0})}})), std::logic_error);
+  EXPECT_THROW(Load(With(valid, {{"scatter_data/g_min", Dataset1D({0.0, 1.0})}})),
+               std::logic_error);
+  EXPECT_THROW(Load(With(valid, {{"scatter_data/scatter_matrix", Dataset1D({0.1, 0.2, 0.3})}})),
+               std::logic_error);
+
+  // Inverted ranges with no entries give a zero transfer matrix, not an empty list.
+  const auto empty = Load(With(valid,
+                               {{"scatter_data/scatter_matrix", Dataset1D({})},
+                                {"scatter_data/g_max", Dataset1D({0.0, 0.0})}}));
+  EXPECT_EQ(empty.GetTransferMatrices().size(), 1U);
+  ExpectVectorNear(empty.GetSigmaAbsorption(), empty.GetSigmaTotal());
+}
+
+TEST(OpenMCImportTest, ValidatesOptionalInverseVelocityAndCustomCoefficients)
+{
+  const auto valid = With(PromptDelayedForm(), {{"response", Dataset1D({-0.2, 0.4})}});
+  EXPECT_NO_THROW(Load(With(valid, {{"inverse-velocity", std::nullopt}})));
+  EXPECT_THROW(Load(With(valid, {{"inverse-velocity", Dataset1D({0.5})}})), std::logic_error);
+  const auto inf = std::numeric_limits<double>::infinity();
+  EXPECT_THROW(Load(With(valid, {{"inverse-velocity", Dataset1D({inf, 0.5})}})), std::logic_error);
+  const auto nan = std::numeric_limits<double>::quiet_NaN();
+  EXPECT_THROW(Load(With(valid, {{"inverse-velocity", Dataset1D({nan, 0.5})}})), std::logic_error);
+  EXPECT_THROW(Load(With(valid, {{"response", Dataset1D({nan, 0.4})}}), 2, {"response"}),
+               std::runtime_error);
+  ExpectVectorNear(Load(valid, 2, {"response"}).GetCustomXS("response"), {-0.2, 0.4});
 }

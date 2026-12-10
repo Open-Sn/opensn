@@ -52,14 +52,15 @@ WrapMultiGroupXS(py::module& xs)
       self.ReplaceContents(MultiGroupXS::CreateSimpleOneGroup(sigma_t, c, velocity));
     },
     R"(
-    Populate this object with a one-group cross section.
+    Populate this object with a one-group cross section. All inputs must be finite.
 
     Parameters
     ----------
     sigma_t: float
-        Total cross section.
+        Non-negative total cross section.
     c: float
-        Scattering ratio.
+        Non-negative scattering ratio. Ratios greater than one represent net particle production
+        in the transfer cross section.
     velocity: float, optional
         Group velocity. If provided and positive, inverse velocity
         is populated with 1.0/velocity.
@@ -129,7 +130,7 @@ WrapMultiGroupXS(py::module& xs)
     ----------
 
     combinations: List[Tuple[pyopensn.xs.MultiGroupXS, float]]
-        List of ``(cross_section, density)`` pairs.
+        List of non-null cross sections paired with finite density weights.
         The density values are linear weights used to combine raw cross sections.
 
     Returns
@@ -258,7 +259,7 @@ WrapMultiGroupXS(py::module& xs)
     "Scale",
     &MultiGroupXS::Scale,
     R"(
-    Scale the cross sections in-place.
+    Scale the cross sections in-place by a finite, non-negative factor.
 
     Notes
     -----

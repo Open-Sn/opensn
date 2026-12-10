@@ -25,6 +25,15 @@ methods needed for the calculation.
    loops, helper functions, conditionals, and post-processing logic in addition
    to the solver setup itself.
 
+Pass a Python expression with ``-p`` or ``--py``. OpenSn evaluates these
+expressions in command-line order before running the input. Quote each
+expression so the shell passes it as one argument, and repeat the option
+to pass several expressions.
+
+.. code-block:: bash
+
+   build/python/opensn -i my_input.py -p 'group_ids=(0, 1)' -p 'label="left,right"'
+
 Running under MPI
 =================
 

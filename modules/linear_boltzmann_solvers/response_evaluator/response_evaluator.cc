@@ -12,6 +12,7 @@
 #include "framework/logging/log.h"
 #include "framework/parameters/input_parameters.h"
 #include "framework/runtime.h"
+#include "framework/utils/error.h"
 #include "mpicpp-lite/mpicpp-lite.h"
 #include <algorithm>
 #include <cmath>
@@ -38,7 +39,7 @@ ResponseEvaluator::GetInputParameters()
 std::shared_ptr<ResponseEvaluator>
 ResponseEvaluator::Create(const ParameterBlock& params)
 {
-  return CreateObject<ResponseEvaluator>("lbs::ResponseEvaluator", params);
+  return CreateObject<ResponseEvaluator>("ResponseEvaluator", params);
 }
 
 ResponseEvaluator::ResponseEvaluator(const InputParameters& params)
@@ -66,6 +67,7 @@ ResponseEvaluator::GetOptionsBlock()
     "sources", ParameterBlock(), "An array of tables containing source specification information.");
   // Each "sources" entry follows the "response::SourceOptionsBlock" parameter-block schema.
 
+  params.SetErrorOriginScope("ResponseEvaluator options");
   return params;
 }
 
@@ -120,6 +122,7 @@ ResponseEvaluator::GetDataOptionsBlock()
     "names (both stored sides are read). A single side tag is accepted only together with its "
     "other side.");
 
+  params.SetErrorOriginScope("ResponseEvaluator data options");
   return params;
 }
 
@@ -131,12 +134,13 @@ ResponseEvaluator::SetDataOptions(const InputParameters& input)
 
   const auto name = params.GetParamValue<std::string>("name");
   OpenSnInvalidArgumentIf(flux_data_.count(name) > 0,
-                          "A data object with name " + name + " already exists.");
+                          "ResponseEvaluator: Data named \"" + name + "\" already exist.");
 
   const auto prefixes = params.GetParam("file_prefixes");
   const auto surfaces = params.GetParamVectorValue<std::string>("surfaces");
   OpenSnInvalidArgumentIf(not surfaces.empty() and not prefixes.Has("surface_angular_fluxes"),
-                          "\"surfaces\" requires a \"surface_angular_fluxes\" file prefix.");
+                          "ResponseEvaluator: \"surfaces\" requires a \"surface_angular_fluxes\" "
+                          "file prefix.");
 
   // Adjoint data must be in physical orientation so that the boundary term pairs directions
   // correctly. Forward data is also accepted, for example to integrate a forward flux against a
@@ -163,7 +167,8 @@ ResponseEvaluator::SetDataOptions(const InputParameters& input)
   if (prefixes.Has("surface_angular_fluxes"))
   {
     OpenSnInvalidArgumentIf(surfaces.empty(),
-                            "\"surfaces\" must be specified when reading surface angular fluxes.");
+                            "ResponseEvaluator: \"surfaces\" must be specified when reading "
+                            "surface angular fluxes.");
     surf_psi = DistributeSurfaceAngularFluxes(
       prefixes.GetParamValue<std::string>("surface_angular_fluxes"), surfaces, mpi_comm);
   }
@@ -193,6 +198,7 @@ ResponseEvaluator::GetSourceOptionsBlock()
   // Each "boundary" entry follows the "response::BoundarySourceOptionsBlock" parameter-block
   // schema.
 
+  params.SetErrorOriginScope("ResponseEvaluator source options");
   return params;
 }
 
@@ -210,6 +216,7 @@ ResponseEvaluator::GetBoundarySourceOptionsBlock()
                                            "of isotropic strength per group");
   params.ConstrainParameterRange("type", AllowableRangeList::New({"isotropic"}));
 
+  params.SetErrorOriginScope("ResponseEvaluator boundary source");
   return params;
 }
 
@@ -278,6 +285,7 @@ ResponseEvaluator::GetMaterialSourceOptionsBlock()
   params.AddRequiredParameter<unsigned int>("block_id", "The block id the source belongs to.");
   params.AddRequiredParameterArray("strength", "The group-wise material source strength.");
 
+  params.SetErrorOriginScope("ResponseEvaluator material source");
   return params;
 }
 
@@ -286,20 +294,20 @@ ResponseEvaluator::SetMaterialSourceOptions(const InputParameters& params)
 {
   const auto blkid = params.GetParamValue<unsigned int>("block_id");
   OpenSnInvalidArgumentIf(material_sources_.count(blkid) > 0,
-                          "A material source for block id " + std::to_string(blkid) +
-                            " already exists.");
+                          "ResponseEvaluator: A material source for block_id " +
+                            std::to_string(blkid) + " already exists.");
 
   const auto values = params.GetParamVectorValue<double>("strength");
   OpenSnInvalidArgumentIf(values.size() != do_problem_->GetNumGroups(),
-                          "The number of material source values and groups "
-                          "in the underlying solver do not match. "
-                          "Expected " +
-                            std::to_string(do_problem_->GetNumGroups()) + " but got " +
-                            std::to_string(values.size()) + ".");
+                          "ResponseEvaluator: The material source for block_id " +
+                            std::to_string(blkid) + " has " + std::to_string(values.size()) +
+                            " strength values. Expected one per group (" +
+                            std::to_string(do_problem_->GetNumGroups()) + ").");
   OpenSnInvalidArgumentIf(std::any_of(values.begin(),
                                       values.end(),
                                       [](double value) { return not std::isfinite(value); }),
-                          "Material source strengths must be finite.");
+                          "ResponseEvaluator: The material source strengths for block_id " +
+                            std::to_string(blkid) + " must be finite.");
 
   std::uint64_t local_cell_count = 0;
   for (const auto& cell : do_problem_->GetGrid()->GetLocalCells())
@@ -308,7 +316,7 @@ ResponseEvaluator::SetMaterialSourceOptions(const InputParameters& params)
   std::uint64_t global_cell_count = 0;
   mpi_comm.all_reduce(local_cell_count, global_cell_count, mpi::op::sum<std::uint64_t>());
   OpenSnInvalidArgumentIf(global_cell_count == 0,
-                          "Material source block id " + std::to_string(blkid) +
+                          "ResponseEvaluator: Material source block_id " + std::to_string(blkid) +
                             " does not select any mesh cells.");
 
   material_sources_[blkid] = values;
@@ -322,27 +330,29 @@ ResponseEvaluator::SetBoundarySourceOptions(const InputParameters& params)
   const auto bndry_name = params.GetParamValue<std::string>("name");
   const auto bid_opt = do_problem_->FindBoundaryID(bndry_name);
   OpenSnInvalidArgumentIf(not bid_opt.has_value(),
-                          "Boundary \"" + bndry_name + "\" does not exist.");
+                          "ResponseEvaluator: Boundary \"" + bndry_name + "\" does not exist.");
   const auto bid = *bid_opt;
   OpenSnInvalidArgumentIf(boundary_sources_.count(bid) > 0,
-                          "A boundary source for boundary \"" + bndry_name + "\" already exists.");
+                          "ResponseEvaluator: A boundary source for boundary \"" + bndry_name +
+                            "\" already exists.");
 
   OpenSnInvalidArgumentIf(not params.Has("group_strength"),
-                          "Parameter \"group_strength\" is required for "
-                          "boundaries of type \"isotropic\".");
+                          "ResponseEvaluator: \"group_strength\" is required for boundary \"" +
+                            bndry_name + "\" of type \"isotropic\".");
   params.RequireParameterBlockTypeIs("group_strength", ParameterBlockType::ARRAY);
   const auto values = params.GetParamVectorValue<double>("group_strength");
   OpenSnInvalidArgumentIf(values.size() != do_problem_->GetNumGroups(),
-                          "The number of boundary source values does not match the "
-                          "number of groups. Expected " +
-                            std::to_string(do_problem_->GetNumGroups()) + " but got " +
-                            std::to_string(values.size()) + ".");
+                          "ResponseEvaluator: The boundary source for boundary \"" + bndry_name +
+                            "\" has " + std::to_string(values.size()) +
+                            " group_strength values. Expected one per group (" +
+                            std::to_string(do_problem_->GetNumGroups()) + ").");
   OpenSnInvalidArgumentIf(std::any_of(values.begin(),
                                       values.end(),
                                       [](double value) { return not std::isfinite(value); }),
-                          "Boundary source strengths must be finite.");
+                          "ResponseEvaluator: The boundary source strengths for boundary \"" +
+                            bndry_name + "\" must be finite.");
 
-  boundary_sources_[bid] = {LBSBoundaryType::ISOTROPIC, values};
+  boundary_sources_[bid] = values;
 }
 
 void
@@ -378,22 +388,27 @@ double
 ResponseEvaluator::EvaluateResponse(const std::string& data_name) const
 {
   const auto it = flux_data_.find(data_name);
-  OpenSnInvalidArgumentIf(it == flux_data_.end(), "No data named " + data_name + " exist.");
+  OpenSnInvalidArgumentIf(it == flux_data_.end(),
+                          "ResponseEvaluator: No data named \"" + data_name + "\" exist.");
   const auto& phi_dagger = it->second.phi;
   const auto& psi_dagger = it->second.psi;
 
   OpenSnLogicalErrorIf(not material_sources_.empty() and phi_dagger.empty(),
-                       "If material sources are present, adjoint flux moments "
-                       "must be available for response evaluation.");
+                       "ResponseEvaluator: Material sources require the adjoint flux moments, "
+                       "but data \"" +
+                         data_name + "\" have none.");
   OpenSnLogicalErrorIf(not point_sources_.empty() and phi_dagger.empty(),
-                       "If point sources are set, adjoint flux moments "
-                       "must be available for response evaluation.");
+                       "ResponseEvaluator: Point sources require the adjoint flux moments, but "
+                       "data \"" +
+                         data_name + "\" have none.");
   OpenSnLogicalErrorIf(not volumetric_sources_.empty() and phi_dagger.empty(),
-                       "If volumetric sources are set, adjoint flux moments "
-                       "must be available for response evaluation.");
+                       "ResponseEvaluator: Volumetric sources require the adjoint flux moments, "
+                       "but data \"" +
+                         data_name + "\" have none.");
   OpenSnLogicalErrorIf(not boundary_sources_.empty() and psi_dagger.empty(),
-                       "If boundary sources are set, adjoint angular fluxes "
-                       "must be available for response evaluation.");
+                       "ResponseEvaluator: Boundary sources require the adjoint angular fluxes, "
+                       "but data \"" +
+                         data_name + "\" have none.");
 
   const auto& grid = do_problem_->GetGrid();
   const auto& discretization = do_problem_->GetSpatialDiscretization();
@@ -451,16 +466,16 @@ ResponseEvaluator::EvaluateResponse(const std::string& data_name) const
         size_t f = 0;
         for (const auto& face : cell->faces)
         {
-          if (not face.has_neighbor and boundary_sources_.count(face.neighbor_id) > 0)
+          const auto source =
+            face.has_neighbor ? boundary_sources_.end() : boundary_sources_.find(face.neighbor_id);
+          if (source != boundary_sources_.end())
           {
-            const auto bndry_id = face.neighbor_id;
+            const auto& strength = source->second;
             const auto num_face_nodes = cell_mapping.GetNumFaceNodes(f);
             for (size_t fi = 0; fi < num_face_nodes; ++fi)
             {
               const auto i = cell_mapping.MapFaceNode(f, fi);
               const auto& intF_shapeI = fe_values.intS_shapeI[f](i);
-
-              const auto psi_bndry = EvaluateBoundaryCondition(bndry_id, groupset);
 
               for (size_t n = 0; n < num_gs_angles; ++n)
               {
@@ -474,7 +489,7 @@ ResponseEvaluator::EvaluateResponse(const std::string& data_name) const
 
                   for (unsigned int gsg = 0; gsg < num_gs_groups; ++gsg)
                     local_response +=
-                      weight * psi_dagger[gs][dof_map + gsg] * psi_bndry[num_gs_groups * n + gsg];
+                      weight * psi_dagger[gs][dof_map + gsg] * strength[groupset.first_group + gsg];
                 } // if outgoing
               }
             } // for face node fi
@@ -554,9 +569,11 @@ ResponseEvaluator::EvaluateSurfaceResponse(const std::string& fwd_data,
   const auto GetSurfaceData = [this](const std::string& name) -> const SurfaceAngularFluxData&
   {
     const auto it = flux_data_.find(name);
-    OpenSnInvalidArgumentIf(it == flux_data_.end(), "No data named " + name + " exist.");
+    OpenSnInvalidArgumentIf(it == flux_data_.end(),
+                            "ResponseEvaluator: No data named \"" + name + "\" exist.");
     OpenSnInvalidArgumentIf(it->second.surf_psi.surfaces.empty(),
-                            "Data " + name + " contain no surface angular fluxes.");
+                            "ResponseEvaluator: Data \"" + name +
+                              "\" contain no surface angular fluxes.");
     return it->second.surf_psi;
   };
   const auto& fwd_surf_psi = GetSurfaceData(fwd_data);
@@ -570,26 +587,6 @@ ResponseEvaluator::EvaluateSurfaceResponse(const std::string& fwd_data,
                        << ", incoming " << surface_response.incoming << ", total "
                        << surface_response.Total();
   return surface_responses;
-}
-
-std::vector<double>
-ResponseEvaluator::EvaluateBoundaryCondition(const uint64_t boundary_id,
-                                             const LBSGroupset& groupset) const
-{
-  const auto num_gs_angles = groupset.quadrature->GetNumAngles();
-  const auto num_gs_groups = groupset.GetNumGroups();
-  const auto first_group = groupset.first_group;
-
-  std::vector<double> psi;
-  const auto& bc = boundary_sources_.at(boundary_id);
-  if (bc.type == LBSBoundaryType::ISOTROPIC)
-  {
-    for (size_t n = 0; n < num_gs_angles; ++n)
-      for (unsigned int gsg = 0; gsg < num_gs_groups; ++gsg)
-        psi.emplace_back(bc.isotropic_mg_source[first_group + gsg]);
-    return psi;
-  }
-  OpenSnLogicalError("Unexpected behavior. Unsupported boundary condition encountered.");
 }
 
 } // namespace opensn

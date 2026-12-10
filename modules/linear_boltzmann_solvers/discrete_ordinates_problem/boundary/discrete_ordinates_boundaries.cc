@@ -81,8 +81,10 @@ RecursiveAngleSort(AngleSet* angleset,
                                     reflected_angleset->GetAngleIndices().begin(),
                                     [&](std::uint32_t angle, std::uint32_t reflected)
                                     { return reflected_map[angle] == reflected; });
-      if (not is_coherent)
-        throw std::logic_error("Cannot find an unanimous sort order for the angle set.\n");
+      OpenSnLogicalErrorIf(not is_coherent,
+                           "Reflecting boundaries: Angle set " + std::to_string(angleset->GetID()) +
+                             " has no sort order consistent with its reflected angle set " +
+                             std::to_string(reflected_angleset->GetID()) + ".");
     }
     else
     {
@@ -168,12 +170,12 @@ DiscreteOrdinatesProblem::ParseBoundaryDefinition(
   const auto bid = FindBoundaryID(boundary_name);
   if (not bid.has_value())
   {
-    if (UsesRZBoundaryNames(*grid_))
-      throw std::invalid_argument(GetName() + ": Boundary name '" + boundary_name +
-                                  "' is invalid for cylindrical orthogonal meshes. "
-                                  "Use rmin, rmax, zmin, zmax.");
-    throw std::invalid_argument(GetName() + ": Boundary name \"" + boundary_name +
-                                "\" not found in mesh.");
+    OpenSnInvalidArgumentIf(UsesRZBoundaryNames(*grid_),
+                            GetName() + ": Boundary name \"" + boundary_name +
+                              "\" is invalid for cylindrical orthogonal meshes. "
+                              "Use rmin, rmax, zmin, or zmax.");
+    OpenSnInvalidArgument(GetName() + ": Boundary name \"" + boundary_name +
+                          "\" not found in mesh.");
   }
   definitions[*bid] = BoundaryDefinition(params, GetNumGroups());
 }
@@ -321,9 +323,9 @@ DiscreteOrdinatesProblem::InitializeBoundaries()
       {
         // CheckConfigurationErrors has checked that the boundary is planar. Collective.
         const auto normal = ComputeReflectingBoundaryNormal(bid);
-        OpenSnLogicalErrorIf(not normal,
-                             GetName() + ": reflecting boundary " + std::to_string(bid) +
-                               " is not planar.");
+        OpenSnInternalErrorIf(not normal,
+                              GetName() + ": Reflecting boundary " + std::to_string(bid) +
+                                " is not planar.");
         sweep_boundaries_[bid] = std::make_shared<ReflectingBoundary>(
           boundary_bank_, bid, grid_, groupsets_, *normal, coord_sys);
         has_reflecting_boundaries_ = true;
@@ -331,7 +333,8 @@ DiscreteOrdinatesProblem::InitializeBoundaries()
       }
       default:
       {
-        throw std::logic_error("Boundary type not implemented.");
+        OpenSnInternalError(GetName() + ": Boundary " + std::to_string(bid) +
+                            " has an unsupported boundary type.");
       }
     }
   }
@@ -374,7 +377,9 @@ DiscreteOrdinatesProblem::SortAngleSetsAngleIndices()
         auto it_out =
           std::find(angle_indices_list_copy.begin(), angle_indices_list_copy.end(), reflected);
         if (it_out == it_in or it_out == angle_indices_list_copy.end())
-          throw std::logic_error("Angleset parity was broken for one of the reflected boundaries.");
+          OpenSnLogicalError(GetName() + ": The angle sets of groupset " +
+                             std::to_string(groupset.id) +
+                             " do not map to each other at a reflecting boundary.");
         angle_indices_list_copy.erase(it_out);
         it_in = angle_indices_list_copy.erase(it_in);
       }
@@ -418,8 +423,8 @@ DiscreteOrdinatesProblem::ResetBoundaryCarrier()
 void
 DiscreteOrdinatesProblem::UpdateAAHD_FLUDSCommonDataWithBoundary()
 {
-  throw std::runtime_error("DiscreteOrdinatesProblem::UpdateAAHD_FLUDSCommonDataWithBoundary : "
-                           "OPENSN_WITH_CUDA not enabled.");
+  OpenSnRuntimeError(GetName() + ": GPU sweeps require OpenSn built with OPENSN_WITH_CUDA, "
+                                 "OPENSN_WITH_HIP, or OPENSN_WITH_SYCL.");
 }
 #endif
 

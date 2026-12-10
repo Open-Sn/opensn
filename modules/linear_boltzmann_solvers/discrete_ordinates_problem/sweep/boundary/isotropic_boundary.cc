@@ -6,6 +6,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
 #include "framework/mesh/mesh/cell.h"
 #include "framework/math/math_time_stepping.h"
+#include "framework/utils/error.h"
 
 namespace opensn
 {
@@ -51,8 +52,7 @@ IsotropicBoundary::GetOffsetToAngleset(const FaceNode& face_node,
                                        AngleSet& anglset,
                                        bool is_outgoing)
 {
-  if (is_outgoing)
-    throw std::logic_error("IsotropicBoundary does not support outgoing flux.");
+  OpenSnInternalErrorIf(is_outgoing, "Isotropic boundary: Outgoing angular flux is not stored.");
   int groupset_id = anglset.GetGroupsetID();
   return offset_[groupset_id] * bank_[groupset_id].groupset_size;
 }

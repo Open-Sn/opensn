@@ -20,8 +20,8 @@ DSABoundaryClosureFromString(const std::string& name)
     return DSABoundaryClosure::MARSHAK;
   if (name == "closure_r")
     return DSABoundaryClosure::CLOSURE_R;
-  OpenSnInvalidArgument("Unknown DSA boundary closure \"" + name +
-                        "\" (expected dirichlet, marshak or closure_r).");
+  OpenSnInvalidArgument("DSA: Unknown boundary closure \"" + name +
+                        "\". Expected \"dirichlet\", \"marshak\", or \"closure_r\".");
 }
 
 std::map<uint64_t, BoundaryCondition>
@@ -52,7 +52,9 @@ PackGroupsetXS(const BlockID2XSMap& blkid_to_xs_map,
                double time_absorption_scale)
 {
   OpenSnInvalidArgumentIf(last_group_index < first_grp_index,
-                          "last_grp_index must be >= first_grp_index");
+                          "DSA: The last group (" + std::to_string(last_group_index) +
+                            ") of an accelerated group range precedes its first group (" +
+                            std::to_string(first_grp_index) + ").");
   const unsigned int num_gs_groups = last_group_index - first_grp_index + 1;
 
   std::map<unsigned int, Multigroup_D_and_sigR> matid_2_mgxs_map;
@@ -69,8 +71,10 @@ PackGroupsetXS(const BlockID2XSMap& blkid_to_xs_map,
     const auto& sigma_removal = xs->GetSigmaRemoval();
     const auto& inv_velocity = xs->GetInverseVelocity();
     OpenSnLogicalErrorIf(time_absorption_scale > 0.0 and inv_velocity.size() < last_group_index + 1,
-                         "Time-dependent diffusion acceleration requires inverse velocities for "
-                         "every material.");
+                         "DSA: Time-dependent diffusion acceleration requires inverse velocities "
+                         "for every group. The cross section of block " +
+                           std::to_string(mat_id) + " has " + std::to_string(inv_velocity.size()) +
+                           ".");
     for (unsigned int gprime = first_grp_index; gprime <= last_group_index; ++gprime)
     {
       const double tau =
@@ -113,9 +117,9 @@ ApplyDSACorrectionToDelayedAngularFlux(DiscreteOrdinatesProblem& do_problem,
       node, 0, first_group + group_idx)];
   };
 
-  OpenSnLogicalErrorIf(
-    not groupset.angle_agg,
-    "ApplyDSACorrectionToDelayedAngularFlux: groupset has no angle aggregation.");
+  OpenSnInternalErrorIf(not groupset.angle_agg,
+                        "DSA correction of delayed angular fluxes: Groupset " +
+                          std::to_string(groupset.id) + " has no angle aggregation.");
   groupset.angle_agg->CorrectNewDelayedAngularFlux(correction);
 }
 

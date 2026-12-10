@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/data_types/sparse_matrix/sparse_matrix.h"
+#include "framework/utils/error.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
 #include <iomanip>
@@ -39,9 +40,9 @@ SparseMatrix::Insert(size_t i, size_t j, double value)
   if ((i < 0) or (i >= row_size_) or (j < 0) or (j >= col_size_))
   {
     std::ostringstream oss;
-    oss << "SparseMatrix: Insert encountered out of bounds ("
-        << "i = " << i << ", j = " << j << ", bounds = " << row_size_ << ", " << col_size_ << ")";
-    throw std::runtime_error(oss.str());
+    oss << "SparseMatrix: Entry (" << i << ", " << j << ") is outside the " << row_size_ << " x "
+        << col_size_ << " matrix.";
+    OpenSnRuntimeError(oss.str());
   }
 
   auto relative_location = std::find(rowI_indices[i].begin(), rowI_indices[i].end(), j);
@@ -67,9 +68,9 @@ SparseMatrix::InsertAdd(size_t i, size_t j, double value)
   if ((i < 0) or (i >= row_size_) or (j < 0) or (j >= col_size_))
   {
     std::ostringstream oss;
-    oss << "SparseMatrix: Insert encountered out of bounds ("
-        << "i = " << i << ", j = " << j << ", bounds = " << row_size_ << ", " << col_size_ << ")";
-    throw std::runtime_error(oss.str());
+    oss << "SparseMatrix: Entry (" << i << ", " << j << ") is outside the " << row_size_ << " x "
+        << col_size_ << " matrix.";
+    OpenSnRuntimeError(oss.str());
   }
 
   auto relative_location = std::find(rowI_indices[i].begin(), rowI_indices[i].end(), j);
@@ -94,9 +95,10 @@ SparseMatrix::SetDiagonal(const std::vector<double>& diag)
 
   size_t num_rows = rowI_values.size();
   // Check size
-  if (diag.size() != rowI_values.size())
-    throw std::runtime_error(
-      "SparseMatrix: Incompatible matrix-vector size encountered in call to SetDiagonal");
+  OpenSnRuntimeErrorIf(diag.size() != rowI_values.size(),
+                       "SparseMatrix: The diagonal vector has " + std::to_string(diag.size()) +
+                         " values, but the matrix has " + std::to_string(rowI_values.size()) +
+                         " rows.");
 
   // Assign values
   for (size_t i = 0; i < num_rows; ++i)
@@ -124,8 +126,9 @@ SparseMatrix::GetValueIJ(size_t i, size_t j) const
   if ((i < 0) or (i >= rowI_indices.size()))
   {
     std::ostringstream oss;
-    oss << "SparseMatrix: Index i out of bounds in call to ValueIJ (i = " << i << ")";
-    throw std::runtime_error(oss.str());
+    oss << "SparseMatrix: Row index " << i << " is out of bounds. The matrix has "
+        << rowI_indices.size() << " rows.";
+    OpenSnRuntimeError(oss.str());
   }
 
   if (not rowI_indices[i].empty())
@@ -214,8 +217,7 @@ SparseMatrix::PrintStr() const
 void
 SparseMatrix::CheckInitialized() const
 {
-  if (rowI_values.empty())
-    throw std::runtime_error("SparseMatrix: Illegal call to uninitialized matrix");
+  OpenSnRuntimeErrorIf(rowI_values.empty(), "SparseMatrix: The matrix is not initialized.");
 }
 
 //  Iterator routines

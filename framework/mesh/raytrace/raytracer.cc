@@ -5,6 +5,7 @@
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/mesh/mesh/cell.h"
 #include "framework/logging/log.h"
+#include "framework/utils/error.h"
 #include <algorithm>
 #include <set>
 
@@ -100,8 +101,8 @@ RayTracer::TraceRay(const Cell& cell, Vector3& pos_i, Vector3& omega_i, int func
   else if (cell.GetType() == CellType::POLYHEDRON)
     TracePolyhedron(cell, pos_i, omega_i, intersection_found, backward_tolerance_hit, oi);
   else
-    throw std::logic_error("Unsupported cell type encountered in call to "
-                           "RayTrace.");
+    OpenSnLogicalError("Ray tracer: Cell " + std::to_string(cell.global_id) + " has type \"" +
+                       CellTypeName(cell.GetType()) + "\", which the ray tracer does not support.");
 
   if (not intersection_found)
   {

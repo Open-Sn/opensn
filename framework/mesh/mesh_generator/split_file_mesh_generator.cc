@@ -7,9 +7,11 @@
 #include "framework/logging/log.h"
 #include "framework/utils/utils.h"
 #include "framework/utils/collective_error.h"
+#include "framework/utils/error.h"
 #include "framework/parameters/input_parameters.h"
 #include "framework/runtime.h"
 #include <filesystem>
+#include <limits>
 
 namespace opensn
 {
@@ -28,7 +30,7 @@ std::shared_ptr<Mesh>
 SplitFileMeshGenerator::Execute()
 {
   const auto num_mpi = mpi_comm.size();
-  const auto num_partitions = num_mpi == 1 ? num_partitions_ : num_mpi;
+  const auto num_partitions = num_mpi == 1 and num_partitions_ > 0 ? num_partitions_ : num_mpi;
 
   // Only rank 0 builds, partitions, and writes the mesh, while the other ranks wait for the files.
   // A failure there is raised on every rank.
@@ -46,6 +48,10 @@ SplitFileMeshGenerator::Execute()
 
       // Generate final umesh
       current_umesh = GenerateUnpartitionedMesh(current_umesh);
+      OpenSnInvalidArgumentIf(
+        not current_umesh,
+        "SplitFileMeshGenerator: No mesh was generated. inputs must hold a mesh generator, or "
+        "read_only must be True.");
 
       log.Log() << "Writing split-mesh with " << num_partitions << " parts";
       const auto cell_pids = PartitionMesh(*current_umesh, num_partitions);
@@ -57,9 +63,23 @@ SplitFileMeshGenerator::Execute()
   if (mpi_comm.size() == num_partitions)
   {
     log.Log() << "Reading split-mesh";
-    auto mesh_info = ReadSplitMesh();
-
-    grid_ptr = SetupLocalMesh(mesh_info);
+    RunWithCollectiveErrors(
+      [&]
+      {
+        try
+        {
+          auto mesh_info = ReadSplitMesh();
+          grid_ptr = SetupLocalMesh(mesh_info);
+        }
+        catch (const std::ios_base::failure& error)
+        {
+          OpenSnRuntimeError("SplitFileMeshGenerator: Failed to read the split mesh \"" +
+                             file_prefix_ + "_" + std::to_string(mpi_comm.rank()) +
+                             ".cmesh\": " + error.what() + ".");
+        }
+      });
+    grid_ptr->ComputeGeometricInfo();
+    ComputeAndPrintStats(grid_ptr);
 
     log.Log() << "Done reading split-mesh files";
   }
@@ -83,11 +103,12 @@ SplitFileMeshGenerator::WriteSplitMesh(const std::vector<int>& cell_pids,
   const std::filesystem::path dir_path = std::filesystem::absolute(split_mesh_dir_path_);
   std::error_code err;
   std::filesystem::create_directories(dir_path, err);
-  if (err and not std::filesystem::exists(dir_path))
-    throw std::runtime_error("Failed to create directory " + dir_path.string() + ". " +
-                             err.message());
-  if (not std::filesystem::is_directory(dir_path))
-    throw std::runtime_error("Path " + dir_path.string() + " exists but is not a directory.");
+  OpenSnRuntimeErrorIf(err and not std::filesystem::exists(dir_path),
+                       "SplitFileMeshGenerator: Failed to create the directory \"" +
+                         dir_path.string() + "\": " + err.message() + ".");
+  OpenSnRuntimeErrorIf(not std::filesystem::is_directory(dir_path),
+                       "SplitFileMeshGenerator: \"" + dir_path.string() +
+                         "\" exists but is not a directory.");
 
   const auto& vertex_subs = umesh.GetVertextCellSubscriptions();
   const auto& raw_cells = umesh.GetRawCells();
@@ -100,8 +121,9 @@ SplitFileMeshGenerator::WriteSplitMesh(const std::vector<int>& cell_pids,
       dir_path.string() + "/" + file_prefix_ + "_" + std::to_string(pid) + ".cmesh";
 
     std::ofstream ofile(file_path.string(), std::ios_base::binary | std::ios_base::out);
-    if (not ofile.is_open())
-      throw std::runtime_error("Failed to open " + file_path.string() + ".");
+    OpenSnRuntimeErrorIf(not ofile.is_open(),
+                         "SplitFileMeshGenerator: Failed to open \"" + file_path.string() +
+                           "\" for writing.");
 
     // Appropriate cells and vertices to the current part being writting
     std::vector<uint64_t> local_cells_needed;
@@ -215,8 +237,8 @@ SplitFileMeshGenerator::WriteSplitMesh(const std::vector<int>& cell_pids,
     }
     // The stream does not throw, so a failed write or close is visible only in its state.
     ofile.close();
-    if (not ofile)
-      throw std::runtime_error("Failed to write " + file_path.string() + ".");
+    OpenSnRuntimeErrorIf(not ofile,
+                         "SplitFileMeshGenerator: Failed to write \"" + file_path.string() + "\".");
 
     const auto fraction_complete = static_cast<double>(pid) / static_cast<double>(num_partitions);
     if (fraction_complete >= static_cast<double>(aux_counter + 1) * 0.1)
@@ -241,16 +263,17 @@ SplitFileMeshGenerator::ReadSplitMesh() const
   auto& cells = info_block.cells;
   auto& vertices = info_block.vertices;
   std::ifstream ifile(file_path, std::ios_base::binary | std::ios_base::in);
-  if (not ifile.is_open())
-    throw std::runtime_error("Failed to open " + file_path.string() + ".");
+  OpenSnRuntimeErrorIf(not ifile.is_open(),
+                       "SplitFileMeshGenerator: Failed to open \"" + file_path.string() + "\".");
+  ifile.exceptions(std::ios::failbit | std::ios::badbit);
+  const auto file_size = std::filesystem::file_size(file_path);
 
   // Read mesh attributes and general info
   const auto file_num_parts = ReadBinaryValue<int>(ifile);
-  if (mpi_comm.size() != file_num_parts)
-    throw std::logic_error("Split mesh files with prefix \"" + file_prefix_ +
-                           "\" has been created with " + std::to_string(file_num_parts) +
-                           " parts but is now being read with " + std::to_string(mpi_comm.size()) +
-                           " processes.");
+  OpenSnLogicalErrorIf(mpi_comm.size() != file_num_parts,
+                       "SplitFileMeshGenerator: The split mesh files with prefix \"" +
+                         file_prefix_ + "\" have " + std::to_string(file_num_parts) +
+                         " parts, but the run has " + std::to_string(mpi_comm.size()) + " ranks.");
 
   info_block.dimension = ReadBinaryValue<unsigned int>(ifile);
   info_block.coord_sys = static_cast<CoordinateSystemType>(ReadBinaryValue<int>(ifile));
@@ -267,8 +290,12 @@ SplitFileMeshGenerator::ReadSplitMesh() const
   {
     const auto bid = ReadBinaryValue<uint64_t>(ifile);
     const auto num_chars = ReadBinaryValue<size_t>(ifile);
+    OpenSnRuntimeErrorIf(
+      num_chars > file_size or num_chars > std::numeric_limits<std::streamsize>::max(),
+      "SplitFileMeshGenerator: Boundary name " + std::to_string(b) + " in \"" + file_path.string() +
+        "\" has an invalid length (" + std::to_string(num_chars) + ").");
     std::string bname(num_chars, ' ');
-    ifile.read(bname.data(), static_cast<int>(num_chars));
+    ifile.read(bname.data(), static_cast<std::streamsize>(num_chars));
     info_block.boundary_id_map.insert(std::make_pair(bid, bname));
   }
 
@@ -333,6 +360,7 @@ SplitFileMeshGenerator::GetInputParameters()
                               "The number of partitions to generate. If zero will "
                               "default to the number of MPI processes. Is "
                               "ignored if the number of MPI processes > 1.");
+  params.ConstrainParameterRange("num_partitions", AllowableRangeLowLimit::New(0));
 
   params.AddOptionalParameter(
     "split_mesh_dir_path",
@@ -357,7 +385,7 @@ SplitFileMeshGenerator::GetInputParameters()
 std::shared_ptr<SplitFileMeshGenerator>
 SplitFileMeshGenerator::Create(const ParameterBlock& params)
 {
-  return CreateObject<SplitFileMeshGenerator>("mesh::SplitFileMeshGenerator", params);
+  return CreateObject<SplitFileMeshGenerator>("SplitFileMeshGenerator", params);
 }
 
 std::shared_ptr<Mesh>
@@ -386,9 +414,6 @@ SplitFileMeshGenerator::SetupLocalMesh(SplitMeshInfo& mesh_info)
   grid_ptr->SetExtruded(mesh_info.extruded);
   grid_ptr->SetOrthoAttributes(mesh_info.ortho_attributes);
   grid_ptr->SetGlobalVertexCount(mesh_info.num_global_vertices);
-  grid_ptr->ComputeGeometricInfo();
-
-  ComputeAndPrintStats(grid_ptr);
 
   return grid_ptr;
 }

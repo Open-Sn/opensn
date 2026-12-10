@@ -61,7 +61,8 @@ public:
 
   virtual AsynchronousCommunicator* GetCommunicator()
   {
-    OpenSnLogicalError("Method not implemented");
+    OpenSnInternalError("Sweep: Angle set " + std::to_string(GetID()) +
+                        " has no asynchronous communicator.");
   }
 
   /**

@@ -3,6 +3,7 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/sweep_wgs_context.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "framework/utils/error.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/preconditioning/lbs_shell_operations.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/vecops/lbs_vecops.h"
 #include "framework/math/petsc_utils/petsc_utils.h"
@@ -40,7 +41,8 @@ GetSchedulingAlgorithm(const std::string& sweep_type, bool use_gpu, bool fused_a
       return SchedulingAlgorithm::FIRST_IN_FIRST_OUT;
   }
   else
-    throw std::runtime_error("Unsupported sweep scheduling algorithm: " + sweep_type + "\n");
+    OpenSnRuntimeError("Sweep scheduling: Unsupported sweep_type \"" + sweep_type +
+                       "\". Expected \"AAH\" or \"CBC\".");
 }
 
 } // namespace

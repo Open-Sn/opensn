@@ -23,12 +23,12 @@ namespace
 {
 
 std::shared_ptr<NLKEigenAGSContext>
-GetNLKAGSContextPtr(const std::shared_ptr<NonLinearSolverContext>& context,
-                    const std::string& func_name)
+GetNLKAGSContextPtr(const std::shared_ptr<NonLinearSolverContext>& context)
 {
   auto nlk_ags_context = std::dynamic_pointer_cast<NLKEigenAGSContext>(context);
-  if (not nlk_ags_context)
-    throw std::runtime_error(func_name + ": context casting failure");
+  OpenSnRuntimeErrorIf(
+    not nlk_ags_context,
+    "The nonlinear k-eigenvalue AGS solver does not have a k-eigenvalue AGS context.");
   return nlk_ags_context;
 }
 
@@ -44,16 +44,17 @@ NLKEigenvalueAGSSolver::Solve()
 void
 NLKEigenvalueAGSSolver::PreSetupCallback()
 {
-  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_, __PRETTY_FUNCTION__);
+  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_);
 
   auto& lbs_problem = nl_context_ptr->lbs_problem;
   nl_context_ptr->groupset_ids.clear();
   for (const auto& groupset : lbs_problem->GetGroupsets())
   {
     // NonLinearKEigenSolver::CheckRequirements rejects this before the solve.
-    OpenSnLogicalErrorIf((groupset.apply_wgdsa or groupset.apply_tgdsa) and
-                           lbs_problem->GetNumGroupsets() > 1,
-                         "DSA preconditioning of a multi-groupset nonlinear k-eigenvalue solve.");
+    OpenSnInternalErrorIf((groupset.apply_wgdsa or groupset.apply_tgdsa) and
+                            lbs_problem->GetNumGroupsets() > 1,
+                          lbs_problem->GetName() + ": Groupset " + std::to_string(groupset.id) +
+                            " applies DSA in a multi-groupset nonlinear k-eigenvalue solve.");
     nl_context_ptr->groupset_ids.push_back(groupset.id);
   }
 }
@@ -61,7 +62,7 @@ NLKEigenvalueAGSSolver::PreSetupCallback()
 void
 NLKEigenvalueAGSSolver::SetMonitor()
 {
-  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_, __PRETTY_FUNCTION__);
+  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_);
 
   auto& lbs_problem = nl_context_ptr->lbs_problem;
   if (lbs_problem->GetOptions().verbose_outer_iterations)
@@ -80,7 +81,7 @@ NLKEigenvalueAGSSolver::SetMonitor()
 void
 NLKEigenvalueAGSSolver::SetSystemSize()
 {
-  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_, __PRETTY_FUNCTION__);
+  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_);
 
   auto& lbs_problem = nl_context_ptr->lbs_problem;
   std::tie(num_local_dofs_, num_global_dofs_) = lbs_problem->GetNumPhiIterativeUnknowns();
@@ -97,7 +98,7 @@ NLKEigenvalueAGSSolver::SetSystem()
 void
 NLKEigenvalueAGSSolver::SetFunction()
 {
-  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_, __PRETTY_FUNCTION__);
+  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_);
 
   OpenSnPETScCall(SNESSetFunction(
     nl_solver_, r_, NLKEigenResidualFunction, &nl_context_ptr->kresid_func_context));
@@ -113,7 +114,7 @@ NLKEigenvalueAGSSolver::SetJacobian()
 void
 NLKEigenvalueAGSSolver::SetInitialGuess()
 {
-  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_, __PRETTY_FUNCTION__);
+  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_);
 
   auto& lbs_problem = nl_context_ptr->lbs_problem;
   const auto& groupset_ids = nl_context_ptr->groupset_ids;
@@ -125,7 +126,7 @@ NLKEigenvalueAGSSolver::SetInitialGuess()
 void
 NLKEigenvalueAGSSolver::PostSolveCallback()
 {
-  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_, __PRETTY_FUNCTION__);
+  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_);
 
   auto& lbs_problem = nl_context_ptr->lbs_problem;
   const auto& groupset_ids = nl_context_ptr->groupset_ids;
@@ -140,7 +141,9 @@ NLKEigenvalueAGSSolver::PostSolveCallback()
   double k_eff =
     ComputeFissionProduction(*lbs_problem, lbs_problem->GetPhiNewLocal().ConstBlocks());
   OpenSnLogicalErrorIf(k_eff <= 0.0 or not std::isfinite(k_eff),
-                       "NLKE produced a non-positive or non-finite final k-effective.");
+                       lbs_problem->GetName() +
+                         ": The nonlinear k-eigenvalue solve produced a final k-eigenvalue of " +
+                         ValueStr(k_eff) + ". Expected a finite positive value.");
   nl_context_ptr->kresid_func_context.k_eff = k_eff;
 
   PetscInt number_of_func_evals = 0;

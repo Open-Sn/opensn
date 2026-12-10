@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
+#include "framework/utils/error.h"
 #include "framework/math/quadratures/angular/angular_quadrature.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
 #include <fstream>
+#include <limits>
 
 namespace opensn
 {
@@ -137,8 +139,13 @@ LBSGroupset::GetInputParameters()
     "inner_linear_method",
     AllowableRangeList::New(
       {"classic_richardson", "petsc_richardson", "petsc_gmres", "petsc_fgmres", "petsc_bicgstab"}));
-  params.ConstrainParameterRange("l_abs_tol", AllowableRangeLowLimit::New(1.0e-18));
+  params.ConstrainParameterRange(
+    "l_abs_tol", AllowableRangeLowHighLimit::New(1.0e-18, std::numeric_limits<double>::max()));
   params.ConstrainParameterRange("l_max_its", AllowableRangeLowLimit::New(0));
+  params.ConstrainParameterRange(
+    "wgdsa_l_abs_tol", AllowableRangeLowHighLimit::New(0.0, std::numeric_limits<double>::max()));
+  params.ConstrainParameterRange(
+    "tgdsa_l_abs_tol", AllowableRangeLowHighLimit::New(0.0, std::numeric_limits<double>::max()));
   params.ConstrainParameterRange("gmres_restart_interval", AllowableRangeLowLimit::New(1));
   params.ConstrainParameterRange(
     "wgdsa_solver_policy",
@@ -220,12 +227,17 @@ LBSGroupset::LBSGroupset( // NOLINT(cppcoreguidelines-pro-type-member-init)
   // Add groups
   const auto groups_from_to = params.GetParamVectorValue<unsigned int>("groups_from_to");
   OpenSnInvalidArgumentIf(groups_from_to.size() != 2,
-                          "Parameter \"groups_from_to\" can only have 2 entries");
+                          lbs_problem.GetName() + ": groups_from_to of groupset " +
+                            std::to_string(id) + " has " + std::to_string(groups_from_to.size()) +
+                            " entries. Expected 2.");
 
   first_group = groups_from_to[0];
   last_group = groups_from_to[1];
   OpenSnInvalidArgumentIf(last_group < first_group,
-                          "\"to\" field is less than the \"from\" field.");
+                          lbs_problem.GetName() + ": groups_from_to of groupset " +
+                            std::to_string(id) + " is [" + std::to_string(first_group) + ", " +
+                            std::to_string(last_group) +
+                            "]. The last group must not be less than the first.");
   size = last_group - first_group + 1;
 
   // Add quadrature

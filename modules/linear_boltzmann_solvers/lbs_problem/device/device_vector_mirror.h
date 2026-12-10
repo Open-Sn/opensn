@@ -4,6 +4,7 @@
 #pragma once
 
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset_blocked_vector.h"
+#include "framework/utils/error.h"
 #include "caribou/main.hpp"
 #include <cstddef>
 #include <stdexcept>
@@ -57,9 +58,9 @@ public:
 private:
   void CheckSize() const
   {
-    if (host_.Size() != device_.size())
-      throw std::logic_error("DeviceVectorMirror: the host vector was resized after the device "
-                             "copy was allocated.");
+    OpenSnInternalErrorIf(host_.Size() != device_.size(),
+                          "Device vector mirror: The host vector was resized after the device "
+                          "copy was allocated.");
   }
 
   GroupsetBlockedVector& host_;

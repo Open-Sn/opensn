@@ -3,6 +3,7 @@
 
 #include "framework/graphs/kba_graph_partitioner.h"
 #include "framework/utils/utils.h"
+#include "framework/utils/error.h"
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
 #include <algorithm>
@@ -42,7 +43,7 @@ KBAGraphPartitioner::GetInputParameters()
 std::shared_ptr<KBAGraphPartitioner>
 KBAGraphPartitioner::Create(const ParameterBlock& params)
 {
-  return CreateObject<KBAGraphPartitioner>("mesh::KBAGraphPartitioner", params);
+  return CreateObject<KBAGraphPartitioner>("KBAGraphPartitioner", params);
 }
 
 KBAGraphPartitioner::KBAGraphPartitioner(const InputParameters& params)
@@ -65,8 +66,8 @@ KBAGraphPartitioner::KBAGraphPartitioner(const InputParameters& params)
     if (cuts.size() != (n - 1))
     {
       std::ostringstream err;
-      err << "The number of cuts supplied for \"" << name << "cuts\" is not equal to n" << name
-          << "-1.";
+      err << "KBAGraphPartitioner: " << name << "cuts has " << cuts.size() << " entries, but n"
+          << name << " = " << n << " requires " << n - 1 << ".";
       OpenSnInvalidArgument(err.str());
     }
     if (cuts.empty())
@@ -76,7 +77,8 @@ KBAGraphPartitioner::KBAGraphPartitioner(const InputParameters& params)
     for (size_t c = 0; c < cuts.size(); ++c)
       OpenSnInvalidArgumentIf(not std::isfinite(cuts[c]) or (c > 0 and cuts[c] <= cuts[c - 1]),
                               "KBAGraphPartitioner: " + std::string(name) +
-                                "cuts must be finite and strictly increasing.");
+                                "cuts must be finite and strictly increasing. Entry " +
+                                std::to_string(c) + " is " + ValueStr(cuts[c]) + ".");
   } // for each coordinate
 }
 
@@ -139,10 +141,13 @@ KBAGraphPartitioner::Partition(const std::vector<std::vector<uint64_t>>& graph,
 {
   log.Log0Verbose1() << "Partitioning with KBAGraphPartitioner";
 
-  OpenSnLogicalErrorIf(centroids.size() != graph.size(),
-                       "Graph number of entries not equal to centroids' number of entries.");
+  OpenSnInternalErrorIf(centroids.size() != graph.size(),
+                        "KBAGraphPartitioner: The graph has " + std::to_string(graph.size()) +
+                          " cells, but " + std::to_string(centroids.size()) +
+                          " centroids were given.");
   OpenSnInvalidArgumentIf(number_of_parts < 1,
-                          "KBAGraphPartitioner: the number of partitions must be at least 1.");
+                          "KBAGraphPartitioner: The number of partitions (" +
+                            std::to_string(number_of_parts) + ") must be at least 1.");
   const auto num_parts = static_cast<size_t>(number_of_parts);
   const size_t num_cells = graph.size();
 
@@ -223,7 +228,7 @@ KBAGraphPartitioner::Partition(const std::vector<std::vector<uint64_t>>& graph,
       if (num_cells > 0 and cells_per_slab[d][slab] == 0)
       {
         std::ostringstream err;
-        err << "KBAGraphPartitioner: no cell centroid lies in " << name << " slab " << slab
+        err << "KBAGraphPartitioner: No cell centroid lies in " << name << " slab " << slab
             << " of " << n << ". Every slab must contain cells. Check " << name
             << "cuts against the mesh extent.";
         OpenSnInvalidArgument(err.str());

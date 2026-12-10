@@ -273,7 +273,7 @@ WrapLBS(py::module& slv)
         imported CEPXS response plus the CSDA energy-space contribution.
     power_normalization_target : float, default=-1.0
         If positive, scale the derived field function so that the raw power field would
-        integrate to this total power.
+        integrate to this total power. Must be finite.
 
     Notes
     -----
@@ -315,7 +315,7 @@ WrapLBS(py::module& slv)
     Parameters
     ----------
     power_normalization_target : float
-        Target total power (must be positive). The returned factor is
+        Target total power (must be finite and positive). The returned factor is
         ``power_normalization_target / global_total_power``, where ``global_total_power`` is the
         same MPI-reduced, kappa-weighted total power ``CreateFieldFunction(..., "power", ...)``
         and the ``power`` field function use.
@@ -358,7 +358,8 @@ WrapLBS(py::module& slv)
       }
       else
       {
-        throw std::invalid_argument("Unknown scalar_flux_iterate value: \"" + scalar_flux_iterate + "\".");
+        OpenSnInvalidArgument(self.GetName() + ": Unknown scalar_flux_iterate \"" +
+                              scalar_flux_iterate + "\". Expected \"old\" or \"new\".");
       }
       return ComputeFissionRate(self, phi_ptr->ConstBlocks());
     },
@@ -401,7 +402,8 @@ WrapLBS(py::module& slv)
       }
       else
       {
-        throw std::invalid_argument("Unknown scalar_flux_iterate value: \"" + scalar_flux_iterate + "\".");
+        OpenSnInvalidArgument(self.GetName() + ": Unknown scalar_flux_iterate \"" +
+                              scalar_flux_iterate + "\". Expected \"old\" or \"new\".");
       }
       return ComputeFissionProduction(self, phi_ptr->ConstBlocks());
     },
@@ -498,6 +500,11 @@ WrapLBS(py::module& slv)
     ----------
     file_base: str
         File basename.
+
+    Raises
+    ------
+    RuntimeError
+        If the file cannot be written.
     )",
     py::arg("file_base")
   );
@@ -519,6 +526,11 @@ WrapLBS(py::module& slv)
     ----------
     file_base: str
         File basename.
+
+    Raises
+    ------
+    RuntimeError
+        If the file cannot be written.
     )",
     py::arg("file_base")
   );
@@ -627,7 +639,10 @@ WrapLBS(py::module& slv)
     ------
     ValueError
         If the problem has an uncollided flux, whose stored angular flux holds only the collided
-        part.
+        part, or if the problem does not store angular fluxes. Enable ``options.save_angular_flux``
+        before the solve to retain them.
+    RuntimeError
+        If the file cannot be written.
     )",
     py::arg("file_base")
   );
@@ -725,8 +740,10 @@ WrapLBS(py::module& slv)
       for (py::handle surface : surfaces)
         surface_ids.push_back(surface.cast<std::string>());
 
-      if (partition.has_value() and *partition < 0)
-        throw std::invalid_argument("ReadSurfaceAngularFluxes: partition must be non-negative.");
+      OpenSnInvalidArgumentIf(partition.has_value() and *partition < 0,
+                              "ReadSurfaceAngularFluxes: partition (" +
+                                std::to_string(partition.value_or(0)) +
+                                ") must be non-negative.");
       const auto file_id = partition.has_value() ? static_cast<uint64_t>(*partition)
                                                  : static_cast<uint64_t>(opensn::mpi_comm.rank());
       const auto surface_fluxes =
@@ -864,8 +881,8 @@ WrapLBS(py::module& slv)
             sources.push_back(source.cast<std::shared_ptr<PointSource>>());
         }
         else
-          throw std::invalid_argument("SetPointSources: unknown argument '" + c_key +
-                                      "'; expected 'point_sources' or 'clear_point_sources'.");
+          OpenSnInvalidArgument(self.GetName() + ": Unknown SetPointSources argument \"" + c_key +
+                                "\". Expected point_sources or clear_point_sources.");
       }
       self.SetPointSources(sources, clear);
     },
@@ -880,7 +897,7 @@ WrapLBS(py::module& slv)
         List of new point sources to be added to the problem. When both arguments are given,
         the current sources are cleared before the new ones are added, regardless of keyword
         order. The new list is validated as a whole: a rejected call leaves the problem's
-        sources unchanged.
+        sources unchanged. Null entries are rejected.
 
     Notes
     -----
@@ -907,9 +924,9 @@ WrapLBS(py::module& slv)
             sources.push_back(source.cast<std::shared_ptr<VolumetricSource>>());
         }
         else
-          throw std::invalid_argument("SetVolumetricSources: unknown argument '" + c_key +
-                                      "'; expected 'volumetric_sources' or "
-                                      "'clear_volumetric_sources'.");
+          OpenSnInvalidArgument(self.GetName() + ": Unknown SetVolumetricSources argument \"" +
+                                c_key + "\". Expected volumetric_sources or "
+                                "clear_volumetric_sources.");
       }
       self.SetVolumetricSources(sources, clear);
     },
@@ -924,7 +941,7 @@ WrapLBS(py::module& slv)
         List of new volumetric sources to be added to the problem. When both arguments are given,
         the current sources are cleared before the new ones are added, regardless of keyword
         order. The new list is validated as a whole: a rejected call leaves the problem's
-        sources unchanged.
+        sources unchanged. Null entries are rejected.
 
     Notes
     -----
@@ -955,8 +972,8 @@ WrapLBS(py::module& slv)
           }
         }
         else
-          throw std::invalid_argument("SetXSMap: unknown argument '" + c_key +
-                                      "'; expected 'xs_map'.");
+          OpenSnInvalidArgument(self.GetName() + ": Unknown SetXSMap argument \"" + c_key +
+                                "\". Expected xs_map.");
       }
       self.SetBlockID2XSMap(xs_map);
     },
@@ -1639,9 +1656,9 @@ WrapLBS(py::module& slv)
           }
         }
         else
-          throw std::invalid_argument("SetBoundaryOptions: unknown argument '" + c_key +
-                                      "'; expected 'boundary_conditions' or "
-                                      "'clear_boundary_conditions'.");
+          OpenSnInvalidArgument(self.GetName() + ": Unknown SetBoundaryOptions argument \"" +
+                                c_key + "\". Expected boundary_conditions or "
+                                "clear_boundary_conditions.");
       }
       if (clear_boundary_conditions or not boundary_params.empty())
         self.SetBoundaryOptions(boundary_params, clear_boundary_conditions);
@@ -1821,9 +1838,9 @@ WrapLBS(py::module& slv)
         {
           const auto sname = name.cast<std::string>();
           const auto bid = self.FindBoundaryID(sname);
-          if (not bid.has_value())
-            throw std::invalid_argument("ComputeLeakage: Boundary name '" + sname +
-                                        "' is not valid for this problem.");
+          OpenSnInvalidArgumentIf(not bid.has_value(),
+                                  self.GetName() + ": ComputeLeakage boundary \"" + sname +
+                                    "\" is not a boundary of the problem.");
           bndry_ids.push_back(*bid);
         }
       }
@@ -2426,9 +2443,9 @@ WrapTransient(py::module& slv)
     pyopensn.solver.DiscreteOrdinatesProblem : DiscreteOrdinatesProblem
         Existing discrete ordinates problem instance.
     dt : float, optional, default=2.0e-3
-        Time step size used during the simulation.
+        Finite time step size used during the simulation.
     stop_time : float, optional, default=0.1
-        Absolute end time of the transient, not a duration. A solver that starts after
+        Finite absolute end time of the transient, not a duration. A solver that starts after
         another one on the same problem continues from that problem's time.
     theta : float, optional, default=0.5
         Time differencing scheme parameter.
@@ -2482,7 +2499,7 @@ WrapTransient(py::module& slv)
     Parameters
     ----------
     dt : float
-        New timestep size.
+        Finite positive timestep size.
     )");
   transient_solver.def(
     "SetTheta",
@@ -2493,7 +2510,7 @@ WrapTransient(py::module& slv)
     Parameters
     ----------
     theta : float
-        Theta value between 1.0e-16 and 1.
+        Finite theta value greater than zero and at most one.
     )");
   transient_solver.def(
     "Advance",
@@ -2606,8 +2623,10 @@ WrapTransient(py::module& slv)
     -----
     This solver applies no extra normalization to the balance table.
 
-    The transient inventory terms currently use the end-of-step rate balance to
-    estimate the timestep inventory change.
+    For a completed timestep, the rates use the theta-stage flux and the
+    sources and boundaries at the start time plus theta times the timestep.
+    The predicted inventory change is the timestep multiplied by this
+    stage rate balance. The actual change uses the start and end states.
     )"
   );
   slv.attr("BackwardEuler") = 1.0;
