@@ -35,17 +35,16 @@ rank = MPI.COMM_WORLD.rank
 barrier = MPI.COMM_WORLD.Barrier
 global_sum = MPI.COMM_WORLD.allreduce
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.aquad import GLCProductQuadrature2DRZ
-    from pyopensn.fieldfunc import FieldFunctionInterpolationVolume
-    from pyopensn.logvol import RPPLogicalVolume
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.post import VolumePostprocessor
-    from pyopensn.response import ResponseEvaluator
-    from pyopensn.solver import DiscreteOrdinatesCurvilinearProblem, SteadyStateSourceSolver
-    from pyopensn.source import PointSource, VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.aquad import GLCProductQuadrature2DRZ
+from pyopensn.fieldfunc import FieldFunctionInterpolationVolume
+from pyopensn.logvol import RPPLogicalVolume
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.post import VolumePostprocessor
+from pyopensn.response import ResponseEvaluator
+from pyopensn.solver import DiscreteOrdinatesCurvilinearProblem, SteadyStateSourceSolver
+from pyopensn.source import PointSource, VolumetricSource
+from pyopensn.xs import MultiGroupXS
 
 
 def make_problem(grid, xs, bcs, **sources):

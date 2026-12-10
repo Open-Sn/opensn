@@ -14,13 +14,12 @@ scalar flux by Q/sigma_t = 1.
 from mpi4py import MPI
 rank = MPI.COMM_WORLD.rank
 
-if "opensn_console" not in globals():
-    from pyopensn.aquad import GLCProductQuadrature2DXY
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.post import VolumePostprocessor
-    from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
-    from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+from pyopensn.aquad import GLCProductQuadrature2DXY
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.post import VolumePostprocessor
+from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
+from pyopensn.source import VolumetricSource
+from pyopensn.xs import MultiGroupXS
 
 
 def make_problem(grid, sweep_type, fused_aao_sweep, **extra_options):

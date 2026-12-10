@@ -6,8 +6,17 @@ The bindings are generated using the `pybind11 <https://github.com/pybind/pybind
 library. Additional packages such as `NumPy <https://numpy.org>`_ are also
 required to build the bindings.
 
-Currently, there are two ways to access the Python bindings: either through a
-**console** or through a **module**.
+There are two ways to access the Python bindings: through the **console** or
+through the **module**. Both provide the same ``pyopensn`` package with the same
+submodules, so inputs import the same names in both. ``py_pyopensn`` binds the
+package. The module calls it when Python imports it, and the console, which
+does not load the module, registers it as a built-in module. An application
+built on the console binds its own classes in a submodule with
+``Console::BindModule(submodule, bind_function)``, so that its inputs import
+them from ``pyopensn.<submodule>``. An application links the ``opensn::opensn``
+and ``opensn::libopensnpy`` CMake targets. ``libopensnpy`` holds the console,
+which provides ``pyopensn`` as a built-in module, and links
+``opensn::libopensnpy_bindings``, the bindings that the Python module also uses.
 
 All binding code is located in the ``python/lib`` directory.
 
@@ -19,7 +28,7 @@ namespaces to organize related functionality:
 
 - ``aquad`` — for angular quadrature
 - ``context`` — for program context and settings, such as verbosity, color
-  output, and Caliper profiling (accessible only through the module)
+  output, and Caliper profiling
 - ``fieldfunc`` — for field functions
 - ``logvol`` — for logical volumes
 - ``math`` — for math-related functionality

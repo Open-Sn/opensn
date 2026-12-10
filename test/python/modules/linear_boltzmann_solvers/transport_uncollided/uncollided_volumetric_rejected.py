@@ -10,12 +10,11 @@ from mpi4py import MPI
 rank = MPI.COMM_WORLD.rank
 size = MPI.COMM_WORLD.size
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.mesh import ExtruderMeshGenerator, FromFileMeshGenerator
-    from pyopensn.solver import UncollidedProblem
-    from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.mesh import ExtruderMeshGenerator, FromFileMeshGenerator
+from pyopensn.solver import UncollidedProblem
+from pyopensn.source import VolumetricSource
+from pyopensn.xs import MultiGroupXS
 
 sys.path.append(os.path.dirname(__file__))
 extruded_mesh = importlib.import_module("uncollided_unstructured_utils").extruded_mesh

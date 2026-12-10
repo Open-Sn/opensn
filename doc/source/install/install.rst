@@ -220,11 +220,17 @@ console application ``opensn`` and a Python module ``pyopensn``.
 
 Classes and functions in the Python interface are detailed in :ref:`pyapi`.
 
-.. attention::
+An input imports OpenSn's classes and functions from the submodules of
+``pyopensn``, and the same input runs in the console and with the module:
 
-   The console and the module are **not compatible** with each other. Attempting
-   to import the module within the console will result in an import error. Users
-   should select one approach and maintain consistent coding style throughout.
+.. code-block:: python
+
+   from pyopensn.mesh import OrthogonalMeshGenerator
+   from pyopensn.solver import DiscreteOrdinatesProblem
+
+The console does not load the Python module. It is built with the same
+bindings and provides ``pyopensn`` itself, so it runs inputs without the
+module installed, and a ``pyopensn`` installed in its Python is not used.
 
 Console application
 ^^^^^^^^^^^^^^^^^^^
@@ -272,12 +278,15 @@ To compile the console application:
       LD_PRELOAD=$(clang -print-file-name=libclang_rt.asan.so) \
         ASAN_OPTIONS=detect_leaks=0 python3 input.py
 
-.. danger::
+.. note::
 
-   In the console application, all classes and functions are implicitly imported
-   into the ``__main__`` module at startup. Therefore, omit submodule prefixes
-   when referring to class or function names. Additionally, avoid redefining any
-   **OpenSn** class or function names to prevent naming conflicts.
+   Earlier consoles did not provide ``pyopensn``. They defined every class and
+   function in the input's globals, and ``opensn_console``, which inputs
+   checked to import from ``pyopensn`` only with the module. The console still
+   defines these names, so such inputs run, and it warns when an input uses a
+   name without importing it or checks for ``opensn_console``. These names are
+   deprecated, and a future release will remove them. Import from ``pyopensn``
+   instead.
 
 The console initializes and finalizes MPI on ``MPI_COMM_WORLD``. An input uses
 ``mpi4py`` for its own MPI work, as it does with the module, and ``mpi4py``
@@ -289,6 +298,13 @@ neither initializes nor finalizes MPI in the console:
 
    rank = MPI.COMM_WORLD.rank
    size = MPI.COMM_WORLD.size
+
+Finalization differs. In the console, ``context.Finalize`` does nothing, and
+an input that calls ``MPI.Finalize()`` stops the console with an error. A
+notebook that finalizes OpenSn and MPI itself, as Jupyter requires, does so
+only when it runs under IPython, as the documentation of
+``context.Finalize`` shows. The same input then runs in the console and with
+the module.
 
 GPU builds
 ^^^^^^^^^^

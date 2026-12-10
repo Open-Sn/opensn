@@ -19,24 +19,23 @@ from mpi4py import MPI
 size = MPI.COMM_WORLD.size
 rank = MPI.COMM_WORLD.rank
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.aquad import GLCProductQuadrature3DXYZ
-    from pyopensn.logvol import RPPLogicalVolume
-    from pyopensn.fieldfunc import (
-        FieldFunctionInterpolationPoint,
-        FieldFunctionInterpolationVolume,
-    )
-    from pyopensn.math import Vector3
-    from pyopensn.mesh import ExtruderMeshGenerator, FromFileMeshGenerator
-    from pyopensn.solver import (
-        DiscreteOrdinatesProblem,
-        SteadyStateSourceSolver,
-        UncollidedProblem,
-        UncollidedSolver,
-    )
-    from pyopensn.source import PointSource
-    from pyopensn.xs import MultiGroupXS
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.aquad import GLCProductQuadrature3DXYZ
+from pyopensn.logvol import RPPLogicalVolume
+from pyopensn.fieldfunc import (
+    FieldFunctionInterpolationPoint,
+    FieldFunctionInterpolationVolume,
+)
+from pyopensn.math import Vector3
+from pyopensn.mesh import ExtruderMeshGenerator, FromFileMeshGenerator
+from pyopensn.solver import (
+    DiscreteOrdinatesProblem,
+    SteadyStateSourceSolver,
+    UncollidedProblem,
+    UncollidedSolver,
+)
+from pyopensn.source import PointSource
+from pyopensn.xs import MultiGroupXS
 
 sys.path.append(os.path.dirname(__file__))
 uncollided_utils = importlib.import_module("uncollided_unstructured_utils")

@@ -29,16 +29,15 @@ ASSET_XS_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../..
 size = MPI.COMM_WORLD.size
 rank = MPI.COMM_WORLD.rank
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.solver import (
-        DiscreteOrdinatesProblem,
-        PowerIterationKEigenSolver,
-        TransientSolver,
-    )
-    from pyopensn.aquad import GLCProductQuadrature3DXYZ
-    from pyopensn.xs import MultiGroupXS
-    from pyopensn.mesh import OrthogonalMeshGenerator
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.solver import (
+    DiscreteOrdinatesProblem,
+    PowerIterationKEigenSolver,
+    TransientSolver,
+)
+from pyopensn.aquad import GLCProductQuadrature3DXYZ
+from pyopensn.xs import MultiGroupXS
+from pyopensn.mesh import OrthogonalMeshGenerator
 
 
 def read_block_values(path, block_name):

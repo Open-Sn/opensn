@@ -695,7 +695,7 @@ if(OPENSN_WITH_PYTHON)
         RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
     )
   install(
-        TARGETS libopensnpy
+        TARGETS libopensnpy libopensnpy_bindings
         EXPORT openSnTargets
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}

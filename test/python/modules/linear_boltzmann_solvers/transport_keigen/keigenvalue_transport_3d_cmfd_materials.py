@@ -36,25 +36,14 @@ def MPIAllReduce(value, operation):
     return MPI.COMM_WORLD.allreduce(value, op=operations[operation])
 
 
-if "opensn_console" not in globals():
-    import argparse
-    import ast
-
-    parser = argparse.ArgumentParser(add_help=False)
-    parser.add_argument("--py", action="append", default=[])
-    arguments, _ = parser.parse_known_args()
-    for assignment in arguments.py:
-        key, value = assignment.split("=", 1)
-        globals()[key] = ast.literal_eval(value)
-
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.mesh import (
-        OrthogonalMeshGenerator, DistributedMeshGenerator, ExtruderMeshGenerator,
-        KBAGraphPartitioner)
-    from pyopensn.xs import MultiGroupXS
-    from pyopensn.aquad import GLCProductQuadrature3DXYZ
-    from pyopensn.solver import (
-        DiscreteOrdinatesProblem, PowerIterationKEigenSolver, CMFDAcceleration)
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.mesh import (
+    OrthogonalMeshGenerator, DistributedMeshGenerator, ExtruderMeshGenerator,
+    KBAGraphPartitioner)
+from pyopensn.xs import MultiGroupXS
+from pyopensn.aquad import GLCProductQuadrature3DXYZ
+from pyopensn.solver import (
+    DiscreteOrdinatesProblem, PowerIterationKEigenSolver, CMFDAcceleration)
 
 
 def write_xs(filename, totals, absorption):

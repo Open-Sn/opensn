@@ -11,13 +11,12 @@ from mpi4py import MPI
 rank = MPI.COMM_WORLD.rank
 barrier = MPI.COMM_WORLD.Barrier
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.xs import MultiGroupXS
-    from pyopensn.aquad import GLProductQuadrature1DSlab
-    from pyopensn.solver import DiscreteOrdinatesProblem, PowerIterationKEigenSolver
-    from pyopensn.post import CrossSectionSensitivityPostprocessor
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.xs import MultiGroupXS
+from pyopensn.aquad import GLProductQuadrature1DSlab
+from pyopensn.solver import DiscreteOrdinatesProblem, PowerIterationKEigenSolver
+from pyopensn.post import CrossSectionSensitivityPostprocessor
 
 
 def remove_rank_file(prefix):

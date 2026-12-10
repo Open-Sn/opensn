@@ -7,8 +7,7 @@ Read a cross section file, create a scaled copy, and print out some components t
 import pprint
 import logging
 
-if "opensn_console" not in globals():
-    from pyopensn.xs import MultiGroupXS
+from pyopensn.xs import MultiGroupXS
 
 
 def dump(o):

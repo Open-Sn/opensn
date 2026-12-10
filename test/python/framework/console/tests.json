@@ -42,5 +42,15 @@
         "abs_tol": 0
       }
     ]
+  },
+  {
+    "file": "deprecated_console_names.py",
+    "comment": "An input written for earlier consoles, which checks opensn_console and in the console uses the names the console defines without importing them, runs and gets pyopensn's classes",
+    "num_procs": 1,
+    "checks": [
+      {"type": "KeyValuePair", "key": "SAME_OBJECT_AS_PYOPENSN=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "LOG_FROM_PYOPENSN=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "VECTOR_NORM=", "goldvalue": 5.0, "abs_tol": 0}
+    ]
   }
 ]
