@@ -395,42 +395,26 @@ After five consecutive skips CMFD warns that the power iteration proceeds withou
 Migrating From Earlier Parameters
 =================================
 
-Earlier releases exposed the method's internals as parameters. These names are still accepted
-for one release with a warning that names the replacement:
+Earlier releases exposed the method's internals as parameters. They were removed, so an input
+that sets one of them is rejected:
 
-.. list-table::
-   :header-rows: 1
-
-   * - Earlier parameter
-     - Replacement
-   * - ``aggregation_size=n``
-     - ``coarse_mesh={"type": t, "size": n}``, with ``t`` the aggregation type in use,
-       ``"local_aggregation"`` by default
-   * - ``group_aggregation_size=s``
-     - ``coarse_groups=ceil(G / s)``. This gives the same number of coarse groups, but their
-       boundaries can move: with ``G = 7``, ``s = 5`` gives groups of 5 and 2, and
-       ``coarse_groups=2`` gives 4 and 3. Iteration counts can then change.
-   * - ``allow_mixed_material_aggregation=True``
-     - Remove it. ``False`` is an error. Aggregates may now always contain several materials,
-       where earlier releases kept each aggregate within one mesh block by default, so the
-       default aggregates and the iteration counts change.
-   * - ``update_wgs_max_its=n``
-     - ``sweeps_per_update=n`` on the power iteration solver
-   * - ``balance_residual_tolerance``
-     - ``fission_source_tol`` on the power iteration solver
-   * - ``current_closure="partial"``
-     - Remove it. ``"net"`` is an error.
-   * - ``relaxation=1``
-     - Remove it. Other values are errors.
-   * - ``inactive_iterations=0``
-     - Remove it. Other values are errors.
-   * - ``update_wgs_abs_tol``, ``correction_max_attempts``, ``correction_min_damping``
-     - Remove them.
-   * - ``coarse_solver_policy``, ``coarse_direct_solve_threshold``, ``l_abs_tol``,
-       ``l_rel_tol``, ``max_iters``
-     - Remove them, or configure the coarse solver with ``petsc_options``.
-   * - ``pi_max_its``, ``pi_k_tol``, ``pi_phi_tol``
-     - Remove them.
+* ``aggregation_size=n``. Use ``coarse_mesh={"type": t, "size": n}``, with ``t`` the aggregation
+  type in use, ``"local_aggregation"`` by default.
+* ``group_aggregation_size=s``. Use ``coarse_groups=ceil(G / s)``. This gives the same number of
+  coarse groups, but their boundaries can move: with ``G = 7``, ``s = 5`` gave groups of 5 and 2,
+  and ``coarse_groups=2`` gives 4 and 3. Iteration counts can then change.
+* ``update_wgs_max_its=n``. Use ``sweeps_per_update=n`` on the power iteration solver.
+* ``allow_mixed_material_aggregation``. Aggregates may always contain several materials, where
+  earlier releases kept each aggregate within one mesh block by default, so the default
+  aggregates and the iteration counts change.
+* ``current_closure``. CMFD always uses the partial-current closure.
+* ``relaxation``. Corrections are unrelaxed.
+* ``inactive_iterations``. CMFD corrects every update.
+* ``balance_residual_tolerance``. Use ``fission_source_tol`` on the power iteration solver.
+* ``coarse_solver_policy``, ``coarse_direct_solve_threshold``, ``l_abs_tol``, ``l_rel_tol`` and
+  ``max_iters``. Configure the coarse linear solver with ``petsc_options`` instead.
+* ``pi_max_its``, ``pi_k_tol`` and ``pi_phi_tol``. CMFD converges the coarse eigenproblem itself.
+* ``update_wgs_abs_tol``, ``correction_max_attempts`` and ``correction_min_damping``.
 
 Results change only through the iterative path: a converged solution is the same. Iteration
 counts change, mostly downward, because corrections are now unrelaxed and the coarse eigensolve

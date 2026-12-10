@@ -88,9 +88,8 @@ PowerIterationKEigenSolver::GetInputParameters()
     0,
     "Maximum number of within-group iterations of each groupset in each AGS pass of a power "
     "iteration with CMFD acceleration. An iteration is one sweep with classic Richardson "
-    "iteration, and the PETSc methods make additional sweeps. Zero, the default, selects 1, or the "
-    "deprecated update_wgs_max_its of CMFD when that is given. Applies only with CMFD "
-    "acceleration.");
+    "iteration, and the PETSc methods make additional sweeps. Zero, the default, selects 1. "
+    "Applies only with CMFD acceleration.");
   params.ConstrainParameterRange("sweeps_per_update", AllowableRangeLowLimit::New(0));
   params.AddOptionalParameter("reset_phi0", true, "If true, reinitializes scalar fluxes to 1.0");
   return params;

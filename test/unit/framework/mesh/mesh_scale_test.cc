@@ -1,10 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The OpenSn Authors <https://open-sn.github.io/opensn/>
 // SPDX-License-Identifier: MIT
 
-#include "framework/mesh/mesh_generator/distributed_mesh_generator.h"
 #include "framework/mesh/mesh_generator/from_file_mesh_generator.h"
-#include "framework/mesh/mesh_generator/orthogonal_mesh_generator.h"
-#include "framework/mesh/mesh_generator/split_file_mesh_generator.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/mesh/unpartitioned_mesh/unpartitioned_mesh.h"
 #include "framework/parameters/parameter_block.h"
@@ -201,28 +198,4 @@ TEST(MeshScaleTest, UnpartitionedScaleRejectsInvalidFactor)
     SCOPED_TRACE(factor);
     EXPECT_THROW(mesh.Scale(factor), std::invalid_argument);
   }
-}
-
-// Only FromFileMeshGenerator takes a scale. The other generators used to accept one and ignore it,
-// and now reject it with an error that names FromFileMeshGenerator.
-TEST(MeshScaleTest, OtherGeneratorsRejectScale)
-{
-  ParameterBlock node_sets("node_sets");
-  node_sets.AddParameter(ParameterBlock("1", std::vector<double>{0.0, 1.0}));
-  node_sets.ChangeToArray();
-  ParameterBlock block;
-  block.AddParameter(node_sets);
-
-  auto valid = OrthogonalMeshGenerator::GetInputParameters();
-  EXPECT_NO_THROW(valid.AssignParameters(block));
-
-  block.AddParameter("scale", 2.0);
-  auto params = OrthogonalMeshGenerator::GetInputParameters();
-  EXPECT_THROW(params.AssignParameters(block), std::runtime_error);
-
-  ParameterBlock scale_only;
-  scale_only.AddParameter("scale", 2.0);
-  for (auto other : {DistributedMeshGenerator::GetInputParameters(),
-                     SplitFileMeshGenerator::GetInputParameters()})
-    EXPECT_THROW(other.AssignParameters(scale_only), std::runtime_error);
 }

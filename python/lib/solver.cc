@@ -2848,8 +2848,7 @@ WrapPIteration(py::module& slv)
         ``max_ags_iterations`` is set. The number of sweeps depends on the within-group method:
         an iteration is one sweep with ``classic_richardson``, and the PETSc methods make
         additional sweeps, for the right-hand side and to rebuild the angular flux. ``0``
-        selects 1, or the deprecated ``update_wgs_max_its`` of
-        :class:`pyopensn.solver.CMFDAcceleration` when that is given. Use 2: it changes the total
+        selects 1. Use 2: it changes the total
         sweeps little and can make the power iteration converge where one iteration oscillates. Applies only with
         :class:`pyopensn.solver.CMFDAcceleration`; other acceleration methods reject it.
     reset_phi0: bool, default=True
@@ -3163,10 +3162,7 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     coarse_groups: int or str, default="auto"
         Number of CMFD energy groups. The ``G`` transport groups are split into consecutive
         coarse groups of ``ceil(G / coarse_groups)`` groups each, which may give fewer coarse
-        groups than requested. The value is a target count, not a width, so not every split of
-        the deprecated ``group_aggregation_size`` can be reproduced. For example, ``G = 10``
-        with ``group_aggregation_size=6`` gives groups of 6 and 4, and ``coarse_groups=2``
-        gives 5 and 5. ``"auto"`` keeps every group when ``G <= 16`` and targets 16
+        groups than requested. ``"auto"`` keeps every group when ``G <= 16`` and targets 16
         coarse groups otherwise.
     verbose: bool, default=False
         If true, prints the coarse-cell optical thickness, operator sign counts, balance
@@ -3194,20 +3190,6 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     scattering ratio 0.99. CMFD warns once when coarse cells are thicker than 3 mean free paths.
     Thinner transport cells in that direction restore fast convergence. The coarse mesh cannot
     be finer than the transport mesh.
-
-    **Deprecated parameters.** These names are accepted with a warning for one release:
-    ``aggregation_size`` (use ``coarse_mesh={"type": t, "size": n}`` with ``t`` the
-    aggregation type in use), ``group_aggregation_size`` (use ``coarse_groups``, which gives the
-    same number of coarse groups but can move their boundaries), ``update_wgs_max_its`` (use
-    ``sweeps_per_update`` of the solver; the deprecated value is used while that is
-    automatic), ``allow_mixed_material_aggregation=True`` (aggregates may always contain several
-    materials, where earlier releases kept them within one mesh block by default), and ``current_closure="partial"``, ``relaxation=1``,
-    ``inactive_iterations=0``, ``update_wgs_abs_tol``, ``balance_residual_tolerance``,
-    ``correction_max_attempts``, ``correction_min_damping``, ``coarse_solver_policy``,
-    ``coarse_direct_solve_threshold``, ``l_abs_tol``, ``l_rel_tol``, ``max_iters``,
-    ``pi_max_its``, ``pi_k_tol`` and ``pi_phi_tol``, which are ignored. ``current_closure="net"``,
-    ``relaxation`` other than 1, ``inactive_iterations`` other than 0, and
-    ``allow_mixed_material_aggregation=False`` are errors.
     )"
   );
   cmfd_acceleration.def(

@@ -85,25 +85,20 @@ if __name__ == "__main__":
             return str(error)
         raise AssertionError(f"CMFD accepted {description}")
 
-    # Values that contradict the fixed method, and malformed coarse-mesh and coarse-group input,
-    # are rejected when the accelerator is constructed.
+    # Removed parameters, and malformed coarse-mesh and coarse-group input, are rejected when the
+    # accelerator is constructed.
     phys = make_problem()
     for description, options in (
-        ("the net closure", dict(current_closure="net")),
-        ("a relaxation other than 1", dict(relaxation=0.5)),
-        ("inactive iterations", dict(inactive_iterations=1)),
-        ("aggregates kept within one material",
-         dict(allow_mixed_material_aggregation=False)),
+        ("the removed current_closure", dict(current_closure="partial")),
+        ("the removed max_iters", dict(max_iters=100)),
+        ("the removed aggregation_size", dict(aggregation_size=4)),
+        ("the removed update_wgs_max_its", dict(update_wgs_max_its=2)),
         ("an unknown coarse-mesh type", dict(coarse_mesh="octree")),
         ("an unknown coarse-mesh key",
          dict(coarse_mesh={"type": "local_aggregation", "pitch": [1.0, 1.0]})),
         ("a lattice without its geometry", dict(coarse_mesh="reactor_lattice")),
-        ("an aggregation size given twice",
-         dict(coarse_mesh={"type": "local_aggregation", "size": 4}, aggregation_size=4)),
         ("zero coarse groups", dict(coarse_groups=0)),
         ("a coarse-group string other than auto", dict(coarse_groups="all")),
-        ("both coarse_groups and group_aggregation_size",
-         dict(coarse_groups=1, group_aggregation_size=1)),
     ):
         assert_rejected(description, lambda: CMFDAcceleration(problem=phys, **options))
 
@@ -116,8 +111,6 @@ if __name__ == "__main__":
             solver.Initialize()
         assert_rejected(description, construct_and_initialize)
 
-    # Each deprecated name maps to its replacement: the same coarse mesh, coarse groups and
-    # transport sweeps give the same iterates.
     def cmfd_result(cmfd_options, solver_options=None):
         phys = make_problem()
         cmfd = CMFDAcceleration(problem=phys, **cmfd_options)
@@ -126,17 +119,6 @@ if __name__ == "__main__":
         solver.Initialize()
         solver.Execute()
         return solver.GetEigenvalue(), solver.GetNumSweeps(), cmfd.GetNumCoarseCells()
-
-    for deprecated, replacement, solver_options in (
-        (dict(aggregation_size=5), dict(coarse_mesh={"type": "local_aggregation", "size": 5}),
-         None),
-        (dict(group_aggregation_size=1), dict(coarse_groups=1), None),
-        (dict(update_wgs_max_its=2), dict(), dict(sweeps_per_update=2)),
-        (dict(allow_mixed_material_aggregation=True), dict(), None),
-    ):
-        old = cmfd_result(deprecated)
-        new = cmfd_result(replacement, solver_options)
-        assert abs(old[0] - new[0]) < 1.0e-12 and old[1:] == new[1:], (deprecated, old, new)
 
     # Python stores the 0 and 100 of a mixed list as integers. The edges are read as numbers.
     mixed = cmfd_result(dict(coarse_mesh={"type": "cartesian", "z_edges": [0, 50.0, 100]}))

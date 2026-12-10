@@ -649,8 +649,6 @@ InputParameters
 OrthogonalMeshGenerator::GetInputParameters()
 {
   InputParameters params = MeshGenerator::GetInputParameters();
-  AddUnsupportedScaleParameter(params);
-
   params.AddRequiredParameterArray("node_sets",
                                    "Sets of nodes per dimension. Node values "
                                    "must be monotonically increasing");

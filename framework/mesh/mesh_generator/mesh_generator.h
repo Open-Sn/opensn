@@ -88,12 +88,6 @@ protected:
 
   static void ComputeAndPrintStats(const std::shared_ptr<Mesh>& grid);
 
-  /**
-   * Adds the parameter scale, which only FromFileMeshGenerator uses, marked as an error. A
-   * generator that does not read a file calls it so that passing scale says where it belongs.
-   */
-  static void AddUnsupportedScaleParameter(InputParameters& params);
-
   /// Broadcasts PIDs to other locations.
   static void
   BroadcastPIDs(std::vector<int>& cell_pids, int root, const mpi::Communicator& communicator);

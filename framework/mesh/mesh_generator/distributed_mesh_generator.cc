@@ -75,7 +75,6 @@ InputParameters
 DistributedMeshGenerator::GetInputParameters()
 {
   InputParameters params = MeshGenerator::GetInputParameters();
-  AddUnsupportedScaleParameter(params);
   return params;
 }
 

@@ -348,8 +348,6 @@ InputParameters
 SplitFileMeshGenerator::GetInputParameters()
 {
   InputParameters params = MeshGenerator::GetInputParameters();
-  AddUnsupportedScaleParameter(params);
-
   params.AddOptionalParameter("num_partitions",
                               0,
                               "The number of partitions to generate. If zero will "
