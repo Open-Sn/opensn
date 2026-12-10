@@ -101,7 +101,7 @@ WrapLogicalVolume(py::module& logvol)
     Parameters
     ----------
     r: float, default=1.0
-        Radius of the sphere.
+        Radius of the cylinder. Must be finite.
     x0: float, default=0.0
         X-coordinate of the volume base.
     y0: float, default=0.0
@@ -113,7 +113,8 @@ WrapLogicalVolume(py::module& logvol)
     vy: float, default=0.0
         Y-component of the volume extrusion vector.
     vz: float, default=1.0
-        Z-component of the volume extrusion vector.
+        Z-component of the volume extrusion vector. The extrusion vector, which runs from the
+        base to the far cap, must have a finite, positive length.
     )"
   );
 

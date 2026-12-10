@@ -9,6 +9,7 @@
 #include "framework/mesh/logical_volume/logical_volume.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
+#include "framework/utils/collective_error.h"
 #include "framework/parameters/input_parameters.h"
 #include "framework/math/math_time_stepping.h"
 #include <cmath>
@@ -144,6 +145,23 @@ VolumetricSource::Initialize(const LBSProblem& lbs_problem)
   for (const auto local_id : subscribers_)
     is_subscriber_[local_id] = true;
 
+  // Only the ranks that own subscribing cells evaluate the function, so a function that returns
+  // the wrong number of group values is found here, on every rank, before a solve uses it.
+  if (function_)
+    RunWithCollectiveErrors(
+      [&]()
+      {
+        if (subscribers_.empty())
+          return;
+        const auto& cell = grid->GetLocalCell(subscribers_.front());
+        const auto num_groups = lbs_problem.GetNumGroups();
+        const auto values = (*function_)(cell.centroid, num_groups);
+        if (values.size() != num_groups)
+          throw std::invalid_argument("Volumetric source function returned " +
+                                      std::to_string(values.size()) + " group values, expected " +
+                                      std::to_string(num_groups) + ".");
+      });
+
   num_local_subsribers_ = subscribers_.size();
   mpi_comm.all_reduce(num_local_subsribers_, num_global_subscribers_, mpi::op::sum<size_t>());
 
@@ -185,7 +203,8 @@ VolumetricSource::Evaluate(const Cell& cell,
 
   // Non-finite values are not rejected here. Only the ranks that own the affected cells would
   // throw, and the others would wait in the next collective. The scalar-flux check after each
-  // groupset solve reports them on every rank.
+  // groupset solve reports them on every rank. Initialize checks the number of group values on
+  // every rank. This check guards a function whose number of values depends on the position.
   if (values.size() != num_groups)
     throw std::runtime_error("Volumetric source callback for cell " +
                              std::to_string(cell.global_id) + " returned " +

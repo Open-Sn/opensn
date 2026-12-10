@@ -48,7 +48,9 @@ RCCLogicalVolume::RCCLogicalVolume(const InputParameters& params)
   OpenSnInvalidArgumentIf(not std::isfinite(x0_) or not std::isfinite(y0_) or
                             not std::isfinite(z0_),
                           "Cylinder base coordinates must be finite.");
-  OpenSnInvalidArgumentIf(not std::isfinite(length_) or length_ <= 0.0,
+  // Inside compares with the squared length, so it must be finite and positive too.
+  const double length_squared = length_ * length_;
+  OpenSnInvalidArgumentIf(not std::isfinite(length_squared) or length_squared <= 0.0,
                           "Cylinder extrusion vector must have a finite, positive length.");
   unit_axis_ = Vector3(vx_ / length_, vy_ / length_, vz_ / length_);
 }
@@ -56,13 +58,17 @@ RCCLogicalVolume::RCCLogicalVolume(const InputParameters& params)
 bool
 RCCLogicalVolume::Inside(const Vector3& point) const
 {
+  // The cap test compares the projection on the unnormalized axis with the squared length, so the
+  // far end of the axis, where the offset equals the axis, lies on the cap exactly.
+  const Vector3 axis(vx_, vy_, vz_);
   const Vector3 offset = point - Vector3(x0_, y0_, z0_);
-  const double axial_distance = offset.Dot(unit_axis_);
-  if (axial_distance < 0.0 or axial_distance > length_)
+  const double axial_projection = offset.Dot(axis);
+  if (axial_projection < 0.0 or axial_projection > axis.NormSquare())
     return false;
 
+  // std::hypot avoids overflow and underflow of the squared components.
   const Vector3 radial = offset.Cross(unit_axis_);
-  return radial.Norm() <= r_;
+  return std::hypot(radial.x, radial.y, radial.z) <= r_;
 }
 
 bool

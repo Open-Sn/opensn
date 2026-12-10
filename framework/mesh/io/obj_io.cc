@@ -41,6 +41,17 @@ ConvertToInt(const std::string& str, const std::string_view file_name, int line_
   }
 }
 
+/// Converts a one-based OBJ vertex index to a zero-based vertex ID.
+uint64_t
+ConvertToVertexID(const std::string& str, const std::string_view file_name, int line_no)
+{
+  const int index = ConvertToInt(str, file_name, line_no);
+  if (index < 1)
+    throw std::runtime_error(std::string(file_name) + ":" + std::to_string(line_no) +
+                             ": OBJ vertex index " + str + " must be positive.");
+  return static_cast<uint64_t>(index) - 1;
+}
+
 double
 ConvertToDouble(const std::string& str, const std::string_view file_name, int line_no)
 {
@@ -160,8 +171,7 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
       {
         // Extract the vertex ID
         auto vert_word = ExtractFirstPart(parts[k]);
-        auto num_value = ConvertToInt(vert_word, options.file_name, line_no);
-        cell->vertex_ids.push_back(num_value - 1);
+        cell->vertex_ids.push_back(ConvertToVertexID(vert_word, options.file_name, line_no));
       }
 
       // Build faces
@@ -192,11 +202,11 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
       std::pair<uint64_t, uint64_t> edge;
       for (int k = 1; k <= 2; ++k)
       {
-        auto vertex_id = ConvertToInt(parts[k], options.file_name, line_no);
+        const auto vertex_id = ConvertToVertexID(parts[k], options.file_name, line_no);
         if (k == 1)
-          edge.first = vertex_id - 1;
+          edge.first = vertex_id;
         if (k == 2)
-          edge.second = vertex_id - 1;
+          edge.second = vertex_id;
       } // for k
 
       if (block_data.empty())

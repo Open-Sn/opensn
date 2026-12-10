@@ -10,8 +10,10 @@
 #include "framework/utils/timer.h"
 #include "framework/runtime.h"
 #include "cxxopts/cxxopts.h"
+#include <filesystem>
 #include <sstream>
 #include <string>
+#include <system_error>
 
 using namespace opensn;
 
@@ -43,9 +45,10 @@ PyApp::Run(int argc, char** argv)
 
   // The ranks may not see the same files, for example on node-local storage. They count the ranks
   // that cannot read the input, so that every rank stops if one cannot run it, and rank 0 reports
-  // it once.
-  const bool input_found =
-    std::filesystem::exists(input_path) and std::filesystem::is_regular_file(input_path);
+  // it once. The error_code overload returns false for a path that cannot be inspected, such as a
+  // symbolic link loop, instead of throwing on this rank alone.
+  std::error_code inspect_error;
+  const bool input_found = std::filesystem::is_regular_file(input_path, inspect_error);
   int num_ranks_missing_input = 0;
   opensn::mpi_comm.all_reduce(input_found ? 0 : 1, num_ranks_missing_input, mpi::op::sum<int>());
   if (num_ranks_missing_input > 0)

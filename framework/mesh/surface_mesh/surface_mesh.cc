@@ -7,10 +7,13 @@
 #include "framework/utils/timer.h"
 #include "framework/parameters/input_parameters.h"
 #include <algorithm>
+#include <cctype>
 #include <charconv>
 #include <cstdint>
 #include <limits>
+#include <map>
 #include <string_view>
+#include <utility>
 #include <iostream>
 #include <fstream>
 #include <sstream>
@@ -71,11 +74,13 @@ operator<<(std::ostream& os, SurfaceMesh& obj)
 void
 SurfaceMesh::UpdateInternalConnectivity()
 {
-  // Neighbor indices are local to the triangle or polygon list.
+  // Neighbor indices are local to the triangle or polygon list. Sides are indexed by their
+  // directed vertex pair, so the reverse of a side is found directly, also at a vertex shared by
+  // many faces.
   const auto connect_faces = [&](size_t face_count, const auto& face_edges)
   {
     using EdgeLocation = std::pair<size_t, size_t>;
-    std::vector<std::vector<EdgeLocation>> outgoing_edges(vertices_.size());
+    std::map<std::pair<int, int>, std::vector<EdgeLocation>> sides;
     for (size_t face = 0; face < face_count; ++face)
     {
       auto& edges = face_edges(face);
@@ -84,18 +89,23 @@ SurfaceMesh::UpdateInternalConnectivity()
         auto& edge = edges[side];
         edge[2] = -1;
         edge[3] = -1;
-        outgoing_edges.at(edge[0]).emplace_back(face, side);
+        sides[{edge[0], edge[1]}].emplace_back(face, side);
       }
     }
 
     for (size_t face = 0; face < face_count; ++face)
       for (auto& edge : face_edges(face))
-        for (const auto& [neighbor, side] : outgoing_edges.at(edge[1]))
-          if (neighbor != face and face_edges(neighbor)[side][1] == edge[0])
+      {
+        const auto reverse = sides.find({edge[1], edge[0]});
+        if (reverse == sides.end())
+          continue;
+        for (const auto& [neighbor, side] : reverse->second)
+          if (neighbor != face)
           {
             edge[2] = static_cast<int>(neighbor);
             edge[3] = static_cast<int>(side);
           }
+      }
   };
 
   connect_faces(faces_.size(), [&](size_t i) -> auto& { return faces_[i].e_index; });
@@ -118,6 +128,10 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
 
   const auto parse_face_index = [&fileName](std::string_view text, size_t count)
   {
+    // std::from_chars does not accept the leading plus sign that std::stoi accepted.
+    if (text.size() > 1 and text.front() == '+' and
+        std::isdigit(static_cast<unsigned char>(text[1])))
+      text.remove_prefix(1);
     int value = 0;
     const auto* begin = text.data();
     const auto* end = begin + text.size();
@@ -375,6 +389,14 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
     }
   }
   file.close();
+
+  // Vertex and normal indices are checked where they are used below. Texture indices are only
+  // stored, so they are checked here. Forward references are allowed.
+  for (const auto& face : faces_)
+    for (const int index : face.vt_index)
+      if (index >= static_cast<int>(tex_vertices_.size()))
+        throw std::invalid_argument("OBJ face texture index " + std::to_string(index + 1) +
+                                    " is out of range in " + fileName + ".");
 
   // Calculate face properties
   std::vector<Face>::iterator curFace;

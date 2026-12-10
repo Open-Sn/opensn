@@ -65,6 +65,25 @@ TEST(FieldFunctionInterpolationVolume, TransformedExtrema)
   interp.SetOperationType(FieldFunctionInterpolationOperation::OP_MAX_FUNC);
   interp.Execute();
   EXPECT_NEAR(interp.GetValue(), 13.0, 1.0e-12);
+
+  // A function that is not finite in one cell, which one rank owns, raises an error on every rank,
+  // and the next execution with a finite function succeeds.
+  for (auto& cell : grid->GetLocalCells())
+    if (cell->global_id == 0)
+      cell->block_id = 4;
+  interp.SetLogicalVolume(std::make_shared<RPPLogicalVolume>(params));
+  interp.SetOperationFunction([](double value, unsigned int block_id)
+                              { return block_id == 4 ? std::nan("") : value; });
+  for (const auto operation : {FieldFunctionInterpolationOperation::OP_SUM_FUNC,
+                               FieldFunctionInterpolationOperation::OP_MAX_FUNC})
+  {
+    interp.SetOperationType(operation);
+    EXPECT_THROW(interp.Execute(), std::logic_error);
+    EXPECT_THROW(interp.GetValue(), std::logic_error);
+  }
+  interp.SetOperationFunction([](double value, unsigned int /*block_id*/) { return value; });
+  interp.Execute();
+  EXPECT_NEAR(interp.GetValue(), 4.0, 1.0e-12);
 }
 
 TEST(FieldFunctionGridBased, BatchedPointValues)

@@ -448,7 +448,18 @@ DiffusionPWLCSolver::Assemble_b(Vec petsc_q_vector)
   std::vector<int64_t> indices(end_owned - first_owned);
   std::iota(indices.begin(), indices.end(), static_cast<int64_t>(first_owned));
   const auto ghosts = sdm_.GetGhostDOFIndices(uk_man_);
-  indices.insert(indices.end(), ghosts.begin(), ghosts.end());
+  if (uk_man_.dof_storage_type == UnknownStorageType::BLOCK)
+  {
+    // GetGhostDOFIndices lists the ghost DOFs node by node, but MapDOFLocal stores BLOCK ghost DOFs
+    // component by component.
+    const size_t num_components = uk_man_.GetTotalUnknownStructureSize();
+    const size_t num_ghost_nodes = ghosts.size() / num_components;
+    for (size_t component = 0; component < num_components; ++component)
+      for (size_t node = 0; node < num_ghost_nodes; ++node)
+        indices.push_back(static_cast<int64_t>(ghosts[node * num_components + component]));
+  }
+  else
+    indices.insert(indices.end(), ghosts.begin(), ghosts.end());
 
   std::vector<double> localized_source;
   CopyGlobalVecToSTLvector(petsc_q_vector, indices, localized_source);
