@@ -693,15 +693,14 @@ SLDFEsqQuadrature::PrintQuadratureToFile(const std::string& file_base)
   {
     file.close();
     if (not file)
-      throw std::runtime_error("SLDFEsqQuadrature::PrintQuadratureToFile: Failed to write \"" +
-                               path + "\".");
+      throw std::runtime_error("SLDFEsqQuadrature: Failed to write \"" + path + "\".");
   };
 
   // Vertex file generation for plotting - is written to the path above
   vert_file.open(file_base + "_verts.csv");
   if (not vert_file.is_open())
-    throw std::runtime_error("SLDFEsqQuadrature::PrintQuadratureToFile: Failed to open \"" +
-                             file_base + "_verts.csv\" for writing.");
+    throw std::runtime_error("SLDFEsqQuadrature: Failed to open \"" + file_base +
+                             "_verts.csv\" for writing.");
   {
     vert_file << "x,y,z\n";
     for (const auto& sq : deployed_SQs)
@@ -726,8 +725,8 @@ SLDFEsqQuadrature::PrintQuadratureToFile(const std::string& file_base)
   // Indexing file for polygons for plotting
   cell_file.open(file_base + "_cells.csv");
   if (not cell_file.is_open())
-    throw std::runtime_error("SLDFEsqQuadrature::PrintQuadratureToFile: Failed to open \"" +
-                             file_base + "_cells.csv\" for writing.");
+    throw std::runtime_error("SLDFEsqQuadrature: Failed to open \"" + file_base +
+                             "_cells.csv\" for writing.");
   {
     cell_file << "Cell Index\n";
 
@@ -745,8 +744,8 @@ SLDFEsqQuadrature::PrintQuadratureToFile(const std::string& file_base)
   // Formatted cell index file for each polygon
   points_file.open(file_base + "_points.csv");
   if (not points_file.is_open())
-    throw std::runtime_error("SLDFEsqQuadrature::PrintQuadratureToFile: Failed to open \"" +
-                             file_base + "_points.csv\" for writing.");
+    throw std::runtime_error("SLDFEsqQuadrature: Failed to open \"" + file_base +
+                             "_points.csv\" for writing.");
   {
     points_file << "x,y,z,weights\n";
 
@@ -816,7 +815,7 @@ SLDFEsqQuadrature::LocallyRefine(const Vector3& ref_dir,
   const double max_cone_size = dir_as_plane_normal ? M_PI_2 : M_PI;
   if (not std::isfinite(cone_size) or cone_size < 0.0 or cone_size > max_cone_size)
     throw std::invalid_argument(
-      "SLDFEsqQuadrature::LocallyRefine: cone size must be finite and in [0, " +
+      "SLDFEsqQuadrature: The local refinement cone size must be finite and in [0, " +
       std::to_string(max_cone_size) + "] radians.");
   auto ref_dir_n = ref_dir.Normalized();
   double mu_cone = cos(cone_size);

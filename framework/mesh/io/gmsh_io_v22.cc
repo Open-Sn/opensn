@@ -16,7 +16,7 @@ namespace opensn
 std::shared_ptr<UnpartitionedMesh>
 MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
 {
-  const std::string fname = "MeshIO::FromFile";
+  const std::string fname = "Gmsh 2.2 mesh reader";
   const std::string node_section_name = "$Nodes";
   const std::string elements_section_name = "$Elements";
   const std::string format_section_name = "$MeshFormat";

@@ -31,7 +31,7 @@ SurfaceMeshLogicalVolume::GetInputParameters()
 std::shared_ptr<SurfaceMeshLogicalVolume>
 SurfaceMeshLogicalVolume::Create(const ParameterBlock& params)
 {
-  return CreateObject<SurfaceMeshLogicalVolume>("logvol::SurfaceMeshLogicalVolume", params);
+  return CreateObject<SurfaceMeshLogicalVolume>("SurfaceMeshLogicalVolume", params);
 }
 
 SurfaceMeshLogicalVolume::SurfaceMeshLogicalVolume(const InputParameters& params)

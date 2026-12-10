@@ -35,18 +35,17 @@ FieldFunctionInterpolationLine::RebuildLineLocationData()
   if (not field_function_)
     throw std::logic_error("Unassigned field function in line field function interpolator.");
   if (number_of_points_ < 2)
-    throw std::logic_error(
-      "FieldFunctionInterpolationLine::Initialize: number_of_points must be at least 2.");
+    throw std::logic_error("FieldFunctionInterpolationLine: number_of_points must be at least 2.");
 
   // Create points;
   const Vector3 vif = pf_ - pi_;
   const double length = vif.Norm();
   if (not std::isfinite(length))
     throw std::invalid_argument(
-      "FieldFunctionInterpolationLine::Initialize: endpoint separation must be finite.");
+      "FieldFunctionInterpolationLine: endpoint separation must be finite.");
   if (not(length > 0.0))
     throw std::invalid_argument(
-      "FieldFunctionInterpolationLine::Initialize: initial and final points must differ.");
+      "FieldFunctionInterpolationLine: initial and final points must differ.");
   double delta_d = length / (number_of_points_ - 1);
   const auto omega = vif.Normalized();
   std::vector<Vector3> tmp_points(number_of_points_);
@@ -141,7 +140,7 @@ FieldFunctionInterpolationLine::RebuildLineLocationData()
   for (int p = 0; p < number_of_points_; ++p)
   {
     OpenSnLogicalErrorIf(global_owner_cell_gids[p] == no_owner,
-                         "FieldFunctionInterpolationLine::Execute: No cell identified "
+                         "FieldFunctionInterpolationLine: No cell identified "
                          "containing interpolation point " +
                            std::to_string(p) + ".");
     if (local_owner_cell_gids[p] == global_owner_cell_gids[p])
@@ -203,8 +202,7 @@ FieldFunctionInterpolationLine::Execute()
     size_t global_size = 0;
     mpi_comm.all_reduce(local_size, global_size, mpi::op::sum<size_t>());
     if (global_size == 0)
-      throw std::logic_error(
-        "FieldFunctionInterpolationLine::Execute: No interpolation points were found.");
+      throw std::logic_error("FieldFunctionInterpolationLine: No interpolation points were found.");
     double global_sum = 0.0;
     mpi_comm.all_reduce(local_sum, global_sum, mpi::op::sum<double>());
     op_value_ = global_sum / static_cast<double>(global_size);
@@ -213,14 +211,14 @@ FieldFunctionInterpolationLine::Execute()
   {
     mpi_comm.all_reduce(local_max, op_value_, mpi::op::max<double>());
     OpenSnLogicalErrorIf(not std::isfinite(op_value_),
-                         "FieldFunctionInterpolationLine::Execute: No interpolation points were "
+                         "FieldFunctionInterpolationLine: No interpolation points were "
                          "found.");
   }
   else if (op_type_ == FieldFunctionInterpolationOperation::OP_MIN)
   {
     mpi_comm.all_reduce(local_min, op_value_, mpi::op::min<double>());
     OpenSnLogicalErrorIf(not std::isfinite(op_value_),
-                         "FieldFunctionInterpolationLine::Execute: No interpolation points were "
+                         "FieldFunctionInterpolationLine: No interpolation points were "
                          "found.");
   }
   has_results_ = true;
@@ -230,8 +228,7 @@ void
 FieldFunctionInterpolationLine::ExportToCSV(std::string base_name) const
 {
   if (not has_results_)
-    throw std::logic_error(
-      "FieldFunctionInterpolationLine::ExportToCSV: Execute must succeed before export.");
+    throw std::logic_error("FieldFunctionInterpolationLine: Execute must succeed before export.");
 
   // Populate local coordinate and interpolation data
   std::vector<double> local_data;
@@ -331,7 +328,7 @@ FieldFunctionInterpolationLine::ExportToCSV(std::string base_name) const
   {
     write_error.resize(error_length);
     opensn::mpi_comm.broadcast(write_error.data(), error_length, 0);
-    throw std::runtime_error("FieldFunctionInterpolationLine::ExportToCSV: " + write_error);
+    throw std::runtime_error("FieldFunctionInterpolationLine: " + write_error);
   }
 }
 

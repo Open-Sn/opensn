@@ -45,8 +45,8 @@ TriangleQuadrature::TriangleQuadrature(QuadratureOrder order) : SpatialQuadratur
     }
     default:
     {
-      throw std::invalid_argument(std::string(__FUNCTION__) +
-                                  " Invalid triangular quadrature order");
+      throw std::invalid_argument("Triangular quadrature order " +
+                                  std::to_string(static_cast<int>(order)) + " is not supported.");
     }
   }
 }

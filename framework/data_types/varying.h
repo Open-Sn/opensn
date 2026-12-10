@@ -168,21 +168,33 @@ private:
     }
 
     // NOLINTNEXTLINE(portability-template-virtual-member-function)
-    std::string GetStringValue() const override { OpenSnLogicalError("Method not implemented"); }
+    std::string GetStringValue() const override
+    {
+      OpenSnLogicalError("This value cannot be converted to the requested type.");
+    }
 
     // NOLINTNEXTLINE(portability-template-virtual-member-function)
-    bool GetBoolValue() const override { OpenSnLogicalError("Method not implemented"); }
+    bool GetBoolValue() const override
+    {
+      OpenSnLogicalError("This value cannot be converted to the requested type.");
+    }
 
     // NOLINTNEXTLINE(portability-template-virtual-member-function)
-    int64_t GetIntegerValue() const override { OpenSnLogicalError("Method not implemented"); }
+    int64_t GetIntegerValue() const override
+    {
+      OpenSnLogicalError("This value cannot be converted to the requested type.");
+    }
 
     // NOLINTNEXTLINE(portability-template-virtual-member-function)
-    double GetFloatValue() const override { OpenSnLogicalError("Method not implemented"); }
+    double GetFloatValue() const override
+    {
+      OpenSnLogicalError("This value cannot be converted to the requested type.");
+    }
 
     // NOLINTNEXTLINE(portability-template-virtual-member-function)
     std::vector<std::byte> GetBytesValue() const override
     {
-      OpenSnLogicalError("Method not implemented");
+      OpenSnLogicalError("This value cannot be converted to the requested type.");
     }
 
     // NOLINTNEXTLINE(portability-template-virtual-member-function)

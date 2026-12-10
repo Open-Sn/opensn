@@ -167,7 +167,7 @@ TransientSolver::ComputeBalanceTable() const
 std::shared_ptr<TransientSolver>
 TransientSolver::Create(const ParameterBlock& params)
 {
-  return CreateObject<TransientSolver>("lbs::TransientSolver", params);
+  return CreateObject<TransientSolver>("TransientSolver", params);
 }
 
 TransientSolver::TransientSolver(const InputParameters& params) : DiscreteOrdinatesSolver(params)

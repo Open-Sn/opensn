@@ -418,8 +418,7 @@ DiscreteOrdinatesProblem::ResetBoundaryCarrier()
 void
 DiscreteOrdinatesProblem::UpdateAAHD_FLUDSCommonDataWithBoundary()
 {
-  throw std::runtime_error("DiscreteOrdinatesProblem::UpdateAAHD_FLUDSCommonDataWithBoundary : "
-                           "OPENSN_WITH_CUDA not enabled.");
+  throw std::runtime_error("GPU sweeps require OpenSn built with OPENSN_WITH_CUDA.");
 }
 #endif
 

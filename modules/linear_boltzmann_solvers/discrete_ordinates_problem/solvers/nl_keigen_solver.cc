@@ -60,7 +60,7 @@ NonLinearKEigenSolver::GetInputParameters()
 std::shared_ptr<NonLinearKEigenSolver>
 NonLinearKEigenSolver::Create(const ParameterBlock& params)
 {
-  return CreateObject<NonLinearKEigenSolver>("lbs::NonLinearKEigenSolver", params);
+  return CreateObject<NonLinearKEigenSolver>("NonLinearKEigenSolver", params);
 }
 
 NonLinearKEigenSolver::NonLinearKEigenSolver(const InputParameters& params)

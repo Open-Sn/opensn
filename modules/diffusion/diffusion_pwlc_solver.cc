@@ -82,7 +82,7 @@ DiffusionPWLCSolver::DiffusionPWLCSolver(std::string name,
                     verbose)
 {
   if (sdm_.GetType() != SpatialDiscretizationType::PIECEWISE_LINEAR_CONTINUOUS)
-    throw std::logic_error("acceleration::DiffusionPWLCSolver can only be used with PWLC.");
+    throw std::logic_error("PWLC diffusion requires a PWLC discretization.");
 }
 
 void
@@ -94,8 +94,7 @@ DiffusionPWLCSolver::AssembleAand_b(const std::vector<double>& q_vector)
                             std::to_string(q_vector.size()) + " vs " +
                             std::to_string(num_local_dofs));
 
-  const std::string fname = "acceleration::DiffusionMIPSolver::"
-                            "AssembleAand_b";
+  const std::string fname = "PWLC diffusion assembly";
   if (A_ == nullptr or rhs_ == nullptr or ksp_ == nullptr)
     throw std::logic_error(fname + ": Some or all PETSc elements are null. "
                                    "Check that Initialize has been called.");
@@ -263,7 +262,7 @@ DiffusionPWLCSolver::AssembleAand_b(const std::vector<double>& q_vector)
     PetscBool symmetry = PETSC_FALSE;
     OpenSnPETScCall(MatIsSymmetric(A_, 1.0e-6, &symmetry));
     if (symmetry == PETSC_FALSE)
-      throw std::logic_error(fname + ":Symmetry check failed");
+      throw std::logic_error(fname + ": The matrix symmetry check failed.");
   }
 
   OpenSnPETScCall(KSPSetOperators(ksp_, A_, A_));
@@ -286,8 +285,7 @@ DiffusionPWLCSolver::Assemble_b(const std::vector<double>& q_vector)
                           std::string("q_vector size mismatch. ") +
                             std::to_string(q_vector.size()) + " vs " +
                             std::to_string(num_local_dofs));
-  const std::string fname = "acceleration::DiffusionMIPSolver::"
-                            "Assemble_b";
+  const std::string fname = "PWLC diffusion source assembly";
   if (A_ == nullptr or rhs_ == nullptr or ksp_ == nullptr)
     throw std::logic_error(fname + ": Some or all PETSc elements are null. "
                                    "Check that Initialize has been called.");
@@ -431,8 +429,9 @@ DiffusionPWLCSolver::Assemble_b(const std::vector<double>& q_vector)
 void
 DiffusionPWLCSolver::Assemble_b(Vec petsc_q_vector)
 {
-  OpenSnLogicalErrorIf(rhs_ == nullptr,
-                       "DiffusionPWLCSolver::Assemble_b requires Initialize before assembly.");
+  OpenSnLogicalErrorIf(
+    rhs_ == nullptr,
+    "PWLC diffusion: the solver must be initialized before its right-hand side is assembled.");
   PetscInt expected_size = 0;
   PetscInt source_size = 0;
   OpenSnPETScCall(VecGetSize(rhs_, &expected_size));

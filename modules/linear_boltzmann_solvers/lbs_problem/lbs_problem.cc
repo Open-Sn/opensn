@@ -1203,7 +1203,7 @@ LBSProblem::InitializeGroupsets(const InputParameters& params)
   {
     const auto& groupset_params = groupsets_array.GetParam(gs);
     InputParameters gs_input_params = LBSGroupset::GetInputParameters();
-    gs_input_params.SetObjectType("LBSProblem:LBSGroupset");
+    gs_input_params.SetObjectType("LBSProblem groupset");
     gs_input_params.AssignParameters(groupset_params);
     groupsets_.emplace_back(gs_input_params, gs, *this);
   }

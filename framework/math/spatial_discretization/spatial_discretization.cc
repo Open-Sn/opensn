@@ -160,8 +160,7 @@ SpatialDiscretization::CopyVectorWithUnknownScope(const std::vector<double>& fro
                                                   const UnknownManager& to_vec_uk_structure,
                                                   const unsigned int to_vec_uk_id) const
 {
-  const std::string fname = "spatial_discretization::"
-                            "CopyVectorWithUnknownScope";
+  const std::string fname = "Vector copy by unknown";
   const auto& ukmanF = from_vec_uk_structure;
   const auto& ukmanT = to_vec_uk_structure;
   const auto& ukidF = from_vec_uk_id;
@@ -172,7 +171,7 @@ SpatialDiscretization::CopyVectorWithUnknownScope(const std::vector<double>& fro
     const auto& ukB = to_vec_uk_structure.unknowns.at(to_vec_uk_id);
 
     if (ukA.num_components != ukB.num_components)
-      throw std::logic_error(fname + " Unknowns do not have the "
+      throw std::logic_error(fname + ": The unknowns do not have the "
                                      "same number of components");
 
     const size_t num_comps = ukA.num_components;
@@ -254,7 +253,7 @@ SpatialDiscretization::GetSpatialWeightingFunction() const
       return Spherical1DSpatialWeightFunction;
     case CoordinateSystemType::UNDEFINED:
     default:
-      OpenSnLogicalError("Coordinate system undefined.");
+      OpenSnLogicalError("The spatial discretization has an undefined coordinate system.");
   }
 }
 

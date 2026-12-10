@@ -86,9 +86,8 @@ Mesh::GetGeometryType() const
 std::array<size_t, 3>
 Mesh::GetIJKInfo() const
 {
-  const std::string fname = "GetIJKInfo";
   if (GetType() != ORTHOGONAL)
-    throw std::logic_error(fname + " can only be run on orthogonal meshes.");
+    throw std::logic_error("IJK information is only available for orthogonal meshes.");
 
   return {ortho_attributes_.Nx, ortho_attributes_.Ny, ortho_attributes_.Nz};
 }
@@ -510,9 +509,7 @@ Mesh::FindAssociatedVertices(const CellFace& cur_face, std::vector<short>& dof_m
   const int adj_face_idx = cur_face.GetNeighborAdjacentFaceIndex(this);
   // Check face validity
   OpenSnLogicalErrorIf(not cur_face.has_neighbor,
-                       "Invalid cell index encountered in call to "
-                       "Mesh::FindAssociatedVertices. Index "
-                       "points to a boundary");
+                       "Face vertex association: the face has no neighbor cell.");
 
   const auto& adj_cell = GetGlobalCell(cur_face.neighbor_id);
 
@@ -536,10 +533,9 @@ Mesh::FindAssociatedVertices(const CellFace& cur_face, std::vector<short>& dof_m
     }
 
     if (not found)
-      throw std::runtime_error("Face DOF mapping failed in call to Mesh::FindAssociatedVertices. "
-                               "Could not find a matching node. Neighbor ID: " +
-                               std::to_string(cur_face.neighbor_id) +
-                               " Centroid: " + cur_face.centroid.PrintStr());
+      throw std::runtime_error(
+        "Face vertex association: no matching node was found. Neighbor ID: " +
+        std::to_string(cur_face.neighbor_id) + " Centroid: " + cur_face.centroid.PrintStr());
   }
 }
 
@@ -548,9 +544,7 @@ Mesh::FindAssociatedCellVertices(const CellFace& cur_face, std::vector<short>& d
 {
   // Check face validity
   OpenSnLogicalErrorIf(not cur_face.has_neighbor,
-                       "Invalid cell index encountered in call to "
-                       "Mesh::FindAssociatedVertices. Index "
-                       "points to a boundary");
+                       "Face vertex association: the face has no neighbor cell.");
 
   const auto& adj_cell = GetGlobalCell(cur_face.neighbor_id);
 
@@ -572,10 +566,9 @@ Mesh::FindAssociatedCellVertices(const CellFace& cur_face, std::vector<short>& d
     }
 
     if (not found)
-      throw std::runtime_error("Face DOF mapping failed in call to Mesh::FindAssociatedVertices. "
-                               "Could not find a matching node. Neighbor ID: " +
-                               std::to_string(cur_face.neighbor_id) +
-                               ", Centroid: " + cur_face.centroid.PrintStr());
+      throw std::runtime_error(
+        "Face vertex association: no matching node was found. Neighbor ID: " +
+        std::to_string(cur_face.neighbor_id) + ", Centroid: " + cur_face.centroid.PrintStr());
   }
 }
 
@@ -682,7 +675,7 @@ Mesh::CheckPointInsideCell(const Cell& cell, const Vector3& point) const
     }
     return false;
   }
-  throw std::logic_error("Mesh::CheckPointInsideCell: Unsupported cell-type.");
+  throw std::logic_error("The point-in-cell check does not support this cell type.");
 }
 
 bool
@@ -771,9 +764,8 @@ Mesh::CheckPointInsideCellFace(const Cell& cell,
 NDArray<uint64_t, 3>
 Mesh::MakeIJKToGlobalIDMapping() const
 {
-  const std::string fname = "MakeIJKToGlobalIDMapping";
   if (GetType() != ORTHOGONAL)
-    throw std::logic_error(fname + " can only be run on orthogonal meshes.");
+    throw std::logic_error("An IJK-to-global-ID mapping is only available for orthogonal meshes.");
 
   const auto ijk_info = this->GetIJKInfo();
   const auto Nx = static_cast<int64_t>(ijk_info[0]);
@@ -949,7 +941,7 @@ Vector3
 Mesh::ComputeCentroidFromListOfNodes(const std::vector<uint64_t>& list) const
 {
   if (list.empty())
-    throw std::logic_error("ComputeCentroidFromListOfNodes: the provided list of nodes is empty.");
+    throw std::logic_error("A centroid requires at least one node.");
 
   Vector3 centroid;
   for (auto node_id : list)
@@ -987,8 +979,7 @@ Mesh::GetCellDimension(const Cell& cell)
     case CellType::POLYHEDRON:
       return 3;
     default:
-      throw std::logic_error("Mesh::GetCellDimension: "
-                             "Dimension mapping unavailable for cell type.");
+      throw std::logic_error("The cell type has no dimension.");
   }
 }
 
@@ -1012,7 +1003,7 @@ Mesh::MapCellFace(const Cell& cur_cell, const Cell& adj_cell, const unsigned int
       return af;
   } // for adj faces
 
-  throw std::logic_error("Mesh::MapCellFace: Mapping failure.");
+  throw std::logic_error("The face could not be mapped to a face of the neighbor cell.");
 }
 
 std::map<unsigned int, double>

@@ -102,9 +102,10 @@ ComputePointwisePsiChange(DiscreteOrdinatesProblem& do_problem,
                           const std::vector<double>& psi_new,
                           const std::vector<double>& psi_old)
 {
-  OpenSnLogicalErrorIf(psi_new.size() != psi_old.size(),
-                       "ComputePointwisePsiChange: new and old delayed angular unknowns differ in "
-                       "size.");
+  OpenSnLogicalErrorIf(
+    psi_new.size() != psi_old.size(),
+    "Pointwise angular flux change: new and old delayed angular unknowns differ in "
+    "size.");
 
   double pw_change = 0.0;
   if (not psi_new.empty())
@@ -132,11 +133,12 @@ ComputePointwisePsiChange(DiscreteOrdinatesProblem& do_problem,
       return std::max(std::fabs(phi_new[dof]), std::fabs(phi_old[dof]));
     };
     OpenSnLogicalErrorIf(not groupset.angle_agg,
-                         "ComputePointwisePsiChange: groupset has no angle aggregation.");
+                         "Pointwise angular flux change: groupset has no angle aggregation.");
     const auto scales = groupset.angle_agg->MapNodalValuesToDelayedAngularDOFs(phi_scale);
-    OpenSnLogicalErrorIf(scales.size() != psi_new.size(),
-                         "ComputePointwisePsiChange: delayed angular unknowns differ in size from "
-                         "the groupset's delayed storage.");
+    OpenSnLogicalErrorIf(
+      scales.size() != psi_new.size(),
+      "Pointwise angular flux change: delayed angular unknowns differ in size from "
+      "the groupset's delayed storage.");
 
     for (size_t i = 0; i < psi_new.size(); ++i)
     {

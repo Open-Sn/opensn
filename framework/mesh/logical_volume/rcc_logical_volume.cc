@@ -30,7 +30,7 @@ RCCLogicalVolume::GetInputParameters()
 std::shared_ptr<RCCLogicalVolume>
 RCCLogicalVolume::Create(const ParameterBlock& params)
 {
-  return CreateObject<RCCLogicalVolume>("logvol::RCCLogicalVolume", params);
+  return CreateObject<RCCLogicalVolume>("RCCLogicalVolume", params);
 }
 
 RCCLogicalVolume::RCCLogicalVolume(const InputParameters& params)

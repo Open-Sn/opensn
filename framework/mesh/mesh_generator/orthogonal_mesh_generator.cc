@@ -668,7 +668,7 @@ OrthogonalMeshGenerator::GetInputParameters()
 std::shared_ptr<OrthogonalMeshGenerator>
 OrthogonalMeshGenerator::Create(const ParameterBlock& params)
 {
-  return CreateObject<OrthogonalMeshGenerator>("mesh::OrthogonalMeshGenerator", params);
+  return CreateObject<OrthogonalMeshGenerator>("OrthogonalMeshGenerator", params);
 }
 
 std::shared_ptr<UnpartitionedMesh>

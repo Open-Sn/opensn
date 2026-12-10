@@ -58,7 +58,7 @@ VolumetricSource::GetInputParameters()
 std::shared_ptr<VolumetricSource>
 VolumetricSource::Create(const ParameterBlock& params)
 {
-  return CreateObject<VolumetricSource>("lbs::VolumetricSource", params);
+  return CreateObject<VolumetricSource>("VolumetricSource", params);
 }
 
 VolumetricSource::VolumetricSource(const InputParameters& params)

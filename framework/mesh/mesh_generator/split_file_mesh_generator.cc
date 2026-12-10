@@ -380,7 +380,7 @@ SplitFileMeshGenerator::GetInputParameters()
 std::shared_ptr<SplitFileMeshGenerator>
 SplitFileMeshGenerator::Create(const ParameterBlock& params)
 {
-  return CreateObject<SplitFileMeshGenerator>("mesh::SplitFileMeshGenerator", params);
+  return CreateObject<SplitFileMeshGenerator>("SplitFileMeshGenerator", params);
 }
 
 std::shared_ptr<Mesh>

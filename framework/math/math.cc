@@ -196,7 +196,7 @@ InvertMatrix(const std::vector<std::vector<double>>& matrix)
   double condition_number = (sigma_min > tol) ? (sigma_max / sigma_min) : INFINITY;
   if (condition_number > 1.0e10)
   {
-    log.Log0Warning() << "InvertMatrix: Matrix is ill-conditioned (condition number = "
+    log.Log0Warning() << "Matrix inversion: The matrix is ill-conditioned (condition number = "
                       << std::scientific << std::setprecision(3) << condition_number << ")";
   }
 
@@ -285,7 +285,7 @@ InvertMatrix(const NDArray<double, 2>& matrix)
   const double condition_number = (sigma_min > tol) ? (sigma_max / sigma_min) : INFINITY;
   if (condition_number > 1.0e10)
   {
-    log.Log0Warning() << "InvertMatrix: Matrix is ill-conditioned (condition number = "
+    log.Log0Warning() << "Matrix inversion: The matrix is ill-conditioned (condition number = "
                       << std::scientific << std::setprecision(3) << condition_number << ")";
   }
 

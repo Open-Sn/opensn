@@ -62,7 +62,7 @@ ConvertToDouble(const std::string& str, const std::string_view file_name, int li
 std::shared_ptr<UnpartitionedMesh>
 MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
 {
-  const std::string fname = "MeshIO::ReadFromWavefrontOBJ";
+  const std::string fname = "OBJ mesh reader";
 
   // Opening the file
   std::ifstream file;

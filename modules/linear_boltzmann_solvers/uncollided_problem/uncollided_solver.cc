@@ -35,7 +35,7 @@ UncollidedSolver::GetInputParameters()
 std::shared_ptr<UncollidedSolver>
 UncollidedSolver::Create(const ParameterBlock& params)
 {
-  return CreateObject<UncollidedSolver>("lbs::UncollidedSolver", params);
+  return CreateObject<UncollidedSolver>("UncollidedSolver", params);
 }
 
 UncollidedSolver::UncollidedSolver(const InputParameters& params)

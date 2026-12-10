@@ -44,7 +44,7 @@ PointSource::GetInputParameters()
 std::shared_ptr<PointSource>
 PointSource::Create(const ParameterBlock& params)
 {
-  return CreateObject<PointSource>("lbs::PointSource", params);
+  return CreateObject<PointSource>("PointSource", params);
 }
 
 PointSource::PointSource(const InputParameters& params)

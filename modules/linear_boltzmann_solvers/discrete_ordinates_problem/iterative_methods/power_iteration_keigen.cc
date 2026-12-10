@@ -25,10 +25,9 @@ PowerIterationKEigen(LBSProblem& lbs_problem,
   CaliperPhaseScope cali_solve_phase("Solve", CaliperSolvePhaseDepth());
   CaliperRegionScope cali_pi("PI", CaliperPIScopeDepth());
 
-  const std::string fname = "PowerIterationKEigen";
   auto* do_problem = dynamic_cast<DiscreteOrdinatesProblem*>(&lbs_problem);
   if (not do_problem)
-    throw std::logic_error(fname + ": requires a DiscreteOrdinatesProblem.");
+    throw std::logic_error("Power iteration requires a DiscreteOrdinatesProblem.");
 
   // Fission is the power-iteration source, not part of the WGS operator. Restored on return.
   const auto scopes =

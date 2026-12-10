@@ -61,7 +61,7 @@ public:
 
   virtual AsynchronousCommunicator* GetCommunicator()
   {
-    OpenSnLogicalError("Method not implemented");
+    OpenSnLogicalError("This angle set has no asynchronous communicator.");
   }
 
   /**

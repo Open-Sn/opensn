@@ -615,7 +615,9 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem,
                const unsigned int groupset_id,
                const uint64_t boundary_id)
 {
-  OpenSnInvalidArgumentIf(groupset_id >= do_problem.GetNumGroupsets(), "Invalid groupset id.");
+  OpenSnInvalidArgumentIf(groupset_id >= do_problem.GetNumGroupsets(),
+                          "ComputeLeakage: groupset " + std::to_string(groupset_id) +
+                            " does not exist.");
 
   const auto& grid = do_problem.GetGrid();
   const auto& sdm = do_problem.GetSpatialDiscretization();

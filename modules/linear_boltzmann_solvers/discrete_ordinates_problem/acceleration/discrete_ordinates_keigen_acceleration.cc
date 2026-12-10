@@ -333,10 +333,12 @@ DiscreteOrdinatesKEigenAcceleration::ProjectBackPhi0(const std::vector<double>& 
   const auto diff_num_local_dofs = pwlc_ptr_ ? diff_sdm.GetNumLocalAndGhostDOFs(diff_uk_man)
                                              : diff_sdm.GetNumLocalDOFs(diff_uk_man);
 
-  OpenSnLogicalErrorIf(input.size() != diff_num_local_dofs, "Input vector size mismatch");
+  OpenSnLogicalErrorIf(input.size() != diff_num_local_dofs,
+                       "k-eigenvalue acceleration: the input vector has the wrong size.");
 
   const auto output_size = do_problem_.GetFluxMomentLayout().GetNumLocalDOFs();
-  OpenSnLogicalErrorIf(output.size() != output_size, "Output vector size mismatch");
+  OpenSnLogicalErrorIf(output.size() != output_size,
+                       "k-eigenvalue acceleration: the output vector has the wrong size.");
 
   for (const auto& cell : do_problem_.GetGrid()->GetLocalCells())
   {

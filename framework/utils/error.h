@@ -38,19 +38,19 @@ CheckPETScCall(int ierr, const char* expr, const char* file, int line)
 }
 } // namespace opensn
 
+// Error messages describe the error in the terms of the input, so they do not name the C++ function
+// that detected it.
 #define OpenSnInvalidArgumentIf(condition, message)                                                \
   if (condition)                                                                                   \
-  throw std::invalid_argument(std::string(__PRETTY_FUNCTION__) + ": " + (message))
+  throw std::invalid_argument(std::string(message))
 
-#define OpenSnInvalidArgument(message)                                                             \
-  throw std::invalid_argument(std::string(__PRETTY_FUNCTION__) + ": " + (message))
+#define OpenSnInvalidArgument(message) throw std::invalid_argument(std::string(message))
 
 #define OpenSnLogicalErrorIf(condition, message)                                                   \
   if (condition)                                                                                   \
-  throw std::logic_error(std::string(__PRETTY_FUNCTION__) + ": " + (message))
+  throw std::logic_error(std::string(message))
 
-#define OpenSnLogicalError(message)                                                                \
-  throw std::logic_error(std::string(__PRETTY_FUNCTION__) + ": " + (message))
+#define OpenSnLogicalError(message) throw std::logic_error(std::string(message))
 
 #define OpenSnMPICall(expr) ::opensn::CheckMPICall((expr), #expr, __FILE__, __LINE__)
 #define OpenSnPETScCall(expr) ::opensn::CheckPETScCall((expr), #expr, __FILE__, __LINE__)

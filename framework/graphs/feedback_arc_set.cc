@@ -219,7 +219,7 @@ FindExactMinimumFAS(const Graph& g, const std::vector<Vertex>& scc_vertices)
   const size_t n = scc_vertices.size();
   if (n > MAX_EXACT_FAS_SCC_SIZE)
     throw std::logic_error(
-      "FindExactMinimumFAS: Strongly connected component is too large for an exact FAS.");
+      "Feedback arc set: A strongly connected component is too large for an exact FAS.");
 
   // Edge existence and summed weight between component vertices, by position in scc_vertices.
   std::vector<std::vector<bool>> has_edge(n, std::vector<bool>(n, false));

@@ -50,7 +50,7 @@ void ThrowConfigurationErrors(const std::string& name, const std::vector<std::st
  * constructor only parses input) and passes it to Build(), so public methods operate on a fully
  * built and validated problem:
  *
- *   return Build(std::shared_ptr<T>(new T(MakeInputParameters<T>("lbs::T", params))));
+ *   return Build(std::shared_ptr<T>(new T(MakeInputParameters<T>("T", params))));
  */
 class LBSProblem : public Problem, public std::enable_shared_from_this<LBSProblem>
 {

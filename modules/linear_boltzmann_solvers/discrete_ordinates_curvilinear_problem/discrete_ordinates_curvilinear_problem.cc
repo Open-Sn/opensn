@@ -58,7 +58,7 @@ DiscreteOrdinatesCurvilinearProblem::Create(const ParameterBlock& params)
   return Build(
     std::shared_ptr<DiscreteOrdinatesCurvilinearProblem>(new DiscreteOrdinatesCurvilinearProblem(
       MakeInputParameters<DiscreteOrdinatesCurvilinearProblem>(
-        "lbs::DiscreteOrdinatesCurvilinearProblem", params))));
+        "DiscreteOrdinatesCurvilinearProblem", params))));
 }
 
 DiscreteOrdinatesCurvilinearProblem::DiscreteOrdinatesCurvilinearProblem(

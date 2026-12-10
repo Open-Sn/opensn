@@ -38,7 +38,7 @@ ResponseEvaluator::GetInputParameters()
 std::shared_ptr<ResponseEvaluator>
 ResponseEvaluator::Create(const ParameterBlock& params)
 {
-  return CreateObject<ResponseEvaluator>("lbs::ResponseEvaluator", params);
+  return CreateObject<ResponseEvaluator>("ResponseEvaluator", params);
 }
 
 ResponseEvaluator::ResponseEvaluator(const InputParameters& params)

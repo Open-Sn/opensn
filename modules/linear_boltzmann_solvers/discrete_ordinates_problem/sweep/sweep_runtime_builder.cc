@@ -41,7 +41,7 @@ BuildAAHGPUFludsCommonData(SweepRuntime& runtime,
   static_cast<void>(runtime);
   static_cast<void>(discretization);
   static_cast<void>(grid_nodal_mappings);
-  throw std::runtime_error("BuildAAHGPUFludsCommonData: OPENSN_WITH_CUDA not enabled.");
+  throw std::runtime_error("GPU sweeps require OpenSn built with OPENSN_WITH_CUDA.");
 }
 
 void
@@ -52,7 +52,7 @@ BuildCBCGPUFludsCommonData(SweepRuntime& runtime,
   static_cast<void>(runtime);
   static_cast<void>(discretization);
   static_cast<void>(grid_nodal_mappings);
-  throw std::runtime_error("BuildCBCGPUFludsCommonData: OPENSN_WITH_CUDA not enabled.");
+  throw std::runtime_error("GPU sweeps require OpenSn built with OPENSN_WITH_CUDA.");
 }
 
 } // namespace detail

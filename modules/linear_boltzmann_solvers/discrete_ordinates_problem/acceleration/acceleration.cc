@@ -115,7 +115,7 @@ ApplyDSACorrectionToDelayedAngularFlux(DiscreteOrdinatesProblem& do_problem,
 
   OpenSnLogicalErrorIf(
     not groupset.angle_agg,
-    "ApplyDSACorrectionToDelayedAngularFlux: groupset has no angle aggregation.");
+    "DSA correction of delayed angular fluxes: the groupset has no angle aggregation.");
   groupset.angle_agg->CorrectNewDelayedAngularFlux(correction);
 }
 

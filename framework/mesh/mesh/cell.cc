@@ -106,9 +106,7 @@ CellFace::GetNeighborAdjacentFaceIndex(const Mesh* grid) const
   if (not cur_face.has_neighbor)
   {
     std::stringstream outstr;
-    outstr << "Invalid cell index encountered in call to "
-           << "CellFace::GetNeighborAssociatedFace. Index points "
-           << "to a boundary";
+    outstr << "The face has no neighbor cell, so it has no associated face.";
     throw std::logic_error(outstr.str());
   }
 
@@ -137,8 +135,7 @@ CellFace::GetNeighborAdjacentFaceIndex(const Mesh* grid) const
   if (adj_face_idx < 0)
   {
     std::stringstream outstr;
-    outstr << "Could not find associated face in call to "
-           << "CellFace::GetNeighborAssociatedFace.\n"
+    outstr << "Could not find the associated face of a face in the neighbor cell.\n"
            << "Reference face with centroid at: " << cur_face.centroid.PrintStr() << "\n"
            << "Adjacent cell: " << adj_cell.global_id << "\n";
     for (size_t afi = 0; afi < adj_cell.faces.size(); ++afi)

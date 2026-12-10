@@ -284,7 +284,7 @@ FindHighestDimension(std::vector<vtkUGridPtrAndName>& ugrid_blocks)
     for (int64_t c = 0; c < num_cells; ++c)
     {
       auto* cell = ugrid.first->GetCell(c);
-      OpenSnLogicalErrorIf(not cell, "Failed to obtain VTK-cell pointer");
+      OpenSnLogicalErrorIf(not cell, "Failed to obtain VTK cell " + std::to_string(c) + ".");
       max_dim = std::max(max_dim, cell->GetCellDimension());
     }
   } // for ugrid in block
@@ -296,7 +296,7 @@ vtkUGridPtr
 ConsolidateGridBlocks(std::vector<vtkUGridPtrAndName>& ugrid_blocks,
                       const std::string& block_id_array_name)
 {
-  const std::string fname = "ConsolidateGridBlocks";
+  const std::string fname = "VTK grid block consolidation";
 
   // Determine if all blocks have global-ids
   bool has_global_ids = true;
@@ -360,7 +360,7 @@ ConsolidateGridBlocks(std::vector<vtkUGridPtrAndName>& ugrid_blocks,
   for (int64_t c = 0; c < num_cells; ++c)
   {
     auto* cell = consolidated_ugrid->GetCell(c);
-    OpenSnLogicalErrorIf(not cell, "Failed to obtain VTK-cell pointer");
+    OpenSnLogicalErrorIf(not cell, "Failed to obtain VTK cell " + std::to_string(c) + ".");
 
     const auto* cell_type_name = cell->GetClassName();
     cell_type_count_map[cell_type_name] += 1;
@@ -528,7 +528,7 @@ WriteVTKFile(vtkXMLWriter& writer, const std::string& filename)
   const bool written = writer.Write();
   if (not written or writer.GetErrorCode() != vtkErrorCode::NoError or
       not std::filesystem::is_regular_file(filename))
-    throw std::runtime_error("WritePVTUFiles: Failed to write \"" + filename + "\".");
+    throw std::runtime_error("PVTU export: Failed to write \"" + filename + "\".");
 }
 
 } // namespace

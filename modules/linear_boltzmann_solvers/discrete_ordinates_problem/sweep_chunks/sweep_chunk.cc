@@ -14,13 +14,13 @@ namespace opensn
 void
 SweepChunk::Sweep(AngleSet& angle_set)
 {
-  OpenSnLogicalError("SweepChunk::Sweep must be overridden by derived sweep chunk.");
+  OpenSnLogicalError("This sweep chunk does not implement a sweep.");
 }
 
 void
 SweepChunk::SetAngleSet(AngleSet& angle_set)
 {
-  OpenSnLogicalError("SweepChunk::SetAngleSet is not implemented for this sweep chunk.");
+  OpenSnLogicalError("This sweep chunk does not take an angle set.");
 }
 
 void
