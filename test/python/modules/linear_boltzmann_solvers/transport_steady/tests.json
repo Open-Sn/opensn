@@ -4303,5 +4303,101 @@
         "abs_tol": 5e-09
       }
     ]
+  },
+  {
+    "file": "transport_3d_mixed_cell_equilibrium.py",
+    "comment": "Nodal absorber equilibrium and particle balance on a mixed 3D mesh.",
+    "outfileprefix": "transport_3d_mixed_cell_equilibrium_aah_1",
+    "args": [
+      "sweep_type=\"AAH\""
+    ],
+    "num_procs": 1,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "MIXED_CELL_EQUILIBRIUM_ERROR=",
+        "goldvalue": 0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "MIXED_CELL_EQUILIBRIUM_BALANCE=",
+        "goldvalue": 0,
+        "abs_tol": 1e-11
+      }
+    ]
+  },
+  {
+    "file": "transport_3d_mixed_cell_equilibrium.py",
+    "comment": "Nodal absorber equilibrium and particle balance on a mixed 3D mesh.",
+    "outfileprefix": "transport_3d_mixed_cell_equilibrium_aah_2",
+    "args": [
+      "sweep_type=\"AAH\""
+    ],
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "MIXED_CELL_EQUILIBRIUM_ERROR=",
+        "goldvalue": 0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "MIXED_CELL_EQUILIBRIUM_BALANCE=",
+        "goldvalue": 0,
+        "abs_tol": 1e-11
+      }
+    ]
+  },
+  {
+    "file": "transport_3d_mixed_cell_equilibrium.py",
+    "comment": "Nodal absorber equilibrium and particle balance on a mixed 3D mesh.",
+    "outfileprefix": "transport_3d_mixed_cell_equilibrium_cbc_1",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "num_procs": 1,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "MIXED_CELL_EQUILIBRIUM_ERROR=",
+        "goldvalue": 0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "MIXED_CELL_EQUILIBRIUM_BALANCE=",
+        "goldvalue": 0,
+        "abs_tol": 1e-11
+      }
+    ]
+  },
+  {
+    "file": "transport_3d_mixed_cell_equilibrium.py",
+    "comment": "Nodal absorber equilibrium and particle balance on a mixed 3D mesh.",
+    "outfileprefix": "transport_3d_mixed_cell_equilibrium_cbc_2",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "MIXED_CELL_EQUILIBRIUM_ERROR=",
+        "goldvalue": 0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "MIXED_CELL_EQUILIBRIUM_BALANCE=",
+        "goldvalue": 0,
+        "abs_tol": 1e-11
+      }
+    ]
   }
 ]

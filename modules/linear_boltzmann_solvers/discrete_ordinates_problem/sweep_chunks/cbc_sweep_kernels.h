@@ -1010,4 +1010,29 @@ CBC_Sweep_FixedN(SweepChunkT& sweep_chunk, AngleSet& angle_set)
   QueueNonlocalOutgoingPsi(sweep_chunk.workspace_, *sweep_chunk.async_comm_);
 }
 
+/**
+ * Select the fixed-node kernel for a host CBC cell.
+ *
+ * Uniform meshes select once at setup. Mixed meshes select for each cell. Both use the
+ * scalar kernel for node counts without a fixed-node kernel.
+ */
+template <class Kernel, class FixedKernel>
+Kernel
+SelectCBCSweepKernel(unsigned int num_nodes, Kernel scalar, FixedKernel fixed)
+{
+  constexpr unsigned int first_fixed_nodes = 2;
+  static constexpr std::array kernels = {
+    fixed.template operator()<2>(),
+    fixed.template operator()<3>(),
+    fixed.template operator()<4>(),
+    fixed.template operator()<5>(),
+    fixed.template operator()<6>(),
+    fixed.template operator()<7>(),
+    fixed.template operator()<8>()
+  };
+  return num_nodes >= first_fixed_nodes and num_nodes - first_fixed_nodes < kernels.size()
+           ? kernels[num_nodes - first_fixed_nodes]
+           : scalar;
+}
+
 } // namespace opensn

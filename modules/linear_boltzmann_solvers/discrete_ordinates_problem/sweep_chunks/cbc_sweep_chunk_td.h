@@ -32,6 +32,10 @@ protected:
 
   using SweepFunc = void (CBCSweepChunkTD::*)(AngleSet&);
 
+  static SweepFunc SelectSweepKernel(unsigned int num_nodes);
+
+  void Sweep_Unified(AngleSet& angle_set);
+
   void Sweep_Generic(AngleSet& angle_set);
 
   template <unsigned int NumNodes>

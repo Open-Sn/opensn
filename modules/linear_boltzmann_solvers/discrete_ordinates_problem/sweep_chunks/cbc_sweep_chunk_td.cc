@@ -30,41 +30,11 @@ CBCSweepChunkTD::CBCSweepChunkTD(DiscreteOrdinatesProblem& problem, LBSGroupset&
     psi_old_(problem.GetPsiOldLocal()[groupset.id]),
     cell_data_(problem.GetAAHCellSweepData()),
     outflow_bank_(problem.GetOutflowBank()),
-    sweep_impl_td_(&CBCSweepChunkTD::Sweep_Generic)
+    sweep_impl_td_(min_num_cell_dofs_ == max_num_cell_dofs_ ? SelectSweepKernel(min_num_cell_dofs_)
+                                                            : &CBCSweepChunkTD::Sweep_Unified)
 {
   if (problem.UseGPUs())
     throw std::runtime_error("Time-dependent calculations do not yet support GPUs.\n");
-
-  if ((min_num_cell_dofs_ == max_num_cell_dofs_) and (min_num_cell_dofs_ >= 2) and
-      (min_num_cell_dofs_ <= 8))
-  {
-    switch (min_num_cell_dofs_)
-    {
-      case 2:
-        sweep_impl_td_ = &CBCSweepChunkTD::Sweep_FixedN<2>;
-        break;
-      case 3:
-        sweep_impl_td_ = &CBCSweepChunkTD::Sweep_FixedN<3>;
-        break;
-      case 4:
-        sweep_impl_td_ = &CBCSweepChunkTD::Sweep_FixedN<4>;
-        break;
-      case 5:
-        sweep_impl_td_ = &CBCSweepChunkTD::Sweep_FixedN<5>;
-        break;
-      case 6:
-        sweep_impl_td_ = &CBCSweepChunkTD::Sweep_FixedN<6>;
-        break;
-      case 7:
-        sweep_impl_td_ = &CBCSweepChunkTD::Sweep_FixedN<7>;
-        break;
-      case 8:
-        sweep_impl_td_ = &CBCSweepChunkTD::Sweep_FixedN<8>;
-        break;
-      default:
-        break;
-    }
-  }
 
   group_block_size_ = ComputeGroupBlockSize(groupset_.GetNumGroups());
   EnableCompactGroupsetMoments(problem.GetFluxMomentLayout());
@@ -82,6 +52,21 @@ void
 CBCSweepChunkTD::Sweep(AngleSet& angle_set)
 {
   (this->*sweep_impl_td_)(angle_set);
+}
+
+CBCSweepChunkTD::SweepFunc
+CBCSweepChunkTD::SelectSweepKernel(unsigned int num_nodes)
+{
+  return SelectCBCSweepKernel(num_nodes,
+                              &CBCSweepChunkTD::Sweep_Generic,
+                              []<unsigned int N> { return &CBCSweepChunkTD::Sweep_FixedN<N>; });
+}
+
+void
+CBCSweepChunkTD::Sweep_Unified(AngleSet& angle_set)
+{
+  const auto num_nodes = cell_data_.GetCell(cell_->local_id).num_nodes;
+  (this->*SelectSweepKernel(num_nodes))(angle_set);
 }
 
 void

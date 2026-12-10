@@ -145,15 +145,17 @@ public:
 private:
   using SweepFunc = void (CBCSweepChunkCurvilinear::*)(AngleSet&);
 
+  static SweepFunc SelectSweepKernel(unsigned int num_nodes);
+
   /// Sweep a cell with the kernel for its node count.
-  void SweepDispatch(AngleSet& angle_set);
+  void Sweep_Unified(AngleSet& angle_set);
 
   /// Sweep a cell with the generic kernel.
-  void SweepGeneric(AngleSet& angle_set);
+  void Sweep_Generic(AngleSet& angle_set);
 
   /// Sweep a cell with a compile-time node count.
   template <unsigned int NumNodes>
-  void SweepFixedN(AngleSet& angle_set);
+  void Sweep_FixedN(AngleSet& angle_set);
 
   CBCCurvilinearAngularTerms angular_terms_;
   SweepFunc curvilinear_sweep_impl_ = nullptr;

@@ -41,7 +41,11 @@ protected:
 private:
   using SweepFunc = void (CBCSweepChunk::*)(AngleSet&);
 
+  static SweepFunc SelectSweepKernel(unsigned int num_nodes);
+
   SweepFunc sweep_impl_ = nullptr;
+
+  void Sweep_Unified(AngleSet& angle_set);
 
   void Sweep_Generic(AngleSet& angle_set);
 

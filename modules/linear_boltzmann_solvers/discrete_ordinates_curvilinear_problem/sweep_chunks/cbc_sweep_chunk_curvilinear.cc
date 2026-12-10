@@ -226,38 +226,10 @@ CBCSweepChunkCurvilinear::CBCSweepChunkCurvilinear(DiscreteOrdinatesProblem& pro
                                                    LBSGroupset& groupset)
   : CBCSweepChunk(problem, groupset),
     angular_terms_(problem, groupset),
-    curvilinear_sweep_impl_(&CBCSweepChunkCurvilinear::SweepDispatch)
+    curvilinear_sweep_impl_(min_num_cell_dofs_ == max_num_cell_dofs_
+                              ? SelectSweepKernel(min_num_cell_dofs_)
+                              : &CBCSweepChunkCurvilinear::Sweep_Unified)
 {
-  if (min_num_cell_dofs_ == max_num_cell_dofs_)
-  {
-    switch (min_num_cell_dofs_)
-    {
-      case 2:
-        curvilinear_sweep_impl_ = &CBCSweepChunkCurvilinear::SweepFixedN<2>;
-        break;
-      case 3:
-        curvilinear_sweep_impl_ = &CBCSweepChunkCurvilinear::SweepFixedN<3>;
-        break;
-      case 4:
-        curvilinear_sweep_impl_ = &CBCSweepChunkCurvilinear::SweepFixedN<4>;
-        break;
-      case 5:
-        curvilinear_sweep_impl_ = &CBCSweepChunkCurvilinear::SweepFixedN<5>;
-        break;
-      case 6:
-        curvilinear_sweep_impl_ = &CBCSweepChunkCurvilinear::SweepFixedN<6>;
-        break;
-      case 7:
-        curvilinear_sweep_impl_ = &CBCSweepChunkCurvilinear::SweepFixedN<7>;
-        break;
-      case 8:
-        curvilinear_sweep_impl_ = &CBCSweepChunkCurvilinear::SweepFixedN<8>;
-        break;
-      default:
-        curvilinear_sweep_impl_ = &CBCSweepChunkCurvilinear::SweepGeneric;
-        break;
-    }
-  }
 }
 
 void
@@ -266,48 +238,31 @@ CBCSweepChunkCurvilinear::Sweep(AngleSet& angle_set)
   (this->*curvilinear_sweep_impl_)(angle_set);
 }
 
-void
-CBCSweepChunkCurvilinear::SweepDispatch(AngleSet& angle_set)
+CBCSweepChunkCurvilinear::SweepFunc
+CBCSweepChunkCurvilinear::SelectSweepKernel(unsigned int num_nodes)
 {
-  // A mesh with mixed cell types selects the kernel for each cell.
-  switch (cell_data_.GetCell(cell_->local_id).num_nodes)
-  {
-    case 2:
-      SweepFixedN<2>(angle_set);
-      break;
-    case 3:
-      SweepFixedN<3>(angle_set);
-      break;
-    case 4:
-      SweepFixedN<4>(angle_set);
-      break;
-    case 5:
-      SweepFixedN<5>(angle_set);
-      break;
-    case 6:
-      SweepFixedN<6>(angle_set);
-      break;
-    case 7:
-      SweepFixedN<7>(angle_set);
-      break;
-    case 8:
-      SweepFixedN<8>(angle_set);
-      break;
-    default:
-      SweepGeneric(angle_set);
-      break;
-  }
+  return SelectCBCSweepKernel(num_nodes,
+                              &CBCSweepChunkCurvilinear::Sweep_Generic,
+                              []<unsigned int N>
+                              { return &CBCSweepChunkCurvilinear::Sweep_FixedN<N>; });
 }
 
 void
-CBCSweepChunkCurvilinear::SweepGeneric(AngleSet& angle_set)
+CBCSweepChunkCurvilinear::Sweep_Unified(AngleSet& angle_set)
+{
+  const auto num_nodes = cell_data_.GetCell(cell_->local_id).num_nodes;
+  (this->*SelectSweepKernel(num_nodes))(angle_set);
+}
+
+void
+CBCSweepChunkCurvilinear::Sweep_Generic(AngleSet& angle_set)
 {
   CBC_Sweep_Generic<false>(*this, angle_set);
 }
 
 template <unsigned int NumNodes>
 void
-CBCSweepChunkCurvilinear::SweepFixedN(AngleSet& angle_set)
+CBCSweepChunkCurvilinear::Sweep_FixedN(AngleSet& angle_set)
 {
   CBC_Sweep_FixedN<NumNodes, false>(*this, angle_set);
 }
