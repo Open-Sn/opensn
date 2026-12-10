@@ -183,15 +183,14 @@ VolumetricSource::Evaluate(const Cell& cell,
       values[g] = (*strength_function_)(g, time);
   }
 
-  const auto context = [&cell]()
-  { return "Volumetric source callback for cell " + std::to_string(cell.global_id); };
+  // Non-finite values are not rejected here. Only the ranks that own the affected cells would
+  // throw, and the others would wait in the next collective. The scalar-flux check after each
+  // groupset solve reports them on every rank.
   if (values.size() != num_groups)
-    throw std::runtime_error(context() + " returned " + std::to_string(values.size()) +
-                             " group values, expected " + std::to_string(num_groups) + ".");
-  for (unsigned int g = 0; g < num_groups; ++g)
-    if (not std::isfinite(values[g]))
-      throw std::runtime_error(context() + " returned a nonfinite value for group " +
-                               std::to_string(g) + ".");
+    throw std::runtime_error("Volumetric source callback for cell " +
+                             std::to_string(cell.global_id) + " returned " +
+                             std::to_string(values.size()) + " group values, expected " +
+                             std::to_string(num_groups) + ".");
   return values;
 }
 

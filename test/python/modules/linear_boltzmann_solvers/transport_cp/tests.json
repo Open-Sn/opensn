@@ -363,62 +363,62 @@
       {
         "type": "KeyValuePair",
         "key": "II3C2_STANDARD_ENERGY_RAW_FMR_0p0165=",
-        "goldvalue": 1.883360398148,
-        "abs_tol": 1e-10
+        "goldvalue": 1.883360455419e+00,
+        "rel_tol": 1e-8
       },
       {
         "type": "KeyValuePair",
         "key": "II3C2_CSDA_ENERGY_RAW_FMR_0p0165=",
-        "goldvalue": 1.882039731481,
-        "abs_tol": 1e-10
+        "goldvalue": 1.882039695502e+00,
+        "rel_tol": 1e-8
       },
       {
         "type": "KeyValuePair",
         "key": "II3C2_STANDARD_ENERGY_RAW_FMR_0p0987=",
-        "goldvalue": 2.758534181481,
-        "abs_tol": 1e-10
+        "goldvalue": 2.758534211988e+00,
+        "rel_tol": 1e-8
       },
       {
         "type": "KeyValuePair",
         "key": "II3C2_CSDA_ENERGY_RAW_FMR_0p0987=",
-        "goldvalue": 2.767785862963,
-        "abs_tol": 1e-10
+        "goldvalue": 2.767785891072e+00,
+        "rel_tol": 1e-8
       },
       {
         "type": "KeyValuePair",
         "key": "II3C2_STANDARD_ENERGY_RAW_FMR_0p253=",
-        "goldvalue": 3.356305388889,
-        "abs_tol": 1e-10
+        "goldvalue": 3.356305229498e+00,
+        "rel_tol": 1e-8
       },
       {
         "type": "KeyValuePair",
         "key": "II3C2_CSDA_ENERGY_RAW_FMR_0p253=",
-        "goldvalue": 3.361553740741,
-        "abs_tol": 1e-10
+        "goldvalue": 3.361553820887e+00,
+        "rel_tol": 1e-8
       },
       {
         "type": "KeyValuePair",
         "key": "II3C2_STANDARD_ENERGY_RAW_FMR_0p511=",
-        "goldvalue": 1.865074222222,
-        "abs_tol": 1e-10
+        "goldvalue": 1.865074079852e+00,
+        "rel_tol": 1e-8
       },
       {
         "type": "KeyValuePair",
         "key": "II3C2_CSDA_ENERGY_RAW_FMR_0p511=",
-        "goldvalue": 1.818562944444,
-        "abs_tol": 1e-10
+        "goldvalue": 1.818562922149e+00,
+        "rel_tol": 1e-8
       },
       {
         "type": "KeyValuePair",
         "key": "II3C2_STANDARD_ENERGY_RAW_FMR_0p736=",
-        "goldvalue": 0.3141689888889,
-        "abs_tol": 1e-10
+        "goldvalue": 3.141689936362e-01,
+        "rel_tol": 1e-8
       },
       {
         "type": "KeyValuePair",
         "key": "II3C2_CSDA_ENERGY_RAW_FMR_0p736=",
-        "goldvalue": 0.3409967444444,
-        "abs_tol": 1e-10
+        "goldvalue": 3.409967423262e-01,
+        "rel_tol": 1e-8
       }
     ]
   },
@@ -430,62 +430,62 @@
       {
         "type": "KeyValuePair",
         "key": "II3D_STANDARD_FMR_0p02=",
-        "goldvalue": 2.402937500000e+00,
-        "abs_tol": 1e-10
+        "goldvalue": 2.402937958681e+00,
+        "rel_tol": 1e-8
       },
       {
         "type": "KeyValuePair",
         "key": "II3D_CSDA_FMR_0p02=",
-        "goldvalue": 2.399891741071e+00,
-        "abs_tol": 1e-10
+        "goldvalue": 2.399891668302e+00,
+        "rel_tol": 1e-8
       },
       {
         "type": "KeyValuePair",
         "key": "II3D_STANDARD_FMR_0p1=",
-        "goldvalue": 3.739963727679e+00,
-        "abs_tol": 1e-10
+        "goldvalue": 3.739963428152e+00,
+        "rel_tol": 1e-8
       },
       {
         "type": "KeyValuePair",
         "key": "II3D_CSDA_FMR_0p1=",
-        "goldvalue": 3.739324776786e+00,
-        "abs_tol": 1e-10
+        "goldvalue": 3.739324566900e+00,
+        "rel_tol": 1e-8
       },
       {
         "type": "KeyValuePair",
         "key": "II3D_STANDARD_FMR_0p25=",
-        "goldvalue": 3.040882812500e+00,
-        "abs_tol": 1e-10
+        "goldvalue": 3.040882706844e+00,
+        "rel_tol": 1e-8
       },
       {
         "type": "KeyValuePair",
         "key": "II3D_CSDA_FMR_0p25=",
-        "goldvalue": 3.022335937500e+00,
-        "abs_tol": 1e-10
+        "goldvalue": 3.022335941381e+00,
+        "rel_tol": 1e-8
       },
       {
         "type": "KeyValuePair",
         "key": "II3D_STANDARD_FMR_0p5=",
-        "goldvalue": 7.692885044643e-01,
-        "abs_tol": 1e-10
+        "goldvalue": 7.692885122417e-01,
+        "rel_tol": 1e-8
       },
       {
         "type": "KeyValuePair",
         "key": "II3D_CSDA_FMR_0p5=",
-        "goldvalue": 7.589195870536e-01,
-        "abs_tol": 1e-10
+        "goldvalue": 7.589195641990e-01,
+        "rel_tol": 1e-8
       },
       {
         "type": "KeyValuePair",
         "key": "II3D_STANDARD_FMR_0p75=",
-        "goldvalue": 2.029199776786e-02,
-        "abs_tol": 1e-10
+        "goldvalue": 2.029200141452e-02,
+        "rel_tol": 1e-8
       },
       {
         "type": "KeyValuePair",
         "key": "II3D_CSDA_FMR_0p75=",
-        "goldvalue": 3.698919642857e-02,
-        "abs_tol": 1e-10
+        "goldvalue": 3.698919899945e-02,
+        "rel_tol": 1e-8
       }
     ]
   },

@@ -6,6 +6,7 @@
 #include "framework/data_types/parallel_vector/parallel_stl_vector.h"
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
+#include <cmath>
 
 using namespace opensn;
 
@@ -144,4 +145,20 @@ TEST(MathTest, ParallelVector)
     EXPECT_NEAR(ghost_vec2.GetGlobalValue(6), 7., 1e-10);
   else
     EXPECT_NEAR(ghost_vec2.GetGlobalValue(1), 2., 1e-10);
+}
+
+TEST(MathTest, ParallelVectorNormsUseAbsoluteValues)
+{
+  const auto num_ranks = static_cast<uint64_t>(opensn::mpi_comm.size());
+  const auto first_id = 2 * static_cast<uint64_t>(opensn::mpi_comm.rank());
+  ParallelSTLVector vec(2, 2 * num_ranks, opensn::mpi_comm);
+  vec.SetValue(first_id, -3.0, VecOpType::SET_VALUE);
+  vec.SetValue(first_id + 1, 1.0, VecOpType::SET_VALUE);
+  vec.Assemble();
+
+  // Every rank holds [-3, 1].
+  const auto n = static_cast<double>(num_ranks);
+  EXPECT_DOUBLE_EQ(vec.ComputeNorm(opensn::NormType::L1_NORM), 4.0 * n);
+  EXPECT_DOUBLE_EQ(vec.ComputeNorm(opensn::NormType::L2_NORM), std::sqrt(10.0 * n));
+  EXPECT_DOUBLE_EQ(vec.ComputeNorm(opensn::NormType::LINF_NORM), 3.0);
 }
