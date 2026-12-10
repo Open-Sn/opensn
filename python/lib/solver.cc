@@ -1520,11 +1520,12 @@ WrapLBS(py::module& slv)
             largest, over the connected regions of the material's cells, of a region's volume
             over the area of its faces that border another material or a non-reflecting
             boundary. In r-z and 1D spherical geometry the volume and area are those of the
-            revolved region. Regions without such faces, such as a void enclosed by reflecting boundaries, are
-            skipped, and a material with no other region keeps ``1/(3 sigma_tr)``, which is
-            limited to ``1/(3e-12)``. CMFD instead compares the transport cross section of a
-            coarse cell, homogenized over its materials, with the threshold. Below it, CMFD
-            uses the weighted average of the materials' coefficients described above.
+            revolved region. Regions without such faces, such as a void enclosed by reflecting
+            boundaries, are skipped, and a material with no other region keeps
+            ``1/(3 sigma_tr)``, which is limited to ``1/(3e-12)``. CMFD instead compares the
+            transport cross section of a coarse cell, homogenized over its materials, with the
+            threshold. Below it, CMFD uses the weighted average of the materials' coefficients
+            described above.
             Otherwise it uses ``1/(3 sigma_tr)`` of the homogenized cross section. SMM rejects
             a problem with a void group, or a group with a zero transport cross section, in the
             accelerated groupset. Must be at least 0. With 0 no group is void. The void groups
@@ -2208,11 +2209,12 @@ WrapLBS(py::module& slv)
             largest, over the connected regions of the material's cells, of a region's volume
             over the area of its faces that border another material or a non-reflecting
             boundary. In r-z and 1D spherical geometry the volume and area are those of the
-            revolved region. Regions without such faces, such as a void enclosed by reflecting boundaries, are
-            skipped, and a material with no other region keeps ``1/(3 sigma_tr)``, which is
-            limited to ``1/(3e-12)``. CMFD instead compares the transport cross section of a
-            coarse cell, homogenized over its materials, with the threshold. Below it, CMFD
-            uses the weighted average of the materials' coefficients described above.
+            revolved region. Regions without such faces, such as a void enclosed by reflecting
+            boundaries, are skipped, and a material with no other region keeps
+            ``1/(3 sigma_tr)``, which is limited to ``1/(3e-12)``. CMFD instead compares the
+            transport cross section of a coarse cell, homogenized over its materials, with the
+            threshold. Below it, CMFD uses the weighted average of the materials' coefficients
+            described above.
             Otherwise it uses ``1/(3 sigma_tr)`` of the homogenized cross section. SMM rejects
             a problem with a void group, or a group with a zero transport cross section, in the
             accelerated groupset. Must be at least 0. With 0 no group is void. The void groups

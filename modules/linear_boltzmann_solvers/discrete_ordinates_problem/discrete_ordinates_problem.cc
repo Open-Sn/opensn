@@ -1386,25 +1386,75 @@ DiscreteOrdinatesProblem::BuildDSAVoidDiffusionCoefficients()
       root_label = std::min(root_label, cell->global_id);
     }
 
+  // The number of rounds grows with the number of partitions that a region crosses, so the rounds
+  // exchange labels only with the neighboring partitions. One exchange of global ids first tells
+  // each partition which ghost cells the labels from each neighbor belong to, in the order they
+  // are sent.
+  std::map<int, std::vector<uint64_t>> ids_to_send;
+  for (const auto& [partition, cell_ids] : cells_to_send)
+    for (const auto local_id : cell_ids)
+      ids_to_send[partition].push_back(local_cells[local_id]->global_id);
+  const auto ids_to_receive = MapAllToAll(ids_to_send);
+  std::unordered_map<uint64_t, size_t> ghost_slot;
+  std::vector<std::pair<int, size_t>> receive_ranges; // (partition, offset)
+  size_t num_received = 0;
+  for (const auto& [partition, ids] : ids_to_receive)
+  {
+    receive_ranges.emplace_back(static_cast<int>(partition), num_received);
+    for (const auto id : ids)
+      ghost_slot.emplace(id, num_received++);
+  }
+  // Every same-material face to a ghost cell has a matching face on the ghost's partition, which
+  // therefore sends the ghost's label. The check is agreed on by all ranks, so that none of them
+  // is left waiting in the rounds below.
+  std::vector<std::pair<std::uint32_t, size_t>> ghost_link_slots;
+  ghost_link_slots.reserve(ghost_links.size());
+  int missing_ghost = 0;
+  for (const auto& [local_id, ghost_id] : ghost_links)
+  {
+    const auto it = ghost_slot.find(ghost_id);
+    if (it == ghost_slot.end())
+      missing_ghost = 1;
+    else
+      ghost_link_slots.emplace_back(local_id, it->second);
+  }
+  int any_missing_ghost = 0;
+  mpi_comm.all_reduce(missing_ghost, any_missing_ghost, mpi::op::max<int>());
+  OpenSnLogicalErrorIf(any_missing_ghost != 0,
+                       GetName() +
+                         ": DSA void diffusion: a partition received no label for a ghost cell of "
+                         "a void region. The face neighbors of the mesh are not symmetric.");
+
+  const mpi::Tag label_tag(0);
+  std::vector<uint64_t> ghost_labels(num_received);
+  std::map<int, std::vector<uint64_t>> labels_to_send;
+  std::vector<mpi::Request> requests;
   while (true)
   {
-    std::map<int, std::vector<uint64_t>> labels_to_send;
+    requests.clear();
+    for (size_t r = 0; r < receive_ranges.size(); ++r)
+    {
+      const auto [partition, offset] = receive_ranges[r];
+      const size_t end =
+        r + 1 < receive_ranges.size() ? receive_ranges[r + 1].second : ghost_labels.size();
+      requests.push_back(mpi_comm.irecv(
+        partition, label_tag, ghost_labels.data() + offset, static_cast<int>(end - offset)));
+    }
     for (const auto& [partition, cell_ids] : cells_to_send)
+    {
+      auto& labels = labels_to_send[partition];
+      labels.clear();
       for (const auto local_id : cell_ids)
-      {
-        labels_to_send[partition].push_back(local_cells[local_id]->global_id);
-        labels_to_send[partition].push_back(label[find(local_id)]);
-      }
-    std::unordered_map<uint64_t, uint64_t> ghost_label;
-    for (const auto& [partition, values] : MapAllToAll(labels_to_send))
-      for (size_t i = 0; i + 1 < values.size(); i += 2)
-        ghost_label[values[i]] = values[i + 1];
+        labels.push_back(label[find(local_id)]);
+      requests.push_back(mpi_comm.isend(partition, label_tag, labels));
+    }
+    mpi::wait_all(requests);
 
     int changed = 0;
-    for (const auto& [local_id, ghost_id] : ghost_links)
+    for (const auto& [local_id, slot] : ghost_link_slots)
     {
       auto& root_label = label[find(local_id)];
-      const auto received = ghost_label.at(ghost_id);
+      const auto received = ghost_labels[slot];
       if (received < root_label)
       {
         root_label = received;
@@ -1455,13 +1505,23 @@ DiscreteOrdinatesProblem::BuildDSAVoidDiffusionCoefficients()
   }
 
   // The parts of each region go to one rank, its owner, which adds them in rank order. Only the
-  // number of regions and the extreme V / S of each material are then reduced over all ranks.
+  // number of regions and the extreme V / S of each material are then reduced over all ranks. The
+  // labels are mixed (splitmix64 finalizer) before they are mapped to a rank, because the labels of
+  // regularly placed regions on a structured mesh can share a stride with the number of ranks.
   const auto num_ranks = static_cast<uint64_t>(mpi_comm.size());
+  const auto owner_of = [num_ranks](uint64_t x)
+  {
+    x += 0x9e3779b97f4a7c15ULL;
+    x = (x ^ (x >> 30U)) * 0xbf58476d1ce4e5b9ULL;
+    x = (x ^ (x >> 27U)) * 0x94d049bb133111ebULL;
+    x ^= x >> 31U;
+    return static_cast<int>(x % num_ranks);
+  };
   std::map<int, std::vector<uint64_t>> labels_to_owner;
   std::map<int, std::vector<double>> values_to_owner;
   for (const auto& [region_label, values] : local_regions)
   {
-    const auto owner = static_cast<int>(region_label % num_ranks);
+    const auto owner = owner_of(region_label);
     labels_to_owner[owner].push_back(region_label);
     auto& owner_values = values_to_owner[owner];
     owner_values.insert(owner_values.end(), values.begin(), values.end());
