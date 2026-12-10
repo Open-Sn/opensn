@@ -18,7 +18,10 @@ converged to a fraction of the transport change, so the field error is below 1e-
 error below 1e-9 with a wide margin. The partition puts mixed aggregates on every rank at 1,
 2, and 4 ranks.
 
-Optional argument: energy_bin, the number of transport groups per CMFD group (1 or 2).
+Optional arguments: energy_bin, the number of transport groups per CMFD group (1 or 2), and
+scatter_free_b. With scatter_free_b=True, material B does not scatter (sigma_t equal to its
+absorption) and its cross-section file has no transfer matrices. The exact solution is unchanged,
+because the self-scattering cancels from the equation of each group.
 """
 import os
 import sys
@@ -46,7 +49,7 @@ from pyopensn.solver import (
     DiscreteOrdinatesProblem, PowerIterationKEigenSolver, CMFDAcceleration)
 
 
-def write_xs(filename, totals, absorption):
+def write_xs(filename, totals, absorption, transfer=True):
     with open(filename, "w") as stream:
         stream.write("NUM_GROUPS 2\nNUM_MOMENTS 1\nSIGMA_T_BEGIN\n")
         for g, value in enumerate(totals):
@@ -56,6 +59,8 @@ def write_xs(filename, totals, absorption):
             stream.write(f"{g} {absorption}\n")
         stream.write("NU_SIGMA_F_END\nNU_BEGIN\n0 2.0\n1 2.0\nNU_END\n")
         stream.write("CHI_BEGIN\n0 0.009900990099009901\n1 0.990099009900990099\nCHI_END\n")
+        if not transfer:
+            return
         stream.write("TRANSFER_MOMENTS_BEGIN\n")
         for g, value in enumerate(totals):
             stream.write(f"M_GFROM_GTO_VAL 0 {g} {g} {value - absorption}\n")
@@ -64,7 +69,10 @@ def write_xs(filename, totals, absorption):
 
 if rank == 0:
     write_xs("cmfd_cube_material_a.xs", [1.0, 2.0], 0.2)
-    write_xs("cmfd_cube_material_b.xs", [2.0, 3.0], 0.4)
+    if globals().get("scatter_free_b", False):
+        write_xs("cmfd_cube_material_b.xs", [0.4, 0.4], 0.4, transfer=False)
+    else:
+        write_xs("cmfd_cube_material_b.xs", [2.0, 3.0], 0.4)
 MPIBarrier()
 nx, nz = (1, 1) if size == 1 else ((2, 1) if size == 2 else (2, 2))
 grid = DistributedMeshGenerator(

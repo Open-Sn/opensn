@@ -1560,11 +1560,14 @@ CMFDAcceleration::BuildHomogenizedXS(std::span<const double> phi, const bool use
       {
         const auto& xs = *xs_map.at(material.block_id);
         const auto& sigma_t = xs.GetSigmaTotal();
-        const auto& scattering = xs.GetTransferMatrix(0, adjoint);
+        // A material without transfer matrices does not scatter.
+        const auto& transfer_matrices = xs.GetTransferMatrices(adjoint);
         for (auto g = g_begin; g < g_end; ++g)
         {
           removal += sigma_t[g] * material.weights[g];
-          for (const auto& [_, gp, sigma_s] : scattering.Row(g))
+          if (transfer_matrices.empty())
+            continue;
+          for (const auto& [_, gp, sigma_s] : transfer_matrices.front().Row(g))
             if (gp >= g_begin and gp < g_end)
               removal -= sigma_s * material.weights[gp];
         }
@@ -1639,7 +1642,11 @@ CMFDAcceleration::ComputeCoarseScattering(const CoarseCellXS& coarse_xs,
   for (const auto& material : coarse_xs.materials)
   {
     CheckAssembledGroupCount(*xs_map.at(material.block_id), material.block_id);
-    const auto& scattering = xs_map.at(material.block_id)->GetTransferMatrix(0, adjoint);
+    // A material without transfer matrices does not scatter.
+    const auto& transfer_matrices = xs_map.at(material.block_id)->GetTransferMatrices(adjoint);
+    if (transfer_matrices.empty())
+      continue;
+    const auto& scattering = transfer_matrices.front();
     for (unsigned int g = 0; g < num_groups_; ++g)
     {
       const auto row = static_cast<std::size_t>(g / group_aggregation_size_) * n;

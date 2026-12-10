@@ -2208,6 +2208,19 @@
       {"type": "KeyValuePair", "key": "CMFD_CUBE_FIELD_ERROR", "goldvalue": 0, "abs_tol": 1e-06}
     ]
   },
+  {
+    "file": "keigenvalue_transport_3d_cmfd_materials.py",
+    "comment": "Heterogeneous reflecting cube with mixed-material CMFD aggregates in which material B does not scatter and its cross-section file has no transfer matrices must reproduce the exact solution phi = (1, 100), zero higher moments, and k = 1 (2 ranks)",
+    "outfileprefix": "keigenvalue_transport_3d_cmfd_materials_scatter_free",
+    "num_procs": 2,
+    "args": ["scatter_free_b=True"],
+    "checks": [
+      {"type": "KeyValuePair", "key": "CMFD_CUBE_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_CUBE_APPLIED_CORRECTIONS_POSITIVE", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_CUBE_K_ERROR", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CMFD_CUBE_FIELD_ERROR", "goldvalue": 0, "abs_tol": 1e-06}
+    ]
+  },
         {
     "file": "keigenvalue_transport_2d_cmfd_conservation.py",
     "comment": "Every column sum of the condensed CMFD loss matrix must equal the cell absorption (exact neutron balance for any trial vector)",
