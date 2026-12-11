@@ -15,11 +15,13 @@ tracer runs on any number of ranks, the cell walk on one. With boundary_source=T
 lies on the vacuum face x = 2 of the upper arm, which faces the missing corner. Every point of
 the right arm then reaches the source from outside the mesh, through the missing corner, and has
 zero flux, while the points with x < 2 reach it from inside and have the point kernel. With
-reflecting=True, on one rank, the plane z = 0 is reflecting. The path to the image source of a
-hidden point then leaves the mesh too, which is an error for both tracers; the script prints
-whether the error was raised. With reentrant_reflecting=True the face x = 2 of the upper arm,
-which faces the missing corner, is reflecting. It is planar, but the right arm lies beyond its
-plane, so it is not a symmetry plane, and the problem rejects it on any number of ranks. The same
+reflecting=True the plane z = 0 is reflecting. The path to the image source of a point, folded
+at that plane, has the same projection on the plane as the path to the source, so that it leaves
+the mesh for the hidden points, which keep zero flux, and not for the visible points, which have
+the point kernels of the source and of its image. With reentrant_reflecting=True the face x = 2
+of the upper arm, which faces the missing corner, is reflecting. It is planar, but the right arm
+lies beyond its plane, so it is not a symmetry plane, and the problem rejects it on any number of
+ranks. The same
 option checks that a symmetry plane far from the origin is accepted: the top of a triangular
 prism mesh extruded to z = 1000000000.0000007, where the centroid of a triangular face rounds
 1.2e-7 below the plane of its vertices, more than the tolerance of the check, and that a point
@@ -33,8 +35,6 @@ Prints:
     points of cells that the source sees entirely.
   NonConvexFluxSum: the sum of the scalar flux at all the sample points. The flux of a cell does
     not depend on the partition or, to round-off, on the tracer.
-  NonConvexImagePathRejected (reflecting=True only): 1 if generation failed with the error for a
-    path to an image source that leaves the mesh.
   NonConvexReentrantPlaneRejected (reentrant_reflecting=True only): 1 if the problem was
     rejected because the mesh extends beyond the reflecting plane.
   FarReflectingPlaneAccepted (reentrant_reflecting=True only): 1 if the problem with the
@@ -81,9 +81,8 @@ if "reentrant_reflecting" not in globals():
 
 
 if __name__ == "__main__":
-    # The cell walk with method="ray_trace" runs on one rank. A path to an image source that
-    # leaves the mesh stops generation on the rank that traces it, so that case runs on one rank.
-    if (ray_tracer == "cell_walk" or reflecting) and size != 1:
+    # The cell walk with method="ray_trace" runs on one rank.
+    if ray_tracer == "cell_walk" and size != 1:
         raise RuntimeError(f"Expected one process, got {size}.")
 
     grid = extruded_mesh(
@@ -121,7 +120,7 @@ if __name__ == "__main__":
         hidden_points = [(3.75, 1.25, 0.6), (2.6, 0.3, 1.4), (2.1, 1.9, 1.1), (3.9, 0.7, 1.2)]
         visible_points = [(1.1, 0.9, 0.5), (0.4, 3.8, 1.9), (1.7, 2.2, 0.2), (0.3, 0.4, 1.6)]
 
-    variant = "_boundary" if boundary_source else ""
+    variant = ("_boundary" if boundary_source else "") + ("_reflecting" if reflecting else "")
     file_name = f"uncollided_non_convex_vacuum{variant}_{ray_tracer}_np{size}.h5"
     if rank == 0 and os.path.exists(file_name):
         os.remove(file_name)
@@ -223,45 +222,34 @@ if __name__ == "__main__":
         solver = UncollidedSolver(problem=problem, file_name=file_name)
         solver.Initialize()
 
-        if reflecting:
-            rejected = False
-            try:
-                solver.Execute()
-            except Exception as error:
-                rejected = "leaves the mesh" in str(error) or "left the mesh" in str(error)
-            if rank == 0:
-                print(f"NonConvexImagePathRejected={int(rejected)}")
-                sys.stdout.flush()
-                if os.path.exists(file_name):
-                    os.remove(file_name)
-            if not rejected:
-                raise RuntimeError("A path to an image source that leaves the mesh was accepted.")
-        else:
-            solver.Execute()
+        solver.Execute()
 
-            scalar_flux = problem.GetScalarFluxFieldFunction()[0]
-            hidden_max = 0.0
-            visible_max_error = 0.0
-            flux_sum = 0.0
-            for point in hidden_points:
-                value = point_value(scalar_flux, point, FieldFunctionInterpolationPoint, Vector3)
-                hidden_max = max(hidden_max, abs(value))
-                flux_sum += value
-            for point in visible_points:
-                value = point_value(scalar_flux, point, FieldFunctionInterpolationPoint, Vector3)
-                exact = uncollided_3d(1.0, sigma_t, source, point)
-                visible_max_error = max(visible_max_error, relative_error(value, exact))
-                flux_sum += value
+        scalar_flux = problem.GetScalarFluxFieldFunction()[0]
+        hidden_max = 0.0
+        visible_max_error = 0.0
+        flux_sum = 0.0
+        for point in hidden_points:
+            value = point_value(scalar_flux, point, FieldFunctionInterpolationPoint, Vector3)
+            hidden_max = max(hidden_max, abs(value))
+            flux_sum += value
+        for point in visible_points:
+            value = point_value(scalar_flux, point, FieldFunctionInterpolationPoint, Vector3)
+            exact = uncollided_3d(1.0, sigma_t, source, point)
+            if reflecting:
+                image = (source[0], source[1], -source[2])
+                exact += uncollided_3d(1.0, sigma_t, image, point)
+            visible_max_error = max(visible_max_error, relative_error(value, exact))
+            flux_sum += value
 
-            if rank == 0:
-                print(f"NonConvexHiddenMaxFlux={hidden_max:.8e}")
-                print(f"NonConvexVisibleMaxRelativeError={visible_max_error:.8e}")
-                print(f"NonConvexFluxSum={flux_sum:.14e}")
-                sys.stdout.flush()
-                if os.path.exists(file_name):
-                    os.remove(file_name)
+        if rank == 0:
+            print(f"NonConvexHiddenMaxFlux={hidden_max:.8e}")
+            print(f"NonConvexVisibleMaxRelativeError={visible_max_error:.8e}")
+            print(f"NonConvexFluxSum={flux_sum:.14e}")
+            sys.stdout.flush()
+            if os.path.exists(file_name):
+                os.remove(file_name)
 
-            if hidden_max != 0.0:
-                raise RuntimeError(f"Hidden cells have a nonzero flux: {hidden_max}")
-            if visible_max_error > 0.1:
-                raise RuntimeError(f"Scalar-flux error is too large: {visible_max_error}")
+        if hidden_max != 0.0:
+            raise RuntimeError(f"Hidden cells have a nonzero flux: {hidden_max}")
+        if visible_max_error > 0.1:
+            raise RuntimeError(f"Scalar-flux error is too large: {visible_max_error}")

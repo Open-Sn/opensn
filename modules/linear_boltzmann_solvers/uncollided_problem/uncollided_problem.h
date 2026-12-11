@@ -808,9 +808,10 @@ protected:
   /**
    * Compute the optical depth between a point of a cell and a source by a cell-to-cell walk.
    *
-   * The walk uses the MeshSegmentTracer. A path to a physical source that leaves a non-convex
-   * domain gets an infinite optical depth, so the source contributes no uncollided flux at that
-   * point, and is counted in rays_left_mesh_. Thread-safe.
+   * The walk uses the MeshSegmentTracer. A path to a physical source, or a piece of the folded
+   * path to an image source, that leaves a non-convex domain gets an infinite optical depth, so
+   * the source contributes no uncollided flux at that point, and is counted in rays_left_mesh_.
+   * Thread-safe.
    *
    * \param cell Cell that contains the point.
    * \param qp_xyz Point at which the path starts.
@@ -820,7 +821,6 @@ protected:
    *        with 0 and 1 at the ends.
    * \param optical_depth Out: optical depth by group.
    * \param tolerance Length below which a folded piece of the path is skipped.
-   * \throw std::logic_error If a path to an image source leaves the mesh.
    */
   void ComputeCellWalkOpticalDepth(const Cell& cell,
                                    const Vector3& qp_xyz,
@@ -843,9 +843,8 @@ protected:
    * start point is displaced into the cell by about 1e-10 of its distance to the cell centroid
    * and the path is traced again.
    *
-   * A path to a physical source that leaves a non-convex domain, through the exterior material
-   * of the hull, gets an infinite optical depth and is counted in rays_left_mesh_, as with the
-   * cell walk.
+   * A path that leaves a non-convex domain, through the exterior material of the hull, gets an
+   * infinite optical depth and is counted in rays_left_mesh_, as with the cell walk.
    *
    * The path to an image source is traced in the unfolded hull: it is the mirror image, across
    * the reflecting planes of the image, of the straight path from the mirrored point to the
@@ -856,8 +855,7 @@ protected:
    * \param source_point Physical or image source at which the path ends.
    * \param face_index Face of the cell the point lies on, or -1 for a point inside the cell.
    * \param optical_depth Out: optical depth by group.
-   * \throw std::logic_error If a path to an image source leaves the mesh, or if the crossings
-   *        stay inconsistent from every displaced start point.
+   * \throw std::logic_error If the crossings stay inconsistent from every displaced start point.
    */
   void ComputeHullOpticalDepth(const Cell& cell,
                                const Vector3& qp_xyz,

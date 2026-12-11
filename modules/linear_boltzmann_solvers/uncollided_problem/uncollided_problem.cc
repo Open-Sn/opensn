@@ -1633,8 +1633,8 @@ UncollidedProblem::Execute(const std::string& file_name,
 
   phase_timer.Reset();
   if (not reflected_source_points_.empty())
-    // A path that leaves the mesh stops generation on every rank, not only on the rank that
-    // traces it.
+    // A failure on one rank, inconsistent material crossings for instance, stops generation on
+    // every rank, not only on the rank that traces it.
     RunOnEveryRank([this, progress_interval]()
                    { ProjectReflectedImageSources(progress_interval); });
   timings_.image_sources = phase_timer.GetTime() / 1000.0;
@@ -1847,16 +1847,10 @@ UncollidedProblem::ComputeCellWalkOpticalDepth(const Cell& cell,
     traced.clear();
     if (not mesh_segment_tracer_->Trace(cell_id, segment_start, segment_end, traced))
     {
-      OpenSnLogicalErrorIf(not source_point.reflection_planes.empty(),
-                           GetName() +
-                             ": reflected image-source ray left the mesh before reaching "
-                             "its source. target=" +
-                             qp_xyz.PrintStr() + ", image=" + pt_loc.PrintStr() +
-                             ", segment from " + segment_start.PrintStr() + " to " +
-                             segment_end.PrintStr() + " from cell " + std::to_string(cell_id) +
-                             ".");
-      // The line to the source leaves a non-convex domain. Through a vacuum boundary, the source
-      // contributes no uncollided flux at this point.
+      // The line to the source, or a piece of the folded path to an image source, leaves a
+      // non-convex domain. It leaves through a vacuum boundary: the reflecting planes bound the
+      // whole mesh and are crossed only at the ends of the pieces. The source then contributes
+      // no uncollided flux at this point.
       ++rays_left_mesh_;
       optical_depth.assign(num_groups_, std::numeric_limits<double>::infinity());
       return;
@@ -2174,13 +2168,9 @@ UncollidedProblem::ComputeHullOpticalDepth(const Cell& cell,
                          " and the source at " + source_point.location.PrintStr() + ".");
   if (lengths[exterior] > 1.0e-9 * total_length)
   {
-    OpenSnLogicalErrorIf(not source_point.reflection_planes.empty(),
-                         GetName() + ": the path between the point " + qp_xyz.PrintStr() +
-                           " of cell " + std::to_string(cell.global_id) +
-                           " and the image source at " + source_point.location.PrintStr() +
-                           " leaves the mesh before it reaches its source.");
-    // The path to the source leaves a non-convex domain. Through a vacuum boundary, the source
-    // contributes no uncollided flux at this point, as with the cell walk.
+    // The path to the source, folded at the reflecting planes for an image source, leaves a
+    // non-convex domain. Through a vacuum boundary, the source contributes no uncollided flux at
+    // this point, as with the cell walk.
     ++rays_left_mesh_;
     optical_depth.assign(num_groups_, std::numeric_limits<double>::infinity());
     return;

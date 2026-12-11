@@ -4884,25 +4884,49 @@
   },
   {
     "file": "uncollided_non_convex_vacuum.py",
-    "comment": "Every cell of an L-shaped domain with a reflecting plane ray traced against the material hull on 1 rank: a path to an image source that leaves the mesh is an error",
-    "num_procs": 1,
+    "comment": "Every cell of an L-shaped domain with the reflecting plane z = 0 ray traced against the material hull on 2 ranks: a path to an image source that leaves the mesh gives zero flux, as a path to the source does; the visible points have the point kernels of the source and of its image",
+    "num_procs": 2,
     "args": [
       "ray_tracer=\"material_hull\"",
       "reflecting=True"
     ],
-    "outfileprefix": "uncollided_non_convex_vacuum_hull_reflecting_np1",
+    "outfileprefix": "uncollided_non_convex_vacuum_hull_reflecting_np2",
     "checks": [
       {
         "type": "KeyValuePair",
-        "key": "NonConvexImagePathRejected=",
-        "goldvalue": 1,
-        "abs_tol": 0
+        "key": "NonConvexHiddenMaxFlux=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexVisibleMaxRelativeError=",
+        "goldvalue": 0.0641170587,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexFluxSum=",
+        "goldvalue": 0.0799637565551976,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "IntCompareCheck",
+        "key": "rays from quadrature points to point sources left the mesh",
+        "wordnum": 6,
+        "gold": 22074
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-05
       }
     ]
   },
   {
     "file": "uncollided_non_convex_vacuum.py",
-    "comment": "Every cell of an L-shaped domain with a reflecting plane ray traced with the cell walk on 1 rank: a path to an image source that leaves the mesh is an error",
+    "comment": "Every cell of an L-shaped domain with the reflecting plane z = 0 ray traced with the cell walk on 1 rank: a path to an image source that leaves the mesh gives zero flux, as a path to the source does; the visible points have the point kernels of the source and of its image",
     "num_procs": 1,
     "args": [
       "ray_tracer=\"cell_walk\"",
@@ -4912,15 +4936,39 @@
     "checks": [
       {
         "type": "KeyValuePair",
-        "key": "NonConvexImagePathRejected=",
-        "goldvalue": 1,
-        "abs_tol": 0
+        "key": "NonConvexHiddenMaxFlux=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexVisibleMaxRelativeError=",
+        "goldvalue": 0.0641170587,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexFluxSum=",
+        "goldvalue": 0.0799637565551976,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "IntCompareCheck",
+        "key": "rays from quadrature points to point sources left the mesh",
+        "wordnum": 6,
+        "gold": 22074
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-05
       }
     ]
   },
   {
     "file": "uncollided_non_convex_vacuum.py",
-    "comment": "A reflecting boundary on the re-entrant face of an L-shaped domain, planar but with the other arm beyond its plane, is not a symmetry plane and is rejected, while the top of a prism mesh at z = 1e9 is accepted, on 1 rank",
+    "comment": "A reflecting boundary on the re-entrant face of an L-shaped domain, planar but with the other arm beyond its plane, is not a symmetry plane and is rejected, as is a reflecting part of the bottom plane whose rest is vacuum, while the top of a prism mesh at z = 1e9 is accepted, on 1 rank",
     "num_procs": 1,
     "args": [
       "reentrant_reflecting=True"
@@ -4949,7 +4997,7 @@
   },
   {
     "file": "uncollided_non_convex_vacuum.py",
-    "comment": "A reflecting boundary on the re-entrant face of an L-shaped domain, planar but with the other arm beyond its plane, is not a symmetry plane and is rejected, while the top of a prism mesh at z = 1e9 is accepted, on 2 ranks",
+    "comment": "A reflecting boundary on the re-entrant face of an L-shaped domain, planar but with the other arm beyond its plane, is not a symmetry plane and is rejected, as is a reflecting part of the bottom plane whose rest is vacuum, while the top of a prism mesh at z = 1e9 is accepted, on 2 ranks",
     "num_procs": 2,
     "args": [
       "reentrant_reflecting=True"
