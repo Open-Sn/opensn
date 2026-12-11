@@ -239,6 +239,15 @@ block ids to decide which cross section applies in each cell.</p>
 <span class="p">)</span>
 </pre></div>
 </div>
+<p>Every material must have at least <code class="docutils literal notranslate"><span class="pre">num_groups</span></code> groups. The problem uses
+groups <code class="docutils literal notranslate"><span class="pre">0</span></code> through <code class="docutils literal notranslate"><span class="pre">num_groups</span> <span class="pre">-</span> <span class="pre">1</span></code> of each material. Materials that carry
+an energy group structure (OpenMC and CEPXS libraries, and OpenSn files with a
+<code class="docutils literal notranslate"><span class="pre">GROUP_STRUCTURE</span></code> section) must agree on the boundaries between these groups,
+to a relative tolerance of <code class="docutils literal notranslate"><span class="pre">1e-5</span></code>. Otherwise the problem is rejected. The
+upper bound of group <code class="docutils literal notranslate"><span class="pre">0</span></code> and the lower bound of group <code class="docutils literal notranslate"><span class="pre">num_groups</span> <span class="pre">-</span> <span class="pre">1</span></code> are
+not compared, because libraries with the same group structure often use
+different energy cutoffs, such as 20 MeV or 19.6403 MeV. Materials without a
+group structure are not compared.</p>
 <p>If multiple block ids should use the same material, put them in the same
 <code class="docutils literal notranslate"><span class="pre">block_ids</span></code> list:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">xs_map</span> <span class="o">=</span> <span class="p">[</span>

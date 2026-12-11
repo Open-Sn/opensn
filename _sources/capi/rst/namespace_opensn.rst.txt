@@ -1415,13 +1415,13 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a8bb8f334777c882e76f015a2ad58d724`
 
-- :ref:`exhale_function_namespaceopensn_1a247b90c3d1b82fb25cb4b619bee575e7`
-
 - :ref:`exhale_function_namespaceopensn_1a6bd2666bac9065dd9be419de32751538`
 
-- :ref:`exhale_function_namespaceopensn_1a6b00057bd80fc6c712a5109f2a4d60c0`
+- :ref:`exhale_function_namespaceopensn_1a247b90c3d1b82fb25cb4b619bee575e7`
 
 - :ref:`exhale_function_namespaceopensn_1a82d9ea81b6e836be4901504d07e88ee0`
+
+- :ref:`exhale_function_namespaceopensn_1a6b00057bd80fc6c712a5109f2a4d60c0`
 
 - :ref:`exhale_function_namespaceopensn_1a448e15b32bb0aa765c436a901a52ac8c`
 
@@ -1555,11 +1555,11 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1ae62f4dc1681fb76a73f286898a82c55b`
 
+- :ref:`exhale_function_namespaceopensn_1a011ab6fa829baf57968f74b833b3fed0`
+
 - :ref:`exhale_function_namespaceopensn_1a3f3074c6aeadd445ee556459fdc31564`
 
 - :ref:`exhale_function_namespaceopensn_1a453c952935eb4bd4e5b4f15e048758b9`
-
-- :ref:`exhale_function_namespaceopensn_1a011ab6fa829baf57968f74b833b3fed0`
 
 - :ref:`exhale_function_namespaceopensn_1a6c0ed6c651dd58f8d684435e40c94d95`
 
