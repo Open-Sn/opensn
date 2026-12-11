@@ -1055,10 +1055,13 @@ LBSProblem::CheckConfigurationErrors(std::vector<std::string>& errors) const
                           ") than the simulation (" + std::to_string(num_groups_) +
                           "). Cross-sections must have at least as many groups as the simulation.");
 
-  // Cross sections that provide energy bounds must agree on the bounds of the simulated groups.
-  // Bounds are optional, so cross sections without them are not compared. Comparing the smallest
-  // and largest bound across materials makes the result independent of block order. For
-  // nonnegative energies, these extremes match if and only if every pair of materials matches.
+  // Cross sections that provide energy bounds must agree on the boundaries between the simulated
+  // groups. The top of group 0 and the bottom of the last simulated group are range cutoffs, which
+  // libraries set differently for the same group structure (for example 20 MeV or 19.6403 MeV), so
+  // they are not compared. Bounds are optional, so cross sections without them are not compared.
+  // Comparing the smallest and largest bound across materials makes the result independent of
+  // block order. For nonnegative energies, these extremes match if and only if every pair of
+  // materials matches.
   struct Extent
   {
     double min = 0.0, max = 0.0;
@@ -1086,8 +1089,10 @@ LBSProblem::CheckConfigurationErrors(std::vector<std::string>& errors) const
       if (xs->GetNumGroups() < num_groups_ or not xs->HasEnergyGroupBounds())
         continue;
       const auto [upper_bound, lower_bound] = xs->GetEnergyGroupBounds(g);
-      Extend(upper, upper_bound, block_id, first);
-      Extend(lower, lower_bound, block_id, first);
+      if (g > 0)
+        Extend(upper, upper_bound, block_id, first);
+      if (g + 1 < num_groups_)
+        Extend(lower, lower_bound, block_id, first);
       first = false;
     }
     if (first or

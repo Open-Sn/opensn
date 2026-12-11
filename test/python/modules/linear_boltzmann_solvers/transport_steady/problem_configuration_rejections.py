@@ -14,10 +14,11 @@ violated rule:
 4. cells without cross sections, on one rank only (the rule reduces across ranks, so every rank
    raises instead of only the rank that owns the cells),
 5. cross sections with fewer groups than the problem,
-6. cross sections whose energy group bounds differ from those of another material (a
-   material without energy bounds is accepted next to one with them), including three
-   materials whose bounds each match the first block's but differ from each other by more than
-   the tolerance (the rule must not depend on block order),
+6. cross sections whose boundary between groups 0 and 1 differs from that of another material
+   (a material without energy bounds, and one whose outer cutoffs alone differ, are accepted next
+   to one with them), including three materials whose boundaries each match the first block's
+   but differ from each other by more than the tolerance (the rule must not depend on block
+   order),
 7. restart writes without a restart path,
 8. a groupset without an angular quadrature,
 9. two violations at once (both are reported),
@@ -38,7 +39,7 @@ axis), and a non-planar reflecting boundary on an XY problem, before the boundar
 fixed-source solve afterwards must reproduce the solve of an identical fresh problem to round-off.
 
 Checks:
-  CONFIG_REJECTIONS_PASSED: number of cases (of 20) that behave as described.
+  CONFIG_REJECTIONS_PASSED: number of cases (of 21) that behave as described.
   CONFIG_RZ_REJECTED_MAX_DIFF: max |phi - phi_fresh| after the rejected RZ boundary change.
   CONFIG_NONPLANAR_REJECTED_MAX_DIFF: max |phi - phi_fresh| after the rejected XY boundary change.
 """
@@ -213,11 +214,14 @@ if __name__ == "__main__":
     # Rank 0 writes the cross-section files in the working directory.
     two_group_files = {
         "a": ([2.0, 1.0, 0.5], "config_rejections_bounds_a.xs"),
-        "b": ([3.0, 1.0, 0.5], "config_rejections_bounds_b.xs"),
+        "b": ([2.0, 1.5, 0.5], "config_rejections_bounds_b.xs"),
+        # Only the outer cutoffs (top of group 0, bottom of group 1) differ from "a".
+        "a_cutoffs": ([3.0, 1.0, 0.1], "config_rejections_bounds_a_cutoffs.xs"),
         "none": ([], "config_rejections_no_bounds.xs"),
-        # Each is within the 1e-5 relative tolerance of "a" in group 0, but not of the other.
-        "a_low": ([1.999982, 1.0, 0.5], "config_rejections_bounds_a_low.xs"),
-        "a_high": ([2.000018, 1.0, 0.5], "config_rejections_bounds_a_high.xs"),
+        # Each group boundary is within the 1e-5 relative tolerance of that of "a", but not of
+        # the other.
+        "a_low": ([2.0, 0.999991, 0.5], "config_rejections_bounds_a_low.xs"),
+        "a_high": ([2.0, 1.000009, 0.5], "config_rejections_bounds_a_high.xs"),
     }
     if rank == 0:
         for bounds, path in two_group_files.values():
@@ -241,6 +245,7 @@ if __name__ == "__main__":
         "have different energy bounds for group 0",
     )
     passed += accepted(lambda: two_block_problem(two_group_xs["a"], two_group_xs["none"]))
+    passed += accepted(lambda: two_block_problem(two_group_xs["a"], two_group_xs["a_cutoffs"]))
     # Block 2 has no cells. The rule compares every mapped material, so block 0 holds the middle
     # value and a comparison against the first block alone would accept this map.
     passed += rejected(

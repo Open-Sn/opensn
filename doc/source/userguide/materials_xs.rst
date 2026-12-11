@@ -100,9 +100,12 @@ Example:
 Every material must have at least ``num_groups`` groups. The problem uses
 groups ``0`` through ``num_groups - 1`` of each material. Materials that carry
 an energy group structure (OpenMC and CEPXS libraries, and OpenSn files with a
-``GROUP_STRUCTURE`` section) must agree on the bounds of these groups, to a
-relative tolerance of ``1e-5``. Otherwise the problem is rejected. Materials
-without a group structure are not compared.
+``GROUP_STRUCTURE`` section) must agree on the boundaries between these groups,
+to a relative tolerance of ``1e-5``. Otherwise the problem is rejected. The
+upper bound of group ``0`` and the lower bound of group ``num_groups - 1`` are
+not compared, because libraries with the same group structure often use
+different energy cutoffs, such as 20 MeV or 19.6403 MeV. Materials without a
+group structure are not compared.
 
 If multiple block ids should use the same material, put them in the same
 ``block_ids`` list:
