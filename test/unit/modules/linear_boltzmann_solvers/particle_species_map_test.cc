@@ -1,0 +1,352 @@
+// SPDX-FileCopyrightText: 2026 The OpenSn Authors <https://open-sn.github.io/opensn/>
+// SPDX-License-Identifier: MIT
+
+#include "test/unit/common/mesh_builders.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
+#include "framework/materials/multi_group_xs/multi_group_xs.h"
+#include "framework/math/quadratures/angular/product_quadrature.h"
+#include "framework/mesh/logical_volume/rpp_logical_volume.h"
+#include "framework/parameters/parameter_block.h"
+#include "framework/runtime.h"
+#include <gtest/gtest.h>
+#include <algorithm>
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <tuple>
+#include <vector>
+
+using namespace opensn;
+
+namespace
+{
+
+constexpr auto N = ParticleType::NEUTRON;
+constexpr auto P = ParticleType::PHOTON;
+constexpr auto E = ParticleType::ELECTRON;
+constexpr auto U = ParticleType::UNKNOWN;
+
+/// A transfer of a moment as (moment, from group, to group, value).
+using Transfer = std::tuple<unsigned int, unsigned int, unsigned int, double>;
+
+/// Loads a native file with the given total cross sections, transfers and species (none when
+/// empty). SIGMA_A is given, so no absorption is inferred.
+std::shared_ptr<MultiGroupXS>
+Load(const std::vector<double>& sigma_t,
+     const std::vector<Transfer>& transfers,
+     const std::vector<std::string>& species)
+{
+  unsigned int moments = 1;
+  for (const auto& [ell, from, to, value] : transfers)
+    moments = std::max(moments, ell + 1);
+  std::ostringstream text;
+  text << "NUM_GROUPS " << sigma_t.size() << "\nNUM_MOMENTS " << moments << "\n";
+  if (not species.empty())
+  {
+    text << "PARTICLE_TYPES_BEGIN\n";
+    for (size_t g = 0; g < species.size(); ++g)
+      text << g << " " << species[g] << "\n";
+    text << "PARTICLE_TYPES_END\n";
+  }
+  text << "SIGMA_T_BEGIN\n";
+  for (size_t g = 0; g < sigma_t.size(); ++g)
+    text << g << " " << sigma_t[g] << "\n";
+  text << "SIGMA_T_END\nSIGMA_A_BEGIN\n";
+  for (size_t g = 0; g < sigma_t.size(); ++g)
+    text << g << " " << 0.5 * sigma_t[g] << "\n";
+  text << "SIGMA_A_END\n";
+  if (not transfers.empty())
+  {
+    text << "TRANSFER_MOMENTS_BEGIN\n";
+    for (const auto& [ell, from, to, value] : transfers)
+      text << "M_GFROM_GTO_VAL " << ell << " " << from << " " << to << " " << value << "\n";
+    text << "TRANSFER_MOMENTS_END\n";
+  }
+
+  static int counter = 0;
+  const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+  const auto path = std::filesystem::temp_directory_path() /
+                    ("opensn_species_map_r" + std::to_string(mpi_comm.rank()) + "_" +
+                     std::to_string(now) + "_" + std::to_string(counter++) + ".xs");
+  {
+    std::ofstream out(path);
+    out << text.str();
+  }
+  try
+  {
+    auto xs = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path.string()));
+    std::filesystem::remove(path);
+    return xs;
+  }
+  catch (...)
+  {
+    std::filesystem::remove(path);
+    throw;
+  }
+}
+
+const std::vector<double> kSigmaT2 = {1.0, 0.5};
+
+/// Two groups, a neutron and a photon group, with the transfer 0 -> 1.
+std::shared_ptr<MultiGroupXS>
+NP()
+{
+  return Load(kSigmaT2, {{0, 0, 0, 0.5}, {0, 0, 1, 0.25}}, {"neutron", "photon"});
+}
+
+/// The same data without species.
+std::shared_ptr<MultiGroupXS>
+Untyped(const std::vector<Transfer>& transfers)
+{
+  return Load(kSigmaT2, transfers, {});
+}
+
+std::string
+CEPXSAsset(const std::string& name)
+{
+  return (std::filesystem::path(OPENSN_TEST_ROOT) / "assets" / "xs" / name).string();
+}
+
+/// The message of the std::invalid_argument that `f` throws; fails the test when it throws none.
+template <typename F>
+std::string
+InvalidArgument(const F& f)
+{
+  try
+  {
+    f();
+  }
+  catch (const std::invalid_argument& err)
+  {
+    return err.what();
+  }
+  ADD_FAILURE() << "no std::invalid_argument thrown";
+  return "";
+}
+
+/// A two-block 2D problem with the given cross sections on blocks 0 and 1.
+std::shared_ptr<DiscreteOrdinatesProblem>
+MakeProblem(const std::shared_ptr<MultiGroupXS>& left, const std::shared_ptr<MultiGroupXS>& right)
+{
+  auto grid = BuildSquareMesh(1.0, 4, 0.0);
+  grid->SetUniformBlockID(0);
+  ParameterBlock right_half;
+  right_half.AddParameter("xmin", 0.5);
+  right_half.AddParameter("xmax", 1.0);
+  right_half.AddParameter("infy", true);
+  right_half.AddParameter("infz", true);
+  grid->SetBlockIDFromLogicalVolume(*RPPLogicalVolume::Create(right_half), 1, true);
+
+  ParameterBlock groupset("0");
+  groupset.AddParameter(ParameterBlock("groups_from_to", std::vector<int>{0, 1}));
+  groupset.AddParameter(
+    "angular_quadrature",
+    std::shared_ptr<AngularQuadrature>(std::make_shared<GLCProductQuadrature2DXY>(2, 4, 0)));
+  ParameterBlock groupsets("groupsets");
+  groupsets.AddParameter(groupset);
+  groupsets.ChangeToArray();
+
+  ParameterBlock xs_map("xs_map");
+  for (int block = 0; block < 2; ++block)
+  {
+    ParameterBlock entry(std::to_string(block));
+    entry.AddParameter(ParameterBlock("block_ids", std::vector<int>{block}));
+    entry.AddParameter("xs", block == 0 ? left : right);
+    xs_map.AddParameter(entry);
+  }
+  xs_map.ChangeToArray();
+  ParameterBlock params;
+  params.AddParameter("mesh", grid);
+  params.AddParameter("num_groups", 2);
+  params.AddParameter(groupsets);
+  params.AddParameter(xs_map);
+  return DiscreteOrdinatesProblem::Create(params);
+}
+
+} // namespace
+
+TEST(ParticleSpeciesMapTest, MergesTheMaterials)
+{
+  const auto np = NP();
+  const auto untyped = Untyped({{0, 0, 0, 0.5}});
+
+  // No material with species: every group unknown.
+  EXPECT_EQ(LBSProblem::ResolveParticleTypes({}, 2), (std::vector<ParticleType>{U, U}));
+  EXPECT_EQ(LBSProblem::ResolveParticleTypes({{0, untyped}, {1, untyped}}, 2),
+            (std::vector<ParticleType>{U, U}));
+
+  // A material without species takes the species of the others, whatever the block order.
+  EXPECT_EQ(LBSProblem::ResolveParticleTypes({{0, untyped}, {1, np}}, 2),
+            (std::vector<ParticleType>{N, P}));
+  EXPECT_EQ(LBSProblem::ResolveParticleTypes({{0, np}, {5, untyped}}, 2),
+            (std::vector<ParticleType>{N, P}));
+  EXPECT_EQ(LBSProblem::ResolveParticleTypes({{0, np}, {1, np}, {2, np}}, 2),
+            (std::vector<ParticleType>{N, P}));
+
+  // A library whose species are all unknown has no species: it neither sets nor conflicts, even
+  // with fewer simulated groups than it has.
+  const auto unknown = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromCEPXS(
+    CEPXSAsset("Cu_40ge_40gp_p15_CEPXS_standard.bxslib"), 0, false, {}));
+  ASSERT_EQ(unknown->GetParticleTypes().size(), 80U);
+  EXPECT_EQ(LBSProblem::ResolveParticleTypes({{0, unknown}}, 80),
+            (std::vector<ParticleType>(80, U)));
+  EXPECT_EQ(LBSProblem::ResolveParticleTypes({{0, unknown}}, 40),
+            (std::vector<ParticleType>(40, U)));
+  const auto labeled = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromCEPXS(
+    CEPXSAsset("Cu_40ge_40gp_p15_CEPXS_standard.bxslib"), 0, false, {"electron", "photon"}));
+  std::vector<ParticleType> ep(40, E);
+  ep.resize(80, P);
+  EXPECT_EQ(LBSProblem::ResolveParticleTypes({{0, unknown}, {1, labeled}}, 80), ep);
+  EXPECT_EQ(LBSProblem::ResolveParticleTypes({{0, labeled}, {1, unknown}}, 80), ep);
+}
+
+TEST(ParticleSpeciesMapTest, RefusesConflictingSpecies)
+{
+  const auto np = NP();
+  const auto pn = Load(kSigmaT2, {{0, 0, 0, 0.5}}, {"photon", "neutron"});
+  const auto nn = Load(kSigmaT2, {{0, 0, 0, 0.5}}, {"neutron", "neutron"});
+  const auto untyped = Untyped({{0, 0, 0, 0.5}});
+
+  // The first conflicting group, naming the blocks that set its species. The later material
+  // conflicts with the species the earlier one set.
+  EXPECT_TRUE(InvalidArgument([&] { LBSProblem::ResolveParticleTypes({{0, np}, {2, pn}}, 2); })
+                .ends_with("Materials assign conflicting particle species to group 0: neutron on "
+                           "block 0 and photon on block 2."));
+  EXPECT_TRUE(
+    InvalidArgument([&] { LBSProblem::ResolveParticleTypes({{1, untyped}, {3, np}, {7, nn}}, 2); })
+      .ends_with("Materials assign conflicting particle species to group 1: photon on block 3 "
+                 "and neutron on block 7."));
+  EXPECT_TRUE(
+    InvalidArgument([&] { LBSProblem::ResolveParticleTypes({{0, nn}, {1, np}, {2, np}}, 2); })
+      .ends_with("group 1: neutron on block 0 and photon on block 1."));
+
+  // A material with species needs one per simulated group.
+  EXPECT_TRUE(InvalidArgument([&] { LBSProblem::ResolveParticleTypes({{0, untyped}, {4, np}}, 1); })
+                .ends_with("Material on block 4: particle types are incompatible with the "
+                           "configured number of groups (2 entries for 1 groups)."));
+}
+
+TEST(ParticleSpeciesMapTest, RefusesUntypedMaterialsTransferringAcrossSpecies)
+{
+  const auto np = NP();
+  const std::vector<ParticleType> map = {N, P};
+
+  // An untyped material whose moment-0 transfer crosses the map's species.
+  EXPECT_TRUE(InvalidArgument(
+                [&]
+                {
+                  LBSProblem::CheckUntypedMaterials(
+                    {{0, np}, {3, Untyped({{0, 0, 0, 0.5}, {0, 0, 1, 0.25}})}}, map);
+                })
+                .ends_with("Material on block 3 has no particle types but transfers between "
+                           "neutron and photon groups (from group 0 to group 1); label it."));
+  EXPECT_TRUE(
+    InvalidArgument(
+      [&] { LBSProblem::CheckUntypedMaterials({{0, np}, {1, Untyped({{0, 1, 0, 0.125}})}}, map); })
+      .ends_with("transfers between photon and neutron groups (from group 1 to group "
+                 "0); label it."));
+  // A negative entry crosses too.
+  EXPECT_FALSE(
+    InvalidArgument([&]
+                    { LBSProblem::CheckUntypedMaterials({{1, Untyped({{0, 0, 1, -0.25}})}}, map); })
+      .empty());
+
+  // The first crossing in (from group, to group) order is named.
+  {
+    const auto four = Load(
+      {1.0, 1.0, 1.0, 1.0}, {{0, 3, 1, 0.1}, {0, 1, 3, 0.1}, {0, 1, 2, 0.1}, {0, 0, 0, 0.5}}, {});
+    const auto message =
+      InvalidArgument([&] { LBSProblem::CheckUntypedMaterials({{2, four}}, {N, N, P, P}); });
+    EXPECT_TRUE(message.ends_with("(from group 1 to group 2); label it.")) << message;
+  }
+
+  // Accepted: same-species transfers, a crossing written as an explicit 0.0, a crossing in
+  // moment 1 only, a pure absorber, typed materials, and any untyped problem.
+  for (const auto& transfers :
+       std::vector<std::vector<Transfer>>{{{0, 0, 0, 0.5}, {0, 1, 1, 0.25}},
+                                          {{0, 0, 0, 0.5}, {0, 0, 1, 0.0}, {0, 1, 0, -0.0}},
+                                          {{0, 0, 0, 0.5}, {1, 0, 1, 0.25}, {1, 1, 0, 0.125}},
+                                          {}})
+  {
+    SCOPED_TRACE(transfers.size());
+    EXPECT_NO_THROW(LBSProblem::CheckUntypedMaterials({{0, np}, {1, Untyped(transfers)}}, map));
+  }
+  EXPECT_NO_THROW(LBSProblem::CheckUntypedMaterials({{0, np}, {1, NP()}}, map));
+  EXPECT_NO_THROW(LBSProblem::CheckUntypedMaterials(
+    {{0, Untyped({{0, 0, 1, 0.25}})}, {1, Untyped({{0, 1, 0, 0.25}})}}, {U, U}));
+  // Moment 0 decides even when moment 1 has no crossing.
+  const BlockID2XSMap moment_zero = {{1, Untyped({{0, 0, 1, 0.25}, {1, 0, 0, 0.125}})}};
+  EXPECT_THROW(LBSProblem::CheckUntypedMaterials(moment_zero, map), std::invalid_argument);
+
+  // A library whose species are all unknown is untyped: beside the same library labeled, its
+  // electron-photon transfers are refused.
+  const auto labeled = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromCEPXS(
+    CEPXSAsset("Cu_40ge_40gp_p15_CEPXS_standard.bxslib"), 0, false, {"electron", "photon"}));
+  const auto unknown = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromCEPXS(
+    CEPXSAsset("Cu_40ge_40gp_p15_CEPXS_standard.bxslib"), 0, false, {}));
+  const BlockID2XSMap cepxs = {{0, labeled}, {1, unknown}};
+  const auto message = InvalidArgument(
+    [&] { LBSProblem::CheckUntypedMaterials(cepxs, LBSProblem::ResolveParticleTypes(cepxs, 80)); });
+  EXPECT_TRUE(message.find("Material on block 1 has no particle types but transfers between") !=
+              std::string::npos)
+    << message;
+}
+
+TEST(ParticleSpeciesMapTest, ProblemBuildsTheMapAndRefusesInvalidMaterials)
+{
+  const auto np = NP();
+  const auto untyped_same = Untyped({{0, 0, 0, 0.5}, {0, 1, 1, 0.25}});
+  const auto untyped_crossing = Untyped({{0, 0, 0, 0.5}, {0, 0, 1, 0.25}});
+
+  // The map of the problem merges its materials, whatever block carries the species.
+  {
+    const auto problem = MakeProblem(untyped_same, np);
+    EXPECT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{N, P}));
+  }
+  {
+    const auto problem = MakeProblem(np, untyped_same);
+    EXPECT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{N, P}));
+  }
+  {
+    const auto problem = MakeProblem(untyped_crossing, untyped_crossing);
+    EXPECT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{U, U}));
+  }
+
+  // Refused at construction: an untyped material that transfers across species, and conflicting
+  // species.
+  {
+    const auto message = InvalidArgument([&] { MakeProblem(np, untyped_crossing); });
+    EXPECT_TRUE(message.find("Material on block 1 has no particle types but transfers between "
+                             "neutron and photon groups (from group 0 to group 1); label it.") !=
+                std::string::npos)
+      << message;
+  }
+  {
+    const auto pn = Load(kSigmaT2, {{0, 0, 0, 0.5}}, {"photon", "neutron"});
+    const auto message = InvalidArgument([&] { MakeProblem(np, pn); });
+    EXPECT_TRUE(message.find("Materials assign conflicting particle species to group 0: neutron "
+                             "on block 0 and photon on block 1.") != std::string::npos)
+      << message;
+  }
+
+  // A new map is checked the same way, and a refused map changes nothing.
+  {
+    const auto problem = MakeProblem(np, untyped_same);
+    const auto old_map = problem->GetBlockID2XSMap();
+    const auto message =
+      InvalidArgument([&] { problem->SetBlockID2XSMap({{0, np}, {1, untyped_crossing}}); });
+    EXPECT_TRUE(message.find("Material on block 1 has no particle types") != std::string::npos)
+      << message;
+    EXPECT_EQ(problem->GetBlockID2XSMap(), old_map);
+    EXPECT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{N, P}));
+
+    // An accepted map that drops the species leaves the problem untyped.
+    problem->SetBlockID2XSMap({{0, untyped_crossing}, {1, untyped_crossing}});
+    EXPECT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{U, U}));
+  }
+}
