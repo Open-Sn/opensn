@@ -397,6 +397,23 @@ WrapMultiGroupXS(py::module& xs)
     "Get absorption cross section."
   );
   multigroup_xs.def_property_readonly(
+    "particle_types",
+    [](const MultiGroupXS& self)
+    {
+      std::vector<std::string> names;
+      names.reserve(self.GetParticleTypes().size());
+      for (const auto type : self.GetParticleTypes())
+        names.push_back(ParticleTypeName(type));
+      return names;
+    },
+    R"(
+    Get the particle species of each group as a list of names: ``"neutron"``,
+    ``"photon"``, ``"electron"``, ``"positron"``, or ``"unknown"`` for a group
+    whose species could not be inferred. The list is empty when the cross
+    sections have no particle types.
+    )"
+  );
+  multigroup_xs.def_property_readonly(
     "energy_deposition",
     XS_GETTER(GetEnergyDeposition),
     "Get energy deposition cross section."
