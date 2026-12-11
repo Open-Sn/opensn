@@ -239,6 +239,16 @@ public:
   static std::vector<ParticleType> ResolveParticleTypes(const BlockID2XSMap& xs_map,
                                                         unsigned int num_groups);
 
+  /**
+   * In a problem whose map particle_types (see ResolveParticleTypes) has a known species, a
+   * material without particle types must not transfer particles between groups of different
+   * species (an unknown entry of the map is a species of its own): its absorption, inferred from
+   * all its transfers, would count such a transfer as a loss. Throws std::invalid_argument for
+   * the first such material, at a nonzero zeroth-moment transfer.
+   */
+  static void CheckUntypedMaterials(const BlockID2XSMap& xs_map,
+                                    const std::vector<ParticleType>& particle_types);
+
   /// Obtains a reference to the grid.
   std::shared_ptr<Mesh> GetGrid() const;
 

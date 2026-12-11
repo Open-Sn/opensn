@@ -1053,7 +1053,7 @@ LBSProblem::CheckConfigurationErrors(std::vector<std::string>& errors) const
   // Every material must agree on the particle species of each group.
   try
   {
-    ResolveParticleTypes(xs_map, num_groups_);
+    CheckUntypedMaterials(xs_map, ResolveParticleTypes(xs_map, num_groups_));
   }
   catch (const std::invalid_argument& error)
   {
@@ -1299,6 +1299,52 @@ LBSProblem::ResolveParticleTypes(const BlockID2XSMap& xs_map, const unsigned int
     }
   }
   return resolved;
+}
+
+void
+LBSProblem::CheckUntypedMaterials(const BlockID2XSMap& xs_map,
+                                  const std::vector<ParticleType>& particle_types)
+{
+  const auto is_unknown = [](const ParticleType type) { return type == ParticleType::UNKNOWN; };
+  if (std::all_of(particle_types.begin(), particle_types.end(), is_unknown))
+    return;
+
+  const auto num_groups = particle_types.size();
+  for (const auto& [block_id, xs] : xs_map)
+  {
+    const auto& types = xs->GetParticleTypes();
+    if (not std::all_of(types.begin(), types.end(), is_unknown))
+      continue;
+    const auto& transfer_matrices = xs->GetTransferMatrices(false);
+    if (transfer_matrices.empty())
+      continue;
+
+    // The first crossing transfer in (from-group, to-group) order.
+    const auto& S0 = transfer_matrices.front();
+    bool found = false;
+    size_t first_from = 0, first_to = 0;
+    for (size_t g_to = 0; g_to < std::min(num_groups, S0.rowI_indices.size()); ++g_to)
+      for (size_t k = 0; k < S0.rowI_indices[g_to].size(); ++k)
+      {
+        const size_t g_from = S0.rowI_indices[g_to][k];
+        if (g_from >= num_groups or S0.rowI_values[g_to][k] == 0.0 or
+            particle_types[g_from] == particle_types[g_to])
+          continue;
+        if (not found or g_from < first_from or (g_from == first_from and g_to < first_to))
+        {
+          found = true;
+          first_from = g_from;
+          first_to = g_to;
+        }
+      }
+    if (found)
+      throw std::invalid_argument("Material on block " + std::to_string(block_id) +
+                                  " has no particle types but transfers between " +
+                                  ParticleTypeName(particle_types[first_from]) + " and " +
+                                  ParticleTypeName(particle_types[first_to]) +
+                                  " groups (from group " + std::to_string(first_from) +
+                                  " to group " + std::to_string(first_to) + "); label it.");
+  }
 }
 
 void
