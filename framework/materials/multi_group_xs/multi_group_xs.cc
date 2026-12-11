@@ -13,24 +13,15 @@
 namespace opensn
 {
 
-namespace
-{
-
-/**
- * Returns true when two (upper, lower) group energy bounds agree to a relative tolerance.
- * Import formats store energies with different precision, so bitwise equality could
- * reject identical group structures.
- */
 bool
-EnergyGroupBoundsMatch(const std::pair<double, double>& a, const std::pair<double, double>& b)
+MultiGroupXS::EnergyGroupBoundsMatch(const std::pair<double, double>& a,
+                                     const std::pair<double, double>& b)
 {
   constexpr double rtol = 1.0e-5;
   const auto close = [](const double x, const double y)
   { return std::abs(x - y) <= rtol * std::max(std::abs(x), std::abs(y)); };
   return close(a.first, b.first) and close(a.second, b.second);
 }
-
-} // namespace
 
 MultiGroupXS
 MultiGroupXS::CreateSimpleOneGroup(double sigma_t, double c, double velocity)

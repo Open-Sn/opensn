@@ -1080,6 +1080,60 @@ LBSProblem::CheckConfigurationErrors(std::vector<std::string>& errors) const
                           ") than the simulation (" + std::to_string(num_groups_) +
                           "). Cross-sections must have at least as many groups as the simulation.");
 
+  // Cross sections that provide energy bounds must agree on the boundaries between the simulated
+  // groups. The top of group 0 and the bottom of the last simulated group are range cutoffs, which
+  // libraries set differently for the same group structure (for example 20 MeV or 19.6403 MeV), so
+  // they are not compared. Bounds are optional, so cross sections without them are not compared.
+  // Comparing the smallest and largest bound across materials makes the result independent of
+  // block order. For nonnegative energies, these extremes match if and only if every pair of
+  // materials matches.
+  struct Extent
+  {
+    double min = 0.0, max = 0.0;
+    unsigned int min_block = 0, max_block = 0;
+  };
+  const auto Extend = [](Extent& extent, double value, unsigned int block_id, bool first)
+  {
+    if (first or value < extent.min)
+    {
+      extent.min = value;
+      extent.min_block = block_id;
+    }
+    if (first or value > extent.max)
+    {
+      extent.max = value;
+      extent.max_block = block_id;
+    }
+  };
+  for (unsigned int g = 0; g < num_groups_; ++g)
+  {
+    Extent upper, lower;
+    bool first = true;
+    for (const auto& [block_id, xs] : xs_map)
+    {
+      if (xs->GetNumGroups() < num_groups_ or not xs->HasEnergyGroupBounds())
+        continue;
+      const auto [upper_bound, lower_bound] = xs->GetEnergyGroupBounds(g);
+      if (g > 0)
+        Extend(upper, upper_bound, block_id, first);
+      if (g + 1 < num_groups_)
+        Extend(lower, lower_bound, block_id, first);
+      first = false;
+    }
+    if (first or
+        MultiGroupXS::EnergyGroupBoundsMatch({upper.min, lower.min}, {upper.max, lower.max}))
+      continue;
+    const bool upper_differs =
+      not MultiGroupXS::EnergyGroupBoundsMatch({upper.min, 0.0}, {upper.max, 0.0});
+    const auto& extent = upper_differs ? upper : lower;
+    errors.emplace_back("Cross-sections for blocks \"" + std::to_string(extent.min_block) +
+                        "\" and \"" + std::to_string(extent.max_block) +
+                        "\" have different energy bounds for group " + std::to_string(g) +
+                        ". Cross-sections that provide energy bounds must share the group "
+                        "structure of the simulated groups.");
+    break;
+  }
+
   // With precursors, delayed-neutron data on one fissionable material requires it on all of them.
   const bool has_fissionable_precursors = std::any_of(
     xs_map.begin(),
