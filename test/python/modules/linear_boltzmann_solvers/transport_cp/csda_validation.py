@@ -4,15 +4,15 @@
 
 """CSDA restrictions that must hold after construction as well as during it.
 
-Checks that a CSDA problem rejects an uncollided flux file, time-dependent mode,
-CBC sweeps, and two-grid DSA at construction, accepts within-group DSA, rejects a later switch to
-adjoint or time-dependent mode, is rejected by the k-eigenvalue solvers, and rejects replacement
-cross sections
-whose charged-particle block would be split across groupsets or whose group
-count does not match the problem. Supplied material energy structures must agree,
-and at least one is required. All rejections must be ValueErrors. Each rejected
-call must leave the problem unchanged, so the original problem must still
-solve to a converged particle and energy balance afterward.
+Checks that a CSDA problem rejects an uncollided flux file, time-dependent mode, CBC
+sweeps, and two-grid DSA at construction, accepts within-group DSA, rejects a later switch
+to adjoint or time-dependent mode, is rejected by the k-eigenvalue solvers, and rejects
+replacement cross sections whose charged-particle block would be split across groupsets or
+whose group count does not match the problem. An electron block directly above a positron
+block is rejected because the two would form one slowing-down range. Supplied material
+energy structures must agree, and at least one is required. All rejections must be
+ValueErrors. Each rejected call must leave the problem unchanged, so the original problem
+must still solve to a converged particle and energy balance afterward.
 """
 
 import os
@@ -186,6 +186,20 @@ DiscreteOrdinatesProblem(**{
     **four_group_args,
     "xs_map": [{"block_ids": [0], "xs": explicit_species_xs}],
 })
+
+# An electron block directly above a positron block forms one charged range, so electrons would
+# slow down past their cutoff into the positron groups. It is rejected.
+adjacent_species_xs = make_xs(
+    [0.8, 0.8, 0.6, 0.6],
+    bounds=multi_species_bounds,
+    particle_order=["electron", "positron"],
+)
+expect_rejected(
+    lambda: DiscreteOrdinatesProblem(**{
+        **four_group_args,
+        "xs_map": [{"block_ids": [0], "xs": adjacent_species_xs}],
+    }),
+    "contains both electron and positron groups", "adjacent electron and positron blocks")
 
 problem = DiscreteOrdinatesProblem(**problem_args())
 
