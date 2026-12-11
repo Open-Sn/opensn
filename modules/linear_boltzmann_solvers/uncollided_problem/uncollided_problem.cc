@@ -45,6 +45,47 @@ namespace opensn
 namespace
 {
 
+/**
+ * Returns true when every vertex of a face lies within relative_tolerance * scale(vertex) of the
+ * plane through point normal to the face, scale(vertex) being the larger of min_scale and the
+ * distance from point to the vertex. The plane of a planar face is then the plane of the point.
+ * The distances are measured from the vertices and not from the face centroid: the centroid, an
+ * average of coordinates, rounds off the plane by up to one unit in the last place of the
+ * coordinates, which far from the origin is more than the tolerance (1.5e-11 at z = 1e5), while
+ * a vertex is exact.
+ */
+bool
+PointInFacePlane(const Mesh& grid,
+                 const CellFace& face,
+                 const Vector3& point,
+                 const double relative_tolerance,
+                 const double min_scale)
+{
+  const Vector3 normal = face.normal.Normalized();
+  for (const auto vertex_id : face.vertex_ids)
+  {
+    const Vector3 to_vertex = grid.GlobalVertex(vertex_id) - point;
+    if (std::abs(normal.Dot(to_vertex)) >
+        relative_tolerance * std::max(min_scale, to_vertex.Norm()))
+      return false;
+  }
+  return true;
+}
+
+/// Shortest edge of a face.
+double
+ShortestFaceEdge(const Mesh& grid, const CellFace& face)
+{
+  double min_edge = std::numeric_limits<double>::max();
+  const size_t num_vertices = face.vertex_ids.size();
+  for (size_t v = 0; v < num_vertices; ++v)
+    min_edge = std::min(min_edge,
+                        (grid.GlobalVertex(face.vertex_ids[(v + 1) % num_vertices]) -
+                         grid.GlobalVertex(face.vertex_ids[v]))
+                          .Norm());
+  return min_edge;
+}
+
 std::string
 FormatDuration(const double seconds)
 {
@@ -683,9 +724,9 @@ UncollidedProblem::IsOnDomainBoundary(const PointSource& point_source) const
 {
   // The source is on the boundary when it lies on a boundary face of one of its cells, which
   // can be on any rank. CheckPointInsideCellFace accepts points up to 1e-6 off the face, which
-  // would admit a source shared by cells inside the domain near the boundary, so the distance
-  // to the plane of the face must also be round-off: at most 1e-12 times the shortest edge of
-  // the face, within the tolerance of SubtendedAngleFraction for that face.
+  // would admit a source shared by cells inside the domain near the boundary, so the source must
+  // also lie in the plane of the face to round-off, measured from its vertices as
+  // SubtendedAngleFraction measures it (PointInFacePlane).
   const Vector3& location = point_source.GetLocation();
   int on_boundary = 0;
   for (const auto& subscriber : point_source.GetSubscribers())
@@ -696,14 +737,7 @@ UncollidedProblem::IsOnDomainBoundary(const PointSource& point_source) const
       const auto& face = cell.faces[f];
       if (face.has_neighbor or not grid_->CheckPointInsideCellFace(cell, f, location))
         continue;
-      double min_edge = std::numeric_limits<double>::max();
-      const size_t num_vertices = face.vertex_ids.size();
-      for (size_t v = 0; v < num_vertices; ++v)
-        min_edge = std::min(min_edge,
-                            (grid_->GlobalVertex(face.vertex_ids[(v + 1) % num_vertices]) -
-                             grid_->GlobalVertex(face.vertex_ids[v]))
-                              .Norm());
-      if (std::abs(face.normal.Normalized().Dot(location - face.centroid)) <= 1.0e-12 * min_edge)
+      if (PointInFacePlane(*grid_, face, location, 1.0e-12, ShortestFaceEdge(*grid_, face)))
         on_boundary = 1;
     }
   }
@@ -1158,13 +1192,13 @@ UncollidedProblem::BuildSweepOrdering(const SourcePoint& source_point)
     for (auto& face : cell->faces)
     {
       // Determine if the face is incident. A face whose plane contains the source carries no
-      // current. It is recognized by its distance to the source and not by the sign of mu, which
-      // is then round-off: the centroid of a face in the plane z = 0.7 is not exactly in it.
-      const auto ContainsSource = [&source_point](const CellFace& candidate)
+      // current. It is recognized by the distances of its vertices to the plane of the source and
+      // not by the sign of mu, which is then round-off: the centroid of a face in the plane
+      // z = 0.7 is not exactly in it.
+      const auto ContainsSource = [this, &source_point](const CellFace& candidate)
       {
-        const Vector3 to_centroid = candidate.centroid - source_point.location;
-        return std::abs(candidate.normal.Dot(to_centroid)) <=
-               1.0e-12 * std::max(to_centroid.Norm(), std::sqrt(candidate.area));
+        return PointInFacePlane(
+          *grid_, candidate, source_point.location, 1.0e-12, std::sqrt(candidate.area));
       };
       FaceOrientation orientation = FOPARALLEL;
       Vector3 omega = ComputeOmega(source_point.location, face.centroid);
@@ -4705,8 +4739,9 @@ ForEachTriangleDirection(const std::array<Vector3, 3>& triangle,
 
 /// Calls f(triangle, h) for each PWL side triangle (two face vertices and the face centroid) of a
 /// face whose plane is at distance h > 0 from the source on the side opposite its outward normal.
-/// Side triangles whose plane contains the source are skipped. Returns false, without visiting
-/// further triangles, if the source is on the outer side of a side-triangle plane.
+/// A face whose plane contains the source (PointInFacePlane), and side triangles whose plane
+/// contains it, are skipped. Returns false, without visiting further triangles, if the source is
+/// on the outer side of a side-triangle plane.
 template <typename Function>
 bool
 ForEachVisibleSideTriangle(const Mesh& grid,
@@ -4716,6 +4751,10 @@ ForEachVisibleSideTriangle(const Mesh& grid,
 {
   // Relative tolerance on the distance from the source to a side plane.
   constexpr double plane_tolerance = 1.0e-12;
+  // The side triangles of a face in the plane of the source have the face centroid as a vertex,
+  // which far from the origin rounds off that plane, and would tilt them.
+  if (PointInFacePlane(grid, face, source, plane_tolerance, ShortestFaceEdge(grid, face)))
+    return true;
 
   const auto& vertex_ids = face.vertex_ids;
   const size_t num_sides = vertex_ids.size();
@@ -4889,6 +4928,11 @@ UncollidedProblem::SubtendedAngleFraction(const Cell& cell, const Vector3& point
   double angle = 0.0;
   for (const auto& face : cell.faces)
   {
+    // A face whose plane contains the point is skipped whole: its side triangles have the face
+    // centroid as a vertex, which far from the origin rounds off that plane and would tilt them,
+    // so that each would subtend +-2 pi.
+    if (PointInFacePlane(*grid_, face, point, plane_tolerance, ShortestFaceEdge(*grid_, face)))
+      continue;
     const auto& vertex_ids = face.vertex_ids;
 
     // Van Oosterom-Strackee solid angle of each PWL side triangle, signed by the side of its plane

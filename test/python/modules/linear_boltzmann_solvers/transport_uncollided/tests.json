@@ -237,6 +237,54 @@
     ]
   },
   {
+    "file": "uncollided_boundary_source_prism.py",
+    "comment": "Source on a vacuum boundary face of a prism mesh whose top is at z = 1e5 + 0.7, where the centroid of a triangular face rounds 1.5e-11 off the plane of the source: the faces in that plane must subtend no solid angle, so that half of the source enters the domain (the flux at the sample points was zero before). The out-flow is not checked: the prism layer of height 1e5 below is not resolved",
+    "num_procs": 1,
+    "args": [
+      "base=1.0e5"
+    ],
+    "outfileprefix": "uncollided_boundary_source_prism_far",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedBoundarySourcePrismMaxRelativeError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.02
+      }
+    ]
+  },
+  {
+    "file": "uncollided_boundary_source_prism.py",
+    "comment": "Source on a vertex of the top face of the prism mesh whose top is at z = 1e5 + 0.7, shared by several prisms, with the material-hull ray tracer: accepted as a source on the domain boundary (it was rejected before), and the point kernel at the sample points",
+    "num_procs": 1,
+    "args": [
+      "base=1.0e5",
+      "at_vertex=True",
+      "ray_tracer=\"material_hull\""
+    ],
+    "outfileprefix": "uncollided_boundary_source_prism_far_vertex_material_hull",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedBoundarySourcePrismMaxRelativeError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.006
+      }
+    ]
+  },
+  {
     "file": "uncollided_boundary_shared_source.py",
     "comment": "Source on a corner of a cube of tetrahedra shared by four cells, cell_walk ray tracer, method sweep: point kernel, outflow against the escape probability, balance",
     "num_procs": 1,
