@@ -7,6 +7,7 @@ Zero-init transient: 1D pure absorber with a constant volumetric source.
 A single Backward Euler step from zero should match the analytic
 phi = Q*dt/(1 + sigma_t*dt) for a homogeneous infinite medium.
 ZERO_INIT_PASS is 1 if the numeric and analytic values agree within 2%.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -79,6 +80,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     solver = TransientSolver(problem=phys, dt=dt, theta=1.0, stop_time=dt, initial_state="zero")

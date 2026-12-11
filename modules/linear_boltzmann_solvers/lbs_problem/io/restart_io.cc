@@ -143,7 +143,11 @@ WriteCellwiseDataset(hid_t file_id,
         values.push_back(source[dof]);
       }
 
-  OpenSnLogicalErrorIf(values.size() != source.size(),
+  // A flux vector also holds the zero pad entries of its layout, which the file does not store.
+  const auto expected_size = field == CellwiseField::PHI
+                               ? problem.GetFluxMomentLayout().GetNumLocalUnknowns()
+                               : source.size();
+  OpenSnLogicalErrorIf(values.size() != expected_size,
                        problem.GetName() + ": restart source has an incompatible size.");
   return H5WriteDataset1D<double>(file_id, dataset_name, values);
 }
@@ -423,7 +427,8 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
     OpenSnInvalidArgumentIf(file.Id() < 0,
                             GetName() + ": failed to open restart file `" + fname.string() + "`.");
 
-    const size_t expected_phi_size = phi_old_local_.Size();
+    // Legacy files hold each rank's unknowns without the pad entries of the flux-moment layout.
+    const size_t expected_phi_size = flux_moment_layout_.GetNumLocalUnknowns();
     const size_t expected_precursor_size = precursor_new_local_.size();
     if (H5Aexists(file.Id(), "mpi_size") > 0)
     {

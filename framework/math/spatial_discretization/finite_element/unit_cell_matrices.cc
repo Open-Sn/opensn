@@ -28,36 +28,28 @@ ComputeUnitCellIntegrals(const SpatialDiscretization& sdm,
   std::vector<DenseMatrix<Vector3>> IntS_shapeI_gradshapeJ(cell_num_faces);
   std::vector<Vector<double>> IntS_shapeI(cell_num_faces);
 
-  // Volume integrals
-  for (unsigned int i = 0; i < cell_num_nodes; ++i)
+  const auto& volume_values = fe_vol_data.GetShapeValues();
+  const auto& volume_gradients = fe_vol_data.GetShapeGradValues();
+  for (const auto qp : fe_vol_data.GetQuadraturePointIndices())
   {
-    for (unsigned int j = 0; j < cell_num_nodes; ++j)
+    const double weight = (*swf)(fe_vol_data.QPointXYZ(qp));
+    const double jxw = fe_vol_data.JxW(qp);
+    for (size_t i = 0; i < cell_num_nodes; ++i)
     {
-      for (const auto& qp : fe_vol_data.GetQuadraturePointIndices())
+      const double weighted_shape = weight * volume_values[i][qp];
+      const auto& grad_i = volume_gradients[i][qp];
+      IntV_shapeI(i) += weighted_shape * jxw;
+      for (size_t j = 0; j < cell_num_nodes; ++j)
       {
-        IntV_gradshapeI_gradshapeJ(i, j) +=
-          (*swf)(fe_vol_data.QPointXYZ(qp)) *
-          fe_vol_data.ShapeGrad(i, qp).Dot(fe_vol_data.ShapeGrad(j, qp)) *
-          fe_vol_data.JxW(qp); // K-matrix
+        const auto& grad_j = volume_gradients[j][qp];
+        IntV_gradshapeI_gradshapeJ(i, j) += weight * grad_i.Dot(grad_j) * jxw;
+        IntV_shapeI_gradshapeJ(i, j) += weighted_shape * grad_j * jxw;
+        IntV_shapeI_shapeJ(i, j) += weighted_shape * volume_values[j][qp] * jxw;
+      }
+    }
+  }
 
-        IntV_shapeI_gradshapeJ(i, j) +=
-          (*swf)(fe_vol_data.QPointXYZ(qp)) * fe_vol_data.ShapeValue(i, qp) *
-          fe_vol_data.ShapeGrad(j, qp) * fe_vol_data.JxW(qp); // G-matrix
-
-        IntV_shapeI_shapeJ(i, j) += (*swf)(fe_vol_data.QPointXYZ(qp)) *
-                                    fe_vol_data.ShapeValue(i, qp) * fe_vol_data.ShapeValue(j, qp) *
-                                    fe_vol_data.JxW(qp); // M-matrix
-      } // for qp
-    } // for j
-
-    for (const auto& qp : fe_vol_data.GetQuadraturePointIndices())
-    {
-      IntV_shapeI(i) +=
-        (*swf)(fe_vol_data.QPointXYZ(qp)) * fe_vol_data.ShapeValue(i, qp) * fe_vol_data.JxW(qp);
-    } // for qp
-  } // for i
-
-  //  surface integrals
+  // Surface integrals
   for (size_t f = 0; f < cell_num_faces; ++f)
   {
     const auto fe_srf_data = cell_mapping.MakeSurfaceFiniteElementData(f);
@@ -65,37 +57,33 @@ ComputeUnitCellIntegrals(const SpatialDiscretization& sdm,
     IntS_shapeI[f] = Vector<double>(cell_num_nodes, 0.);
     IntS_shapeI_gradshapeJ[f] = DenseMatrix<Vector3>(cell_num_nodes, cell_num_nodes);
 
-    for (unsigned int i = 0; i < cell_num_nodes; ++i)
+    const auto& surface_values = fe_srf_data.GetShapeValues();
+    const auto& surface_gradients = fe_srf_data.GetShapeGradValues();
+    for (const auto qp : fe_srf_data.GetQuadraturePointIndices())
     {
-      for (unsigned int j = 0; j < cell_num_nodes; ++j)
+      const double weight = (*swf)(fe_srf_data.QPointXYZ(qp));
+      const double jxw = fe_srf_data.JxW(qp);
+      for (size_t i = 0; i < cell_num_nodes; ++i)
       {
-        for (const auto& qp : fe_srf_data.GetQuadraturePointIndices())
+        const double weighted_shape = weight * surface_values[i][qp];
+        IntS_shapeI[f](i) += weighted_shape * jxw;
+        for (size_t j = 0; j < cell_num_nodes; ++j)
         {
-          IntS_shapeI_shapeJ[f](i, j) += (*swf)(fe_srf_data.QPointXYZ(qp)) *
-                                         fe_srf_data.ShapeValue(i, qp) *
-                                         fe_srf_data.ShapeValue(j, qp) * fe_srf_data.JxW(qp);
-          IntS_shapeI_gradshapeJ[f](i, j) += (*swf)(fe_srf_data.QPointXYZ(qp)) *
-                                             fe_srf_data.ShapeValue(i, qp) *
-                                             fe_srf_data.ShapeGrad(j, qp) * fe_srf_data.JxW(qp);
-        } // for qp
-      } // for j
+          IntS_shapeI_shapeJ[f](i, j) += weighted_shape * surface_values[j][qp] * jxw;
+          IntS_shapeI_gradshapeJ[f](i, j) += weighted_shape * surface_gradients[j][qp] * jxw;
+        }
+      }
+    }
+  }
 
-      for (const auto& qp : fe_srf_data.GetQuadraturePointIndices())
-      {
-        IntS_shapeI[f](i) +=
-          (*swf)(fe_srf_data.QPointXYZ(qp)) * fe_srf_data.ShapeValue(i, qp) * fe_srf_data.JxW(qp);
-      } // for qp
-    } // for i
-  } // for f
+  return UnitCellMatrices{std::move(IntV_gradshapeI_gradshapeJ),
+                          std::move(IntV_shapeI_gradshapeJ),
+                          std::move(IntV_shapeI_shapeJ),
+                          std::move(IntV_shapeI),
 
-  return UnitCellMatrices{IntV_gradshapeI_gradshapeJ,
-                          IntV_shapeI_gradshapeJ,
-                          IntV_shapeI_shapeJ,
-                          IntV_shapeI,
-
-                          IntS_shapeI_shapeJ,
-                          IntS_shapeI_gradshapeJ,
-                          IntS_shapeI};
+                          std::move(IntS_shapeI_shapeJ),
+                          std::move(IntS_shapeI_gradshapeJ),
+                          std::move(IntS_shapeI)};
 }
 
 } // namespace opensn

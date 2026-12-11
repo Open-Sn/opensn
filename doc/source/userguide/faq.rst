@@ -83,16 +83,16 @@ What is the safest default sweep type?
 
 ``AAH`` is the general default and is the safer choice for most users.
 
-It supports the delayed-angular-flux machinery used to break intra-partition
-cyclic sweep dependencies.
+On CPUs, AAH and CBC can break cycles. CBC uses lagged angular flux on
+selected faces in cell cycles.
 
-Both ``AAH`` and ``CBC`` support time-dependent (transient) mode. Choose ``CBC``
-only if the sweep graph is known to be acyclic or has been verified to meet
-``CBC``'s acyclicity requirements for your specific problem.
+See :doc:`discrete_ordinates_problems` for sweep scheduling and GPU support.
 
-For CPU curvilinear problems, both ``AAH`` and ``CBC`` are available. The same
-acyclicity requirement applies when using ``CBC``. Curvilinear GPU sweeps are
-not yet supported.
+For CPU curvilinear problems, both ``AAH`` and ``CBC`` are available. Both
+break cycles in the same way as in Cartesian geometry. A cut lags only a
+spatial face flux, so the angular-derivative recurrence of each direction
+sequence stays exact in each sweep. Curvilinear GPU sweeps are not yet
+supported.
 
 Do I need to export field functions during every run?
 =====================================================

@@ -70,6 +70,7 @@ AAHSweepChunk::AAHSweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& gro
   }
   group_block_size_ = ComputeGroupBlockSize(groupset_.GetNumGroups());
   EnableCompactGroupsetMoments(problem.GetFluxMomentLayout());
+  EnableMassWeightedSource(problem.GetMassWeightedSourceStorage(), opensn_num_threads);
 }
 
 void
@@ -103,7 +104,8 @@ AAHSweepChunk::Sweep_Generic(AngleSet& angle_set)
                     nullptr,
                     group_block_size_,
                     &cell_data_,
-                    GetGroupsetMoments()};
+                    GetGroupsetMoments(),
+                    GetMassWeightedSource()};
 
   AAH_Sweep_Unified(data, angle_set);
 }

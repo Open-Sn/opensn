@@ -35,7 +35,7 @@ protected:
   void Sweep_FixedN(AngleSet& angle_set);
 
   DiscreteOrdinatesProblem& problem_;
-  const std::vector<double>& psi_old_;
+  const SimdVector<double>& psi_old_;
   unsigned int group_block_size_ = 0;
   bool use_fixed_n_ = false;
   unsigned int fixed_num_nodes_ = 0;

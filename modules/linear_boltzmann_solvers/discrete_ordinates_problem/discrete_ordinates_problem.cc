@@ -32,6 +32,7 @@
 #include <array>
 #include <cassert>
 #include <cmath>
+#include <cstdint>
 #include <iomanip>
 #include <numeric>
 #include <limits>
@@ -41,6 +42,53 @@
 namespace opensn
 {
 
+namespace
+{
+
+/// Lagged angular flux of one groupset and the layout fingerprint of its slots.
+struct SavedDelayedPsi
+{
+  std::vector<double> values;
+  std::uint64_t layout = 0;
+};
+
+std::vector<SavedDelayedPsi>
+SaveOldDelayedPsi(std::vector<LBSGroupset>& groupsets)
+{
+  std::vector<SavedDelayedPsi> saved(groupsets.size());
+  for (size_t gs = 0; gs < groupsets.size(); ++gs)
+    if (groupsets[gs].angle_agg)
+    {
+      saved[gs].values = groupsets[gs].angle_agg->GetOldDelayedAngularDOFsAsSTLVector();
+      saved[gs].layout = groupsets[gs].angle_agg->GetDelayedAngularDOFLayoutFingerprint();
+    }
+  return saved;
+}
+
+/**
+ * Restores the lagged angular flux of each groupset whose layout is unchanged on all ranks. A new
+ * layout of the same size can put the values in other slots, so a size check is not sufficient.
+ * Collective.
+ */
+void
+RestoreOldDelayedPsi(std::vector<LBSGroupset>& groupsets, const std::vector<SavedDelayedPsi>& saved)
+{
+  for (size_t gs = 0; gs < groupsets.size(); ++gs)
+  {
+    auto& angle_agg = groupsets[gs].angle_agg;
+    if (not angle_agg)
+      continue;
+    // The first call is collective. Every rank calls it.
+    const auto num_delayed_psi = angle_agg->GetNumDelayedAngularDOFs().first;
+    bool same_layout = saved[gs].values.size() == num_delayed_psi and
+                       saved[gs].layout == angle_agg->GetDelayedAngularDOFLayoutFingerprint();
+    mpi_comm.all_reduce(same_layout, mpi::op::logical_and<bool>());
+    if (same_layout and num_delayed_psi > 0)
+      angle_agg->SetOldDelayedAngularDOFsFromSTLVector(saved[gs].values);
+  }
+}
+
+} // namespace
 InputParameters
 DiscreteOrdinatesProblem::GetInputParameters()
 {
@@ -264,25 +312,25 @@ DiscreteOrdinatesProblem::GetWGSContext(int groupset_id)
   return *wgs_context_ptr;
 }
 
-std::vector<std::vector<double>>&
+std::vector<SimdVector<double>>&
 DiscreteOrdinatesProblem::GetPsiNewLocal()
 {
   return psi_new_local_;
 }
 
-const std::vector<std::vector<double>>&
+const std::vector<SimdVector<double>>&
 DiscreteOrdinatesProblem::GetPsiNewLocal() const
 {
   return psi_new_local_;
 }
 
-std::vector<std::vector<double>>&
+std::vector<SimdVector<double>>&
 DiscreteOrdinatesProblem::GetPsiOldLocal()
 {
   return psi_old_local_;
 }
 
-const std::vector<std::vector<double>>&
+const std::vector<SimdVector<double>>&
 DiscreteOrdinatesProblem::GetPsiOldLocal() const
 {
   return psi_old_local_;
@@ -485,7 +533,8 @@ DiscreteOrdinatesProblem::CheckConfigurationErrors(std::vector<std::string>& err
       errors.emplace_back("Groupset " + std::to_string(groupset.id) +
                           ": wgdsa_energy_coupling requires apply_wgdsa.");
 
-  // Quadratures: every groupset needs one, with a common scattering order and the mesh dimension.
+  // All groupsets share the flux moments in the order of the first quadrature.
+  int mismatched_groupset = -1;
   const auto grid_dim = grid_->GetDimension();
   for (const auto& groupset : groupsets_)
   {
@@ -497,6 +546,11 @@ DiscreteOrdinatesProblem::CheckConfigurationErrors(std::vector<std::string>& err
     }
     if (groupset.quadrature->GetScatteringOrder() != scattering_order_)
       errors.emplace_back("Number of scattering moments differs between groupsets.");
+    const auto& first_quadrature = groupsets_.front().quadrature;
+    if (first_quadrature and first_quadrature != groupset.quadrature and
+        first_quadrature->GetMomentToHarmonicsIndexMap() !=
+          groupset.quadrature->GetMomentToHarmonicsIndexMap())
+      mismatched_groupset = groupset.id;
     const auto quad_dim = groupset.quadrature->GetDimension();
     if (grid_dim != quad_dim)
       errors.emplace_back("Dimensionality of quadrature set (" + std::to_string(quad_dim) +
@@ -532,14 +586,18 @@ DiscreteOrdinatesProblem::CheckConfigurationErrors(std::vector<std::string>& err
       }
   }
 
+  int global_mismatched_groupset = -1;
+  mpi_comm.all_reduce(mismatched_groupset, global_mismatched_groupset, mpi::op::max<int>());
+  if (global_mismatched_groupset >= 0)
+    errors.emplace_back("Groupset " + std::to_string(global_mismatched_groupset) +
+                        " must have the same ordered spherical harmonics as groupset 0.");
+
   // The fused scheduler is only for GPU AAH sweeps.
   if (options_.fused_aao_sweep and (not use_gpus_ or sweep_type_ != "AAH"))
     errors.emplace_back("fused_aao_sweep requires sweep_type=\"AAH\" and use_gpus=True.");
 
-  // Only the CPU AAH communicator limits its posted sends.
-  if (options_.max_mpi_outstanding_sends > 0 and (use_gpus_ or sweep_type_ != "AAH"))
-    errors.emplace_back(
-      "max_mpi_outstanding_sends requires sweep_type=\"AAH\" and use_gpus=False.");
+  if (options_.max_mpi_outstanding_sends > 0 and use_gpus_)
+    errors.emplace_back("max_mpi_outstanding_sends requires use_gpus=False.");
 
   CheckCSDA(errors);
 
@@ -735,7 +793,7 @@ DiscreteOrdinatesProblem::RebuildRuntimeObjects()
 {
   // Rebuilding the boundaries and sweep schedulers zeroes the lagged angular fluxes of reflecting
   // boundaries and sweep cycles. They are solution state (e.g. the steady state a transient starts
-  // from), so restore them when the boundary types, and therefore their layout, are unchanged.
+  // from). Restore them when the boundary types and the slot layouts are unchanged.
   const auto get_boundary_types = [this]
   {
     std::map<uint64_t, LBSBoundaryType> types;
@@ -744,11 +802,7 @@ DiscreteOrdinatesProblem::RebuildRuntimeObjects()
     return types;
   };
   const auto old_boundary_types = get_boundary_types();
-  std::vector<std::vector<double>> saved_delayed_psi_old(groupsets_.size());
-  for (auto& groupset : groupsets_)
-    if (groupset.angle_agg)
-      saved_delayed_psi_old[groupset.id] =
-        groupset.angle_agg->GetOldDelayedAngularDOFsAsSTLVector();
+  const auto saved_delayed_psi_old = SaveOldDelayedPsi(groupsets_);
 
   LBSProblem::RebuildRuntimeObjects();
   UpdateAngularFluxStorage();
@@ -769,18 +823,10 @@ DiscreteOrdinatesProblem::RebuildRuntimeObjects()
   // New time-dependent boundaries are evaluated at time zero; evaluate them at the problem time.
   SetTime(time_);
 
-  if (get_boundary_types() != old_boundary_types)
-    return;
-  for (auto& groupset : groupsets_)
-  {
-    if (not groupset.angle_agg)
-      continue;
-    // Collective on first use; every rank calls it.
-    const auto num_delayed_psi = groupset.angle_agg->GetNumDelayedAngularDOFs().first;
-    const auto& saved = saved_delayed_psi_old[groupset.id];
-    if (not saved.empty() and saved.size() == num_delayed_psi)
-      groupset.angle_agg->SetOldDelayedAngularDOFsFromSTLVector(saved);
-  }
+  bool same_boundary_types = get_boundary_types() == old_boundary_types;
+  mpi_comm.all_reduce(same_boundary_types, mpi::op::logical_and<bool>());
+  if (same_boundary_types)
+    RestoreOldDelayedPsi(groupsets_, saved_delayed_psi_old);
 }
 
 void
@@ -898,6 +944,14 @@ DiscreteOrdinatesProblem::GetAAHCellSweepData()
     aah_cell_sweep_data_ = std::make_unique<AAHCellSweepData>(
       *grid_, *discretization_, unit_cell_matrices_, cell_transport_views_);
   return *aah_cell_sweep_data_;
+}
+
+std::shared_ptr<MassWeightedSourceStorage>
+DiscreteOrdinatesProblem::GetMassWeightedSourceStorage()
+{
+  if (not mass_weighted_source_storage_)
+    mass_weighted_source_storage_ = std::make_shared<MassWeightedSourceStorage>();
+  return mass_weighted_source_storage_;
 }
 
 void
@@ -1025,10 +1079,7 @@ DiscreteOrdinatesProblem::ReconstructAngularFluxFromSteadyState(double reconstru
   const auto phi_old_ref = CopyOf(phi_old_local_.Data());
 
   // Rebuilding the solver schemes resets the lagged angular fluxes. Keep the converged ones.
-  std::vector<std::vector<double>> saved_delayed_psi_old(groupsets_.size());
-  for (size_t gs = 0; gs < groupsets_.size(); ++gs)
-    if (groupsets_[gs].angle_agg)
-      saved_delayed_psi_old[gs] = groupsets_[gs].angle_agg->GetOldDelayedAngularDOFsAsSTLVector();
+  const auto saved_delayed_psi_old = SaveOldDelayedPsi(groupsets_);
 
   // A stored psi is the initial transient state. Rebuilding it from phi with the current operator
   // would not reproduce it (e.g. after an XS change or a 1/k-scaled solve). Reconstruct only if
@@ -1042,13 +1093,7 @@ DiscreteOrdinatesProblem::ReconstructAngularFluxFromSteadyState(double reconstru
   const auto saved_psi_new = psi_new_local_;
 
   ReinitializeSolverSchemes();
-  for (size_t gs = 0; gs < groupsets_.size(); ++gs)
-  {
-    auto& angle_agg = groupsets_[gs].angle_agg;
-    if (angle_agg and not saved_delayed_psi_old[gs].empty() and
-        angle_agg->GetOldDelayedAngularDOFsAsSTLVector().size() == saved_delayed_psi_old[gs].size())
-      angle_agg->SetOldDelayedAngularDOFsFromSTLVector(saved_delayed_psi_old[gs]);
-  }
+  RestoreOldDelayedPsi(groupsets_, saved_delayed_psi_old);
 
   if (have_stored_psi)
   {
@@ -1336,7 +1381,7 @@ DiscreteOrdinatesProblem::UpdateAngularFluxStorage()
     }
     else
     {
-      std::vector<double>().swap(psi_new);
+      SimdVector<double>().swap(psi_new);
       ClearBoundaryInflow();
     }
 
@@ -1346,7 +1391,7 @@ DiscreteOrdinatesProblem::UpdateAngularFluxStorage()
         psi_old.assign(num_ang_unknowns, 0.0);
     }
     else
-      std::vector<double>().swap(psi_old);
+      SimdVector<double>().swap(psi_old);
   }
 }
 
@@ -1436,7 +1481,7 @@ DiscreteOrdinatesProblem::RecordBoundaryInflow()
   ClearBoundaryInflow();
   if (std::any_of(psi_new_local_.begin(),
                   psi_new_local_.end(),
-                  [](const std::vector<double>& psi) { return psi.empty(); }))
+                  [](const SimdVector<double>& psi) { return psi.empty(); }))
     return;
 
   std::size_t num_slots = 0;

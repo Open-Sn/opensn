@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "framework/simd/simd_allocator.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h"
 #include <vector>
 
@@ -12,6 +13,7 @@ namespace opensn
 class LBSGroupset;
 class DiscreteOrdinatesProblem;
 class CurvilinearProductQuadrature;
+class OutflowBank;
 
 /**
  * AAH sweep chunk for 2D r-z geometry.
@@ -33,6 +35,8 @@ private:
   template <unsigned int NumNodes>
   void Sweep_FixedN(AngleSet& angle_set);
 
+  /// Outflow bank of the problem. The problem keeps this object when it rebuilds the storage.
+  const OutflowBank& outflow_bank_;
   /// Curvilinear angular quadrature used for RZ streaming factors.
   const CurvilinearProductQuadrature& curvilinear_quadrature_;
   /// Secondary spatial discretization cell matrices
@@ -40,7 +44,7 @@ private:
   /// Unknown manager.
   UnknownManager unknown_manager_;
   /// Sweeping dependency angular intensity (for each polar level).
-  std::vector<double> psi_sweep_;
+  SimdVector<double> psi_sweep_;
   /// Direction index to polar level mapping.
   std::vector<unsigned int> direction_polar_level_;
   /// Number of groups solved in one block.

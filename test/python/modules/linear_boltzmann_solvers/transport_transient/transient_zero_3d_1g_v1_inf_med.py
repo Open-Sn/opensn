@@ -12,6 +12,7 @@ For 0 <= t <= 1: phi(t) = Q * (1 - e^{-t})
 For t >= 1:      phi(t) = phi(1) * e^{-(t - 1)}
 phi(1s) ~= 2.365
 phi(2s) ~= 0.870
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -80,6 +81,7 @@ if __name__ == "__main__":
             {"name": "zmax", "type": "reflecting"},
         ],
         options={"save_angular_flux": True},
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     solver = TransientSolver(

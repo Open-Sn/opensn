@@ -4,8 +4,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_curvilinear_problem/discrete_ordinates_curvilinear_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_curvilinear_problem/sweep_chunks/aah_sweep_chunk_rz.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_curvilinear_problem/sweep_chunks/aah_sweep_chunk_spherical.h"
-#include "modules/linear_boltzmann_solvers/discrete_ordinates_curvilinear_problem/sweep_chunks/cbc_sweep_chunk_rz.h"
-#include "modules/linear_boltzmann_solvers/discrete_ordinates_curvilinear_problem/sweep_chunks/cbc_sweep_chunk_spherical.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_curvilinear_problem/sweep_chunks/cbc_sweep_chunk_curvilinear.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep.h"
 #include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_discontinuous.h"
 #include "framework/math/quadratures/angular/curvilinear_product_quadrature.h"
@@ -251,9 +250,7 @@ DiscreteOrdinatesCurvilinearProblem::SetSweepChunk(LBSGroupset& groupset)
         return std::make_shared<AAHSweepChunkSpherical>(*this, groupset);
       return std::make_shared<AAHSweepChunkRZ>(*this, groupset);
     case SweepKind::CBC:
-      if (geometry_type_ == GeometryType::ONED_SPHERICAL)
-        return std::make_shared<CBCSweepChunkSpherical>(*this, groupset);
-      return std::make_shared<CBCSweepChunkRZ>(*this, groupset);
+      return std::make_shared<CBCSweepChunkCurvilinear>(*this, groupset);
   }
 
   OpenSnLogicalError("Unreachable: unknown SweepKind.");

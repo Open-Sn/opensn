@@ -74,6 +74,11 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
 
   if (repartitioned)
   {
+    // The lagged angular flux of the restart belongs to the original partition and is not used.
+    // The solve starts from zero lagged angular flux.
+    for (const auto& gs : do_problem.GetGroupsets())
+      if (gs.angle_agg)
+        gs.angle_agg->ZeroIncomingDelayedPsi();
     do_problem.NormalizeLoadedAdjointSolutionOrientation(file_adjoint_solution_reoriented);
     return success;
   }
@@ -130,6 +135,7 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
         log.Log0Warning() << do_problem.GetName() << ": the lagged angular flux `" << delayed_name
                           << "` of the restart does not match this problem's sweep layout and "
                              "is not used. The solve starts from zero lagged angular flux.";
+        gs.angle_agg->ZeroIncomingDelayedPsi();
       }
     }
     ++gs_id;
@@ -182,8 +188,8 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
         if (psi_old.empty())
           psi_old = psi_new;
 
-        psi_old_local.push_back(std::move(psi_old));
-        psi_new_local.push_back(std::move(psi_new));
+        psi_old_local.emplace_back(psi_old.begin(), psi_old.end());
+        psi_new_local.emplace_back(psi_new.begin(), psi_new.end());
       }
     }
   }
@@ -205,9 +211,9 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
         file_id, new_name, psi_new, psi_new_local[gsid].size(), do_problem.GetName());
       if (success)
       {
-        psi_new_local[gsid] = psi_new;
+        psi_new_local[gsid].assign(psi_new.begin(), psi_new.end());
         if (gsid < psi_old_local.size() and psi_old_local[gsid].size() == psi_new.size())
-          psi_old_local[gsid] = std::move(psi_new);
+          psi_old_local[gsid].assign(psi_new.begin(), psi_new.end());
       }
     }
   }

@@ -32,14 +32,22 @@ protected:
 
   using SweepFunc = void (CBCSweepChunkTD::*)(AngleSet&);
 
+  static SweepFunc SelectSweepKernel(unsigned int num_nodes);
+
+  void Sweep_Unified(AngleSet& angle_set);
+
   void Sweep_Generic(AngleSet& angle_set);
 
   template <unsigned int NumNodes>
   void Sweep_FixedN(AngleSet& angle_set);
 
   DiscreteOrdinatesProblem& problem_;
-  const std::vector<double>& psi_old_;
+  const SimdVector<double>& psi_old_;
 
+  /// Cell data shared by the problem's host sweep chunks.
+  const AAHCellSweepData& cell_data_;
+  /// Outflow bank of the problem. The problem keeps this object when it rebuilds the storage.
+  const OutflowBank& outflow_bank_;
   CBC_FLUDS* fluds_ = nullptr;
   CBC_AsynchronousCommunicator* async_comm_ = nullptr;
 

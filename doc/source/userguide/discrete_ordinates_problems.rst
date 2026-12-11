@@ -184,7 +184,12 @@ mesh, source, or groupset definitions.
 This selects the sweep type:
 
 * ``"AAH"``: the aggregated sweeper with cycle breaking
-* ``"CBC"``: the cell-by-cell sweeper
+* ``"CBC"`` sweeps cell by cell and supports cycle breaking.
+
+On the host, CBC starts angle sets in their configured order. It revisits active
+sets while any set can sweep a cell or finish. When all active sets have to wait,
+CBC starts more sets until one makes progress. Each cell can run once its
+upstream inputs and angle-set boundary dependencies are ready.
 
 ``use_gpus``
 ------------
@@ -310,7 +315,9 @@ compatible; nodal values are matched by global cell ID and node coordinates.
 The delayed angular-flux buffers are stored in the order of the writer's sweep
 layout, which depends on the partition, the cycle-breaking choices of the sweep
 (the feedback arc set), the angle aggregation, the quadrature, and the order of
-the local cells. Each restart file records a fingerprint of that layout. When
+the local cells. Each restart file records a fingerprint of that layout. For
+CBC, the fingerprint also includes the cut faces and the vertex order on each
+cut face. When
 the reading problem's layout differs on any rank, a steady-state restart logs a
 warning and starts from zero delayed angular flux, which affects only the
 initial iterate, and a full transient restart raises an error. Restart files
@@ -370,6 +377,23 @@ only when ``save_angular_flux`` is set, as time-dependent problems require.
 Results still depend on the MPI rank count and partition, and they differ from
 those of the default mode by round-off.
 
+Sweep setup threads
+-------------------
+
+OpenSn uses host threads to build sweep orderings and supported flux data
+(FLUDS). The ``sweep_setup_threads`` option requests the number of threads
+on each MPI rank. Rebuilds that recreate sweep data use the same setting.
+
+.. code-block:: python
+
+   options={"sweep_setup_threads": 4}
+
+The default, ``0``, uses the OpenSn thread count, which the environment
+variable ``OPENSN_NUM_THREADS`` sets (default ``1``). The option applies to
+sweep ordering setup, CPU and GPU AAH flux-data setup, and host CBC flux-data
+setup. The calling thread handles MPI communication. The thread count does
+not affect the ordering, flux data, or results.
+
 Setting options after construction
 ----------------------------------
 
@@ -404,37 +428,31 @@ Example:
 
 If omitted, the default is ``"AAH"``.
 
-Operationally, the two sweep types are different:
+The sweep types use different schedules.
 
-* ``"AAH"`` is the more general aggregated sweeper and should be treated as the
-  default production choice.
-* ``"CBC"`` is a cell-by-cell sweeper that preserves exact cell-to-cell
-  dependencies.
-
-The practical differences are:
-
-* ``AAH`` has explicit delayed-angular-flux machinery for cycle handling.
-* ``AAH`` can break both local and inter-partition sweep cycles by removing
-  feedback-arc-set edges and lagging the corresponding angular-flux
-  dependencies.
-* ``CBC`` does not support local sweep cycles.
+* ``"AAH"`` waits for its ordinary nonlocal dependencies. It then sweeps
+  the local cells in dependency levels.
+* ``"CBC"`` sweeps a cell when it can read all required face values.
+  It queues ordinary outgoing face values as each cell finishes.
+* On CPUs, set ``allow_cycles=True`` in the groupset to permit cycle breaking.
+  AAH uses lagged angular flux for selected local dependencies and rank edges.
+  CBC uses a weighted feedback arc set to break local cell cycles.
+  For a cycle across ranks, CBC cuts selected faces within a strongly
+  connected component of the cell graph.
+  CBC uses the face-node count as the weight. The next sweep reads the
+  lagged angular flux on each cut face.
 
 .. note::
 
-   In the ``AAH`` implementation, the lagged data is tied specifically to
-   cycle-breaking dependencies. It is not a general statement that all angular
-   fluxes are always lagged.
+   With ``allow_cycles=False``, CBC rejects cell cycles during setup.
+   CBC permits rank cycles if the global cell graph is acyclic.
+   When the global cell graph is acyclic, CBC uses current angular flux on
+   every interior face with either ``allow_cycles`` setting.
 
-Practical recommendation:
-
-* ``AAH`` remains the default production choice and is the safer option for
-  most users, particularly for problems with cyclic sweep dependencies.
-* Both ``AAH`` and ``CBC`` support time-dependent (transient) mode.
-* Both ``AAH`` and ``CBC`` are available for CPU curvilinear
-  :py:class:`pyopensn.solver.DiscreteOrdinatesCurvilinearProblem` solves.
-* Choose ``CBC`` only when the sweep graph is known to be acyclic or when
-  you have verified it meets the acyclicity requirement for your specific
-  problem.
+GPU ``CBC`` (``CBCD``) requires an acyclic cell graph.
+Both ``AAH`` and ``CBC`` support transient mode.
+Both ``AAH`` and ``CBC`` are available for CPU curvilinear
+:py:class:`pyopensn.solver.DiscreteOrdinatesCurvilinearProblem` solves.
 
 Problem Modes
 =============
@@ -476,6 +494,7 @@ Current restrictions:
 * curvilinear problems do not support GPU acceleration,
 * time-dependent problems do not support GPU acceleration,
 * ``options.fused_aao_sweep=True`` requires ``sweep_type="AAH"``.
+* GPU ``"CBC"`` requires an acyclic cell graph.
 
 Most users should treat this as a deployment choice after the base problem is
 already running correctly on the CPU.

@@ -20,6 +20,24 @@
     ]
   },
   {
+    "file": "keigenvalue_transport_1d_1g.py",
+    "outfileprefix": "keigenvalue_transport_1d_1g_cbc",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "comment": "1D keigenvalue test using power iteration (CBC)",
+    "num_procs": 4,
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "NLKE final",
+        "wordnum": 13,
+        "gold": 0.99454,
+        "abs_tol": 1e-05
+      }
+    ]
+  },
+  {
     "file": "keigenvalue_transport_1d_1g_precursor_toggle.py",
     "comment": "1D delayed k-eigenvalue with use_precursors True and False (prompt k_p = 0.995 k exactly for one group) and the delayed_neutrons alias",
     "num_procs": 4,
@@ -101,8 +119,9 @@
   },
   {
     "file": "keigenvalue_transport_1d_1g_cmfd.py",
-    "comment": "1D keigenvalue test using power iteration with aggregated CMFD acceleration and CBC sweeps",
+    "comment": "1D keigenvalue test using power iteration with aggregated CMFD acceleration (CBC)",
     "num_procs": 4,
+    "weight_class": "intermediate",
     "args": [
       "sweep_type=\"CBC\""
     ],
@@ -780,6 +799,30 @@
     ]
   },
   {
+    "file": "keigenvalue_transport_2d_1a_qblock.py",
+    "outfileprefix": "keigenvalue_transport_2d_1a_qblock_cbc",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "comment": "2D 2G keigenvalue test using power iteration (CBC)",
+    "num_procs": 4,
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "PI final",
+        "wordnum": 8,
+        "gold": "converged"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "PI final",
+        "wordnum": 13,
+        "gold": 0.5969127,
+        "abs_tol": 1e-07
+      }
+    ]
+  },
+  {
     "file": "keigenvalue_transport_2d_1a_qblock_cmfd.py",
     "comment": "2D 2G keigenvalue test using power iteration with CMFD acceleration",
     "num_procs": 4,
@@ -806,7 +849,7 @@
   },
   {
     "file": "keigenvalue_transport_2d_1a_qblock_cmfd.py",
-    "comment": "One early correction may be skipped by the sign-change guard. 2D 2G keigenvalue test using power iteration with CMFD acceleration and CBC sweeps",
+    "comment": "One early correction may be skipped by the sign-change guard. 2D 2G keigenvalue test using power iteration with CMFD acceleration and CBC sweeps. CBC lags no unknowns, so it can skip one more coarse correction than AAH on 4 ranks.",
     "num_procs": 4,
     "args": [
       "sweep_type=\"CBC\""
@@ -860,7 +903,7 @@
   },
   {
     "file": "keigenvalue_transport_2d_1a_qblock_cmfd_agg.py",
-    "comment": "2D 2G keigenvalue test using power iteration with aggregated CMFD acceleration and CBC sweeps. On 4 ranks the unlagged CBC iteration history reaches an early transport iterate with negative scalar flux. A correction that only rescales it is applied, and one early correction that would flip a coarse flux sign may be skipped",
+    "comment": "2D 2G keigenvalue test using power iteration with aggregated CMFD acceleration and CBC sweeps. On 4 ranks the unlagged CBC iteration history reaches an early transport iterate with negative scalar flux. A correction that only rescales it is applied, and one early correction that would flip a coarse flux sign may be skipped. CBC lags no unknowns, so it can skip one more coarse correction than AAH on 4 ranks.",
     "num_procs": 4,
     "args": [
       "sweep_type=\"CBC\""
@@ -985,6 +1028,35 @@
     ]
   },
   {
+    "file": "keigenvalue_transport_1d_1g_smm_vacuum.py",
+    "outfileprefix": "keigenvalue_transport_1d_1g_smm_vacuum_cbc",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "comment": "1D 1G vacuum slab: power iteration with SMM (pwld, pwlc) matches unaccelerated power iteration (CBC)",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "SMMVacuumPIError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SMMVacuumPWLDError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0005
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SMMVacuumPWLCError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0005
+      }
+    ]
+  },
+  {
     "file": "keigenvalue_transport_1d_1g_smm_vacuum_s2.py",
     "comment": "1D 1G vacuum slab, S2: power iteration with SMM (pwld, pwlc) matches unaccelerated power iteration",
     "num_procs": 2,
@@ -1024,6 +1096,24 @@
     ]
   },
   {
+    "file": "keigenvalue_transport_2d_1b_qblock.py",
+    "outfileprefix": "keigenvalue_transport_2d_1b_qblock_cbc",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "comment": "2D 2G KEigenvalue::Solver test using NonLinearK (CBC)",
+    "num_procs": 4,
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "NLKE final",
+        "wordnum": 13,
+        "gold": 0.5969127,
+        "abs_tol": 1e-07
+      }
+    ]
+  },
+  {
     "file": "keigenvalue_transport_2d_1c_qblock.py",
     "comment": "2D 2G KEigenvalue::Solver test using Power Iteration with SCDSA",
     "num_procs": 4,
@@ -1038,62 +1128,19 @@
     ]
   },
   {
-    "file": "keigenvalue_transport_1d_1g_cbc.py",
-    "comment": "1D KSolver LinearBSolver Test - PWLD",
+    "file": "keigenvalue_transport_2d_1c_qblock.py",
+    "outfileprefix": "keigenvalue_transport_2d_1c_qblock_cbc",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "comment": "2D 2G KEigenvalue::Solver test using Power Iteration with SCDSA (CBC)",
     "num_procs": 4,
     "checks": [
-      {
-        "type": "FloatCompare",
-        "key": "NLKE final",
-        "wordnum": 13,
-        "gold": 0.99454,
-        "abs_tol": 1e-05
-      }
-    ]
-  },
-  {
-    "file": "keigenvalue_transport_2d_1a_qblock_cbc.py",
-    "comment": "2D 2G KEigenvalue::Solver test using Power Iteration",
-    "num_procs": 4,
-    "checks": [
-      {
-        "type": "StrCompare",
-        "key": "PI final",
-        "wordnum": 8,
-        "gold": "converged"
-      },
       {
         "type": "FloatCompare",
         "key": "PI final",
         "wordnum": 13,
         "gold": 0.5969127,
-        "abs_tol": 1e-07
-      }
-    ]
-  },
-  {
-    "file": "keigenvalue_transport_2d_1b_qblock_cbc.py",
-    "comment": "2D 2G KEigenvalue::Solver test using NonLinearK",
-    "num_procs": 4,
-    "checks": [
-      {
-        "type": "FloatCompare",
-        "key": "NLKE final",
-        "wordnum": 13,
-        "gold": 0.5969127,
-        "abs_tol": 1e-07
-      }
-    ]
-  },
-  {
-    "file": "keigenvalue_transport_2d_1c_qblock_cbc.py",
-    "comment": "2D 2G KEigenvalue::Solver test using Power Iteration with SCDSA",
-    "num_procs": 4,
-    "checks": [
-      {
-        "type": "KeyValuePair",
-        "key": "Python k-eigenvalue:",
-        "goldvalue": 0.5969127,
         "abs_tol": 1e-07
       }
     ]
@@ -1225,7 +1272,7 @@
   },
   {
     "file": "keigenvalue_transport_3d_2g_exo_wedge_cmfd.py",
-    "comment": "3D 2G EXODUS wedge k-eigenvalue test using identity CMFD acceleration and CBC sweeps",
+    "comment": "3D 2G EXODUS wedge k-eigenvalue test using identity CMFD acceleration (CBC)",
     "num_procs": 1,
     "args": [
       "sweep_type=\"CBC\""
@@ -1279,7 +1326,7 @@
   },
   {
     "file": "keigenvalue_transport_3d_2g_exo_wedge_cmfd_agg.py",
-    "comment": "3D 2G EXODUS wedge k-eigenvalue test using rank-local aggregated CMFD acceleration and CBC sweeps",
+    "comment": "3D 2G EXODUS wedge k-eigenvalue test using rank-local aggregated CMFD acceleration (CBC)",
     "num_procs": 1,
     "args": [
       "sweep_type=\"CBC\""
@@ -1382,6 +1429,30 @@
     ]
   },
   {
+    "file": "keigenvalue_transport_3d_1g_reflecting_balance.py",
+    "outfileprefix": "keigenvalue_transport_3d_1g_reflecting_balance_cbc",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "comment": "3D 1G reflecting infinite-medium k-eigenvalue with balance check (CBC)",
+    "num_procs": 4,
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "PI final",
+        "wordnum": 13,
+        "gold": 0.995,
+        "abs_tol": 0.0001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Balance=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      }
+    ]
+  },
+  {
     "file": "keigenvalue_transport_3d_1g_reflecting_cmfd_agg.py",
     "comment": "3D 1G reflecting k-eigenvalue with aggregated CMFD acceleration",
     "num_procs": 4,
@@ -1414,7 +1485,7 @@
   },
   {
     "file": "keigenvalue_transport_3d_1g_reflecting_cmfd_agg.py",
-    "comment": "3D 1G reflecting k-eigenvalue with aggregated CMFD acceleration and CBC sweeps",
+    "comment": "3D 1G reflecting k-eigenvalue with aggregated CMFD acceleration (CBC)",
     "num_procs": 4,
     "args": [
       "sweep_type=\"CBC\""
@@ -1522,7 +1593,7 @@
   },
   {
     "file": "keigenvalue_transport_3d_2g_qblock_cmfd_agg.py",
-    "comment": "One early correction may be skipped: the first CBC sweep from the flat start can leave negative coarse fluxes, and the update-0 coarse eigenproblem then has no positive solution. 3D 2G heterogeneous qblock k-eigenvalue benchmark using aggregated CMFD acceleration and CBC sweeps",
+    "comment": "One early correction may be skipped: the first CBC sweep from the flat start can leave negative coarse fluxes, and the update-0 coarse eigenproblem then has no positive solution. 3D 2G heterogeneous qblock k-eigenvalue benchmark using aggregated CMFD acceleration and CBC sweeps. CBC lags no unknowns, so it can skip one more coarse correction than AAH on 4 ranks.",
     "num_procs": 4,
     "args": [
       "sweep_type=\"CBC\""
@@ -1582,7 +1653,7 @@
   },
   {
     "file": "keigenvalue_transport_3d_2g_qblock_cmfd_energy_agg.py",
-    "comment": "3D 2G heterogeneous qblock k-eigenvalue benchmark using spatial and energy-group aggregated CMFD acceleration and CBC sweeps; no CMFD correction may be skipped: on 4 ranks the unlagged CBC iteration history reaches an early transport iterate with negative scalar flux, which the CMFD correction only rescales",
+    "comment": "3D 2G heterogeneous qblock k-eigenvalue benchmark using spatial and energy-group aggregated CMFD acceleration (CBC)",
     "num_procs": 4,
     "args": [
       "sweep_type=\"CBC\""
@@ -1648,7 +1719,7 @@
   },
   {
     "file": "keigenvalue_transport_3d_2g_qblock_cmfd_multigroupset.py",
-    "comment": "3D 2G heterogeneous qblock CMFD regression with one groupset per group, P1 transport moments, and CBC sweeps; no CMFD correction may be skipped: on 4 ranks the unlagged CBC iteration history reaches an early transport iterate with negative scalar flux, which the CMFD correction only rescales",
+    "comment": "3D 2G heterogeneous qblock CMFD regression with one groupset per group and P1 transport moments (CBC)",
     "num_procs": 4,
     "args": [
       "sweep_type=\"CBC\""
@@ -1734,7 +1805,7 @@
   },
   {
     "file": "keigenvalue_transport_3d_2g_qblock_8rank_cmfd_agg.py",
-    "comment": "One early correction may be skipped: the first CBC sweep from the flat start can leave negative coarse fluxes, and the update-0 coarse eigenproblem then has no positive solution. 8-rank 3D 2G heterogeneous qblock benchmark using aggregated CMFD acceleration and CBC sweeps",
+    "comment": "One early correction may be skipped: the first CBC sweep from the flat start can leave negative coarse fluxes, and the update-0 coarse eigenproblem then has no positive solution. 8-rank 3D 2G heterogeneous qblock benchmark using aggregated CMFD acceleration and CBC sweeps. CBC lags no unknowns, so it can skip one more coarse correction than AAH on 4 ranks.",
     "num_procs": 8,
     "args": [
       "sweep_type=\"CBC\""
@@ -1821,7 +1892,7 @@
   },
   {
     "file": "keigenvalue_transport_3d_2g_unstructured_8rank_cmfd_agg_metrics.py",
-    "comment": "8-rank 3D 2G heterogeneous extruded-unstructured benchmark using CMFD acceleration on a Cartesian overlay and CBC sweeps",
+    "comment": "8-rank 3D 2G heterogeneous extruded-unstructured benchmark using CMFD acceleration on a Cartesian overlay (CBC)",
     "num_procs": 8,
     "args": [
       "sweep_type=\"CBC\""
@@ -1894,7 +1965,7 @@
   },
   {
     "file": "keigenvalue_transport_3d_5g_upscatter_solvers.py",
-    "comment": "3D 5G infinite-medium k-eigenvalue test with five groupsets, upscatter, analytic reference, PI, CMFD, NLKE, and CBC sweeps",
+    "comment": "3D 5G infinite-medium k-eigenvalue test with five groupsets, upscatter, analytic reference, PI, and NLKE (CBC)",
     "num_procs": 4,
     "args": [
       "sweep_type=\"CBC\""
@@ -1975,14 +2046,14 @@
   },
   {
     "file": "keigen_acceleration_requirements.py",
-    "comment": "k-eigenvalue acceleration requirements (SCDSA/SMM single groupset, SMM P0, stored psi, and vacuum/reflecting boundaries, AAH sweep count, acceleration built for another problem, NLKE DSA single groupset, CMFD and SCDSA-pwlc rejected in 1D spherical, invalid reactor-lattice overlays, and mixed-material aggregation on a non-aggregation mesh) raise ValueError on every rank at Initialize(); neighboring valid configurations, including CMFD in RZ, SCDSA-pwld in 1D spherical, and a 2-by-2 reactor lattice, are accepted",
+    "comment": "K-eigenvalue acceleration accepts valid configurations. At initialization, it collectively rejects invalid groupsets, sweep counts, boundaries, geometries, and CMFD coarse meshes.",
     "num_procs": 2,
     "checks": [
       {
         "type": "FloatCompare",
         "key": "KEIGEN_ACCELERATION_REQUIREMENTS_PASSED",
         "wordnum": 1,
-        "gold": 18,
+        "gold": 24,
         "abs_tol": 1e-12
       }
     ]
@@ -2057,7 +2128,7 @@
   },
   {
     "file": "keigenvalue_transport_3d_2g_cmfd_irregular_aggregates.py",
-    "comment": "CMFD on irregular rank-local aggregates of a 3D two-group block must converge to k_tol=1e-8 and match the unaccelerated k_tol=1e-10 reference (bounded two-point diffusion coupling on faces nearly parallel to the centroid offset) (CBC sweeps)",
+    "comment": "CMFD on irregular rank-local aggregates of a 3D two-group block must converge to k_tol=1e-8 and match the unaccelerated k_tol=1e-10 reference (bounded two-point diffusion coupling on faces nearly parallel to the centroid offset) (CBC)",
     "outfileprefix": "keigenvalue_transport_3d_2g_cmfd_irregular_aggregates_cbc",
     "num_procs": 2,
     "args": [

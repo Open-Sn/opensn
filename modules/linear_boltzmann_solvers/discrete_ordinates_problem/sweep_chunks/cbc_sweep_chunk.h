@@ -28,6 +28,10 @@ protected:
   template <unsigned int NumNodes, bool time_dependent, class SweepChunkT>
   friend void CBC_Sweep_FixedN(SweepChunkT& sweep_chunk, AngleSet& angle_set);
 
+  /// Cell data shared by the problem's host sweep chunks.
+  const AAHCellSweepData& cell_data_;
+  /// Outflow bank of the problem. The problem keeps this object when it rebuilds the storage.
+  const OutflowBank& outflow_bank_;
   CBC_FLUDS* fluds_ = nullptr;
   CBC_AsynchronousCommunicator* async_comm_ = nullptr;
 
@@ -37,7 +41,11 @@ protected:
 private:
   using SweepFunc = void (CBCSweepChunk::*)(AngleSet&);
 
+  static SweepFunc SelectSweepKernel(unsigned int num_nodes);
+
   SweepFunc sweep_impl_ = nullptr;
+
+  void Sweep_Unified(AngleSet& angle_set);
 
   void Sweep_Generic(AngleSet& angle_set);
 

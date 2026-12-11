@@ -31,7 +31,7 @@ void
 DiscreteOrdinatesProblemIO::WriteAngularFluxes(
   DiscreteOrdinatesProblem& do_problem,
   const std::string& file_base,
-  std::optional<const std::reference_wrapper<std::vector<std::vector<double>>>> opt_src,
+  std::optional<const std::reference_wrapper<std::vector<SimdVector<double>>>> opt_src,
   FluxSolutionRole role,
   AdjointFluxOrientation orientation)
 {
@@ -40,7 +40,7 @@ DiscreteOrdinatesProblemIO::WriteAngularFluxes(
                           "angular flux holds only the collided part.");
 
   // Select source vector
-  std::vector<std::vector<double>>& src =
+  std::vector<SimdVector<double>>& src =
     opt_src.has_value() ? opt_src.value().get() : do_problem.GetPsiNewLocal();
 
   if (role == FluxSolutionRole::UNSPECIFIED and not opt_src.has_value())
@@ -153,20 +153,20 @@ void
 DiscreteOrdinatesProblemIO::ReadAngularFluxes(
   DiscreteOrdinatesProblem& do_problem,
   const std::string& file_base,
-  std::optional<std::reference_wrapper<std::vector<std::vector<double>>>> opt_dest,
+  std::optional<std::reference_wrapper<std::vector<SimdVector<double>>>> opt_dest,
   FluxSolutionRole expected_role,
   AdjointFluxOrientation expected_orientation)
 {
   std::string file_name = file_base + std::to_string(opensn::mpi_comm.rank()) + ".h5";
 
-  std::vector<std::vector<double>>& dest =
+  std::vector<SimdVector<double>>& dest =
     opt_dest.has_value() ? opt_dest.value().get() : do_problem.GetPsiNewLocal();
 
   log.Log() << "Reading angular flux file from " << file_base;
 
   // Each rank validates its own file; a failure on any rank is raised on every rank. The result is
   // published only after the whole file has been validated.
-  std::vector<std::vector<double>> result;
+  std::vector<SimdVector<double>> result;
   RunWithCollectiveErrors(
     [&]
     {

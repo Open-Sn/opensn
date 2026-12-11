@@ -403,6 +403,24 @@ on the mesh (total number of polyhedral cells, total number of faces)
 and not on the number of energy groups used nor the number of directions
 employed.
 
+**Source term in host sweeps.** Let :math:`M_{ij} = (b_i, b_j)_K` be the
+mass matrix of cell :math:`K`, and let :math:`q_{k,j}` be the source moment
+:math:`k` at node :math:`j`. The source of direction :math:`d` at node
+:math:`j` is :math:`q_{d,j} = \sum_k M2D_{d,k}\, q_{k,j}`. Thus the source
+term of the cell equation for node :math:`i` is
+
+.. math::
+
+   (q_d, b_i)_K = \sum_j M_{ij}\, q_{d,j}
+                = \sum_k M2D_{d,k} \Big( \sum_j M_{ij}\, q_{k,j} \Big) \,.
+
+The term in parentheses is independent of direction. Host AAH and CBC can
+compute it once per sweep and reuse it for all directions. The two forms
+have the same value in exact arithmetic. In curvilinear geometry the
+mass matrix includes the coordinate weight :math:`r` or :math:`r^2`.
+The time-dependent term :math:`M \psi_d^n / (v \theta \Delta t)` depends on
+direction. The device and CSDA sweeps use the first form.
+
 
 References
 ----------

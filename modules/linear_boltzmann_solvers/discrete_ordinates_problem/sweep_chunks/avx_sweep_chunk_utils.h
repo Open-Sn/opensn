@@ -7,8 +7,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
-#include <cstdint>
 
 #ifdef __has_feature
 #if __has_feature(undefined_behavior_sanitizer)
@@ -53,34 +53,14 @@ ComputeGroupBlockSize(size_t gs_size)
 namespace detail
 {
 
-template <int N>
-inline SimdIndex
-MakeGatherIndex(int row)
-{
-  alignas(SimdIndex::alignment) std::int64_t indices[Simd::size];
-  for (std::size_t lane = 0; lane < Simd::size; ++lane)
-    indices[lane] = static_cast<std::int64_t>(lane) * N + row;
-  return SimdIndex(indices);
-}
-
-/**
- * Runtime-N counterpart of MakeGatherIndex<N>, for cell topologies without a compile-time
- * SimdBatchSolve<N> specialization (only covers 2-8 node cells).
- */
-inline SimdIndex
-MakeGatherIndexDynamic(int row, int N)
-{
-  alignas(SimdIndex::alignment) std::int64_t indices[Simd::size];
-  for (std::size_t lane = 0; lane < Simd::size; ++lane)
-    indices[lane] = static_cast<std::int64_t>(lane) * N + row;
-  return SimdIndex(indices);
-}
-
 /**
  * Scalar runtime-N Gaussian elimination without pivoting, for one group's cell-local system.
- * Like SimdBatchSolve<N>, it eliminates in natural row order. Used for SIMD tail remainders
+ * Like CBCSimdBatchSolve<N>, it eliminates in natural row order. Used for SIMD tail remainders
  * (group-block lengths that don't fill a whole Simd::size lane group) and for cell topologies
- * with no compile-time SimdBatchSolve<N> specialization.
+ * with no compile-time CBCSimdBatchSolve<N> specialization.
+ *
+ * \param node_stride Number of doubles between the right-hand side values of two adjacent nodes
+ * in bg.
  */
 inline void
 GaussEliminateDynamic(int N,
@@ -88,19 +68,21 @@ GaussEliminateDynamic(int N,
                       const double* Mm,
                       double sigma_tg,
                       double* __restrict bg,
+                      std::size_t node_stride,
                       double* __restrict A_scratch)
 {
   for (int i = 0; i < N; ++i)
     for (int j = 0; j < N; ++j)
       A_scratch[i * N + j] = Am[i * N + j] + sigma_tg * Mm[i * N + j];
 
+  auto rhs = [&](int r) -> double& { return bg[static_cast<std::size_t>(r) * node_stride]; };
   for (int pivot = 0; pivot < N; ++pivot)
   {
     const double inv = 1.0 / A_scratch[pivot * N + pivot];
     for (int row = pivot + 1; row < N; ++row)
     {
       const double factor = A_scratch[row * N + pivot] * inv;
-      bg[row] -= factor * bg[pivot];
+      rhs(row) -= factor * rhs(pivot);
       for (int col = pivot + 1; col < N; ++col)
         A_scratch[row * N + col] -= factor * A_scratch[pivot * N + col];
     }
@@ -109,17 +91,17 @@ GaussEliminateDynamic(int N,
   for (int pivot = N - 1; pivot >= 0; --pivot)
   {
     for (int col = pivot + 1; col < N; ++col)
-      bg[pivot] -= A_scratch[pivot * N + col] * bg[col];
-    bg[pivot] /= A_scratch[pivot * N + pivot];
+      rhs(pivot) -= A_scratch[pivot * N + col] * rhs(col);
+    rhs(pivot) /= A_scratch[pivot * N + pivot];
   }
 }
 
 /**
- * Runtime-N counterpart of SimdBatchSolve<N>, for cell topologies without a compile-time
- * specialization (SimdBatchSolve only covers 2-8 node cells). Group-vectorizes across
- * Simd::size lanes exactly like SimdBatchSolve<N> -- one Gaussian elimination shared across
+ * Runtime-N counterpart of CBCSimdBatchSolve<N>, for cell topologies without a compile-time
+ * specialization (DispatchSimdGroupBlock only covers 2-8 node cells). Group-vectorizes across
+ * Simd::size lanes exactly like CBCSimdBatchSolve<N> -- one Gaussian elimination shared across
  * Simd::size groups via FMA -- only the matrix-size loop bounds are runtime rather than
- * compile-time, so this cannot be PRAGMA_UNROLL'd the way SimdBatchSolve<N> is.
+ * compile-time, so this cannot be PRAGMA_UNROLL'd the way CBCSimdBatchSolve<N> is.
  *
  * A_scratch/rhs_scratch are raw double buffers (N*N*Simd::size / N*Simd::size entries), not
  * std::vector<Simd> -- GCC emits a spurious "-Wignored-attributes" warning for
@@ -127,6 +109,10 @@ GaussEliminateDynamic(int N,
  * template-instantiation contexts), and rather than rely on std::allocator still honoring
  * alignof(T) correctly despite that warning, this avoids the aligned-vector-in-std::vector
  * question entirely by using explicit unaligned Load/Store into plain double storage.
+ *
+ * \param b Right-hand sides in node order. The solver writes solutions for Simd::size contiguous
+ * groups at each node.
+ * \param node_stride Number of doubles between nodes in b, at least Simd::size.
  */
 inline void
 SimdBatchSolveDynamic(int N,
@@ -134,6 +120,7 @@ SimdBatchSolveDynamic(int N,
                       const double* Mm,
                       const double* sigma_t,
                       double* __restrict b,
+                      std::size_t node_stride,
                       double* __restrict A_scratch,
                       double* __restrict rhs_scratch)
 {
@@ -141,7 +128,7 @@ SimdBatchSolveDynamic(int N,
   auto rhs = [&](int r) -> double* { return rhs_scratch + r * Simd::size; };
 
   for (int row = 0; row < N; ++row)
-    Simd::Gather(b, MakeGatherIndexDynamic(row, N)).StoreUnaligned(rhs(row));
+    Simd(b + static_cast<std::size_t>(row) * node_stride).StoreUnaligned(rhs(row));
 
   const Simd sigma(sigma_t);
   for (int i = 0; i < N; ++i)
@@ -176,17 +163,301 @@ SimdBatchSolveDynamic(int N,
   }
 
   for (int row = 0; row < N; ++row)
-    Simd(rhs(row)).Scatter(b, MakeGatherIndexDynamic(row, N));
+    Simd(rhs(row)).StoreUnaligned(b + static_cast<std::size_t>(row) * node_stride);
 }
 
+/**
+ * Solve the cell system of one group with a compile-time node count.
+ * This is the scalar counterpart of CBCSimdBatchSolve<N>. It forms A = Am + sigma_tg * Mm and
+ * solves A x = bg in place by Gaussian elimination without pivoting, in natural row order. The
+ * fixed-node kernels use it for the groups of a group block that do not fill a whole Simd::size
+ * lane group.
+ *
+ * \tparam N Number of cell nodes.
+ * \param Am Row-major N x N streaming matrix.
+ * \param Mm Row-major N x N mass matrix.
+ * \param sigma_tg Total cross section of the group.
+ * \param bg Right-hand side with N values. On return, it holds the solution x.
+ * \param node_stride Number of doubles between the values of two adjacent nodes in bg.
+ */
 template <int N>
 inline void
-SimdBatchSolve(const double* Am, const double* Mm, const double* sigma_t, double* __restrict b)
+ScalarSolve(const double* Am,
+            const double* Mm,
+            double sigma_tg,
+            double* __restrict bg,
+            std::size_t node_stride)
+{
+  std::array<double, static_cast<std::size_t>(N) * N> A{};
+  PRAGMA_UNROLL
+  for (int i = 0; i < N; ++i)
+  {
+    PRAGMA_UNROLL
+    for (int j = 0; j < N; ++j)
+      A[i * N + j] = Am[i * N + j] + sigma_tg * Mm[i * N + j];
+  }
+
+  auto rhs = [&](int r) -> double& { return bg[static_cast<std::size_t>(r) * node_stride]; };
+  for (int pivot = 0; pivot < N; ++pivot)
+  {
+    const double inv = 1.0 / A[pivot * N + pivot];
+    for (int row = pivot + 1; row < N; ++row)
+    {
+      const double factor = A[row * N + pivot] * inv;
+      rhs(row) -= factor * rhs(pivot);
+      PRAGMA_UNROLL
+      for (int col = pivot + 1; col < N; ++col)
+        A[row * N + col] -= factor * A[pivot * N + col];
+    }
+  }
+
+  for (int pivot = N - 1; pivot >= 0; --pivot)
+  {
+    PRAGMA_UNROLL
+    for (int col = pivot + 1; col < N; ++col)
+      rhs(pivot) -= A[pivot * N + col] * rhs(col);
+    rhs(pivot) /= A[pivot * N + pivot];
+  }
+}
+
+/**
+ * Add the nodal angular flux for one direction to the cell's flux moments.
+ * Require first_group <= end_group <= groups. Each destination block holds groups values.
+ * The blocks must use disjoint storage. The arrays phi and rhs must also use disjoint storage.
+ * Keep the direction order of the sums for bitwise reproducibility.
+ *
+ * \tparam N Number of cell nodes.
+ * \param groups Number of groups per node.
+ * \param first_group First group in the block, relative to the groupset.
+ * \param end_group Group index just after the block.
+ * \param num_moments Number of flux moments.
+ * \param moment_dof_map Offsets into phi, with N node offsets for each moment.
+ * \param weights Discrete-to-moment coefficients for this direction, one per moment.
+ * \param rhs Angular flux values with groups contiguous at each node.
+ * \param phi Writable flux moments, valid throughout this call.
+ */
+template <int N>
+inline void
+AccumulateNodeMajorMoments(unsigned int groups,
+                           unsigned int first_group,
+                           unsigned int end_group,
+                           unsigned int num_moments,
+                           const std::size_t* moment_dof_map,
+                           const double* weights,
+                           const double* __restrict rhs,
+                           double* __restrict phi)
+{
+  PRAGMA_UNROLL
+  for (int i = 0; i < N; ++i)
+  {
+    const auto* source = rhs + static_cast<std::size_t>(i) * groups;
+    for (unsigned int m = 0; m < num_moments; ++m)
+    {
+      const double weight = weights[m];
+      auto* destination = phi + moment_dof_map[static_cast<std::size_t>(m) * N + i];
+      for (unsigned int g = first_group; g < end_group; ++g)
+        destination[g] += weight * source[g];
+    }
+  }
+}
+
+/**
+ * Add a * x to y for the groups of one node: y[g] += a * x[g] for g in [0, n).
+ * Full Simd::size blocks start at g = 0 and use one SIMD load and one SIMD store each. Thus a later
+ * SIMD load of the same block can get its data from the store queue. Narrow stores followed by one
+ * wide load of the same block cause a store-to-load forwarding stall. The blocks and the scalar
+ * tail use one fused multiply-add for each value.
+ *
+ * \param n Number of groups.
+ * \param a Scale factor.
+ * \param x Values to add, n values. They must not overlap y.
+ * \param y Values to update, n values.
+ */
+inline void
+AddScaledGroups(std::size_t n, double a, const double* __restrict x, double* __restrict y)
+{
+  const Simd a_vec(a);
+  std::size_t g = 0;
+  for (; g + Simd::size <= n; g += Simd::size)
+    Simd::Fma(a_vec, Simd(x + g), Simd(y + g)).StoreUnaligned(y + g);
+  for (; g < n; ++g)
+    y[g] = std::fma(a, x[g], y[g]);
+}
+
+/**
+ * Copy the groups of one node: y[g] = x[g] for g in [0, n).
+ * Full Simd::size blocks start at g = 0 and use one SIMD load and one SIMD store each. Thus a later
+ * SIMD load of the same block, for example by the downstream cell, can get its data from the store
+ * queue.
+ *
+ * \param n Number of groups.
+ * \param x Values to copy, n values. They must not overlap y.
+ * \param y Destination, n values.
+ */
+inline void
+CopyGroups(std::size_t n, const double* __restrict x, double* __restrict y)
+{
+  std::size_t g = 0;
+  for (; g + Simd::size <= n; g += Simd::size)
+    Simd(x + g).StoreUnaligned(y + g);
+  for (; g < n; ++g)
+    y[g] = x[g];
+}
+
+/**
+ * Add the mass-matrix source M q to the right-hand side for the groups [g0, g1).
+ * Node i gets b(i, g) += sum over j of M(i, j) q(j, g). The sum starts at zero and adds the terms
+ * in increasing j with one fused multiply-add each. Full Simd::size blocks start at g0 and use
+ * full-width stores. Thus the block loads of the next solve can get their data from the store
+ * queue.
+ *
+ * \tparam N Number of cell nodes.
+ * \param mass_matrix Cell mass matrix in row-major order with N squared entries.
+ * \param nodal_source Angular source with groups contiguous at each node, N * groups values.
+ * \param groups Number of groups per node.
+ * \param g0 First group of the block.
+ * \param g1 Group index just after the block. Require g0 <= g1 <= groups.
+ * \param b Right-hand side with groups contiguous at each node, N * groups values. It must not
+ *   overlap nodal_source.
+ */
+template <int N>
+inline void
+AddNodeMajorMassSource(const double* mass_matrix,
+                       const double* __restrict nodal_source,
+                       std::size_t groups,
+                       std::size_t g0,
+                       std::size_t g1,
+                       double* __restrict b)
+{
+  PRAGMA_UNROLL
+  for (int i = 0; i < N; ++i)
+  {
+    const double* row = mass_matrix + static_cast<std::size_t>(i) * N;
+    double* b_node = b + static_cast<std::size_t>(i) * groups;
+    std::size_t g = g0;
+    for (; g + Simd::size <= g1; g += Simd::size)
+    {
+      Simd temp(0.0);
+      PRAGMA_UNROLL
+      for (int j = 0; j < N; ++j)
+        temp = Simd::Fma(Simd(row[j]), Simd(nodal_source + j * groups + g), temp);
+      Simd value(b_node + g);
+      value += temp;
+      value.StoreUnaligned(b_node + g);
+    }
+    for (; g < g1; ++g)
+    {
+      double temp = 0.0;
+      PRAGMA_UNROLL
+      for (int j = 0; j < N; ++j)
+        temp = std::fma(row[j], nodal_source[j * groups + g], temp);
+      b_node[g] += temp;
+    }
+  }
+}
+
+/**
+ * Add the mass-matrix source M q to the right-hand side for the groups [g0, g1) of a cell with n
+ * nodes. This is AddNodeMajorMassSource<N> for a node count that is known only at run time. The
+ * arithmetic and the order of the terms are the same.
+ *
+ * \param n Number of cell nodes.
+ * \param mass_matrix Cell mass matrix in row-major order with n squared entries.
+ * \param nodal_source Angular source with groups contiguous at each node, n * groups values.
+ * \param groups Number of groups per node.
+ * \param g0 First group of the block.
+ * \param g1 Group index just after the block. Require g0 <= g1 <= groups.
+ * \param b Right-hand side with groups contiguous at each node, n * groups values. It must not
+ *   overlap nodal_source.
+ */
+inline void
+AddNodeMajorMassSource(std::size_t n,
+                       const double* mass_matrix,
+                       const double* __restrict nodal_source,
+                       std::size_t groups,
+                       std::size_t g0,
+                       std::size_t g1,
+                       double* __restrict b)
+{
+  for (std::size_t i = 0; i < n; ++i)
+  {
+    const double* row = mass_matrix + i * n;
+    double* b_node = b + i * groups;
+    std::size_t g = g0;
+    for (; g + Simd::size <= g1; g += Simd::size)
+    {
+      Simd temp(0.0);
+      for (std::size_t j = 0; j < n; ++j)
+        temp = Simd::Fma(Simd(row[j]), Simd(nodal_source + j * groups + g), temp);
+      Simd value(b_node + g);
+      value += temp;
+      value.StoreUnaligned(b_node + g);
+    }
+    for (; g < g1; ++g)
+    {
+      double temp = 0.0;
+      for (std::size_t j = 0; j < n; ++j)
+        temp = std::fma(row[j], nodal_source[j * groups + g], temp);
+      b_node[g] += temp;
+    }
+  }
+}
+
+/**
+ * Advance the angular-edge flux of one node to the next direction:
+ * psi[g] = f0 * b[g] - f1 * psi[g] for g in [0, n).
+ * Each value rounds f1 * psi[g] one time and then evaluates f0 * b[g] minus that product with one
+ * fused multiply-add. Full Simd::size blocks start at g = 0 and use full-width stores. Thus the
+ * block loads of the next direction can get their data from the store queue.
+ *
+ * \param n Number of groups.
+ * \param f0 Factor of the cell-centered angular flux.
+ * \param f1 Factor of the angular-edge flux.
+ * \param b Cell-centered angular flux of the node, n values. It must not overlap psi.
+ * \param psi Angular-edge flux of the node, n values. Updated in place.
+ */
+inline void
+AdvanceAngularEdgeFlux(
+  std::size_t n, double f0, double f1, const double* __restrict b, double* __restrict psi)
+{
+  const Simd f0_vec(f0);
+  const Simd minus_f1_vec(-f1);
+  std::size_t g = 0;
+  for (; g + Simd::size <= n; g += Simd::size)
+  {
+    Simd minus_f1_psi(psi + g);
+    minus_f1_psi *= minus_f1_vec;
+    Simd::Fma(f0_vec, Simd(b + g), minus_f1_psi).StoreUnaligned(psi + g);
+  }
+  for (; g < n; ++g)
+    psi[g] = std::fma(f0, b[g], -f1 * psi[g]);
+}
+
+/**
+ * Solve one SIMD block of cell systems with Gaussian elimination.
+ * Keep the input arrays valid and separate from b. The systems must permit elimination
+ * without pivoting.
+ *
+ * \tparam N Number of cell nodes, which is the order of both square input matrices.
+ * \param Am Streaming and surface operator in row-major order with N squared entries.
+ * \param Mm Cell mass matrix in row-major order with N squared entries.
+ * \param sigma_t Simd::size total cross sections for contiguous energy groups.
+ * \param b Right-hand sides in node order. The solver writes solutions for Simd::size groups
+ * at each node.
+ * \param node_stride Number of doubles between nodes, at least Simd::size.
+ */
+template <int N>
+inline void
+CBCSimdBatchSolve(const double* Am,
+                  const double* Mm,
+                  const double* sigma_t,
+                  double* __restrict b,
+                  std::size_t node_stride)
 {
   Simd rhs[N];
   PRAGMA_UNROLL
   for (int row = 0; row < N; ++row)
-    rhs[row] = Simd::Gather(b, MakeGatherIndex<N>(row));
+    rhs[row] = Simd(b + row * node_stride);
 
   const Simd sigma(sigma_t);
   Simd A[N * N];
@@ -202,19 +473,19 @@ SimdBatchSolve(const double* Am, const double* Mm, const double* sigma_t, double
     }
   }
 
-  auto entry = [&](int i, int j) -> Simd& { return A[i * N + j]; };
+  auto Entry = [&](int i, int j) -> Simd& { return A[i * N + j]; };
   PRAGMA_UNROLL
   for (int pivot = 0; pivot < N; ++pivot)
   {
-    const Simd inv = Simd(1.0) / entry(pivot, pivot);
+    const Simd inv = Simd(1.0) / Entry(pivot, pivot);
     PRAGMA_UNROLL
     for (int row = pivot + 1; row < N; ++row)
     {
-      const Simd factor = entry(row, pivot) * inv;
+      const Simd factor = Entry(row, pivot) * inv;
       rhs[row] = Simd::Fnma(factor, rhs[pivot], rhs[row]);
       PRAGMA_UNROLL
       for (int col = pivot + 1; col < N; ++col)
-        entry(row, col) = Simd::Fnma(factor, entry(pivot, col), entry(row, col));
+        Entry(row, col) = Simd::Fnma(factor, Entry(pivot, col), Entry(row, col));
     }
   }
 
@@ -224,67 +495,22 @@ SimdBatchSolve(const double* Am, const double* Mm, const double* sigma_t, double
     Simd rhs_vec = rhs[pivot];
     PRAGMA_UNROLL
     for (int col = pivot + 1; col < N; ++col)
-      rhs_vec = Simd::Fnma(entry(pivot, col), rhs[col], rhs_vec);
-    rhs[pivot] = rhs_vec * (Simd(1.0) / entry(pivot, pivot));
+      rhs_vec = Simd::Fnma(Entry(pivot, col), rhs[col], rhs_vec);
+    rhs[pivot] = rhs_vec * (Simd(1.0) / Entry(pivot, pivot));
   }
 
   PRAGMA_UNROLL
   for (int row = 0; row < N; ++row)
-    rhs[row].Scatter(b, MakeGatherIndex<N>(row));
+    rhs[row].StoreUnaligned(b + row * node_stride);
 }
 
 /**
- * Solve the cell system of one group with a compile-time node count.
- * This is the scalar counterpart of SimdBatchSolve<N>. It forms A = Am + sigma_tg * Mm and solves
- * A x = bg in place by Gaussian elimination without pivoting, in natural row order. The fixed-node
- * kernels use it for the groups of a group block that do not fill a whole Simd::size lane group.
+ * Solve the full Simd::size group blocks of [k, block_len) and advance k past them.
+ * A cell with 2 to 8 nodes uses CBCSimdBatchSolve<N>. Other cells use SimdBatchSolveDynamic.
  *
- * \tparam N Number of cell nodes.
- * \param Am Row-major N x N streaming matrix.
- * \param Mm Row-major N x N mass matrix.
- * \param sigma_tg Total cross section of the group.
- * \param bg Right-hand side of length N. On return, it holds the solution x.
- */
-template <int N>
-inline void
-ScalarSolve(const double* Am, const double* Mm, double sigma_tg, double* __restrict bg)
-{
-  std::array<double, static_cast<std::size_t>(N) * N> A{};
-  PRAGMA_UNROLL
-  for (int i = 0; i < N; ++i)
-  {
-    PRAGMA_UNROLL
-    for (int j = 0; j < N; ++j)
-      A[i * N + j] = Am[i * N + j] + sigma_tg * Mm[i * N + j];
-  }
-
-  for (int pivot = 0; pivot < N; ++pivot)
-  {
-    const double inv = 1.0 / A[pivot * N + pivot];
-    for (int row = pivot + 1; row < N; ++row)
-    {
-      const double factor = A[row * N + pivot] * inv;
-      bg[row] -= factor * bg[pivot];
-      PRAGMA_UNROLL
-      for (int col = pivot + 1; col < N; ++col)
-        A[row * N + col] -= factor * A[pivot * N + col];
-    }
-  }
-
-  for (int pivot = N - 1; pivot >= 0; --pivot)
-  {
-    PRAGMA_UNROLL
-    for (int col = pivot + 1; col < N; ++col)
-      bg[pivot] -= A[pivot * N + col] * bg[col];
-    bg[pivot] /= A[pivot * N + pivot];
-  }
-}
-
-/**
- * Advances k over as many full Simd::size-group blocks of [k, block_len) as fit, solving each
- * via SimdBatchSolve<N> when N (this cell's node count) has a compile-time specialization
- * (2-8), else via SimdBatchSolveDynamic. b_block is the address of group-block-relative group
- * 0's row, i.e. group (g0 + k)'s row is b_block + k * N.
+ * \param b_block Right-hand sides in node order. Group (g0 + k) of node i is at
+ * b_block[i * node_stride + k].
+ * \param node_stride Number of doubles between nodes in b_block, at least Simd::size.
  */
 inline void
 DispatchSimdGroupBlock(size_t N,
@@ -294,6 +520,7 @@ DispatchSimdGroupBlock(size_t N,
                        const double* Mm,
                        const double* sigma_block,
                        double* __restrict b_block,
+                       std::size_t node_stride,
                        double* __restrict A_scratch,
                        double* __restrict rhs_scratch)
 {
@@ -301,36 +528,42 @@ DispatchSimdGroupBlock(size_t N,
   {
     case 2:
       for (; k + Simd::size <= block_len; k += Simd::size)
-        SimdBatchSolve<2>(Am, Mm, sigma_block + k, b_block + k * N);
+        CBCSimdBatchSolve<2>(Am, Mm, sigma_block + k, b_block + k, node_stride);
       break;
     case 3:
       for (; k + Simd::size <= block_len; k += Simd::size)
-        SimdBatchSolve<3>(Am, Mm, sigma_block + k, b_block + k * N);
+        CBCSimdBatchSolve<3>(Am, Mm, sigma_block + k, b_block + k, node_stride);
       break;
     case 4:
       for (; k + Simd::size <= block_len; k += Simd::size)
-        SimdBatchSolve<4>(Am, Mm, sigma_block + k, b_block + k * N);
+        CBCSimdBatchSolve<4>(Am, Mm, sigma_block + k, b_block + k, node_stride);
       break;
     case 5:
       for (; k + Simd::size <= block_len; k += Simd::size)
-        SimdBatchSolve<5>(Am, Mm, sigma_block + k, b_block + k * N);
+        CBCSimdBatchSolve<5>(Am, Mm, sigma_block + k, b_block + k, node_stride);
       break;
     case 6:
       for (; k + Simd::size <= block_len; k += Simd::size)
-        SimdBatchSolve<6>(Am, Mm, sigma_block + k, b_block + k * N);
+        CBCSimdBatchSolve<6>(Am, Mm, sigma_block + k, b_block + k, node_stride);
       break;
     case 7:
       for (; k + Simd::size <= block_len; k += Simd::size)
-        SimdBatchSolve<7>(Am, Mm, sigma_block + k, b_block + k * N);
+        CBCSimdBatchSolve<7>(Am, Mm, sigma_block + k, b_block + k, node_stride);
       break;
     case 8:
       for (; k + Simd::size <= block_len; k += Simd::size)
-        SimdBatchSolve<8>(Am, Mm, sigma_block + k, b_block + k * N);
+        CBCSimdBatchSolve<8>(Am, Mm, sigma_block + k, b_block + k, node_stride);
       break;
     default:
       for (; k + Simd::size <= block_len; k += Simd::size)
-        SimdBatchSolveDynamic(
-          static_cast<int>(N), Am, Mm, sigma_block + k, b_block + k * N, A_scratch, rhs_scratch);
+        SimdBatchSolveDynamic(static_cast<int>(N),
+                              Am,
+                              Mm,
+                              sigma_block + k,
+                              b_block + k,
+                              node_stride,
+                              A_scratch,
+                              rhs_scratch);
       break;
   }
 }

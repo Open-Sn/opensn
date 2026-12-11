@@ -5,6 +5,7 @@
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace opensn
@@ -73,6 +74,41 @@ public:
     const auto offset = GetOffset(f, g);
     if (offset >= 0)
       outflow_[offset] = 0.0;
+  }
+
+  /**
+   * Borrow a face's contiguous group slice for immediate writes, or an empty view if absent.
+   * The requested range must be within the cell's groups. The borrow is valid until the next
+   * solver operation or outflow storage rebuild.
+   *
+   * \param f Face index local to the cell.
+   * \param first_group First energy group in the slice.
+   * \param count Number of consecutive groups in the slice.
+   * \return Writable group slice, or an empty span if storage or the group range is invalid.
+   */
+  std::span<double>
+  GetWritableFaceGroups(std::size_t f, unsigned int first_group, unsigned int count)
+  {
+    const auto offset = GetOffset(f, first_group);
+    if (offset < 0)
+      return {};
+    if (count > num_groups_ - first_group)
+      return {};
+    return {outflow_ + offset, count};
+  }
+
+  /**
+   * Return writable outflow storage for a face starting at group g.
+   * The outflow values for the face are contiguous in energy group order.
+   *
+   * \param f Face index local to the viewed cell.
+   * \param g First energy group to access. Use an index below the number of groups.
+   * \return Borrowed pointer to group g, or nullptr if the face has no storage.
+   */
+  double* GetFaceOutflow(std::size_t f, unsigned int g)
+  {
+    const auto offset = GetOffset(f, g);
+    return offset >= 0 ? outflow_ + offset : nullptr;
   }
 
   /**

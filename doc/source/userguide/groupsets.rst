@@ -118,7 +118,10 @@ Important rules:
 ----------------------
 
 ``angular_quadrature`` is also required. It defines the angular quadrature used
-for the groupset.
+for the groupset. Groupsets may use different angular directions and weights.
+Their quadratures must have the same scattering order and the same sequence
+of spherical harmonics :math:`(\ell,m)` because the groupsets share flux-moment
+storage.
 
 Example:
 
@@ -289,8 +292,12 @@ passes: with more than one groupset, or when more than one pass is allowed.
 Allowing cycles
 ---------------
 
-``allow_cycles`` controls whether the sweep construction is allowed to break
-cyclic dependencies where the chosen sweep path supports that behavior.
+The default, ``allow_cycles=True``, permits cycle breaking if the sweep type
+supports it. Groupsets that share a quadrature object must use the same
+``allow_cycles`` value.
+Host CBC cuts local cell dependencies and selected nonlocal faces in cell
+cycles. If the cell graph is acyclic, CBC needs no cuts even with rank cycles.
+Set ``allow_cycles=False`` to make CBC reject cell cycles during setup.
 
 Most users will not need to set this field explicitly, but it belongs to the
 groupset because it is part of the transport-sweep behavior for that energy

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
+#include "framework/simd/simd_allocator.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/boundary_definition.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/boundary_bank.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h"
@@ -99,6 +100,14 @@ public:
 
   unsigned int GetFusedAAOLanes() const { return options_.fused_aao_lanes; }
 
+  /**
+   * Return the number of host threads that sweep setup uses on this rank.
+   *
+   * \return The `sweep_setup_threads` option, or the OpenSn thread count (`OPENSN_NUM_THREADS`,
+   * at least 1) when the option is 0.
+   */
+  unsigned int GetSweepSetupThreads() const;
+
   std::pair<std::uint64_t, std::uint64_t> GetNumPhiIterativeUnknowns() override;
 
   std::shared_ptr<AGSLinearSolver> GetAGSSolver();
@@ -129,19 +138,20 @@ public:
    *
    * These mutable references are used by sweep chunks, transient solvers, acceleration,
    * restart I/O, and angular-flux I/O. User-facing Python APIs expose copies or field
-   * functions rather than mutable access to this storage.
+   * functions rather than mutable access to this storage. The problem owns the aligned vectors.
+   * A runtime rebuild can invalidate their element pointers.
    */
   /// Read/write access to newest updated angular flux vector.
-  std::vector<std::vector<double>>& GetPsiNewLocal();
+  std::vector<SimdVector<double>>& GetPsiNewLocal();
 
   /// Read access to newest updated angular flux vector.
-  const std::vector<std::vector<double>>& GetPsiNewLocal() const;
+  const std::vector<SimdVector<double>>& GetPsiNewLocal() const;
 
-  /// Read/write access to newest updated angular flux vector.
-  std::vector<std::vector<double>>& GetPsiOldLocal();
+  /// Borrow the problem's previous angular flux, by groupset, for reading and writing.
+  std::vector<SimdVector<double>>& GetPsiOldLocal();
 
-  /// Read access to previous angular flux vector.
-  const std::vector<std::vector<double>>& GetPsiOldLocal() const;
+  /// Borrow the problem's previous angular flux, by groupset, for reading.
+  const std::vector<SimdVector<double>>& GetPsiOldLocal() const;
 
   /// Read/write access to cellwise scalar CSDA slope moments \phi_{E,g}.
   std::vector<double>& GetPhiENewLocal();
@@ -292,6 +302,14 @@ public:
    * discretization, so it lives as long as the problem and every groupset shares it.
    */
   const AAHCellSweepData& GetAAHCellSweepData();
+
+  /**
+   * Returns the storage of the mass-weighted source that the host sweep chunks share.
+   * The problem makes it at the first call. The host sweeps of the problem run one at a time on
+   * the calling thread. Thus one storage, sized for the largest groupset, serves all groupsets.
+   * See MassWeightedSourceStorage.
+   */
+  std::shared_ptr<MassWeightedSourceStorage> GetMassWeightedSourceStorage();
 
 protected:
   /**
@@ -452,8 +470,9 @@ protected:
   std::size_t max_angleset_size_ = 0;
   /// Max group-set size.
   unsigned int max_groupset_size_ = 0;
-  std::vector<std::vector<double>> psi_new_local_;
-  std::vector<std::vector<double>> psi_old_local_;
+  /// Angular flux of each groupset. Each vector starts on a SIMD-width boundary.
+  std::vector<SimdVector<double>> psi_new_local_;
+  std::vector<SimdVector<double>> psi_old_local_;
   std::vector<double> phi_e_new_local_;
   std::optional<SweepChunkMode> sweep_chunk_mode_;
   std::string uncollided_flux_file_;
@@ -478,6 +497,8 @@ protected:
 
   /// Cell data of the CPU AAH sweep kernels, see GetAAHCellSweepData().
   std::unique_ptr<AAHCellSweepData> aah_cell_sweep_data_;
+  /// Storage of the mass-weighted source, see GetMassWeightedSourceStorage().
+  std::shared_ptr<MassWeightedSourceStorage> mass_weighted_source_storage_;
 
   void InitializeFCS();
 

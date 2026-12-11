@@ -26,6 +26,7 @@ Checks (relative eigenvalue differences):
 
 The test runs on two ranks, where the SMM diffusion solver selects its iterative policy for
 this small problem.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -106,6 +107,7 @@ def solve_k(grid, xs, sdm):
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
     if sdm:
         smm = SMMAcceleration(problem=problem, pi_k_tol=1.0e-12, pi_max_its=50, sdm=sdm)

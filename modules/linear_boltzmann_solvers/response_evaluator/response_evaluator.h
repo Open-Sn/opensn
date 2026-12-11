@@ -7,6 +7,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
 #include "modules/linear_boltzmann_solvers/response_evaluator/surface_response_data.h"
 #include "framework/parameters/input_parameters.h"
+#include "framework/simd/simd_allocator.h"
 #include <memory>
 
 namespace opensn
@@ -39,7 +40,7 @@ class ResponseEvaluator
 {
 private:
   using FluxMomentData = std::vector<double>;
-  using AngularFluxData = std::vector<std::vector<double>>;
+  using AngularFluxData = std::vector<SimdVector<double>>;
   /// Surface angular fluxes distributed by face over the ranks; see SurfaceShard.
   using SurfaceAngularFluxData = DistributedSurfaceData;
   struct FluxData

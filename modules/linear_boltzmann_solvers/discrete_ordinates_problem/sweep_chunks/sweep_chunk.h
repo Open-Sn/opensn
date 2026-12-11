@@ -3,8 +3,11 @@
 
 #pragma once
 
+#include "framework/simd/simd.h"
+#include "framework/simd/simd_allocator.h"
 #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/angle_aggregation.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/mass_weighted_source.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/outflow/cell_outflow_view.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h"
@@ -12,7 +15,10 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_view.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset_blocked_vector.h"
 #include <algorithm>
+#include <cmath>
+#include <cstddef>
 #include <functional>
+#include <memory>
 #include <span>
 #include <utility>
 #include <vector>
@@ -33,7 +39,7 @@ public:
    * fetches it with FetchFluxBlocks at the start of each sweep, because a solver may redirect it.
    */
   SweepChunk(GroupsetBlockedVector& destination_phi,
-             std::vector<double>& destination_psi,
+             SimdVector<double>& destination_psi,
              const std::shared_ptr<Mesh>& grid,
              const SpatialDiscretization& discretization,
              const std::vector<UnitCellMatrices>& unit_cell_matrices,
@@ -124,22 +130,28 @@ public:
   /**
    * Prepares the chunk for a sweep.
    * The sweep scheduler calls this before the first angle set of a sweep, after the destination
-   * flux moments of the groupset are zeroed. A chunk with compact groupset moments copies the
-   * groupset's source moments here.
+   * flux moments of the groupset are zeroed. A chunk with the mass-weighted source computes it
+   * here from the current source moments. Otherwise a chunk with compact groupset moments copies
+   * the groupset's source moments here.
    */
   virtual void BeginSweep();
 
   /**
    * Finishes a sweep of the chunk.
    * The sweep scheduler calls this after the last angle set of a sweep. A chunk with compact
-   * groupset moments copies the groupset's flux moments to the destination here.
+   * groupset moments copies the groupset's flux moments to the destination here. A chunk with the
+   * mass-weighted source releases its storage here.
    */
   virtual void EndSweep();
+
+  /// Release the mass source without publishing incomplete flux.
+  void ReleaseMassWeightedSource() noexcept;
 
   /**
    * Where a sweep reads the groupset's source moments and adds its flux moments.
    * Moment m of group g of the groupset at node n is entry n * node_stride + m * moment_stride +
    * group_offset + g of both arrays. Initialize it with braces, which zero any members left out.
+   * A chunk with the mass-weighted source does not read `source`. It can be nullptr then.
    */
   struct GroupsetMoments
   {
@@ -156,7 +168,7 @@ public:
     }
   };
 
-  virtual ~SweepChunk() = default;
+  virtual ~SweepChunk();
 
   /**
    * Functions of type MomentCallbackFunc can be added to the moment_callbacks
@@ -186,13 +198,45 @@ protected:
   GroupsetMoments GetGroupsetMoments();
 
   /**
+   * Make the sweeps of this chunk apply the cell mass matrices to the source moments one time.
+   *
+   * Each sweep then computes M q for each cell, moment and group in BeginSweep(), see
+   * ComputeMassWeightedSource(). The kernels read the angular source of a direction from M q and
+   * do not apply M to it. This is the same equation, with a different order of sums. The chunk
+   * uses this only if MassWeightedSourceSavesWork() is true for the directions of the groupset,
+   * the moments and the smallest cell. Otherwise this function does nothing. A chunk calls this
+   * only if every kernel that it runs reads GetMassWeightedSource() when it is not empty.
+   *
+   * \param storage Storage that the host chunks of the problem share. A sweep holds it.
+   * \param num_threads Number of threads that compute M q. The result does not depend on it.
+   */
+  void EnableMassWeightedSource(std::shared_ptr<MassWeightedSourceStorage> storage,
+                                std::size_t num_threads);
+
+  /**
+   * Mass-weighted source of the current sweep.
+   *
+   * Entry Index(n, m) + g holds M q of moment m and group g of the groupset at node n. Here n is
+   * the node index of GetGroupsetMoments(), or MassWeightedSourceNode() for a kernel that reads
+   * transport views. `phi` is nullptr.
+   *
+   * \return The view, or a view with a null `source` if this sweep does not use the mass-weighted
+   *         source.
+   */
+  GroupsetMoments GetMassWeightedSource() const;
+
+  /// Index of the first node of a cell in GetMassWeightedSource(). Requires the mass-weighted
+  /// source.
+  std::size_t MassWeightedSourceNode(const CellLBSView& cell_transport_view) const;
+
+  /**
    * Overwrite the scalar flux moments and outflows with fixed-order sums over an angular flux.
    *
    * \param angle_agg Angle aggregation of the groupset; its order fixes the summation order.
    * \param psi Angular flux laid out like destination_psi_.
    */
   void ComputeDestinationsFromAngularFlux(const AngleAggregation& angle_agg,
-                                          const std::vector<double>& psi);
+                                          std::span<const double> psi);
 
   /**
    * Overwrite the scalar flux moments and outflows of a time-dependent sweep.
@@ -205,7 +249,7 @@ protected:
    * \param theta Time-integration parameter of the theta scheme.
    */
   void ComputeTimeDependentDestinationsFromAngularFlux(const AngleAggregation& angle_agg,
-                                                       const std::vector<double>& psi_old,
+                                                       std::span<const double> psi_old,
                                                        double theta);
 
   const std::shared_ptr<Mesh> grid_;
@@ -227,9 +271,9 @@ protected:
   const std::size_t flux_block_;
   /// Groupset block of the scalar flux moments, set by FetchFluxBlocks.
   std::span<double> destination_phi_;
-  std::vector<double>& destination_psi_;
+  SimdVector<double>& destination_psi_;
   /// Angular flux at time n + theta, used by ComputeTimeDependentDestinationsFromAngularFlux.
-  std::vector<double> psi_theta_;
+  SimdVector<double> psi_theta_;
   bool surface_source_active_ = false;
   bool include_rhs_time_term_ = true;
   const Cell* cell_;
@@ -242,19 +286,73 @@ private:
   /// Distance between consecutive moments of one group, from the flux-moment layout.
   std::size_t moment_stride_ = 0;
   bool compact_groupset_moments_ = false;
-  std::vector<double> compact_source_;
-  std::vector<double> compact_phi_;
+  SimdVector<double> compact_source_;
+  SimdVector<double> compact_phi_;
+  /// Shared storage of the mass-weighted source, or nullptr if the chunk does not use it.
+  std::shared_ptr<MassWeightedSourceStorage> mass_source_storage_;
+  /// Number of values of the mass-weighted source of the groupset.
+  std::size_t mass_source_size_ = 0;
+  /// Number of threads that compute the mass-weighted source.
+  std::size_t mass_source_num_threads_ = 1;
+  /// Mass-weighted source of the current sweep, or nullptr outside a sweep.
+  const double* mass_source_ = nullptr;
 };
+
+namespace detail
+{
+
+/**
+ * Evaluate the angular source of one direction at one node for every group of a groupset:
+ * s[g] = sum over m of m2d_row[m] * q_m[g], with q_m = moment(m).
+ *
+ * Each value starts at zero and adds the moments in increasing m with one fused multiply-add
+ * each. Full Simd::size blocks start at g = 0, keep the sum in a register, and use one full-width
+ * store. Thus a later SIMD load of the same block can get its data from the store queue. Narrow
+ * stores followed by one wide load of the same block cause a store-to-load forwarding stall.
+ *
+ * \param num_moments Number of source moments.
+ * \param gs_size Number of groups.
+ * \param m2d_row Moment-to-discrete coefficients for this direction, one per moment.
+ * \param moment Callable that returns a pointer to the gs_size values of moment m at the node.
+ * \param s Output, gs_size values. It must not overlap the source moments.
+ */
+template <typename MomentFn>
+inline void
+ComputeNodeAngularSource(unsigned int num_moments,
+                         std::size_t gs_size,
+                         const double* m2d_row,
+                         const MomentFn& moment,
+                         double* __restrict s)
+{
+  std::size_t g = 0;
+  for (; g + Simd::size <= gs_size; g += Simd::size)
+  {
+    Simd sum(0.0);
+    for (unsigned int m = 0; m < num_moments; ++m)
+      sum = Simd::Fma(Simd(m2d_row[m]), Simd(moment(m) + g), sum);
+    sum.StoreUnaligned(s + g);
+  }
+  for (; g < gs_size; ++g)
+  {
+    double sum = 0.0;
+    for (unsigned int m = 0; m < num_moments; ++m)
+      sum = std::fma(m2d_row[m], moment(m)[g], sum);
+    s[g] = sum;
+  }
+}
+
+} // namespace detail
 
 /**
  * Evaluate the angular source of one direction at the nodes of a cell for every group of a
  * groupset: nodal_source[i * gs_size + g] = sum over m of m2d_row[m] * q(i, m, gs_gi + g).
  * `source_moments` is the groupset's block of the source moments.
  *
- * The source moments of a node are contiguous in memory, ordered by moment and then by group, so
- * this reads them in memory order. The moments are summed in increasing order. A sweep kernel
- * calls this once per cell and direction and then applies the mass matrix once per group, not
- * once per moment. `nodal_source` must hold num_nodes * gs_size values.
+ * The moments are summed in increasing order with one fused multiply-add each. The groups of a
+ * node are written with full-width SIMD stores from the first group of the node, see
+ * detail::ComputeNodeAngularSource. A sweep kernel calls this once per cell and direction and then
+ * applies the mass matrix once per group, not once per moment. `nodal_source` must hold
+ * num_nodes * gs_size values.
  */
 inline void
 ComputeAngularSource(const CellLBSView& cell_transport_view,
@@ -266,17 +364,43 @@ ComputeAngularSource(const CellLBSView& cell_transport_view,
                      std::span<const double> source_moments,
                      double* nodal_source)
 {
-  std::fill_n(nodal_source, num_nodes * gs_size, 0.0);
   for (std::size_t i = 0; i < num_nodes; ++i)
   {
-    double* __restrict s_i = nodal_source + i * gs_size;
-    for (unsigned int m = 0; m < num_moments; ++m)
-    {
-      const double w = m2d_row[m];
-      const double* __restrict q = &source_moments[cell_transport_view.MapBlockDOF(i, m, gs_gi)];
-      for (std::size_t g = 0; g < gs_size; ++g)
-        s_i[g] += w * q[g];
-    }
+    const auto moment = [&](unsigned int m) -> const double*
+    { return &source_moments[cell_transport_view.MapBlockDOF(i, m, gs_gi)]; };
+    detail::ComputeNodeAngularSource(
+      num_moments, gs_size, m2d_row, moment, nodal_source + i * gs_size);
+  }
+}
+
+/**
+ * Write the angular source for one direction at each cell node.
+ * Entry i * gs_size + g receives the source for group g at node i.
+ * This overload uses moments to locate the source moments. The other uses the transport view.
+ *
+ * \param moments Groupset view of the source moments.
+ * \param first_node Index of the first cell node in that view.
+ * \param num_nodes Number of cell nodes.
+ * \param num_moments Number of source moments per node.
+ * \param gs_size Number of groups in the groupset.
+ * \param m2d_row Moment-to-discrete coefficients for this direction.
+ * \param nodal_source Writable output with num_nodes times gs_size entries.
+ */
+inline void
+ComputeAngularSource(const SweepChunk::GroupsetMoments& moments,
+                     std::size_t first_node,
+                     std::size_t num_nodes,
+                     unsigned int num_moments,
+                     std::size_t gs_size,
+                     const double* m2d_row,
+                     double* nodal_source)
+{
+  for (std::size_t i = 0; i < num_nodes; ++i)
+  {
+    const auto moment = [&](unsigned int m) -> const double*
+    { return moments.source + moments.Index(first_node + i, m); };
+    detail::ComputeNodeAngularSource(
+      num_moments, gs_size, m2d_row, moment, nodal_source + i * gs_size);
   }
 }
 

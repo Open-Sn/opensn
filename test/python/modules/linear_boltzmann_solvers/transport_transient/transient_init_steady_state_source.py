@@ -7,6 +7,7 @@ Steady-state source initialization: 1D pure absorber with constant source.
 Initialize with a steady-state source solve, then advance one BE step with
 TransientSolver. The flux should remain at phi_ss = Q/sigma_t.
 STEADY_INIT_PASS is 1 if the transient step preserves the steady state.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -78,6 +79,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     steady = SteadyStateSourceSolver(problem=phys)

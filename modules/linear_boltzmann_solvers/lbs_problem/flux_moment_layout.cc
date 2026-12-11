@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/lbs_problem/flux_moment_layout.h"
+#include "framework/simd/simd_allocator.h"
 #include "framework/utils/error.h"
 #include <string>
 
@@ -15,7 +16,7 @@ FluxMomentLayout::FluxMomentLayout(std::uint64_t num_local_nodes,
   : num_local_nodes_(num_local_nodes),
     num_moments_(num_moments),
     num_groups_(num_groups),
-    num_local_dofs_(static_cast<std::size_t>(num_local_nodes) * num_moments * num_groups)
+    num_local_unknowns_(static_cast<std::size_t>(num_local_nodes) * num_moments * num_groups)
 {
   OpenSnLogicalErrorIf(groupsets.empty(), "FluxMomentLayout: at least one groupset is required.");
   unsigned int next_group = 0;
@@ -37,24 +38,26 @@ FluxMomentLayout::FluxMomentLayout(std::uint64_t num_local_nodes,
 
   // [groupset][node][moment][group in groupset]: each groupset is one block of
   // nodes x moments x (its groups) entries, and a group's stride is the size of its groupset.
+  block_size_.resize(groupsets.size());
+  for (std::size_t gs = 0; gs < groupsets.size(); ++gs)
+    block_size_[gs] =
+      static_cast<std::size_t>(num_local_nodes) * num_moments * groupsets[gs].num_groups;
+  block_offset_ = ComputeBlockOffsets(block_size_);
+
   group_base_.resize(num_groups);
   group_stride_.resize(num_groups);
   group_block_.resize(num_groups);
   group_block_base_.resize(num_groups);
-  block_offset_.assign(1, 0);
   for (std::size_t gs = 0; gs < groupsets.size(); ++gs)
   {
     const auto& range = groupsets[gs];
-    const std::size_t block_offset = block_offset_.back();
     for (unsigned int k = 0; k < range.num_groups; ++k)
     {
-      group_base_[range.first_group + k] = block_offset + k;
+      group_base_[range.first_group + k] = block_offset_[gs] + k;
       group_stride_[range.first_group + k] = range.num_groups;
       group_block_[range.first_group + k] = gs;
       group_block_base_[range.first_group + k] = k;
     }
-    block_offset_.push_back(block_offset + static_cast<std::size_t>(num_local_nodes) * num_moments *
-                                             range.num_groups);
   }
 
   for (unsigned int g = 0; g < num_groups; ++g)
@@ -62,23 +65,47 @@ FluxMomentLayout::FluxMomentLayout(std::uint64_t num_local_nodes,
       node_moment_group_order_ and group_base_[g] == g and group_stride_[g] == num_groups;
 }
 
+std::size_t
+FluxMomentLayout::GetBlockAlignment()
+{
+  static_assert(SimdAllocator<double>::alignment % sizeof(double) == 0,
+                "The SIMD alignment must be a whole number of doubles.");
+  return SimdAllocator<double>::alignment / sizeof(double);
+}
+
+std::vector<std::size_t>
+FluxMomentLayout::ComputeBlockOffsets(std::span<const std::size_t> block_sizes)
+{
+  const std::size_t alignment = GetBlockAlignment();
+  std::vector<std::size_t> block_offset;
+  block_offset.reserve(block_sizes.size() + 1);
+  std::size_t end = 0;
+  for (const auto size : block_sizes)
+  {
+    // Round the end of the previous block up to the alignment. The first block starts at 0.
+    const std::size_t offset = (end + alignment - 1) / alignment * alignment;
+    block_offset.push_back(offset);
+    end = offset + size;
+  }
+  // The last entry is the end of the last block: there are no pad entries after it.
+  block_offset.push_back(end);
+  return block_offset;
+}
+
 std::vector<std::size_t>
 FluxMomentLayout::GetBlockSizes() const
 {
-  std::vector<std::size_t> sizes(GetNumBlocks());
-  for (std::size_t b = 0; b < sizes.size(); ++b)
-    sizes[b] = GetBlockSize(b);
-  return sizes;
+  return block_size_;
 }
 
 std::vector<double>
 FluxMomentLayout::ToNodeMomentGroupOrder(std::span<const double> values) const
 {
-  OpenSnInvalidArgumentIf(values.size() != num_local_dofs_,
+  OpenSnInvalidArgumentIf(values.size() != GetNumLocalDOFs(),
                           "FluxMomentLayout::ToNodeMomentGroupOrder: got " +
                             std::to_string(values.size()) + " values, expected " +
-                            std::to_string(num_local_dofs_) + ".");
-  std::vector<double> ordered(num_local_dofs_);
+                            std::to_string(GetNumLocalDOFs()) + ".");
+  std::vector<double> ordered(num_local_unknowns_);
   std::size_t k = 0;
   for (std::uint64_t node = 0; node < num_local_nodes_; ++node)
     for (unsigned int m = 0; m < num_moments_; ++m)
@@ -90,11 +117,12 @@ FluxMomentLayout::ToNodeMomentGroupOrder(std::span<const double> values) const
 std::vector<double>
 FluxMomentLayout::FromNodeMomentGroupOrder(std::span<const double> values) const
 {
-  OpenSnInvalidArgumentIf(values.size() != num_local_dofs_,
+  OpenSnInvalidArgumentIf(values.size() != num_local_unknowns_,
                           "FluxMomentLayout::FromNodeMomentGroupOrder: got " +
                             std::to_string(values.size()) + " values, expected " +
-                            std::to_string(num_local_dofs_) + ".");
-  std::vector<double> mapped(num_local_dofs_);
+                            std::to_string(num_local_unknowns_) + ".");
+  // The pad entries stay zero.
+  std::vector<double> mapped(GetNumLocalDOFs(), 0.0);
   std::size_t k = 0;
   for (std::uint64_t node = 0; node < num_local_nodes_; ++node)
     for (unsigned int m = 0; m < num_moments_; ++m)

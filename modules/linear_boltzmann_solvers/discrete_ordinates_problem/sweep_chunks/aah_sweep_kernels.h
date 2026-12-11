@@ -6,6 +6,7 @@
 #include "framework/data_types/dense_matrix.h"
 #include "framework/data_types/vector.h"
 #include "framework/mesh/mesh/mesh.h"
+#include "framework/simd/simd_allocator.h"
 #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
 #include "framework/math/spatial_discretization/spatial_discretization.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
@@ -16,6 +17,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/aah_cell_sweep_data.h"
 #include "framework/utils/error.h"
 #include <algorithm>
+#include <span>
 
 namespace opensn
 {
@@ -39,12 +41,12 @@ struct AAHSweepData
   const size_t groupset_group_stride;
   /// Groupset block of the scalar flux moments.
   std::span<double> destination_phi;
-  std::vector<double>& destination_psi;
+  SimdVector<double>& destination_psi;
   bool surface_source_active;
   bool include_rhs_time_term;
   DiscreteOrdinatesProblem& problem;
-  const std::vector<double>* psi_old; // nullptr for steady sweeps
-  unsigned int group_block_size;      // used by fixed-N/AVX path
+  const SimdVector<double>* psi_old; // nullptr for steady sweeps
+  unsigned int group_block_size;     // used by fixed-N/AVX path
   /**
    * Cell data of the fixed-N and unified kernels.
    * The time-dependent generic kernel reads the cells, their mappings, and their unit matrices
@@ -53,36 +55,12 @@ struct AAHSweepData
   const AAHCellSweepData* cells;
   /// Where the fixed-N and unified kernels read the source moments and add the flux moments.
   SweepChunk::GroupsetMoments moments;
+  /**
+   * M q of the current sweep, see SweepChunk::GetMassWeightedSource(). If `source` is not
+   * nullptr, the kernels read the angular source from it and do not apply M to it.
+   */
+  SweepChunk::GroupsetMoments mass_source;
 };
-
-/**
- * Adds the angular source of direction m2d_row at every node of a cell to nodal_source.
- * Entry i * gs_size + g receives the source of group g at node i, from the groupset's source
- * moments. This is ComputeAngularSource with the moments located by `moments` instead of the
- * cell's transport view.
- */
-inline void
-ComputeAngularSource(const SweepChunk::GroupsetMoments& moments,
-                     std::size_t first_node,
-                     std::size_t num_nodes,
-                     unsigned int num_moments,
-                     std::size_t gs_size,
-                     const double* m2d_row,
-                     double* nodal_source)
-{
-  std::fill_n(nodal_source, num_nodes * gs_size, 0.0);
-  for (std::size_t i = 0; i < num_nodes; ++i)
-  {
-    double* __restrict s_i = nodal_source + i * gs_size;
-    for (unsigned int m = 0; m < num_moments; ++m)
-    {
-      const double w = m2d_row[m];
-      const double* __restrict q = moments.source + moments.Index(first_node + i, m);
-      for (std::size_t g = 0; g < gs_size; ++g)
-        s_i[g] += w * q[g];
-    }
-  }
-}
 
 /// Generic sweep kernel (scalar), parameterized by time dependence.
 template <bool time_dependent>
@@ -104,7 +82,8 @@ AAH_Sweep_Generic(AAHSweepData& data, AngleSet& angle_set)
   DenseMatrix<double> Atemp(data.max_num_cell_dofs, data.max_num_cell_dofs);
   std::vector<Vector<double>> b(gs_size, Vector<double>(data.max_num_cell_dofs, 0.0));
   std::vector<double> source(data.max_num_cell_dofs);
-  std::vector<double> nodal_source(static_cast<size_t>(data.max_num_cell_dofs) * gs_size);
+  SimdVector<double> nodal_source(static_cast<size_t>(data.max_num_cell_dofs) * gs_size);
+  const bool mass_weighted = data.mass_source.source != nullptr;
 
   const auto& spds = angle_set.GetSPDS();
   const auto& spls = spds.GetLocalSubgrid();
@@ -222,14 +201,32 @@ AAH_Sweep_Generic(AAHSweepData& data, AngleSet& angle_set)
       const double* m2d_row = m2d_op.data() + direction_num * static_cast<size_t>(data.num_moments);
       const double* d2m_row = d2m_op.data() + direction_num * static_cast<size_t>(data.num_moments);
 
-      ComputeAngularSource(cell_transport_view,
-                           cell_num_nodes,
-                           data.num_moments,
-                           gs_gi,
-                           gs_size,
-                           m2d_row,
-                           data.source_moments,
-                           nodal_source.data());
+      if (mass_weighted)
+        // The node index of a cell in the mass-weighted source, see
+        // SweepChunk::MassWeightedSourceNode().
+        ComputeAngularSource(data.mass_source,
+                             cell_transport_view.GetFirstNode(),
+                             cell_num_nodes,
+                             data.num_moments,
+                             gs_size,
+                             m2d_row,
+                             nodal_source.data());
+      else
+        ComputeAngularSource(cell_transport_view,
+                             cell_num_nodes,
+                             data.num_moments,
+                             gs_gi,
+                             gs_size,
+                             m2d_row,
+                             data.source_moments,
+                             nodal_source.data());
+
+      // With the mass-weighted source, the angular source already has the factor M. Then only the
+      // time history term of a transient needs the product with M here.
+      bool add_history = false;
+      if constexpr (time_dependent)
+        add_history = data.include_rhs_time_term and psi_old != nullptr;
+      const bool apply_mass = (not mass_weighted) or add_history;
 
       for (size_t gsg = 0; gsg < gs_size; ++gsg)
       {
@@ -237,15 +234,15 @@ AAH_Sweep_Generic(AAHSweepData& data, AngleSet& angle_set)
         if constexpr (time_dependent)
           sigma_tg += tau_gsg[gsg];
 
-        for (size_t i = 0; i < cell_num_nodes; ++i)
+        for (size_t i = 0; i < cell_num_nodes and apply_mass; ++i)
         {
-          double temp_src = nodal_source[i * gs_size + gsg];
+          double temp_src = mass_weighted ? 0.0 : nodal_source[i * gs_size + gsg];
 
           if constexpr (time_dependent)
           {
             const size_t imap =
               i * data.groupset_angle_group_stride + direction_num * data.groupset_group_stride;
-            if (data.include_rhs_time_term and psi_old)
+            if (add_history)
               temp_src += tau_gsg[gsg] * psi_old[imap + gsg];
           }
 
@@ -254,12 +251,13 @@ AAH_Sweep_Generic(AAHSweepData& data, AngleSet& angle_set)
 
         for (size_t i = 0; i < cell_num_nodes; ++i)
         {
-          double temp = 0.0;
+          double temp = mass_weighted ? nodal_source[i * gs_size + gsg] : 0.0;
           for (size_t j = 0; j < cell_num_nodes; ++j)
           {
             const double Mij = M(i, j);
             Atemp(i, j) = Amat(i, j) + Mij * sigma_tg;
-            temp += Mij * source[j];
+            if (apply_mass)
+              temp += Mij * source[j];
           }
           b[gsg](i) += temp;
         }
@@ -329,13 +327,13 @@ AAH_Sweep_Generic(AAHSweepData& data, AngleSet& angle_set)
           ++deploc_face_counter;
 
         const size_t num_face_nodes = cell_mapping.GetNumFaceNodes(f);
+        auto outflow = cell_outflow_view.GetWritableFaceGroups(f, gs_gi, gs_size);
         for (size_t fi = 0; fi < num_face_nodes; ++fi)
         {
           const int i = cell_mapping.MapFaceNode(f, fi);
 
-          for (size_t gsg = 0; gsg < gs_size; ++gsg)
-            cell_outflow_view.Add(
-              f, gs_gi + gsg, wt * face_mu_values[f] * b[gsg](i) * IntF_shapeI(i));
+          for (size_t gsg = 0; gsg < outflow.size(); ++gsg)
+            outflow[gsg] += wt * face_mu_values[f] * b[gsg](i) * IntF_shapeI(i);
 
           double* psi = nullptr;
           if (is_local_face)
@@ -361,7 +359,7 @@ AAH_Sweep_Generic(AAHSweepData& data, AngleSet& angle_set)
 /**
  * Per-cell dispatch sweep kernel (steady-state only). Unlike Sweep_FixedN<N>, which specializes
  * an entire mesh sweep at compile time and requires every cell to share the same node count N in
- * [2, 8], this kernel picks a solve strategy independently for each cell: SimdBatchSolve<N>
+ * [2, 8], this kernel picks a solve strategy independently for each cell: CBCSimdBatchSolve<N>
  * (compile-time N) when this cell's own node count is in [2, 8], else the runtime-N
  * SimdBatchSolveDynamic, with a scalar GaussEliminateDynamic tail for any group-block
  * remainder that doesn't fill a whole SIMD lane group. This replaces AAH_Sweep_Generic<false> as
@@ -391,12 +389,13 @@ AAH_Sweep_Unified(AAHSweepData& data, AngleSet& angle_set)
   const size_t max_n = data.max_num_cell_dofs;
   std::vector<double> Amat(max_n * max_n, 0.0);
   std::vector<double> mass_matrix(max_n * max_n, 0.0);
-  std::vector<double> b(static_cast<size_t>(gs_size) * max_n, 0.0);
-  std::vector<double> sigma_block;
-  sigma_block.reserve(data.group_block_size);
-  std::vector<double> A_scratch(max_n * max_n * Simd::size, 0.0);
-  std::vector<double> rhs_scratch(max_n * Simd::size, 0.0);
-  std::vector<double> nodal_source(max_n * gs_size, 0.0);
+  // Keep the right-hand side in node-major order. The groups of each node are contiguous for SIMD
+  // loads and stores.
+  SimdVector<double> b(static_cast<size_t>(gs_size) * max_n, 0.0);
+  SimdVector<double> A_scratch(max_n * max_n * Simd::size, 0.0);
+  SimdVector<double> rhs_scratch(max_n * Simd::size, 0.0);
+  SimdVector<double> nodal_source(max_n * gs_size, 0.0);
+  const bool mass_weighted = data.mass_source.source != nullptr;
   std::vector<double> face_mu_values;
   std::vector<std::vector<size_t>> moment_dof_map(data.num_moments);
   for (auto& row : moment_dof_map)
@@ -417,7 +416,9 @@ AAH_Sweep_Unified(AAHSweepData& data, AngleSet& angle_set)
     const size_t N = cell_data.num_nodes;
     const auto Idx = [N](size_t i, size_t j) { return i * N + j; };
 
-    const auto& face_orientations = spds.GetCellFaceOrientations()[cell_local_id];
+    // The sweep data stores the cell faces in the same order as the SPDS orientations.
+    const auto face_orientations =
+      spds.GetCellFaceOrientations().GetAll().subspan(cell_data.face_offset, cell_num_faces);
     // Reused across cells via resize() rather than a fresh heap allocation every cell.
     face_mu_values.resize(cell_num_faces);
 
@@ -501,7 +502,7 @@ AAH_Sweep_Unified(AAHSweepData& data, AngleSet& angle_set)
               continue;
 
             for (size_t gsg = 0; gsg < gs_size; ++gsg)
-              b[gsg * N + i] += psi[gsg] * mu_Nij;
+              b[static_cast<size_t>(i) * gs_size + gsg] += psi[gsg] * mu_Nij;
           }
         }
       }
@@ -511,7 +512,7 @@ AAH_Sweep_Unified(AAHSweepData& data, AngleSet& angle_set)
       const double* m2d_row = m2d_op.data() + dir_moment_offset;
       const double* d2m_row = d2m_op.data() + dir_moment_offset;
 
-      ComputeAngularSource(data.moments,
+      ComputeAngularSource(mass_weighted ? data.mass_source : data.moments,
                            cell_data.first_node,
                            N,
                            data.num_moments,
@@ -523,33 +524,33 @@ AAH_Sweep_Unified(AAHSweepData& data, AngleSet& angle_set)
       {
         const auto g1 = std::min(g0 + data.group_block_size, gs_size);
         const auto block_len = g1 - g0;
-        sigma_block.resize(block_len);
+        // The solve reads the cross sections of the block with SIMD loads. Thus point it to the
+        // stored values. A copy made just before the solve uses narrow stores, and a wide load
+        // cannot get its data from narrow stores.
+        const double* sigma_block = &sigma_t[gs_gi + g0];
 
-        for (unsigned int gsg = g0; gsg < g1; ++gsg)
-        {
-          const size_t rel = gsg - g0;
-          sigma_block[rel] = sigma_t[gs_gi + gsg];
-
-          double* __restrict bg = &b[static_cast<size_t>(gsg) * N];
+        // Add the source to b one node at a time with full-width stores, thus the solve below can
+        // load each block from the store queue. The mass-weighted angular source already has the
+        // factor M. With a = 1 the helper adds the values.
+        if (mass_weighted)
           for (size_t i = 0; i < N; ++i)
-          {
-            double value = 0.0;
-            for (size_t j = 0; j < N; ++j)
-              value += mass_matrix[Idx(i, j)] * nodal_source[j * gs_size + gsg];
-            bg[i] += value;
-          }
-        }
+            detail::AddScaledGroups(
+              block_len, 1.0, &nodal_source[i * gs_size + g0], &b[i * gs_size + g0]);
+        else
+          detail::AddNodeMajorMassSource(
+            N, mass_matrix.data(), nodal_source.data(), gs_size, g0, g1, b.data());
 
         size_t k = 0;
 
-        double* b_block = &b[static_cast<size_t>(g0) * N];
+        double* b_block = &b[g0];
         detail::DispatchSimdGroupBlock(N,
                                        block_len,
                                        k,
                                        Amat.data(),
                                        mass_matrix.data(),
-                                       sigma_block.data(),
+                                       sigma_block,
                                        b_block,
+                                       gs_size,
                                        A_scratch.data(),
                                        rhs_scratch.data());
 
@@ -560,7 +561,8 @@ AAH_Sweep_Unified(AAHSweepData& data, AngleSet& angle_set)
                                         Amat.data(),
                                         mass_matrix.data(),
                                         sigma_block[k],
-                                        &b[gsg * N],
+                                        &b[gsg],
+                                        gs_size,
                                         A_scratch.data());
         }
       }
@@ -573,8 +575,9 @@ AAH_Sweep_Unified(AAHSweepData& data, AngleSet& angle_set)
         {
           const double w = d2m_row[m];
           double* __restrict phi = &data.moments.phi[moment_dof_map[m][i]];
+          const double* __restrict b_node = &b[i * gs_size];
           for (unsigned int gsg = 0; gsg < gs_size; ++gsg)
-            phi[gsg] += w * b[static_cast<size_t>(gsg) * N + i];
+            phi[gsg] += w * b_node[gsg];
         }
       }
 
@@ -589,7 +592,7 @@ AAH_Sweep_Unified(AAHSweepData& data, AngleSet& angle_set)
           const size_t imap =
             i * data.groupset_angle_group_stride + direction_num * data.groupset_group_stride;
           for (size_t gsg = 0; gsg < gs_size; ++gsg)
-            psi_new[imap + gsg] = b[gsg * N + i];
+            psi_new[imap + gsg] = b[i * gs_size + gsg];
         }
       }
 
@@ -607,18 +610,22 @@ AAH_Sweep_Unified(AAHSweepData& data, AngleSet& angle_set)
           (is_boundary_face and angle_set.GetBoundaries()[face.neighbor_id]->IsReflecting());
         const double* face_shape = data.cells->GetFaceShapeIntegrals(face);
         const int* face_nodes = data.cells->GetFaceNodes(face);
+        // Do not read the cell outflow view for faces that cannot have storage.
+        const bool has_outflow = data.problem.GetOutflowBank().StoresOutflow(face.has_neighbor);
 
         if (not is_boundary_face and not is_local_face)
           ++deploc_face_counter;
 
         const size_t num_face_nodes = face.num_nodes;
+        auto outflow = has_outflow ? cell_outflow_view.GetWritableFaceGroups(f, gs_gi, gs_size)
+                                   : std::span<double>{};
         for (size_t fi = 0; fi < num_face_nodes; ++fi)
         {
           const int i = face_nodes[fi];
 
-          for (size_t gsg = 0; gsg < gs_size; ++gsg)
-            cell_outflow_view.Add(
-              f, gs_gi + gsg, wt * face_mu_values[f] * b[gsg * N + i] * face_shape[fi]);
+          for (size_t gsg = 0; gsg < outflow.size(); ++gsg)
+            outflow[gsg] +=
+              wt * face_mu_values[f] * b[static_cast<size_t>(i) * gs_size + gsg] * face_shape[fi];
 
           double* psi = nullptr;
           if (is_local_face)
@@ -633,7 +640,7 @@ AAH_Sweep_Unified(AAHSweepData& data, AngleSet& angle_set)
           if (not is_boundary_face or is_reflecting_boundary_face)
           {
             for (size_t gsg = 0; gsg < gs_size; ++gsg)
-              psi[gsg] = b[gsg * N + i];
+              psi[gsg] = b[static_cast<size_t>(i) * gs_size + gsg];
           }
         }
       }

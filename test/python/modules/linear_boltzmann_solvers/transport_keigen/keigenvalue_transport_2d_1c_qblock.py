@@ -4,6 +4,7 @@
 """
 2D 2G KEigenvalue::Solver test using Power Iteration
 Test: Final k-eigenvalue: 0.5969127
+The option sweep_type selects "AAH" (default) or "CBC".
 """
 
 import os
@@ -52,6 +53,7 @@ if __name__ == "__main__":
             "verbose_outer_iterations": True,
             "save_angular_flux": True,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
     scdsa = SCDSAAcceleration(
         problem=phys,

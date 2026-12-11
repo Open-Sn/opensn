@@ -127,8 +127,15 @@ protected:
   /// Copies back only the scalar moments to a whole lbs primary flux vector.
   void ProjectBackPhi0(const std::vector<double>& input, std::span<double> output) const;
 
-  /// Appends an error if an AAH groupset does one sweep per iteration (unstable for this method).
-  void RequireMultipleAAHSweeps(std::vector<std::string>& errors) const;
+  /**
+   * Append an error if a groupset sets one sweep per iteration and requires more sweeps.
+   *
+   * This check always rejects one sweep for AAH. For CBC, it rejects one sweep if delayed angular
+   * degrees of freedom exist on any rank in the groupset. All ranks call this check for CBC.
+   *
+   * \param errors List to which the check appends errors.
+   */
+  void RequireMultipleSweeps(std::vector<std::string>& errors) const;
 
   /// Appends an error if the problem has more than one groupset.
   void RequireSingleGroupset(std::vector<std::string>& errors) const;
