@@ -2738,13 +2738,19 @@ UncollidedProblem::VolumetricDirections(const Vector3& point,
   const bool near = distance <= near_factor * radius;
 
   // Axis and frame of the polar angle: the z axis near the sources, the direction to the centre
-  // of the bounding sphere farther away. The polar cosine runs over [lowest_cosine, 1].
+  // of the bounding sphere farther away. The polar cosine runs over [lowest_cosine, 1], whose
+  // width 1 - lowest_cosine is computed as s^2 / (1 + cos) with s = radius / distance: as
+  // 1 - sqrt(1 - s^2) it would lose all precision far from the sources, and be zero below
+  // s = 1e-8.
   Vector3 axis(0.0, 0.0, 1.0);
   double lowest_cosine = -1.0;
+  double cosine_width = 2.0;
   if (not near)
   {
     axis = to_center / distance;
-    lowest_cosine = std::sqrt(std::max(0.0, 1.0 - (radius / distance) * (radius / distance)));
+    const double sine = radius / distance;
+    lowest_cosine = std::sqrt(std::max(0.0, 1.0 - sine * sine));
+    cosine_width = sine * sine / (1.0 + lowest_cosine);
   }
   const Vector3 helper = std::abs(axis.x) < 0.9 ? Vector3(1.0, 0.0, 0.0) : Vector3(0.0, 1.0, 0.0);
   const Vector3 e1 = axis.Cross(helper).Normalized();
@@ -2754,20 +2760,24 @@ UncollidedProblem::VolumetricDirections(const Vector3& point,
   const auto& polar_weights = volumetric_polar_weights_[near ? 0 : 1];
   const unsigned int num_azimuthal =
     near ? volumetric_near_directions_[1] : volumetric_far_directions_[1];
-  const double half_width = 0.5 * (1.0 - lowest_cosine);
+  const double half_width = 0.5 * cosine_width;
   const double azimuthal_weight = 2.0 * M_PI / static_cast<double>(num_azimuthal);
   for (size_t i = 0; i < polar_points.size(); ++i)
   {
     const double mu = lowest_cosine + half_width * (polar_points[i] + 1.0);
-    const double sine = std::sqrt(std::max(0.0, 1.0 - mu * mu));
+    // 1 - mu, from the width, so that the sine keeps its precision near the axis.
+    const double one_minus_mu = half_width * (1.0 - polar_points[i]);
+    const double sine = std::sqrt(std::max(0.0, one_minus_mu * (1.0 + mu)));
     for (unsigned int j = 0; j < num_azimuthal; ++j)
     {
       const double angle = (static_cast<double>(j) + 0.5) * azimuthal_weight;
       // The ray runs towards the sources; the particles travel the other way.
       const Vector3 toward = mu * axis + sine * (std::cos(angle) * e1 + std::sin(angle) * e2);
-      // Distance to the far side of the bounding sphere along the ray, if the ray meets it.
+      // Distance to the far side of the bounding sphere along the ray, if the ray meets it. The
+      // squared distance from the centre to the ray is |to_center x toward|^2, rather than
+      // distance^2 - along^2, which cancels far from the sources.
       const double along = toward.Dot(to_center);
-      const double discriminant = radius * radius - (distance * distance - along * along);
+      const double discriminant = radius * radius - to_center.Cross(toward).NormSquare();
       if (discriminant <= 0.0)
         continue;
       const double length = along + std::sqrt(discriminant);

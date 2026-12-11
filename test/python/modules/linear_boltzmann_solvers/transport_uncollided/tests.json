@@ -5491,5 +5491,45 @@
         "abs_tol": 0.0
       }
     ]
+  },
+  {
+    "file": "uncollided_volumetric_far_source.py",
+    "comment": "Volumetric source seen from 1e9 cm, where the cone of the volumetric rays has a half-angle of 8.7e-10: its width is s^2 / (1 + cos), not 1 - sqrt(1 - s^2), which is zero there (the flux was zero), against the point-source flux with the 3.6% error of the quadrature over the cone, on 1 rank",
+    "num_procs": 1,
+    "outfileprefix": "uncollided_volumetric_far_source_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "VolumetricFarSourceFlux=",
+        "goldvalue": 7.6672486299e-20,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "VolumetricFarSourceRelativeError=",
+        "goldvalue": 0.03554114,
+        "abs_tol": 1e-06
+      }
+    ]
+  },
+  {
+    "file": "uncollided_volumetric_far_source.py",
+    "comment": "Volumetric source seen from 1e9 cm, where the cone of the volumetric rays has a half-angle of 8.7e-10: its width is s^2 / (1 + cos), not 1 - sqrt(1 - s^2), which is zero there (the flux was zero), against the point-source flux with the 3.6% error of the quadrature over the cone, on 2 ranks",
+    "num_procs": 2,
+    "outfileprefix": "uncollided_volumetric_far_source_np2",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "VolumetricFarSourceFlux=",
+        "goldvalue": 7.6672486299e-20,
+        "rel_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "VolumetricFarSourceRelativeError=",
+        "goldvalue": 0.03554114,
+        "abs_tol": 1e-06
+      }
+    ]
   }
 ]
