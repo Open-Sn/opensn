@@ -5,7 +5,6 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/pi_keigen_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/discrete_ordinates_keigen_acceleration.h"
-#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/ags_linear_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/vecops/lbs_vecops.h"
@@ -176,11 +175,7 @@ SLEPcKEigenSolver::ExecuteSolver()
                                          rhs_scope.Unset(APPLY_AGS_FISSION_SOURCES);
                                        });
     auto transport_settings = do_problem_->PreserveTransportSolveSettings();
-    auto ags_solver = do_problem_->GetAGSSolver();
-    OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
     const auto ags_settings = ApplyAGSSettings();
-    ags_solver->SetVerbosity(do_problem_->GetOptions().verbose_inner_iterations and
-                             do_problem_->GetNumGroupsets() > 1);
 
     solver_.Setup();
     solver_.Solve();
