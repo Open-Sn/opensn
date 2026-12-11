@@ -13,6 +13,7 @@
 #include <memory>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <span>
 #include <vector>
 
@@ -118,11 +119,40 @@ private:
     double global_faces_per_coarse_cell_sum = 0.0;
   };
 
-  /// Local counts of coarse operator entries whose sign is not that of an M-matrix.
-  struct OperatorSignCounts
+  /**
+   * Global counts of the coarse eigenproblem properties that make B = A^-1 F nonnegative: A a
+   * nonsingular M-matrix (see CertifyCoarseOperator) and F nonnegative. The Perron-Frobenius and
+   * Collatz-Wielandt results that the coarse eigensolve relies on hold when IsCertified().
+   */
+  struct CoarseOperatorCertificate
   {
+    /// Negative entries of the coarse production matrices.
+    std::size_t negative_production_entries = 0;
+    /// Coarse values whose restricted transport flux is not positive.
+    std::size_t nonpositive_coarse_fluxes = 0;
+    /// Faces or boundaries whose partial-current closure coefficient is not finite.
+    std::size_t undefined_closures = 0;
+    /// Diagonal entries that are not positive and finite.
     std::size_t nonpositive_diagonals = 0;
+    /// Off-diagonal entries that are positive or not finite.
     std::size_t positive_off_diagonals = 0;
+    /// Entries where the M-matrix witness y = A^-1 1, or A y, is not positive.
+    std::size_t witness_failures = 0;
+    /**
+     * Whether the solve of A y = 1 passed the backward-error test of the coarse solves. Witness
+     * failures show that A is not a nonsingular M-matrix only if it did. Otherwise y need not be
+     * A^-1 1 and the certificate is undecided.
+     */
+    bool witness_solve_accepted = true;
+    /// Whether A is a nonsingular M-matrix, given that its factorization succeeds, and F >= 0.
+    bool IsCertified() const
+    {
+      return negative_production_entries == 0 and nonpositive_coarse_fluxes == 0 and
+             undefined_closures == 0 and nonpositive_diagonals == 0 and
+             positive_off_diagonals == 0 and witness_failures == 0;
+    }
+    /// Whether the witness failed only because its linear solve was not accepted.
+    bool IsUndecided() const { return witness_failures > 0 and not witness_solve_accepted; }
   };
 
   struct FluxUpdateDiagnostics
@@ -190,8 +220,7 @@ private:
   void ConfigureTransportSolve(unsigned int max_iterations, double residual_tolerance);
   /**
    * Cache the diffusion coefficient and, once a transport iterate exists, the restricted
-   * transport flux of every local and face-neighbor coarse cell. AssembleOperator holds a
-   * neighbor by the same test it applies to its own values.
+   * transport flux of every local and face-neighbor coarse cell.
    */
   void BuildCoarseFluxCache();
   void BuildFaceCurrentCache();
@@ -207,9 +236,28 @@ private:
   /**
    * Assemble the coarse operator without setting up the coarse linear solver. Before a transport
    * iterate exists the faces are closed by the diffusion coupling and the boundaries by the
-   * Marshak condition. Collective.
+   * Marshak condition. Afterwards they are closed by the partial-current (pCMFD) closure, which is
+   * applied only with a positive restricted flux on both sides, as the certificate of the coarse
+   * problem requires. Returns the global number of coarse values
+   * whose restricted flux is not positive and of closures that are not finite; those closures are
+   * left at the diffusion coupling, and such an operator is not used for a correction. Collective.
    */
-  OperatorSignCounts AssembleOperator(bool from_transport_iterate);
+  std::pair<std::size_t, std::size_t> AssembleOperator(bool from_transport_iterate);
+  /**
+   * Checks whether the assembled operator A_ is a nonsingular M-matrix: a Z-matrix with a positive
+   * diagonal for which y = A^-1 1 is positive and A y positive beyond the rounding error of the
+   * product, a witness x > 0 with A x > 0 (Berman and Plemmons, Nonnegative Matrices in the
+   * Mathematical Sciences, SIAM 1994, ch. 6). Sets the sign counts, the witness failures and
+   * whether the witness solve was accepted in `certificate`. The witness is computed only for a
+   * Z-matrix with a positive diagonal and a defined closure. Leaves A_ factorized as the operator
+   * of the coarse solves. Collective.
+   */
+  void CertifyCoarseOperator(CoarseOperatorCertificate& certificate);
+  /**
+   * Whether x solves `op` x = b to the coarse solver's tolerances: its normwise backward error is
+   * at most the relative tolerance, or its residual at most the absolute tolerance. Collective.
+   */
+  bool LinearSolveAccepted(Mat op, Vec b, Vec x) const;
   /// Sets A_shift_ = A_ - F / k_shift and makes it the operator of the coarse solves. Collective.
   void SetShiftedOperator(double k_shift);
   /**
@@ -217,14 +265,15 @@ private:
    * a rate that approaches the scattering ratio as the coarse cells thicken. Collective.
    */
   void CheckOpticalThickness();
-  /// Production right-hand side, plus the held values and their sources times `held_scale`.
-  void AssembleRHS(Vec rhs,
-                   double k_eff,
-                   const std::vector<double>& coarse_source_phi,
-                   double held_scale) const;
+  /// Production right-hand side F phi / k_eff.
+  void AssembleRHS(Vec rhs, double k_eff, const std::vector<double>& coarse_source_phi) const;
+  /**
+   * Solves the current coarse operator for the production right-hand side. Sets
+   * last_ksp_converged_ to whether the solution's normwise backward error is within the linear
+   * solver's relative tolerance. Collective.
+   */
   std::vector<double> SolveCoarseSystem(double k_eff,
-                                        const std::vector<double>& coarse_source_phi,
-                                        double held_scale) const;
+                                        const std::vector<double>& coarse_source_phi) const;
   BalanceResidual ComputeBalanceResidual(double k_eff,
                                          const std::vector<double>& coarse_phi,
                                          const std::vector<double>& coarse_source_phi) const;
@@ -232,6 +281,8 @@ private:
   ComputeTransportCurrentBalanceResidual(double k_eff,
                                          const std::vector<double>& coarse_phi,
                                          const std::vector<double>& coarse_source_phi) const;
+  /// Fission production rate of each local coarse cell, indexed by local id.
+  std::vector<double> ComputeCoarseFissionRates(const std::vector<double>& coarse_phi) const;
   double ComputeCoarseFissionProduction(const std::vector<double>& coarse_phi) const;
   std::size_t LocalUnknownCount() const;
   std::size_t GlobalUnknownCount() const;
@@ -246,15 +297,21 @@ private:
   unsigned int FineGroupEnd(unsigned int coarse_group) const;
   FluxUpdateDiagnostics AnalyzeFluxUpdate(std::span<const double> phi, double k_eff) const;
   /**
-   * Prolongs the coarse solution onto the transport iterate. A coarse value whose ratio would
-   * change the sign of the fine flux keeps the transport iterate, scaled by `coarse_amplitude`,
-   * the ratio of the coarse solution's amplitude to the transport iterate's. A correction that
-   * gives a non-finite flux or an invalid k is skipped and the transport iterate is kept. Returns
-   * the k of the iterate that is kept. Collective.
+   * Scales the lagged angular fluxes of every groupset, which the next sweep reads at opposing
+   * reflecting boundaries and where a sweep cycle is broken, by the correction ratio of the cell
+   * that reads them, indexed by local cell id and coarse group. Copies them to the old lagged
+   * fluxes. Not collective.
+   */
+  void ScaleLaggedAngularFlux(const std::vector<double>& fine_cell_ratios);
+  /**
+   * Prolongs the coarse solution onto the transport iterate: the flux moments of each fine cell
+   * and its lagged angular fluxes are scaled by the ratio of the coarse solution to the restricted
+   * transport flux of its coarse cell and coarse group. A correction with a ratio that is not
+   * positive and finite, or that gives a non-finite flux or an invalid k, is skipped and the
+   * transport iterate is kept. Returns the k of the iterate that is kept. Collective.
    */
   double ApplyFluxCorrection(std::span<const double> transport_phi_new,
                              const std::vector<double>& coarse_phi,
-                             double coarse_amplitude,
                              double old_fission_production,
                              double transport_k_eff,
                              FluxUpdateDiagnostics& diagnostics,
@@ -275,28 +332,12 @@ private:
   unsigned int num_applied_corrections_ = 0;
   unsigned int num_skipped_corrections_ = 0;
   unsigned int consecutive_skipped_corrections_ = 0;
+  unsigned int consecutive_applied_corrections_ = 0;
   bool warned_persistent_skips_ = false;
   bool warned_homogenization_fallback_ = false;
   bool warned_coarse_pi_limit_ = false;
-  bool warned_kept_coarse_values_ = false;
-  /**
-   * Per local coarse value, 1 if the coarse solve holds it at its restricted transport flux (see
-   * AssembleOperator).
-   */
-  std::vector<char> held_;
-  /**
-   * Per local coarse value: a held value's restricted transport flux, or a free value's incoming
-   * partial currents from held neighbors.
-   */
-  std::vector<double> held_source_;
-  /// Global number of coarse values that kept the transport flux in the last correction.
-  std::size_t last_kept_coarse_values_ = 0;
+  bool warned_not_m_matrix_ = false;
   bool checked_optical_thickness_ = false;
-  /**
-   * Global count of face closures that fell back to the diffusion coupling alone because a
-   * coarse flux was zero, over the last solve.
-   */
-  std::size_t num_closure_fallbacks_ = 0;
   std::string last_correction_skip_reason_;
   double last_transport_current_balance_relative_l2_ = std::numeric_limits<double>::infinity();
   double last_restrict_old_time_ = 0.0;

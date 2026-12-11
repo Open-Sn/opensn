@@ -7,9 +7,11 @@ Four fuel cells lie next to two strong absorber cells, with reflection at z=0 an
 at z=3. The fission spectrum is mostly thermal, and the exact PWLD solution has a negative
 cell-average flux in both groups of the last cell. The reference eigenpair comes from
 test/assets/xs/cmfd_dg_slab_reference.py, which assembles the same linear DG-S4 system
-without OpenSn and checks its residual and neutron balance. The CMFD fixed point is the
-transport fixed point, so OpenSn must reproduce that eigenpair. CMFD uses one coarse
-cell per fine cell and one coarse group per fine group.
+without OpenSn and checks its residual and neutron balance. CMFD uses one coarse cell per
+fine cell and one coarse group per fine group, so a restricted flux is negative at every
+update, the partial-current closure is not defined there, and no coarse eigenproblem with
+a positive fundamental mode can be certified. CMFD must therefore skip every correction,
+and the power iteration must converge unaccelerated to that eigenpair.
 
 The tolerances follow from the iteration tolerances. The power iteration stops at a
 relative k change of 1e-12 and the coarse solves are converged to 1e-13, so the k error
@@ -105,6 +107,8 @@ if __name__ == "__main__":
     converged = solver.IsConverged()
     k = solver.GetEigenvalue()
     sweeps = solver.GetNumSweeps()
+    skipped_all = int(acceleration.GetNumAppliedCorrections() == 0
+                      and acceleration.GetNumSkippedCorrections() > 0)
 
     production = problem.ComputeFissionProduction("new")
     means = cell_means(problem, production)
@@ -130,6 +134,7 @@ if __name__ == "__main__":
     if rank == 0:
         print(f"CMFD_SIGNED_SLAB_CONVERGED {int(converged)}")
         print(f"CMFD_SIGNED_SLAB_NEGATIVE_LAST_CELL {negative_last_cell}")
+        print(f"CMFD_SIGNED_SLAB_SKIPPED_ALL {skipped_all}")
         print(f"CMFD_SIGNED_SLAB_K_ERROR {k_error:.12e}")
         print(f"CMFD_SIGNED_SLAB_CELL_MEAN_ERROR {mean_error:.12e}")
         print(f"CMFD_SIGNED_SLAB_LEAKAGE_ERROR {leakage_error:.12e}")

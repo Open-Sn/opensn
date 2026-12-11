@@ -163,6 +163,27 @@ public:
   /// Return a reference to the precomputed harmonic index map.
   const std::vector<HarmonicIndices>& GetMomentToHarmonicsIndexMap() const;
 
+  /**
+   * Largest deviation of D^T M from the identity that counts as aliasing. It is a classification
+   * threshold, not a rounding bound. Exact quadratures give deviations of at most about 1e-12, from
+   * the rounding of their directions and weights, and aliasing quadratures 1e-4 or more (GLC
+   * product and triangular, RZ, 1D Gauss-Legendre, SLDFE and Lebedev quadratures through
+   * scattering order 7). Any value between 1e-11 and 1e-5 classifies them identically. Galerkin
+   * quadratures build one operator as the inverse of the other, so D^T M is the identity to
+   * rounding and they never alias.
+   */
+  static constexpr double moment_operator_tolerance = 1.0e-6;
+
+  /**
+   * Largest |(D^T M)_{0j}| over the moments j > 0 of degree at most `max_ell`. Row 0 of D^T M
+   * holds the integrals over the sphere of the harmonics that M maps the moments to, which vanish
+   * for every harmonic of positive degree. A positive value means that the angular integral of a
+   * discrete source picks up its moment j: the scalar-flux balance of a sweep then contains the
+   * moment-j scattering source. It is zero to rounding for Galerkin quadratures. Returns 0 until
+   * both operators are built for the current moments.
+   */
+  double ZerothMomentAliasing(unsigned int max_ell) const;
+
   unsigned int GetDimension() const { return dimension_; }
 
   unsigned int GetScatteringOrder() const { return scattering_order_; }

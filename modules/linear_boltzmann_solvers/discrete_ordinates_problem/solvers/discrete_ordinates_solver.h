@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "modules/linear_boltzmann_solvers/lbs_problem/groupset_blocked_vector.h"
 #include "modules/solver.h"
 #include <memory>
 #include <string>
@@ -59,6 +60,29 @@ protected:
    * example "Time step 3".
    */
   bool CheckTransportSolveConverged(const std::string& what) const;
+
+  /**
+   * Returns whether `phi` can be the fundamental k-eigenvalue mode: the fraction of the cell
+   * fission productions with the less common sign is at most kFundamentalModeTolerance. Otherwise
+   * warns on rank 0 that the solution is a higher mode. Collective.
+   */
+  bool CheckFundamentalMode(const GroupsetBlockedSpan<const double>& phi) const;
+
+  /**
+   * Largest fraction of the cell fission production that may have the less common sign before a
+   * converged solve is reported as not converged. The fundamental mode of the transport
+   * k-eigenproblem has a positive fission source (Krein-Rutman theorem). A higher mode f_n is
+   * orthogonal to the positive fundamental adjoint: with w_c > 0 the fission-spectrum-weighted
+   * importance of cell c, sum_c w_c f_c = 0 (Bell and Glasstone, Nuclear Reactor Theory, 1970). So
+   * each sign carries at least w_min / (w_min + w_max) of its production, and this value detects
+   * every higher mode whose importance varies by less than a factor of 999 over the fissile cells.
+   * The value is a choice, not a bound. A discretization that does not preserve positivity, such as
+   * discontinuous finite elements in optically thick cells, gives a fundamental mode a part of the
+   * other sign that grows with the cell thickness, so no value separates both cases. The check is
+   * therefore a diagnostic: the solve is reported as not converged with the possible causes, and
+   * the user decides.
+   */
+  static constexpr double kFundamentalModeTolerance = 1.0e-3;
 
   std::shared_ptr<DiscreteOrdinatesProblem> do_problem_;
 
