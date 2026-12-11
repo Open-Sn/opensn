@@ -15,7 +15,9 @@ violated rule:
    raises instead of only the rank that owns the cells),
 5. cross sections with fewer groups than the problem,
 6. cross sections whose energy group bounds differ from those of another material (a
-   material without energy bounds is accepted next to one with them),
+   material without energy bounds is accepted next to one with them), including three
+   materials whose bounds each match the first block's but differ from each other by more than
+   the tolerance (the rule must not depend on block order),
 7. restart writes without a restart path,
 8. a groupset without an angular quadrature,
 9. two violations at once (both are reported),
@@ -36,7 +38,7 @@ axis), and a non-planar reflecting boundary on an XY problem, before the boundar
 fixed-source solve afterwards must reproduce the solve of an identical fresh problem to round-off.
 
 Checks:
-  CONFIG_REJECTIONS_PASSED: number of cases (of 19) that behave as described.
+  CONFIG_REJECTIONS_PASSED: number of cases (of 20) that behave as described.
   CONFIG_RZ_REJECTED_MAX_DIFF: max |phi - phi_fresh| after the rejected RZ boundary change.
   CONFIG_NONPLANAR_REJECTED_MAX_DIFF: max |phi - phi_fresh| after the rejected XY boundary change.
 """
@@ -213,6 +215,9 @@ if __name__ == "__main__":
         "a": ([2.0, 1.0, 0.5], "config_rejections_bounds_a.xs"),
         "b": ([3.0, 1.0, 0.5], "config_rejections_bounds_b.xs"),
         "none": ([], "config_rejections_no_bounds.xs"),
+        # Each is within the 1e-5 relative tolerance of "a" in group 0, but not of the other.
+        "a_low": ([1.999982, 1.0, 0.5], "config_rejections_bounds_a_low.xs"),
+        "a_high": ([2.000018, 1.0, 0.5], "config_rejections_bounds_a_high.xs"),
     }
     if rank == 0:
         for bounds, path in two_group_files.values():
@@ -236,6 +241,21 @@ if __name__ == "__main__":
         "have different energy bounds for group 0",
     )
     passed += accepted(lambda: two_block_problem(two_group_xs["a"], two_group_xs["none"]))
+    # Block 2 has no cells. The rule compares every mapped material, so block 0 holds the middle
+    # value and a comparison against the first block alone would accept this map.
+    passed += rejected(
+        lambda: DiscreteOrdinatesProblem(
+            mesh=partial_grid,
+            num_groups=2,
+            groupsets=[groupset(0, 1)],
+            xs_map=[
+                {"block_ids": [0], "xs": two_group_xs["a"]},
+                {"block_ids": [1], "xs": two_group_xs["a_low"]},
+                {"block_ids": [2], "xs": two_group_xs["a_high"]},
+            ],
+        ),
+        'blocks "1" and "2" have different energy bounds for group 0',
+    )
     passed += rejected(
         lambda: xy_problem(grid, xs1, 1, [groupset(0, 0)], {"restart_writes_enabled": True}),
         "non-empty `write_restart_path`",

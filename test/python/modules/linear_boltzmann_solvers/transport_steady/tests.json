@@ -2056,7 +2056,7 @@
         "type": "FloatCompare",
         "key": "CONFIG_REJECTIONS_PASSED",
         "wordnum": 1,
-        "gold": 19,
+        "gold": 20,
         "abs_tol": 1e-12
       },
       {
@@ -2084,7 +2084,7 @@
         "type": "FloatCompare",
         "key": "CONFIG_REJECTIONS_PASSED",
         "wordnum": 1,
-        "gold": 19,
+        "gold": 20,
         "abs_tol": 1e-12
       },
       {
