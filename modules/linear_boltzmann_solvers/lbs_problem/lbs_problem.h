@@ -612,10 +612,10 @@ private:
   bool built_ = false;
   bool initial_condition_loaded_ = false;
   /**
-   * Identity of the last restart that this problem wrote or read: a run ID, chosen by rank 0 at
-   * the first write or taken from the restart that was read, and a generation that counts the
-   * writes. Every rank holds the same values, and every file of one restart records them, so a read
-   * detects files from different restarts, also of different runs.
+   * Identity of the restarts that this problem writes: a run ID, which rank 0 chooses at the
+   * first write, and a generation that counts the writes. Every rank holds the same values, and
+   * every file of one restart records them, so a read detects files from different restarts, also
+   * of different runs.
    */
   std::uint64_t restart_run_id_ = 0;
   std::uint64_t restart_generation_ = 0;

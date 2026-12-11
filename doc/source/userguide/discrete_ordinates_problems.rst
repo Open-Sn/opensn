@@ -305,9 +305,10 @@ rank reads only its own file, so the files may be on storage that only their
 own node can see. A read with a different rank count or partition reads the
 files of every writer rank on every rank, which needs storage that all ranks
 can see. A restart that cannot be read, that does not match the problem, or
-whose files come from different restarts raises an error on every rank. After
-such an error the problem holds partly loaded data, so create it again before
-solving.
+whose files come from different restarts raises an error on every rank. Files
+written before restarts recorded their run ID and generation cannot be checked
+for a common origin, so keep each such set of files together. After such an
+error the problem holds partly loaded data, so create it again before solving.
 
 .. warning::
 

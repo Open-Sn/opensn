@@ -173,9 +173,8 @@ MeshGenerator::SetupMesh(const std::shared_ptr<UnpartitionedMesh>& input_umesh,
   grid_ptr->SetExtruded(input_umesh->IsExtruded());
   grid_ptr->SetOrthoAttributes(input_umesh->GetOrthoAttributes());
   grid_ptr->SetGlobalVertexCount(input_umesh->GetVertices().size());
-  grid_ptr->ComputeGeometricInfo();
-
-  ComputeAndPrintStats(grid_ptr);
+  const auto local_error = CaptureLocalError([&]() { grid_ptr->ComputeGeometricInfo(); });
+  ComputeAndPrintStats(grid_ptr, local_error);
 
   return grid_ptr;
 }
@@ -262,12 +261,17 @@ MeshGenerator::Create(const ParameterBlock& params)
 }
 
 void
-MeshGenerator::ComputeAndPrintStats(const std::shared_ptr<Mesh>& grid)
+MeshGenerator::ComputeAndPrintStats(const std::shared_ptr<Mesh>& grid,
+                                    const std::optional<std::string>& local_error)
 {
-  const size_t num_local_cells = grid->GetLocalCellCount();
-  size_t num_global_cells = 0;
-
-  mpi_comm.all_reduce(num_local_cells, num_global_cells, mpi::op::sum<size_t>());
+  const size_t num_local_cells = grid and not local_error ? grid->GetLocalCellCount() : 0;
+  // A failure on any rank is counted in the cell-count reduction.
+  const size_t local_counts[2] = {num_local_cells, local_error ? size_t{1} : size_t{0}};
+  size_t global_counts[2] = {0, 0};
+  mpi_comm.all_reduce(local_counts, 2, global_counts, mpi::op::sum<size_t>());
+  if (global_counts[1] > 0)
+    ThrowLocalErrorOnEveryRank(local_error);
+  const size_t num_global_cells = global_counts[0];
 
   size_t max_num_local_cells = 0;
   mpi_comm.all_reduce(num_local_cells, max_num_local_cells, mpi::op::max<size_t>());

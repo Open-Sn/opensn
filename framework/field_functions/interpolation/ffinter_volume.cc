@@ -92,11 +92,16 @@ FieldFunctionInterpolationVolume::Execute()
         const size_t num_nodes = cell_mapping.GetNumNodes();
         const auto fe_vol_data = cell_mapping.MakeVolumetricFiniteElementData();
 
+        // A NaN field value is an error for every operation. std::fmax and std::fmin would skip
+        // it in the maximum and the minimum.
         std::vector<double> node_dof_values(num_nodes, 0.0);
         for (size_t i = 0; i < num_nodes; ++i)
         {
           const auto imap = sdm.MapDOFLocal(cell, i, uk_man, uid, cid);
           node_dof_values[i] = field_data[imap];
+          if (std::isnan(node_dof_values[i]))
+            throw std::logic_error("Field function value is NaN in cell " +
+                                   std::to_string(cell.global_id) + ".");
         }
 
         for (size_t i = 0; i < num_nodes; ++i)

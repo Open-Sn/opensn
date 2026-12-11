@@ -637,9 +637,8 @@ OrthogonalMeshGenerator::Execute()
   grid_ptr->SetExtruded(false);
   grid_ptr->SetOrthoAttributes({info.cell_counts[0], info.cell_counts[1], info.cell_counts[2]});
   grid_ptr->SetGlobalVertexCount(TotalVertexCount(info));
-  grid_ptr->ComputeGeometricInfo();
-
-  ComputeAndPrintStats(grid_ptr);
+  const auto local_error = CaptureLocalError([&]() { grid_ptr->ComputeGeometricInfo(); });
+  ComputeAndPrintStats(grid_ptr, local_error);
   mpi_comm.barrier();
 
   return grid_ptr;

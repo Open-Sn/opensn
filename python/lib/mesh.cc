@@ -459,8 +459,9 @@ WrapMeshGenerator(py::module& mesh)
     block_id_fieldname: str, default='BlockID'
         The name of the cell array that holds the block IDs of .vtu, .pvtu, ExodusII (.e) and
         EnSight Gold (.case) files. For ExodusII and EnSight Gold files, ``'BlockID'`` numbers the
-        blocks or parts in file order, and another name selects a per-element variable of the
-        file.
+        nonempty blocks or parts of the highest dimension in file order, starting at 0, and skips
+        lower-dimensional ones. For parts [volume A, surface S, volume B], B gets ID 1. Another
+        name selects a per-element variable of the file.
     boundary_id_fieldname: str, default=''
         The name of the field storing boundary-ids.
     coord_sys: {'cartesian', 'cylindrical', 'spherical'}

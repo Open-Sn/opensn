@@ -101,7 +101,7 @@ WrapLogicalVolume(py::module& logvol)
     Parameters
     ----------
     r: float, default=1.0
-        Radius of the cylinder. Must be finite.
+        Radius of the cylinder. Must be positive and finite.
     x0: float, default=0.0
         X-coordinate of the volume base.
     y0: float, default=0.0

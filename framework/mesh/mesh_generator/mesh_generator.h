@@ -6,6 +6,8 @@
 #include "framework/parameters/input_parameters.h"
 #include "framework/mesh/unpartitioned_mesh/unpartitioned_mesh.h"
 #include "mpicpp-lite/mpicpp-lite.h"
+#include <optional>
+#include <string>
 
 namespace mpi = mpicpp_lite;
 
@@ -86,7 +88,15 @@ protected:
                                          uint64_t global_id,
                                          int partition_id);
 
-  static void ComputeAndPrintStats(const std::shared_ptr<Mesh>& grid);
+  /**
+   * Computes and logs the mesh statistics. `local_error` is this rank's failure while setting up
+   * its part of the mesh, for example in Mesh::ComputeGeometricInfo, which makes no MPI calls. It
+   * is carried in the first reduction of the statistics, and every rank then throws the error of
+   * the lowest failing rank, so no rank is left waiting. `grid` may be null on a failing rank.
+   * Collective.
+   */
+  static void ComputeAndPrintStats(const std::shared_ptr<Mesh>& grid,
+                                   const std::optional<std::string>& local_error = std::nullopt);
 
   /// Broadcasts PIDs to other locations.
   static void

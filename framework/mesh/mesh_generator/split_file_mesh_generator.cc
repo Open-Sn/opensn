@@ -62,19 +62,26 @@ SplitFileMeshGenerator::Execute()
   if (mpi_comm.size() == num_partitions)
   {
     log.Log() << "Reading split-mesh";
-    // Each rank reads its own file without communication. An uncaught error stops every rank.
-    try
-    {
-      auto mesh_info = ReadSplitMesh();
-      grid_ptr = SetupLocalMesh(mesh_info);
-    }
-    catch (const std::ios_base::failure& error)
-    {
-      throw std::runtime_error("Failed to read split mesh " + file_prefix_ + "_" +
-                               std::to_string(mpi_comm.rank()) + ".cmesh. " + error.what());
-    }
-    grid_ptr->ComputeGeometricInfo();
-    ComputeAndPrintStats(grid_ptr);
+    // Each rank reads its own file without communication. A failure is carried in the first
+    // reduction of the mesh statistics and raised on every rank.
+    const auto local_error = CaptureLocalError(
+      [&]()
+      {
+        try
+        {
+          auto mesh_info = ReadSplitMesh();
+          grid_ptr = SetupLocalMesh(mesh_info);
+        }
+        catch (const std::ios_base::failure&)
+        {
+          throw std::runtime_error("Failed to read split mesh " + file_prefix_ + "_" +
+                                   std::to_string(mpi_comm.rank()) +
+                                   ".cmesh. The file is shorter than its contents require or "
+                                   "cannot be read.");
+        }
+        grid_ptr->ComputeGeometricInfo();
+      });
+    ComputeAndPrintStats(grid_ptr, local_error);
 
     log.Log() << "Done reading split-mesh files";
   }

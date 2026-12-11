@@ -129,7 +129,8 @@ public:
 
   /**
    * Compute the geometric data for the cells and faces in the mesh. Throws if a local or ghost cell
-   * has a nonfinite or nonpositive volume. Makes no MPI calls.
+   * has a nonfinite or nonpositive volume. Makes no MPI calls. The mesh generators raise such an
+   * error on every rank through MeshGenerator::ComputeAndPrintStats.
    */
   void ComputeGeometricInfo();
 

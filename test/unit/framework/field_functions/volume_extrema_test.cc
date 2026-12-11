@@ -9,6 +9,7 @@
 #include "gtest/gtest.h"
 #include <cmath>
 #include <filesystem>
+#include <stdexcept>
 
 using namespace opensn;
 
@@ -74,16 +75,63 @@ TEST(FieldFunctionInterpolationVolume, TransformedExtrema)
   interp.SetLogicalVolume(std::make_shared<RPPLogicalVolume>(params));
   interp.SetOperationFunction([](double value, unsigned int block_id)
                               { return block_id == 4 ? std::nan("") : value; });
-  for (const auto operation : {FieldFunctionInterpolationOperation::OP_SUM_FUNC,
-                               FieldFunctionInterpolationOperation::OP_MAX_FUNC})
+  const auto function_operations = {FieldFunctionInterpolationOperation::OP_SUM_FUNC,
+                                    FieldFunctionInterpolationOperation::OP_AVG_FUNC,
+                                    FieldFunctionInterpolationOperation::OP_MAX_FUNC,
+                                    FieldFunctionInterpolationOperation::OP_MIN_FUNC};
+  for (const auto operation : function_operations)
   {
+    SCOPED_TRACE(static_cast<int>(operation));
     interp.SetOperationType(operation);
     EXPECT_THROW(interp.Execute(), std::logic_error);
     EXPECT_THROW(interp.GetValue(), std::logic_error);
   }
+
+  // A function that throws in that cell raises an error on every rank too.
+  interp.SetOperationFunction(
+    [](double value, unsigned int block_id)
+    {
+      if (block_id == 4)
+        throw std::runtime_error("callback failed");
+      return value;
+    });
+  for (const auto operation : function_operations)
+  {
+    SCOPED_TRACE(static_cast<int>(operation));
+    interp.SetOperationType(operation);
+    EXPECT_THROW(interp.Execute(), std::logic_error);
+  }
+
   interp.SetOperationFunction([](double value, unsigned int /*block_id*/) { return value; });
+  interp.SetOperationType(FieldFunctionInterpolationOperation::OP_MAX_FUNC);
   interp.Execute();
   EXPECT_NEAR(interp.GetValue(), 4.0, 1.0e-12);
+  interp.SetOperationType(FieldFunctionInterpolationOperation::OP_MIN_FUNC);
+  interp.Execute();
+  EXPECT_NEAR(interp.GetValue(), 0.0, 1.0e-12);
+
+  // A function operation without a function is rejected on every rank.
+  FieldFunctionInterpolationVolume no_function;
+  no_function.SetLogicalVolume(std::make_shared<RPPLogicalVolume>(params));
+  no_function.AddFieldFunction(ff);
+  no_function.SetOperationType(FieldFunctionInterpolationOperation::OP_SUM_FUNC);
+  EXPECT_THROW(no_function.Execute(), std::logic_error);
+
+  // A NaN field value is rejected by every operation, also by the maximum and the minimum, which
+  // would otherwise skip it.
+  for (auto& cell : grid->GetLocalCells())
+    if (cell->global_id == 0)
+      values[sdm->MapDOFLocal(*cell, 0, unknowns, 0, 0)] = std::nan("");
+  ff->UpdateFieldVector(values);
+  for (const auto operation : {FieldFunctionInterpolationOperation::OP_SUM,
+                               FieldFunctionInterpolationOperation::OP_AVG,
+                               FieldFunctionInterpolationOperation::OP_MAX,
+                               FieldFunctionInterpolationOperation::OP_MIN})
+  {
+    SCOPED_TRACE(static_cast<int>(operation));
+    interp.SetOperationType(operation);
+    EXPECT_THROW(interp.Execute(), std::logic_error);
+  }
 }
 
 TEST(FieldFunctionGridBased, BatchedPointValues)
