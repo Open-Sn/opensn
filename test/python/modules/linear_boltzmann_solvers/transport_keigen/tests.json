@@ -2294,7 +2294,7 @@
   },
   {
     "file": "keigenvalue_transport_3d_5g_upscatter_slepc.py",
-    "comment": "3D 5G infinite-medium k-eigenvalue test with five groupsets, upscatter, analytic reference, and the SLEPc solver, cold and with a CMFD warm start",
+    "comment": "3D 5G infinite-medium k-eigenvalue test with five groupsets, upscatter, analytic reference, and the SLEPc solver, cold, with a CMFD warm start, and writing restart data that power iteration and the SLEPc solver continue from",
     "num_procs": 4,
     "requires_slepc": true,
     "checks": [
@@ -2303,7 +2303,10 @@
       {"type": "KeyValuePair", "key": "SLEPcPower k-eigenvalue:", "goldvalue": 0.647082071109, "abs_tol": 5e-06},
       {"type": "KeyValuePair", "key": "SLEPcPower converged:", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "SLEPcWarmStartCMFD k-eigenvalue:", "goldvalue": 0.647082071109, "abs_tol": 5e-06},
-      {"type": "KeyValuePair", "key": "SLEPcWarmStartCMFD converged:", "goldvalue": 1, "abs_tol": 0}
+      {"type": "KeyValuePair", "key": "SLEPcWarmStartCMFD converged:", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SLEPcRestart PI k-eigenvalue:", "goldvalue": 0.647082071109, "abs_tol": 5e-06},
+      {"type": "KeyValuePair", "key": "SLEPcRestart SLEPc k-eigenvalue:", "goldvalue": 0.647082071109, "abs_tol": 5e-06},
+      {"type": "KeyValuePair", "key": "SLEPcRestart fewer sweeps:", "goldvalue": 1, "abs_tol": 0}
     ]
   }
 ]

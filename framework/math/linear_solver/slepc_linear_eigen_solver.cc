@@ -17,6 +17,12 @@ SLEPcLinearEigenSolver::SLEPcLinearEigenSolver(IterativeMethod method,
 
 SLEPcLinearEigenSolver::~SLEPcLinearEigenSolver()
 {
+  ReleaseSystem();
+}
+
+void
+SLEPcLinearEigenSolver::ReleaseSystem() noexcept
+{
   MatDestroy(&A_);
   VecDestroy(&x_);
   EPSDestroy(&eps_);
@@ -44,6 +50,9 @@ SLEPcLinearEigenSolver::Setup()
   if (IsSystemSet())
     return;
 
+  // A setup that threw part way can leave some of the handles. Release them before creating new
+  // ones.
+  ReleaseSystem();
   OpenSnPETScCall(EPSCreate(opensn::mpi_comm, &eps_));
   SetMonitor();
   SetSystemSize();

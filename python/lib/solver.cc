@@ -2701,8 +2701,15 @@ WrapSLEPcKEigen(py::module& slv)
     :math:`(I - DL^{-1}MS)^{-1} DL^{-1}F` in scalar-flux space. Each application of the
     operator is a transport solve, converged by the groupset solvers and, with more than one
     groupset, by the across-groupset iteration, which makes up to ``max_ags_iterations``
-    passes. After the EPS converges, one more transport solve gives the k-eigenvalue as
-    the ratio of fission productions and the operator residual.
+    passes. After the EPS converges to the eigenvalue :math:`k_r` and the eigenvector
+    :math:`x`, one more transport solve gives :math:`y = A x / k_r`. The solver returns
+    :math:`k = k_r F(y) / F(x) = F(A x) / F(x)`, where :math:`F` is the fission production,
+    and the operator residual :math:`\|A x - k x\| / \|x\|`.
+
+    With ``read_restart_path``, :meth:`Initialize` reads the restart data, and the EPS, or the
+    warm start, starts from its flux. With ``restart_writes_enabled``, :meth:`Execute` writes
+    the eigenvector and the k-eigenvalue after the EPS, replacing the data that the warm start
+    writes.
 
     With ``acceleration``, an accelerated power iteration to ``warm_start_tol`` first gives the
     EPS its initial vector. The EPS residual test decides convergence either way. The warm start
@@ -2742,7 +2749,8 @@ WrapSLEPcKEigen(py::module& slv)
         leaves the choice to SLEPc, which uses 16 for one eigenpair.
     reset_phi0: bool, default=True
         If true, reinitializes scalar fluxes to 1.0. Otherwise the EPS, or the warm start,
-        starts from the current flux.
+        starts from the current flux if its fission production is positive and finite, and
+        from a flat flux of 1.0 otherwise.
     acceleration: pyopensn.solver.DiscreteOrdinatesKEigenAcceleration, optional
         Acceleration method of a power iteration that gives the EPS its initial vector.
     warm_start_tol: float, default=1.0e-4

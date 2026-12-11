@@ -1053,9 +1053,13 @@ The EPS works in scalar-flux space on the operator
 :math:`(I - DL^{-1}MS)^{-1} DL^{-1}F`. Each application of the operator is a
 transport solve with a fixed fission source. The groupset solvers converge it,
 and with more than one groupset, so does the across-groupset iteration, which
-makes up to ``max_ags_iterations`` passes, 100 by default. After the EPS converges, one more transport solve gives the
-k-eigenvalue as the ratio of fission productions, and the residual of the
-operator.
+makes up to ``max_ags_iterations`` passes, 100 by default.
+
+After the EPS converges to the eigenvalue :math:`k_r` and the eigenvector
+:math:`x`, one more transport solve gives :math:`y = A x / k_r`, where
+:math:`A` is the operator. The solver returns
+:math:`k = k_r F(y) / F(x) = F(A x) / F(x)`, where :math:`F` is the fission
+production, and the operator residual :math:`\|A x - k x\| / \|x\|`.
 
 Use it when:
 
@@ -1102,11 +1106,22 @@ Example:
    )
    solver.Initialize()
    solver.Execute()
-   print(solver.GetEigenvalue())
+   if solver.IsConverged():
+       print(solver.GetEigenvalue())
+   else:
+       print("Not converged, estimate", solver.GetEigenvalue())
 
 As with power iteration, the flux scale is arbitrary; see
 :ref:`keigen-flux-normalization`. The solver returns the eigenvector with the
-fission production of the initial flux.
+fission production of the initial flux. With ``reset_phi0=False``, the initial
+flux is the current flux if its fission production is positive and finite, and
+a flat flux of 1.0 otherwise.
+
+With ``read_restart_path``, :py:meth:`Initialize` reads the restart data, and
+the EPS, or the warm start, starts from its flux. With
+``restart_writes_enabled``, :py:meth:`Execute` writes the eigenvector and the
+k-eigenvalue after the EPS, replacing the data that the warm start writes. A
+:py:class:`pyopensn.solver.PowerIterationKEigenSolver` can continue from it.
 
 Warm start
 ----------

@@ -8,6 +8,10 @@ The homogeneous fully reflecting problem has a spatially constant solution.
 The reference k is the dominant eigenvalue of inv(T - S) F for the XS data in
 simple_5g_upscatter_fissile.xs. The SLEPc solver runs with Krylov-Schur, with the power
 method, and with Krylov-Schur after a CMFD-accelerated power-iteration warm start.
+
+A restart case writes restart data after a Krylov-Schur solve. Power iteration and the SLEPc
+power method then continue from it. Both give the reference k, and both need fewer
+than half the sweeps of the same solvers started from a flat flux.
 """
 
 import os
@@ -24,6 +28,7 @@ from pyopensn.aquad import GLCProductQuadrature3DXYZ
 from pyopensn.solver import (
     CMFDAcceleration,
     DiscreteOrdinatesProblem,
+    PowerIterationKEigenSolver,
     SLEPcKEigenSolver,
 )
 
@@ -94,7 +99,7 @@ def compute_reference_k():
     return k
 
 
-def make_problem():
+def make_problem(extra_options=None):
     nodes = [0.0, 1.0, 2.0]
     meshgen = OrthogonalMeshGenerator(node_sets=[nodes, nodes, nodes])
     grid = meshgen.Execute()
@@ -138,15 +143,20 @@ def make_problem():
             "use_precursors": False,
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": True,
+            **(extra_options or {}),
         },
         sweep_type=globals().get("sweep_type", "AAH"),
     )
 
 
+AGS_SETTINGS = {"max_ags_iterations": 200, "ags_tolerance": 1.0e-10}
+RESTART_STEM = "slepc_5g_restart/k5g"
+
+
 def run_solver(name):
     problem = make_problem()
     eigen_tolerance = 1.0e-9
-    ags_settings = {"max_ags_iterations": 200, "ags_tolerance": 1.0e-10}
+    ags_settings = AGS_SETTINGS
     if name == "SLEPcKrylovSchur":
         solver = SLEPcKEigenSolver(
             problem=problem,
@@ -193,6 +203,52 @@ def run_solver(name):
     return name, k, error
 
 
+def run_power_iteration(problem):
+    solver = PowerIterationKEigenSolver(
+        problem=problem, k_tol=1.0e-10, fission_source_tol=1.0e-8, max_iters=1000, **AGS_SETTINGS
+    )
+    solver.Initialize()
+    solver.Execute()
+    return solver.GetEigenvalue(), solver.GetNumSweeps()
+
+
+def run_slepc_power(problem):
+    solver = SLEPcKEigenSolver(
+        problem=problem, eps_type="power", max_iters=200, eigen_tol=1.0e-9, **AGS_SETTINGS
+    )
+    solver.Initialize()
+    solver.Execute()
+    return solver.GetEigenvalue(), solver.GetNumSweeps()
+
+
+def run_restart_case():
+    writer = SLEPcKEigenSolver(
+        problem=make_problem(
+            {"restart_writes_enabled": True, "write_restart_path": RESTART_STEM}
+        ),
+        eps_type="krylovschur",
+        max_iters=100,
+        eigen_tol=1.0e-9,
+        **AGS_SETTINGS,
+    )
+    writer.Initialize()
+    writer.Execute()
+
+    restart = {"read_restart_path": RESTART_STEM}
+    _, pi_cold_sweeps = run_power_iteration(make_problem())
+    pi_k, pi_sweeps = run_power_iteration(make_problem(restart))
+    _, slepc_cold_sweeps = run_slepc_power(make_problem())
+    slepc_k, slepc_sweeps = run_slepc_power(make_problem(restart))
+    fewer = pi_sweeps * 2 <= pi_cold_sweeps and slepc_sweeps * 2 <= slepc_cold_sweeps
+    if rank == 0:
+        print(f"SLEPcRestart PI k-eigenvalue: {pi_k:.12f}")
+        print(f"SLEPcRestart SLEPc k-eigenvalue: {slepc_k:.12f}")
+        print(f"SLEPcRestart PI sweeps: {pi_sweeps} (flat start {pi_cold_sweeps})")
+        print(f"SLEPcRestart SLEPc sweeps: {slepc_sweeps} (flat start {slepc_cold_sweeps})")
+        print(f"SLEPcRestart fewer sweeps: {int(fewer)}")
+    return [("SLEPcRestartPI", pi_k), ("SLEPcRestartSLEPc", slepc_k)]
+
+
 if __name__ == "__main__":
     num_procs = 4
     if size != num_procs:
@@ -211,6 +267,9 @@ if __name__ == "__main__":
     for solver_name in ("SLEPcKrylovSchur", "SLEPcPower", "SLEPcWarmStartCMFD"):
         name, k, error = run_solver(solver_name)
         if error > 5.0e-6:
+            failures.append(f"{name} k={k:.12f} differs from expected {EXPECTED_K:.12f}.")
+    for name, k in run_restart_case():
+        if abs(k - EXPECTED_K) > 5.0e-6:
             failures.append(f"{name} k={k:.12f} differs from expected {EXPECTED_K:.12f}.")
 
     if failures:
