@@ -95,15 +95,18 @@ DirectionGridTracer::DirectionGridTracer(std::shared_ptr<const HullSegmentTracer
     not std::is_sorted(excluded_triangles_.begin(), excluded_triangles_.end()),
     "The excluded triangles of a direction grid must be sorted.");
 
-  // The memory of the grid while it is built: the offsets of the bins, and each entry twice,
-  // with its bin while the entries are sorted and in the final list. Counted before it is
-  // allocated; num_bins <= 4096 keeps these products far from overflow. While the list of
-  // entries with their bins grows, its old and new storage coexist, which can exceed this count
-  // by up to a fifth near the limit. The outlines and the near triangles, which grow with the
-  // number of triangles and not with the number of bins, are not counted.
+  // The peak memory of the grid while it is built, counted before it is allocated; num_bins <=
+  // 4096 keeps these products far from overflow. It is the offsets of the bins and, for each
+  // entry, twice the entry with its bin and one outline: while the list of entries with their
+  // bins grows, its old and new storage coexist, and every outline goes with at least one
+  // entry. That also covers the end of the construction, where each entry is held with its bin,
+  // in the final list (smaller), and with at most one outline. The near triangles, at most one
+  // index per triangle of the hull, are not counted.
   const std::size_t total_bins = std::size_t{6} * num_bins_ * num_bins_;
   const std::size_t offsets_bytes = (total_bins + 1) * sizeof(std::size_t);
-  const std::size_t entry_bytes = sizeof(std::pair<std::size_t, Entry>) + sizeof(Entry);
+  const std::size_t entry_bytes = 2 * sizeof(std::pair<std::size_t, Entry>) + sizeof(Outline);
+  static_assert(sizeof(Entry) <= sizeof(std::pair<std::size_t, Entry>),
+                "The peak while the entries grow covers the end of the construction.");
   const auto TooLargeMessage = [&](const std::size_t num_entries)
   {
     std::ostringstream message;
@@ -241,6 +244,11 @@ DirectionGridTracer::DirectionGridTracer(std::shared_ptr<const HullSegmentTracer
             std::swap(outline.v[1], outline.v[2]);
           }
           outline_index = static_cast<std::uint32_t>(outlines_.size());
+          // As the entries below, the outlines grow to at most the entries counted, one more
+          // than those listed.
+          if (outlines_.size() == outlines_.capacity())
+            outlines_.reserve(
+              std::min(max_entries + 1, std::max<std::size_t>(2 * outlines_.size(), 1)));
           outlines_.push_back(outline);
         }
       }

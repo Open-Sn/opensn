@@ -417,6 +417,8 @@ BVHSegmentTracer::CollectCandidates(const Vector3& lower,
                                     HullTraceCounters& counters) const
 {
   CheckExcludedTriangles(excluded_triangles);
+  // An inverted box would select more outline edges of the shaft than it has planes for.
+  CheckCandidateBox(lower, upper);
   candidates.clear();
   ++counters.candidate_sets;
   if (nodes_.empty())

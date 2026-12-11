@@ -680,6 +680,30 @@ TEST(HullSegmentTracerTest, UnsortedExclusionsAreRejected)
   }
 }
 
+TEST(HullSegmentTracerTest, InvertedCandidateBoxIsRejected)
+{
+  const VoxelModel model(1, 1, 1, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
+  // A box inverted on two axes, with the apex between its corners on those axes: the shaft of
+  // the BVH tracer would select more outline edges than it has planes for.
+  const Vector3 lower(0.6, 0.6, 0.2);
+  const Vector3 upper(0.4, 0.4, 0.3);
+  const Vector3 apex(0.5, 0.5, 2.0);
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  for (const auto* backend : BACKENDS)
+  {
+    const auto tracer = HullSegmentTracer::Create(backend, model.Hull(false));
+    std::vector<std::uint32_t> candidates;
+    HullTraceCounters counters;
+    EXPECT_THROW(tracer->CollectCandidates(lower, upper, apex, {}, candidates, counters),
+                 std::invalid_argument);
+    EXPECT_THROW(
+      tracer->CollectCandidates(Vector3(nan, 0.4, 0.2), upper, apex, {}, candidates, counters),
+      std::invalid_argument);
+    // A box of one point is a box.
+    EXPECT_NO_THROW(tracer->CollectCandidates(upper, upper, apex, {}, candidates, counters));
+  }
+}
+
 TEST(HullSegmentTracerTest, ComputeMaterialLengthsDetectsInconsistentCrossings)
 {
   // 0 -> 1 at one quarter and 1 -> 2 at one half of a segment of length 4 that ends in 2.

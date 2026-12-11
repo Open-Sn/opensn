@@ -50,10 +50,10 @@ public:
    * and the number of bins each triangle covers: at 4096 bins, a cube seen from its center
    * already needs about 2e8 entries. The construction counts, with checked arithmetic, the
    * offsets and the entries before it allocates them, and throws TooLarge, with the estimate,
-   * as soon as their memory while the grid is built, the entries being held twice, would exceed
-   * max_bytes. The caller then traces with the tracer itself. While the list of entries grows,
-   * its memory can briefly exceed this count by up to a fifth; the outlines and the triangles
-   * near the apex, which do not grow with num_bins, are not counted.
+   * as soon as their peak memory while the grid is built would exceed max_bytes. The caller
+   * then traces with the tracer itself. The peak counts each entry twice with its bin, while
+   * the list of entries grows, and one outline per entry; only the indices of the triangles
+   * near the apex, at most one per triangle of the hull, are not counted.
    *
    * \param tracer Tracer of the hull, shared with the grid, which hands it the segments that do
    *        not end at the apex.

@@ -202,6 +202,17 @@ HullSegmentTracer::CheckExcludedTriangles(const std::vector<std::uint32_t>& excl
 }
 
 void
+HullSegmentTracer::CheckCandidateBox(const Vector3& lower, const Vector3& upper)
+{
+  const bool has_nan = std::isnan(lower.x) or std::isnan(lower.y) or std::isnan(lower.z) or
+                       std::isnan(upper.x) or std::isnan(upper.y) or std::isnan(upper.z);
+  const bool inverted = lower.x > upper.x or lower.y > upper.y or lower.z > upper.z;
+  OpenSnInvalidArgumentIf(
+    has_nan or inverted,
+    "The lower corner of the box of the start points must not exceed its upper corner.");
+}
+
+void
 HullSegmentTracer::SortCrossings(std::vector<HullCrossing>& crossings, const std::size_t first)
 {
   std::sort(
@@ -212,14 +223,15 @@ HullSegmentTracer::SortCrossings(std::vector<HullCrossing>& crossings, const std
 }
 
 void
-HullSegmentTracer::CollectCandidates(const Vector3& /*lower*/,
-                                     const Vector3& /*upper*/,
+HullSegmentTracer::CollectCandidates(const Vector3& lower,
+                                     const Vector3& upper,
                                      const Vector3& /*apex*/,
                                      const std::vector<std::uint32_t>& excluded_triangles,
                                      std::vector<std::uint32_t>& candidates,
                                      HullTraceCounters& counters) const
 {
   CheckExcludedTriangles(excluded_triangles);
+  CheckCandidateBox(lower, upper);
   const auto num_triangles = static_cast<std::uint32_t>(hull_->GetTriangles().size());
   candidates.clear();
   for (std::uint32_t triangle = 0; triangle < num_triangles; ++triangle)

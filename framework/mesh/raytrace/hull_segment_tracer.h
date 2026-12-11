@@ -259,7 +259,8 @@ public:
    * \param excluded_triangles Sorted indices of triangles to leave out.
    * \param candidates Indices of the candidate triangles, overwritten.
    * \param counters Counts of the work done, added to.
-   * \throw std::invalid_argument If excluded_triangles is not sorted.
+   * \throw std::invalid_argument If excluded_triangles is not sorted, or if lower exceeds upper
+   *        on an axis.
    */
   virtual void CollectCandidates(const Vector3& lower,
                                  const Vector3& upper,
@@ -370,6 +371,15 @@ protected:
    * \throw std::invalid_argument If excluded_triangles is not sorted.
    */
   static void CheckExcludedTriangles(const std::vector<std::uint32_t>& excluded_triangles);
+
+  /**
+   * Check that the box of CollectCandidates is a box.
+   *
+   * \param lower Lower corner of the box.
+   * \param upper Upper corner of the box.
+   * \throw std::invalid_argument If lower exceeds upper on an axis, or a coordinate is NaN.
+   */
+  static void CheckCandidateBox(const Vector3& lower, const Vector3& upper);
 };
 
 /**

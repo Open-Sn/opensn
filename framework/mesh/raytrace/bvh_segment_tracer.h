@@ -42,8 +42,11 @@ public:
              HullTraceCounters& counters) const override;
   using HullSegmentTracer::Trace;
 
-  // Searches the hierarchy once with the shaft of the box and the apex, the convex hull of the
-  // two: a box of the hierarchy that the shaft misses holds no candidate.
+  /**
+   * Collect the candidate triangles by one search of the hierarchy with the shaft of the box and
+   * the apex, the convex hull of the two: a box of the hierarchy that the shaft misses holds no
+   * candidate. See HullSegmentTracer::CollectCandidates.
+   */
   void CollectCandidates(const Vector3& lower,
                          const Vector3& upper,
                          const Vector3& apex,
