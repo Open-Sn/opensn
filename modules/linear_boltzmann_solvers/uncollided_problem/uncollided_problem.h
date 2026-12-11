@@ -210,7 +210,8 @@ protected:
   void BuildSweepOrdering(const SourcePoint& source_point);
 
   /// Returns the planes of the reflecting boundaries and appends an error for each invalid
-  /// boundary condition, including a reflecting boundary that the mesh extends beyond.
+  /// boundary condition, including a reflecting boundary that the mesh extends beyond or that
+  /// shares its plane with faces of another boundary.
   /// Collective.
   std::vector<ReflectionPlane> ComputeReflectionPlanes(std::vector<std::string>& errors) const;
 

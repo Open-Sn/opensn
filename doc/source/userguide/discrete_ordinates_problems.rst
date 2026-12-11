@@ -1004,7 +1004,9 @@ This construction supports up to three planar, mutually orthogonal symmetry
 planes, such as ``xmin``, ``ymin``, and ``zmin``. Each must bound the whole
 mesh: the mesh lies on the domain side of its plane, as on a face of its
 bounding box. A reflecting boundary on a re-entrant face of a non-convex mesh,
-which has cells beyond its plane, is rejected.
+which has cells beyond its plane, is rejected. Each must also cover its plane:
+a reflecting boundary that shares its plane with faces of another boundary,
+vacuum for instance, is rejected.
 
 .. code-block:: python
 

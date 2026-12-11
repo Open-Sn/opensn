@@ -983,14 +983,41 @@ UncollidedProblem::ComputeReflectionPlanes(std::vector<std::string>& errors) con
       opensn::mpi_comm.all_reduce(
         local_extremes.data(), 2, extremes.data(), mpi::op::max<double>());
     }
+    const double extent_tolerance = std::max(tolerance, 1.0e-8 * min_edge);
     const double beyond = extremes[1] - extremes[0];
-    if (beyond > std::max(tolerance, 1.0e-8 * min_edge))
+    if (beyond > extent_tolerance)
     {
       std::ostringstream message;
       message << "reflecting boundary \"" << name << "\" is not a symmetry plane: the mesh "
               << "extends " << std::scientific << std::setprecision(3) << beyond
               << " beyond its plane. A reflecting boundary must bound the whole mesh.";
       errors.emplace_back(message.str());
+      continue;
+    }
+
+    // The image across the plane reflects the whole plane, so every boundary face in it must be
+    // reflecting: a face of another boundary in the plane, vacuum for instance, would receive
+    // the flux of the image.
+    int other_faces_in_plane = 0;
+    for (const auto& cell : grid_->GetLocalCells())
+      for (const auto& face : cell->faces)
+        if (not face.has_neighbor and face.neighbor_id != boundary_id and
+            std::all_of(face.vertex_ids.begin(),
+                        face.vertex_ids.end(),
+                        [&](const auto vertex_id)
+                        {
+                          return std::abs(normal.Dot(grid_->GlobalVertex(vertex_id)) -
+                                          extremes[0]) <= extent_tolerance;
+                        }))
+          other_faces_in_plane = 1;
+    if (opensn::mpi_comm.size() > 1)
+      opensn::mpi_comm.all_reduce(other_faces_in_plane, mpi::op::max<int>());
+    if (other_faces_in_plane != 0)
+    {
+      errors.emplace_back("reflecting boundary \"" + name +
+                          "\" does not cover its plane: boundary faces of another boundary lie "
+                          "in it. The image across a reflecting plane requires the whole plane "
+                          "to be reflecting.");
       continue;
     }
     planes.push_back({boundary_id, normal, extremes[0], min_edge});

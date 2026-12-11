@@ -23,7 +23,8 @@ plane, so it is not a symmetry plane, and the problem rejects it on any number o
 option checks that a symmetry plane far from the origin is accepted: the top of a triangular
 prism mesh extruded to z = 1000000000.0000007, where the centroid of a triangular face rounds
 1.2e-7 below the plane of its vertices, more than the tolerance of the check, and that a point
-source given exactly on that plane is taken as on it, not as 1.2e-7 off it.
+source given exactly on that plane is taken as on it, not as 1.2e-7 off it. It also checks that
+a reflecting boundary covering only part of its plane, the rest being vacuum, is rejected.
 
 Prints:
   NonConvexHiddenMaxFlux: the largest scalar flux at points of cells that the source cannot see
@@ -38,6 +39,9 @@ Prints:
     rejected because the mesh extends beyond the reflecting plane.
   FarReflectingPlaneAccepted (reentrant_reflecting=True only): 1 if the problem with the
     reflecting top far from the origin, and a point source on it, was accepted.
+  NonConvexPartialPlaneRejected (reentrant_reflecting=True only): 1 if the problem was rejected
+    because its reflecting boundary, the part x < 1 of the bottom, shares the plane z = 0 with
+    the vacuum faces of the rest of the bottom.
 """
 
 import importlib
@@ -123,6 +127,7 @@ if __name__ == "__main__":
         os.remove(file_name)
     if reentrant_reflecting:
         rejected = False
+        partial_rejected = False
         try:
             UncollidedProblem(
                 mesh=grid,
@@ -137,6 +142,26 @@ if __name__ == "__main__":
             )
         except Exception as error:
             rejected = 'reflecting boundary "reentrant" is not a symmetry plane' in str(error)
+
+        # The part x < 1 of the bottom z = 0, reflecting, while the rest of the bottom is vacuum.
+        half_bottom = RPPLogicalVolume(xmin=-0.01, xmax=1.0, infy=True, zmin=-0.01, zmax=0.01)
+        grid.SetBoundaryIDFromLogicalVolume(half_bottom, "half_bottom", True)
+        try:
+            UncollidedProblem(
+                mesh=grid,
+                num_groups=1,
+                groupsets=[{"groups_from_to": [0, 0]}],
+                xs_map=[{"block_ids": [0], "xs": xs}],
+                point_sources=[PointSource(location=list(source), strength=[1.0])],
+                boundary_conditions=[{"name": "half_bottom", "type": "reflecting"}],
+                scattering_order=0,
+                method="ray_trace",
+                ray_tracer=ray_tracer,
+            )
+        except Exception as error:
+            partial_rejected = 'reflecting boundary "half_bottom" does not cover its plane' in str(
+                error
+            )
 
         top_z = 1000000000.0000007
         far_grid = extruded_mesh(
@@ -174,11 +199,14 @@ if __name__ == "__main__":
         if rank == 0:
             print(f"NonConvexReentrantPlaneRejected={int(rejected)}")
             print(f"FarReflectingPlaneAccepted={int(accepted)}")
+            print(f"NonConvexPartialPlaneRejected={int(partial_rejected)}")
             sys.stdout.flush()
         if not rejected:
             raise RuntimeError("A reflecting boundary that the mesh extends beyond was accepted.")
         if not accepted:
             raise RuntimeError("A symmetry plane far from the origin was rejected.")
+        if not partial_rejected:
+            raise RuntimeError("A reflecting boundary sharing its plane with another was accepted.")
     else:
         problem = UncollidedProblem(
             mesh=grid,

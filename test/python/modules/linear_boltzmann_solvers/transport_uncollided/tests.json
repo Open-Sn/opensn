@@ -4938,6 +4938,12 @@
         "key": "FarReflectingPlaneAccepted=",
         "goldvalue": 1,
         "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexPartialPlaneRejected=",
+        "goldvalue": 1,
+        "abs_tol": 0
       }
     ]
   },
@@ -4959,6 +4965,12 @@
       {
         "type": "KeyValuePair",
         "key": "FarReflectingPlaneAccepted=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NonConvexPartialPlaneRejected=",
         "goldvalue": 1,
         "abs_tol": 0
       }
