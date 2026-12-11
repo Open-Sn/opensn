@@ -461,7 +461,10 @@ WrapMeshGenerator(py::module& mesh)
         EnSight Gold (.case) files. For ExodusII and EnSight Gold files, ``'BlockID'`` numbers the
         nonempty blocks or parts of the highest dimension in file order, starting at 0, and skips
         lower-dimensional ones. For parts [volume A, surface S, volume B], B gets ID 1. Another
-        name selects a per-element variable of the file.
+        name selects a per-element variable of the file. The selected array or variable must be a
+        scalar with one value per cell, every value must be a finite integer in the range of a
+        32-bit int, and an ExodusII or EnSight Gold variable must be defined on every block or
+        part of the highest dimension.
     boundary_id_fieldname: str, default=''
         The name of the field storing boundary-ids.
     coord_sys: {'cartesian', 'cylindrical', 'spherical'}
