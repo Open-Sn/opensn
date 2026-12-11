@@ -832,8 +832,10 @@ MeshIO::FromEnsightGold(const UnpartitionedMesh::Options& options)
     GetBlocksOfDesiredDimension(grid_blocks, max_dimension - 1);
 
   // Process blocks
+  // The part index gives the "BlockID" array. Another block_id_fieldname names a per-element
+  // variable of the case file.
   SetBlockIDArrays(domain_grid_blocks);
-  auto ugrid = ConsolidateGridBlocks(domain_grid_blocks);
+  auto ugrid = ConsolidateGridBlocks(domain_grid_blocks, options.block_id_fieldname);
 
   // Copy Data
   // Block-IDs will get set form block-id arrays

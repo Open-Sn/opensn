@@ -27,6 +27,7 @@ public:
 
   void TestIntegration(int test_case, double ref_solution, int RiemannN = 0);
 
+  /// Writes the quadrature to CSV files that start with `file_base`. Only rank 0 writes them.
   void PrintQuadratureToFile(const std::string& file_base);
 
   void LocallyRefine(const Vector3& ref_dir, double cone_size, bool dir_as_plane_normal = false);

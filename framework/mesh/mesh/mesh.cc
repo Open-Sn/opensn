@@ -10,7 +10,6 @@
 #include "framework/data_types/ndarray.h"
 #include "framework/logging/log.h"
 #include "framework/utils/error.h"
-#include "framework/utils/collective_error.h"
 #include "framework/runtime.h"
 #include <algorithm>
 #include <array>
@@ -130,24 +129,20 @@ Mesh::GetUniqueBoundaryIDs() const
 void
 Mesh::ComputeGeometricInfo()
 {
-  // Only the ranks that own or ghost a cell compute its geometry, so a failure there, including a
-  // cell with a nonfinite or nonpositive volume, is raised on every rank.
-  RunWithCollectiveErrors<std::logic_error>(
-    [this]()
-    {
-      const auto compute_cell_geometry = [this](Cell& cell)
-      {
-        cell.ComputeGeometricInfo(this);
-        if (not std::isfinite(cell.volume) or cell.volume <= 0.0)
-          throw std::logic_error("Cell " + std::to_string(cell.global_id) +
-                                 " has a nonfinite or nonpositive volume. Check mesh geometry "
-                                 "and scale.");
-      };
-      for (auto& cell : local_cells_)
-        compute_cell_geometry(*cell);
-      for (const auto& ghost_id : GetGhostGlobalIDs())
-        compute_cell_geometry(GetGlobalCell(ghost_id));
-    });
+  // Each rank checks the cells it owns or ghosts, without communication. A rank that finds a bad
+  // cell throws, and an uncaught error stops every rank.
+  const auto compute_cell_geometry = [this](Cell& cell)
+  {
+    cell.ComputeGeometricInfo(this);
+    OpenSnLogicalErrorIf(
+      not std::isfinite(cell.volume) or cell.volume <= 0.0,
+      "Cell " + std::to_string(cell.global_id) +
+        " has a nonfinite or nonpositive volume. Check mesh geometry and scale.");
+  };
+  for (auto& cell : local_cells_)
+    compute_cell_geometry(*cell);
+  for (const auto& ghost_id : GetGhostGlobalIDs())
+    compute_cell_geometry(GetGlobalCell(ghost_id));
 }
 
 void

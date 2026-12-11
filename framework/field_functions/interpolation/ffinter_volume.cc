@@ -71,8 +71,9 @@ FieldFunctionInterpolationVolume::Execute()
   double local_sum = 0.0;
   double local_max = -std::numeric_limits<double>::infinity();
   double local_min = std::numeric_limits<double>::infinity();
-  // Only the ranks that own cells in the volume call the operation function, so a failure there,
-  // including an exception raised by a Python function, is raised on every rank.
+  // Only the ranks that own cells in the volume call the operation function. A failure there,
+  // including an exception raised by a Python function, is carried as one more value in the
+  // reduction of the operation, and then raised on every rank.
   const auto operation = [this](double value, const Cell& cell)
   {
     const double result = oper_function_(value, cell.block_id);
@@ -81,7 +82,7 @@ FieldFunctionInterpolationVolume::Execute()
                              std::to_string(cell.global_id) + ".");
     return result;
   };
-  RunWithCollectiveErrors<std::logic_error>(
+  const auto local_error = CaptureLocalError(
     [&]()
     {
       for (const uint64_t cell_local_id : cell_local_ids_inside_logvol_)
@@ -128,19 +129,31 @@ FieldFunctionInterpolationVolume::Execute()
       }
     });
 
+  const double failed = local_error ? 1.0 : 0.0;
+  const auto throw_if_any_failed = [&local_error](double any_failed)
+  {
+    if (any_failed > 0.0)
+      ThrowLocalErrorOnEveryRank<std::logic_error>(local_error);
+  };
+
   if (op_type_ == FieldFunctionInterpolationOperation::OP_SUM or
       op_type_ == FieldFunctionInterpolationOperation::OP_SUM_FUNC)
   {
-    mpi_comm.all_reduce(local_sum, op_value_, mpi::op::sum<double>());
+    double local_data[] = {local_sum, failed};
+    double global_data[] = {0.0, 0.0};
+    mpi_comm.all_reduce(local_data, 2, global_data, mpi::op::sum<double>());
+    throw_if_any_failed(global_data[1]);
+    op_value_ = global_data[0];
     OpenSnLogicalErrorIf(not std::isfinite(op_value_), "Volume integral is nonfinite.");
   }
   else if (op_type_ == FieldFunctionInterpolationOperation::OP_AVG or
            op_type_ == FieldFunctionInterpolationOperation::OP_AVG_FUNC)
   {
-    double local_data[] = {local_volume, local_sum};
-    double global_data[] = {0.0, 0.0};
+    double local_data[] = {local_volume, local_sum, failed};
+    double global_data[] = {0.0, 0.0, 0.0};
 
-    mpi_comm.all_reduce(local_data, 2, global_data, mpi::op::sum<double>());
+    mpi_comm.all_reduce(local_data, 3, global_data, mpi::op::sum<double>());
+    throw_if_any_failed(global_data[2]);
     double global_volume = global_data[0];
     double global_sum = global_data[1];
     OpenSnLogicalErrorIf(global_volume <= 0.0,
@@ -152,7 +165,11 @@ FieldFunctionInterpolationVolume::Execute()
   else if (op_type_ == FieldFunctionInterpolationOperation::OP_MAX or
            op_type_ == FieldFunctionInterpolationOperation::OP_MAX_FUNC)
   {
-    mpi_comm.all_reduce(local_max, op_value_, mpi::op::max<double>());
+    double local_data[] = {local_max, failed};
+    double global_data[] = {0.0, 0.0};
+    mpi_comm.all_reduce(local_data, 2, global_data, mpi::op::max<double>());
+    throw_if_any_failed(global_data[1]);
+    op_value_ = global_data[0];
     OpenSnLogicalErrorIf(not std::isfinite(op_value_),
                          "FieldFunctionInterpolationVolume::Execute: Logical volume contains "
                          "no cells.");
@@ -160,7 +177,12 @@ FieldFunctionInterpolationVolume::Execute()
   else if (op_type_ == FieldFunctionInterpolationOperation::OP_MIN or
            op_type_ == FieldFunctionInterpolationOperation::OP_MIN_FUNC)
   {
-    mpi_comm.all_reduce(local_min, op_value_, mpi::op::min<double>());
+    // The flag is negated, so that the minimum finds it.
+    double local_data[] = {local_min, -failed};
+    double global_data[] = {0.0, 0.0};
+    mpi_comm.all_reduce(local_data, 2, global_data, mpi::op::min<double>());
+    throw_if_any_failed(-global_data[1]);
+    op_value_ = global_data[0];
     OpenSnLogicalErrorIf(not std::isfinite(op_value_),
                          "FieldFunctionInterpolationVolume::Execute: Logical volume contains "
                          "no cells.");

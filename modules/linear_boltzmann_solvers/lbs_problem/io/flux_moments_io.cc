@@ -40,92 +40,83 @@ LBSSolverIO::WriteFluxMoments(
     (role == FluxSolutionRole::ADJOINT) != (orientation != AdjointFluxOrientation::UNSPECIFIED),
     "An adjoint flux file must specify its orientation, while a non-adjoint file must not.");
 
-  // Each rank writes its own file. A failure on one rank is raised on every rank, so that a script
-  // that catches it does not leave the other ranks waiting in a later collective.
-  RunWithCollectiveErrors(
-    [&]()
+  log.Log() << "Writing flux moments to " << file_base;
+
+  const auto& grid = lbs_problem.GetGrid();
+  const auto& discretization = lbs_problem.GetSpatialDiscretization();
+  const auto& transport_views = lbs_problem.GetCellTransportViews();
+
+  auto num_moments = lbs_problem.GetNumMoments();
+  auto num_groups = lbs_problem.GetNumGroups();
+  auto num_local_cells = grid->GetLocalCellCount();
+  auto num_local_nodes = discretization.GetNumLocalNodes();
+  auto num_local_dofs = num_local_nodes * num_moments * num_groups;
+  OpenSnLogicalErrorIf(src.size() != num_local_dofs, "Incompatible flux moments vector provided.");
+
+  // Open file only after the arguments are validated, since H5F_ACC_TRUNC discards existing data
+  std::string file_name = file_base + std::to_string(opensn::mpi_comm.rank()) + ".h5";
+  const H5FileHandle file(H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
+  OpenSnLogicalErrorIf(file.Id() < 0, "Failed to open " + file_name + ".");
+
+  // Write number of moments and groups to the root of the h5 file
+  bool success = true;
+  success &= H5CreateAttribute(file.Id(), "num_moments", num_moments);
+  success &= H5CreateAttribute(file.Id(), "num_groups", num_groups);
+  success &= H5CreateAttribute(file.Id(), "solution_role", static_cast<unsigned int>(role));
+  success &=
+    H5CreateAttribute(file.Id(), "adjoint_orientation", static_cast<unsigned int>(orientation));
+
+  std::vector<uint64_t> cell_ids, num_cell_nodes;
+  cell_ids.reserve(num_local_cells);
+  num_cell_nodes.reserve(num_local_cells);
+
+  std::vector<double> nodes_x, nodes_y, nodes_z;
+  nodes_x.reserve(num_local_nodes);
+  nodes_y.reserve(num_local_nodes);
+  nodes_z.reserve(num_local_nodes);
+  // Loop through mesh nodes and store data
+  for (const auto& cell : grid->GetLocalCells())
+  {
+    cell_ids.push_back(cell->global_id);
+    num_cell_nodes.push_back(discretization.GetCellNumNodes(*cell));
+
+    const auto& nodes = discretization.GetCellNodeLocations(*cell);
+    for (const auto& node : nodes)
     {
-      log.Log() << "Writing flux moments to " << file_base;
+      nodes_x.push_back(node.x);
+      nodes_y.push_back(node.y);
+      nodes_z.push_back(node.z);
+    }
+  }
 
-      const auto& grid = lbs_problem.GetGrid();
-      const auto& discretization = lbs_problem.GetSpatialDiscretization();
-      const auto& transport_views = lbs_problem.GetCellTransportViews();
+  // Write mesh data to h5 inside the mesh group
+  success &= H5CreateGroup(file.Id(), "mesh");
+  success &= H5CreateAttribute(file.Id(), "mesh/num_local_cells", num_local_cells);
+  success &= H5CreateAttribute(file.Id(), "mesh/num_local_nodes", num_local_nodes);
+  success &= H5WriteDataset1D(file.Id(), "mesh/cell_ids", cell_ids);
+  success &= H5WriteDataset1D(file.Id(), "mesh/num_cell_nodes", num_cell_nodes);
+  success &= H5WriteDataset1D(file.Id(), "mesh/nodes_x", nodes_x);
+  success &= H5WriteDataset1D(file.Id(), "mesh/nodes_y", nodes_y);
+  success &= H5WriteDataset1D(file.Id(), "mesh/nodes_z", nodes_z);
 
-      auto num_moments = lbs_problem.GetNumMoments();
-      auto num_groups = lbs_problem.GetNumGroups();
-      auto num_local_cells = grid->GetLocalCellCount();
-      auto num_local_nodes = discretization.GetNumLocalNodes();
-      auto num_local_dofs = num_local_nodes * num_moments * num_groups;
-      OpenSnLogicalErrorIf(src.size() != num_local_dofs,
-                           "Incompatible flux moments vector provided.");
+  // Loop through dof and store flux values
+  std::vector<double> values;
+  values.reserve(num_local_dofs);
+  for (const auto& cell : grid->GetLocalCells())
+  {
+    const auto& transport_view = transport_views[cell->local_id];
+    for (uint64_t i = 0; i < discretization.GetCellNumNodes(*cell); ++i)
+      for (unsigned int m = 0; m < num_moments; ++m)
+        for (unsigned int g = 0; g < num_groups; ++g)
+          values.push_back(src[transport_view.MapDOF(i, m, g)]);
+  }
 
-      // Open file only after the arguments are validated, since H5F_ACC_TRUNC discards existing
-      // data
-      std::string file_name = file_base + std::to_string(opensn::mpi_comm.rank()) + ".h5";
-      const H5FileHandle file(
-        H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
-      OpenSnLogicalErrorIf(file.Id() < 0, "Failed to open " + file_name + ".");
-
-      // Write number of moments and groups to the root of the h5 file
-      bool success = true;
-      success &= H5CreateAttribute(file.Id(), "num_moments", num_moments);
-      success &= H5CreateAttribute(file.Id(), "num_groups", num_groups);
-      success &= H5CreateAttribute(file.Id(), "solution_role", static_cast<unsigned int>(role));
-      success &=
-        H5CreateAttribute(file.Id(), "adjoint_orientation", static_cast<unsigned int>(orientation));
-
-      std::vector<uint64_t> cell_ids, num_cell_nodes;
-      cell_ids.reserve(num_local_cells);
-      num_cell_nodes.reserve(num_local_cells);
-
-      std::vector<double> nodes_x, nodes_y, nodes_z;
-      nodes_x.reserve(num_local_nodes);
-      nodes_y.reserve(num_local_nodes);
-      nodes_z.reserve(num_local_nodes);
-      // Loop through mesh nodes and store data
-      for (const auto& cell : grid->GetLocalCells())
-      {
-        cell_ids.push_back(cell->global_id);
-        num_cell_nodes.push_back(discretization.GetCellNumNodes(*cell));
-
-        const auto& nodes = discretization.GetCellNodeLocations(*cell);
-        for (const auto& node : nodes)
-        {
-          nodes_x.push_back(node.x);
-          nodes_y.push_back(node.y);
-          nodes_z.push_back(node.z);
-        }
-      }
-
-      // Write mesh data to h5 inside the mesh group
-      success &= H5CreateGroup(file.Id(), "mesh");
-      success &= H5CreateAttribute(file.Id(), "mesh/num_local_cells", num_local_cells);
-      success &= H5CreateAttribute(file.Id(), "mesh/num_local_nodes", num_local_nodes);
-      success &= H5WriteDataset1D(file.Id(), "mesh/cell_ids", cell_ids);
-      success &= H5WriteDataset1D(file.Id(), "mesh/num_cell_nodes", num_cell_nodes);
-      success &= H5WriteDataset1D(file.Id(), "mesh/nodes_x", nodes_x);
-      success &= H5WriteDataset1D(file.Id(), "mesh/nodes_y", nodes_y);
-      success &= H5WriteDataset1D(file.Id(), "mesh/nodes_z", nodes_z);
-
-      // Loop through dof and store flux values
-      std::vector<double> values;
-      values.reserve(num_local_dofs);
-      for (const auto& cell : grid->GetLocalCells())
-      {
-        const auto& transport_view = transport_views[cell->local_id];
-        for (uint64_t i = 0; i < discretization.GetCellNumNodes(*cell); ++i)
-          for (unsigned int m = 0; m < num_moments; ++m)
-            for (unsigned int g = 0; g < num_groups; ++g)
-              values.push_back(src[transport_view.MapDOF(i, m, g)]);
-      }
-
-      // Write flux values to h5 and close file
-      success &= H5WriteDataset1D(file.Id(), "values", values);
-      success = success and H5Fflush(file.Id(), H5F_SCOPE_LOCAL) >= 0;
-      OpenSnLogicalErrorIf(not success,
-                           "Failed to write " + file_name + " on rank " +
-                             std::to_string(opensn::mpi_comm.rank()) + ".");
-    });
+  // Write flux values to h5 and close file
+  success &= H5WriteDataset1D(file.Id(), "values", values);
+  success = success and H5Fflush(file.Id(), H5F_SCOPE_LOCAL) >= 0;
+  OpenSnLogicalErrorIf(not success,
+                       "Failed to write " + file_name + " on rank " +
+                         std::to_string(opensn::mpi_comm.rank()) + ".");
 }
 
 LBSSolverIO::FileMeshNodes

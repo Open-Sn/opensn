@@ -14,6 +14,7 @@
 #include "framework/math/math_time_stepping.h"
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <limits>
 #include <string>
 
@@ -146,13 +147,13 @@ VolumetricSource::Initialize(const LBSProblem& lbs_problem)
     is_subscriber_[local_id] = true;
 
   // Only the ranks that own subscribing cells evaluate the function, so a function that returns
-  // the wrong number of group values is found here, on every rank, before a solve uses it.
-  if (function_)
-    RunWithCollectiveErrors<std::invalid_argument>(
+  // the wrong number of group values is found here, before a solve uses it. The failure is counted
+  // in the reduction of the subscriber counts, which every rank makes anyway.
+  std::optional<std::string> local_error;
+  if (function_ and not subscribers_.empty())
+    local_error = CaptureLocalError(
       [&]()
       {
-        if (subscribers_.empty())
-          return;
         const auto& cell = grid->GetLocalCell(subscribers_.front());
         const auto num_groups = lbs_problem.GetNumGroups();
         const auto values = (*function_)(cell.centroid, num_groups);
@@ -163,7 +164,12 @@ VolumetricSource::Initialize(const LBSProblem& lbs_problem)
       });
 
   num_local_subsribers_ = subscribers_.size();
-  mpi_comm.all_reduce(num_local_subsribers_, num_global_subscribers_, mpi::op::sum<size_t>());
+  const size_t local_counts[2] = {num_local_subsribers_, local_error ? size_t{1} : size_t{0}};
+  size_t global_counts[2] = {0, 0};
+  mpi_comm.all_reduce(local_counts, 2, global_counts, mpi::op::sum<size_t>());
+  if (global_counts[1] > 0)
+    ThrowLocalErrorOnEveryRank<std::invalid_argument>(local_error);
+  num_global_subscribers_ = global_counts[0];
 
   log.LogAllVerbose1() << "Volumetric source #" << id_ << " has " << num_local_subsribers_
                        << " subscribing cells on processor " << opensn::mpi_comm.rank();

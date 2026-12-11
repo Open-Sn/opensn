@@ -10,6 +10,17 @@
     ]
   },
   {
+    "file": "ensight_block_id_field.py",
+    "comment": "EnSight Gold import takes block IDs from a named per-element variable; the default numbers the parts",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "EnSight import took the block IDs from the material variable"
+      }
+    ]
+  },
+  {
     "file": "vtu_import_ids.py",
     "num_procs": 1,
     "checks": [

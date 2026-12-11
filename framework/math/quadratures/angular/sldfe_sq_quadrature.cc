@@ -686,6 +686,9 @@ SLDFEsqQuadrature::TestIntegration(int test_case, double ref_solution, int Riema
 void
 SLDFEsqQuadrature::PrintQuadratureToFile(const std::string& file_base)
 {
+  // Every rank holds the same quadrature, so only rank 0 writes it.
+  if (opensn::mpi_comm.rank() != 0)
+    return;
   log.Log() << "Writing SLDFEsq quadrature to file";
 
   std::ofstream vert_file, cell_file, points_file;

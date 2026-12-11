@@ -128,8 +128,8 @@ public:
   std::vector<uint64_t> GetUniqueBoundaryIDs() const;
 
   /**
-   * Compute the geometric data for the cells and faces in the mesh. Throws on every rank if a cell
-   * has a nonfinite or nonpositive volume. Collective.
+   * Compute the geometric data for the cells and faces in the mesh. Throws if a local or ghost cell
+   * has a nonfinite or nonpositive volume. Makes no MPI calls.
    */
   void ComputeGeometricInfo();
 
