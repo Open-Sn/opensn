@@ -1232,6 +1232,150 @@
   },
   {
     "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull with 3 groups on 1 rank, hexahedra: the groups are corrected on 1 rank. Same flux sum and analytic error as on 1 rank, balance closed, and the same scale factors in the diagnostics file, which rank 0 assembles from the correcting ranks",
+    "num_procs": 1,
+    "args": [
+      "mesh_type=\"hexahedra\"",
+      "num_groups=3"
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_hexahedra_3g_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0153673447,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.768558926928378,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelDiagnosticsCells=",
+        "goldvalue": 4096,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelDiagnosticsAlphaChecksum=",
+        "goldvalue": 98285.9254236892,
+        "rel_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull with 3 groups on 2 ranks, hexahedra: the groups are split between 2 correcting ranks (2 groups and 1). Same flux sum and analytic error as on 1 rank, balance closed, and the same scale factors in the diagnostics file, which rank 0 assembles from the correcting ranks",
+    "num_procs": 2,
+    "args": [
+      "mesh_type=\"hexahedra\"",
+      "num_groups=3"
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_hexahedra_3g_np2",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0153673447,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.768558926928378,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelDiagnosticsCells=",
+        "goldvalue": 4096,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelDiagnosticsAlphaChecksum=",
+        "goldvalue": 98285.9254236892,
+        "rel_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
+    "comment": "Every cell ray traced against the material hull with 3 groups on 4 ranks, hexahedra: the groups are split among 3 correcting ranks, one group each, with a fourth rank that corrects nothing. Same flux sum and analytic error as on 1 rank, balance closed, and the same scale factors in the diagnostics file, which rank 0 assembles from the correcting ranks",
+    "num_procs": 4,
+    "args": [
+      "mesh_type=\"hexahedra\"",
+      "num_groups=3"
+    ],
+    "outfileprefix": "uncollided_ray_trace_parallel_hexahedra_3g_np4",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelMaxRelativeError=",
+        "goldvalue": 0.0153673447,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelFluxSum=",
+        "goldvalue": 0.768558926928378,
+        "rel_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelDiagnosticsCells=",
+        "goldvalue": 4096,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RayTraceParallelDiagnosticsAlphaChecksum=",
+        "goldvalue": 98285.9254236892,
+        "rel_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "uncollided_ray_trace_parallel.py",
     "comment": "Every cell ray traced against the material hull on 1 rank, prisms: analytic reference, partition-independent flux, balance to round-off",
     "num_procs": 1,
     "args": [
@@ -1565,7 +1709,7 @@
   },
   {
     "file": "uncollided_ray_trace_parallel.py",
-    "comment": "Every cell ray traced against the material hull on 1 rank, hexahedra, one hull search per cell: same flux, and the numbers of paths, segments and crossings, in all and by cell, of a run that tests every triangle against every path (hull_tracer_backend=\"brute_force\")",
+    "comment": "Every cell ray traced against the material hull on 1 rank, hexahedra, one hull search per cell: same flux and numbers of paths and segments as on other ranks and searches, and the same crossings, in all and in each cell, as a solve in the same run that searches the hull for each path alone (hull_tracer_search=\"segment\")",
     "num_procs": 1,
     "args": [
       "mesh_type=\"hexahedra\"",
@@ -1611,9 +1755,9 @@
       },
       {
         "type": "KeyValuePair",
-        "key": "Crossings                =",
-        "goldvalue": 1785095.0,
-        "abs_tol": 0.0
+        "key": "RayTraceParallelCrossingsMatchSegmentSearch=",
+        "goldvalue": 1,
+        "abs_tol": 0
       },
       {
         "type": "KeyValuePair",
@@ -1635,15 +1779,15 @@
       },
       {
         "type": "KeyValuePair",
-        "key": "Most crossings in a cell =",
-        "goldvalue": 1176.0,
-        "abs_tol": 0.0
+        "key": "RayTraceParallelCellCrossingsMatchSegmentSearch=",
+        "goldvalue": 1,
+        "abs_tol": 0
       }
     ]
   },
   {
     "file": "uncollided_ray_trace_parallel.py",
-    "comment": "Every cell ray traced against the material hull on 4 ranks, hexahedra, hull triangles binned by direction from the source: same flux, and the numbers of paths, segments and crossings, in all and by cell, of a run that tests every triangle against every path (hull_tracer_backend=\"brute_force\")",
+    "comment": "Every cell ray traced against the material hull on 4 ranks, hexahedra, hull triangles binned by direction from the source: same flux and numbers of paths and segments as on other ranks and searches, and the same crossings, in all and in each cell, as a solve in the same run that searches the hull for each path alone (hull_tracer_search=\"segment\")",
     "num_procs": 4,
     "args": [
       "mesh_type=\"hexahedra\"",
@@ -1689,9 +1833,9 @@
       },
       {
         "type": "KeyValuePair",
-        "key": "Crossings                =",
-        "goldvalue": 1785095.0,
-        "abs_tol": 0.0
+        "key": "RayTraceParallelCrossingsMatchSegmentSearch=",
+        "goldvalue": 1,
+        "abs_tol": 0
       },
       {
         "type": "KeyValuePair",
@@ -1713,15 +1857,15 @@
       },
       {
         "type": "KeyValuePair",
-        "key": "Most crossings in a cell =",
-        "goldvalue": 1176.0,
-        "abs_tol": 0.0
+        "key": "RayTraceParallelCellCrossingsMatchSegmentSearch=",
+        "goldvalue": 1,
+        "abs_tol": 0
       }
     ]
   },
   {
     "file": "uncollided_ray_trace_parallel.py",
-    "comment": "Every cell ray traced against the material hull on 2 ranks, prisms, one hull search per cell: same flux, and the numbers of paths, segments and crossings, in all and by cell, of a run that tests every triangle against every path (hull_tracer_backend=\"brute_force\")",
+    "comment": "Every cell ray traced against the material hull on 2 ranks, prisms, one hull search per cell: same flux and numbers of paths and segments as on other ranks and searches, and the same crossings, in all and in each cell, as a solve in the same run that searches the hull for each path alone (hull_tracer_search=\"segment\")",
     "num_procs": 2,
     "args": [
       "mesh_type=\"prisms\"",
@@ -1773,9 +1917,9 @@
       },
       {
         "type": "KeyValuePair",
-        "key": "Crossings                =",
-        "goldvalue": 2566106.0,
-        "abs_tol": 0.0
+        "key": "RayTraceParallelCrossingsMatchSegmentSearch=",
+        "goldvalue": 1,
+        "abs_tol": 0
       },
       {
         "type": "KeyValuePair",
@@ -1797,15 +1941,15 @@
       },
       {
         "type": "KeyValuePair",
-        "key": "Most crossings in a cell =",
-        "goldvalue": 594.0,
-        "abs_tol": 0.0
+        "key": "RayTraceParallelCellCrossingsMatchSegmentSearch=",
+        "goldvalue": 1,
+        "abs_tol": 0
       }
     ]
   },
   {
     "file": "uncollided_ray_trace_parallel.py",
-    "comment": "Every cell ray traced against the material hull on 1 rank, prisms, hull triangles binned by direction from the source: same flux, and the numbers of paths, segments and crossings, in all and by cell, of a run that tests every triangle against every path (hull_tracer_backend=\"brute_force\")",
+    "comment": "Every cell ray traced against the material hull on 1 rank, prisms, hull triangles binned by direction from the source: same flux and numbers of paths and segments as on other ranks and searches, and the same crossings, in all and in each cell, as a solve in the same run that searches the hull for each path alone (hull_tracer_search=\"segment\")",
     "num_procs": 1,
     "args": [
       "mesh_type=\"prisms\"",
@@ -1857,9 +2001,9 @@
       },
       {
         "type": "KeyValuePair",
-        "key": "Crossings                =",
-        "goldvalue": 2566106.0,
-        "abs_tol": 0.0
+        "key": "RayTraceParallelCrossingsMatchSegmentSearch=",
+        "goldvalue": 1,
+        "abs_tol": 0
       },
       {
         "type": "KeyValuePair",
@@ -1881,15 +2025,15 @@
       },
       {
         "type": "KeyValuePair",
-        "key": "Most crossings in a cell =",
-        "goldvalue": 594.0,
-        "abs_tol": 0.0
+        "key": "RayTraceParallelCellCrossingsMatchSegmentSearch=",
+        "goldvalue": 1,
+        "abs_tol": 0
       }
     ]
   },
   {
     "file": "uncollided_ray_trace_parallel.py",
-    "comment": "Every cell ray traced against the material hull on 2 ranks, tetrahedra, hull triangles binned by direction from the source: same flux, and the numbers of paths, segments and crossings, in all and by cell, of a run that tests every triangle against every path (hull_tracer_backend=\"brute_force\")",
+    "comment": "Every cell ray traced against the material hull on 2 ranks, tetrahedra, hull triangles binned by direction from the source: same flux and numbers of paths and segments as on other ranks and searches, and the same crossings, in all and in each cell, as a solve in the same run that searches the hull for each path alone (hull_tracer_search=\"segment\")",
     "num_procs": 2,
     "args": [
       "mesh_type=\"tetrahedra\"",
@@ -1935,9 +2079,9 @@
       },
       {
         "type": "KeyValuePair",
-        "key": "Crossings                =",
-        "goldvalue": 19168.0,
-        "abs_tol": 0.0
+        "key": "RayTraceParallelCrossingsMatchSegmentSearch=",
+        "goldvalue": 1,
+        "abs_tol": 0
       },
       {
         "type": "KeyValuePair",
@@ -1959,15 +2103,15 @@
       },
       {
         "type": "KeyValuePair",
-        "key": "Most crossings in a cell =",
-        "goldvalue": 1490.0,
-        "abs_tol": 0.0
+        "key": "RayTraceParallelCellCrossingsMatchSegmentSearch=",
+        "goldvalue": 1,
+        "abs_tol": 0
       }
     ]
   },
   {
     "file": "uncollided_ray_trace_parallel.py",
-    "comment": "Every cell ray traced against the material hull on 4 ranks, tetrahedra, one hull search per cell: same flux, and the numbers of paths, segments and crossings, in all and by cell, of a run that tests every triangle against every path (hull_tracer_backend=\"brute_force\")",
+    "comment": "Every cell ray traced against the material hull on 4 ranks, tetrahedra, one hull search per cell: same flux and numbers of paths and segments as on other ranks and searches, and the same crossings, in all and in each cell, as a solve in the same run that searches the hull for each path alone (hull_tracer_search=\"segment\")",
     "num_procs": 4,
     "args": [
       "mesh_type=\"tetrahedra\"",
@@ -2013,9 +2157,9 @@
       },
       {
         "type": "KeyValuePair",
-        "key": "Crossings                =",
-        "goldvalue": 19168.0,
-        "abs_tol": 0.0
+        "key": "RayTraceParallelCrossingsMatchSegmentSearch=",
+        "goldvalue": 1,
+        "abs_tol": 0
       },
       {
         "type": "KeyValuePair",
@@ -2037,15 +2181,15 @@
       },
       {
         "type": "KeyValuePair",
-        "key": "Most crossings in a cell =",
-        "goldvalue": 1490.0,
-        "abs_tol": 0.0
+        "key": "RayTraceParallelCellCrossingsMatchSegmentSearch=",
+        "goldvalue": 1,
+        "abs_tol": 0
       }
     ]
   },
   {
     "file": "uncollided_ray_trace_parallel.py",
-    "comment": "Every cell ray traced against the material hull on 1 rank, reflecting, one hull search per cell: same flux, and the numbers of paths, segments and crossings, in all and by cell, of a run that tests every triangle against every path (hull_tracer_backend=\"brute_force\")",
+    "comment": "Every cell ray traced against the material hull on 1 rank, reflecting, one hull search per cell: same flux and numbers of paths and segments as on other ranks and searches, and the same crossings, in all and in each cell, as a solve in the same run that searches the hull for each path alone (hull_tracer_search=\"segment\")",
     "num_procs": 1,
     "args": [
       "mesh_type=\"reflecting\"",
@@ -2079,9 +2223,9 @@
       },
       {
         "type": "KeyValuePair",
-        "key": "Crossings                =",
-        "goldvalue": 51651.0,
-        "abs_tol": 0.0
+        "key": "RayTraceParallelCrossingsMatchSegmentSearch=",
+        "goldvalue": 1,
+        "abs_tol": 0
       },
       {
         "type": "KeyValuePair",
@@ -2103,15 +2247,15 @@
       },
       {
         "type": "KeyValuePair",
-        "key": "Most crossings in a cell =",
-        "goldvalue": 226.0,
-        "abs_tol": 0.0
+        "key": "RayTraceParallelCellCrossingsMatchSegmentSearch=",
+        "goldvalue": 1,
+        "abs_tol": 0
       }
     ]
   },
   {
     "file": "uncollided_ray_trace_parallel.py",
-    "comment": "Every cell ray traced against the material hull on 2 ranks, reflecting, hull triangles binned by direction from the source: same flux, and the numbers of paths, segments and crossings, in all and by cell, of a run that tests every triangle against every path (hull_tracer_backend=\"brute_force\")",
+    "comment": "Every cell ray traced against the material hull on 2 ranks, reflecting, hull triangles binned by direction from the source: same flux and numbers of paths and segments as on other ranks and searches, and the same crossings, in all and in each cell, as a solve in the same run that searches the hull for each path alone (hull_tracer_search=\"segment\")",
     "num_procs": 2,
     "args": [
       "mesh_type=\"reflecting\"",
@@ -2145,9 +2289,9 @@
       },
       {
         "type": "KeyValuePair",
-        "key": "Crossings                =",
-        "goldvalue": 51651.0,
-        "abs_tol": 0.0
+        "key": "RayTraceParallelCrossingsMatchSegmentSearch=",
+        "goldvalue": 1,
+        "abs_tol": 0
       },
       {
         "type": "KeyValuePair",
@@ -2169,9 +2313,9 @@
       },
       {
         "type": "KeyValuePair",
-        "key": "Most crossings in a cell =",
-        "goldvalue": 226.0,
-        "abs_tol": 0.0
+        "key": "RayTraceParallelCellCrossingsMatchSegmentSearch=",
+        "goldvalue": 1,
+        "abs_tol": 0
       }
     ]
   },

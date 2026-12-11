@@ -29,12 +29,16 @@ problems without reflecting planes, whose image sources are not corrected for co
 The optional arguments hull_tracer_search ("segment", "cell_shaft" or "source_directions"),
 hull_tracer_backend and hull_tracer_direction_bins select how the tracer searches the hull, and
 turn on the statistics of the tracer. The search does not change which triangles a path crosses,
-so the flux sum and the number of crossings that the solver reports do not depend on it.
-tests.json takes the number of crossings from a run with hull_tracer_backend="brute_force",
-which tests every triangle against every path. These runs also write a diagnostics file, for
-which the solver gathers the statistics of each cell: the number of cells with paths, the sum
-of their paths and the largest number of crossings in a cell must not depend on the search, on
-the number of ranks or on the number of threads either.
+so the flux sum and the number of crossings that the solver reports do not depend on it. These
+runs also write a diagnostics file, for which the solver gathers the statistics of each cell:
+the number of cells with paths, the sum of their paths and the largest number of crossings in a
+cell must not depend on the search, on the number of ranks or on the number of threads either.
+Which crossings of a path through an edge or a vertex of the hull are counted depends on
+round-off, so the crossings are not compared with fixed numbers: the problem is solved again in
+the same run with hull_tracer_search="segment", which searches the hierarchy for each path alone
+(the unit tests compare it with hull_tracer_backend="brute_force", which tests every triangle
+against every path, but is too slow here), and the script prints whether the two diagnostics
+files hold the same number of crossings and the same number in each cell.
 
 The optional argument compare_search names a search of the hull. The problem is then solved a
 second time with it, and the script prints how many values of the scalar flux, over all ranks,
@@ -51,6 +55,17 @@ corrected to the uncorrected flux over all nodes, and the largest relative sprea
 among the nodes of a cell. The correction scales the flux of a cell by one factor, so the
 spread is round-off and the two ratios are the smallest and the largest scale factor that the
 corrected solve reports.
+
+With the optional argument num_groups > 1, for mesh_type="hexahedra" only, the source emits
+1 / (g + 1) in group g and the total cross sections of group g are those of the layers times
+1 + g / 2. On several ranks the conservation correction then splits the groups among
+min(num_groups, ranks) correcting ranks, each of which corrects the whole mesh in its groups and
+sends the scale factors back; with 3 groups on 4 ranks one rank corrects nothing. The flux of a
+cell still does not depend on the partitioning, so the reference values are those of one rank.
+The solver also writes a diagnostics file, whose scale factors rank 0 assembles from those of
+every correcting rank; the script reads it and prints the number of cells and a checksum of the
+scale factors, taken in the order of the global cell ids, which must not depend on the number
+of ranks either.
 """
 
 import importlib
@@ -58,6 +73,7 @@ import math
 import os
 import sys
 
+import h5py
 from mpi4py import MPI
 
 size = MPI.COMM_WORLD.size
@@ -90,14 +106,35 @@ point_value = uncollided_utils.point_value
 relative_error = uncollided_utils.relative_error
 uncollided_3d = uncollided_utils.uncollided_3d
 
-# Optional argument: the problem to solve.
+# Optional arguments: the problem to solve and its number of groups.
 if "mesh_type" not in globals():
     mesh_type = "hexahedra"
+if "num_groups" not in globals():
+    num_groups = 1
+
+# Factor of the total cross sections, and strength of the source, in each group.
+GROUP_SCALES = [1.0 + 0.5 * g for g in range(num_groups)]
+GROUP_STRENGTHS = [1.0 / (g + 1) for g in range(num_groups)]
 
 
 def make_xs(sigma_t):
     xs = MultiGroupXS()
-    xs.CreateSimpleOneGroup(sigma_t=sigma_t, c=0.0)
+    if num_groups == 1:
+        xs.CreateSimpleOneGroup(sigma_t=sigma_t, c=0.0)
+        return xs
+    # A cross-section file of num_groups groups without scattering, written by rank 0.
+    file_name = f"uncollided_ray_trace_parallel_{num_groups}g_np{size}_{sigma_t:.6e}.cxs"
+    if rank == 0:
+        with open(file_name, "w") as xs_file:
+            xs_file.write(f"NUM_GROUPS {num_groups}\nNUM_MOMENTS 1\n\nSIGMA_T_BEGIN\n")
+            for g, scale in enumerate(GROUP_SCALES):
+                xs_file.write(f"{g} {sigma_t * scale!r}\n")
+            xs_file.write("SIGMA_T_END\n")
+    MPI.COMM_WORLD.barrier()
+    xs.LoadFromOpenSn(file_name)
+    MPI.COMM_WORLD.barrier()
+    if rank == 0:
+        os.remove(file_name)
     return xs
 
 
@@ -126,6 +163,8 @@ def set_layers(grid, layers, axis):
 
 
 if __name__ == "__main__":
+    if num_groups > 1 and mesh_type != "hexahedra":
+        raise ValueError("num_groups > 1 is supported for mesh_type=\"hexahedra\" only.")
     boundary_conditions = []
     scattering_order = 0
     if mesh_type == "hexahedra":
@@ -145,8 +184,10 @@ if __name__ == "__main__":
             (0.94, 0.81, 0.69),
         ]
 
-        def exact(point):
-            return layered_flux(source, point, layers, 0)
+        def exact(point, group=0):
+            scale = GROUP_SCALES[group]
+            scaled = [(lower, upper, sigma_t * scale) for lower, upper, sigma_t in layers]
+            return GROUP_STRENGTHS[group] * layered_flux(source, point, scaled, 0)
 
     elif mesh_type == "prisms":
         layers = [(0.0, 0.75, 0.8), (0.75, 1.25, 0.0), (1.25, 2.0, 1.5)]
@@ -234,6 +275,8 @@ if __name__ == "__main__":
         raise ValueError(f"Unknown mesh_type {mesh_type}")
 
     file_name = f"uncollided_ray_trace_parallel_{mesh_type}.h5"
+    if num_groups > 1:
+        file_name = f"uncollided_ray_trace_parallel_{mesh_type}_{num_groups}g_np{size}.h5"
     # Options of the material-hull ray tracer given as arguments; any of them turns on the
     # statistics of the tracer.
     tracer_options = {
@@ -244,6 +287,7 @@ if __name__ == "__main__":
     solver_options = {}
     if tracer_options:
         tracer_options["hull_tracer_statistics"] = True
+    if tracer_options or num_groups > 1:
         solver_options["diagnostics_file"] = file_name.replace(".h5", "_diagnostics.h5")
     if rank == 0:
         for name in (file_name, *solver_options.values()):
@@ -251,10 +295,10 @@ if __name__ == "__main__":
                 os.remove(name)
     problem_options = dict(
         mesh=grid,
-        num_groups=1,
-        groupsets=[{"groups_from_to": [0, 0]}],
+        num_groups=num_groups,
+        groupsets=[{"groups_from_to": [0, num_groups - 1]}],
         xs_map=xs_map,
-        point_sources=[PointSource(location=list(source), strength=[1.0])],
+        point_sources=[PointSource(location=list(source), strength=GROUP_STRENGTHS)],
         boundary_conditions=boundary_conditions,
         exact_near_source_leakage=True,
         scattering_order=scattering_order,
@@ -267,6 +311,37 @@ if __name__ == "__main__":
     solver = UncollidedSolver(problem=problem, file_name=file_name, **solver_options)
     solver.Initialize()
     solver.Execute()
+
+    # The crossings of a solve that searches the hull for each path alone.
+    crossings_match = cell_crossings_match = 0
+    if tracer_options:
+        reference_file_name = file_name.replace(".h5", "_segment.h5")
+        reference_diagnostics = file_name.replace(".h5", "_segment_diagnostics.h5")
+        reference_options = dict(tracer_options, hull_tracer_search="segment")
+        reference_options.pop("hull_tracer_direction_bins", None)
+        reference_problem = UncollidedProblem(**problem_options, **reference_options)
+        reference_solver = UncollidedSolver(
+            problem=reference_problem,
+            file_name=reference_file_name,
+            diagnostics_file=reference_diagnostics,
+        )
+        reference_solver.Initialize()
+        reference_solver.Execute()
+        if rank == 0:
+            def cell_crossings(name):
+                with h5py.File(name, "r") as diagnostics:
+                    total = int(diagnostics.attrs["hull tracer crossings"])
+                    ids = list(diagnostics["hull tracer cell ids"][()])
+                    counts = list(diagnostics["hull tracer cell crossings"][()])
+                return total, sorted(zip(ids, counts))
+
+            total, by_cell = cell_crossings(solver_options["diagnostics_file"])
+            reference_total, reference_by_cell = cell_crossings(reference_diagnostics)
+            crossings_match = int(total == reference_total)
+            cell_crossings_match = int(by_cell == reference_by_cell)
+            for name in (reference_file_name, reference_diagnostics):
+                if os.path.exists(name):
+                    os.remove(name)
 
     num_compared_values = 0
     num_different_values = 0
@@ -317,13 +392,35 @@ if __name__ == "__main__":
         largest_ratio = MPI.COMM_WORLD.allreduce(largest_ratio, op=MPI.MAX)
         largest_spread = MPI.COMM_WORLD.allreduce(largest_spread, op=MPI.MAX)
 
-    scalar_flux = problem.GetScalarFluxFieldFunction()[0]
     max_error = 0.0
     flux_sum = 0.0
-    for point in sample_points:
-        value = point_value(scalar_flux, point, FieldFunctionInterpolationPoint, Vector3)
-        max_error = max(max_error, relative_error(value, exact(point)))
-        flux_sum += value
+    if num_groups == 1:
+        scalar_flux = problem.GetScalarFluxFieldFunction()[0]
+        for point in sample_points:
+            value = point_value(scalar_flux, point, FieldFunctionInterpolationPoint, Vector3)
+            max_error = max(max_error, relative_error(value, exact(point)))
+            flux_sum += value
+    else:
+        for group, scalar_flux in enumerate(problem.GetScalarFluxFieldFunction()):
+            for point in sample_points:
+                value = point_value(scalar_flux, point, FieldFunctionInterpolationPoint, Vector3)
+                max_error = max(max_error, relative_error(value, exact(point, group)))
+                flux_sum += value
+
+    # The scale factors of the diagnostics file, in the order of the global cell ids.
+    diagnostics_cells = 0
+    alpha_checksum = 0.0
+    if num_groups > 1 and rank == 0:
+        with h5py.File(solver_options["diagnostics_file"], "r") as diagnostics:
+            cell_ids = list(diagnostics["cell ids 0"][()])
+            alphas = list(diagnostics["alpha 0"][()])
+        if len(alphas) != len(cell_ids) * num_groups:
+            raise RuntimeError("The diagnostics file has the wrong number of scale factors.")
+        diagnostics_cells = len(cell_ids)
+        for position in sorted(range(len(cell_ids)), key=lambda i: cell_ids[i]):
+            for g in range(num_groups):
+                weight = (cell_ids[position] % 7 + 1) * (g + 1)
+                alpha_checksum += weight * alphas[position * num_groups + g]
 
     max_p1_error = 0.0
     if scattering_order > 0:
@@ -365,6 +462,12 @@ if __name__ == "__main__":
             print(f"RayTraceParallelLargestRatioSpreadInACell={largest_spread:.3e}")
         if scattering_order > 0:
             print(f"RayTraceParallelMaxP1ScaledError={max_p1_error:.8e}")
+        if tracer_options:
+            print(f"RayTraceParallelCrossingsMatchSegmentSearch={crossings_match}")
+            print(f"RayTraceParallelCellCrossingsMatchSegmentSearch={cell_crossings_match}")
+        if num_groups > 1:
+            print(f"RayTraceParallelDiagnosticsCells={diagnostics_cells}")
+            print(f"RayTraceParallelDiagnosticsAlphaChecksum={alpha_checksum:.14e}")
         sys.stdout.flush()
         for name in (file_name, *solver_options.values()):
             if os.path.exists(name):
