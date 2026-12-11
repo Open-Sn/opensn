@@ -701,41 +701,6 @@ XSFile::ReadParticleTypes(const std::string& keyword,
 void
 XSFile::CheckParticleTypes() const
 {
-  // Transfers between particle species are production terms, not scattering, so the absorption
-  // cannot be inferred from the transfer matrices (sigma_t minus the outgoing transfers).
-  if (sigma_a_.empty())
-  {
-    for (size_t ell = 0; ell < transfer_matrices_.size(); ++ell)
-    {
-      const auto& matrix = transfer_matrices_[ell];
-      // Find the first crossing transfer of this moment in (from-group, to-group) order.
-      bool found = false;
-      size_t first_from = 0, first_to = 0;
-      for (size_t gto = 0; gto < matrix.rowI_indices.size(); ++gto)
-        for (size_t k = 0; k < matrix.rowI_indices[gto].size(); ++k)
-        {
-          const auto gfrom = matrix.rowI_indices[gto][k];
-          if (matrix.rowI_values[gto][k] == 0.0 or particle_types_[gfrom] == particle_types_[gto])
-            continue;
-          if (not found or gfrom < first_from or (gfrom == first_from and gto < first_to))
-          {
-            found = true;
-            first_from = gfrom;
-            first_to = gto;
-          }
-        }
-      if (found)
-      {
-        std::ostringstream err;
-        err << "TRANSFER_MOMENTS entry (moment " << ell << ", from group " << first_from
-            << ", to group " << first_to << ") transfers from " << ParticleTypeName(particle_types_[first_from])
-            << " to " << ParticleTypeName(particle_types_[first_to])
-            << ". SIGMA_A must be given when transfers cross particle species.";
-        OpenSnLogicalError(err.str());
-      }
-    }
-  }
-
   // Fission data must vanish outside the neutron groups: photofission and photons born in
   // fission are not supported.
   const auto check_neutron_only = [&](const std::vector<double>& values, const std::string& what)

@@ -350,6 +350,11 @@ private:
 
   void Reset();
 
+  /**
+   * Infers the absorption cross section: sigma_t for a pure absorber, else sigma_t minus the
+   * zeroth-moment transfers out of each group. With particle types, only the transfers to groups
+   * of the same species are subtracted; an unknown entry matches only unknown entries.
+   */
   void ComputeAbsorption();
 
   void ComputeDiffusionParameters();

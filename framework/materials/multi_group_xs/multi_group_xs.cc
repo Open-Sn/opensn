@@ -591,6 +591,16 @@ MultiGroupXS::ComputeAbsorption()
   {
     log.Log0Warning() << "Estimating absorption from the transfer matrices";
 
+    // With particle types, a transfer to a group of another species is a production of that
+    // species, not scattering, so only the transfers to groups of the same species are subtracted.
+    // Unknown entries form a species of their own.
+    const bool typed =
+      std::any_of(particle_types_.begin(),
+                  particle_types_.end(),
+                  [](const ParticleType type) { return type != ParticleType::UNKNOWN; });
+    OpenSnLogicalErrorIf(typed and particle_types_.size() != num_groups_,
+                         "Particle types must have one entry per group.");
+
     const auto& S0 = transfer_matrices_.front();
     for (unsigned int g = 0; g < num_groups_; ++g)
     {
@@ -598,6 +608,8 @@ MultiGroupXS::ComputeAbsorption()
       double sigma_s = 0.0;
       for (size_t row = 0; row < S0.GetNumRows(); ++row)
       {
+        if (typed and particle_types_[row] != particle_types_[g])
+          continue;
         const auto& cols = S0.rowI_indices[row];
         const auto& vals = S0.rowI_values[row];
         for (size_t t = 0; t < cols.size(); ++t)
