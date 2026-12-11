@@ -11,3 +11,4 @@ These tutorials examine the numerical choices behind an OpenSn calculation.
    iterative_methods/index
    acceleration/index
    cmfd/index
+   time_discretization/index

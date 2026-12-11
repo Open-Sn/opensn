@@ -603,6 +603,10 @@ All schemes cost one transport solve per step.
   error is about four times that of Crank-Nicolson. With varying steps, the
   ratio depends on the step ratios.
 
+The :doc:`time discretization tutorial
+<../tutorials/numerical_methods/time_discretization/time_schemes>` compares the
+three schemes on problems with exact solutions.
+
 BDF2 uses the two previous time levels, so it stores one more copy of the
 angular flux, the scalar flux, and the precursors than the theta scheme. Its
 first step after :py:meth:`Initialize` is a backward-Euler step, which keeps
