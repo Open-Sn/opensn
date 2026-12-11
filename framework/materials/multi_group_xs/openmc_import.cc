@@ -136,7 +136,8 @@ MultiGroupXS
 MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
                              const std::string& dataset_name,
                              double temperature,
-                             const std::vector<std::string>& extra_xs_names)
+                             const std::vector<std::string>& extra_xs_names,
+                             const std::vector<std::string>& particle_types)
 {
   MultiGroupXS mgxs;
 
@@ -283,6 +284,25 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
         for (size_t n = 0; n < moments; ++n)
           mgxs.transfer_matrices_[n].Insert(
             static_cast<unsigned int>(g), gp, flat_scatter_matrix[index++]);
+    }
+  }
+
+  // Particle species of the groups, set before the absorption is inferred from the transfers
+  if (not particle_types.empty())
+  {
+    OpenSnInvalidArgumentIf(
+      particle_types.size() != mgxs.num_groups_,
+      "particle_types has " + std::to_string(particle_types.size()) + " entries, but " + file_name +
+        " has " + std::to_string(mgxs.num_groups_) + " groups. Give one particle type per group.");
+    mgxs.particle_types_.reserve(particle_types.size());
+    for (const auto& name : particle_types)
+    {
+      const auto type = ParticleTypeFromName(name);
+      OpenSnInvalidArgumentIf(not type,
+                              "Unknown particle type \"" + name +
+                                "\" in particle_types. Expected neutron, photon, electron, or "
+                                "positron.");
+      mgxs.particle_types_.push_back(*type);
     }
   }
 
@@ -521,6 +541,30 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
     mgxs.nu_delayed_sigma_f_.clear();
     mgxs.production_matrix_.clear();
     mgxs.precursors_.clear();
+  }
+
+  // With particle types, fission data must vanish outside the neutron groups.
+  if (not mgxs.particle_types_.empty())
+  {
+    std::vector<std::pair<std::string, const std::vector<double>*>> data = {
+      {"fission", &mgxs.sigma_f_},
+      {"nu-fission", &mgxs.nu_sigma_f_},
+      {"prompt-nu-fission", &mgxs.nu_prompt_sigma_f_},
+      {"delayed-nu-fission", &mgxs.nu_delayed_sigma_f_},
+      {"chi", &mgxs.chi_}};
+    for (size_t j = 0; j < mgxs.precursors_.size(); ++j)
+      data.emplace_back("chi-delayed of delayed group " + std::to_string(j),
+                        &mgxs.precursors_[j].emission_spectrum);
+    try
+    {
+      CheckFissionParticleTypes(
+        mgxs.particle_types_, data, "The production matrix", mgxs.production_matrix_);
+    }
+    catch (const std::invalid_argument& err)
+    {
+      throw std::invalid_argument("OpenMC cross sections \"" + dataset_name + "\" in " + file_name +
+                                  ": " + err.what());
+    }
   }
 
   for (const auto& xs_name : extra_xs_names)

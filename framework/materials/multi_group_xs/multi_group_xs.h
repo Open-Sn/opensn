@@ -296,8 +296,9 @@ private:
   std::vector<double> e_bounds_;
   /// Per-group upper bounds for CEPXS libraries; empty for an ordinary group structure.
   std::vector<double> e_upper_bounds_;
-  /// Per-group particle species, from a CEPXS library or the PARTICLE_TYPES section of a native
-  /// file. Unknown entries represent CEPXS blocks that could not be inferred.
+  /// Per-group particle species, from a CEPXS library, the PARTICLE_TYPES section of a native
+  /// file, or the particle_types argument of LoadFromOpenMC. Unknown entries represent CEPXS
+  /// blocks that could not be inferred.
   std::vector<ParticleType> particle_types_;
   /// Total cross section
   std::vector<double> sigma_t_;
@@ -418,11 +419,21 @@ public:
    * \throws std::invalid_argument if material_id is out of range.
    */
   static MultiGroupXS LoadFromRadiant(const std::string& filename, int material_id = 0);
-  /// This method populates transport cross sections from an OpenMC cross-section file.
+  /**
+   * This method populates transport cross sections from an OpenMC cross-section file.
+   *
+   * \param particle_types Optional particle species of each group: "neutron", "photon",
+   *        "electron", or "positron", one entry per group. They are set before the absorption is
+   *        inferred, so that only the transfers to groups of the same species are subtracted, and
+   *        fission data must then vanish outside the neutron groups. When empty, the groups have
+   *        no particle types. Throws std::invalid_argument for a wrong number of entries, an
+   *        unknown name, or fission data outside the neutron groups.
+   */
   static MultiGroupXS LoadFromOpenMC(const std::string& file_name,
                                      const std::string& dataset_name,
                                      double temperature,
-                                     const std::vector<std::string>& extra_xs_names = {});
+                                     const std::vector<std::string>& extra_xs_names = {},
+                                     const std::vector<std::string>& particle_types = {});
   /// Populates the cross section from a combination of others.
   static MultiGroupXS
   Combine(const std::vector<std::pair<std::shared_ptr<MultiGroupXS>, double>>& combinations);

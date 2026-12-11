@@ -176,18 +176,43 @@ WrapMultiGroupXS(py::module& xs)
        const std::string& file_name,
        const std::string& dataset_name,
        double temperature,
-       const std::vector<std::string>& extra_xs_names)
+       const std::vector<std::string>& extra_xs_names,
+       const std::vector<std::string>& particle_types)
     {
-      self.ReplaceContents(
-        MultiGroupXS::LoadFromOpenMC(file_name, dataset_name, temperature, extra_xs_names));
+      self.ReplaceContents(MultiGroupXS::LoadFromOpenMC(
+        file_name, dataset_name, temperature, extra_xs_names, particle_types));
     },
     R"(
     Load multi-group cross sections from an OpenMC cross-section file into this
     object.
 
+    Parameters
+    ----------
+    file_name : str
+        OpenMC multi-group library (HDF5) to load.
+    dataset_name : str
+        Name of the cross-section dataset in the library.
+    temperature : float
+        Temperature of the data to load, in K.
+    extra_xs_names : List[str], default=[]
+        Names of additional one-dimensional datasets to load as custom cross
+        sections.
+    particle_types : List[str], default=[]
+        Particle species of each group, one entry per group. Valid entries are
+        ``"neutron"``, ``"photon"``, ``"electron"``, and ``"positron"``. The
+        absorption cross section is then inferred from the transfers to groups
+        of the same species only, and fission data must vanish outside the
+        neutron groups. When empty, the groups have no particle types and the
+        absorption is inferred from all transfers. A wrong number of entries,
+        an unknown name, or fission data outside the neutron groups raises
+        ``ValueError``.
+
     Notes
     -----
     This method mutates ``self`` by replacing its current contents.
+
+    OpenMC absorption data are not read; the absorption is inferred from the
+    total cross section and the zeroth-moment transfers.
 
     When the library has delayed groups, each becomes a precursor family, and the
     delayed data of a fissionable dataset is read in OpenMC's beta form (``beta``
@@ -202,7 +227,8 @@ WrapMultiGroupXS(py::module& xs)
     py::arg("file_name"),
     py::arg("dataset_name"),
     py::arg("temperature"),
-    py::arg("extra_xs_names") = std::vector<std::string>()
+    py::arg("extra_xs_names") = std::vector<std::string>(),
+    py::arg("particle_types") = std::vector<std::string>()
   );
   multigroup_xs.def(
     "LoadFromCEPXS",
