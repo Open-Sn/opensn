@@ -308,9 +308,12 @@ each fine group, with <span class="math notranslate nohighlight">\(\Sigma_{tr,m,
 <span class="math notranslate nohighlight">\(D_{C,g}\)</span> by <span class="math notranslate nohighlight">\(\sum_{m\in C}|\Phi_{C,m,g}|\)</span> over the fine groups in
 <span class="math notranslate nohighlight">\(G\)</span>. This order is important: directly averaging material diffusion
 coefficients would average the inverse transport cross section and gives a
-different result in mixed materials. A zero or near-zero homogenized transport
-cross section uses the same bounded diffusion coefficient as the material
-cross-section implementation, <span class="math notranslate nohighlight">\(D=1/(3\times10^{-12})\)</span>. Each coarse cell
+different result in mixed materials. A group whose homogenized transport cross
+section is below the problem option <code class="docutils literal notranslate"><span class="pre">dsa_void_sigma_tr</span></code> is void. It instead
+weights the diffusion coefficients that the diffusion acceleration methods use
+in the materials of the coarse cell, which are <code class="docutils literal notranslate"><span class="pre">V/S</span></code> in void groups
+(<a class="reference internal" href="../theory/iterative.html#theory-dsa-void-diffusion"><span class="std std-ref">Diffusion Coefficient in Voids</span></a>). Otherwise a homogenized transport cross
+section below <span class="math notranslate nohighlight">\(10^{-12}\)</span> is limited to <span class="math notranslate nohighlight">\(10^{-12}\)</span>. Each coarse cell
 has one diffusion coefficient per coarse group, and both sides of an interface
 use it.</p>
 <p>Delayed production is included when <code class="docutils literal notranslate"><span class="pre">use_precursors=True</span></code>. In adjoint mode,

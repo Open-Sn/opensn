@@ -67,7 +67,10 @@
 <li class="toctree-l4"><a class="reference internal" href="#krylov-subspace-method">6.2.2. Krylov Subspace Method:</a></li>
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="#within-group-acceleration">6.3. Within-group Acceleration</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#within-group-acceleration">6.3. Within-group Acceleration</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#diffusion-coefficient-in-voids">6.3.1. Diffusion Coefficient in Voids</a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="#energy-coupled-within-group-acceleration">6.4. Energy-Coupled Within-group Acceleration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#thermal-upscattering-acceleration">6.5. Thermal Upscattering Acceleration</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#power-iterations">6.6. Power Iterations</a></li>
@@ -301,7 +304,8 @@ For group <span class="math notranslate nohighlight">\(g\)</span> the correction
 <div class="math notranslate nohighlight">
 \[-\nabla \cdot D_g \nabla \delta\phi_g + \sigma_{r,g}\, \delta\phi_g
 = \sigma_{s0,g \leftarrow g} \left( \phi_g^{(i+1/2)} - \phi_g^{(i)} \right) \,,\]</div>
-<p>with <span class="math notranslate nohighlight">\(D_g = 1/(3\sigma_{tr,g})\)</span>, <span class="math notranslate nohighlight">\(\sigma_{tr,g} = \sigma_{t,g} -
+<p>with <span class="math notranslate nohighlight">\(D_g = 1/(3\sigma_{tr,g})\)</span> (limited in voids, see
+<a class="reference internal" href="#theory-dsa-void-diffusion"><span class="std std-ref">Diffusion Coefficient in Voids</span></a>), <span class="math notranslate nohighlight">\(\sigma_{tr,g} = \sigma_{t,g} -
 \sigma_{s1,g}\)</span>, <span class="math notranslate nohighlight">\(\sigma_{s1,g}\)</span> the P1 scattering out of group <span class="math notranslate nohighlight">\(g\)</span>,
 and <span class="math notranslate nohighlight">\(\sigma_{r,g} = \max(0,\, \sigma_{t,g} - \sigma_{s0,g \leftarrow g})\)</span>.
 The source is the change of the isotropic within-group scattering source. The
@@ -430,6 +434,64 @@ when <span class="math notranslate nohighlight">\(D_g \le 0\)</span>),</p>
 <span class="math notranslate nohighlight">\([0, 1]\)</span> of <span class="math notranslate nohighlight">\((1-\theta)^2/(1+\theta) = r\)</span>; otherwise
 <span class="math notranslate nohighlight">\(\theta_c = 0\)</span>. The exact coercivity condition has 12 in place of 6; the
 rule uses it with a safety factor 2.</p>
+<section id="diffusion-coefficient-in-voids">
+<span id="theory-dsa-void-diffusion"></span><h3><span class="section-number">6.3.1. </span>Diffusion Coefficient in Voids<a class="headerlink" href="#diffusion-coefficient-in-voids" title="Link to this heading"></a></h3>
+<p>In a void the transport cross section is zero, and <span class="math notranslate nohighlight">\(1/(3\sigma_{tr,g})\)</span> is
+infinite. A group of a material is void when
+<span class="math notranslate nohighlight">\(|\sigma_{tr,g}| &lt; \sigma_{void}\)</span>, where <span class="math notranslate nohighlight">\(\sigma_{void}\)</span> is the
+problem option <code class="docutils literal notranslate"><span class="pre">dsa_void_sigma_tr</span></code> with the default <span class="math notranslate nohighlight">\(10^{-12}\)</span>. Every
+other group, including the groups of thin gases such as air, uses the
+coefficient of the cross sections, <span class="math notranslate nohighlight">\(D_g = 1/(3\sigma_{tr,g})\)</span>, which is
+limited to <span class="math notranslate nohighlight">\(1/(3 \cdot 10^{-12})\)</span>. The limit applies to a group that is
+not void only when <span class="math notranslate nohighlight">\(\sigma_{void}\)</span> is below its default.</p>
+<p>A void bounded by scattering walls carries the error between the walls by
+streaming. Suppose the walls emit an isotropic flux <span class="math notranslate nohighlight">\(\phi\)</span> that varies
+slowly in space. The angular flux at a point <span class="math notranslate nohighlight">\(x\)</span> of the void in direction
+<span class="math notranslate nohighlight">\(\Omega\)</span> is then that of the wall point at the distance
+<span class="math notranslate nohighlight">\(\ell(x, -\Omega)\)</span> upstream, and the current in the void is</p>
+<div class="math notranslate nohighlight">
+\[J(x) = -\Big[\frac{1}{4\pi} \int_{4\pi} \Omega\,\Omega^T\,
+\ell(x, -\Omega)\, d\Omega\Big] \nabla\phi \,.\]</div>
+<p>The isotropic part of the bracket is <span class="math notranslate nohighlight">\(D(x) = \lambda(x)/3\)</span>, with
+<span class="math notranslate nohighlight">\(\lambda\)</span> the direction average of <span class="math notranslate nohighlight">\(\ell\)</span>. The diffusion coefficient
+of a void is therefore a length of the size of the void rather than an infinite
+value. The diffusion operators of the acceleration methods WGDSA, TGDSA, SCDSA,
+and CMFD use, in the void groups of a material <span class="math notranslate nohighlight">\(m\)</span>,</p>
+<div class="math notranslate nohighlight">
+\[D_{m,g} = \max_{r \in m} \frac{V_r}{S_r} \,,\]</div>
+<p>where the maximum is over the connected regions <span class="math notranslate nohighlight">\(r\)</span> of the cells of the
+material (two cells of the material that share a face are in the same region),
+<span class="math notranslate nohighlight">\(V_r\)</span> is the volume of a region and <span class="math notranslate nohighlight">\(S_r\)</span> the area of its faces that
+border a cell of another material or a boundary that is not reflecting.
+<span class="math notranslate nohighlight">\(V/S\)</span> is a quarter of the mean chord length <span class="math notranslate nohighlight">\(4V/S\)</span> of a convex
+region. One value per material is used instead of <span class="math notranslate nohighlight">\(\lambda(x)/3\)</span> because
+the number of iterations depends weakly on <span class="math notranslate nohighlight">\(D\)</span> above <span class="math notranslate nohighlight">\(V/S\)</span>. Below
+it the dependence is strong: a <span class="math notranslate nohighlight">\(D\)</span> of a fraction of a region’s
+<span class="math notranslate nohighlight">\(V/S\)</span> can make the iteration diverge. A material whose cells form several
+separate regions therefore uses the largest <span class="math notranslate nohighlight">\(V/S\)</span> of its regions in all
+of them, which only slows the convergence in its smaller regions. Separate
+regions of very different sizes converge best as separate materials. Regions
+without such faces are ignored, and a material whose regions all lack them
+keeps <span class="math notranslate nohighlight">\(D_g = 1/(3\sigma_{tr,g})\)</span>, which is limited to
+<span class="math notranslate nohighlight">\(1/(3 \cdot 10^{-12})\)</span>. In Cartesian geometry, <span class="math notranslate nohighlight">\(V\)</span> and <span class="math notranslate nohighlight">\(S\)</span>
+are the measures of the mesh cells and faces in the mesh dimension. In r-z and
+1D spherical geometry, they are integrals with the radial weight <span class="math notranslate nohighlight">\(r\)</span> or
+<span class="math notranslate nohighlight">\(r^2\)</span> of the discretization. In r-z geometry, <span class="math notranslate nohighlight">\(V_r = \int_r r\,dA\)</span>
+and <span class="math notranslate nohighlight">\(S_r = \int_{\partial r} r\,dl\)</span>. In 1D spherical geometry,
+<span class="math notranslate nohighlight">\(V_r = \int_r r^2\,dr\)</span> and <span class="math notranslate nohighlight">\(S_r\)</span> is the sum of <span class="math notranslate nohighlight">\(r^2\)</span> over the
+end points of the interval that are walls. These are the volume and area of the
+revolved region divided by <span class="math notranslate nohighlight">\(2\pi\)</span> or <span class="math notranslate nohighlight">\(4\pi\)</span>, so <span class="math notranslate nohighlight">\(V_r/S_r\)</span> is
+the ratio of the revolved region. For a spherical shell between radii
+<span class="math notranslate nohighlight">\(r_1\)</span> and <span class="math notranslate nohighlight">\(r_2\)</span> with walls at both radii, it is
+<span class="math notranslate nohighlight">\((r_2^3 - r_1^3)/\big(3(r_1^2 + r_2^2)\big)\)</span>. CMFD applies the void test to the
+transport cross section of each coarse cell, homogenized over its materials, as
+described with its coarse cross sections below. The diffusion coefficient
+changes only the convergence of the iteration, not the converged solution. SMM
+does not support void groups. Its low-order source correction divides the
+second-moment closure by the transport cross section, so it is undefined there,
+and SMM rejects such a problem. It also rejects a group with a zero transport
+cross section when <span class="math notranslate nohighlight">\(\sigma_{void} = 0\)</span>.</p>
+</section>
 </section>
 <section id="energy-coupled-within-group-acceleration">
 <span id="theory-wgdsa-energy-coupling"></span><h2><span class="section-number">6.4. </span>Energy-Coupled Within-group Acceleration<a class="headerlink" href="#energy-coupled-within-group-acceleration" title="Link to this heading"></a></h2>
@@ -804,8 +866,20 @@ D_{I,g_f}=\frac{1}{3\overline{\Sigma}^{tr}_{I,g_f}},\]</div>
 <p>The order matters: averaging material diffusion coefficients first
 would average <span class="math notranslate nohighlight">\(1/\Sigma^{tr}\)</span> rather than preserving the transport
 reaction rate. If the homogenized transport cross section is below
-<span class="math notranslate nohighlight">\(10^{-12}\)</span>, OpenSn applies the same near-void bound as the material
-cross-section object, <span class="math notranslate nohighlight">\(D=1/(3\times10^{-12})\)</span>.</p>
+<span class="math notranslate nohighlight">\(\sigma_{void}\)</span> (<a class="reference internal" href="#theory-dsa-void-diffusion"><span class="std std-ref">Diffusion Coefficient in Voids</span></a>), the group is void,
+and OpenSn instead averages the diffusion coefficients <span class="math notranslate nohighlight">\(D_{m,g_f}\)</span> of
+the acceleration methods,</p>
+<div class="math notranslate nohighlight">
+\[D_{I,g_f}
+=
+\frac{\displaystyle\sum_{m\in I} D_{m,g_f}|\Phi_{I,m,g_f}|}
+{\displaystyle\sum_{m\in I}|\Phi_{I,m,g_f}|},\]</div>
+<p>which are the coefficients <span class="math notranslate nohighlight">\(D_{m,g}\)</span> of
+<a class="reference internal" href="#theory-dsa-void-diffusion"><span class="std std-ref">Diffusion Coefficient in Voids</span></a> in the void groups of a material, or
+<span class="math notranslate nohighlight">\(1/(3\sigma_{tr,g})\)</span>, limited to <span class="math notranslate nohighlight">\(1/(3 \cdot 10^{-12})\)</span>, for a
+material without walls. Elsewhere a
+homogenized transport cross section below <span class="math notranslate nohighlight">\(10^{-12}\)</span> is limited to
+<span class="math notranslate nohighlight">\(10^{-12}\)</span>.</p>
 <p>For source coarse group <span class="math notranslate nohighlight">\(g_c^{\prime}\)</span> and destination coarse
 group <span class="math notranslate nohighlight">\(g_c\)</span>, the P0 scattering transfer and fission production
 terms are</p>

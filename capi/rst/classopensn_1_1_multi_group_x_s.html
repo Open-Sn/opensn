@@ -304,7 +304,7 @@ Returns the matrix in the mode set by SetAdjointMode. </p>
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn12MultiGroupXS23GetDiffusionCoefficientEb">
 <span class="target" id="classopensn_1_1_multi_group_x_s_1a3a507859111ff1ab13c5cd0f70ba6a18"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetDiffusionCoefficient</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">adjoint</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn12MultiGroupXS23GetDiffusionCoefficientEb" title="Link to this definition"></a><br /></dt>
-<dd><p>Returns the diffusion coefficient 1/(3 sigma_tr) for the forward or the adjoint mode. </p>
+<dd><p>Returns the diffusion coefficient 1/(3 sigma_tr) for the forward or the adjoint mode, limited to MAX_DIFFUSION_COEFFICIENT. </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -428,7 +428,8 @@ Returns the matrix in the mode set by SetAdjointMode. </p>
 <dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn12MultiGroupXS22TRANSPORT_XS_TOLERANCEE">
 <span class="target" id="classopensn_1_1_multi_group_x_s_1a908ebd928461410394ca46b8c375b4d1"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="k"><span class="pre">constexpr</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">TRANSPORT_XS_TOLERANCE</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">1.0e-12</span></span><a class="headerlink" href="#_CPPv4N6opensn12MultiGroupXS22TRANSPORT_XS_TOLERANCEE" title="Link to this definition"></a><br /></dt>
-<dd><p>Transport cross-section magnitude below which the diffusion coefficient is bounded. </p>
+<dd><p>Transport cross-section magnitude below which a group is void in the diffusion acceleration methods. </p>
+<p>Such groups get D = MAX_DIFFUSION_COEFFICIENT here. It is also the default of the problem option dsa_void_sigma_tr, below which a <a class="reference internal" href="classopensn_1_1_discrete_ordinates_problem.html#classopensn_1_1_discrete_ordinates_problem"><span class="std std-ref">DiscreteOrdinatesProblem</span></a> replaces the coefficient with a length of its geometry (<a class="reference internal" href="classopensn_1_1_discrete_ordinates_problem.html#classopensn_1_1_discrete_ordinates_problem_1aa1d82427286d4c6679616b136410a593"><span class="std std-ref">DiscreteOrdinatesProblem::GetDSADiffusionCoefficient</span></a>). </p>
 </dd></dl>
 
 <dl class="cpp var">

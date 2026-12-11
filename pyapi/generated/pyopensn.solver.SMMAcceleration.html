@@ -129,7 +129,9 @@ these requirements in <code class="docutils literal notranslate"><span class="pr
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
 <p>SMM acceleration is <strong>experimental</strong> and should be used with caution!
-SMM acceleration only supports problems with isotropic scattering.</p>
+SMM acceleration only supports problems with isotropic scattering.
+SMM acceleration does not support void groups, in which the transport cross section of a
+material is zero or below the problem option <code class="docutils literal notranslate"><span class="pre">dsa_void_sigma_tr</span></code> (default 1e-12).</p>
 </div>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>

@@ -179,6 +179,10 @@
 
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">csda_enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 
+<span class="w">  </span><span class="c1">/// Transport cross section (1/cm) below which a group of a material is void for the diffusion</span>
+<span class="w">  </span><span class="c1">/// acceleration methods (see DiscreteOrdinatesProblem::GetDSADiffusionCoefficient).</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">dsa_void_sigma_tr</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MultiGroupXS</span><span class="o">::</span><span class="n">TRANSPORT_XS_TOLERANCE</span><span class="p">;</span>
+
 <span class="w">  </span><span class="c1">/// Flag for the fused all-at-once GPU scheduler for AAH sweeps (DiscreteOrdinatesProblem only).</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">fused_aao_sweep</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Number of fused runs that may be in flight at once on each rank with fused_aao_sweep.</span>

@@ -1,4 +1,4 @@
-.. _exhale_function_namespaceopensn_1af9d4adbcda87b8ecacf6cea10ccf45a6:
+.. _exhale_function_namespaceopensn_1aa7b2c65e8ab48d341e4d92ad48559d30:
 
 Function opensn::PackGroupsetXS
 ===============================
@@ -10,5 +10,5 @@ Function Documentation
 ----------------------
 
 
-.. doxygenfunction:: opensn::PackGroupsetXS(const BlockID2XSMap&, unsigned int, unsigned int, bool, double)
+.. doxygenfunction:: opensn::PackGroupsetXS(const DiscreteOrdinatesProblem&, unsigned int, unsigned int, double)
    :project: opensn

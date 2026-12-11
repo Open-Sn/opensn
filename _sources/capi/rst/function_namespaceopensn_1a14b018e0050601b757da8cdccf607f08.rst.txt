@@ -1,4 +1,4 @@
-.. _exhale_function_namespaceopensn_1a8fba5f186af670c66e80a9c08731086f:
+.. _exhale_function_namespaceopensn_1a14b018e0050601b757da8cdccf607f08:
 
 Function opensn::MakeTwoGridCollapsedInfo
 =========================================
@@ -10,5 +10,5 @@ Function Documentation
 ----------------------
 
 
-.. doxygenfunction:: opensn::MakeTwoGridCollapsedInfo(const MultiGroupXS&, EnergyCollapseScheme, unsigned int, unsigned int, double, bool)
+.. doxygenfunction:: opensn::MakeTwoGridCollapsedInfo(const MultiGroupXS&, const std::vector<double>&, EnergyCollapseScheme, unsigned int, unsigned int, double, bool)
    :project: opensn

@@ -120,7 +120,13 @@
 <span class="p">{</span>
 <span class="k">public</span><span class="o">:</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">STOPPING_POWER_TOLERANCE</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0e-12</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Transport cross-section magnitude below which the diffusion coefficient is bounded.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Transport cross-section magnitude below which a group is void in the diffusion acceleration</span>
+<span class="cm">   * methods. Such groups get D = MAX_DIFFUSION_COEFFICIENT here. It is also the default of the</span>
+<span class="cm">   * problem option dsa_void_sigma_tr, below which a DiscreteOrdinatesProblem replaces the</span>
+<span class="cm">   * coefficient with a length of its geometry</span>
+<span class="cm">   * (DiscreteOrdinatesProblem::GetDSADiffusionCoefficient).</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">TRANSPORT_XS_TOLERANCE</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0e-12</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Upper bound on diffusion coefficients in void and near-void groups.</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">MAX_DIFFUSION_COEFFICIENT</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="mf">3.0</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">TRANSPORT_XS_TOLERANCE</span><span class="p">);</span>
@@ -279,7 +285,10 @@
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">adjoint</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">adjoint_sigma_tr_</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">sigma_tr_</span><span class="p">;</span>
 <span class="w">  </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">/// Returns the diffusion coefficient 1/(3 sigma_tr) for the forward or the adjoint mode.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Returns the diffusion coefficient 1/(3 sigma_tr) for the forward or the adjoint mode, limited</span>
+<span class="cm">   * to MAX_DIFFUSION_COEFFICIENT.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetDiffusionCoefficient</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">adjoint</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
 <span class="w">  </span><span class="p">{</span>
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">adjoint</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">adjoint_diffusion_coeff_</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">diffusion_coeff_</span><span class="p">;</span>

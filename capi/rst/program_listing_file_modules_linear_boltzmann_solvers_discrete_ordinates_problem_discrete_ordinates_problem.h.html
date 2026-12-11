@@ -166,6 +166,24 @@
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">GetDSATimeAbsorptionScale</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">dsa_time_absorption_scale_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Returns the diffusion coefficient of a material for the diffusion acceleration methods (WGDSA,</span>
+<span class="cm">   * TGDSA, SCDSA, SMM, and CMFD), indexed by group. It is the material's own coefficient of the</span>
+<span class="cm">   * problem's mode (MultiGroupXS::GetDiffusionCoefficient), except in void groups, whose transport</span>
+<span class="cm">   * cross section of that mode is below the option dsa_void_sigma_tr in magnitude</span>
+<span class="cm">   * (LBSOptions::dsa_void_sigma_tr). There it is the largest V / S of the connected regions of the</span>
+<span class="cm">   * material's cells. V is the volume of a region and S is the area of its faces that border</span>
+<span class="cm">   * another material or a boundary that is not reflecting. Both carry the radial weight of the</span>
+<span class="cm">   * coordinate system, so V / S is the physical ratio in r-z and 1D spherical geometry. A material</span>
+<span class="cm">   * none of whose regions has such faces keeps its own coefficient.</span>
+<span class="cm">   *</span>
+<span class="cm">   * The void groups follow the current cross sections. The regions and their V / S are found when</span>
+<span class="cm">   * the runtime objects are built, for the materials that have a void group then. A material that</span>
+<span class="cm">   * becomes void through a change in place (MultiGroupXS::Scale) keeps its own coefficient until</span>
+<span class="cm">   * the cross-section map is set again (SetBlockID2XSMap).</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetDSADiffusionCoefficient</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">MultiGroupXS</span><span class="o">&amp;</span><span class="w"> </span><span class="n">xs</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Rebuilds the WGDSA/TGDSA operators if the time absorption 1/(v theta dt) of the current</span>
 <span class="cm">   * mode, time step, and theta differs from the one they were built with. Called before each</span>
 <span class="cm">   * transient step to pick up changes of dt or theta. Mode changes rebuild the operators through</span>
@@ -432,6 +450,11 @@
 
 <span class="w">  </span><span class="c1">/// Time-absorption scale 1/(theta dt) for the current mode, time step, and theta (0 when steady).</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">ComputeDSATimeAbsorptionScale</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Finds the volume-to-surface ratio V / S of the materials that have void groups (see</span>
+<span class="cm">   * GetDSADiffusionCoefficient). Collective.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">BuildDSAVoidDiffusionCoefficients</span><span class="p">();</span>
 <span class="w">  </span><span class="c1">/// Rebuild WGS/AGS solver schemes after runtime configuration changes.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ReinitializeSolverSchemes</span><span class="p">();</span>
 
@@ -512,6 +535,9 @@
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">sweep_type_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Time-absorption scale 1/(theta dt) of the current DSA operators (0 when steady).</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">dsa_time_absorption_scale_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// V / S of the materials that had void groups when the runtime objects were built (see</span>
+<span class="w">  </span><span class="c1">/// GetDSADiffusionCoefficient).</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">MultiGroupXS</span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">dsa_void_length_</span><span class="p">;</span>
 <span class="w">  </span><span class="cm">/** @} */</span>
 
 <span class="w">  </span><span class="cm">/**</span>

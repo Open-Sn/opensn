@@ -96,9 +96,9 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1acfe964f705282490bf6b39df3b6e7368`
 
-- :ref:`exhale_function_namespaceopensn_1a8fba5f186af670c66e80a9c08731086f`
+- :ref:`exhale_function_namespaceopensn_1a14b018e0050601b757da8cdccf607f08`
 
-- :ref:`exhale_function_namespaceopensn_1af9d4adbcda87b8ecacf6cea10ccf45a6`
+- :ref:`exhale_function_namespaceopensn_1aa7b2c65e8ab48d341e4d92ad48559d30`
 
 - :ref:`exhale_function_namespaceopensn_1ae62f4dc1681fb76a73f286898a82c55b`
 

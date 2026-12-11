@@ -141,6 +141,12 @@
 <dd><p>Time-absorption scale 1/(theta dt) of the current DSA operators (0 when steady). </p>
 </dd></dl>
 
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem16dsa_void_length_E">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a7dd528faf3c3b6f333a7363344ff8e4a"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">map</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_multi_group_x_s.html#_CPPv4N6opensn12MultiGroupXSE" title="opensn::MultiGroupXS"><span class="n"><span class="pre">MultiGroupXS</span></span></a><span class="p"><span class="pre">*</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">dsa_void_length_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem16dsa_void_length_E" title="Link to this definition"></a><br /></dt>
+<dd><p>V / S of the materials that had void groups when the runtime objects were built (see GetDSADiffusionCoefficient). </p>
+</dd></dl>
+
 </div>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-boundary-data">Boundary data</p>
@@ -363,6 +369,14 @@
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem25GetDSATimeAbsorptionScaleEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1ae97d7f0187fd879169a3dacd8532e6bd"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetDSATimeAbsorptionScale</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem25GetDSATimeAbsorptionScaleEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Returns the time-absorption scale 1/(theta dt) with which the diffusion acceleration operators (WGDSA/TGDSA) were built; 0 for steady-state operators. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem26GetDSADiffusionCoefficientERK12MultiGroupXS">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1aa1d82427286d4c6679616b136410a593"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetDSADiffusionCoefficient</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_multi_group_x_s.html#_CPPv4N6opensn12MultiGroupXSE" title="opensn::MultiGroupXS"><span class="n"><span class="pre">MultiGroupXS</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">xs</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem26GetDSADiffusionCoefficientERK12MultiGroupXS" title="Link to this definition"></a><br /></dt>
+<dd><p>Returns the diffusion coefficient of a material for the diffusion acceleration methods (<a class="reference internal" href="classopensn_1_1_w_g_d_s_a.html#classopensn_1_1_w_g_d_s_a"><span class="std std-ref">WGDSA</span></a>, <a class="reference internal" href="classopensn_1_1_t_g_d_s_a.html#classopensn_1_1_t_g_d_s_a"><span class="std std-ref">TGDSA</span></a>, SCDSA, SMM, and CMFD), indexed by group. </p>
+<p>It is the material’s own coefficient of the problem’s mode (<a class="reference internal" href="classopensn_1_1_multi_group_x_s.html#classopensn_1_1_multi_group_x_s_1a3a507859111ff1ab13c5cd0f70ba6a18"><span class="std std-ref">MultiGroupXS::GetDiffusionCoefficient</span></a>), except in void groups, whose transport cross section of that mode is below the option dsa_void_sigma_tr in magnitude (<a class="reference internal" href="structopensn_1_1_l_b_s_options.html#structopensn_1_1_l_b_s_options_1a2ee3c310eae120d703dc616d226e8271"><span class="std std-ref">LBSOptions::dsa_void_sigma_tr</span></a>). There it is the largest V / S of the connected regions of the material’s cells. V is the volume of a region and S is the area of its faces that border another material or a boundary that is not reflecting. Both carry the radial weight of the coordinate system, so V / S is the physical ratio in r-z and 1D spherical geometry. A material none of whose regions has such faces keeps its own coefficient.</p>
+<p>The void groups follow the current cross sections. The regions and their V / S are found when the runtime objects are built, for the materials that have a void group then. A material that becomes void through a change in place (<a class="reference internal" href="classopensn_1_1_multi_group_x_s.html#classopensn_1_1_multi_group_x_s_1aeacb9029253f4510783bcb4b01a3196b"><span class="std std-ref">MultiGroupXS::Scale</span></a>) keeps its own coefficient until the cross-section map is set again (SetBlockID2XSMap). </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -621,6 +635,13 @@
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem29ComputeDSATimeAbsorptionScaleEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a924b6bc2a24efa61ece155b392efb1bd"></span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ComputeDSATimeAbsorptionScale</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem29ComputeDSATimeAbsorptionScaleEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Time-absorption scale 1/(theta dt) for the current mode, time step, and theta (0 when steady). </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem33BuildDSAVoidDiffusionCoefficientsEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a73ba2826d0797f8b0b1ae72796ddae3a"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">BuildDSAVoidDiffusionCoefficients</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem33BuildDSAVoidDiffusionCoefficientsEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Finds the volume-to-surface ratio V / S of the materials that have void groups (see GetDSADiffusionCoefficient). </p>
+<p>Collective. </p>
 </dd></dl>
 
 <dl class="cpp function">
