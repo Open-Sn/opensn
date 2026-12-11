@@ -666,9 +666,18 @@ DiscreteOrdinatesProblem::CheckCSDA(std::vector<std::string>& errors) const
     errors.emplace_back(
       "CSDA supports at most two disjoint nonzero-stopping-power ranges across all materials.");
 
+  // The problem's particle-species map. LBSProblem::CheckConfigurationErrors reports a map that
+  // cannot be resolved.
+  std::vector<ParticleType> particle_types;
   try
   {
-    const auto particle_types = ResolveCSDAProblemParticleTypes(xs_map, num_groups_);
+    particle_types = ResolveParticleTypes(xs_map, num_groups_);
+  }
+  catch (const std::invalid_argument&)
+  {
+    particle_types.clear();
+  }
+  if (not particle_types.empty())
     for (const auto& [g_begin, g_end] : charged_ranges)
       for (unsigned int g = g_begin; g < g_end; ++g)
         if (particle_types[g] != ParticleType::ELECTRON and
@@ -676,9 +685,11 @@ DiscreteOrdinatesProblem::CheckCSDA(std::vector<std::string>& errors) const
           errors.emplace_back("Charged group " + std::to_string(g) +
                               " has no electron or positron identity. Supply particle_order when "
                               "loading the CEPXS library.");
-    // Slowing-down couples each charged group to the group above it and ends at the bottom of its
-    // range. An electron range that runs into a positron range would carry electrons past their
-    // cutoff into the positron groups.
+
+  // Slowing-down couples each charged group to the group above it and ends at the bottom of its
+  // range. An electron range that runs into a positron range would carry electrons past their
+  // cutoff into the positron groups.
+  if (not particle_types.empty())
     for (const auto& [g_begin, g_end] : charged_ranges)
       for (unsigned int g = g_begin + 1; g < g_end; ++g)
         if (particle_types[g] != particle_types[g - 1] and
@@ -692,11 +703,6 @@ DiscreteOrdinatesProblem::CheckCSDA(std::vector<std::string>& errors) const
                               "such as photons.");
           break;
         }
-  }
-  catch (const std::invalid_argument& error)
-  {
-    errors.emplace_back(error.what());
-  }
 
   for (const auto& [g_begin, g_end] : charged_ranges)
   {

@@ -223,6 +223,22 @@ public:
   /// Replaces the map of block ids to XSs and refreshes material data.
   void SetBlockID2XSMap(const BlockID2XSMap& xs_map);
 
+  /**
+   * Returns the particle species of each group of the problem, resolved from the materials when
+   * they are initialized (see ResolveParticleTypes). Every entry is ParticleType::UNKNOWN when no
+   * material has particle types.
+   */
+  const std::vector<ParticleType>& GetParticleTypes() const { return particle_types_; }
+
+  /**
+   * Resolves the particle species of each of the num_groups groups from the materials of xs_map.
+   * Materials without particle types, and unknown entries, do not override a known species.
+   * Throws std::invalid_argument when two materials assign different known species to a group,
+   * or when a material with a known species does not give one per group.
+   */
+  static std::vector<ParticleType> ResolveParticleTypes(const BlockID2XSMap& xs_map,
+                                                        unsigned int num_groups);
+
   /// Obtains a reference to the grid.
   std::shared_ptr<Mesh> GetGrid() const;
 
@@ -578,6 +594,8 @@ protected:
   std::vector<LBSGroupset> groupsets_;
 
   BlockID2XSMap block_id_to_xs_map_;
+  /// Particle species of each group, resolved from the materials (see ResolveParticleTypes).
+  std::vector<ParticleType> particle_types_;
 
   std::vector<std::shared_ptr<PointSource>> point_sources_;
   std::vector<std::shared_ptr<VolumetricSource>> volumetric_sources_;

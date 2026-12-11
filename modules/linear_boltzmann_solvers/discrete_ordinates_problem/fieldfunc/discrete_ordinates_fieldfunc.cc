@@ -201,8 +201,7 @@ DiscreteOrdinatesProblem::ComputeDerivedFieldFunctionData(const std::string& xs_
   const auto& unit_cell_matrices = GetUnitCellMatrices();
   std::vector<double> data_vector_local(local_node_count_, 0.0);
 
-  const auto problem_particle_types =
-    ResolveCSDAProblemParticleTypes(block_id_to_xs_map_, num_groups_);
+  const auto& problem_particle_types = GetParticleTypes();
 
   const auto energy = MultiGroupXS::ResolveEnergyGroupStructure(block_id_to_xs_map_, num_groups_);
 

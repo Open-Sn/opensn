@@ -1050,6 +1050,16 @@ LBSProblem::CheckConfigurationErrors(std::vector<std::string>& errors) const
                           ") than the simulation (" + std::to_string(num_groups_) +
                           "). Cross-sections must have at least as many groups as the simulation.");
 
+  // Every material must agree on the particle species of each group.
+  try
+  {
+    ResolveParticleTypes(xs_map, num_groups_);
+  }
+  catch (const std::invalid_argument& error)
+  {
+    errors.emplace_back(error.what());
+  }
+
   // Cross sections that provide energy bounds must agree on the boundaries between the simulated
   // groups. The top of group 0 and the bottom of the last simulated group are range cutoffs, which
   // libraries set differently for the same group structure (for example 20 MeV or 19.6403 MeV), so
@@ -1254,6 +1264,43 @@ LBSProblem::InitializeXSMap(const InputParameters& params)
   }
 }
 
+std::vector<ParticleType>
+LBSProblem::ResolveParticleTypes(const BlockID2XSMap& xs_map, const unsigned int num_groups)
+{
+  std::vector<ParticleType> resolved(num_groups, ParticleType::UNKNOWN);
+  std::vector<unsigned int> resolving_block(num_groups, 0);
+  for (const auto& [block_id, xs] : xs_map)
+  {
+    const auto& types = xs->GetParticleTypes();
+    if (std::all_of(types.begin(),
+                    types.end(),
+                    [](const ParticleType type) { return type == ParticleType::UNKNOWN; }))
+      continue;
+    if (types.size() != num_groups)
+      throw std::invalid_argument(
+        "Material on block " + std::to_string(block_id) +
+        ": particle types are incompatible with the configured number of groups (" +
+        std::to_string(types.size()) + " entries for " + std::to_string(num_groups) + " groups).");
+
+    for (unsigned int g = 0; g < num_groups; ++g)
+    {
+      if (types[g] == ParticleType::UNKNOWN)
+        continue;
+      if (resolved[g] == ParticleType::UNKNOWN)
+      {
+        resolved[g] = types[g];
+        resolving_block[g] = block_id;
+      }
+      else if (resolved[g] != types[g])
+        throw std::invalid_argument(
+          "Materials assign conflicting particle species to group " + std::to_string(g) + ": " +
+          ParticleTypeName(resolved[g]) + " on block " + std::to_string(resolving_block[g]) +
+          " and " + ParticleTypeName(types[g]) + " on block " + std::to_string(block_id) + ".");
+    }
+  }
+  return resolved;
+}
+
 void
 LBSProblem::InitializeMaterials()
 {
@@ -1270,6 +1317,9 @@ LBSProblem::InitializeMaterials()
   if (options_.adjoint)
     for (const auto& [blk_id, mat] : block_id_to_xs_map_)
       mat->SetAdjointMode(true);
+
+  // The particle species of the groups. The map has been validated with the materials.
+  particle_types_ = ResolveParticleTypes(block_id_to_xs_map_, num_groups_);
 
   // Initialize precursor properties
   num_precursors_ = 0;

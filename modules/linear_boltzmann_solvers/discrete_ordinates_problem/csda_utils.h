@@ -45,36 +45,6 @@ FindCSDAProblemChargedGroupRanges(const BlockID2XSMap& xs_map, const unsigned in
   return ranges;
 }
 
-/**
- * Resolves particle species supplied by the problem's material cross sections.
- * Unknown entries do not override known species, but conflicting known species are rejected.
- */
-inline std::vector<ParticleType>
-ResolveCSDAProblemParticleTypes(const BlockID2XSMap& xs_map, const unsigned int num_groups)
-{
-  std::vector<ParticleType> resolved(num_groups, ParticleType::UNKNOWN);
-  for (const auto& [_, xs] : xs_map)
-  {
-    const auto& types = xs->GetParticleTypes();
-    if (types.empty())
-      continue;
-    if (types.size() != num_groups)
-      throw std::invalid_argument("CSDA particle metadata is incompatible with the configured "
-                                  "number of groups.");
-
-    for (unsigned int g = 0; g < num_groups; ++g)
-    {
-      if (types[g] == ParticleType::UNKNOWN)
-        continue;
-      if (resolved[g] != ParticleType::UNKNOWN and resolved[g] != types[g])
-        throw std::invalid_argument("CSDA materials assign conflicting particle species to group " +
-                                    std::to_string(g) + ".");
-      resolved[g] = types[g];
-    }
-  }
-  return resolved;
-}
-
 /// Returns +1 for electrons and -1 for positrons. Other species are invalid here.
 inline double
 CSDAChargeSign(const std::vector<ParticleType>& particle_types, const unsigned int g)
