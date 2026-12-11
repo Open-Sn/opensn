@@ -658,16 +658,8 @@ XSFile::ReadParticleTypes(const std::string& keyword,
           err << "Missing particle name after group index " << g << " in " << keyword << ".";
           OpenSnLogicalError(err.str());
         }
-        ParticleType type = ParticleType::UNKNOWN;
-        if (name == "neutron")
-          type = ParticleType::NEUTRON;
-        else if (name == "photon")
-          type = ParticleType::PHOTON;
-        else if (name == "electron")
-          type = ParticleType::ELECTRON;
-        else if (name == "positron")
-          type = ParticleType::POSITRON;
-        else
+        const auto type = ParticleTypeFromName(name);
+        if (not type)
         {
           std::ostringstream err;
           err << "Unknown particle name \"" << name << "\" for group " << g << " in " << keyword
@@ -685,7 +677,7 @@ XSFile::ReadParticleTypes(const std::string& keyword,
           OpenSnLogicalError(err.str());
         }
 
-        destination[g] = type;
+        destination[g] = *type;
         seen[g] = true;
       }
     }
@@ -709,24 +701,6 @@ XSFile::ReadParticleTypes(const std::string& keyword,
 void
 XSFile::CheckParticleTypes() const
 {
-  const auto name = [](const ParticleType type) -> std::string
-  {
-    switch (type)
-    {
-      case ParticleType::NEUTRON:
-        return "neutron";
-      case ParticleType::PHOTON:
-        return "photon";
-      case ParticleType::ELECTRON:
-        return "electron";
-      case ParticleType::POSITRON:
-        return "positron";
-      case ParticleType::UNKNOWN:
-        break;
-    }
-    return "unknown";
-  };
-
   // Transfers between particle species are production terms, not scattering, so the absorption
   // cannot be inferred from the transfer matrices (sigma_t minus the outgoing transfers).
   if (sigma_a_.empty())
@@ -754,8 +728,8 @@ XSFile::CheckParticleTypes() const
       {
         std::ostringstream err;
         err << "TRANSFER_MOMENTS entry (moment " << ell << ", from group " << first_from
-            << ", to group " << first_to << ") transfers from " << name(particle_types_[first_from])
-            << " to " << name(particle_types_[first_to])
+            << ", to group " << first_to << ") transfers from " << ParticleTypeName(particle_types_[first_from])
+            << " to " << ParticleTypeName(particle_types_[first_to])
             << ". SIGMA_A must be given when transfers cross particle species.";
         OpenSnLogicalError(err.str());
       }
@@ -770,7 +744,7 @@ XSFile::CheckParticleTypes() const
       if (values[g] != 0.0 and particle_types_[g] != ParticleType::NEUTRON)
       {
         std::ostringstream err;
-        const auto species = name(particle_types_[g]);
+        const auto species = ParticleTypeName(particle_types_[g]);
         const char* const article = species == "electron" or species == "unknown" ? "an " : "a ";
         err << what << " is nonzero in group " << g << ", " << article << species
             << " group. Fission data must vanish outside the neutron groups.";

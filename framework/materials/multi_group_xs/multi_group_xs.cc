@@ -13,6 +13,39 @@
 namespace opensn
 {
 
+std::string
+ParticleTypeName(const ParticleType type)
+{
+  switch (type)
+  {
+    case ParticleType::NEUTRON:
+      return "neutron";
+    case ParticleType::PHOTON:
+      return "photon";
+    case ParticleType::ELECTRON:
+      return "electron";
+    case ParticleType::POSITRON:
+      return "positron";
+    case ParticleType::UNKNOWN:
+      break;
+  }
+  return "unknown";
+}
+
+std::optional<ParticleType>
+ParticleTypeFromName(const std::string& name)
+{
+  if (name == "neutron")
+    return ParticleType::NEUTRON;
+  if (name == "photon")
+    return ParticleType::PHOTON;
+  if (name == "electron")
+    return ParticleType::ELECTRON;
+  if (name == "positron")
+    return ParticleType::POSITRON;
+  return std::nullopt;
+}
+
 bool
 MultiGroupXS::EnergyGroupBoundsMatch(const std::pair<double, double>& a,
                                      const std::pair<double, double>& b)

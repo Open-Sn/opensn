@@ -6,6 +6,7 @@
 #include "framework/data_types/sparse_matrix/sparse_matrix.h"
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -29,6 +30,15 @@ enum class ParticleType
   POSITRON,
   NEUTRON
 };
+
+/// Returns the lower-case name of a particle species: "unknown" for ParticleType::UNKNOWN.
+std::string ParticleTypeName(ParticleType type);
+
+/**
+ * Returns the particle species with the given lower-case name, one of "neutron", "photon",
+ * "electron", and "positron", or no value for any other name.
+ */
+std::optional<ParticleType> ParticleTypeFromName(const std::string& name);
 
 class MultiGroupXS
 {
