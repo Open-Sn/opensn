@@ -126,6 +126,16 @@ ApplyLinearKEigenOperator(SLEPcLinearKEigenContext& ctx, Vec x, Vec y)
                                phi_old_local.ConstBlocks(),
                                APPLY_AGS_FISSION_SOURCES | APPLY_WGS_FISSION_SOURCES);
 
+  // The lagged angular fluxes of reflecting boundaries and sweep cycles start at zero. A value left
+  // by an earlier solve would add a term independent of x to y when the inner solves stop before
+  // they converge, and the EPS requires a linear operator.
+  for (const auto& groupset : do_problem.GetGroupsets())
+    if (groupset.angle_agg)
+    {
+      groupset.angle_agg->ZeroIncomingDelayedPsi();
+      groupset.angle_agg->ZeroOutgoingDelayedPsi();
+    }
+
   auto ags_solver = do_problem.GetAGSSolver();
   OpenSnLogicalErrorIf(not ags_solver, "SLEPcLinearKEigenSolver: AGS solver is not available.");
   ags_solver->Solve();
