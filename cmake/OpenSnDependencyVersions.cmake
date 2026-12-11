@@ -13,7 +13,7 @@ set(OPENSN_MIN_BOOST_VERSION 1.86)
 # With a minimum of 3.25.6, remove the workaround in modules/diffusion/superlu_dist_grid_workaround.h.
 set(OPENSN_MIN_PETSC_VERSION 3.23)
 set(OPENSN_MIN_HDF5_VERSION 1.14)
-set(OPENSN_MIN_VTK_VERSION 9.3)
+set(OPENSN_MIN_VTK_VERSION 9.4)
 set(OPENSN_MIN_CALIPER_VERSION 2.11)
 set(OPENSN_MIN_PRECICE_VERSION 3.4)
 set(OPENSN_MIN_CUDA_VERSION 12.0)
