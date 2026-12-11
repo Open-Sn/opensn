@@ -28,6 +28,9 @@
 #include <algorithm>
 #include <array>
 #include <limits>
+#include <mutex>
+#include <optional>
+#include <stdexcept>
 #include <thread>
 #include <vector>
 
@@ -79,6 +82,43 @@ public:
 private:
   std::vector<std::thread> threads_;
 };
+
+/**
+ * Runs work(thread_id) for thread_id = 0, ..., count - 1, with the calling thread as thread 0, and
+ * rethrows the first exception of any thread after all of them have joined.
+ */
+template <typename Work>
+void
+RunOnThreads(const size_t count, const Work& work)
+{
+  std::exception_ptr worker_exception;
+  std::mutex exception_mutex;
+  const auto guarded = [&](const size_t thread_id)
+  {
+    try
+    {
+      work(thread_id);
+    }
+    catch (...)
+    {
+      std::scoped_lock lock(exception_mutex);
+      if (not worker_exception)
+        worker_exception = std::current_exception();
+    }
+  };
+  {
+    WorkerThreads workers(count > 0 ? count - 1 : 0);
+    for (size_t thread_id = 1; thread_id < count; ++thread_id)
+      workers.Launch(guarded, thread_id);
+    guarded(0);
+    workers.JoinAll();
+  }
+  if (worker_exception)
+    std::rethrow_exception(worker_exception);
+}
+
+/// Bulk cells per chunk of the bulk sweep, which bounds the stored integrals (see SweepBulkRegion).
+constexpr size_t bulk_sweep_chunk_cells = 16384;
 
 } // namespace
 
@@ -1944,18 +1984,48 @@ UncollidedProblem::SweepBulkRegion(const SourcePoint& source_point)
   log.Log() << "Sweeping bulk region\n";
 
   const auto& sdm = *discretization_;
-  const auto& pt_loc = source_point.location;
-  const size_t num_group_threads = std::min<size_t>(std::max(1U, opensn_num_threads), num_groups_);
+  const size_t num_threads = std::max<size_t>(1, opensn_num_threads);
+  const size_t num_group_threads = std::min<size_t>(num_threads, num_groups_);
+  const size_t num_bulk_cells = bulk_spls_.size();
+  const size_t chunk_cells = std::min(bulk_sweep_chunk_cells, std::max<size_t>(1, num_bulk_cells));
 
   if (num_group_threads > 1)
     log.Log() << "Bulk sweep will process " << num_groups_ << " groups over " << num_group_threads
-              << " threads";
+              << " threads, in chunks of " << chunk_cells << " cells whose integrals are computed "
+              << "over " << num_threads << " threads";
+
+  // The integrals of a bulk cell depend on the cell and the source point only, not on the group
+  // or the upwind flux. The sweep runs over chunks of cells in sweep order: the integrals of a
+  // chunk are computed once over all threads, then the groups sweep the chunk. Every upwind cell
+  // of a chunk is in it or in an earlier chunk, so the result does not depend on the chunk size,
+  // and the stored integrals are bounded by the chunk size.
+  std::vector<UncollidedMatrices> chunk_matrices(chunk_cells);
+  size_t chunk_begin = 0;
+  size_t chunk_size = 0;
+
+  const auto ComputeChunkIntegrals = [&](const size_t thread_id)
+  {
+    const size_t stride = std::min(num_threads, chunk_size);
+    for (size_t k = thread_id; k < chunk_size; k += stride)
+    {
+      const Cell& cell = grid_->GetLocalCell(bulk_spls_[chunk_begin + k]);
+      const auto& cell_mapping = sdm.GetCellMapping(cell);
+      const auto fe_vol_data = cell_mapping.MakeVolumetricFiniteElementData();
+      std::vector<SurfaceFiniteElementData> fe_srf_data;
+      fe_srf_data.reserve(cell.faces.size());
+      for (size_t f = 0; f < cell.faces.size(); ++f)
+        fe_srf_data.push_back(cell_mapping.MakeSurfaceFiniteElementData(f));
+      chunk_matrices[k] =
+        ComputeUncollidedIntegrals(cell, fe_vol_data, fe_srf_data, source_point.location);
+    }
+  };
 
   auto SweepGroups = [&](const size_t thread_id)
   {
-    // Sweep bulk region cells
-    for (size_t c : bulk_spls_)
+    // Sweep the bulk region cells of the chunk
+    for (size_t k = 0; k < chunk_size; ++k)
     {
+      const size_t c = bulk_spls_[chunk_begin + k];
       const Cell& cell = grid_->GetLocalCell(c);
 
       // Cell data
@@ -1967,8 +2037,7 @@ UncollidedProblem::SweepBulkRegion(const SourcePoint& source_point)
       const auto& xs = transport_view.GetXS();
       const auto& sigma_t = xs.GetSigmaTotal();
 
-      // Compute matrices
-      const auto matrices = ComputeUncollidedIntegrals(cell, pt_loc);
+      const auto& matrices = chunk_matrices[k];
       const auto& base_matrix = matrices.intV_shapeJ_omega_gradshapeI;
       const auto& mass_matrix = unit_cell_matrices_[c].intV_shapeI_shapeJ;
 
@@ -2098,36 +2167,20 @@ UncollidedProblem::SweepBulkRegion(const SourcePoint& source_point)
     }
   };
 
-  // An exception escaping a worker thread would terminate the process; rethrow it after the join.
-  std::exception_ptr worker_exception;
-  std::mutex exception_mutex;
-  const auto SweepGroupsCapturingExceptions = [&](const size_t thread_id)
+  for (chunk_begin = 0; chunk_begin < num_bulk_cells; chunk_begin += chunk_cells)
   {
-    try
-    {
-      SweepGroups(thread_id);
-    }
-    catch (...)
-    {
-      std::scoped_lock lock(exception_mutex);
-      if (not worker_exception)
-        worker_exception = std::current_exception();
-    }
-  };
-
-  WorkerThreads workers(num_group_threads > 0 ? num_group_threads - 1 : 0);
-  for (size_t thread_id = 1; thread_id < num_group_threads; ++thread_id)
-    workers.Launch(SweepGroupsCapturingExceptions, thread_id);
-
-  SweepGroupsCapturingExceptions(0);
-
-  workers.JoinAll();
-  if (worker_exception)
-    std::rethrow_exception(worker_exception);
+    chunk_size = std::min(chunk_cells, num_bulk_cells - chunk_begin);
+    RunOnThreads(std::min(num_threads, chunk_size), ComputeChunkIntegrals);
+    RunOnThreads(num_group_threads, SweepGroups);
+  }
 }
 
 UncollidedMatrices
-UncollidedProblem::ComputeUncollidedIntegrals(const Cell& cell, const Vector3& pt_loc)
+UncollidedProblem::ComputeUncollidedIntegrals(
+  const Cell& cell,
+  const VolumetricFiniteElementData& fe_vol_data,
+  const std::vector<SurfaceFiniteElementData>& fe_srf_data_by_face,
+  const Vector3& pt_loc) const
 {
   const auto& sdm = *discretization_;
 
@@ -2137,7 +2190,6 @@ UncollidedProblem::ComputeUncollidedIntegrals(const Cell& cell, const Vector3& p
   const auto& cell_mapping = sdm.GetCellMapping(cell);
   const size_t cell_num_faces = cell.faces.size();
   const size_t cell_num_nodes = cell_mapping.GetNumNodes();
-  const auto fe_vol_data = cell_mapping.MakeVolumetricFiniteElementData();
 
   // Matrices
   DenseMatrix<double> IntV_shapeJ_omega_gradshapeI(cell_num_nodes, cell_num_nodes, 0.);
@@ -2163,7 +2215,7 @@ UncollidedProblem::ComputeUncollidedIntegrals(const Cell& cell, const Vector3& p
   // Surface matrices
   for (size_t f = 0; f < cell_num_faces; ++f)
   {
-    const auto fe_srf_data = cell_mapping.MakeSurfaceFiniteElementData(f);
+    const auto& fe_srf_data = fe_srf_data_by_face[f];
     IntS_omega_n_shapeI_shapeJ[f] = DenseMatrix<double>(cell_num_nodes, cell_num_nodes, 0.0);
 
     for (unsigned int i = 0; i < cell_num_nodes; ++i)
@@ -2210,28 +2262,57 @@ UncollidedProblem::UpdateBalance(const SourcePoint& source_point)
     const auto& intV_shapeI = unit_cell_matrices_[c].intV_shapeI;
 
     // Removal rate in cell
+    std::vector<uint64_t> node_dofs(cell_num_nodes);
+    for (size_t i = 0; i < cell_num_nodes; ++i)
+      node_dofs[i] = sdm.MapDOFLocal(*cell, i);
     for (size_t g = 0; g < num_groups_; ++g)
       for (size_t i = 0; i < cell_num_nodes; ++i)
-      {
-        const auto ir = sdm.MapDOFLocal(*cell, i);
-        physical_removal_ += sigma_t[g] * destination_phi_[ir * num_groups_ + g] * intV_shapeI(i);
-      }
+        physical_removal_ +=
+          sigma_t[g] * destination_phi_[node_dofs[i] * num_groups_ + g] * intV_shapeI(i);
   }
 
-  const auto swf = SpatialWeightFunction::FromCoordinateType(grid_->GetCoordinateSystem());
+  // The outgoing boundary faces of the bulk cells, in the order of the outflow sum. Their surface
+  // finite-element data is built over all threads, and the sum then runs in this order.
+  std::vector<std::pair<size_t, size_t>> outflow_faces;
   for (const size_t c : bulk_spls_)
   {
     const auto& cell = grid_->GetLocalCell(c);
-    const auto& cell_mapping = sdm.GetCellMapping(cell);
-    const size_t cell_num_nodes = cell_mapping.GetNumNodes();
     for (size_t f = 0; f < cell.faces.size(); ++f)
     {
       const auto& face = cell.faces[f];
       if (face.has_neighbor or IsReflectingBoundary(face.neighbor_id) or
           cell_face_orientations_[c][f] != FaceOrientation::OUTGOING)
         continue;
+      outflow_faces.emplace_back(c, f);
+    }
+  }
+  std::vector<std::optional<SurfaceFiniteElementData>> outflow_fe_data(outflow_faces.size());
+  const size_t num_threads =
+    std::min<size_t>(std::max(1U, opensn_num_threads), std::max<size_t>(1, outflow_faces.size()));
+  RunOnThreads(num_threads,
+               [&](const size_t thread_id)
+               {
+                 for (size_t k = thread_id; k < outflow_faces.size(); k += num_threads)
+                 {
+                   const auto& [c, f] = outflow_faces[k];
+                   outflow_fe_data[k].emplace(
+                     sdm.GetCellMapping(grid_->GetLocalCell(c)).MakeSurfaceFiniteElementData(f));
+                 }
+               });
 
-      const auto fe_srf_data = cell_mapping.MakeSurfaceFiniteElementData(f);
+  const auto swf = SpatialWeightFunction::FromCoordinateType(grid_->GetCoordinateSystem());
+  for (size_t k = 0; k < outflow_faces.size(); ++k)
+  {
+    const auto& [c, f] = outflow_faces[k];
+    const auto& cell = grid_->GetLocalCell(c);
+    const auto& cell_mapping = sdm.GetCellMapping(cell);
+    const size_t cell_num_nodes = cell_mapping.GetNumNodes();
+    {
+      const auto& face = cell.faces[f];
+      const auto& outflow_data = outflow_fe_data[k];
+      if (not outflow_data.has_value())
+        throw std::logic_error(GetName() + ": missing surface data of an outflow face.");
+      const auto& fe_srf_data = *outflow_data;
       for (const auto& qp : fe_srf_data.GetQuadraturePointIndices())
       {
         const auto& qp_xyz = fe_srf_data.QPointXYZ(qp);
@@ -2258,61 +2339,73 @@ UncollidedProblem::AccumulateMoments(const Vector3& pt_loc)
   const auto& sdm = *discretization_;
   const auto swf = SpatialWeightFunction::FromCoordinateType(grid_->GetCoordinateSystem());
 
-  for (const auto& cell : grid_->GetLocalCells())
-  {
-    const auto& cell_mapping = sdm.GetCellMapping(*cell);
-    const size_t cell_num_nodes = cell_mapping.GetNumNodes();
-    const auto fe_vol_data = cell_mapping.MakeVolumetricFiniteElementData();
-    std::vector<std::vector<Vector<double>>> moment_rhs(
-      moments_.size(),
-      std::vector<Vector<double>>(num_groups_, Vector<double>(cell_num_nodes, 0.0)));
-
-    for (const auto& qp : fe_vol_data.GetQuadraturePointIndices())
+  // Each cell adds only to its own DOFs, so the cells run over all threads without changing any
+  // sum.
+  const size_t num_local_cells = grid_->GetLocalCellCount();
+  const size_t num_threads =
+    std::min<size_t>(std::max(1U, opensn_num_threads), std::max<size_t>(1, num_local_cells));
+  RunOnThreads(
+    num_threads,
+    [&](const size_t thread_id)
     {
-      const auto& qp_xyz = fe_vol_data.QPointXYZ(qp);
-      const auto omega = ComputeOmega(pt_loc, qp_xyz);
-      OpenSnLogicalErrorIf(omega.Norm() == 0.0,
-                           GetName() + ": point source coincides with a volume quadrature point.");
-      const double theta = std::acos(std::clamp(omega.z, -1.0, 1.0));
-      const double varphi = std::atan2(omega.y, omega.x);
-      const double weighted_jacobian = (*swf)(qp_xyz)*fe_vol_data.JxW(qp);
-
-      std::vector<double> phi_qp(num_groups_, 0.0);
-      for (size_t j = 0; j < cell_num_nodes; ++j)
+      for (size_t cell_index = thread_id; cell_index < num_local_cells; cell_index += num_threads)
       {
-        const auto jr = sdm.MapDOFLocal(*cell, j);
-        const double shape = fe_vol_data.ShapeValue(j, qp);
-        for (size_t g = 0; g < num_groups_; ++g)
-          phi_qp[g] += shape * destination_phi_[jr * num_groups_ + g];
-      }
+        const Cell* cell = &grid_->GetLocalCell(cell_index);
+        const auto& cell_mapping = sdm.GetCellMapping(*cell);
+        const size_t cell_num_nodes = cell_mapping.GetNumNodes();
+        const auto fe_vol_data = cell_mapping.MakeVolumetricFiniteElementData();
+        std::vector<std::vector<Vector<double>>> moment_rhs(
+          moments_.size(),
+          std::vector<Vector<double>>(num_groups_, Vector<double>(cell_num_nodes, 0.0)));
 
-      for (size_t moment_index = 0; moment_index < moments_.size(); ++moment_index)
-      {
-        const auto& moment = moments_[moment_index];
-        const double harmonic = Ylm(moment.ell, moment.m, varphi, theta);
-        for (size_t i = 0; i < cell_num_nodes; ++i)
+        for (const auto& qp : fe_vol_data.GetQuadraturePointIndices())
         {
-          const double weight = fe_vol_data.ShapeValue(i, qp) * harmonic * weighted_jacobian;
+          const auto& qp_xyz = fe_vol_data.QPointXYZ(qp);
+          const auto omega = ComputeOmega(pt_loc, qp_xyz);
+          OpenSnLogicalErrorIf(omega.Norm() == 0.0,
+                               GetName() +
+                                 ": point source coincides with a volume quadrature point.");
+          const double theta = std::acos(std::clamp(omega.z, -1.0, 1.0));
+          const double varphi = std::atan2(omega.y, omega.x);
+          const double weighted_jacobian = (*swf)(qp_xyz)*fe_vol_data.JxW(qp);
+
+          std::vector<double> phi_qp(num_groups_, 0.0);
+          for (size_t j = 0; j < cell_num_nodes; ++j)
+          {
+            const auto jr = sdm.MapDOFLocal(*cell, j);
+            const double shape = fe_vol_data.ShapeValue(j, qp);
+            for (size_t g = 0; g < num_groups_; ++g)
+              phi_qp[g] += shape * destination_phi_[jr * num_groups_ + g];
+          }
+
+          for (size_t moment_index = 0; moment_index < moments_.size(); ++moment_index)
+          {
+            const auto& moment = moments_[moment_index];
+            const double harmonic = Ylm(moment.ell, moment.m, varphi, theta);
+            for (size_t i = 0; i < cell_num_nodes; ++i)
+            {
+              const double weight = fe_vol_data.ShapeValue(i, qp) * harmonic * weighted_jacobian;
+              for (size_t g = 0; g < num_groups_; ++g)
+                moment_rhs[moment_index][g](i) += phi_qp[g] * weight;
+            }
+          }
+        }
+
+        for (size_t moment_index = 0; moment_index < moments_.size(); ++moment_index)
           for (size_t g = 0; g < num_groups_; ++g)
-            moment_rhs[moment_index][g](i) += phi_qp[g] * weight;
-        }
+          {
+            auto mass_matrix = unit_cell_matrices_[cell->local_id].intV_shapeI_shapeJ;
+            GaussElimination(
+              mass_matrix, moment_rhs[moment_index][g], static_cast<int>(cell_num_nodes));
+            for (size_t i = 0; i < cell_num_nodes; ++i)
+            {
+              const auto ir = sdm.MapDOFLocal(*cell, i);
+              accumulated_moments_[moment_index][ir * num_groups_ + g] +=
+                moment_rhs[moment_index][g](i);
+            }
+          }
       }
-    }
-
-    for (size_t moment_index = 0; moment_index < moments_.size(); ++moment_index)
-      for (size_t g = 0; g < num_groups_; ++g)
-      {
-        auto mass_matrix = unit_cell_matrices_[cell->local_id].intV_shapeI_shapeJ;
-        GaussElimination(
-          mass_matrix, moment_rhs[moment_index][g], static_cast<int>(cell_num_nodes));
-        for (size_t i = 0; i < cell_num_nodes; ++i)
-        {
-          const auto ir = sdm.MapDOFLocal(*cell, i);
-          accumulated_moments_[moment_index][ir * num_groups_ + g] +=
-            moment_rhs[moment_index][g](i);
-        }
-      }
-  }
+    });
 }
 
 void
