@@ -10,6 +10,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/vecops/lbs_vecops.h"
 #include "framework/parameters/input_parameters.h"
 #include "framework/logging/log.h"
+#include "framework/utils/hdf_utils.h"
 #include "framework/utils/error.h"
 #include "framework/runtime.h"
 
@@ -141,10 +142,18 @@ SLEPcKEigenSolver::InitializeSolver()
 {
   log.Log() << "Initializing solver " << GetName();
 
-  // The warm start validates its acceleration and resets the flux as this solver would.
+  // The warm start validates its acceleration, reads restart data, and resets the flux as this
+  // solver would.
   if (warm_start_)
+  {
     warm_start_->Initialize();
-  else if (reset_phi0_)
+    return;
+  }
+
+  bool restart_read = false;
+  if (not do_problem_->GetOptions().restart.read_path.empty())
+    restart_read = do_problem_->ReadRestartData();
+  if (reset_phi0_ and not restart_read)
     LBSVecOps::SetPhiVectorScalarValues(*do_problem_, PhiSTLOption::PHI_OLD, 1.0);
 }
 
@@ -184,6 +193,13 @@ SLEPcKEigenSolver::ExecuteSolver()
     // Restore here so that a failure propagates; the guard only logs one during unwinding.
     transport_settings.Restore();
   }
+
+  // The restart data holds the EPS result, which replaces the data of the warm start. It is
+  // written before the adjoint is reoriented, as power iteration writes it.
+  if (do_problem_->GetOptions().restart.writes_enabled)
+    do_problem_->WriteRestartData(
+      [this](hid_t file_id)
+      { return H5CreateAttribute<double>(file_id, "keff", GetEigenvalue()); });
 
   do_problem_->RecordBoundaryInflow();
 

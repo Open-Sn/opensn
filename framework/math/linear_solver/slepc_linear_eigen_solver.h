@@ -58,6 +58,9 @@ protected:
   int64_t num_global_dofs_ = 0;
 
 private:
+  /// Destroys the operator, the initial vector, and the EPS, and sets their handles to null.
+  void ReleaseSystem() noexcept;
+
   bool system_set_ = false;
 };
 
