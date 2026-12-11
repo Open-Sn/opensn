@@ -701,44 +701,18 @@ XSFile::ReadParticleTypes(const std::string& keyword,
 void
 XSFile::CheckParticleTypes() const
 {
-  // Fission data must vanish outside the neutron groups: photofission and photons born in
-  // fission are not supported.
-  const auto check_neutron_only = [&](const std::vector<double>& values, const std::string& what)
-  {
-    for (size_t g = 0; g < values.size(); ++g)
-      if (values[g] != 0.0 and particle_types_[g] != ParticleType::NEUTRON)
-      {
-        std::ostringstream err;
-        const auto species = ParticleTypeName(particle_types_[g]);
-        const char* const article = species == "electron" or species == "unknown" ? "an " : "a ";
-        err << what << " is nonzero in group " << g << ", " << article << species
-            << " group. Fission data must vanish outside the neutron groups.";
-        OpenSnLogicalError(err.str());
-      }
-  };
-  check_neutron_only(sigma_f_, "SIGMA_F");
-  check_neutron_only(nu_sigma_f_, "NU_SIGMA_F");
-  check_neutron_only(nu_, "NU");
-  check_neutron_only(nu_prompt_, "NU_PROMPT");
-  check_neutron_only(nu_delayed_, "NU_DELAYED");
-  check_neutron_only(chi_, "CHI");
-  check_neutron_only(chi_prompt_, "CHI_PROMPT");
+  std::vector<std::pair<std::string, const std::vector<double>*>> data = {
+    {"SIGMA_F", &sigma_f_},
+    {"NU_SIGMA_F", &nu_sigma_f_},
+    {"NU", &nu_},
+    {"NU_PROMPT", &nu_prompt_},
+    {"NU_DELAYED", &nu_delayed_},
+    {"CHI", &chi_},
+    {"CHI_PROMPT", &chi_prompt_}};
   for (size_t j = 0; j < emission_spectra_.size(); ++j)
-  {
-    std::ostringstream what;
-    what << "CHI_DELAYED of precursor " << j;
-    check_neutron_only(emission_spectra_[j], what.str());
-  }
-  for (size_t i = 0; i < production_matrix_.size(); ++i)
-    for (size_t j = 0; j < production_matrix_[i].size(); ++j)
-      if (production_matrix_[i][j] != 0.0 and (particle_types_[i] != ParticleType::NEUTRON or
-                                               particle_types_[j] != ParticleType::NEUTRON))
-      {
-        std::ostringstream err;
-        err << "PRODUCTION_MATRIX entry (" << i << ", " << j << ") is nonzero outside the neutron "
-            << "groups. Fission data must vanish outside the neutron groups.";
-        OpenSnLogicalError(err.str());
-      }
+    data.emplace_back("CHI_DELAYED of precursor " + std::to_string(j), &emission_spectra_[j]);
+  MultiGroupXS::CheckFissionParticleTypes(
+    particle_types_, data, "PRODUCTION_MATRIX", production_matrix_);
 }
 
 void

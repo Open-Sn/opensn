@@ -6,6 +6,7 @@
 #include "framework/logging/log.h"
 #include <algorithm>
 #include <cmath>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -572,6 +573,43 @@ MultiGroupXS::GetByName(const std::string& xs_name) const
 
   throw std::logic_error("Unknown 1D cross section \"" + xs_name +
                          "\" requested for field function generation.");
+}
+
+void
+MultiGroupXS::CheckFissionParticleTypes(
+  const std::vector<ParticleType>& particle_types,
+  const std::vector<std::pair<std::string, const std::vector<double>*>>& data,
+  const std::string& matrix_name,
+  const std::vector<std::vector<double>>& matrix)
+{
+  if (particle_types.empty())
+    return;
+  const auto is_neutron = [&particle_types](const size_t g)
+  { return g < particle_types.size() and particle_types[g] == ParticleType::NEUTRON; };
+
+  for (const auto& [what, values] : data)
+    for (size_t g = 0; g < values->size(); ++g)
+      if ((*values)[g] != 0.0 and not is_neutron(g))
+      {
+        const auto species =
+          g < particle_types.size() ? ParticleTypeName(particle_types[g]) : "unknown";
+        const char* const article = species == "electron" or species == "unknown" ? "an " : "a ";
+        std::ostringstream err;
+        err << what << " is nonzero in group " << g << ", " << article << species
+            << " group. Fission data must vanish outside the neutron groups.";
+        throw std::invalid_argument(err.str());
+      }
+
+  for (size_t i = 0; i < matrix.size(); ++i)
+    for (size_t j = 0; j < matrix[i].size(); ++j)
+      if (matrix[i][j] != 0.0 and (not is_neutron(i) or not is_neutron(j)))
+      {
+        std::ostringstream err;
+        err << matrix_name << " entry (" << i << ", " << j
+            << ") is nonzero outside the neutron groups. Fission data must vanish outside the "
+               "neutron groups.";
+        throw std::invalid_argument(err.str());
+      }
 }
 
 void

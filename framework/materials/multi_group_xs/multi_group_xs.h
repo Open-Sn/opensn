@@ -135,6 +135,19 @@ public:
   const std::vector<double>& GetStoppingPower() const { return stopping_power_; }
   const std::vector<ParticleType>& GetParticleTypes() const { return particle_types_; }
 
+  /**
+   * Checks that fission data vanish outside the neutron groups of particle_types; does nothing
+   * when particle_types is empty. Each entry of data names a per-group fission quantity, and
+   * matrix, named matrix_name, is a production matrix [to group][from group]. Throws
+   * std::invalid_argument for the first nonzero value outside the neutron groups. Photofission and
+   * photons born in fission are not supported.
+   */
+  static void CheckFissionParticleTypes(
+    const std::vector<ParticleType>& particle_types,
+    const std::vector<std::pair<std::string, const std::vector<double>*>>& data,
+    const std::string& matrix_name,
+    const std::vector<std::vector<double>>& matrix);
+
   /// Returns contiguous half-open ranges of groups with nonzero stopping power.
   std::vector<std::pair<unsigned int, unsigned int>> GetStoppingPowerGroupRanges() const;
 
