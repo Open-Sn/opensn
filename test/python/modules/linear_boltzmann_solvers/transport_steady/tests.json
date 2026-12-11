@@ -3811,5 +3811,60 @@
       {"type": "KeyValuePair", "key": "PTYPES_NOSA_PHI_0_AVG=", "goldvalue": 2.0, "abs_tol": 2e-10},
       {"type": "KeyValuePair", "key": "PTYPES_NOSA_PHI_1_AVG=", "goldvalue": 7.5, "abs_tol": 7.5e-10}
     ]
+  },
+  {
+    "file": "transport_1d_particle_types_species.py",
+    "comment": "Particle species of cross sections from Python: xs.particle_types of native, CEPXS (labeled and unknown) and OpenMC data; LoadFromOpenMC with particle_types gives the same-species absorption (0.5, 0.08) exactly and refuses a wrong length, an unknown name and fission in a photon group; Combine refuses untyped data with a transfer between species; a problem refuses an untyped material with a transfer between species, at construction and in SetXSMap, and conflicting species",
+    "num_procs": 1,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "PTYPES_SP_NATIVE_TYPES=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_NATIVE_UNTYPED_EMPTY=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_CEPXS_LABELED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_CEPXS_UNKNOWN=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_OPENMC_SIGMA_A_0=", "goldvalue": 0.5, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_OPENMC_SIGMA_A_1=", "goldvalue": 0.08, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_OPENMC_TYPES=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_OPENMC_UNTYPED_SIGMA_A_0=", "goldvalue": 0.19999999999999996, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_OPENMC_UNTYPED_SIGMA_A_1=", "goldvalue": 0.08, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_OPENMC_UNTYPED_TYPES_EMPTY=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_OPENMC_LENGTH_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_OPENMC_NAME_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_OPENMC_FISSION_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_COMBINE_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_COMBINE_SAME_SPECIES=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_PROBLEM_SAME_SPECIES=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_PROBLEM_CROSSING_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_PROBLEM_CONFLICT_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_SETXSMAP_REFUSED=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "transport_1d_particle_types_species.py",
+    "comment": "Same as transport_1d_particle_types_species on two ranks",
+    "outfileprefix": "transport_1d_particle_types_species_np2",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "PTYPES_SP_NATIVE_TYPES=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_NATIVE_UNTYPED_EMPTY=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_CEPXS_LABELED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_CEPXS_UNKNOWN=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_OPENMC_SIGMA_A_0=", "goldvalue": 0.5, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_OPENMC_SIGMA_A_1=", "goldvalue": 0.08, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_OPENMC_TYPES=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_OPENMC_UNTYPED_SIGMA_A_0=", "goldvalue": 0.19999999999999996, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_OPENMC_UNTYPED_SIGMA_A_1=", "goldvalue": 0.08, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_OPENMC_UNTYPED_TYPES_EMPTY=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_OPENMC_LENGTH_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_OPENMC_NAME_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_OPENMC_FISSION_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_COMBINE_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_COMBINE_SAME_SPECIES=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_PROBLEM_SAME_SPECIES=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_PROBLEM_CROSSING_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_PROBLEM_CONFLICT_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_SP_SETXSMAP_REFUSED=", "goldvalue": 1, "abs_tol": 0}
+    ]
   }
 ]
