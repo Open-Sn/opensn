@@ -72,20 +72,21 @@
 <li class="toctree-l4"><a class="reference internal" href="#energy-group-structure">13.2.1. Energy Group Structure</a></li>
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="#problem-requirements">13.3. Problem Requirements</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#derived-field-functions">13.4. Derived Field Functions</a><ul>
-<li class="toctree-l4"><a class="reference internal" href="#energy-deposition">13.4.1. <code class="docutils literal notranslate"><span class="pre">energy_deposition</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="#csda-energy-deposition">13.4.2. <code class="docutils literal notranslate"><span class="pre">csda_energy_deposition</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="#cepxs-energy-deposition">13.4.3. <code class="docutils literal notranslate"><span class="pre">cepxs_energy_deposition</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="#charge-deposition">13.4.4. <code class="docutils literal notranslate"><span class="pre">charge_deposition</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="#csda-charge-deposition">13.4.5. <code class="docutils literal notranslate"><span class="pre">csda_charge_deposition</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="#csda-charge-deposition-term">13.4.6. <code class="docutils literal notranslate"><span class="pre">csda_charge_deposition_term</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="#csda-charge-deposition-term-cellavg">13.4.7. <code class="docutils literal notranslate"><span class="pre">csda_charge_deposition_term_cellavg</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#radiant-csda-data">13.3. Radiant CSDA Data</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#problem-requirements">13.4. Problem Requirements</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#derived-field-functions">13.5. Derived Field Functions</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#energy-deposition">13.5.1. <code class="docutils literal notranslate"><span class="pre">energy_deposition</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#csda-energy-deposition">13.5.2. <code class="docutils literal notranslate"><span class="pre">csda_energy_deposition</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#cepxs-energy-deposition">13.5.3. <code class="docutils literal notranslate"><span class="pre">cepxs_energy_deposition</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#charge-deposition">13.5.4. <code class="docutils literal notranslate"><span class="pre">charge_deposition</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#csda-charge-deposition">13.5.5. <code class="docutils literal notranslate"><span class="pre">csda_charge_deposition</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#csda-charge-deposition-term">13.5.6. <code class="docutils literal notranslate"><span class="pre">csda_charge_deposition_term</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#csda-charge-deposition-term-cellavg">13.5.7. <code class="docutils literal notranslate"><span class="pre">csda_charge_deposition_term_cellavg</span></code></a></li>
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="#balance-table-entries">13.5. Balance Table Entries</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#within-group-dsa">13.6. Within-Group DSA</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#convergence-and-verification">13.7. Convergence and Verification</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#balance-table-entries">13.6. Balance Table Entries</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#within-group-dsa">13.7. Within-Group DSA</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#convergence-and-verification">13.8. Convergence and Verification</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="precice_coupling.html">14. preCICE Multiphysics Coupling</a></li>
@@ -147,8 +148,8 @@
 <h1><span class="section-number">13. </span>CSDA Charged-Particle Transport<a class="headerlink" href="#csda-charged-particle-transport" title="Link to this heading"></a></h1>
 <p>OpenSn’s CSDA mode adds continuous-slowing-down charged-particle transport to a
 steady-state discrete-ordinates solve. It is intended for electron and positron
-CEPXS-BFP data that includes stopping power, charge deposition, and energy
-deposition data.</p>
+CEPXS-BFP or Radiant.jl data that includes stopping power, charge deposition,
+and energy deposition data.</p>
 <p>The CSDA implementation augments the angular sweep with a groupwise energy-loss
 term. It also carries enough terminal charged-particle information to report
 particle balance and CSDA-adjusted deposition field functions.</p>
@@ -158,7 +159,8 @@ discretization, augmented local sweep system, and conservation derivations.</p>
 <h2><span class="section-number">13.1. </span>Basic Workflow<a class="headerlink" href="#basic-workflow" title="Link to this heading"></a></h2>
 <p>The usual CSDA workflow is:</p>
 <ol class="arabic simple">
-<li><p>Load CEPXS data with <code class="docutils literal notranslate"><span class="pre">csda_format=True</span></code>.</p></li>
+<li><p>Load CEPXS data with <code class="docutils literal notranslate"><span class="pre">csda_format=True</span></code>, or Radiant data produced in its
+OpenSn CSDA mode.</p></li>
 <li><p>Enable CSDA on a Cartesian <a class="reference internal" href="../pyapi/generated/pyopensn.solver.DiscreteOrdinatesProblem.html#pyopensn.solver.DiscreteOrdinatesProblem" title="pyopensn.solver.DiscreteOrdinatesProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.DiscreteOrdinatesProblem</span></code></a>.</p></li>
 <li><p>Put each contiguous charged-particle group block in a single groupset.</p></li>
 <li><p>Solve the problem to a tight enough convergence tolerance for balance work.</p></li>
@@ -287,8 +289,40 @@ energies also depends strongly on the angular quadrature and the scattering
 order, so check convergence in both.</p>
 </section>
 </section>
+<section id="radiant-csda-data">
+<h2><span class="section-number">13.3. </span>Radiant CSDA Data<a class="headerlink" href="#radiant-csda-data" title="Link to this heading"></a></h2>
+<p>Use <a class="reference internal" href="../pyapi/generated/pyopensn.xs.MultiGroupXS.html#pyopensn.xs.MultiGroupXS.LoadFromRadiant" title="pyopensn.xs.MultiGroupXS.LoadFromRadiant"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.xs.MultiGroupXS.LoadFromRadiant()</span></code></a> for FMAC-M libraries
+written by <a class="reference external" href="https://github.com/CBienvenue/Radiant.jl">Radiant.jl</a>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">xs</span><span class="o">.</span><span class="n">LoadFromRadiant</span><span class="p">(</span><span class="s2">"material.fmac"</span><span class="p">,</span> <span class="n">material_id</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Produce the library with the Boltzmann Fokker-Planck (<code class="docutils literal notranslate"><span class="pre">BFP</span></code>) scattering model
+and Radiant’s OpenSn CSDA mode, <code class="docutils literal notranslate"><span class="pre">Cross_Sections.set_opensn_csda(true)</span></code>. In
+that mode Radiant:</p>
+<ul class="simple">
+<li><p>computes the restricted stopping power and writes its group averages in an
+extra FMAC-M record,</p></li>
+<li><p>omits the restricted momentum transfer and keeps elastic scattering in the
+transfer matrices, so soft collisions slow particles down without deflecting
+them,</p></li>
+<li><p>leaves the continuous slowing-down contributions out of the energy and charge
+deposition data, both within each group and at the cutoff, because OpenSn
+computes them from the stopping power.</p></li>
+</ul>
+<p>The OpenSn CSDA mode is available in a modified version of Radiant. Contact the
+OpenSn developers for more information.</p>
+<p>The particle names in the file set the species of each group, so
+<code class="docutils literal notranslate"><span class="pre">particle_order</span></code> is not needed. Radiant writes the particles in the order of
+its particle list. With electrons and positrons, list photons between them so
+that each charged species has its own group range. Each species keeps its own
+group structure, including its maximum energy. OpenSn imports the same data as for CEPXS:
+transfer data, <code class="docutils literal notranslate"><span class="pre">charge_deposition</span></code>, energy deposition, and stopping power. The
+<code class="docutils literal notranslate"><span class="pre">cepxs_energy_deposition</span></code> field function uses the imported Radiant energy
+deposition. OpenSn rejects libraries with momentum transfer, and libraries with
+stopping powers but no group-averaged stopping powers.</p>
+</section>
 <section id="problem-requirements">
-<h2><span class="section-number">13.3. </span>Problem Requirements<a class="headerlink" href="#problem-requirements" title="Link to this heading"></a></h2>
+<h2><span class="section-number">13.4. </span>Problem Requirements<a class="headerlink" href="#problem-requirements" title="Link to this heading"></a></h2>
 <p>CSDA is enabled with the problem option <code class="docutils literal notranslate"><span class="pre">csda_enabled</span></code>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">problem</span> <span class="o">=</span> <span class="n">DiscreteOrdinatesProblem</span><span class="p">(</span>
     <span class="o">...</span><span class="p">,</span>
@@ -314,23 +348,25 @@ supported; see <a class="reference internal" href="#within-group-dsa">Within-Gro
 <a class="reference internal" href="../pyapi/generated/pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.html#pyopensn.solver.DiscreteOrdinatesCurvilinearProblem" title="pyopensn.solver.DiscreteOrdinatesCurvilinearProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.DiscreteOrdinatesCurvilinearProblem</span></code></a>.</p></li>
 <li><p>Each contiguous charged-particle group range, identified by nonzero stopping
 power, must be wholly contained in one groupset.</p></li>
+<li><p>A charged-particle group range must hold one species. Electron and positron
+groups must be separated by the groups of another particle, such as photons.</p></li>
 </ul>
 <p>The last restriction is important. For example, if nonzero stopping power occurs
 in groups 20 through 90, a groupset boundary may not split that range. Neutral
 or photon groups outside the charged range may be placed in separate groupsets.</p>
 </section>
 <section id="derived-field-functions">
-<h2><span class="section-number">13.4. </span>Derived Field Functions<a class="headerlink" href="#derived-field-functions" title="Link to this heading"></a></h2>
+<h2><span class="section-number">13.5. </span>Derived Field Functions<a class="headerlink" href="#derived-field-functions" title="Link to this heading"></a></h2>
 <p>CSDA adds several names to
 <a class="reference internal" href="../pyapi/generated/pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.CreateFieldFunction" title="pyopensn.solver.LBSProblem.CreateFieldFunction"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.solver.LBSProblem.CreateFieldFunction()</span></code></a>.</p>
 <section id="energy-deposition">
-<h3><span class="section-number">13.4.1. </span><code class="docutils literal notranslate"><span class="pre">energy_deposition</span></code><a class="headerlink" href="#energy-deposition" title="Link to this heading"></a></h3>
+<h3><span class="section-number">13.5.1. </span><code class="docutils literal notranslate"><span class="pre">energy_deposition</span></code><a class="headerlink" href="#energy-deposition" title="Link to this heading"></a></h3>
 <p>When CSDA is disabled, this is the raw imported energy-deposition cross section
 weighted by scalar flux. When <code class="docutils literal notranslate"><span class="pre">csda_enabled=True</span></code>, this name is an alias for
 <code class="docutils literal notranslate"><span class="pre">csda_energy_deposition</span></code>.</p>
 </section>
 <section id="csda-energy-deposition">
-<h3><span class="section-number">13.4.2. </span><code class="docutils literal notranslate"><span class="pre">csda_energy_deposition</span></code><a class="headerlink" href="#csda-energy-deposition" title="Link to this heading"></a></h3>
+<h3><span class="section-number">13.5.2. </span><code class="docutils literal notranslate"><span class="pre">csda_energy_deposition</span></code><a class="headerlink" href="#csda-energy-deposition" title="Link to this heading"></a></h3>
 <p>This is the conservative deposited-energy field. Its collision contribution uses
 the group-midpoint coefficient</p>
 <div class="math notranslate nohighlight">
@@ -340,7 +376,7 @@ energy-loss contribution from charged groups and the terminal cutoff-energy
 contribution associated with the terminal charged-particle current.</p>
 </section>
 <section id="cepxs-energy-deposition">
-<h3><span class="section-number">13.4.3. </span><code class="docutils literal notranslate"><span class="pre">cepxs_energy_deposition</span></code><a class="headerlink" href="#cepxs-energy-deposition" title="Link to this heading"></a></h3>
+<h3><span class="section-number">13.5.3. </span><code class="docutils literal notranslate"><span class="pre">cepxs_energy_deposition</span></code><a class="headerlink" href="#cepxs-energy-deposition" title="Link to this heading"></a></h3>
 <p>This field preserves the previous CSDA deposition quantity: the imported CEPXS
 energy-deposition response weighted by scalar flux, plus the same CSDA
 stopping-power and terminal cutoff contributions used by
@@ -348,31 +384,31 @@ stopping-power and terminal cutoff contributions used by
 deposition benchmarks.</p>
 </section>
 <section id="charge-deposition">
-<h3><span class="section-number">13.4.4. </span><code class="docutils literal notranslate"><span class="pre">charge_deposition</span></code><a class="headerlink" href="#charge-deposition" title="Link to this heading"></a></h3>
+<h3><span class="section-number">13.5.4. </span><code class="docutils literal notranslate"><span class="pre">charge_deposition</span></code><a class="headerlink" href="#charge-deposition" title="Link to this heading"></a></h3>
 <p>This is the raw CEPXS <code class="docutils literal notranslate"><span class="pre">charge_deposition</span></code> custom cross section weighted by
 scalar flux.</p>
 </section>
 <section id="csda-charge-deposition">
-<h3><span class="section-number">13.4.5. </span><code class="docutils literal notranslate"><span class="pre">csda_charge_deposition</span></code><a class="headerlink" href="#csda-charge-deposition" title="Link to this heading"></a></h3>
+<h3><span class="section-number">13.5.5. </span><code class="docutils literal notranslate"><span class="pre">csda_charge_deposition</span></code><a class="headerlink" href="#csda-charge-deposition" title="Link to this heading"></a></h3>
 <p>This field includes the raw <code class="docutils literal notranslate"><span class="pre">charge_deposition</span></code> response plus the CSDA
 terminal charge-deposition correction. Electron terminal contributions are
 positive and positron terminal contributions are negative, according to the
 explicit <code class="docutils literal notranslate"><span class="pre">particle_order</span></code> metadata.</p>
 </section>
 <section id="csda-charge-deposition-term">
-<h3><span class="section-number">13.4.6. </span><code class="docutils literal notranslate"><span class="pre">csda_charge_deposition_term</span></code><a class="headerlink" href="#csda-charge-deposition-term" title="Link to this heading"></a></h3>
+<h3><span class="section-number">13.5.6. </span><code class="docutils literal notranslate"><span class="pre">csda_charge_deposition_term</span></code><a class="headerlink" href="#csda-charge-deposition-term" title="Link to this heading"></a></h3>
 <p>This field contains only the terminal CSDA charge-deposition correction,
 projected as a normal derived nodal field. It uses the same electron-positive,
 positron-negative convention.</p>
 </section>
 <section id="csda-charge-deposition-term-cellavg">
-<h3><span class="section-number">13.4.7. </span><code class="docutils literal notranslate"><span class="pre">csda_charge_deposition_term_cellavg</span></code><a class="headerlink" href="#csda-charge-deposition-term-cellavg" title="Link to this heading"></a></h3>
+<h3><span class="section-number">13.5.7. </span><code class="docutils literal notranslate"><span class="pre">csda_charge_deposition_term_cellavg</span></code><a class="headerlink" href="#csda-charge-deposition-term-cellavg" title="Link to this heading"></a></h3>
 <p>This field contains only the terminal CSDA charge-deposition correction as a
 piecewise cell-average field, with the same species-dependent sign convention.</p>
 </section>
 </section>
 <section id="balance-table-entries">
-<h2><span class="section-number">13.5. </span>Balance Table Entries<a class="headerlink" href="#balance-table-entries" title="Link to this heading"></a></h2>
+<h2><span class="section-number">13.6. </span>Balance Table Entries<a class="headerlink" href="#balance-table-entries" title="Link to this heading"></a></h2>
 <p>With CSDA enabled, <code class="xref py py-meth docutils literal notranslate"><span class="pre">ComputeBalanceTable()</span></code> returns:</p>
 <ul>
 <li><p><code class="docutils literal notranslate"><span class="pre">absorption_rate</span></code>, <code class="docutils literal notranslate"><span class="pre">production_rate</span></code>, <code class="docutils literal notranslate"><span class="pre">inflow_rate</span></code>, and
@@ -422,7 +458,7 @@ for a converged solve its integral equals
 <span class="pre">csda_energy_outflow_rate</span></code>.</p>
 </section>
 <section id="within-group-dsa">
-<h2><span class="section-number">13.6. </span>Within-Group DSA<a class="headerlink" href="#within-group-dsa" title="Link to this heading"></a></h2>
+<h2><span class="section-number">13.7. </span>Within-Group DSA<a class="headerlink" href="#within-group-dsa" title="Link to this heading"></a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">apply_wgdsa</span></code> corrects the isotropic error of each group after a sweep. In a
 groupset that contains charged-particle groups, OpenSn uses a CSDA diffusion
 operator: each group’s removal and transport cross sections include the
@@ -453,7 +489,7 @@ in problems with nearly isotropic scattering.</p>
 group.</p>
 </section>
 <section id="convergence-and-verification">
-<h2><span class="section-number">13.7. </span>Convergence and Verification<a class="headerlink" href="#convergence-and-verification" title="Link to this heading"></a></h2>
+<h2><span class="section-number">13.8. </span>Convergence and Verification<a class="headerlink" href="#convergence-and-verification" title="Link to this heading"></a></h2>
 <p>CSDA balance is convergence-sensitive. The reported <code class="docutils literal notranslate"><span class="pre">csda_particle_balance</span></code>
 should decrease in magnitude as the transport solve is converged more tightly.
 If the balance does not improve when the linear tolerance is tightened, check that:</p>

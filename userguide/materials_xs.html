@@ -76,12 +76,13 @@
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#loading-cepxs-bfp-files">5.7. Loading CEPXS-BFP Files</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#custom-cross-sections">5.8. Custom Cross Sections</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#combining-cross-sections">5.9. Combining Cross Sections</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#scaling-cross-sections">5.10. Scaling Cross Sections</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#choosing-between-opensn-and-openmc-inputs">5.11. Choosing Between OpenSn and OpenMC Inputs</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#practical-example">5.12. Practical Example</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#cautions-and-best-practices">5.13. Cautions and Best Practices</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#loading-radiant-files">5.8. Loading Radiant Files</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#custom-cross-sections">5.9. Custom Cross Sections</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#combining-cross-sections">5.10. Combining Cross Sections</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#scaling-cross-sections">5.11. Scaling Cross Sections</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#choosing-between-opensn-and-openmc-inputs">5.12. Choosing Between OpenSn and OpenMC Inputs</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#practical-example">5.13. Practical Example</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#cautions-and-best-practices">5.14. Cautions and Best Practices</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="angular_quadratures.html">6. Angular Quadratures</a></li>
@@ -179,6 +180,7 @@ use with OpenSn. See <a class="reference internal" href="../tutorials/modeling/c
 <li><p><a class="reference internal" href="../pyapi/generated/pyopensn.xs.MultiGroupXS.html#pyopensn.xs.MultiGroupXS.LoadFromOpenSn" title="pyopensn.xs.MultiGroupXS.LoadFromOpenSn"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.xs.MultiGroupXS.LoadFromOpenSn()</span></code></a></p></li>
 <li><p><a class="reference internal" href="../pyapi/generated/pyopensn.xs.MultiGroupXS.html#pyopensn.xs.MultiGroupXS.LoadFromOpenMC" title="pyopensn.xs.MultiGroupXS.LoadFromOpenMC"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.xs.MultiGroupXS.LoadFromOpenMC()</span></code></a></p></li>
 <li><p><a class="reference internal" href="../pyapi/generated/pyopensn.xs.MultiGroupXS.html#pyopensn.xs.MultiGroupXS.LoadFromCEPXS" title="pyopensn.xs.MultiGroupXS.LoadFromCEPXS"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.xs.MultiGroupXS.LoadFromCEPXS()</span></code></a></p></li>
+<li><p><a class="reference internal" href="../pyapi/generated/pyopensn.xs.MultiGroupXS.html#pyopensn.xs.MultiGroupXS.LoadFromRadiant" title="pyopensn.xs.MultiGroupXS.LoadFromRadiant"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.xs.MultiGroupXS.LoadFromRadiant()</span></code></a></p></li>
 <li><p><a class="reference internal" href="../pyapi/generated/pyopensn.xs.MultiGroupXS.html#pyopensn.xs.MultiGroupXS.Combine" title="pyopensn.xs.MultiGroupXS.Combine"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.xs.MultiGroupXS.Combine()</span></code></a></p></li>
 <li><p><a class="reference internal" href="../pyapi/generated/pyopensn.xs.MultiGroupXS.html#pyopensn.xs.MultiGroupXS.Scale" title="pyopensn.xs.MultiGroupXS.Scale"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.xs.MultiGroupXS.Scale()</span></code></a></p></li>
 </ul>
@@ -708,8 +710,42 @@ remains unspecified and can inherit its species from another material.
 Multi-block CSDA libraries require <code class="docutils literal notranslate"><span class="pre">particle_order</span></code>.</p>
 <p>See <a class="reference internal" href="csda.html"><span class="doc">CSDA Charged-Particle Transport</span></a> for the full CSDA workflow and solver restrictions.</p>
 </section>
+<section id="loading-radiant-files">
+<h2><span class="section-number">5.8. </span>Loading Radiant Files<a class="headerlink" href="#loading-radiant-files" title="Link to this heading"></a></h2>
+<p>Use <a class="reference internal" href="../pyapi/generated/pyopensn.xs.MultiGroupXS.html#pyopensn.xs.MultiGroupXS.LoadFromRadiant" title="pyopensn.xs.MultiGroupXS.LoadFromRadiant"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.xs.MultiGroupXS.LoadFromRadiant()</span></code></a> to load a material from
+an FMAC-M text library written by
+<a class="reference external" href="https://github.com/CBienvenue/Radiant.jl">Radiant.jl</a>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">xs</span> <span class="o">=</span> <span class="n">MultiGroupXS</span><span class="p">()</span>
+<span class="n">xs</span><span class="o">.</span><span class="n">LoadFromRadiant</span><span class="p">(</span><span class="s2">"water.fmac"</span><span class="p">,</span> <span class="n">material_id</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Parameters:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">file_name</span></code>: the FMAC-M library</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">material_id</span></code>: the zero-based material index in the library</p></li>
+</ul>
+<p>The particle names in the file set the species of each group. Each species keeps
+its own group structure, so photons and electrons may have different maximum and
+cutoff energies. The values are macroscopic at the material density used by
+Radiant. The import adds energy deposition and the named custom cross section
+<code class="docutils literal notranslate"><span class="pre">charge_deposition</span></code> when the library contains them. Absorption is derived
+from the total and transfer cross sections. Libraries produced in Radiant’s OpenSn CSDA mode store reals with 17
+significant digits. Standard Radiant libraries store six significant digits, which can
+shift the absorption derived from large total cross sections by about 1 cm<sup>-1</sup>.</p>
+<p>For charged-particle CSDA transport, produce the library in Radiant’s OpenSn
+CSDA mode with <code class="docutils literal notranslate"><span class="pre">Cross_Sections.set_opensn_csda(true)</span></code>. In that mode Radiant
+uses its Boltzmann Fokker-Planck split, writes the group-averaged restricted
+stopping powers in an extra FMAC-M record, and omits the restricted momentum
+transfer. Soft collisions therefore slow particles down without deflecting them,
+and elastic scattering stays in the transfer matrices. Radiant also leaves the
+continuous slowing-down contributions out of the energy and charge deposition
+data because OpenSn computes them from the stopping power. OpenSn rejects
+libraries with momentum transfer, and libraries with stopping powers but no
+group-averaged stopping powers. The OpenSn CSDA mode is available in a modified
+version of Radiant. Contact the OpenSn developers for more information.</p>
+</section>
 <section id="custom-cross-sections">
-<h2><span class="section-number">5.8. </span>Custom Cross Sections<a class="headerlink" href="#custom-cross-sections" title="Link to this heading"></a></h2>
+<h2><span class="section-number">5.9. </span>Custom Cross Sections<a class="headerlink" href="#custom-cross-sections" title="Link to this heading"></a></h2>
 <p>OpenSn supports named custom one-dimensional cross sections. These are useful
 when a dataset should be carried alongside the standard transport data for later
 inspection, combination, scaling, or use in derived field functions.</p>
@@ -721,6 +757,8 @@ inspection, combination, scaling, or use in derived field functions.</p>
 <code class="docutils literal notranslate"><span class="pre">cepxs_secondary_production</span></code>. You do not select these by name. The
 <code class="docutils literal notranslate"><span class="pre">csda_charge_deposition</span></code> field function uses <code class="docutils literal notranslate"><span class="pre">charge_deposition</span></code> (see
 <a class="reference internal" href="#loading-cepxs-bfp-files">Loading CEPXS-BFP Files</a>).</p></li>
+<li><p><strong>Radiant import</strong> adds <code class="docutils literal notranslate"><span class="pre">charge_deposition</span></code> when the library contains
+charge deposition data (see <a class="reference internal" href="#loading-radiant-files">Loading Radiant Files</a>).</p></li>
 </ul>
 <p>To load OpenMC datasets by name, use <code class="docutils literal notranslate"><span class="pre">extra_xs_names</span></code>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">xs</span> <span class="o">=</span> <span class="n">MultiGroupXS</span><span class="p">()</span>
@@ -753,7 +791,7 @@ full custom-data authoring interface.</p>
 </div>
 </section>
 <section id="combining-cross-sections">
-<h2><span class="section-number">5.9. </span>Combining Cross Sections<a class="headerlink" href="#combining-cross-sections" title="Link to this heading"></a></h2>
+<h2><span class="section-number">5.10. </span>Combining Cross Sections<a class="headerlink" href="#combining-cross-sections" title="Link to this heading"></a></h2>
 <p>Use <a class="reference internal" href="../pyapi/generated/pyopensn.xs.MultiGroupXS.html#pyopensn.xs.MultiGroupXS.Combine" title="pyopensn.xs.MultiGroupXS.Combine"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.xs.MultiGroupXS.Combine()</span></code></a> to build a new cross section by
 combining existing ones with density weights.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">xs_1</span> <span class="o">=</span> <span class="n">MultiGroupXS</span><span class="p">()</span>
@@ -795,7 +833,7 @@ the final material back to unit density.</p>
 be built from two pre-existing macroscopic states.</p>
 </section>
 <section id="scaling-cross-sections">
-<h2><span class="section-number">5.10. </span>Scaling Cross Sections<a class="headerlink" href="#scaling-cross-sections" title="Link to this heading"></a></h2>
+<h2><span class="section-number">5.11. </span>Scaling Cross Sections<a class="headerlink" href="#scaling-cross-sections" title="Link to this heading"></a></h2>
 <p>Use <a class="reference internal" href="../pyapi/generated/pyopensn.xs.MultiGroupXS.html#pyopensn.xs.MultiGroupXS.Scale" title="pyopensn.xs.MultiGroupXS.Scale"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.xs.MultiGroupXS.Scale()</span></code></a> to scale the current cross
 section in place:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">xs</span><span class="o">.</span><span class="n">Scale</span><span class="p">(</span><span class="mf">2.5</span><span class="p">)</span>
@@ -817,7 +855,7 @@ state again.”</p>
 </div>
 </section>
 <section id="choosing-between-opensn-and-openmc-inputs">
-<h2><span class="section-number">5.11. </span>Choosing Between OpenSn and OpenMC Inputs<a class="headerlink" href="#choosing-between-opensn-and-openmc-inputs" title="Link to this heading"></a></h2>
+<h2><span class="section-number">5.12. </span>Choosing Between OpenSn and OpenMC Inputs<a class="headerlink" href="#choosing-between-opensn-and-openmc-inputs" title="Link to this heading"></a></h2>
 <p>As a practical guideline:</p>
 <ul class="simple">
 <li><p>use <a class="reference internal" href="../pyapi/generated/pyopensn.xs.MultiGroupXS.html#pyopensn.xs.MultiGroupXS.CreateSimpleOneGroup" title="pyopensn.xs.MultiGroupXS.CreateSimpleOneGroup"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.xs.MultiGroupXS.CreateSimpleOneGroup()</span></code></a> for very small
@@ -828,12 +866,14 @@ readable, hand-maintained transport file</p></li>
 already exists in an OpenMC MGXS library</p></li>
 <li><p>use <a class="reference internal" href="../pyapi/generated/pyopensn.xs.MultiGroupXS.html#pyopensn.xs.MultiGroupXS.LoadFromCEPXS" title="pyopensn.xs.MultiGroupXS.LoadFromCEPXS"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.xs.MultiGroupXS.LoadFromCEPXS()</span></code></a> when the source data is
 a CEPXS-BFP binary library, including CSDA charged-particle data</p></li>
+<li><p>use <a class="reference internal" href="../pyapi/generated/pyopensn.xs.MultiGroupXS.html#pyopensn.xs.MultiGroupXS.LoadFromRadiant" title="pyopensn.xs.MultiGroupXS.LoadFromRadiant"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.xs.MultiGroupXS.LoadFromRadiant()</span></code></a> when the source data
+is a Radiant.jl FMAC-M library, including CSDA charged-particle data</p></li>
 <li><p>use <a class="reference internal" href="../pyapi/generated/pyopensn.xs.MultiGroupXS.html#pyopensn.xs.MultiGroupXS.Combine" title="pyopensn.xs.MultiGroupXS.Combine"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.xs.MultiGroupXS.Combine()</span></code></a> when you need a new
 macroscopic material formed from existing macroscopic materials</p></li>
 </ul>
 </section>
 <section id="practical-example">
-<h2><span class="section-number">5.12. </span>Practical Example<a class="headerlink" href="#practical-example" title="Link to this heading"></a></h2>
+<h2><span class="section-number">5.13. </span>Practical Example<a class="headerlink" href="#practical-example" title="Link to this heading"></a></h2>
 <p>The following example shows a common pattern with two materials and two mesh
 regions:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.xs</span><span class="w"> </span><span class="kn">import</span> <span class="n">MultiGroupXS</span>
@@ -878,7 +918,7 @@ combined/simple source</p></li>
 </ul>
 </section>
 <section id="cautions-and-best-practices">
-<h2><span class="section-number">5.13. </span>Cautions and Best Practices<a class="headerlink" href="#cautions-and-best-practices" title="Link to this heading"></a></h2>
+<h2><span class="section-number">5.14. </span>Cautions and Best Practices<a class="headerlink" href="#cautions-and-best-practices" title="Link to this heading"></a></h2>
 <ul class="simple">
 <li><p>Reuse the same <a class="reference internal" href="../pyapi/generated/pyopensn.xs.MultiGroupXS.html#pyopensn.xs.MultiGroupXS" title="pyopensn.xs.MultiGroupXS"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.xs.MultiGroupXS</span></code></a> object for multiple block
 ids when the material is truly identical.</p></li>
@@ -892,6 +932,10 @@ exactly if they are present.</p></li>
 actually need as custom XS.</p></li>
 <li><p>When importing CEPXS data for CSDA, use <code class="docutils literal notranslate"><span class="pre">csda_format=True</span></code> and keep each
 contiguous charged-particle group range inside one groupset.</p></li>
+<li><p>When importing Radiant data for CSDA, generate the library in Radiant’s OpenSn
+CSDA mode and keep each contiguous charged-particle group range inside one
+groupset. With electrons and positrons, list photons between them in Radiant’s
+particle list.</p></li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">Note</p>

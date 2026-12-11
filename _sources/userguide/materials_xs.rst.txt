@@ -34,6 +34,7 @@ The Python ``MultiGroupXS`` API has the following methods:
 * :py:meth:`pyopensn.xs.MultiGroupXS.LoadFromOpenSn`
 * :py:meth:`pyopensn.xs.MultiGroupXS.LoadFromOpenMC`
 * :py:meth:`pyopensn.xs.MultiGroupXS.LoadFromCEPXS`
+* :py:meth:`pyopensn.xs.MultiGroupXS.LoadFromRadiant`
 * :py:meth:`pyopensn.xs.MultiGroupXS.Combine`
 * :py:meth:`pyopensn.xs.MultiGroupXS.Scale`
 
@@ -615,6 +616,44 @@ Multi-block CSDA libraries require ``particle_order``.
 
 See :doc:`csda` for the full CSDA workflow and solver restrictions.
 
+Loading Radiant Files
+=====================
+
+Use :py:meth:`pyopensn.xs.MultiGroupXS.LoadFromRadiant` to load a material from
+an FMAC-M text library written by
+`Radiant.jl <https://github.com/CBienvenue/Radiant.jl>`_:
+
+.. code-block:: python
+
+   xs = MultiGroupXS()
+   xs.LoadFromRadiant("water.fmac", material_id=0)
+
+Parameters:
+
+* ``file_name``: the FMAC-M library
+* ``material_id``: the zero-based material index in the library
+
+The particle names in the file set the species of each group. Each species keeps
+its own group structure, so photons and electrons may have different maximum and
+cutoff energies. The values are macroscopic at the material density used by
+Radiant. The import adds energy deposition and the named custom cross section
+``charge_deposition`` when the library contains them. Absorption is derived
+from the total and transfer cross sections. Libraries produced in Radiant's OpenSn CSDA mode store reals with 17
+significant digits. Standard Radiant libraries store six significant digits, which can
+shift the absorption derived from large total cross sections by about 1 cm\ :sup:`-1`.
+
+For charged-particle CSDA transport, produce the library in Radiant's OpenSn
+CSDA mode with ``Cross_Sections.set_opensn_csda(true)``. In that mode Radiant
+uses its Boltzmann Fokker-Planck split, writes the group-averaged restricted
+stopping powers in an extra FMAC-M record, and omits the restricted momentum
+transfer. Soft collisions therefore slow particles down without deflecting them,
+and elastic scattering stays in the transfer matrices. Radiant also leaves the
+continuous slowing-down contributions out of the energy and charge deposition
+data because OpenSn computes them from the stopping power. OpenSn rejects
+libraries with momentum transfer, and libraries with stopping powers but no
+group-averaged stopping powers. The OpenSn CSDA mode is available in a modified
+version of Radiant. Contact the OpenSn developers for more information.
+
 Custom Cross Sections
 =====================
 
@@ -630,6 +669,8 @@ They enter a cross-section object in one of two ways:
   ``cepxs_secondary_production``. You do not select these by name. The
   ``csda_charge_deposition`` field function uses ``charge_deposition`` (see
   `Loading CEPXS-BFP Files`_).
+* **Radiant import** adds ``charge_deposition`` when the library contains
+  charge deposition data (see `Loading Radiant Files`_).
 
 To load OpenMC datasets by name, use ``extra_xs_names``:
 
@@ -748,6 +789,8 @@ As a practical guideline:
   already exists in an OpenMC MGXS library
 * use :py:meth:`pyopensn.xs.MultiGroupXS.LoadFromCEPXS` when the source data is
   a CEPXS-BFP binary library, including CSDA charged-particle data
+* use :py:meth:`pyopensn.xs.MultiGroupXS.LoadFromRadiant` when the source data
+  is a Radiant.jl FMAC-M library, including CSDA charged-particle data
 * use :py:meth:`pyopensn.xs.MultiGroupXS.Combine` when you need a new
   macroscopic material formed from existing macroscopic materials
 
@@ -813,6 +856,10 @@ Cautions and Best Practices
   actually need as custom XS.
 * When importing CEPXS data for CSDA, use ``csda_format=True`` and keep each
   contiguous charged-particle group range inside one groupset.
+* When importing Radiant data for CSDA, generate the library in Radiant's OpenSn
+  CSDA mode and keep each contiguous charged-particle group range inside one
+  groupset. With electrons and positrons, list photons between them in Radiant's
+  particle list.
 
 .. note::
 

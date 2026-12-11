@@ -381,6 +381,25 @@ Program Listing for File multi_group_xs.h
                                        int material_id = 0,
                                        bool csda_format = false,
                                        const std::vector<std::string>& particle_order = {});
+     /**
+      * Loads multi-group cross sections from an FMAC-M file written by Radiant.jl.
+      *
+      * Charged-particle libraries must be produced with Radiant's OpenSn CSDA mode
+      * (``Cross_Sections.set_opensn_csda(true)``). That mode writes group-averaged restricted stopping
+      * powers in an additional record, omits momentum transfer, and excludes the continuous
+      * slowing-down contributions from energy and charge deposition because OpenSn computes them.
+      * Libraries with momentum transfer, or with stopping powers but no group-averaged stopping
+      * powers, are rejected. Values are macroscopic at the material density used by Radiant. Both the
+      * standard 12-character real fields and the 25-character full-precision fields of the OpenSn CSDA
+      * mode are read.
+      *
+      * \param filename Path to the FMAC-M file.
+      * \param material_id Zero-based index of the material to read from the file.
+      * \throws std::runtime_error if the file cannot be read or its content is malformed or
+      *         unsupported.
+      * \throws std::invalid_argument if material_id is out of range.
+      */
+     static MultiGroupXS LoadFromRadiant(const std::string& filename, int material_id = 0);
      /// This method populates transport cross sections from an OpenMC cross-section file.
      static MultiGroupXS LoadFromOpenMC(const std::string& file_name,
                                         const std::string& dataset_name,

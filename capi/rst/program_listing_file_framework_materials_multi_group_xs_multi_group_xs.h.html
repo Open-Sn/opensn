@@ -456,6 +456,25 @@
 <span class="w">                                    </span><span class="kt">int</span><span class="w"> </span><span class="n">material_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
 <span class="w">                                    </span><span class="kt">bool</span><span class="w"> </span><span class="n">csda_format</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span>
 <span class="w">                                    </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">particle_order</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{});</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Loads multi-group cross sections from an FMAC-M file written by Radiant.jl.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Charged-particle libraries must be produced with Radiant's OpenSn CSDA mode</span>
+<span class="cm">   * (``Cross_Sections.set_opensn_csda(true)``). That mode writes group-averaged restricted stopping</span>
+<span class="cm">   * powers in an additional record, omits momentum transfer, and excludes the continuous</span>
+<span class="cm">   * slowing-down contributions from energy and charge deposition because OpenSn computes them.</span>
+<span class="cm">   * Libraries with momentum transfer, or with stopping powers but no group-averaged stopping</span>
+<span class="cm">   * powers, are rejected. Values are macroscopic at the material density used by Radiant. Both the</span>
+<span class="cm">   * standard 12-character real fields and the 25-character full-precision fields of the OpenSn CSDA</span>
+<span class="cm">   * mode are read.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param filename Path to the FMAC-M file.</span>
+<span class="cm">   * \param material_id Zero-based index of the material to read from the file.</span>
+<span class="cm">   * \throws std::runtime_error if the file cannot be read or its content is malformed or</span>
+<span class="cm">   *         unsupported.</span>
+<span class="cm">   * \throws std::invalid_argument if material_id is out of range.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">MultiGroupXS</span><span class="w"> </span><span class="nf">LoadFromRadiant</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">filename</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">material_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
 <span class="w">  </span><span class="c1">/// This method populates transport cross sections from an OpenMC cross-section file.</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">MultiGroupXS</span><span class="w"> </span><span class="nf">LoadFromOpenMC</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">file_name</span><span class="p">,</span>
 <span class="w">                                     </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">dataset_name</span><span class="p">,</span>

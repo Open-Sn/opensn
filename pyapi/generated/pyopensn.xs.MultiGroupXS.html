@@ -285,6 +285,54 @@ TRANSFER_MOMENTS_END
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="pyopensn.xs.MultiGroupXS.LoadFromRadiant">
+<span class="sig-name descname"><span class="pre">LoadFromRadiant</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pyopensn.xs.MultiGroupXS" title="pyopensn.xs.MultiGroupXS"><span class="pre">pyopensn.xs.MultiGroupXS</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">file_name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">material_id</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">SupportsInt</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">SupportsIndex</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#pyopensn.xs.MultiGroupXS.LoadFromRadiant" title="Link to this definition"></a></dt>
+<dd><p>Load multi-group cross sections from an FMAC-M file written by Radiant.jl.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>file_name</strong> (<em>str</em>) – FMAC-M text library written by Radiant’s <code class="docutils literal notranslate"><span class="pre">Cross_Sections.write</span></code>.</p></li>
+<li><p><strong>material_id</strong> (<em>int</em><em>, </em><em>default=0</em>) – Zero-based index of the material to load from the library.</p></li>
+</ul>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<p>The particle species of each group comes from the particle names in the
+file. Each species keeps its own energy group structure, including its
+maximum energy and cutoff. Values are macroscopic at the material density
+used by Radiant, so combine or scale them with a factor of 1 for that
+density.</p>
+<p>The method imports total and transfer cross sections and, when the
+library contains them, energy deposition and the custom 1D XS
+<code class="docutils literal notranslate"><span class="pre">charge_deposition</span></code>. Absorption is derived from the total and transfer
+cross sections.</p>
+<p>Charged-particle libraries for CSDA transport must be produced in
+Radiant’s OpenSn CSDA mode with <code class="docutils literal notranslate"><span class="pre">Cross_Sections.set_opensn_csda(true)</span></code>.
+That mode writes group-averaged restricted stopping powers, omits
+momentum transfer, and leaves the continuous slowing-down contributions
+out of the energy and charge deposition data because OpenSn computes
+them. OpenSn rejects libraries with momentum transfer, and libraries
+with stopping powers but no group-averaged stopping powers. The OpenSn
+CSDA mode is available in a modified version of Radiant. Contact the
+OpenSn developers for more information.</p>
+<p>Libraries produced in Radiant’s OpenSn CSDA mode store reals with 17
+significant digits, which reproduce Radiant’s double-precision values.
+Standard Radiant libraries store six significant digits. That rounding
+can shift the absorption derived from large total cross sections by
+about 1 cm^-1.</p>
+<p>This method mutates <code class="docutils literal notranslate"><span class="pre">self</span></code> by replacing its current contents.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>RuntimeError</strong> – If the file cannot be read, or its content is malformed or not
+    supported.</p></li>
+<li><p><strong>ValueError</strong> – If <code class="docutils literal notranslate"><span class="pre">material_id</span></code> is out of range.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="pyopensn.xs.MultiGroupXS.Scale">
 <span class="sig-name descname"><span class="pre">Scale</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pyopensn.xs.MultiGroupXS" title="pyopensn.xs.MultiGroupXS"><span class="pre">pyopensn.xs.MultiGroupXS</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">factor</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">SupportsFloat</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">SupportsIndex</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#pyopensn.xs.MultiGroupXS.Scale" title="Link to this definition"></a></dt>
 <dd><p>Scale the cross sections in-place by a finite, non-negative factor.</p>

@@ -664,7 +664,8 @@ object for each problem. Share one only when both problems use the same mesh and
 <section id="cross-section">
 <h2>Cross section<a class="headerlink" href="#cross-section" title="Link to this heading"></a></h2>
 <p>CEPXS-BFP charged-particle CSDA data is loaded through
-<code class="docutils literal notranslate"><span class="pre">xs.MultiGroupXS.LoadFromCEPXS(...,</span> <span class="pre">csda_format=True)</span></code> and enabled for
+<code class="docutils literal notranslate"><span class="pre">xs.MultiGroupXS.LoadFromCEPXS(...,</span> <span class="pre">csda_format=True)</span></code>, and Radiant.jl
+FMAC-M data through <code class="docutils literal notranslate"><span class="pre">xs.MultiGroupXS.LoadFromRadiant</span></code>. CSDA is enabled for
 <code class="docutils literal notranslate"><span class="pre">solver.DiscreteOrdinatesProblem</span></code> with <code class="docutils literal notranslate"><span class="pre">options={&quot;csda_enabled&quot;:</span> <span class="pre">True}</span></code>.
 See <a class="reference internal" href="../userguide/csda.html"><span class="doc">CSDA Charged-Particle Transport</span></a> for the supported workflow, restrictions, and
 balance/output names.</p>
