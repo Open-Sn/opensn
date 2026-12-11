@@ -92,6 +92,13 @@ public:
     throw std::runtime_error("Radiant FMAC-M file \"" + filename_ + "\": " + message);
   }
 
+  /// Reports a defect in the data of the requested material.
+  [[noreturn]] void FailMaterial(const int material_id, const std::string& message) const
+  {
+    throw std::runtime_error("Radiant FMAC-M file \"" + filename_ + "\", material " +
+                             std::to_string(material_id) + ": " + message);
+  }
+
   /// Reads the next line. Returns false at the end of the file.
   bool NextLine(std::string& line)
   {
@@ -409,7 +416,7 @@ MultiGroupXS::LoadFromRadiant(const std::string& filename, const int material_id
 
   mgxs.sigma_t_ = material_values(REC_TOTAL);
   if (not IsNonNegative(mgxs.sigma_t_))
-    reader.FailLibrary("the total cross section contains negative values.");
+    reader.FailMaterial(material_id, "the total cross section contains negative values.");
 
   if (has_nonzero(REC_MOMENTUM_TRANSFER))
     reader.FailLibrary("the library contains restricted momentum transfer, which OpenSn does not "
@@ -422,9 +429,11 @@ MultiGroupXS::LoadFromRadiant(const std::string& filename, const int material_id
     {
       const double s = mgxs.stopping_power_[g];
       if (s < 0.0)
-        reader.FailLibrary("the stopping power of group " + std::to_string(g) + " is negative.");
+        reader.FailMaterial(material_id,
+                            "the stopping power of group " + std::to_string(g) + " is negative.");
       if (mgxs.particle_types_[g] == ParticleType::PHOTON and s > STOPPING_POWER_TOLERANCE)
-        reader.FailLibrary("photon group " + std::to_string(g) + " has a nonzero stopping power.");
+        reader.FailMaterial(material_id,
+                            "photon group " + std::to_string(g) + " has a nonzero stopping power.");
     }
   }
   else if (has_nonzero(REC_BOUNDARY_STOPPING_POWER))

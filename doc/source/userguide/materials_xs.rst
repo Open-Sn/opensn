@@ -627,8 +627,8 @@ The particle names in the file set the species of each group. Each species keeps
 its own group structure, so photons and electrons may have different maximum and
 cutoff energies. The values are macroscopic at the material density used by
 Radiant. The import adds energy deposition and the named custom cross section
-``charge_deposition``. Absorption is derived from the total and transfer cross
-sections. Libraries produced in Radiant's OpenSn CSDA mode store reals with 17
+``charge_deposition`` when the library contains them. Absorption is derived
+from the total and transfer cross sections. Libraries produced in Radiant's OpenSn CSDA mode store reals with 17
 significant digits. Standard Radiant libraries store six significant digits, which can
 shift the absorption derived from large total cross sections by about 1 cm\ :sup:`-1`.
 
@@ -659,8 +659,8 @@ They enter a cross-section object in one of two ways:
   ``cepxs_secondary_production``. You do not select these by name. The
   ``csda_charge_deposition`` field function uses ``charge_deposition`` (see
   `Loading CEPXS-BFP Files`_).
-* **Radiant import** always adds ``charge_deposition`` (see
-  `Loading Radiant Files`_).
+* **Radiant import** adds ``charge_deposition`` when the library contains
+  charge deposition data (see `Loading Radiant Files`_).
 
 To load OpenMC datasets by name, use ``extra_xs_names``:
 
@@ -848,7 +848,8 @@ Cautions and Best Practices
   contiguous charged-particle group range inside one groupset.
 * When importing Radiant data for CSDA, generate the library in Radiant's OpenSn
   CSDA mode and keep each contiguous charged-particle group range inside one
-  groupset.
+  groupset. With electrons and positrons, list photons between them in Radiant's
+  particle list.
 
 .. note::
 

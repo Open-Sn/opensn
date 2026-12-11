@@ -278,9 +278,10 @@ WrapMultiGroupXS(py::module& xs)
     used by Radiant, so combine or scale them with a factor of 1 for that
     density.
 
-    The method imports total and transfer cross sections, energy deposition,
-    and the custom 1D XS ``charge_deposition``. Absorption is derived from
-    the total and transfer cross sections.
+    The method imports total and transfer cross sections and, when the
+    library contains them, energy deposition and the custom 1D XS
+    ``charge_deposition``. Absorption is derived from the total and transfer
+    cross sections.
 
     Charged-particle libraries for CSDA transport must be produced in
     Radiant's OpenSn CSDA mode with ``Cross_Sections.set_opensn_csda(true)``.

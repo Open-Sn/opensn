@@ -665,6 +665,22 @@ DiscreteOrdinatesProblem::CheckCSDA(std::vector<std::string>& errors) const
           errors.emplace_back("Charged group " + std::to_string(g) +
                               " has no electron or positron identity. Supply particle_order when "
                               "loading the CEPXS library.");
+    // Slowing-down couples each charged group to the group above it and ends at the bottom of its
+    // range. An electron range that runs into a positron range would carry electrons past their
+    // cutoff into the positron groups.
+    for (const auto& [g_begin, g_end] : charged_ranges)
+      for (unsigned int g = g_begin + 1; g < g_end; ++g)
+        if (particle_types[g] != particle_types[g - 1] and
+            particle_types[g - 1] != ParticleType::UNKNOWN and
+            particle_types[g] != ParticleType::UNKNOWN)
+        {
+          errors.emplace_back("CSDA charged-particle group range [" + std::to_string(g_begin) +
+                              ", " + std::to_string(g_end - 1) +
+                              "] contains both electron and positron groups. Separate the "
+                              "electron and positron groups with the groups of another particle, "
+                              "such as photons.");
+          break;
+        }
   }
   catch (const std::invalid_argument& error)
   {

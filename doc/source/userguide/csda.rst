@@ -189,8 +189,10 @@ The OpenSn CSDA mode is available in a modified version of Radiant. Contact the
 OpenSn developers for more information.
 
 The particle names in the file set the species of each group, so
-``particle_order`` is not needed. Each species keeps its own group structure,
-including its maximum energy. OpenSn imports the same data as for CEPXS:
+``particle_order`` is not needed. Radiant writes the particles in the order of
+its particle list. With electrons and positrons, list photons between them so
+that each charged species has its own group range. Each species keeps its own
+group structure, including its maximum energy. OpenSn imports the same data as for CEPXS:
 transfer data, ``charge_deposition``, energy deposition, and stopping power. The
 ``cepxs_energy_deposition`` field function uses the imported Radiant energy
 deposition. OpenSn rejects libraries with momentum transfer, and libraries with
@@ -226,6 +228,8 @@ Current restrictions are:
   :py:class:`pyopensn.solver.DiscreteOrdinatesCurvilinearProblem`.
 * Each contiguous charged-particle group range, identified by nonzero stopping
   power, must be wholly contained in one groupset.
+* A charged-particle group range must hold one species. Electron and positron
+  groups must be separated by the groups of another particle, such as photons.
 
 The last restriction is important. For example, if nonzero stopping power occurs
 in groups 20 through 90, a groupset boundary may not split that range. Neutral
