@@ -1529,11 +1529,14 @@ WrapLBS(py::module& slv)
             Otherwise it uses ``1/(3 sigma_tr)`` of the homogenized cross section. SMM rejects
             a problem with a void group, or a group with a zero transport cross section, in the
             accelerated groupset. Must be at least 0. With 0 no group is void. The void groups
-            follow the current cross sections, but the regions are found when the problem is
-            built or ``SetXSMap`` is called. A material that becomes void through
-            ``MultiGroupXS.Scale`` after that keeps its cross-section coefficient
-            ``1/(3 sigma_tr)``, limited to ``1/(3e-12)``, until ``SetXSMap`` is called. The
-            option changes only the convergence of the iterations, not the converged solution.
+            follow the current cross sections, but the regions are found when the problem is built
+            and again whenever it is rebuilt: by ``SetXSMap``, by ``SetBoundaryOptions``, and by a
+            change of mode through ``SetAdjoint``, ``SetForward``, ``SetTimeDependentMode``, or
+            ``SetSteadyStateMode``. Boundary changes matter because faces on reflecting boundaries
+            do not count toward the area. A material that becomes void through
+            ``MultiGroupXS.Scale`` keeps its cross-section coefficient ``1/(3 sigma_tr)``, limited
+            to ``1/(3e-12)``, until the next rebuild. The option changes only the convergence of the
+            iterations, not the converged solution.
           - verbose_inner_iterations: bool, default=True
             Print inner iteration details, including WGS and AGS iterations.
           - verbose_outer_iterations: bool, default=True
@@ -2218,11 +2221,14 @@ WrapLBS(py::module& slv)
             Otherwise it uses ``1/(3 sigma_tr)`` of the homogenized cross section. SMM rejects
             a problem with a void group, or a group with a zero transport cross section, in the
             accelerated groupset. Must be at least 0. With 0 no group is void. The void groups
-            follow the current cross sections, but the regions are found when the problem is
-            built or ``SetXSMap`` is called. A material that becomes void through
-            ``MultiGroupXS.Scale`` after that keeps its cross-section coefficient
-            ``1/(3 sigma_tr)``, limited to ``1/(3e-12)``, until ``SetXSMap`` is called. The
-            option changes only the convergence of the iterations, not the converged solution.
+            follow the current cross sections, but the regions are found when the problem is built
+            and again whenever it is rebuilt: by ``SetXSMap``, by ``SetBoundaryOptions``, and by a
+            change of mode through ``SetAdjoint``, ``SetForward``, ``SetTimeDependentMode``, or
+            ``SetSteadyStateMode``. Boundary changes matter because faces on reflecting boundaries
+            do not count toward the area. A material that becomes void through
+            ``MultiGroupXS.Scale`` keeps its cross-section coefficient ``1/(3 sigma_tr)``, limited
+            to ``1/(3e-12)``, until the next rebuild. The option changes only the convergence of the
+            iterations, not the converged solution.
           - verbose_inner_iterations: bool, default=True
             Print inner iteration details, including WGS and AGS iterations.
           - verbose_outer_iterations: bool, default=True
