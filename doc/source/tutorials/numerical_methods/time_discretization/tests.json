@@ -1,0 +1,73 @@
+[
+  {
+    "file": "time_schemes.py",
+    "comment": "Backward Euler, Crank-Nicolson, and BDF2 on infinite-medium transients with exact solutions: observed orders, errors, and agreement with the scheme recurrences",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "ErrorCode",
+        "error_code": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "TIME_SCHEMES_ORDER_BE=",
+        "goldvalue": 0.993,
+        "abs_tol": 0.01
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "TIME_SCHEMES_ORDER_CN=",
+        "goldvalue": 2.0,
+        "abs_tol": 0.01
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "TIME_SCHEMES_ORDER_BDF2=",
+        "goldvalue": 2.012,
+        "abs_tol": 0.01
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "TIME_SCHEMES_FINEST_ERROR_BE=",
+        "goldvalue": 3.619e-03,
+        "rel_tol": 1e-3
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "TIME_SCHEMES_FINEST_ERROR_CN=",
+        "goldvalue": 7.578e-06,
+        "rel_tol": 1e-3
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "TIME_SCHEMES_FINEST_ERROR_BDF2=",
+        "goldvalue": 3.819e-05,
+        "rel_tol": 1e-3
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "TIME_SCHEMES_LONG_STEP_ERROR_BE=",
+        "goldvalue": 3.833e-03,
+        "rel_tol": 1e-3
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "TIME_SCHEMES_LONG_STEP_ERROR_CN=",
+        "goldvalue": 0.5230,
+        "rel_tol": 1e-3
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "TIME_SCHEMES_LONG_STEP_ERROR_BDF2=",
+        "goldvalue": 6.992e-04,
+        "rel_tol": 1e-3
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "TIME_SCHEMES_MAX_RECURRENCE_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  }
+]
