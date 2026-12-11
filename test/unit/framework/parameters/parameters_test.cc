@@ -4,6 +4,7 @@
 #include <gmock/gmock.h>
 #include <cstdint>
 #include <stdexcept>
+#include <string>
 
 using namespace opensn;
 
@@ -224,4 +225,51 @@ TEST(ParametersTest, ArrayEntryOutOfRangeOfType)
     EXPECT_EQ(dynamic_cast<const std::out_of_range*>(&exc), nullptr)
       << "A negative entry was reported as out of range.";
   }
+}
+
+namespace
+{
+
+/// Returns the message of the exception that assigning a nonexistent parameter throws.
+std::string
+NonexistentParameterMessage(InputParameters params)
+{
+  ParameterBlock input("params");
+  input.AddParameter(ParameterBlock("name", std::string("block")));
+  input.AddParameter(ParameterBlock("non-existent", 42.));
+  try
+  {
+    params.AssignParameters(input);
+  }
+  catch (const std::invalid_argument& exc)
+  {
+    return exc.what();
+  }
+  ADD_FAILURE() << "Assigning a nonexistent parameter did not throw std::invalid_argument.";
+  return "";
+}
+
+} // namespace
+
+// An input error names the block that rejected the input, and never a placeholder scope.
+TEST(ParametersTest, InputErrorNamesTheBlock)
+{
+  using ::testing::HasSubstr;
+  using ::testing::Not;
+  using ::testing::StartsWith;
+
+  const auto unnamed = NonexistentParameterMessage(GetInputParameters());
+  EXPECT_THAT(unnamed, StartsWith("Input error:\n"));
+  EXPECT_THAT(unnamed, HasSubstr("Invalid param \"non-existent\" supplied."));
+  EXPECT_THAT(unnamed, Not(HasSubstr("Unknown Scope")));
+
+  auto scoped = GetInputParameters();
+  scoped.SetErrorOriginScope("Test options");
+  EXPECT_THAT(NonexistentParameterMessage(scoped), StartsWith("Input error in Test options:\n"));
+
+  // CreateObject sets the scope and the object type to the same name, which is printed once.
+  auto created = GetInputParameters();
+  created.SetObjectType("test::Object");
+  created.SetErrorOriginScope("test::Object");
+  EXPECT_THAT(NonexistentParameterMessage(created), StartsWith("Input error in test::Object:\n"));
 }

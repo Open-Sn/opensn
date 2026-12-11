@@ -18,6 +18,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/convergence.h"
 #include "caliper/cali.h"
 #include <cmath>
+#include <limits>
 #include <iomanip>
 #include <utility>
 
@@ -78,15 +79,17 @@ PowerIterationKEigenSolver::GetInputParameters()
     "change of the cell fission sources, each divided by the total fission production, must be "
     "below fission_source_tol (1 - rho), with rho as for k_tol. This test is applied in addition "
     "to the k_tol test. Zero disables it.");
-  params.ConstrainParameterRange("fission_source_tol", AllowableRangeLowLimit::New(0.0));
+  constexpr auto max_finite = std::numeric_limits<double>::max();
+  params.ConstrainParameterRange("k_tol", AllowableRangeLowHighLimit::New(-max_finite, max_finite));
+  params.ConstrainParameterRange("fission_source_tol",
+                                 AllowableRangeLowHighLimit::New(0.0, max_finite));
   params.AddOptionalParameter(
     "sweeps_per_update",
     0,
     "Maximum number of within-group iterations of each groupset in each AGS pass of a power "
     "iteration with CMFD acceleration. An iteration is one sweep with classic Richardson "
-    "iteration, and the PETSc methods make additional sweeps. Zero, the default, selects 1, or the "
-    "deprecated update_wgs_max_its of CMFD when that is given. Applies only with CMFD "
-    "acceleration.");
+    "iteration, and the PETSc methods make additional sweeps. Zero, the default, selects 1. "
+    "Applies only with CMFD acceleration.");
   params.ConstrainParameterRange("sweeps_per_update", AllowableRangeLowLimit::New(0));
   params.AddOptionalParameter("reset_phi0", true, "If true, reinitializes scalar fluxes to 1.0");
   return params;

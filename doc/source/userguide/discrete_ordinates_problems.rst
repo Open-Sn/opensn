@@ -300,6 +300,16 @@ can therefore be read with a different MPI rank count or mesh partition. The
 mesh, discretization, groups, moments, and adjoint mode must still be
 compatible; nodal values are matched by global cell ID and node coordinates.
 
+When a restart is read with the rank count and partition that wrote it, each
+rank reads only its own file, so the files may be on storage that only their
+own node can see. A read with a different rank count or partition reads the
+files of every writer rank on every rank, which needs storage that all ranks
+can see. A restart that cannot be read, that does not match the problem, or
+whose files come from different restarts raises an error on every rank. Files
+written before restarts recorded their run ID and generation cannot be checked
+for a common origin, so keep each such set of files together. After such an
+error the problem holds partly loaded data, so create it again before solving.
+
 .. warning::
 
    Full transient restarts also contain local and delayed angular-flux state

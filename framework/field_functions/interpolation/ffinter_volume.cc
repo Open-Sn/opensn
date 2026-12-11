@@ -9,6 +9,8 @@
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
+#include "framework/utils/collective_error.h"
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -32,6 +34,12 @@ FieldFunctionInterpolationVolume::RebuildVolumeCellList()
   if (logical_volume_ == nullptr)
     throw std::logic_error("Unassigned logical volume in volume field function interpolator.");
 
+  // Checked here, on every rank, because only the ranks with cells in the volume call the function.
+  if (op_type_ >= FieldFunctionInterpolationOperation::OP_SUM_FUNC and
+      op_type_ <= FieldFunctionInterpolationOperation::OP_MIN_FUNC and not oper_function_)
+    throw std::logic_error("Volume field function interpolator operation requires an operation "
+                           "function. Set one with SetOperationFunction.");
+
   const auto& grid = field_function_->GetSpatialDiscretization().GetGrid();
 
   // Find cells inside volume
@@ -44,6 +52,7 @@ FieldFunctionInterpolationVolume::RebuildVolumeCellList()
 void
 FieldFunctionInterpolationVolume::Execute()
 {
+  has_result_ = false;
   RebuildVolumeCellList();
 
   const auto& ref_ff = *field_function_;
@@ -62,72 +71,110 @@ FieldFunctionInterpolationVolume::Execute()
   double local_sum = 0.0;
   double local_max = -std::numeric_limits<double>::infinity();
   double local_min = std::numeric_limits<double>::infinity();
-  for (const uint64_t cell_local_id : cell_local_ids_inside_logvol_)
+  // Only the ranks that own cells in the volume call the operation function. A failure there,
+  // including an exception raised by a Python function, is carried as one more value in the
+  // reduction of the operation, and then raised on every rank.
+  const auto operation = [this](double value, const Cell& cell)
   {
-    const auto& cell = grid->GetLocalCell(cell_local_id);
-    const auto& cell_mapping = sdm.GetCellMapping(cell);
-    const size_t num_nodes = cell_mapping.GetNumNodes();
-    const auto fe_vol_data = cell_mapping.MakeVolumetricFiniteElementData();
-
-    std::vector<double> node_dof_values(num_nodes, 0.0);
-    for (size_t i = 0; i < num_nodes; ++i)
+    const double result = oper_function_(value, cell.block_id);
+    if (not std::isfinite(result))
+      throw std::logic_error("Volume operation function returned a nonfinite value in cell " +
+                             std::to_string(cell.global_id) + ".");
+    return result;
+  };
+  const auto local_error = CaptureLocalError(
+    [&]()
     {
-      const auto imap = sdm.MapDOFLocal(cell, i, uk_man, uid, cid);
-      node_dof_values[i] = field_data[imap];
-    }
+      for (const uint64_t cell_local_id : cell_local_ids_inside_logvol_)
+      {
+        const auto& cell = grid->GetLocalCell(cell_local_id);
+        const auto& cell_mapping = sdm.GetCellMapping(cell);
+        const size_t num_nodes = cell_mapping.GetNumNodes();
+        const auto fe_vol_data = cell_mapping.MakeVolumetricFiniteElementData();
 
-    for (size_t i = 0; i < num_nodes; ++i)
-    {
-      double value = node_dof_values[i];
-      if (op_type_ == FieldFunctionInterpolationOperation::OP_MAX_FUNC or
-          op_type_ == FieldFunctionInterpolationOperation::OP_MIN_FUNC)
-        value = oper_function_(value, cell.block_id);
-      local_max = std::fmax(value, local_max);
-      local_min = std::fmin(value, local_min);
-    }
+        // A NaN field value is an error for every operation. std::fmax and std::fmin would skip
+        // it in the maximum and the minimum.
+        std::vector<double> node_dof_values(num_nodes, 0.0);
+        for (size_t i = 0; i < num_nodes; ++i)
+        {
+          const auto imap = sdm.MapDOFLocal(cell, i, uk_man, uid, cid);
+          node_dof_values[i] = field_data[imap];
+          if (std::isnan(node_dof_values[i]))
+            throw std::logic_error("Field function value is NaN in cell " +
+                                   std::to_string(cell.global_id) + ".");
+        }
 
-    for (const size_t qp : fe_vol_data.GetQuadraturePointIndices())
-    {
-      double ff_value = 0.0;
-      for (size_t j = 0; j < num_nodes; ++j)
-        ff_value += fe_vol_data.ShapeValue(j, qp) * node_dof_values[j];
+        for (size_t i = 0; i < num_nodes; ++i)
+        {
+          double value = node_dof_values[i];
+          if (op_type_ == FieldFunctionInterpolationOperation::OP_MAX_FUNC or
+              op_type_ == FieldFunctionInterpolationOperation::OP_MIN_FUNC)
+            value = operation(value, cell);
+          local_max = std::fmax(value, local_max);
+          local_min = std::fmin(value, local_min);
+        }
 
-      double function_value = ff_value;
-      if (op_type_ >= FieldFunctionInterpolationOperation::OP_SUM_FUNC and
-          op_type_ <= FieldFunctionInterpolationOperation::OP_MIN_FUNC)
-        function_value = oper_function_(ff_value, cell.block_id);
+        for (const size_t qp : fe_vol_data.GetQuadraturePointIndices())
+        {
+          double ff_value = 0.0;
+          for (size_t j = 0; j < num_nodes; ++j)
+            ff_value += fe_vol_data.ShapeValue(j, qp) * node_dof_values[j];
 
-      const double dV = spatial_weight(fe_vol_data.QPointXYZ(qp)) * fe_vol_data.JxW(qp);
-      local_volume += dV;
-      local_sum += function_value * dV;
-      local_max = std::fmax(function_value, local_max);
-      local_min = std::fmin(function_value, local_min);
-    }
-  }
+          double function_value = ff_value;
+          if (op_type_ >= FieldFunctionInterpolationOperation::OP_SUM_FUNC and
+              op_type_ <= FieldFunctionInterpolationOperation::OP_MIN_FUNC)
+            function_value = operation(ff_value, cell);
+
+          const double dV = spatial_weight(fe_vol_data.QPointXYZ(qp)) * fe_vol_data.JxW(qp);
+          local_volume += dV;
+          local_sum += function_value * dV;
+          local_max = std::fmax(function_value, local_max);
+          local_min = std::fmin(function_value, local_min);
+        }
+      }
+    });
+
+  const double failed = local_error ? 1.0 : 0.0;
+  const auto throw_if_any_failed = [&local_error](double any_failed)
+  {
+    if (any_failed > 0.0)
+      ThrowLocalErrorOnEveryRank<std::logic_error>(local_error);
+  };
 
   if (op_type_ == FieldFunctionInterpolationOperation::OP_SUM or
       op_type_ == FieldFunctionInterpolationOperation::OP_SUM_FUNC)
   {
-    mpi_comm.all_reduce(local_sum, op_value_, mpi::op::sum<double>());
+    double local_data[] = {local_sum, failed};
+    double global_data[] = {0.0, 0.0};
+    mpi_comm.all_reduce(local_data, 2, global_data, mpi::op::sum<double>());
+    throw_if_any_failed(global_data[1]);
+    op_value_ = global_data[0];
+    OpenSnLogicalErrorIf(not std::isfinite(op_value_), "Volume integral is nonfinite.");
   }
   else if (op_type_ == FieldFunctionInterpolationOperation::OP_AVG or
            op_type_ == FieldFunctionInterpolationOperation::OP_AVG_FUNC)
   {
-    double local_data[] = {local_volume, local_sum};
-    double global_data[] = {0.0, 0.0};
+    double local_data[] = {local_volume, local_sum, failed};
+    double global_data[] = {0.0, 0.0, 0.0};
 
-    mpi_comm.all_reduce(local_data, 2, global_data, mpi::op::sum<double>());
+    mpi_comm.all_reduce(local_data, 3, global_data, mpi::op::sum<double>());
+    throw_if_any_failed(global_data[2]);
     double global_volume = global_data[0];
     double global_sum = global_data[1];
     OpenSnLogicalErrorIf(global_volume <= 0.0,
                          "FieldFunctionInterpolationVolume::Execute: Logical volume contains "
                          "no cells or has zero integrated volume.");
     op_value_ = global_sum / global_volume;
+    OpenSnLogicalErrorIf(not std::isfinite(op_value_), "Volume average is nonfinite.");
   }
   else if (op_type_ == FieldFunctionInterpolationOperation::OP_MAX or
            op_type_ == FieldFunctionInterpolationOperation::OP_MAX_FUNC)
   {
-    mpi_comm.all_reduce(local_max, op_value_, mpi::op::max<double>());
+    double local_data[] = {local_max, failed};
+    double global_data[] = {0.0, 0.0};
+    mpi_comm.all_reduce(local_data, 2, global_data, mpi::op::max<double>());
+    throw_if_any_failed(global_data[1]);
+    op_value_ = global_data[0];
     OpenSnLogicalErrorIf(not std::isfinite(op_value_),
                          "FieldFunctionInterpolationVolume::Execute: Logical volume contains "
                          "no cells.");
@@ -135,11 +182,25 @@ FieldFunctionInterpolationVolume::Execute()
   else if (op_type_ == FieldFunctionInterpolationOperation::OP_MIN or
            op_type_ == FieldFunctionInterpolationOperation::OP_MIN_FUNC)
   {
-    mpi_comm.all_reduce(local_min, op_value_, mpi::op::min<double>());
+    // The flag is negated, so that the minimum finds it.
+    double local_data[] = {local_min, -failed};
+    double global_data[] = {0.0, 0.0};
+    mpi_comm.all_reduce(local_data, 2, global_data, mpi::op::min<double>());
+    throw_if_any_failed(-global_data[1]);
+    op_value_ = global_data[0];
     OpenSnLogicalErrorIf(not std::isfinite(op_value_),
                          "FieldFunctionInterpolationVolume::Execute: Logical volume contains "
                          "no cells.");
   }
+  has_result_ = true;
+}
+
+double
+FieldFunctionInterpolationVolume::GetValue() const
+{
+  if (not has_result_)
+    throw std::logic_error("Execute the volume interpolator before getting its value.");
+  return op_value_;
 }
 
 } // namespace opensn

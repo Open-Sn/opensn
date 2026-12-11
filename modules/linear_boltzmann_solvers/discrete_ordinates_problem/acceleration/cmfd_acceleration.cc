@@ -274,86 +274,6 @@ CMFDAcceleration::GetInputParameters()
     "coarse groups otherwise.");
   params.SetParameterTypeMismatchAllowed("coarse_groups");
 
-  // Names released before the CMFD interface was simplified. Each is accepted for one release
-  // with a warning that names the replacement. Values that contradict the fixed method are errors
-  // in ParseCoarseMeshSpec or CheckRequirements.
-  params.AddOptionalParameter("aggregation_size", 32, "Deprecated. Use coarse_mesh.");
-  params.MarkParameterDeprecatedWarning(
-    "aggregation_size",
-    R"(Use coarse_mesh={"type": t, "size": n}, with t the aggregation type in use, )"
-    R"("local_aggregation" by default.)");
-  params.AddOptionalParameter("group_aggregation_size", 1, "Deprecated. Use coarse_groups.");
-  params.MarkParameterDeprecatedWarning(
-    "group_aggregation_size",
-    "Use coarse_groups = ceil(G / group_aggregation_size). It gives the same number of coarse "
-    "groups, but their boundaries can move, which can change the iteration count.");
-  params.AddOptionalParameter("allow_mixed_material_aggregation",
-                              true,
-                              "Deprecated. Aggregates may always contain several materials.");
-  params.MarkParameterDeprecatedWarning(
-    "allow_mixed_material_aggregation",
-    "Aggregates may always contain several materials, and false is an error.");
-  params.AddOptionalParameter(
-    "current_closure", std::string("partial"), "Deprecated. CMFD always uses the partial closure.");
-  params.MarkParameterDeprecatedWarning(
-    "current_closure", "CMFD always uses the partial-current closure, and \"net\" is an error.");
-  params.AddOptionalParameter("relaxation", 1.0, "Deprecated. CMFD corrections are unrelaxed.");
-  params.MarkParameterDeprecatedWarning("relaxation",
-                                        "CMFD corrections are unrelaxed, and a value other "
-                                        "than 1 is an error.");
-  params.AddOptionalParameter("correction_max_attempts", 10, "Deprecated and ignored.");
-  params.MarkParameterDeprecatedWarning(
-    "correction_max_attempts",
-    "CMFD no longer damps corrections. A correction that is not admissible is skipped.");
-  params.AddOptionalParameter("correction_min_damping", 1.0e-4, "Deprecated and ignored.");
-  params.MarkParameterDeprecatedWarning(
-    "correction_min_damping",
-    "CMFD no longer damps corrections. A correction that is not admissible is skipped.");
-  params.AddOptionalParameter("inactive_iterations", 0, "Deprecated. CMFD starts at once.");
-  params.MarkParameterDeprecatedWarning(
-    "inactive_iterations", "CMFD corrects every update, and a value other than 0 is an error.");
-  params.AddOptionalParameter(
-    "update_wgs_max_its", 1, "Deprecated. Use sweeps_per_update of the power iteration solver.");
-  params.MarkParameterDeprecatedWarning("update_wgs_max_its",
-                                        "Use sweeps_per_update of PowerIterationKEigenSolver.");
-  params.AddOptionalParameter("update_wgs_abs_tol", 1.0e-12, "Deprecated and ignored.");
-  params.MarkParameterDeprecatedWarning("update_wgs_abs_tol",
-                                        "Use sweeps_per_update of PowerIterationKEigenSolver.");
-  params.AddOptionalParameter("balance_residual_tolerance", 1.0e-6, "Deprecated and ignored.");
-  params.MarkParameterDeprecatedWarning(
-    "balance_residual_tolerance",
-    "Use fission_source_tol of PowerIterationKEigenSolver, which tests the converged shape.");
-  params.AddOptionalParameter("coarse_solver_policy", std::string("auto"), "Deprecated.");
-  params.MarkParameterDeprecatedWarning("coarse_solver_policy",
-                                        "CMFD chooses the coarse linear solver. Use "
-                                        "petsc_options to configure it instead.");
-  params.AddOptionalParameter("coarse_direct_solve_threshold", 150000, "Deprecated and ignored.");
-  params.MarkParameterDeprecatedWarning(
-    "coarse_direct_solve_threshold",
-    "CMFD chooses the coarse linear solver from its estimated memory.");
-  params.AddOptionalParameter("l_rel_tol", 1.0e-8, "Deprecated and ignored.");
-  params.MarkParameterDeprecatedWarning("l_rel_tol",
-                                        "CMFD sets the coarse linear solver tolerances.");
-  params.ChangeExistingParamToOptional("l_abs_tol", 1.0e-7, "Deprecated and ignored.");
-  params.MarkParameterDeprecatedWarning("l_abs_tol",
-                                        "CMFD sets the coarse linear solver tolerances.");
-  params.ChangeExistingParamToOptional("max_iters", 100, "Deprecated and ignored.");
-  params.MarkParameterDeprecatedWarning("max_iters",
-                                        "CMFD sets the coarse linear solver iteration limit.");
-  params.ChangeExistingParamToOptional("pi_max_its", 1000, "Deprecated and ignored.");
-  params.MarkParameterDeprecatedWarning("pi_max_its",
-                                        "CMFD converges the coarse eigenproblem itself.");
-  params.ChangeExistingParamToOptional("pi_k_tol", 1.0e-8, "Deprecated and ignored.");
-  params.MarkParameterDeprecatedWarning("pi_k_tol",
-                                        "CMFD converges the coarse eigenproblem itself.");
-  params.AddOptionalParameter("pi_phi_tol", 1.0e-6, "Deprecated and ignored.");
-  params.MarkParameterDeprecatedWarning("pi_phi_tol",
-                                        "CMFD converges the coarse eigenproblem itself.");
-
-  params.ConstrainParameterRange("aggregation_size", AllowableRangeLowLimit::New(1));
-  params.ConstrainParameterRange("group_aggregation_size", AllowableRangeLowLimit::New(1));
-  params.ConstrainParameterRange("current_closure", AllowableRangeList::New({"net", "partial"}));
-  params.ConstrainParameterRange("update_wgs_max_its", AllowableRangeLowLimit::New(1));
   params.ChangeExistingParamToOptional("name", "CMFDAcceleration");
   params.ChangeExistingParamToOptional(
     "verbose", false, "If true, prints CMFD coarse-mesh, correction and timing diagnostics.");
@@ -374,12 +294,6 @@ CMFDAcceleration::Create(const ParameterBlock& params)
 
 namespace
 {
-
-bool
-WasGiven(const InputParameters& params, const std::string& name)
-{
-  return params.GetParametersAtAssignment().Has(name);
-}
 
 /**
  * The numbers of an optional array parameter as doubles. Python stores an integer element such as
@@ -472,14 +386,6 @@ CMFDAcceleration::ParseCoarseMeshSpec(const InputParameters& params)
            spec.type == "logical_volumes")
     Fail("type \"" + spec.type + "\" needs a dict with its geometry.");
 
-  if (WasGiven(params, "aggregation_size"))
-  {
-    if (spec.type != "local_aggregation" and spec.type != "global_aggregation")
-      Fail("the deprecated aggregation_size applies only to the aggregation types.");
-    if (coarse_mesh.GetType() == ParameterBlockType::BLOCK and coarse_mesh.Has("size"))
-      Fail("give the aggregation size once, as the \"size\" key.");
-    spec.size = params.GetParamValue<int>("aggregation_size");
-  }
   if (spec.size < 1)
     Fail("the aggregation \"size\" must be at least 1.");
   return spec;
@@ -490,14 +396,6 @@ CMFDAcceleration::ParseGroupAggregationSize(const InputParameters& params,
                                             const unsigned int num_groups)
 {
   const auto& coarse_groups = params.GetParam("coarse_groups");
-  const bool given = WasGiven(params, "coarse_groups");
-  if (WasGiven(params, "group_aggregation_size"))
-  {
-    if (given)
-      throw std::invalid_argument("CMFDAcceleration: give coarse_groups or the deprecated "
-                                  "group_aggregation_size, not both.");
-    return static_cast<unsigned int>(params.GetParamValue<int>("group_aggregation_size"));
-  }
   unsigned int target = 0;
   if (coarse_groups.GetType() == ParameterBlockType::STRING)
   {
@@ -522,26 +420,10 @@ CMFDAcceleration::ParseGroupAggregationSize(const InputParameters& params,
 CMFDAcceleration::CMFDAcceleration(const InputParameters& params)
   : DiscreteOrdinatesKEigenAcceleration(params),
     coarse_mesh_spec_(ParseCoarseMeshSpec(params)),
-    legacy_update_wgs_max_its_(
-      WasGiven(params, "update_wgs_max_its")
-        ? static_cast<unsigned int>(params.GetParamValue<int>("update_wgs_max_its"))
-        : 0),
     num_groups_(do_problem_.GetNumGroups()),
     group_aggregation_size_(ParseGroupAggregationSize(params, num_groups_)),
     num_coarse_groups_((num_groups_ + group_aggregation_size_ - 1) / group_aggregation_size_)
 {
-  const auto Reject = [](const std::string& message)
-  { throw std::invalid_argument("CMFDAcceleration: " + message); };
-  if (params.GetParamValue<std::string>("current_closure") != "partial")
-    Reject("current_closure=\"net\" is no longer supported. CMFD uses the partial-current "
-           "closure.");
-  if (params.GetParamValue<double>("relaxation") != 1.0)
-    Reject("relaxation is fixed at 1. Remove the parameter.");
-  if (params.GetParamValue<int>("inactive_iterations") != 0)
-    Reject("inactive_iterations is no longer supported. Remove the parameter.");
-  if (not params.GetParamValue<bool>("allow_mixed_material_aggregation"))
-    Reject("allow_mixed_material_aggregation=False is no longer supported. Aggregates may contain "
-           "several materials. Remove the parameter.");
 }
 
 CMFDAcceleration::~CMFDAcceleration()
@@ -847,9 +729,7 @@ CMFDAcceleration::PreExecute()
   last_kept_coarse_values_ = 0;
   checked_optical_thickness_ = false;
   num_closure_fallbacks_ = 0;
-  sweeps_per_update_ = legacy_update_wgs_max_its_ > 0 and solver_->IsSweepsPerUpdateAutomatic()
-                         ? legacy_update_wgs_max_its_
-                         : solver_->GetSweepsPerUpdate();
+  sweeps_per_update_ = solver_->GetSweepsPerUpdate();
   last_restrict_old_time_ = 0.0;
   transport_start_time_ = 0.0;
   old_fission_production_ = 0.0;

@@ -20,6 +20,7 @@ InputParameters
 SCDSAAcceleration::GetInputParameters()
 {
   auto params = DiscreteOrdinatesKEigenAcceleration::GetInputParameters();
+  AddDiffusionIterationParameters(params);
 
   params.AddOptionalParameter("sdm", "pwld", "Spatial discretization");
 
@@ -37,7 +38,12 @@ SCDSAAcceleration::Create(const ParameterBlock& params)
 }
 
 SCDSAAcceleration::SCDSAAcceleration(const InputParameters& params)
-  : DiscreteOrdinatesKEigenAcceleration(params), sdm_(params.GetParamValue<std::string>("sdm"))
+  : DiscreteOrdinatesKEigenAcceleration(params),
+    sdm_(params.GetParamValue<std::string>("sdm")),
+    l_abs_tol_(params.GetParamValue<double>("l_abs_tol")),
+    max_iters_(params.GetParamValue<unsigned int>("max_iters")),
+    pi_max_its_(params.GetParamValue<int>("pi_max_its")),
+    pi_k_tol_(params.GetParamValue<double>("pi_k_tol"))
 {
 }
 

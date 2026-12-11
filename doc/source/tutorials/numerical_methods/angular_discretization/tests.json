@@ -216,25 +216,25 @@
       {
         "type": "KeyValuePair",
         "key": "P0_RELATIVE_L2_DIFFERENCE=",
-        "goldvalue": 4.303043220134e-1,
+        "goldvalue": 4.303043063536e-01,
         "rel_tol": 1.0e-8
       },
       {
         "type": "KeyValuePair",
         "key": "P0_NORMALIZED_MAX_DIFFERENCE=",
-        "goldvalue": 4.282444141921e-1,
+        "goldvalue": 4.282444014673e-01,
         "rel_tol": 1.0e-8
       },
       {
         "type": "KeyValuePair",
         "key": "P7_RELATIVE_L2_DIFFERENCE=",
-        "goldvalue": 2.887704821409e-3,
+        "goldvalue": 2.887677140959e-03,
         "rel_tol": 1.0e-8
       },
       {
         "type": "KeyValuePair",
         "key": "P7_NORMALIZED_MAX_DIFFERENCE=",
-        "goldvalue": 5.626427606921e-3,
+        "goldvalue": 5.626319895064e-03,
         "rel_tol": 1.0e-8
       }
     ]

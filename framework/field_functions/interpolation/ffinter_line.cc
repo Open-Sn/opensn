@@ -13,6 +13,7 @@
 #include <cmath>
 #include <fstream>
 #include <limits>
+#include <locale>
 #include <stdexcept>
 #include <cstdint>
 #include <utility>
@@ -40,6 +41,9 @@ FieldFunctionInterpolationLine::RebuildLineLocationData()
   // Create points;
   const Vector3 vif = pf_ - pi_;
   const double length = vif.Norm();
+  if (not std::isfinite(length))
+    throw std::invalid_argument(
+      "FieldFunctionInterpolationLine::Initialize: endpoint separation must be finite.");
   if (not(length > 0.0))
     throw std::invalid_argument(
       "FieldFunctionInterpolationLine::Initialize: initial and final points must differ.");
@@ -153,6 +157,7 @@ FieldFunctionInterpolationLine::RebuildLineLocationData()
 void
 FieldFunctionInterpolationLine::Execute()
 {
+  has_results_ = false;
   RebuildLineLocationData();
 
   log.Log0Verbose1() << "Executing line interpolator";
@@ -218,11 +223,16 @@ FieldFunctionInterpolationLine::Execute()
                          "FieldFunctionInterpolationLine::Execute: No interpolation points were "
                          "found.");
   }
+  has_results_ = true;
 }
 
 void
 FieldFunctionInterpolationLine::ExportToCSV(std::string base_name) const
 {
+  if (not has_results_)
+    throw std::logic_error(
+      "FieldFunctionInterpolationLine::ExportToCSV: Execute must succeed before export.");
+
   // Populate local coordinate and interpolation data
   std::vector<double> local_data;
   local_data.reserve(4 * number_of_points_ / opensn::mpi_comm.size());
@@ -258,6 +268,8 @@ FieldFunctionInterpolationLine::ExportToCSV(std::string base_name) const
   // Send all local data to rank 0
   opensn::mpi_comm.gather(local_data, global_data, local_data_sizes, offsets, 0);
 
+  // Empty unless rank 0 fails to write the file
+  std::string write_error;
   if (opensn::mpi_comm.rank() == 0)
   {
     // Zip data and sort data by coordinate
@@ -289,20 +301,38 @@ FieldFunctionInterpolationLine::ExportToCSV(std::string base_name) const
     std::ofstream ofile;
     std::string filename = base_name + "_" + ref_ff_->GetName() + std::string(".csv");
     ofile.open(filename);
-    ofile << "x,y,z," << ref_ff_->GetName() << "\n";
-    for (auto point_data : values)
+    if (ofile)
     {
-      auto [x, y, z, fv] = point_data;
-      ofile << std::setprecision(7) << x << "," << y << "," << z << "," << fv << "\n";
+      ofile.imbue(std::locale::classic());
+      ofile << std::setprecision(std::numeric_limits<double>::max_digits10);
+      ofile << "x,y,z," << ref_ff_->GetName() << "\n";
+      for (auto point_data : values)
+      {
+        auto [x, y, z, fv] = point_data;
+        ofile << x << "," << y << "," << z << "," << fv << "\n";
+      }
+      ofile.close();
+      if (not ofile)
+        write_error = "Failed to write CSV file \"" + filename + "\".";
     }
-    ofile.close();
+    else
+      write_error = "Failed to open CSV file \"" + filename + "\".";
 
-    log.Log() << "Exported CSV file for field func \"" << ref_ff_->GetName() << "\" to \""
-              << filename << "\"";
+    if (write_error.empty())
+      log.Log() << "Exported CSV file for field func \"" << ref_ff_->GetName() << "\" to \""
+                << filename << "\"";
   }
 
-  // Every rank may read the file once the export returns
-  opensn::mpi_comm.barrier();
+  // Rank 0 tells every rank whether it wrote the file, so that every rank raises a write error.
+  // Every rank may read the file once the export returns.
+  int error_length = static_cast<int>(write_error.size());
+  opensn::mpi_comm.broadcast(error_length, 0);
+  if (error_length > 0)
+  {
+    write_error.resize(error_length);
+    opensn::mpi_comm.broadcast(write_error.data(), error_length, 0);
+    throw std::runtime_error("FieldFunctionInterpolationLine::ExportToCSV: " + write_error);
+  }
 }
 
 } // namespace opensn

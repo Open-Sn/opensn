@@ -17,31 +17,31 @@
       {
         "type": "KeyValuePair",
         "key": "UncollidedLineMeanRelativeError=",
-        "goldvalue": 0.01704424107794,
+        "goldvalue": 1.704423706449e-02,
         "rel_tol": 1e-08
       },
       {
         "type": "KeyValuePair",
         "key": "UncollidedFineLineMeanRelativeError=",
-        "goldvalue": 0.005021797182590,
+        "goldvalue": 5.021779288242e-03,
         "rel_tol": 1e-08
       },
       {
         "type": "KeyValuePair",
         "key": "UncollidedFineLineMaxRelativeError=",
-        "goldvalue": 0.01796513221488,
+        "goldvalue": 1.796499950555e-02,
         "rel_tol": 1e-08
       },
       {
         "type": "KeyValuePair",
         "key": "UncollidedNearSourceLineCoarseMeanRelativeError=",
-        "goldvalue": 0.01352181056879,
+        "goldvalue": 1.352180720784e-02,
         "rel_tol": 1e-08
       },
       {
         "type": "KeyValuePair",
         "key": "UncollidedNearSourceLineFineMeanRelativeError=",
-        "goldvalue": 0.004268264408586,
+        "goldvalue": 4.268244968500e-03,
         "rel_tol": 1e-08
       }
     ]

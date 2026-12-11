@@ -10,8 +10,10 @@
 #include "framework/utils/timer.h"
 #include "framework/runtime.h"
 #include "cxxopts/cxxopts.h"
+#include <filesystem>
 #include <sstream>
 #include <string>
+#include <system_error>
 
 using namespace opensn;
 
@@ -34,34 +36,55 @@ PyApp::Run(int argc, char** argv)
                     << "MPI library: " << OpenSnMPILibrary() << "\n"
                     << opensn::program << " number of arguments supplied: " << argc - 1 << "\n\n";
 
-  if (ProcessArguments(argc, argv))
-  {
-    opensn::Initialize();
-    console.InitConsole();
-    console.ExecuteFile(opensn::input_path.string());
-    opensn::Finalize();
-
-    cali_mgr.flush();
-    if (opensn::use_caliper)
-      opensn::log.Log() << no_prefix << "\n";
-
-    std::ostringstream summary;
-    summary << "\n";
-    if (const auto total_peak_bytes = GetTotalPeakMemoryUsageBytes())
-      summary << "Total peak host memory usage: " << static_cast<double>(*total_peak_bytes) / 1.0e9
-              << " GB\n";
-    // terminal-output-ok: the end-of-run summary prints the run time without the log prefix.
-    summary << "Elapsed execution time: " << program_timer.GetTimeString() << "\n"
-            << Timer::GetLocalDateTimeString() << " " << opensn::program << " finished execution";
-    opensn::log.Log() << no_prefix << summary.str();
-  }
-  else
+  // Every rank parses the same arguments, so every rank gets the same result.
+  const auto arguments = ProcessArguments(argc, argv);
+  if (arguments == ArgumentResult::HELP)
+    return EXIT_SUCCESS;
+  if (arguments == ArgumentResult::ERROR)
     return EXIT_FAILURE;
+
+  // The ranks may not see the same files, for example on node-local storage. They count the ranks
+  // that cannot find the input, so that every rank stops if one cannot run it, and rank 0 reports
+  // it once. The error_code overload returns false for a path that cannot be inspected, such as a
+  // symbolic link loop, instead of throwing on this rank alone.
+  std::error_code inspect_error;
+  const bool input_found = std::filesystem::is_regular_file(input_path, inspect_error);
+  int num_ranks_missing_input = 0;
+  opensn::mpi_comm.all_reduce(input_found ? 0 : 1, num_ranks_missing_input, mpi::op::sum<int>());
+  if (num_ranks_missing_input > 0)
+  {
+    if (num_ranks_missing_input == opensn::mpi_comm.size())
+      opensn::log.Log0Error() << no_prefix << "Invalid input file: " << input_path.string();
+    else
+      opensn::log.Log0Error() << no_prefix << "Invalid input file on " << num_ranks_missing_input
+                              << " of " << opensn::mpi_comm.size()
+                              << " ranks: " << input_path.string();
+    return EXIT_FAILURE;
+  }
+
+  opensn::Initialize();
+  console.InitConsole();
+  console.ExecuteFile(opensn::input_path.string());
+  opensn::Finalize();
+
+  cali_mgr.flush();
+  if (opensn::use_caliper)
+    opensn::log.Log() << no_prefix << "\n";
+
+  std::ostringstream summary;
+  summary << "\n";
+  if (const auto total_peak_bytes = GetTotalPeakMemoryUsageBytes())
+    summary << "Total peak host memory usage: " << static_cast<double>(*total_peak_bytes) / 1.0e9
+            << " GB\n";
+  // terminal-output-ok: the end-of-run summary prints the run time without the log prefix.
+  summary << "Elapsed execution time: " << program_timer.GetTimeString() << "\n"
+          << Timer::GetLocalDateTimeString() << " " << opensn::program << " finished execution";
+  opensn::log.Log() << no_prefix << summary.str();
 
   return EXIT_SUCCESS;
 }
 
-bool
+PyApp::ArgumentResult
 PyApp::ProcessArguments(int argc, char** argv)
 {
   cxxopts::Options options(LowerCase(opensn::program), "");
@@ -76,7 +99,7 @@ PyApp::ProcessArguments(int argc, char** argv)
     ("caliper",                     "Enable Caliper reporting",
       cxxopts::value<std::string>()->implicit_value("runtime-report(calc.inclusive=true),max_column_width=80"))
     ("i,input",                     "Input file", cxxopts::value<std::string>())
-    ("p,py",                        "Python expression", cxxopts::value<std::vector<std::string>>());
+    ("p,py",                        "Python expression", cxxopts::value<std::string>());
     /* clang-format on */
 
     auto result = options.parse(argc, argv);
@@ -84,8 +107,12 @@ PyApp::ProcessArguments(int argc, char** argv)
     if (result.count("help"))
     {
       opensn::log.Log() << no_prefix << no_wrap << options.help({"User"});
-      return false;
+      return ArgumentResult::HELP;
     }
+
+    if (not result.unmatched().empty())
+      throw std::invalid_argument("Unexpected argument '" + result.unmatched().front() +
+                                  "'. Use -p or --py for Python expressions.");
 
     if (result.count("verbose"))
     {
@@ -102,27 +129,21 @@ PyApp::ProcessArguments(int argc, char** argv)
       opensn::cali_config = result["caliper"].as<std::string>();
     }
 
-    if (result.count("py"))
-    {
-      for (const auto& pyarg : result["py"].as<std::vector<std::string>>())
-        console.GetCommandBuffer().push_back(pyarg);
-    }
+    // Parse each occurrence as a whole string. Commas can be part of a Python expression.
+    for (const auto& option : result.arguments())
+      if (option.key() == "py")
+        console.GetCommandBuffer().push_back(option.value());
 
     opensn::input_path = result["input"].as<std::string>();
-    if (not std::filesystem::exists(input_path) or not std::filesystem::is_regular_file(input_path))
-    {
-      opensn::log.Log0Error() << no_prefix << "Invalid input file: " << input_path.string();
-      return false;
-    }
   }
   catch (const std::exception& e)
   {
     opensn::log.Log0Error() << no_prefix << e.what();
     opensn::log.Log() << no_prefix << no_wrap << options.help({"User"});
-    return false;
+    return ArgumentResult::ERROR;
   }
 
-  return true;
+  return ArgumentResult::RUN;
 }
 
 } // namespace opensnpy

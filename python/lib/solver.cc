@@ -273,7 +273,7 @@ WrapLBS(py::module& slv)
         imported CEPXS response plus the CSDA energy-space contribution.
     power_normalization_target : float, default=-1.0
         If positive, scale the derived field function so that the raw power field would
-        integrate to this total power.
+        integrate to this total power. Must be finite.
 
     Notes
     -----
@@ -315,7 +315,7 @@ WrapLBS(py::module& slv)
     Parameters
     ----------
     power_normalization_target : float
-        Target total power (must be positive). The returned factor is
+        Target total power (must be finite and positive). The returned factor is
         ``power_normalization_target / global_total_power``, where ``global_total_power`` is the
         same MPI-reduced, kappa-weighted total power ``CreateFieldFunction(..., "power", ...)``
         and the ``power`` field function use.
@@ -498,6 +498,11 @@ WrapLBS(py::module& slv)
     ----------
     file_base: str
         File basename.
+
+    Raises
+    ------
+    RuntimeError
+        If the file cannot be written.
     )",
     py::arg("file_base")
   );
@@ -519,6 +524,11 @@ WrapLBS(py::module& slv)
     ----------
     file_base: str
         File basename.
+
+    Raises
+    ------
+    RuntimeError
+        If the file cannot be written.
     )",
     py::arg("file_base")
   );
@@ -627,7 +637,10 @@ WrapLBS(py::module& slv)
     ------
     ValueError
         If the problem has an uncollided flux, whose stored angular flux holds only the collided
-        part.
+        part, or if the problem does not store angular fluxes. Enable ``options.save_angular_flux``
+        before the solve to retain them.
+    RuntimeError
+        If the file cannot be written.
     )",
     py::arg("file_base")
   );
@@ -880,7 +893,7 @@ WrapLBS(py::module& slv)
         List of new point sources to be added to the problem. When both arguments are given,
         the current sources are cleared before the new ones are added, regardless of keyword
         order. The new list is validated as a whole: a rejected call leaves the problem's
-        sources unchanged.
+        sources unchanged. Null entries are rejected.
 
     Notes
     -----
@@ -924,7 +937,7 @@ WrapLBS(py::module& slv)
         List of new volumetric sources to be added to the problem. When both arguments are given,
         the current sources are cleared before the new ones are added, regardless of keyword
         order. The new list is validated as a whole: a rejected call leaves the problem's
-        sources unchanged.
+        sources unchanged. Null entries are rejected.
 
     Notes
     -----
@@ -2426,9 +2439,9 @@ WrapTransient(py::module& slv)
     pyopensn.solver.DiscreteOrdinatesProblem : DiscreteOrdinatesProblem
         Existing discrete ordinates problem instance.
     dt : float, optional, default=2.0e-3
-        Time step size used during the simulation.
+        Finite time step size used during the simulation.
     stop_time : float, optional, default=0.1
-        Absolute end time of the transient, not a duration. A solver that starts after
+        Finite absolute end time of the transient, not a duration. A solver that starts after
         another one on the same problem continues from that problem's time.
     theta : float, optional, default=0.5
         Time differencing scheme parameter.
@@ -2482,7 +2495,7 @@ WrapTransient(py::module& slv)
     Parameters
     ----------
     dt : float
-        New timestep size.
+        Finite positive timestep size.
     )");
   transient_solver.def(
     "SetTheta",
@@ -2493,7 +2506,7 @@ WrapTransient(py::module& slv)
     Parameters
     ----------
     theta : float
-        Theta value between 1.0e-16 and 1.
+        Finite theta value greater than zero and at most one.
     )");
   transient_solver.def(
     "Advance",
@@ -2606,8 +2619,10 @@ WrapTransient(py::module& slv)
     -----
     This solver applies no extra normalization to the balance table.
 
-    The transient inventory terms currently use the end-of-step rate balance to
-    estimate the timestep inventory change.
+    For a completed timestep, the rates use the theta-stage flux and the
+    sources and boundaries at the start time plus theta times the timestep.
+    The predicted inventory change is the timestep multiplied by this
+    stage rate balance. The actual change uses the start and end states.
     )"
   );
   slv.attr("BackwardEuler") = 1.0;
@@ -2833,8 +2848,7 @@ WrapPIteration(py::module& slv)
         ``max_ags_iterations`` is set. The number of sweeps depends on the within-group method:
         an iteration is one sweep with ``classic_richardson``, and the PETSc methods make
         additional sweeps, for the right-hand side and to rebuild the angular flux. ``0``
-        selects 1, or the deprecated ``update_wgs_max_its`` of
-        :class:`pyopensn.solver.CMFDAcceleration` when that is given. Use 2: it changes the total
+        selects 1. Use 2: it changes the total
         sweeps little and can make the power iteration converge where one iteration oscillates. Applies only with
         :class:`pyopensn.solver.CMFDAcceleration`; other acceleration methods reject it.
     reset_phi0: bool, default=True
@@ -2994,13 +3008,13 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
         Residual tolerance of the diffusion solves, relative to the norm of their right-hand
         side (the name is historical).
     max_iters: int, default=100
-        Maximum allowable iterations.
+        Maximum allowable iterations of the diffusion solves. Must be at least 1.
     verbose: bool, default=False
         If true, enables verbose output.
     petsc_options: str, default="ssss"
         Additional PETSc options.
     pi_max_its: int, default=50
-        Maximum allowable iterations for inner power iterations.
+        Maximum allowable iterations for inner power iterations. Must be at least 1.
     pi_k_tol: float, default=1.0e-10
         k-eigenvalue tolerance for the inner power iterations.
     sdm: str, default="pwld"
@@ -3049,13 +3063,13 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
         Residual tolerance of the diffusion solves, relative to the norm of their right-hand
         side (the name is historical).
     max_iters: int, default=100
-        Maximum allowable iterations.
+        Maximum allowable iterations of the diffusion solves. Must be at least 1.
     verbose: bool, default=False
         If true, enables verbose output.
     petsc_options: str, default="ssss"
         Additional PETSc options.
     pi_max_its: int, default=50
-        Maximum allowable iterations for inner power iterations.
+        Maximum allowable iterations for inner power iterations. Must be at least 1.
     pi_k_tol: float, default=1.0e-10
         k-eigenvalue tolerance for the inner power iterations.
     sdm: str, default="pwlc"
@@ -3148,10 +3162,7 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     coarse_groups: int or str, default="auto"
         Number of CMFD energy groups. The ``G`` transport groups are split into consecutive
         coarse groups of ``ceil(G / coarse_groups)`` groups each, which may give fewer coarse
-        groups than requested. The value is a target count, not a width, so not every split of
-        the deprecated ``group_aggregation_size`` can be reproduced. For example, ``G = 10``
-        with ``group_aggregation_size=6`` gives groups of 6 and 4, and ``coarse_groups=2``
-        gives 5 and 5. ``"auto"`` keeps every group when ``G <= 16`` and targets 16
+        groups than requested. ``"auto"`` keeps every group when ``G <= 16`` and targets 16
         coarse groups otherwise.
     verbose: bool, default=False
         If true, prints the coarse-cell optical thickness, operator sign counts, balance
@@ -3179,20 +3190,6 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     scattering ratio 0.99. CMFD warns once when coarse cells are thicker than 3 mean free paths.
     Thinner transport cells in that direction restore fast convergence. The coarse mesh cannot
     be finer than the transport mesh.
-
-    **Deprecated parameters.** These names are accepted with a warning for one release:
-    ``aggregation_size`` (use ``coarse_mesh={"type": t, "size": n}`` with ``t`` the
-    aggregation type in use), ``group_aggregation_size`` (use ``coarse_groups``, which gives the
-    same number of coarse groups but can move their boundaries), ``update_wgs_max_its`` (use
-    ``sweeps_per_update`` of the solver; the deprecated value is used while that is
-    automatic), ``allow_mixed_material_aggregation=True`` (aggregates may always contain several
-    materials, where earlier releases kept them within one mesh block by default), and ``current_closure="partial"``, ``relaxation=1``,
-    ``inactive_iterations=0``, ``update_wgs_abs_tol``, ``balance_residual_tolerance``,
-    ``correction_max_attempts``, ``correction_min_damping``, ``coarse_solver_policy``,
-    ``coarse_direct_solve_threshold``, ``l_abs_tol``, ``l_rel_tol``, ``max_iters``,
-    ``pi_max_its``, ``pi_k_tol`` and ``pi_phi_tol``, which are ignored. ``current_closure="net"``,
-    ``relaxation`` other than 1, ``inactive_iterations`` other than 0, and
-    ``allow_mixed_material_aggregation=False`` are errors.
     )"
   );
   cmfd_acceleration.def(

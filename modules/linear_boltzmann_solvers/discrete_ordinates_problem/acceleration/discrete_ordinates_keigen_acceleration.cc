@@ -6,6 +6,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/discrete_ordinates_keigen_acceleration.h"
+#include <limits>
 
 namespace opensn
 {
@@ -21,35 +22,37 @@ DiscreteOrdinatesKEigenAcceleration::GetInputParameters()
 
   params.AddRequiredParameter<std::shared_ptr<Problem>>("problem",
                                                         "An existing discrete ordinates problem");
+  params.AddOptionalParameter("verbose", false, "If true, enables verbose output");
+  params.AddOptionalParameter("petsc_options", std::string("ssss"), "Additional PETSc options");
+
+  return params;
+}
+
+void
+DiscreteOrdinatesKEigenAcceleration::AddDiffusionIterationParameters(InputParameters& params)
+{
   params.AddOptionalParameter(
     "l_abs_tol",
     1.0e-10,
     "Residual tolerance of the diffusion solves, relative to the right-hand-side norm");
   params.AddOptionalParameter("max_iters", 100, "Maximum allowable iterations");
-  params.AddOptionalParameter("verbose", false, "If true, enables verbose output");
-  params.AddOptionalParameter("petsc_options", std::string("ssss"), "Additional PETSc options");
   params.AddOptionalParameter(
     "pi_max_its", 50, "Maximum allowable iterations for inner power iterations");
   params.AddOptionalParameter(
     "pi_k_tol", 1.0e-10, "k-eigenvalue tolerance for the inner power iterations");
 
-  params.ConstrainParameterRange("l_abs_tol", AllowableRangeLowLimit::New(1.0e-18));
-  params.ConstrainParameterRange("max_iters", AllowableRangeLowLimit::New(0));
-  params.ConstrainParameterRange("pi_max_its", AllowableRangeLowLimit::New(0));
-  params.ConstrainParameterRange("pi_k_tol", AllowableRangeLowLimit::New(1.0e-18));
-
-  return params;
+  constexpr auto max_finite = std::numeric_limits<double>::max();
+  params.ConstrainParameterRange("l_abs_tol", AllowableRangeLowHighLimit::New(1.0e-18, max_finite));
+  params.ConstrainParameterRange("max_iters", AllowableRangeLowLimit::New(1));
+  params.ConstrainParameterRange("pi_max_its", AllowableRangeLowLimit::New(1));
+  params.ConstrainParameterRange("pi_k_tol", AllowableRangeLowHighLimit::New(1.0e-18, max_finite));
 }
 
 DiscreteOrdinatesKEigenAcceleration::DiscreteOrdinatesKEigenAcceleration(
   const InputParameters& params)
   : do_problem_(*params.GetSharedPtrParam<Problem, DiscreteOrdinatesProblem>("problem")),
-    l_abs_tol_(params.GetParamValue<double>("l_abs_tol")),
-    max_iters_(params.GetParamValue<unsigned int>("max_iters")),
     verbose_(params.GetParamValue<bool>("verbose")),
     petsc_options_(params.GetParamValue<std::string>("petsc_options")),
-    pi_max_its_(params.GetParamValue<int>("pi_max_its")),
-    pi_k_tol_(params.GetParamValue<double>("pi_k_tol")),
     groupsets_(do_problem_.GetGroupsets()),
     front_gs_(do_problem_.GetGroupset(0)),
     q_moments_local_(do_problem_.GetQMomentsLocal()),

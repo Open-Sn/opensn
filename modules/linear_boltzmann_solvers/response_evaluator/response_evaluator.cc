@@ -7,6 +7,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/point_source/point_source.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/volumetric_source/volumetric_source.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/io/lbs_problem_io.h"
+#include "framework/utils/collective_error.h"
 #include "framework/math/spatial_weight_function.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/logging/log.h"
@@ -15,6 +16,7 @@
 #include "mpicpp-lite/mpicpp-lite.h"
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 namespace mpi = mpicpp_lite;
 
@@ -66,6 +68,7 @@ ResponseEvaluator::GetOptionsBlock()
     "sources", ParameterBlock(), "An array of tables containing source specification information.");
   // Each "sources" entry follows the "response::SourceOptionsBlock" parameter-block schema.
 
+  params.SetErrorOriginScope("ResponseEvaluator options");
   return params;
 }
 
@@ -120,6 +123,7 @@ ResponseEvaluator::GetDataOptionsBlock()
     "names (both stored sides are read). A single side tag is accepted only together with its "
     "other side.");
 
+  params.SetErrorOriginScope("ResponseEvaluator data options");
   return params;
 }
 
@@ -193,6 +197,7 @@ ResponseEvaluator::GetSourceOptionsBlock()
   // Each "boundary" entry follows the "response::BoundarySourceOptionsBlock" parameter-block
   // schema.
 
+  params.SetErrorOriginScope("ResponseEvaluator source options");
   return params;
 }
 
@@ -210,6 +215,7 @@ ResponseEvaluator::GetBoundarySourceOptionsBlock()
                                            "of isotropic strength per group");
   params.ConstrainParameterRange("type", AllowableRangeList::New({"isotropic"}));
 
+  params.SetErrorOriginScope("ResponseEvaluator boundary source");
   return params;
 }
 
@@ -278,6 +284,7 @@ ResponseEvaluator::GetMaterialSourceOptionsBlock()
   params.AddRequiredParameter<unsigned int>("block_id", "The block id the source belongs to.");
   params.AddRequiredParameterArray("strength", "The group-wise material source strength.");
 
+  params.SetErrorOriginScope("ResponseEvaluator material source");
   return params;
 }
 
@@ -342,7 +349,7 @@ ResponseEvaluator::SetBoundarySourceOptions(const InputParameters& params)
                                       [](double value) { return not std::isfinite(value); }),
                           "Boundary source strengths must be finite.");
 
-  boundary_sources_[bid] = {LBSBoundaryType::ISOTROPIC, values};
+  boundary_sources_[bid] = values;
 }
 
 void
@@ -405,145 +412,166 @@ ResponseEvaluator::EvaluateResponse(const std::string& data_name) const
   const double time = do_problem_->GetTime();
 
   double local_response = 0.0;
-
-  // Material sources
-  if (not material_sources_.empty())
-  {
-    for (const auto& cell : grid->GetLocalCells())
+  // Only the ranks that own a source's cells evaluate it, including user callbacks. A failure
+  // there is carried in the reduction of the response, so it is raised on every rank.
+  const auto local_error = CaptureLocalError(
+    [&]()
     {
-      const auto& cell_mapping = discretization.GetCellMapping(*cell);
-      const auto& transport_view = transport_views[cell->local_id];
-      const auto& fe_values = unit_cell_matrices[cell->local_id];
-      const auto num_cell_nodes = cell_mapping.GetNumNodes();
-
-      if (material_sources_.count(cell->block_id) > 0)
+      // Material sources
+      if (not material_sources_.empty())
       {
-        const auto& src = material_sources_.at(cell->block_id);
-        for (size_t i = 0; i < num_cell_nodes; ++i)
+        for (const auto& cell : grid->GetLocalCells())
         {
-          const auto& V_i = fe_values.intV_shapeI(i);
+          const auto& cell_mapping = discretization.GetCellMapping(*cell);
+          const auto& transport_view = transport_views[cell->local_id];
+          const auto& fe_values = unit_cell_matrices[cell->local_id];
+          const auto num_cell_nodes = cell_mapping.GetNumNodes();
+
+          if (material_sources_.count(cell->block_id) > 0)
+          {
+            const auto& src = material_sources_.at(cell->block_id);
+            for (size_t i = 0; i < num_cell_nodes; ++i)
+            {
+              const auto& V_i = fe_values.intV_shapeI(i);
+              for (unsigned int g = 0; g < num_groups; ++g)
+                local_response += src[g] * phi_dagger[transport_view.MapDOF(i, 0, g)] * V_i;
+            }
+          }
+        } // for cell
+      } // if material sources
+
+      // Boundary sources
+      if (not boundary_sources_.empty())
+      {
+        size_t gs = 0;
+        for (const auto& groupset : do_problem_->GetGroupsets())
+        {
+          const auto& uk_man = groupset.psi_uk_man_;
+          const auto& quadrature = groupset.quadrature;
+          const auto num_gs_angles = quadrature->GetNumAngles();
+          const auto& num_gs_groups = groupset.GetNumGroups();
+          // Moment sources enter each direction divided by the quadrature weight sum W, so angular
+          // inner products of forward and adjoint angular fluxes carry a factor W.
+          const double weight_sum = quadrature->GetWeightSum();
+
+          for (const auto& cell : grid->GetLocalCells())
+          {
+            const auto& cell_mapping = discretization.GetCellMapping(*cell);
+            const auto& fe_values = unit_cell_matrices[cell->local_id];
+
+            size_t f = 0;
+            for (const auto& face : cell->faces)
+            {
+              const auto source = face.has_neighbor ? boundary_sources_.end()
+                                                    : boundary_sources_.find(face.neighbor_id);
+              if (source != boundary_sources_.end())
+              {
+                const auto& strength = source->second;
+                const auto num_face_nodes = cell_mapping.GetNumFaceNodes(f);
+                for (size_t fi = 0; fi < num_face_nodes; ++fi)
+                {
+                  const auto i = cell_mapping.MapFaceNode(f, fi);
+                  const auto& intF_shapeI = fe_values.intS_shapeI[f](i);
+
+                  for (size_t n = 0; n < num_gs_angles; ++n)
+                  {
+                    const auto& omega = quadrature->GetOmega(n);
+                    const auto mu = omega.Dot(face.normal);
+                    if (mu < 0.0)
+                    {
+                      const auto& wt = quadrature->GetWeight(n);
+                      const auto weight = -mu * weight_sum * wt * intF_shapeI;
+                      const auto dof_map = discretization.MapDOFLocal(*cell, i, uk_man, n, 0);
+
+                      for (unsigned int gsg = 0; gsg < num_gs_groups; ++gsg)
+                        local_response += weight * psi_dagger[gs][dof_map + gsg] *
+                                          strength[groupset.first_group + gsg];
+                    } // if outgoing
+                  }
+                } // for face node fi
+              }
+              ++f;
+            } // for face
+          } // for cell
+          ++gs;
+        } // for groupset
+      } // if boundary sources
+
+      // Point sources
+      for (const auto& point_source : point_sources_)
+      {
+        if (not point_source->IsActive(time))
+          continue;
+        for (const auto& subscriber : point_source->GetSubscribers())
+        {
+          const auto& cell = grid->GetLocalCell(subscriber.cell_local_id);
+          const auto& transport_view = transport_views[cell.local_id];
+
+          const auto src = point_source->GetStrength(time, num_groups);
+          // The source evaluation leaves non-finite values to the check after a solve, which a
+          // response evaluation does not run.
           for (unsigned int g = 0; g < num_groups; ++g)
-            local_response += src[g] * phi_dagger[transport_view.MapDOF(i, 0, g)] * V_i;
+            if (not std::isfinite(src[g]))
+              throw std::invalid_argument("Point source strength of group " + std::to_string(g) +
+                                          " is not finite.");
+          const auto& vol_wt = subscriber.volume_weight;
+
+          const auto num_cell_nodes = transport_view.GetNumNodes();
+          for (int i = 0; i < num_cell_nodes; ++i)
+          {
+            const auto& shape_val = subscriber.shape_values(i);
+            for (unsigned int g = 0; g < num_groups; ++g)
+              local_response +=
+                vol_wt * shape_val * src[g] * phi_dagger[transport_view.MapDOF(i, 0, g)];
+          } // for node i
+        } // for subscriber
+      }
+
+      // Volumetric sources. The forward solve applies the mass matrix to the nodal source values,
+      // so the response is sum_ij phi_dagger_i M_ij q_j.
+      for (const auto& volumetric_source : volumetric_sources_)
+      {
+        if (not volumetric_source->IsActive(time))
+          continue;
+        for (const std::uint32_t local_id : volumetric_source->GetSubscribers())
+        {
+          const auto& cell = grid->GetLocalCell(local_id);
+          const auto& transport_view = transport_views[cell.local_id];
+          const auto& mass = unit_cell_matrices[cell.local_id].intV_shapeI_shapeJ;
+          const auto& nodes = discretization.GetCellNodeLocations(cell);
+
+          const auto num_cell_nodes = transport_view.GetNumNodes();
+          std::vector<std::vector<double>> node_values(num_cell_nodes);
+          for (int j = 0; j < num_cell_nodes; ++j)
+          {
+            node_values[j] = volumetric_source->Evaluate(cell, nodes[j], num_groups, time);
+            for (unsigned int g = 0; g < num_groups; ++g)
+              if (not std::isfinite(node_values[j][g]))
+                throw std::invalid_argument("Volumetric source value of group " +
+                                            std::to_string(g) + " is not finite in cell " +
+                                            std::to_string(cell.global_id) + ".");
+          }
+
+          for (int i = 0; i < num_cell_nodes; ++i)
+          {
+            for (int j = 0; j < num_cell_nodes; ++j)
+              for (unsigned int g = 0; g < num_groups; ++g)
+                local_response +=
+                  phi_dagger[transport_view.MapDOF(i, 0, g)] * mass(i, j) * node_values[j][g];
+          }
         }
       }
-    } // for cell
-  } // if material sources
-
-  // Boundary sources
-  if (not boundary_sources_.empty())
-  {
-    size_t gs = 0;
-    for (const auto& groupset : do_problem_->GetGroupsets())
-    {
-      const auto& uk_man = groupset.psi_uk_man_;
-      const auto& quadrature = groupset.quadrature;
-      const auto num_gs_angles = quadrature->GetNumAngles();
-      const auto& num_gs_groups = groupset.GetNumGroups();
-      // Moment sources enter each direction divided by the quadrature weight sum W, so angular
-      // inner products of forward and adjoint angular fluxes carry a factor W.
-      const double weight_sum = quadrature->GetWeightSum();
-
-      for (const auto& cell : grid->GetLocalCells())
-      {
-        const auto& cell_mapping = discretization.GetCellMapping(*cell);
-        const auto& fe_values = unit_cell_matrices[cell->local_id];
-
-        size_t f = 0;
-        for (const auto& face : cell->faces)
-        {
-          if (not face.has_neighbor and boundary_sources_.count(face.neighbor_id) > 0)
-          {
-            const auto bndry_id = face.neighbor_id;
-            const auto num_face_nodes = cell_mapping.GetNumFaceNodes(f);
-            for (size_t fi = 0; fi < num_face_nodes; ++fi)
-            {
-              const auto i = cell_mapping.MapFaceNode(f, fi);
-              const auto& intF_shapeI = fe_values.intS_shapeI[f](i);
-
-              const auto psi_bndry = EvaluateBoundaryCondition(bndry_id, groupset);
-
-              for (size_t n = 0; n < num_gs_angles; ++n)
-              {
-                const auto& omega = quadrature->GetOmega(n);
-                const auto mu = omega.Dot(face.normal);
-                if (mu < 0.0)
-                {
-                  const auto& wt = quadrature->GetWeight(n);
-                  const auto weight = -mu * weight_sum * wt * intF_shapeI;
-                  const auto dof_map = discretization.MapDOFLocal(*cell, i, uk_man, n, 0);
-
-                  for (unsigned int gsg = 0; gsg < num_gs_groups; ++gsg)
-                    local_response +=
-                      weight * psi_dagger[gs][dof_map + gsg] * psi_bndry[num_gs_groups * n + gsg];
-                } // if outgoing
-              }
-            } // for face node fi
-          }
-          ++f;
-        } // for face
-      } // for cell
-      ++gs;
-    } // for groupset
-  } // if boundary sources
-
-  // Point sources
-  for (const auto& point_source : point_sources_)
-  {
-    if (not point_source->IsActive(time))
-      continue;
-    for (const auto& subscriber : point_source->GetSubscribers())
-    {
-      const auto& cell = grid->GetLocalCell(subscriber.cell_local_id);
-      const auto& transport_view = transport_views[cell.local_id];
-
-      const auto src = point_source->GetStrength(time, num_groups);
-      const auto& vol_wt = subscriber.volume_weight;
-
-      const auto num_cell_nodes = transport_view.GetNumNodes();
-      for (int i = 0; i < num_cell_nodes; ++i)
-      {
-        const auto& shape_val = subscriber.shape_values(i);
-        for (unsigned int g = 0; g < num_groups; ++g)
-          local_response +=
-            vol_wt * shape_val * src[g] * phi_dagger[transport_view.MapDOF(i, 0, g)];
-      } // for node i
-    } // for subscriber
-  }
-
-  // Volumetric sources. The forward solve applies the mass matrix to the nodal source values, so
-  // the response is sum_ij phi_dagger_i M_ij q_j.
-  for (const auto& volumetric_source : volumetric_sources_)
-  {
-    if (not volumetric_source->IsActive(time))
-      continue;
-    for (const std::uint32_t local_id : volumetric_source->GetSubscribers())
-    {
-      const auto& cell = grid->GetLocalCell(local_id);
-      const auto& transport_view = transport_views[cell.local_id];
-      const auto& mass = unit_cell_matrices[cell.local_id].intV_shapeI_shapeJ;
-      const auto& nodes = discretization.GetCellNodeLocations(cell);
-
-      const auto num_cell_nodes = transport_view.GetNumNodes();
-      std::vector<std::vector<double>> node_values(num_cell_nodes);
-      for (int j = 0; j < num_cell_nodes; ++j)
-        node_values[j] = volumetric_source->Evaluate(cell, nodes[j], num_groups, time);
-
-      for (int i = 0; i < num_cell_nodes; ++i)
-      {
-        for (int j = 0; j < num_cell_nodes; ++j)
-          for (unsigned int g = 0; g < num_groups; ++g)
-            local_response +=
-              phi_dagger[transport_view.MapDOF(i, 0, g)] * mass(i, j) * node_values[j][g];
-      }
-    }
-  }
+    });
 
   // Report a physical response: curvilinear unit integrals omit the angular extent (2*pi in RZ).
   local_response *= IntegralMeasureScale(grid->GetCoordinateSystem());
 
-  double global_response = 0.0;
-  mpi_comm.all_reduce(local_response, global_response, mpi::op::sum<double>());
-  return global_response;
+  double local_data[] = {local_response, local_error ? 1.0 : 0.0};
+  double global_data[] = {0.0, 0.0};
+  mpi_comm.all_reduce(local_data, 2, global_data, mpi::op::sum<double>());
+  if (global_data[1] > 0.0)
+    ThrowLocalErrorOnEveryRank(local_error);
+  return global_data[0];
 }
 
 std::vector<SurfaceResponse>
@@ -570,26 +598,6 @@ ResponseEvaluator::EvaluateSurfaceResponse(const std::string& fwd_data,
                        << ", incoming " << surface_response.incoming << ", total "
                        << surface_response.Total();
   return surface_responses;
-}
-
-std::vector<double>
-ResponseEvaluator::EvaluateBoundaryCondition(const uint64_t boundary_id,
-                                             const LBSGroupset& groupset) const
-{
-  const auto num_gs_angles = groupset.quadrature->GetNumAngles();
-  const auto num_gs_groups = groupset.GetNumGroups();
-  const auto first_group = groupset.first_group;
-
-  std::vector<double> psi;
-  const auto& bc = boundary_sources_.at(boundary_id);
-  if (bc.type == LBSBoundaryType::ISOTROPIC)
-  {
-    for (size_t n = 0; n < num_gs_angles; ++n)
-      for (unsigned int gsg = 0; gsg < num_gs_groups; ++gsg)
-        psi.emplace_back(bc.isotropic_mg_source[first_group + gsg]);
-    return psi;
-  }
-  OpenSnLogicalError("Unexpected behavior. Unsupported boundary condition encountered.");
 }
 
 } // namespace opensn

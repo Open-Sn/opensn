@@ -108,3 +108,22 @@ TEST(LogicalVolumeTest, RCCBoundingBox)
   for (const auto& values : cylinders)
     ExpectBoxContainsVolume(MakeVolume<RCCLogicalVolume, double>(values));
 }
+
+TEST(LogicalVolumeTest, RCCCapsAndRadius)
+{
+  // The far end of an oblique axis lies on the cap. Normalizing the axis first rounds its
+  // projection one value above the axis length.
+  const auto oblique = MakeVolume<RCCLogicalVolume, double>(
+    {{"r", 1.0}, {"x0", 0.0}, {"y0", 0.0}, {"z0", 0.0}, {"vx", 1.0}, {"vy", 1.0}, {"vz", 7.0}});
+  EXPECT_TRUE(oblique.Inside(Vector3(0.0, 0.0, 0.0)));
+  EXPECT_TRUE(oblique.Inside(Vector3(0.5, 0.5, 3.5)));
+  EXPECT_TRUE(oblique.Inside(Vector3(1.0, 1.0, 7.0)));
+  EXPECT_FALSE(oblique.Inside(Vector3(1.01, 1.01, 7.07)));
+  EXPECT_FALSE(oblique.Inside(Vector3(-0.01, -0.01, -0.07)));
+
+  // The radial distance of a large cylinder does not overflow.
+  const auto large = MakeVolume<RCCLogicalVolume, double>(
+    {{"r", 1.0e155}, {"x0", 0.0}, {"y0", 0.0}, {"z0", 0.0}, {"vx", 0.0}, {"vy", 0.0}, {"vz", 1.0}});
+  EXPECT_TRUE(large.Inside(Vector3(5.0e154, 0.0, 0.5)));
+  EXPECT_FALSE(large.Inside(Vector3(2.0e155, 0.0, 0.5)));
+}

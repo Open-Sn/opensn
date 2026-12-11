@@ -125,7 +125,7 @@ def build_command(
                 "--py",
                 "cmfd_verbose=True",
                 "--py",
-                "cmfd_group_aggregation_size=4",
+                "cmfd_coarse_groups=2",
             ]
         )
     return cmd

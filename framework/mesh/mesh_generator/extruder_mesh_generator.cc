@@ -285,8 +285,6 @@ InputParameters
 ExtruderMeshGenerator::GetInputParameters()
 {
   InputParameters params = MeshGenerator::GetInputParameters();
-  AddUnsupportedScaleParameter(params);
-
   params.AddRequiredParameterArray("layers", "A list of layers");
 
   params.AddOptionalParameter(

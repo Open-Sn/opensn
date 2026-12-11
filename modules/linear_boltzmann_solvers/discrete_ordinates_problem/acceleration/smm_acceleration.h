@@ -37,6 +37,14 @@ private:
 
   /// Spatial discretization method, from parameters
   const std::string sdm_;
+  /// Absolute residual tolerance of the diffusion solves, from parameters
+  const double l_abs_tol_;
+  /// Maximum diffusion solve iterations, from parameters
+  const unsigned int max_iters_;
+  /// Maximum inner power iteration count, from parameters
+  const int pi_max_its_;
+  /// k-eigenvalue tolerance for inner power iterations, from parameters
+  const double pi_k_tol_;
 
   std::vector<std::vector<double>>& psi_new_local_;
 

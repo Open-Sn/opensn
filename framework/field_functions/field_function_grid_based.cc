@@ -15,6 +15,7 @@
 #include <cmath>
 #include <limits>
 #include <span>
+#include <unordered_set>
 #include <petsc.h>
 #include <vtkUnstructuredGrid.h>
 #include <vtkCellData.h>
@@ -518,6 +519,10 @@ FieldFunctionGridBased::ExportMultipleToPVTU(
     throw std::logic_error(fname + ": Cannot be used with empty field-function"
                                    " list");
 
+  OpenSnInvalidArgumentIf(
+    std::any_of(ff_list.begin(), ff_list.end(), [](const auto& field) { return not field; }),
+    fname + ": Field-function list contains null.");
+
   // Setup master and check slaves
   const auto& master_ff_ptr = ff_list.front();
   const auto& master_ff = *master_ff_ptr;
@@ -535,6 +540,8 @@ FieldFunctionGridBased::ExportMultipleToPVTU(
 
   // Upload cell/point data
   auto* point_data = ugrid->GetPointData();
+  // VTK replaces an existing point array when another array has the same name.
+  std::unordered_set<std::string> array_names;
   for (const auto& ff_ptr : ff_list)
   {
     const auto field_vector = ff_ptr->GetGhostedFieldVector();
@@ -549,6 +556,12 @@ FieldFunctionGridBased::ExportMultipleToPVTU(
       std::string component_name = ff_ptr->GetName() + unknown.name;
       if (num_comps > 1)
         component_name += unknown.component_names[c];
+      if (not array_names.insert(component_name).second)
+      {
+        std::string message = fname;
+        message += ": duplicate point-data array name '" + component_name + "'.";
+        throw std::invalid_argument(message);
+      }
 
       vtkNew<vtkDoubleArray> point_array;
 

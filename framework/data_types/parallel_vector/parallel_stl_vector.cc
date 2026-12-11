@@ -11,7 +11,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <cmath>
-#include <numeric>
+#include <algorithm>
 
 namespace mpi = mpicpp_lite;
 
@@ -329,8 +329,9 @@ ParallelSTLVector::ComputeNorm(NormType norm_type) const
   {
     case NormType::L1_NORM:
     {
-      double norm_val =
-        std::accumulate(values_.begin(), values_.begin() + static_cast<int64_t>(local_size_), 0.0);
+      double norm_val = 0.0;
+      for (uint64_t i = 0; i < local_size_; ++i)
+        norm_val += std::fabs(values_[i]);
       comm_.all_reduce(norm_val, mpi::op::sum<double>());
       return norm_val;
     }
@@ -347,8 +348,9 @@ ParallelSTLVector::ComputeNorm(NormType norm_type) const
     }
     case NormType::LINF_NORM:
     {
-      double norm_val =
-        *std::max_element(values_.begin(), values_.begin() + static_cast<int64_t>(local_size_));
+      double norm_val = 0.0;
+      for (uint64_t i = 0; i < local_size_; ++i)
+        norm_val = std::max(norm_val, std::fabs(values_[i]));
       comm_.all_reduce(norm_val, mpi::op::max<double>());
       return norm_val;
     }

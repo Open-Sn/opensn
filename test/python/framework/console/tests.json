@@ -1,5 +1,13 @@
 [
   {
+    "file": "cli_expressions.py",
+    "num_procs": 1,
+    "args": ["values=1,2,3", "text=\"left,right\"", "copied=values"],
+    "checks": [
+      {"type": "StrCompare", "key": "CLI Python expressions preserved"}
+    ]
+  },
+  {
     "file": "log_messages.py",
     "comment": "Python Log, LogWarning and LogError: rank and elapsed time prefix, rank-0 and all-ranks output, multi-line messages, warning label, and rejected verbosity",
     "num_procs": 2,

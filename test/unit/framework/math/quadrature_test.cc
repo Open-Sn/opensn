@@ -15,6 +15,17 @@
 
 using namespace opensn;
 
+TEST(QuadratureTest, CartesianAngularRulesRejectZeroDirections)
+{
+  EXPECT_THROW(GLProductQuadrature1DSlab(0, 0), std::invalid_argument);
+  EXPECT_THROW(GLCProductQuadrature2DXY(0, 8, 0), std::invalid_argument);
+  EXPECT_THROW(GLCProductQuadrature2DXY(4, 0, 0), std::invalid_argument);
+  EXPECT_THROW(GLCProductQuadrature3DXYZ(0, 8, 0), std::invalid_argument);
+  EXPECT_THROW(GLCProductQuadrature3DXYZ(4, 0, 0), std::invalid_argument);
+  EXPECT_THROW(GLCTriangularQuadrature2DXY(0, 0), std::invalid_argument);
+  EXPECT_THROW(GLCTriangularQuadrature3DXYZ(0, 0), std::invalid_argument);
+}
+
 TEST(QuadratureTest, GaussLegendre)
 {
   GaussLegendreQuadrature quad(4);

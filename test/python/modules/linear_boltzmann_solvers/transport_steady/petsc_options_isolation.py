@@ -125,7 +125,7 @@ def solve_wgdsa(xs, max_iterations, first_groupset_options=None):
     return np.array(problem.GetPhiNewLocal()).reshape(-1, 2)
 
 
-def solve_cmfd(xs, policy="auto", petsc_options=""):
+def solve_cmfd(xs, petsc_options=""):
     """Returns k and the number of power iterations."""
     quadrature = GLProductQuadrature1DSlab(n_polar=8, scattering_order=0)
     problem = DiscreteOrdinatesProblem(
@@ -140,9 +140,8 @@ def solve_cmfd(xs, policy="auto", petsc_options=""):
         options={"use_precursors": False, "verbose_inner_iterations": False,
                  "verbose_outer_iterations": False, "deterministic_sweeps": True},
     )
-    cmfd = CMFDAcceleration(problem=problem, coarse_mesh="local_aggregation", aggregation_size=2,
-                            coarse_solver_policy=policy, petsc_options=petsc_options,
-                            update_wgs_max_its=1, l_abs_tol=1.0e-12)
+    cmfd = CMFDAcceleration(problem=problem, coarse_mesh={"type": "local_aggregation", "size": 2},
+                            petsc_options=petsc_options)
     solver = PowerIterationKEigenSolver(problem=problem, acceleration=cmfd, max_iters=200,
                                         k_tol=1.0e-10)
     solver.Initialize()
@@ -179,7 +178,7 @@ if __name__ == "__main__":
     max_err = global_max(np.abs(r0 / PHI_EXACT - 1.0))
 
     k1, iterations1 = solve_cmfd(xs1)
-    k2, _ = solve_cmfd(xs1, "petsc_options", CMFD_OPTIONS)
+    k2, _ = solve_cmfd(xs1, CMFD_OPTIONS)
     k3, iterations3 = solve_cmfd(xs1)
 
     MPIBarrier()

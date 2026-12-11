@@ -75,7 +75,6 @@ InputParameters
 DistributedMeshGenerator::GetInputParameters()
 {
   InputParameters params = MeshGenerator::GetInputParameters();
-  AddUnsupportedScaleParameter(params);
   return params;
 }
 
@@ -308,9 +307,8 @@ DistributedMeshGenerator::SetupLocalMesh(DistributedMeshData& mesh_info)
   grid_ptr->SetExtruded(mesh_info.extruded);
   grid_ptr->SetOrthoAttributes(mesh_info.ortho_attributes);
   grid_ptr->SetGlobalVertexCount(mesh_info.num_global_vertices);
-  grid_ptr->ComputeGeometricInfo();
-
-  ComputeAndPrintStats(grid_ptr);
+  const auto local_error = CaptureLocalError([&]() { grid_ptr->ComputeGeometricInfo(); });
+  ComputeAndPrintStats(grid_ptr, local_error);
 
   return grid_ptr;
 }

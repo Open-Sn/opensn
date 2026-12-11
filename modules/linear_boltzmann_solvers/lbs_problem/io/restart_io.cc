@@ -4,16 +4,24 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/io/lbs_problem_io.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
 #include "framework/utils/error.h"
+#include "framework/utils/collective_error.h"
 #include "framework/utils/hdf_utils.h"
 #include "framework/logging/log.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/runtime.h"
 #include "framework/utils/caliper_scopes.h"
 #include <algorithm>
+#include <array>
+#include <random>
+#include <chrono>
+#include <cstdint>
 #include <cmath>
 #include <iostream>
 #include <limits>
 #include <numeric>
+#include <optional>
+#include <stdexcept>
+#include <string>
 
 namespace opensn
 {
@@ -37,6 +45,17 @@ struct RestartMeshData
   std::vector<double> nodes_y;
   std::vector<double> nodes_z;
 };
+
+/**
+ * Throws std::invalid_argument with `message` if `condition` holds. The restart reader uses it in
+ * the lambdas that hold its rank-local work, where the error macros would name the lambda.
+ */
+void
+ThrowInvalidArgumentIf(bool condition, const std::string& message)
+{
+  if (condition)
+    throw std::invalid_argument(message);
+}
 
 std::filesystem::path
 RankRestartPath(const std::filesystem::path& current_rank_path, int target_rank)
@@ -211,8 +230,9 @@ ReadCellwiseDataset(const std::filesystem::path& current_rank_path,
     bool success = ReadRestartMeshData(file.Id(), data);
     std::vector<double> values;
     success &= H5ReadDataset1D<double>(file.Id(), dataset_name, values);
-    if (not success)
-      return false;
+    OpenSnInvalidArgumentIf(not success,
+                            problem.GetName() + ": failed to read restart dataset `" +
+                              dataset_name + "` from `" + path.string() + "`.");
 
     const auto num_nodes =
       std::accumulate(data.num_cell_nodes.begin(), data.num_cell_nodes.end(), uint64_t{0});
@@ -390,6 +410,138 @@ ReadPrecursorVector(hid_t file_id,
   return true;
 }
 
+/// Metadata of rank zero's restart file, which every rank needs.
+struct RestartHeader
+{
+  unsigned int format_version = 1;
+  int writer_mpi_size = 0;
+  unsigned int num_moments = 0;
+  unsigned int num_groups = 0;
+  unsigned int num_precursors = 0;
+  /// Whether the file has the attributes time, dt and theta, in that order.
+  std::array<bool, 3> has_time_attributes{};
+  /// The values of time, dt and theta, where present.
+  std::array<double, 3> time_attributes{};
+  bool has_adjoint = false;
+  bool adjoint = false;
+  bool has_phi_new = false;
+  bool has_precursors_new = false;
+  /// Whether the file has the restart run ID and the generation. Files written before they existed
+  /// have neither.
+  bool has_identity = false;
+  std::uint64_t run_id = 0;
+  std::uint64_t generation = 0;
+};
+
+/// Run IDs use 52 bits, so that the header broadcast carries them exactly as doubles.
+constexpr std::uint64_t restart_run_id_mask = (std::uint64_t{1} << 52) - 1;
+
+constexpr std::array<const char*, 3> time_attribute_names{"time", "dt", "theta"};
+
+/**
+ * Reads the metadata of rank zero's restart file on rank zero and sends it to every rank in one
+ * broadcast, which also says whether rank zero failed. Only rank zero opens the file, so the other
+ * ranks' files may be on storage that only their nodes can see. Throws std::invalid_argument on
+ * every rank if rank zero cannot read it. Collective.
+ */
+RestartHeader
+ReadRestartHeader(const std::filesystem::path& fname, const std::string& problem_name)
+{
+  RestartHeader header;
+  std::optional<std::string> local_error;
+  if (opensn::mpi_comm.rank() == 0)
+    local_error = CaptureLocalError(
+      [&]()
+      {
+        const auto header_path = RankRestartPath(fname, 0);
+        const H5FileHandle file(H5Fopen(header_path.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
+        ThrowInvalidArgumentIf(file.Id() < 0,
+                               problem_name + ": failed to open restart file `" +
+                                 header_path.string() + "`.");
+        bool success = H5ReadOptionalAttribute<unsigned int>(
+          file.Id(), "restart_format_version", header.format_version);
+        if (header.format_version >= CELLWISE_RESTART_VERSION)
+        {
+          success &= H5ReadAttribute<int>(file.Id(), "mpi_size", header.writer_mpi_size);
+          success &= H5ReadAttribute<unsigned int>(file.Id(), "num_moments", header.num_moments);
+          success &= H5ReadAttribute<unsigned int>(file.Id(), "num_groups", header.num_groups);
+          success &=
+            H5ReadAttribute<unsigned int>(file.Id(), "num_precursors", header.num_precursors);
+          for (size_t i = 0; i < time_attribute_names.size(); ++i)
+          {
+            header.has_time_attributes[i] = H5Aexists(file.Id(), time_attribute_names[i]) > 0;
+            if (header.has_time_attributes[i])
+              success &= H5ReadAttribute<double>(
+                file.Id(), time_attribute_names[i], header.time_attributes[i]);
+          }
+          header.has_adjoint = H5Aexists(file.Id(), "adjoint") > 0;
+          if (header.has_adjoint)
+            success &= H5ReadAttribute<bool>(file.Id(), "adjoint", header.adjoint);
+          header.has_phi_new = H5Has(file.Id(), "phi_new");
+          header.has_precursors_new = H5Has(file.Id(), "precursors_new");
+          const bool has_run_id = H5Aexists(file.Id(), "restart_run_id") > 0;
+          header.has_identity = H5Aexists(file.Id(), "restart_generation") > 0;
+          ThrowInvalidArgumentIf(has_run_id != header.has_identity,
+                                 problem_name + ": restart file `" + header_path.string() +
+                                   "` has only one of restart_run_id and restart_generation.");
+          if (header.has_identity)
+          {
+            success &= H5ReadAttribute<std::uint64_t>(file.Id(), "restart_run_id", header.run_id);
+            success &=
+              H5ReadAttribute<std::uint64_t>(file.Id(), "restart_generation", header.generation);
+          }
+        }
+        ThrowInvalidArgumentIf(not success,
+                               problem_name + ": failed to read the metadata of restart file `" +
+                                 header_path.string() + "`.");
+      });
+
+  // The integers are small enough to be exact as doubles.
+  std::array<double, 19> values{local_error ? 1.0 : 0.0,
+                                static_cast<double>(header.format_version),
+                                static_cast<double>(header.writer_mpi_size),
+                                static_cast<double>(header.num_moments),
+                                static_cast<double>(header.num_groups),
+                                static_cast<double>(header.num_precursors),
+                                header.has_time_attributes[0] ? 1.0 : 0.0,
+                                header.has_time_attributes[1] ? 1.0 : 0.0,
+                                header.has_time_attributes[2] ? 1.0 : 0.0,
+                                header.time_attributes[0],
+                                header.time_attributes[1],
+                                header.time_attributes[2],
+                                (header.has_adjoint ? 1.0 : 0.0) + (header.adjoint ? 2.0 : 0.0),
+                                header.has_phi_new ? 1.0 : 0.0,
+                                header.has_precursors_new ? 1.0 : 0.0,
+                                header.has_identity ? 1.0 : 0.0,
+                                static_cast<double>(header.run_id & restart_run_id_mask),
+                                static_cast<double>(header.generation >> 32),
+                                static_cast<double>(header.generation & 0xffffffffULL)};
+  opensn::mpi_comm.broadcast(values.data(), static_cast<int>(values.size()), 0);
+  if (values[0] != 0.0)
+    ThrowLocalErrorOnEveryRank<std::invalid_argument>(local_error);
+  header.format_version = static_cast<unsigned int>(values[1]);
+  header.writer_mpi_size = static_cast<int>(values[2]);
+  header.num_moments = static_cast<unsigned int>(values[3]);
+  header.num_groups = static_cast<unsigned int>(values[4]);
+  header.num_precursors = static_cast<unsigned int>(values[5]);
+  for (size_t i = 0; i < header.has_time_attributes.size(); ++i)
+  {
+    header.has_time_attributes[i] = values[6 + i] != 0.0;
+    header.time_attributes[i] = values[9 + i];
+  }
+  const auto adjoint_flags = static_cast<int>(values[12]);
+  header.has_adjoint = (adjoint_flags & 1) != 0;
+  header.adjoint = (adjoint_flags & 2) != 0;
+  header.has_phi_new = values[13] != 0.0;
+  header.has_precursors_new = values[14] != 0.0;
+  header.has_identity = values[15] != 0.0;
+  header.run_id = static_cast<std::uint64_t>(values[16]);
+  // The generation is sent as two 32-bit halves, which doubles hold exactly.
+  header.generation =
+    (static_cast<std::uint64_t>(values[17]) << 32) | static_cast<std::uint64_t>(values[18]);
+  return header;
+}
+
 } // namespace
 
 bool
@@ -402,15 +554,12 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
   const auto& fname = read_path.empty() ? GetOptions().restart.read_path : read_path;
   OpenSnInvalidArgumentIf(fname.empty(), GetName() + ": restart read path is empty.");
 
-  const auto header_path = RankRestartPath(fname, 0);
-  const H5FileHandle header_file(H5Fopen(header_path.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
-  bool success = (header_file.Id() >= 0);
-  OpenSnInvalidArgumentIf(
-    not success, GetName() + ": failed to open restart file `" + header_path.string() + "`.");
+  // Each rank builds the paths of the files it opens where their failures are carried to every
+  // rank: rank 0 in the header read, the others in the file checks below.
+  const auto header = ReadRestartHeader(fname, GetName());
+  bool success = true;
 
-  unsigned int restart_format_version = 1;
-  success &= H5ReadOptionalAttribute<unsigned int>(
-    header_file.Id(), "restart_format_version", restart_format_version);
+  const unsigned int restart_format_version = header.format_version;
   OpenSnInvalidArgumentIf(
     restart_format_version == 0 or restart_format_version > CELLWISE_RESTART_VERSION,
     GetName() + ": unsupported restart format version " + std::to_string(restart_format_version) +
@@ -418,90 +567,92 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
 
   if (restart_format_version < CELLWISE_RESTART_VERSION)
   {
+    // Each rank reads its own file, including the solver's restart data. A failure on one rank is
+    // raised on every rank, because the others would otherwise wait in the collective calls that
+    // follow.
     const H5FileHandle file(H5Fopen(fname.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
-    success &= (file.Id() >= 0);
-    OpenSnInvalidArgumentIf(file.Id() < 0,
-                            GetName() + ": failed to open restart file `" + fname.string() + "`.");
+    RunWithCollectiveErrors<std::invalid_argument>(
+      [&]()
+      {
+        success &= (file.Id() >= 0);
+        ThrowInvalidArgumentIf(
+          file.Id() < 0, GetName() + ": failed to open restart file `" + fname.string() + "`.");
 
-    const size_t expected_phi_size = phi_old_local_.Size();
-    const size_t expected_precursor_size = precursor_new_local_.size();
-    if (H5Aexists(file.Id(), "mpi_size") > 0)
-    {
-      int restart_mpi_size = 0;
-      success &= H5ReadAttribute<int>(file.Id(), "mpi_size", restart_mpi_size);
-      OpenSnInvalidArgumentIf(restart_mpi_size != opensn::mpi_comm.size(),
-                              GetName() + ": legacy restart was written with " +
-                                std::to_string(restart_mpi_size) + " MPI ranks but this run uses " +
-                                std::to_string(opensn::mpi_comm.size()) + ".");
-    }
-    if (H5Aexists(file.Id(), "mpi_rank") > 0)
-    {
-      int restart_mpi_rank = -1;
-      success &= H5ReadAttribute<int>(file.Id(), "mpi_rank", restart_mpi_rank);
-      OpenSnInvalidArgumentIf(restart_mpi_rank != opensn::mpi_comm.rank(),
-                              GetName() + ": legacy restart file rank metadata is " +
-                                std::to_string(restart_mpi_rank) + " but this process rank is " +
-                                std::to_string(opensn::mpi_comm.rank()) + ".");
-    }
+        const size_t expected_phi_size = phi_old_local_.Size();
+        const size_t expected_precursor_size = precursor_new_local_.size();
+        if (H5Aexists(file.Id(), "mpi_size") > 0)
+        {
+          int restart_mpi_size = 0;
+          success &= H5ReadAttribute<int>(file.Id(), "mpi_size", restart_mpi_size);
+          ThrowInvalidArgumentIf(
+            restart_mpi_size != opensn::mpi_comm.size(),
+            GetName() + ": legacy restart was written with " + std::to_string(restart_mpi_size) +
+              " MPI ranks but this run uses " + std::to_string(opensn::mpi_comm.size()) + ".");
+        }
+        if (H5Aexists(file.Id(), "mpi_rank") > 0)
+        {
+          int restart_mpi_rank = -1;
+          success &= H5ReadAttribute<int>(file.Id(), "mpi_rank", restart_mpi_rank);
+          ThrowInvalidArgumentIf(restart_mpi_rank != opensn::mpi_comm.rank(),
+                                 GetName() + ": legacy restart file rank metadata is " +
+                                   std::to_string(restart_mpi_rank) + " but this process rank is " +
+                                   std::to_string(opensn::mpi_comm.rank()) + ".");
+        }
 
-    // Legacy files hold each rank's flux in [node][moment][group] order.
-    std::vector<double> legacy_phi;
-    const bool read_phi_old =
-      ReadSizedDoubleVector(file.Id(), "phi_old", legacy_phi, expected_phi_size, GetName());
-    success &= read_phi_old;
-    if (read_phi_old)
-      phi_old_local_.Assign(flux_moment_layout_.FromNodeMomentGroupOrder(legacy_phi));
-    if (H5Has(file.Id(), "phi_new"))
-    {
-      const bool read_phi_new =
-        ReadSizedDoubleVector(file.Id(), "phi_new", legacy_phi, expected_phi_size, GetName());
-      success &= read_phi_new;
-      if (read_phi_new)
-        phi_new_local_.Assign(flux_moment_layout_.FromNodeMomentGroupOrder(legacy_phi));
-    }
-    else
-      phi_new_local_.Assign(phi_old_local_.Data());
+        // Legacy files hold each rank's flux in [node][moment][group] order.
+        std::vector<double> legacy_phi;
+        const bool read_phi_old =
+          ReadSizedDoubleVector(file.Id(), "phi_old", legacy_phi, expected_phi_size, GetName());
+        success &= read_phi_old;
+        if (read_phi_old)
+          phi_old_local_.Assign(flux_moment_layout_.FromNodeMomentGroupOrder(legacy_phi));
+        if (H5Has(file.Id(), "phi_new"))
+        {
+          const bool read_phi_new =
+            ReadSizedDoubleVector(file.Id(), "phi_new", legacy_phi, expected_phi_size, GetName());
+          success &= read_phi_new;
+          if (read_phi_new)
+            phi_new_local_.Assign(flux_moment_layout_.FromNodeMomentGroupOrder(legacy_phi));
+        }
+        else
+          phi_new_local_.Assign(phi_old_local_.Data());
 
-    if (H5Has(file.Id(), "precursors_new"))
-      success &= ReadPrecursorVector(file.Id(),
-                                     precursor_new_local_,
-                                     expected_precursor_size,
-                                     *this,
-                                     restart_format_version,
-                                     allow_transient_initialization_from_steady);
+        if (H5Has(file.Id(), "precursors_new"))
+          success &= ReadPrecursorVector(file.Id(),
+                                         precursor_new_local_,
+                                         expected_precursor_size,
+                                         *this,
+                                         restart_format_version,
+                                         allow_transient_initialization_from_steady);
 
-    double time = GetTime();
-    double dt = GetTimeStep();
-    double theta = GetTheta();
-    bool adjoint = GetOptions().adjoint;
-    success &= H5ReadOptionalAttribute<double>(file.Id(), "time", time);
-    success &= H5ReadOptionalAttribute<double>(file.Id(), "dt", dt);
-    success &= H5ReadOptionalAttribute<double>(file.Id(), "theta", theta);
-    success &= H5ReadOptionalAttribute<bool>(file.Id(), "adjoint", adjoint);
-    OpenSnInvalidArgumentIf(adjoint != GetOptions().adjoint,
-                            GetName() + ": restart adjoint mode does not match the configured "
-                                        "problem mode.");
-    if (success)
-    {
-      SetTime(time);
-      SetTimeStep(dt);
-      SetTheta(theta);
-    }
-    success &= ReadProblemRestartData(file.Id(), allow_transient_initialization_from_steady, false);
-    if (extra_reader)
-      success &= extra_reader(file.Id());
+        double time = GetTime();
+        double dt = GetTimeStep();
+        double theta = GetTheta();
+        bool adjoint = GetOptions().adjoint;
+        success &= H5ReadOptionalAttribute<double>(file.Id(), "time", time);
+        success &= H5ReadOptionalAttribute<double>(file.Id(), "dt", dt);
+        success &= H5ReadOptionalAttribute<double>(file.Id(), "theta", theta);
+        success &= H5ReadOptionalAttribute<bool>(file.Id(), "adjoint", adjoint);
+        ThrowInvalidArgumentIf(adjoint != GetOptions().adjoint,
+                               GetName() + ": restart adjoint mode does not match the configured "
+                                           "problem mode.");
+        if (extra_reader)
+          success &= extra_reader(file.Id());
+        ThrowInvalidArgumentIf(not success,
+                               GetName() + ": failed to read restart file `" + fname.string() +
+                                 "`. A dataset or attribute could not be read.");
+        SetTime(time);
+        SetTimeStep(dt);
+        SetTheta(theta);
+      });
+    ReadProblemRestartData(file.Id(), allow_transient_initialization_from_steady, false);
   }
   else
   {
-    int writer_mpi_size = 0;
-    unsigned int file_num_moments = 0;
-    unsigned int file_num_groups = 0;
-    unsigned int file_num_precursors = 0;
-    success &= H5ReadAttribute<int>(header_file.Id(), "mpi_size", writer_mpi_size);
-    success &= H5ReadAttribute<unsigned int>(header_file.Id(), "num_moments", file_num_moments);
-    success &= H5ReadAttribute<unsigned int>(header_file.Id(), "num_groups", file_num_groups);
-    success &=
-      H5ReadAttribute<unsigned int>(header_file.Id(), "num_precursors", file_num_precursors);
+    const int writer_mpi_size = header.writer_mpi_size;
+    const unsigned int file_num_moments = header.num_moments;
+    const unsigned int file_num_groups = header.num_groups;
+    const unsigned int file_num_precursors = header.num_precursors;
     OpenSnInvalidArgumentIf(writer_mpi_size <= 0,
                             GetName() + ": restart contains an invalid writer MPI size.");
     OpenSnInvalidArgumentIf(file_num_moments != GetNumMoments() or
@@ -513,89 +664,151 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
                             GetName() + ": restart precursor layout is incompatible with the "
                                         "configured problem.");
 
+    // Each rank checks the writer files rank, rank + P, rank + 2P and so on, for P ranks, so
+    // every file is checked when fewer ranks read than wrote. Every file's checkpoint must come
+    // from the same time step as rank zero's. A rank's own file must also hold readable mesh data,
+    // which decides whether the partition is the same. A bad file is raised on every rank, because
+    // the others would otherwise wait in the next collective.
     bool same_partition = writer_mpi_size == opensn::mpi_comm.size();
-    std::filesystem::path local_writer_path = header_path;
-    if (opensn::mpi_comm.rank() < writer_mpi_size)
-    {
-      local_writer_path = RankRestartPath(fname, opensn::mpi_comm.rank());
-      const H5FileHandle local_file(
-        H5Fopen(local_writer_path.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
-      OpenSnInvalidArgumentIf(local_file.Id() < 0,
-                              GetName() + ": failed to open restart file `" +
-                                local_writer_path.string() + "`.");
-      RestartMeshData local_data;
-      success &= ReadRestartMeshData(local_file.Id(), local_data);
-      same_partition &= SameLocalPartition(*this, local_data);
-    }
-    else
+    if (opensn::mpi_comm.rank() >= writer_mpi_size)
       same_partition = false;
-    opensn::mpi_comm.all_reduce(same_partition, mpi::op::logical_and<bool>());
+    // A rank beyond the writers reads the solver's restart data from rank zero's file.
+    std::filesystem::path local_writer_path;
+    const auto validation_error = CaptureLocalError(
+      [&]()
+      {
+        local_writer_path = RankRestartPath(
+          fname, opensn::mpi_comm.rank() < writer_mpi_size ? opensn::mpi_comm.rank() : 0);
+        for (int writer_rank = opensn::mpi_comm.rank(); writer_rank < writer_mpi_size;
+             writer_rank += opensn::mpi_comm.size())
+        {
+          const auto writer_path = RankRestartPath(fname, writer_rank);
+          const H5FileHandle writer_file(H5Fopen(writer_path.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
+          ThrowInvalidArgumentIf(writer_file.Id() < 0,
+                                 GetName() + ": failed to open restart file `" +
+                                   writer_path.string() + "`.");
+          for (size_t i = 0; i < time_attribute_names.size(); ++i)
+          {
+            const auto* attribute = time_attribute_names[i];
+            const bool header_has = header.has_time_attributes[i];
+            double actual = 0.0;
+            ThrowInvalidArgumentIf(
+              header_has != (H5Aexists(writer_file.Id(), attribute) > 0) or
+                (header_has and (not H5ReadAttribute(writer_file.Id(), attribute, actual) or
+                                 actual != header.time_attributes[i])),
+              GetName() + ": restart file `" + writer_path.string() + "` has `" + attribute +
+                "` metadata that differs from rank zero's restart file.");
+          }
+          // Steady-state and k-eigenvalue restarts all have the same time, so the run ID and the
+          // generation tell their files apart.
+          std::uint64_t run_id = 0;
+          std::uint64_t generation = 0;
+          const bool has_run_id = H5Aexists(writer_file.Id(), "restart_run_id") > 0;
+          const bool has_identity = H5Aexists(writer_file.Id(), "restart_generation") > 0;
+          ThrowInvalidArgumentIf(
+            has_run_id != has_identity or header.has_identity != has_identity or
+              (has_identity and
+               (not H5ReadAttribute<std::uint64_t>(writer_file.Id(), "restart_run_id", run_id) or
+                not H5ReadAttribute<std::uint64_t>(
+                  writer_file.Id(), "restart_generation", generation) or
+                (run_id & restart_run_id_mask) != header.run_id or
+                generation != header.generation)),
+            GetName() + ": restart file `" + writer_path.string() +
+              "` is from a different restart than rank zero's restart file.");
+          if (writer_rank == opensn::mpi_comm.rank())
+          {
+            RestartMeshData local_data;
+            ThrowInvalidArgumentIf(not ReadRestartMeshData(writer_file.Id(), local_data),
+                                   GetName() + ": failed to read the mesh data in restart file `" +
+                                     writer_path.string() + "`.");
+            same_partition = same_partition and SameLocalPartition(*this, local_data);
+          }
+        }
+      });
+    // The failure of the checks is carried in the reduction that decides the partition.
+    int local_flags[2] = {validation_error ? 1 : 0, same_partition ? 0 : 1};
+    int global_flags[2] = {0, 0};
+    opensn::mpi_comm.all_reduce(local_flags, 2, global_flags, mpi::op::max<int>());
+    if (global_flags[0] != 0)
+      ThrowLocalErrorOnEveryRank<std::invalid_argument>(validation_error);
+    same_partition = global_flags[1] == 0;
 
-    success &= ReadCellwiseDataset(fname,
-                                   writer_mpi_size,
-                                   same_partition,
-                                   "phi_old",
-                                   *this,
-                                   phi_old_local_.Data(),
-                                   CellwiseField::PHI);
-    if (H5Has(header_file.Id(), "phi_new"))
-      success &= ReadCellwiseDataset(fname,
-                                     writer_mpi_size,
-                                     same_partition,
-                                     "phi_new",
-                                     *this,
-                                     phi_new_local_.Data(),
-                                     CellwiseField::PHI);
-    else
-      phi_new_local_.Assign(phi_old_local_.Data());
-
-    if (H5Has(header_file.Id(), "precursors_new"))
-      success &= ReadCellwiseDataset(fname,
-                                     writer_mpi_size,
-                                     same_partition,
-                                     "precursors_new",
-                                     *this,
-                                     precursor_new_local_,
-                                     CellwiseField::PRECURSOR);
-
-    double time = GetTime();
-    double dt = GetTimeStep();
-    double theta = GetTheta();
-    bool adjoint = GetOptions().adjoint;
-    success &= H5ReadOptionalAttribute<double>(header_file.Id(), "time", time);
-    success &= H5ReadOptionalAttribute<double>(header_file.Id(), "dt", dt);
-    success &= H5ReadOptionalAttribute<double>(header_file.Id(), "theta", theta);
-    success &= H5ReadOptionalAttribute<bool>(header_file.Id(), "adjoint", adjoint);
-    OpenSnInvalidArgumentIf(adjoint != GetOptions().adjoint,
-                            GetName() + ": restart adjoint mode does not match the configured "
-                                        "problem mode.");
-    if (success)
-    {
-      SetTime(time);
-      SetTimeStep(dt);
-      SetTheta(theta);
-    }
-
+    // Every rank wrote the solver's restart data, such as k, to its own file. A rank beyond the
+    // writers reads rank zero's.
     const H5FileHandle local_writer_file(
       H5Fopen(local_writer_path.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
-    OpenSnInvalidArgumentIf(local_writer_file.Id() < 0,
-                            GetName() + ": failed to open restart file `" +
-                              local_writer_path.string() + "`.");
-    success &= ReadProblemRestartData(
+
+    RunWithCollectiveErrors<std::invalid_argument>(
+      [&]()
+      {
+        success &= ReadCellwiseDataset(fname,
+                                       writer_mpi_size,
+                                       same_partition,
+                                       "phi_old",
+                                       *this,
+                                       phi_old_local_.Data(),
+                                       CellwiseField::PHI);
+        if (header.has_phi_new)
+          success &= ReadCellwiseDataset(fname,
+                                         writer_mpi_size,
+                                         same_partition,
+                                         "phi_new",
+                                         *this,
+                                         phi_new_local_.Data(),
+                                         CellwiseField::PHI);
+        else
+          phi_new_local_.Assign(phi_old_local_.Data());
+
+        if (header.has_precursors_new)
+          success &= ReadCellwiseDataset(fname,
+                                         writer_mpi_size,
+                                         same_partition,
+                                         "precursors_new",
+                                         *this,
+                                         precursor_new_local_,
+                                         CellwiseField::PRECURSOR);
+
+        const double time = header.has_time_attributes[0] ? header.time_attributes[0] : GetTime();
+        const double dt = header.has_time_attributes[1] ? header.time_attributes[1] : GetTimeStep();
+        const double theta = header.has_time_attributes[2] ? header.time_attributes[2] : GetTheta();
+        const bool adjoint = header.has_adjoint ? header.adjoint : GetOptions().adjoint;
+        ThrowInvalidArgumentIf(adjoint != GetOptions().adjoint,
+                               GetName() + ": restart adjoint mode does not match the configured "
+                                           "problem mode.");
+        ThrowInvalidArgumentIf(local_writer_file.Id() < 0,
+                               GetName() + ": failed to open restart file `" +
+                                 local_writer_path.string() + "`.");
+        if (extra_reader)
+          success &= extra_reader(local_writer_file.Id());
+        ThrowInvalidArgumentIf(not success,
+                               GetName() + ": failed to read restart data from `" + fname.string() +
+                                 "`. A dataset or attribute could not be read.");
+        SetTime(time);
+        SetTimeStep(dt);
+        SetTheta(theta);
+      });
+
+    ReadProblemRestartData(
       local_writer_file.Id(), allow_transient_initialization_from_steady, not same_partition);
-    if (extra_reader)
-      success &= extra_reader(header_file.Id());
   }
 
-  if (success)
-    log.Log() << "Successfully read restart data" << std::endl;
-  else
-    log.Log0Warning() << "Failed to read restart data from \"" << fname
-                      << "\". Proceeding with the solver's default initial state instead of "
-                         "the requested restart."
-                      << std::endl;
+  // Every failure above is raised on every rank, so the ranks agree that the read succeeded. A
+  // dataset or attribute that cannot be read is an error rather than a fallback to the initial
+  // state. After an error the problem holds partly loaded data, so it must not be solved.
+  log.Log() << "Successfully read restart data" << std::endl;
+  return true;
+}
 
-  return success;
+bool
+LBSProblem::TriggerRestartDump() const
+{
+  const auto& restart = GetOptions().restart;
+  if (restart.write_time_interval <= std::chrono::seconds(0))
+    return false;
+
+  bool write_due = mpi_comm.rank() == 0 and restart.IsWriteDue();
+  mpi_comm.broadcast(write_due, 0);
+  return write_due;
 }
 
 bool
@@ -606,46 +819,115 @@ LBSProblem::WriteRestartData(const RestartDataHook& extra_writer)
   const auto& fname = GetOptions().restart.write_path;
   OpenSnInvalidArgumentIf(fname.empty(), GetName() + ": restart write path is empty.");
 
-  const H5FileHandle file(H5Fcreate(fname.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
-  bool success = (file.Id() >= 0);
-  if (file.Id() >= 0)
+  // Every rank writes the same run ID and generation, which tell this restart's files from those of
+  // other restarts. Rank 0 chooses the run ID at the first write of each problem, also when the
+  // problem started from a restart, so that two runs resumed from one restart write different
+  // IDs. It costs one broadcast per problem.
+  if (restart_run_id_ == 0)
   {
-    success &= H5CreateAttribute<unsigned int>(
-      file.Id(), "restart_format_version", CELLWISE_RESTART_VERSION);
-    success &= H5CreateAttribute<int>(file.Id(), "mpi_size", opensn::mpi_comm.size());
-    success &= H5CreateAttribute<int>(file.Id(), "mpi_rank", opensn::mpi_comm.rank());
-    success &= H5CreateAttribute<unsigned int>(file.Id(), "num_moments", GetNumMoments());
-    success &= H5CreateAttribute<unsigned int>(file.Id(), "num_groups", GetNumGroups());
-    success &= H5CreateAttribute<unsigned int>(file.Id(), "num_precursors", GetNumPrecursors());
-    success &= H5CreateAttribute<double>(file.Id(), "time", GetTime());
-    success &= H5CreateAttribute<double>(file.Id(), "dt", GetTimeStep());
-    success &= H5CreateAttribute<double>(file.Id(), "theta", GetTheta());
-    success &= H5CreateAttribute<bool>(file.Id(), "adjoint", GetOptions().adjoint);
-    success &= WriteRestartMeshData(file.Id(), *this);
-    success &=
-      WriteCellwiseDataset(file.Id(), "phi_old", *this, phi_old_local_.Data(), CellwiseField::PHI);
-    success &=
-      WriteCellwiseDataset(file.Id(), "phi_new", *this, phi_new_local_.Data(), CellwiseField::PHI);
+    if (opensn::mpi_comm.rank() == 0)
+    {
+      // std::random_device can throw when no entropy source is available. Rank 0 then seeds from
+      // the clock alone, so that it always reaches the broadcast.
+      auto seed =
+        static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
+      try
+      {
+        std::random_device device;
+        seed ^= (static_cast<std::uint64_t>(device()) << 32) ^ device();
+      }
+      catch (const std::exception&)
+      {
+        seed ^=
+          static_cast<std::uint64_t>(std::chrono::system_clock::now().time_since_epoch().count());
+      }
+      std::mt19937_64 generator(seed);
+      while (restart_run_id_ == 0)
+        restart_run_id_ = generator() & restart_run_id_mask;
+    }
+    opensn::mpi_comm.broadcast(restart_run_id_, 0);
+  }
+  ++restart_generation_;
 
-    const auto& precursors_new_local = GetPrecursorsNewLocal();
-    if (not precursors_new_local.empty())
+  // Write a temporary file first. The previous checkpoint stays in place until every rank has
+  // written its new file.
+  auto tmp_fname = fname;
+  tmp_fname += ".tmp";
+  H5FileHandle file(H5Fcreate(tmp_fname.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
+  // A rank removes the temporary file after a failure only if it created it, because another
+  // process may own a file of that name.
+  const bool created = file.Id() >= 0;
+  bool success = created;
+  // An exception while writing, for example from `extra_writer`, is carried in the vote below, so
+  // that the other ranks do not wait for this one.
+  const auto local_error = CaptureLocalError(
+    [&]()
+    {
+      if (not created)
+        return;
+      success &= H5CreateAttribute<unsigned int>(
+        file.Id(), "restart_format_version", CELLWISE_RESTART_VERSION);
+      success &= H5CreateAttribute<int>(file.Id(), "mpi_size", opensn::mpi_comm.size());
+      success &= H5CreateAttribute<int>(file.Id(), "mpi_rank", opensn::mpi_comm.rank());
+      success &= H5CreateAttribute<std::uint64_t>(file.Id(), "restart_run_id", restart_run_id_);
+      success &=
+        H5CreateAttribute<std::uint64_t>(file.Id(), "restart_generation", restart_generation_);
+      success &= H5CreateAttribute<unsigned int>(file.Id(), "num_moments", GetNumMoments());
+      success &= H5CreateAttribute<unsigned int>(file.Id(), "num_groups", GetNumGroups());
+      success &= H5CreateAttribute<unsigned int>(file.Id(), "num_precursors", GetNumPrecursors());
+      success &= H5CreateAttribute<double>(file.Id(), "time", GetTime());
+      success &= H5CreateAttribute<double>(file.Id(), "dt", GetTimeStep());
+      success &= H5CreateAttribute<double>(file.Id(), "theta", GetTheta());
+      success &= H5CreateAttribute<bool>(file.Id(), "adjoint", GetOptions().adjoint);
+      success &= WriteRestartMeshData(file.Id(), *this);
       success &= WriteCellwiseDataset(
-        file.Id(), "precursors_new", *this, precursors_new_local, CellwiseField::PRECURSOR);
+        file.Id(), "phi_old", *this, phi_old_local_.Data(), CellwiseField::PHI);
+      success &= WriteCellwiseDataset(
+        file.Id(), "phi_new", *this, phi_new_local_.Data(), CellwiseField::PHI);
 
-    success &= WriteProblemRestartData(file.Id());
-    if (extra_writer)
-      success &= extra_writer(file.Id());
-  }
+      const auto& precursors_new_local = GetPrecursorsNewLocal();
+      if (not precursors_new_local.empty())
+        success &= WriteCellwiseDataset(
+          file.Id(), "precursors_new", *this, precursors_new_local, CellwiseField::PRECURSOR);
 
-  if (success)
+      success &= WriteProblemRestartData(file.Id());
+      if (extra_writer)
+        success &= extra_writer(file.Id());
+      success &= H5Fflush(file.Id(), H5F_SCOPE_GLOBAL) >= 0;
+    });
+  // Close the file before it is renamed or removed. A failed close fails the write.
+  success = file.Close() and success and not local_error;
+
+  int local_flags[2] = {success ? 0 : 1, local_error ? 1 : 0};
+  int flags[2] = {0, 0};
+  opensn::mpi_comm.all_reduce(local_flags, 2, flags, mpi::op::max<int>());
+  if (flags[0] != 0)
   {
-    UpdateRestartWriteTime();
-    log.Log() << "Successfully wrote restart data" << std::endl;
+    std::error_code error;
+    if (created)
+      std::filesystem::remove(tmp_fname, error);
+    if (flags[1] != 0)
+      ThrowLocalErrorOnEveryRank(local_error);
+    if (not success)
+      log.LogAllWarning() << "Failed to write restart file " << fname;
+    log.Log0Warning() << "Failed to write restart data. Any previous restart files are kept.";
+    return false;
   }
-  else
-    log.Log() << "Failed to write restart data" << std::endl;
 
-  return success;
+  // The rename is not agreed between ranks, which would cost a synchronization in every write. A
+  // rank whose rename fails reports it and returns false.
+  std::error_code error;
+  std::filesystem::rename(tmp_fname, fname, error);
+  if (error)
+  {
+    log.LogAllWarning() << "Failed to rename " << tmp_fname << " to " << fname << ": "
+                        << error.message() << ". This rank's previous restart file is kept.";
+    return false;
+  }
+
+  UpdateRestartWriteTime();
+  log.Log() << "Wrote restart data. A rank whose rename failed reported it.";
+  return true;
 }
 
 bool

@@ -4,6 +4,8 @@
 #pragma once
 
 #include "modules/diffusion/diffusion.h"
+#include <cstdint>
+#include <unordered_map>
 
 namespace opensn
 {
@@ -37,6 +39,10 @@ public:
    * versions.
    */
   void Assemble_b(Vec petsc_q_vector) override;
+
+private:
+  /// Dirichlet value of each vertex on a Dirichlet boundary, empty when conditions are suppressed.
+  const std::unordered_map<uint64_t, double> dirichlet_values_;
 };
 
 } // namespace opensn

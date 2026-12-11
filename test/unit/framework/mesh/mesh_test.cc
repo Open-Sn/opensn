@@ -1,11 +1,13 @@
 #include "gtest/gtest.h"
 #include "test/unit/common/mesh_builders.h"
 #include "framework/mesh/mesh/mesh.h"
+#include "framework/mesh/mesh_generator/orthogonal_mesh_generator.h"
 #include "framework/mesh/logical_volume/rpp_logical_volume.h"
 #include "framework/parameters/parameter_block.h"
 #include "framework/runtime.h"
 #include <cmath>
 #include <filesystem>
+#include <limits>
 #include <stdexcept>
 
 using namespace opensn;
@@ -513,6 +515,57 @@ TEST(MeshTest, SetBoundaryIDFromInteriorLogicalVolumeSense)
   EXPECT_EQ(CountNamedBoundaryFaces(*grid, "outer", 4.0), 1);
 }
 
+namespace
+{
+
+/// Checks that each boundary face of each ghost cell is named `name(face)`. Returns the global
+/// number of such faces.
+template <typename NameOf>
+int
+CheckGhostBoundaryNames(const Mesh& grid, const NameOf& name)
+{
+  int local_count = 0;
+  const auto& names = grid.GetBoundaryIDMap();
+  for (const auto ghost_id : grid.GetGhostGlobalIDs())
+    for (const auto& face : grid.GetGlobalCell(ghost_id).faces)
+    {
+      if (face.has_neighbor)
+        continue;
+      const auto it = names.find(face.neighbor_id);
+      EXPECT_TRUE(it != names.end() and it->second == name(face));
+      ++local_count;
+    }
+  int global_count = 0;
+  mpi_comm.all_reduce(local_count, global_count, mpi::op::sum<int>());
+  return global_count;
+}
+
+} // namespace
+
+// The boundary setters give the boundary faces of ghost cells the IDs that their owners get.
+TEST(MeshTest, BoundarySettersNameGhostFaces)
+{
+  const auto grid = BuildSquareMesh(2.0, 4, 0.0);
+  // Ghost cells with boundary faces exist exactly when there are two or more ranks.
+  const bool parallel = mpi_comm.size() > 1;
+
+  grid->SetUniformBoundaryID("outer");
+  EXPECT_EQ(CheckGhostBoundaryNames(*grid, [](const CellFace&) { return "outer"; }) > 0, parallel);
+
+  grid->SetBoundaryIDFromLogicalVolume(*MakeZSlabVolume(-1.0, 1.0), "slab", true);
+  EXPECT_EQ(CheckGhostBoundaryNames(*grid, [](const CellFace&) { return "slab"; }) > 0, parallel);
+
+  grid->SetOrthogonalBoundaries();
+  const auto orthogonal_name = [](const CellFace& face) -> std::string
+  {
+    const auto& n = face.normal;
+    if (std::fabs(n.x) > 0.5)
+      return n.x < 0.0 ? "xmin" : "xmax";
+    return n.y < 0.0 ? "ymin" : "ymax";
+  };
+  EXPECT_EQ(CheckGhostBoundaryNames(*grid, orthogonal_name) > 0, parallel);
+}
+
 // SetOrthogonalBoundaries names each boundary face by its normal, so it needs every boundary face
 // on the face of the bounding box that the normal points to. The re-entrant faces of an L-shaped
 // domain are inside the box and are rejected on every rank. A box mesh is accepted.
@@ -529,4 +582,19 @@ TEST(MeshTest, SetOrthogonalBoundariesRejectsFacesInsideTheBox)
     for (const auto& face : cell->faces)
       if (not face.has_neighbor)
         EXPECT_TRUE(names.contains(face.neighbor_id));
+}
+
+TEST(MeshTest, OrthogonalMeshRejectsNonFiniteCoordinates)
+{
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+  for (const auto& nodes :
+       std::vector<std::vector<double>>{{nan, 1.0}, {0.0, nan}, {-inf, 0.0}, {0.0, inf}})
+  {
+    auto params = OrthogonalMeshGenerator::GetInputParameters();
+    ParameterBlock input;
+    input.AddParameter("node_sets", std::vector<std::vector<double>>{nodes});
+    params.AssignParameters(input);
+    EXPECT_THROW(OrthogonalMeshGenerator generator(params), std::invalid_argument);
+  }
 }

@@ -54,7 +54,9 @@ WrapMesh(py::module& mesh)
   mesh_cls.def(
     "GetGlobalNumberOfCells",
     &Mesh::GetGlobalNumberOfCells,
-    "Get global number of cells."
+    R"(
+    Get the global number of cells. All MPI ranks must call this method together.
+    )"
   );
   mesh_cls.def(
     "SetUniformBlockID",
@@ -455,8 +457,14 @@ WrapMeshGenerator(py::module& mesh)
     filename: str
         Path to the file.
     block_id_fieldname: str, default='BlockID'
-        The name of the field storing cell block/block ids. Only really used for .vtu, .pvtu and
-        .e files.
+        The name of the cell array that holds the block IDs of .vtu, .pvtu, ExodusII (.e) and
+        EnSight Gold (.case) files. For ExodusII and EnSight Gold files, ``'BlockID'`` numbers the
+        nonempty blocks or parts of the highest dimension in file order, starting at 0, and skips
+        lower-dimensional ones. For parts [volume A, surface S, volume B], B gets ID 1. Another
+        name selects a per-element variable of the file. The selected array or variable must be a
+        scalar with one value per cell, every value must be a non-negative integer no larger than
+        the largest 32-bit int, and an ExodusII or EnSight Gold variable must be defined on every block or
+        part of the highest dimension.
     boundary_id_fieldname: str, default=''
         The name of the field storing boundary-ids.
     coord_sys: {'cartesian', 'cylindrical', 'spherical'}

@@ -6,6 +6,7 @@
 #include "framework/logging/log_format.h"
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
+#include <algorithm>
 #include <sstream>
 #include <limits>
 
@@ -382,10 +383,15 @@ CopyVecToSTLvectorWithGhosts(Vec x, std::vector<double>& data, size_t N, bool re
 void
 CopySTLvectorToVec(const std::vector<double>& data, Vec x, size_t N)
 {
+  PetscInt local_size = 0;
+  OpenSnPETScCall(VecGetLocalSize(x, &local_size));
+  const auto local_count = static_cast<size_t>(local_size);
+  OpenSnInvalidArgumentIf(N > data.size() or N > local_count,
+                          "PETSc vector copy count exceeds the source or local destination size.");
   PetscScalar* x_ref = nullptr;
   OpenSnPETScCall(VecGetArray(x, &x_ref));
 
-  std::copy(data.begin(), data.end(), x_ref);
+  std::copy_n(data.begin(), N, x_ref);
 
   OpenSnPETScCall(VecRestoreArray(x, &x_ref));
 }

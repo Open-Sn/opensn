@@ -5,6 +5,8 @@
 
 #include "framework/field_functions/interpolation/ffinterpolation.h"
 #include "framework/data_types/vector3.h"
+#include "framework/utils/error.h"
+#include <cmath>
 
 namespace opensn
 {
@@ -25,7 +27,13 @@ public:
 
   Vector3 GetPointOfInterest() const { return point_of_interest_; }
 
-  void SetPointOfInterest(const Vector3& point) { point_of_interest_ = point; }
+  void SetPointOfInterest(const Vector3& point)
+  {
+    OpenSnInvalidArgumentIf(
+      not(std::isfinite(point.x) and std::isfinite(point.y) and std::isfinite(point.z)),
+      "Point interpolation requires finite coordinates.");
+    point_of_interest_ = point;
+  }
 
   void Execute() override;
 
@@ -42,6 +50,7 @@ protected:
   bool locally_owned_;
   uint64_t owning_cell_gid_;
   double point_value_;
+  bool has_result_ = false;
 
 public:
   static std::shared_ptr<FieldFunctionInterpolationPoint> Create();
