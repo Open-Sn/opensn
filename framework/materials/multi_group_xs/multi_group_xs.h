@@ -436,7 +436,12 @@ public:
                                      double temperature,
                                      const std::vector<std::string>& extra_xs_names = {},
                                      const std::vector<std::string>& particle_types = {});
-  /// Populates the cross section from a combination of others.
+  /**
+   * Populates the cross section from a combination of others. Particle types merge per group,
+   * with unknown entries and inputs without particle types taking the species of the others.
+   * When the result has particle types, an input without them that transfers between groups of
+   * different species is rejected, since its absorption counts that transfer as a loss.
+   */
   static MultiGroupXS
   Combine(const std::vector<std::pair<std::shared_ptr<MultiGroupXS>, double>>& combinations);
 };

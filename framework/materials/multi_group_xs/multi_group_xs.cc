@@ -163,6 +163,32 @@ MultiGroupXS::Combine(
       n_precs += xs->GetPrecursors().size();
   } // for cross section
 
+  // An input without particle types has an absorption inferred from all its transfers. Combined
+  // with typed inputs, such an input must not transfer between groups of different species, which
+  // its absorption would count as a loss. Unknown entries form a species of their own.
+  const auto is_unknown = [](const ParticleType type) { return type == ParticleType::UNKNOWN; };
+  if (not std::all_of(mgxs.particle_types_.begin(), mgxs.particle_types_.end(), is_unknown))
+    for (size_t x = 0; x < xsecs.size(); ++x)
+    {
+      const auto& types = xsecs[x]->particle_types_;
+      if (types.size() == n_grps and not std::all_of(types.begin(), types.end(), is_unknown))
+        continue;
+      const auto& transfer_matrices = xsecs[x]->GetTransferMatrices(false);
+      if (transfer_matrices.empty())
+        continue;
+      const auto& S0 = transfer_matrices.front();
+      for (unsigned int g_to = 0; g_to < n_grps; ++g_to)
+        for (const auto& [_, g_from, value] : S0.Row(g_to))
+          OpenSnLogicalErrorIf(
+            value != 0.0 and mgxs.particle_types_[g_from] != mgxs.particle_types_[g_to],
+            "Cross section " + std::to_string(x) +
+              " of the combination has no particle types but transfers from group " +
+              std::to_string(g_from) + " to group " + std::to_string(g_to) + ", between " +
+              ParticleTypeName(mgxs.particle_types_[g_from]) + " and " +
+              ParticleTypeName(mgxs.particle_types_[g_to]) +
+              " groups of the combined cross section; label it.");
+    }
+
   // Check that the fissile and precursor densities are greater than
   // machine precision. If this condition is not met, the material is assumed
   // to be either not fissile, have zero precursors, or both.

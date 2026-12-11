@@ -154,6 +154,13 @@ WrapMultiGroupXS(py::module& xs)
     - CEPXS stopping power and energy-deposition responses are density-weighted
       along with the other cross sections. Particle-species energy bounds are preserved.
     - If inverse velocity is present, all inputs must have identical values.
+    - Particle types merge per group: an input without particle types, or with
+      an unknown entry, takes the species of the other inputs, and different
+      known species of a group raise an error. When the result has particle
+      types, an input without them must not transfer between groups of
+      different species, since its absorption was inferred from all of its
+      transfers; such an input raises an error. The absorption cross sections
+      are combined as given, not inferred again.
 
     Examples
     --------
