@@ -16,6 +16,7 @@
 #include "mpicpp-lite/mpicpp-lite.h"
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 namespace mpi = mpicpp_lite;
 
@@ -507,6 +508,12 @@ ResponseEvaluator::EvaluateResponse(const std::string& data_name) const
           const auto& transport_view = transport_views[cell.local_id];
 
           const auto src = point_source->GetStrength(time, num_groups);
+          // The source evaluation leaves non-finite values to the check after a solve, which a
+          // response evaluation does not run.
+          for (unsigned int g = 0; g < num_groups; ++g)
+            if (not std::isfinite(src[g]))
+              throw std::invalid_argument("Point source strength of group " + std::to_string(g) +
+                                          " is not finite.");
           const auto& vol_wt = subscriber.volume_weight;
 
           const auto num_cell_nodes = transport_view.GetNumNodes();
@@ -536,7 +543,14 @@ ResponseEvaluator::EvaluateResponse(const std::string& data_name) const
           const auto num_cell_nodes = transport_view.GetNumNodes();
           std::vector<std::vector<double>> node_values(num_cell_nodes);
           for (int j = 0; j < num_cell_nodes; ++j)
+          {
             node_values[j] = volumetric_source->Evaluate(cell, nodes[j], num_groups, time);
+            for (unsigned int g = 0; g < num_groups; ++g)
+              if (not std::isfinite(node_values[j][g]))
+                throw std::invalid_argument("Volumetric source value of group " +
+                                            std::to_string(g) + " is not finite in cell " +
+                                            std::to_string(cell.global_id) + ".");
+          }
 
           for (int i = 0; i < num_cell_nodes; ++i)
           {

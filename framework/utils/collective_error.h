@@ -30,6 +30,11 @@ CaptureLocalError(const Function& function)
   {
     return std::string(error.what());
   }
+  catch (...)
+  {
+    // A C++ callback can throw a type that does not derive from std::exception.
+    return std::string("unknown exception");
+  }
   return std::nullopt;
 }
 
