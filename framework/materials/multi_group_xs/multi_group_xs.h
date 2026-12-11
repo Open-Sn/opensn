@@ -98,6 +98,8 @@ public:
    * \param fission_scaling A factor to scale fission data to. This is generally equal to \f$
    *        1/k_{eff} \f$. Generally, this is done to create exactly critical cross sections for a
    *        transient initial condition.
+   *
+   * A PARTICLE_TYPES section is written when every group has a known particle species.
    */
   void ExportToOpenSnXSFile(const std::string& file_name, double fission_scaling = 1.0) const;
 

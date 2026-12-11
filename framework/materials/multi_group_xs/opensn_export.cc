@@ -5,6 +5,7 @@
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
 #include "framework/utils/timer.h"
+#include <algorithm>
 
 namespace opensn
 {
@@ -57,6 +58,20 @@ MultiGroupXS::ExportToOpenSnXSFile(const std::string& file_name, const double fi
   const auto& precursors = GetPrecursors();
   if (not precursors.empty())
     ofile << "NUM_PRECURSORS " << precursors.size() << "\n";
+
+  // Particle species, written only when every group has a known species. The native format has
+  // no name for an unknown species.
+  const auto& particle_types = GetParticleTypes();
+  if (not particle_types.empty() and
+      std::none_of(particle_types.begin(),
+                   particle_types.end(),
+                   [](const ParticleType type) { return type == ParticleType::UNKNOWN; }))
+  {
+    ofile << "\nPARTICLE_TYPES_BEGIN\n";
+    for (size_t g = 0; g < particle_types.size(); ++g)
+      ofile << g << " " << ParticleTypeName(particle_types[g]) << "\n";
+    ofile << "PARTICLE_TYPES_END\n";
+  }
 
   // Basic cross-section data
   Print1DXS(ofile, "SIGMA_T", GetSigmaTotal(), 1.0e-20);
