@@ -4872,7 +4872,7 @@
   },
   {
     "file": "uncollided_non_convex_vacuum.py",
-    "comment": "A reflecting boundary on the re-entrant face of an L-shaped domain, planar but with the other arm beyond its plane, is not a symmetry plane and is rejected on 1 rank",
+    "comment": "A reflecting boundary on the re-entrant face of an L-shaped domain, planar but with the other arm beyond its plane, is not a symmetry plane and is rejected, while the top of a prism mesh at z = 1e9 is accepted, on 1 rank",
     "num_procs": 1,
     "args": [
       "reentrant_reflecting=True"
@@ -4884,12 +4884,18 @@
         "key": "NonConvexReentrantPlaneRejected=",
         "goldvalue": 1,
         "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "FarReflectingPlaneAccepted=",
+        "goldvalue": 1,
+        "abs_tol": 0
       }
     ]
   },
   {
     "file": "uncollided_non_convex_vacuum.py",
-    "comment": "A reflecting boundary on the re-entrant face of an L-shaped domain, planar but with the other arm beyond its plane, is not a symmetry plane and is rejected on 2 ranks",
+    "comment": "A reflecting boundary on the re-entrant face of an L-shaped domain, planar but with the other arm beyond its plane, is not a symmetry plane and is rejected, while the top of a prism mesh at z = 1e9 is accepted, on 2 ranks",
     "num_procs": 2,
     "args": [
       "reentrant_reflecting=True"
@@ -4899,6 +4905,12 @@
       {
         "type": "KeyValuePair",
         "key": "NonConvexReentrantPlaneRejected=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "FarReflectingPlaneAccepted=",
         "goldvalue": 1,
         "abs_tol": 0
       }

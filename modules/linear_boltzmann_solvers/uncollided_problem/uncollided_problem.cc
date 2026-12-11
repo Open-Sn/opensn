@@ -925,14 +925,29 @@ UncollidedProblem::ComputeReflectionPlanes(std::vector<std::string>& errors) con
     // The images and the folded paths assume that the plane bounds the whole mesh: a path that
     // crosses the plane is folded back to the domain side, so a cell beyond the plane would be
     // traced with the materials of its mirror image. The mesh must lie on the domain side of
-    // the plane, as on a face of its bounding box. Its vertices on the plane lie there to
-    // round-off.
-    double beyond = 0.0;
+    // the plane, as on a face of its bounding box. The distances are measured from the
+    // outermost vertex of the boundary rather than from the offset of the plane, which is
+    // taken from a face centroid: an average of coordinates far from the origin can round off
+    // the plane by more than the tolerance, while a vertex of the plane gives the same value as
+    // the others to round-off of its own coordinates, exactly so on a plane normal to an axis.
+    constexpr double lowest = std::numeric_limits<double>::lowest();
+    std::array<double, 2> extremes = {lowest, lowest}; // boundary vertices, all vertices
     for (const auto& cell : grid_->GetLocalCells())
+    {
       for (const auto vertex_id : cell->vertex_ids)
-        beyond = std::max(beyond, normal.Dot(grid_->GlobalVertex(vertex_id)) - offset);
+        extremes[1] = std::max(extremes[1], normal.Dot(grid_->GlobalVertex(vertex_id)));
+      for (const auto& face : cell->faces)
+        if (not face.has_neighbor and face.neighbor_id == boundary_id)
+          for (const auto vertex_id : face.vertex_ids)
+            extremes[0] = std::max(extremes[0], normal.Dot(grid_->GlobalVertex(vertex_id)));
+    }
     if (opensn::mpi_comm.size() > 1)
-      opensn::mpi_comm.all_reduce(beyond, mpi::op::max<double>());
+    {
+      std::array<double, 2> local_extremes = extremes;
+      opensn::mpi_comm.all_reduce(
+        local_extremes.data(), 2, extremes.data(), mpi::op::max<double>());
+    }
+    const double beyond = extremes[1] - extremes[0];
     if (beyond > std::max(tolerance, 1.0e-8 * min_edge))
     {
       std::ostringstream message;

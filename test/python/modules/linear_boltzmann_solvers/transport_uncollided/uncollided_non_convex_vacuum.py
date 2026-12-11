@@ -19,7 +19,10 @@ reflecting=True, on one rank, the plane z = 0 is reflecting. The path to the ima
 hidden point then leaves the mesh too, which is an error for both tracers; the script prints
 whether the error was raised. With reentrant_reflecting=True the face x = 2 of the upper arm,
 which faces the missing corner, is reflecting. It is planar, but the right arm lies beyond its
-plane, so it is not a symmetry plane, and the problem rejects it on any number of ranks.
+plane, so it is not a symmetry plane, and the problem rejects it on any number of ranks. The same
+option checks that a symmetry plane far from the origin is accepted: the top of a triangular
+prism mesh extruded to z = 1000000000.0000007, where the centroid of a triangular face rounds
+1.2e-7 below the plane of its vertices, more than the tolerance of the check.
 
 Prints:
   NonConvexHiddenMaxFlux: the largest scalar flux at points of cells that the source cannot see
@@ -32,6 +35,8 @@ Prints:
     path to an image source that leaves the mesh.
   NonConvexReentrantPlaneRejected (reentrant_reflecting=True only): 1 if the problem was
     rejected because the mesh extends beyond the reflecting plane.
+  FarReflectingPlaneAccepted (reentrant_reflecting=True only): 1 if the problem with the
+    reflecting top far from the origin was accepted.
 """
 
 import importlib
@@ -131,11 +136,45 @@ if __name__ == "__main__":
             )
         except Exception as error:
             rejected = 'reflecting boundary "reentrant" is not a symmetry plane' in str(error)
+
+        top_z = 1000000000.0000007
+        far_grid = extruded_mesh(
+            ExtruderMeshGenerator,
+            FromFileMeshGenerator,
+            "triangle_mesh2x2.obj",
+            height=top_z,
+            num_layers=1,
+        )
+        far_grid.SetUniformBlockID(0)
+        far_grid.SetUniformBoundaryID("vacuum")
+        top = RPPLogicalVolume(infx=True, infy=True, zmin=top_z - 0.5, zmax=top_z + 0.5)
+        far_grid.SetBoundaryIDFromLogicalVolume(top, "top", True)
+        accepted = True
+        try:
+            UncollidedProblem(
+                mesh=far_grid,
+                num_groups=1,
+                groupsets=[{"groups_from_to": [0, 0]}],
+                xs_map=[{"block_ids": [0], "xs": xs}],
+                point_sources=[PointSource(location=[0.1234, 0.2718, 0.5e9], strength=[1.0])],
+                boundary_conditions=[{"name": "top", "type": "reflecting"}],
+                scattering_order=0,
+                method="ray_trace",
+                ray_tracer=ray_tracer,
+            )
+        except Exception as error:
+            accepted = False
+            if rank == 0:
+                print(f"Far reflecting plane rejected: {error}")
+
         if rank == 0:
             print(f"NonConvexReentrantPlaneRejected={int(rejected)}")
+            print(f"FarReflectingPlaneAccepted={int(accepted)}")
             sys.stdout.flush()
         if not rejected:
             raise RuntimeError("A reflecting boundary that the mesh extends beyond was accepted.")
+        if not accepted:
+            raise RuntimeError("A symmetry plane far from the origin was rejected.")
     else:
         problem = UncollidedProblem(
             mesh=grid,
