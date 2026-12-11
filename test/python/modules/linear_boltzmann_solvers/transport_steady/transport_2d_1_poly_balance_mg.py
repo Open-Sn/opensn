@@ -92,14 +92,12 @@ if __name__ == "__main__":
                 "group_strength": bsrc,
             },
         ],
-        options={
-            "max_ags_iterations": 100,
-            "ags_tolerance": 1.0e-6,
-        },
     )
 
     # Initialize and Execute Solver
-    ss_solver = SteadyStateSourceSolver(problem=phys, compute_balance=True)
+    ss_solver = SteadyStateSourceSolver(
+        problem=phys, compute_balance=True, max_ags_iterations=100, ags_tolerance=1.0e-6
+    )
     ss_solver.Initialize()
     ss_solver.Execute()
 

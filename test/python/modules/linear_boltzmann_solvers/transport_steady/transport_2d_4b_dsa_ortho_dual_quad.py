@@ -110,13 +110,10 @@ if __name__ == "__main__":
             {"name": "xmin", "type": "reflecting"},
             {"name": "ymin", "type": "reflecting"},
         ],
-        options={
-            "max_ags_iterations": 1,
-        },
     )
 
     # Initialize and Execute Solver
-    ss_solver = SteadyStateSourceSolver(problem=phys)
+    ss_solver = SteadyStateSourceSolver(problem=phys, max_ags_iterations=1)
     ss_solver.Initialize()
     ss_solver.Execute()
 

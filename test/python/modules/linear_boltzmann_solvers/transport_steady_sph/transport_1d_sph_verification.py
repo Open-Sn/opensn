@@ -86,13 +86,12 @@ def make_problem(grid, xs, num_groups, bcs, sources=None, n_polar=16, scattering
         volumetric_sources=sources or [],
         point_sources=point_sources or [],
         boundary_conditions=bcs,
-        options={"verbose_inner_iterations": False, "max_ags_iterations": 100,
-                 "ags_tolerance": 1.0e-12},
+        options={"verbose_inner_iterations": False},
     )
 
 
 def solve(problem):
-    solver = SteadyStateSourceSolver(problem=problem)
+    solver = SteadyStateSourceSolver(problem=problem, max_ags_iterations=100, ags_tolerance=1.0e-12)
     solver.Initialize()
     solver.Execute()
     return np.array(problem.GetPhiNewLocal()), solver.ComputeBalanceTable()
@@ -195,7 +194,9 @@ if __name__ == "__main__":
     fissile.LoadFromOpenSn("sph_fissile.xs")
     k_problem = make_problem(sphere_mesh(0.0, 1.0, 20), fissile, 1,
                              [{"name": "zmax", "type": "reflecting"}])
-    k_solver = PowerIterationKEigenSolver(problem=k_problem, k_tol=1.0e-12)
+    k_solver = PowerIterationKEigenSolver(
+        problem=k_problem, k_tol=1.0e-12, max_ags_iterations=100, ags_tolerance=1.0e-12
+    )
     k_solver.Initialize()
     k_solver.Execute()
     k_err = abs(k_solver.GetEigenvalue() / (2.5 * 0.1 / 0.3) - 1.0)

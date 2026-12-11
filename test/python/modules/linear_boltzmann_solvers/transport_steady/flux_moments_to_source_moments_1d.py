@@ -201,10 +201,11 @@ if __name__ == "__main__":
     os.remove(xs_file)
 
     groupsets_2g = ((0, 0), (1, 1))
-    options_2g = {**options, "max_ags_iterations": 100, "ags_tolerance": 1.0e-10}
+    options_2g = options
+    ags_2g = {"max_ags_iterations": 100, "ags_tolerance": 1.0e-10}
     source_2g = VolumetricSource(block_ids=[0], group_strength=[1.0, 0.0])
     phys5 = build_problem(grid, xs_2g, [source_2g], options_2g, groupsets_2g)
-    solver5 = SteadyStateSourceSolver(problem=phys5)
+    solver5 = SteadyStateSourceSolver(problem=phys5, **ags_2g)
     solver5.Initialize()
     solver5.Execute()
     err5 = max_rel_err(phys5, phi1_2g_exact)
@@ -213,7 +214,7 @@ if __name__ == "__main__":
     phys5.WriteFluxMoments(file_base_2g)
 
     phys6 = build_problem(grid, xs_2g, [], {**options_2g, "use_source_moments": True}, groupsets_2g)
-    solver6 = SteadyStateSourceSolver(problem=phys6)
+    solver6 = SteadyStateSourceSolver(problem=phys6, **ags_2g)
     solver6.Initialize()
     phys6.ReadFluxMomentsAndMakeSourceMoments(file_base_2g, False)
     solver6.Execute()

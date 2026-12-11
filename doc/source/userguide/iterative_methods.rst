@@ -16,7 +16,7 @@ There are three levels to keep in mind:
 3. solver-specific outer iterations, such as k-eigenvalue iterations
 
 In an OpenSn input, the inner groupset solver is selected in each groupset block,
-while across-groupset controls are set in the problem ``options`` block.
+while across-groupset controls are parameters of the solver.
 
 Example:
 
@@ -44,11 +44,12 @@ Example:
            },
        ],
        xs_map=[{"block_ids": [0], "xs": xs}],
-       options={
-           "max_ags_iterations": 100,
-           "ags_tolerance": 1.0e-6,
-           "ags_convergence_check": "pointwise",
-       },
+   )
+   solver = SteadyStateSourceSolver(
+       problem=phys,
+       max_ags_iterations=100,
+       ags_tolerance=1.0e-6,
+       ags_convergence_check="pointwise",
    )
 
 For most users, the practical questions are:
@@ -99,29 +100,42 @@ Problem-level controls
 
 These are specified in the problem ``options`` block:
 
-- ``max_ags_iterations``
-- ``ags_tolerance``
-- ``ags_convergence_check``
 - ``verbose_inner_iterations`` controls inner solver details, including WGS and AGS iterations.
 - ``verbose_outer_iterations`` controls outer solver progress, including PI/NLKE iterations and
   transient step summaries.
 
-These settings control how the solver coordinates multiple groupsets and how
-much iteration information is printed.
-
-A within-groupset solve that stops at its own iteration limit is treated as an
-inexact inner solve: the across-groupset iteration continues until
-``ags_tolerance`` is met or ``max_ags_iterations`` is reached. If
-``max_ags_iterations`` is not set, each solver uses its own default: ``100``
-for the steady-state and transient solvers, and ``1`` in each power iteration
-of the power iteration k-eigen solver. A value set in the problem options is
-used by every solver. The steady-state
-and transient solvers print a warning when their transport solve ends without
-converging (the across-groupset iteration with several groupsets, otherwise the
-within-groupset solve).
+These settings control how much iteration information is printed.
 
 Solver-level controls
 ---------------------
+
+Every transport solver (:py:class:`pyopensn.solver.SteadyStateSourceSolver`,
+:py:class:`pyopensn.solver.TransientSolver`,
+:py:class:`pyopensn.solver.PowerIterationKEigenSolver` and
+:py:class:`pyopensn.solver.NonLinearKEigenSolver`) takes the across-groupset
+(AGS) controls:
+
+- ``max_ags_iterations``
+- ``ags_tolerance``
+- ``ags_convergence_check``
+- ``ags_groupset_order``
+
+They control how the solver coordinates multiple groupsets, and they apply only
+while that solver executes. Two solvers of the same problem can use different
+values. ``max_ags_iterations`` defaults to ``100`` for the steady-state and
+transient solvers and for the initial power iterations of the nonlinear solver.
+It defaults to ``1`` per power iteration for the power iteration solver. With a
+single groupset these controls have no effect.
+
+They are solver parameters, not problem options. A problem rejects them in its
+``options``.
+
+A within-groupset solve that stops at its own iteration limit is treated as an
+inexact inner solve: the across-groupset iteration continues until
+``ags_tolerance`` is met or ``max_ags_iterations`` is reached. The steady-state
+and transient solvers print a warning when their transport solve ends without
+converging (the across-groupset iteration with several groupsets, otherwise the
+within-groupset solve).
 
 Some solvers add their own iteration settings.
 
@@ -462,7 +476,8 @@ Across-Groupset Iteration
 When a problem has multiple groupsets, OpenSn may perform across-groupset
 iterations, usually abbreviated AGS.
 
-The relevant problem options are:
+The relevant controls are parameters of the solver (see
+`Solver-level controls`_):
 
 - ``max_ags_iterations``
 - ``ags_tolerance``
@@ -614,8 +629,9 @@ same order as before. ``"descending"`` is rarely useful in forward mode.
        ],
        xs_map=xs_map,
        volumetric_sources=[response],
-       options={"adjoint": True, "ags_groupset_order": "auto"},
+       options={"adjoint": True},
    )
+   solver = SteadyStateSourceSolver(problem=problem, ags_groupset_order="auto")
 
 Here every group that receives upscatter is in the last groupset, so the
 adjoint is solved in one pass, from groups 36-43 up to groups 0-11.
@@ -702,8 +718,8 @@ To set them up:
    this is the thermal groupset.
 2. Divide the remaining groups into groupsets as needed for memory or for
    different inner settings.
-3. Use ``ags_groupset_order = "auto"``. It solves forward problems from high to
-   low energy and adjoint problems from low to high energy.
+3. Give the solver ``ags_groupset_order="auto"``. It solves forward problems
+   from high to low energy and adjoint problems from low to high energy.
 4. Run the problem. If the log says that the AGS will iterate, apply the
    suggestion in that message.
 
@@ -818,11 +834,9 @@ What it tests:
 
 Defaults:
 
-- if the option is not set, the steady-state and transient solvers use ``100``
-  and the power iteration k-eigen solver uses ``1`` in each power iteration
-- a value set in the problem options is used by every solver, including the
-  power iteration solver, which then makes up to that many passes in every power
-  iteration
+- ``100`` for the steady-state and transient solvers, and in each initial power
+  iteration of the nonlinear k-eigen solver
+- ``1`` in each power iteration of the power iteration k-eigen solver
 
 Reasonable values for fixed-source and time-dependent solves:
 
@@ -836,11 +850,12 @@ Example:
 
 .. code-block:: python
 
-   options = {
-       "max_ags_iterations": 100,
-       "ags_tolerance": 1.0e-6,
-       "ags_convergence_check": "pointwise",
-   }
+   solver = SteadyStateSourceSolver(
+       problem=phys,
+       max_ags_iterations=100,
+       ags_tolerance=1.0e-6,
+       ags_convergence_check="pointwise",
+   )
 
 
 DSA Options
@@ -1065,7 +1080,7 @@ What it does:
 
 - sets the fission source from the previous iterate
 - performs the transport solve through AGS and the groupset inner solves, with
-  one across-groupset pass unless the problem sets ``max_ags_iterations``
+  up to ``max_ags_iterations`` across-groupset passes, one by default
 - updates ``k_eff``
 - repeats until the relative eigenvalue change is below
   :math:`(1-\rho)\,` ``k_tol`` in two consecutive power iterations, the
@@ -1105,9 +1120,8 @@ on by default, so a run can take more power iterations than with the eigenvalue
 test alone, or reach ``max_iters`` where that test would have stopped. ``0``
 disables it, which leaves only the eigenvalue test.
 
-With more than one groupset, each power iteration makes one across-groupset
-pass unless the problem options set ``max_ags_iterations``, in which case it
-makes up to that many. The fission source of a power iteration is itself only an
+With more than one groupset, each power iteration makes up to
+``max_ags_iterations`` across-groupset passes, one by default. The fission source of a power iteration is itself only an
 estimate, so converging the scattering coupling between groupsets inside each
 power iteration does not change the converged eigenpair; it only adds sweeps.
 With a single pass, the power iteration converges the coupling between
@@ -1295,11 +1309,12 @@ Two groupsets with AGS control
            },
        ],
        xs_map=[{"block_ids": [0], "xs": xs}],
-       options={
-           "max_ags_iterations": 100,
-           "ags_tolerance": 1.0e-6,
-           "ags_convergence_check": "pointwise",
-       },
+   )
+   ss_solver = SteadyStateSourceSolver(
+       problem=phys,
+       max_ags_iterations=100,
+       ags_tolerance=1.0e-6,
+       ags_convergence_check="pointwise",
    )
 
 Power iteration k-eigen solve

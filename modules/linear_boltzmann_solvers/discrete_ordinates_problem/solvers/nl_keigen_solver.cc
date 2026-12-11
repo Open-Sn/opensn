@@ -3,6 +3,7 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/nl_keigen_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/power_iteration_keigen.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/compute/discrete_ordinates_compute.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/vecops/lbs_vecops.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
@@ -127,6 +128,7 @@ NonLinearKEigenSolver::ExecuteSolver()
   {
     CALI_CXX_MARK_SCOPE("InitialPowerIteration");
 
+    const auto ags_settings = ApplyAGSSettings();
     PowerIterationKEigen(*do_problem_,
                          nl_solver_.GetToleranceOptions().nl_abs_tol,
                          num_initial_power_its_,

@@ -104,11 +104,9 @@ if __name__ == "__main__":
         volumetric_sources=[mg_src],
         options={
             "verbose_inner_iterations": False,
-            "max_ags_iterations": 30,
-            "ags_tolerance": 1.0e-6,
         },
     )
-    ss_solver = SteadyStateSourceSolver(problem=phys)
+    ss_solver = SteadyStateSourceSolver(problem=phys, max_ags_iterations=30, ags_tolerance=1.0e-6)
     ss_solver.Initialize()
     ss_solver.Execute()
 

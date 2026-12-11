@@ -1541,21 +1541,6 @@ WrapLBS(py::module& slv)
             Print inner iteration details, including WGS and AGS iterations.
           - verbose_outer_iterations: bool, default=True
             Print outer solver progress, including PI/NLKE iterations and transient steps.
-          - max_ags_iterations: int, optional
-            Maximum across-groupset iterations per transport solve. A value set here is used by
-            every solver. If it is not set, each solver uses its own default: 100 for the
-            steady-state and transient solvers, and 1 in each power iteration of
-            :class:`pyopensn.solver.PowerIterationKEigenSolver`.
-          - ags_tolerance: float, default=1.0e-6
-          - ags_convergence_check: {'pointwise', 'l2'}, default='pointwise'
-          - ags_groupset_order: {'ascending', 'descending', 'auto'}, default='ascending'
-            Order in which the AGS iteration solves the groupsets. ``'ascending'`` solves
-            groupset 0 first, from high to low energy, ``'descending'`` the last groupset first,
-            and ``'auto'`` ascends in forward mode and descends in adjoint mode. The iteration
-            stops after one pass when no groupset receives a source from one solved after it,
-            which downscatter-only cross sections give in ascending order forward and in
-            descending order adjoint. Otherwise the AGS log says why it iterates and what change
-            gives one pass. Use ``'auto'`` for adjoint problems with several groupsets.
           - power_default_kappa: float, default=3.20435e-11
           - field_function_prefix_option: {'prefix', 'solver_name'}, default='prefix'
           - field_function_prefix: str, default=''
@@ -2233,22 +2218,6 @@ WrapLBS(py::module& slv)
             Print inner iteration details, including WGS and AGS iterations.
           - verbose_outer_iterations: bool, default=True
             Print outer solver progress, including PI/NLKE iterations and transient steps.
-          - max_ags_iterations: int, optional
-            Maximum across-groupset iterations per transport solve. A value set here is used by
-            every solver. If it is not set, each solver uses its own default: 100 for the
-            steady-state and transient solvers, and 1 in each power iteration of
-            :class:`pyopensn.solver.PowerIterationKEigenSolver`.
-          - ags_tolerance: float, default=1.0e-6
-          - ags_convergence_check: {'pointwise', 'l2'}, default='pointwise'
-          - ags_groupset_order: {'ascending', 'descending', 'auto'}, default='ascending'
-            Order in which the AGS iteration solves the groupsets. ``'ascending'`` solves
-            groupset 0 first, from high to low energy, ``'descending'`` the last groupset first,
-            and ``'auto'`` ascends in forward mode and descends in adjoint mode. The iteration
-            stops after one pass when no groupset receives a source from one solved after it,
-            which downscatter-only cross sections give in ascending order forward and in
-            descending order adjoint. Otherwise the AGS log says why it iterates and what change
-            gives one pass. Curvilinear problems support only forward mode, so ``'auto'`` gives
-            ascending order.
           - power_default_kappa: float, default=3.20435e-11
           - field_function_prefix_option: {'prefix', 'solver_name'}, default='prefix'
           - field_function_prefix: str, default=''
@@ -2347,6 +2316,22 @@ WrapSteadyState(py::module& slv)
         Existing discrete ordinates problem instance.
     compute_balance : bool, optional, default=False
         If true, print the balance table after :meth:`Execute` completes.
+    max_ags_iterations : int, optional, default=100
+        Maximum number of across-groupset (AGS) iterations per transport solve. Used only when the
+        problem has more than one groupset. Must be at least 1.
+    ags_tolerance : float, optional, default=1.0e-6
+        AGS convergence tolerance. It bounds the relative change with the ``'pointwise'``
+        check and the change in the units of the flux with the ``'l2'`` check. Must be at
+        least ``1.0e-18``.
+    ags_convergence_check : {'pointwise', 'l2'}, optional, default='pointwise'
+        AGS convergence check. ``'pointwise'`` measures the largest change of any flux moment
+        relative to the local flux, and ``'l2'`` the absolute L2 norm of the change of all flux
+        moments.
+    ags_groupset_order : {'ascending', 'descending', 'auto'}, optional, default='ascending'
+        Order in which the AGS iteration solves the groupsets. ``'ascending'`` solves groupset
+        0 first, from high to low energy, ``'descending'`` the last groupset first, and
+        ``'auto'`` ascends in forward mode and descends in adjoint mode. Use ``'auto'`` for
+        adjoint problems with several groupsets.
 
     Notes
     -----
@@ -2504,6 +2489,22 @@ WrapTransient(py::module& slv)
     compute_balance : bool, optional, default=False
         If true, print the timestep balance table (the one :meth:`ComputeBalanceTable`
         returns) after every timestep, whether taken by :meth:`Execute` or :meth:`Advance`.
+    max_ags_iterations : int, optional, default=100
+        Maximum number of across-groupset (AGS) iterations per time step. Used only when the
+        problem has more than one groupset. Must be at least 1.
+    ags_tolerance : float, optional, default=1.0e-6
+        AGS convergence tolerance. It bounds the relative change with the ``'pointwise'``
+        check and the change in the units of the flux with the ``'l2'`` check. Must be at
+        least ``1.0e-18``.
+    ags_convergence_check : {'pointwise', 'l2'}, optional, default='pointwise'
+        AGS convergence check. ``'pointwise'`` measures the largest change of any flux moment
+        relative to the local flux, and ``'l2'`` the absolute L2 norm of the change of all flux
+        moments.
+    ags_groupset_order : {'ascending', 'descending', 'auto'}, optional, default='ascending'
+        Order in which the AGS iteration solves the groupsets. ``'ascending'`` solves groupset
+        0 first, from high to low energy, ``'descending'`` the last groupset first, and
+        ``'auto'`` ascends in forward mode and descends in adjoint mode. Time-dependent
+        problems cannot be adjoint, so ``'auto'`` ascends here.
 
     Notes
     -----
@@ -2747,6 +2748,22 @@ WrapNLKEigen(py::module& slv)
     compute_balance: bool, default=False
         If true, print the balance table, with production scaled by ``1/k_eff``, after
         :meth:`Execute` completes.
+    max_ags_iterations: int, default=100
+        Maximum number of across-groupset (AGS) iterations per initial power iteration. Used
+        only when the problem has more than one groupset. Must be at least 1.
+    ags_tolerance: float, default=1.0e-6
+        AGS convergence tolerance. It bounds the relative change with the ``'pointwise'``
+        check and the change in the units of the flux with the ``'l2'`` check. Must be at
+        least ``1.0e-18``.
+    ags_convergence_check: {'pointwise', 'l2'}, default='pointwise'
+        AGS convergence check. ``'pointwise'`` measures the largest change of any flux moment
+        relative to the local flux, and ``'l2'`` the absolute L2 norm of the change of all flux
+        moments.
+    ags_groupset_order: {'ascending', 'descending', 'auto'}, default='ascending'
+        Order in which the AGS iteration solves the groupsets. ``'ascending'`` solves groupset
+        0 first, from high to low energy, ``'descending'`` the last groupset first, and
+        ``'auto'`` ascends in forward mode and descends in adjoint mode. Use ``'auto'`` for
+        adjoint problems with several groupsets.
 
     Notes
     -----
@@ -2892,8 +2909,8 @@ WrapPIteration(py::module& slv)
         :meth:`Execute` starts. ``0`` disables it.
     sweeps_per_update: int, default = 0
         Maximum number of within-group iterations of each groupset in each across-groupset (AGS)
-        pass of a power iteration. A power iteration makes one AGS pass unless
-        ``max_ags_iterations`` is set. The number of sweeps depends on the within-group method:
+        pass of a power iteration. A power iteration makes up to ``max_ags_iterations`` AGS
+        passes, one by default. The number of sweeps depends on the within-group method:
         an iteration is one sweep with ``classic_richardson``, and the PETSc methods make
         additional sweeps, for the right-hand side and to rebuild the angular flux. ``0``
         selects 1. Use 2: it changes the total
@@ -2904,11 +2921,28 @@ WrapPIteration(py::module& slv)
     compute_balance: bool, default=False
         If true, print the balance table, with production scaled by ``1/k_eff``, after
         :meth:`Execute` completes.
+    max_ags_iterations: int, default=1
+        Maximum number of across-groupset (AGS) iterations per power iteration. Used only when
+        the problem has more than one groupset. Must be at least 1.
+    ags_tolerance: float, default=1.0e-6
+        AGS convergence tolerance. It bounds the relative change with the ``'pointwise'``
+        check and the change in the units of the flux with the ``'l2'`` check. Must be at
+        least ``1.0e-18``.
+    ags_convergence_check: {'pointwise', 'l2'}, default='pointwise'
+        AGS convergence check. ``'pointwise'`` measures the largest change of any flux moment
+        relative to the local flux, and ``'l2'`` the absolute L2 norm of the change of all flux
+        moments.
+    ags_groupset_order: {'ascending', 'descending', 'auto'}, default='ascending'
+        Order in which the AGS iteration solves the groupsets. ``'ascending'`` solves groupset
+        0 first, from high to low energy, ``'descending'`` the last groupset first, and
+        ``'auto'`` ascends in forward mode and descends in adjoint mode. Use ``'auto'`` for
+        adjoint problems with several groupsets.
 
     Notes
     -----
-    With more than one groupset, each power iteration makes one across-groupset pass unless the
-    problem sets ``max_ags_iterations``.
+    With more than one groupset, each power iteration makes up to ``max_ags_iterations``
+    across-groupset passes, one by default. The fission source is lagged anyway, so the power
+    iteration converges the coupling between groupsets together with the fission source.
 
     If the problem was constructed with ``options={'read_restart_path': ...}``,
     restart data is read during :meth:`Initialize`. If it was constructed with

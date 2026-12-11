@@ -217,7 +217,6 @@ def build_problem(grid, xs, source, pquad, boundaries, sweep_type):
         boundary_conditions=boundaries,
         volumetric_sources=[source],
         options={
-            "max_ags_iterations": 1,
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
@@ -226,7 +225,7 @@ def build_problem(grid, xs, source, pquad, boundaries, sweep_type):
 
 
 def solve(problem):
-    solver = SteadyStateSourceSolver(problem=problem)
+    solver = SteadyStateSourceSolver(problem=problem, max_ags_iterations=1)
     solver.Initialize()
     solver.Execute()
     leakage = problem.ComputeLeakage(["xmin", "xmax", "ymin", "ymax"])
@@ -269,7 +268,7 @@ if __name__ == "__main__":
         mutable_problem = build_problem(
             grid, xs, source, pquad, boundary_cases[0]["boundaries"], sweep_type
         )
-        mutable_solver = SteadyStateSourceSolver(problem=mutable_problem)
+        mutable_solver = SteadyStateSourceSolver(problem=mutable_problem, max_ags_iterations=1)
         mutable_solver.Initialize()
 
         for i, case in enumerate(boundary_cases):

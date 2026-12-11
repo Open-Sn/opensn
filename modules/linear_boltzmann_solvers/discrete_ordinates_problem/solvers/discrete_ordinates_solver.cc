@@ -22,14 +22,73 @@ DiscreteOrdinatesSolver::GetInputParameters()
 
   params.AddRequiredParameter<std::shared_ptr<Problem>>("problem",
                                                         "An existing discrete ordinates problem");
+  params.AddOptionalParameter("max_ags_iterations",
+                              100,
+                              "Maximum number of across-groupset iterations per transport solve. "
+                              "Used only when the problem has more than one groupset.");
+  params.AddOptionalParameter(
+    "ags_tolerance",
+    1.0e-6,
+    "Across-groupset convergence tolerance. It bounds the relative change with the pointwise "
+    "check, and the change in the units of the flux with the l2 check.");
+  params.AddOptionalParameter("ags_convergence_check",
+                              "pointwise",
+                              "Convergence check of the across-groupset iteration: "
+                              "`\"pointwise\"`, the largest change of any flux moment relative to "
+                              "the local flux, or `\"l2\"`, the absolute L2 norm of the change of "
+                              "all flux moments.");
+  params.AddOptionalParameter(
+    "ags_groupset_order",
+    "ascending",
+    "Order in which the across-groupset iteration solves the groupsets: `\"ascending\"`, groupset "
+    "0 first, from high to low energy, `\"descending\"`, the last groupset first, from low to high "
+    "energy, or `\"auto\"`, ascending in forward mode and descending in adjoint mode.");
+  params.ConstrainParameterRange("max_ags_iterations", AllowableRangeLowLimit::New(1));
+  params.ConstrainParameterRange("ags_tolerance", AllowableRangeLowLimit::New(1.0e-18));
+  params.ConstrainParameterRange("ags_convergence_check",
+                                 AllowableRangeList::New({"pointwise", "l2"}));
+  params.ConstrainParameterRange("ags_groupset_order",
+                                 AllowableRangeList::New({"ascending", "descending", "auto"}));
 
   return params;
 }
 
 DiscreteOrdinatesSolver::DiscreteOrdinatesSolver(const InputParameters& params)
   : Solver(params),
-    do_problem_(params.GetSharedPtrParam<Problem, DiscreteOrdinatesProblem>("problem"))
+    do_problem_(params.GetSharedPtrParam<Problem, DiscreteOrdinatesProblem>("problem")),
+    max_ags_iterations_(params.GetParamValue<unsigned int>("max_ags_iterations")),
+    ags_tolerance_(params.GetParamValue<double>("ags_tolerance")),
+    ags_pointwise_convergence_(params.GetParamValue<std::string>("ags_convergence_check") ==
+                               "pointwise")
 {
+  const auto order = params.GetParamValue<std::string>("ags_groupset_order");
+  ags_groupset_order_ = order == "descending" ? AGSGroupsetOrder::DESCENDING
+                        : order == "auto"     ? AGSGroupsetOrder::AUTO
+                                              : AGSGroupsetOrder::ASCENDING;
+}
+
+ScopedRestore
+DiscreteOrdinatesSolver::ApplyAGSSettings() const
+{
+  auto ags_solver = do_problem_->GetAGSSolver();
+  OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
+  const unsigned int max_iterations = ags_solver->GetMaxIterations();
+  const double tolerance = ags_solver->GetTolerance();
+  const bool pointwise = ags_solver->IsPointwiseConvergence();
+  const AGSGroupsetOrder order = ags_solver->GetGroupsetOrder();
+  if (do_problem_->GetNumGroupsets() > 1)
+    ags_solver->SetMaxIterations(max_ags_iterations_);
+  ags_solver->SetTolerance(ags_tolerance_);
+  ags_solver->SetPointwiseConvergence(ags_pointwise_convergence_);
+  ags_solver->SetGroupsetOrder(ags_groupset_order_);
+  return ScopedRestore(
+    [ags_solver, max_iterations, tolerance, pointwise, order]
+    {
+      ags_solver->SetMaxIterations(max_iterations);
+      ags_solver->SetTolerance(tolerance);
+      ags_solver->SetPointwiseConvergence(pointwise);
+      ags_solver->SetGroupsetOrder(order);
+    });
 }
 
 void

@@ -84,8 +84,8 @@ SteadyStateSourceSolver::ExecuteSolver()
   do_problem_->ZeroQMoments();
   do_problem_->RequireSourceMoments();
 
-  auto& ags_solver = *do_problem_->GetAGSSolver();
-  ags_solver.Solve();
+  const auto ags_settings = ApplyAGSSettings();
+  do_problem_->GetAGSSolver()->Solve();
   converged_ = CheckTransportSolveConverged("The steady-state solve");
   do_problem_->RecordBoundaryInflow();
 

@@ -105,7 +105,6 @@ if __name__ == "__main__":
             {"name": "zmax", "type": "isotropic", "group_strength": bsrc},
         ],
         options={
-            "max_ags_iterations": 50,
             "fused_aao_sweep": bool(globals().get("fused_aao_sweep", False)),
             **({"fused_aao_lanes": int(fused_aao_lanes)} if "fused_aao_lanes" in globals() else {}),
         },
@@ -113,7 +112,7 @@ if __name__ == "__main__":
     )
 
     # Initialize and Execute Solver
-    ss_solver = SteadyStateSourceSolver(problem=phys)
+    ss_solver = SteadyStateSourceSolver(problem=phys, max_ags_iterations=50)
     ss_solver.Initialize()
     ss_solver.Execute()
 

@@ -151,13 +151,13 @@ if __name__ == "__main__":
             options={
                 "save_angular_flux": True,
                 "adjoint": adjoint,
-                "max_ags_iterations": 500,
-                "ags_tolerance": 1.0e-13,
             },
         )
 
     def solve(problem):
-        solver = SteadyStateSourceSolver(problem=problem)
+        solver = SteadyStateSourceSolver(
+            problem=problem, max_ags_iterations=500, ags_tolerance=1.0e-13
+        )
         solver.Initialize()
         solver.Execute()
 

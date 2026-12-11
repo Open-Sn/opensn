@@ -23,6 +23,8 @@ public:
       wgs_solvers_(std::move(wgs_solvers)),
       max_iterations_(100),
       tolerance_(1.0e-6),
+      pointwise_convergence_(true),
+      groupset_order_(AGSGroupsetOrder::ASCENDING),
       verbose_(true)
   {
   }
@@ -43,6 +45,15 @@ public:
 
   void SetMaxIterations(unsigned int max_iterations) { max_iterations_ = max_iterations; }
 
+  /// True when the convergence test uses the pointwise relative change, false for the L2 change.
+  bool IsPointwiseConvergence() const { return pointwise_convergence_; }
+
+  void SetPointwiseConvergence(bool pointwise) { pointwise_convergence_ = pointwise; }
+
+  AGSGroupsetOrder GetGroupsetOrder() const { return groupset_order_; }
+
+  void SetGroupsetOrder(AGSGroupsetOrder order) { groupset_order_ = order; }
+
   const IterationSummary& GetLastSolveSummary() const { return last_solve_; }
 
 private:
@@ -50,6 +61,8 @@ private:
   std::vector<std::shared_ptr<LinearSolver>> wgs_solvers_;
   unsigned int max_iterations_;
   double tolerance_;
+  bool pointwise_convergence_;
+  AGSGroupsetOrder groupset_order_;
   bool verbose_;
   IterationSummary last_solve_;
   /// Why the last solve could not stop after one pass over the groupsets (empty when it could). A

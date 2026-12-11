@@ -73,11 +73,12 @@ def solve(xs, method):
         volumetric_sources=[VolumetricSource(block_ids=[0], group_strength=Q)],
         boundary_conditions=[{"name": name, "type": "reflecting"}
                              for name in ("xmin", "xmax", "ymin", "ymax")],
-        options={"verbose_inner_iterations": False, "max_ags_iterations": 2000,
-                 "ags_tolerance": 1.0e-12},
+        options={"verbose_inner_iterations": False},
         sweep_type=globals().get("sweep_type", "AAH"),
     )
-    solver = SteadyStateSourceSolver(problem=problem)
+    solver = SteadyStateSourceSolver(
+        problem=problem, max_ags_iterations=2000, ags_tolerance=1.0e-12
+    )
     solver.Initialize()
     solver.Execute()
     error = 0.0

@@ -192,9 +192,8 @@ AGSLinearSolver::Solve()
   CaliperRegionScope cali_ags("AGS", CaliperAGSScopeDepth());
   const bool is_multi_groupset = wgs_solvers_.size() > 1;
   const auto& options = lbs_problem_.GetOptions();
-  const bool descending =
-    options.ags_groupset_order == AGSGroupsetOrder::DESCENDING or
-    (options.ags_groupset_order == AGSGroupsetOrder::AUTO and options.adjoint);
+  const bool descending = groupset_order_ == AGSGroupsetOrder::DESCENDING or
+                          (groupset_order_ == AGSGroupsetOrder::AUTO and options.adjoint);
   // The groupset solvers in the order of solution.
   auto ordered_solvers = wgs_solvers_;
   if (descending)
@@ -267,7 +266,7 @@ AGSLinearSolver::Solve()
     std::stringstream iter_stats;
     iter_stats << "AGS iteration = " << iter;
 
-    if (measures_change and lbs_problem_.GetOptions().ags_pointwise_convergence)
+    if (measures_change and pointwise_convergence_)
     {
       double pw_change = ComputePointwisePhiChange(lbs_problem_, phi_old);
       last_error = pw_change;
@@ -330,8 +329,7 @@ AGSLinearSolver::Solve()
   last_solve_.status = reports_as_iteration
                          ? IterationStatusFromSolve(converged, true, inner_status)
                          : IterationStatus::NONE;
-  last_solve_.metric_name =
-    lbs_problem_.GetOptions().ags_pointwise_convergence ? "pw_change" : "l2_change";
+  last_solve_.metric_name = pointwise_convergence_ ? "pw_change" : "l2_change";
   last_solve_.metric_value = last_error;
   if (print_ags_stats and (last_solve_.status == IterationStatus::FAILED or
                            last_solve_.status == IterationStatus::LIMIT))
