@@ -120,9 +120,8 @@ const std::vector<ParticleType> kFourGroupExpected = {
 const std::string kNNPPTypes =
   Section("PARTICLE_TYPES", {"0 neutron", "1 neutron", "2 photon", "3 photon"});
 
-/// Transfers of two moments with neutron-to-photon yields in moment 0. In (moment, from, to)
-/// order the first crossing transfer is (0, 0, 2). It is neither the first nor the last crossing
-/// in the order of the file or of the stored rows, and moment 1 crosses too.
+/// Transfers of two moments with neutron-to-photon yields in moment 0, listed out of order, and a
+/// neutron-to-photon transfer in moment 1 too.
 const std::string kCrossingTransfers = "TRANSFER_MOMENTS_BEGIN\n"
                                        "M_GFROM_GTO_VAL 0 0 0 0.5\n"
                                        "M_GFROM_GTO_VAL 0 0 1 0.125\n"
@@ -138,8 +137,7 @@ const std::string kCrossingTransfers = "TRANSFER_MOMENTS_BEGIN\n"
                                        "M_GFROM_GTO_VAL 1 1 2 0.0078125\n"
                                        "TRANSFER_MOMENTS_END\n";
 
-/// Two moments; only moment 1 crosses species. In (moment, from, to) order the first crossing
-/// is (1, 0, 2).
+/// Two moments; only moment 1 crosses species.
 const std::string kMomentOneCrossing = "TRANSFER_MOMENTS_BEGIN\n"
                                        "M_GFROM_GTO_VAL 0 0 0 0.5\n"
                                        "M_GFROM_GTO_VAL 0 0 1 0.125\n"
@@ -320,77 +318,79 @@ TEST(XSFileParticleTypesTest, CombineMergesNeutronsLikeOtherSpecies)
   EXPECT_THROW(MultiGroupXS::Combine({{none, 0.5}, {np, 0.5}, {pp, 0.5}}), std::logic_error);
 }
 
-TEST(XSFileParticleTypesTest, CrossingTransfersNeedAbsorption)
+TEST(XSFileParticleTypesTest, CrossingTransfersAreLeftOutOfTheAbsorption)
 {
-  // Refused with the section, naming the first crossing in (moment, from, to) order.
+  // Without SIGMA_A a file whose transfers cross species loads. A moment-0 transfer to a group of
+  // another species produces that species, so only the transfers to groups of the same species
+  // are subtracted from sigma_t (values exact in binary).
   const auto header2 = std::string("NUM_GROUPS 4\nNUM_MOMENTS 2\n") +
                        "SIGMA_T_BEGIN\n0 1.0\n1 2.0\n2 0.5\n3 0.25\nSIGMA_T_END\n";
+  const std::vector<ParticleType> nnpp = {
+    ParticleType::NEUTRON, ParticleType::NEUTRON, ParticleType::PHOTON, ParticleType::PHOTON};
   {
-    const auto message = RefusalNamingTheFile(header2 + kNNPPTypes + kCrossingTransfers);
-    EXPECT_TRUE(Contains(message, "(moment 0, from group 0, to group 2)")) << message;
-    EXPECT_TRUE(Contains(message, "from neutron to photon")) << message;
-    EXPECT_TRUE(Contains(message, "SIGMA_A must be given")) << message;
-    EXPECT_THROW(Load(header2 + kNNPPTypes + kCrossingTransfers), std::logic_error);
+    const auto message = ReadError(header2 + kNNPPTypes + kCrossingTransfers);
+    ASSERT_TRUE(message.empty()) << message;
+    const auto typed = Load(header2 + kNNPPTypes + kCrossingTransfers);
+    EXPECT_EQ(typed.GetParticleTypes(), nnpp);
+    // Group 0 keeps 0 -> 0 and 0 -> 1 (0.625) and leaves out 0 -> 2 and 0 -> 3; group 1 keeps
+    // 1 -> 1 (1.5) and leaves out 1 -> 2 and 1 -> 3; the photon groups transfer only to photons.
+    EXPECT_EQ(typed.GetSigmaAbsorption(), (std::vector<double>{0.375, 0.5, 0.3125, 0.125}));
+    // Without the section every transfer counts.
+    const auto plain = Load(header2 + kCrossingTransfers);
+    EXPECT_EQ(plain.GetSigmaAbsorption(), (std::vector<double>{0.28125, 0.125, 0.3125, 0.125}));
+    // The section order in the file does not matter.
+    const auto later = Load(header2 + kCrossingTransfers + kNNPPTypes);
+    EXPECT_EQ(later.GetSigmaAbsorption(), typed.GetSigmaAbsorption());
   }
 
-  // Any moment counts: here only moment 1 crosses species.
+  // Only moment 0 counts: when only moment 1 crosses species, the absorption is that of the file
+  // without the section.
   {
-    const auto message = RefusalNamingTheFile(header2 + kMomentOneCrossing + kNNPPTypes);
-    EXPECT_TRUE(Contains(message, "(moment 1, from group 0, to group 2)")) << message;
-    EXPECT_TRUE(Contains(message, "SIGMA_A must be given")) << message;
+    const auto typed = Load(header2 + kMomentOneCrossing + kNNPPTypes);
+    const auto plain = Load(header2 + kMomentOneCrossing);
+    EXPECT_EQ(typed.GetSigmaAbsorption(), (std::vector<double>{0.375, 0.5, 0.3125, 0.125}));
+    EXPECT_EQ(typed.GetSigmaAbsorption(), plain.GetSigmaAbsorption());
   }
 
-  // Photon-to-neutron transfers cross too.
+  // A photon-to-neutron transfer is left out of the photon group's absorption.
   {
-    const auto message = RefusalNamingTheFile(
-      header2 + kNNPPTypes +
-      "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.5\nM_GFROM_GTO_VAL 0 3 1 0.0625\n"
-      "TRANSFER_MOMENTS_END\n");
-    EXPECT_TRUE(Contains(message, "(moment 0, from group 3, to group 1)")) << message;
-    EXPECT_TRUE(Contains(message, "from photon to neutron")) << message;
+    const std::string reverse = "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.5\n"
+                                "M_GFROM_GTO_VAL 0 3 1 0.0625\nTRANSFER_MOMENTS_END\n";
+    EXPECT_EQ(Load(header2 + kNNPPTypes + reverse).GetSigmaAbsorption(),
+              (std::vector<double>{0.5, 2.0, 0.5, 0.25}));
+    EXPECT_EQ(Load(header2 + reverse).GetSigmaAbsorption(),
+              (std::vector<double>{0.5, 2.0, 0.5, 0.1875}));
   }
 
-  // A negative entry is nonzero: here the only crossing is a moment-1 neutron-to-photon entry
-  // written negative, as higher moments of a production matrix often are.
+  // A negative crossing entry is left out like a positive one.
   {
     const std::string negative = "TRANSFER_MOMENTS_BEGIN\n"
                                  "M_GFROM_GTO_VAL 0 0 0 0.5\n"
-                                 "M_GFROM_GTO_VAL 0 0 1 0.125\n"
+                                 "M_GFROM_GTO_VAL 0 0 2 -0.0625\n"
                                  "M_GFROM_GTO_VAL 0 2 3 0.0625\n"
-                                 "M_GFROM_GTO_VAL 1 0 0 0.25\n"
                                  "M_GFROM_GTO_VAL 1 0 2 -0.0625\n"
                                  "TRANSFER_MOMENTS_END\n";
-    const auto message = RefusalNamingTheFile(header2 + kNNPPTypes + negative);
-    EXPECT_TRUE(Contains(message,
-                         "(moment 1, from group 0, to group 2) transfers from neutron to "
-                         "photon"))
-      << message;
-    EXPECT_TRUE(Contains(message, "SIGMA_A must be given")) << message;
-    EXPECT_THROW(Load(header2 + kNNPPTypes + negative), std::logic_error);
-    EXPECT_NO_THROW(Load(header2 + kNNPPTypes + negative + kFourGroupAbsorption));
-    EXPECT_NO_THROW(Load(header2 + negative));
+    EXPECT_EQ(Load(header2 + kNNPPTypes + negative).GetSigmaAbsorption(),
+              (std::vector<double>{0.5, 2.0, 0.4375, 0.25}));
+    EXPECT_EQ(Load(header2 + negative).GetSigmaAbsorption(),
+              (std::vector<double>{0.5625, 2.0, 0.4375, 0.25}));
   }
 
-  // With SIGMA_A the same data load, with the absorption as given.
+  // An explicit SIGMA_A is kept as given, whatever the transfers.
   {
     const auto xs = Load(header2 + kNNPPTypes + kCrossingTransfers + kFourGroupAbsorption);
-    const std::vector<double> sigma_a = {0.5, 1.0, 0.25, 0.125};
-    EXPECT_EQ(xs.GetSigmaAbsorption(), sigma_a);
-    const std::vector<ParticleType> nnpp = {
-      ParticleType::NEUTRON, ParticleType::NEUTRON, ParticleType::PHOTON, ParticleType::PHOTON};
+    EXPECT_EQ(xs.GetSigmaAbsorption(), (std::vector<double>{0.5, 1.0, 0.25, 0.125}));
     EXPECT_EQ(xs.GetParticleTypes(), nnpp);
-  }
-  {
-    const auto xs = Load(header2 + kMomentOneCrossing + kFourGroupAbsorption + kNNPPTypes);
-    EXPECT_EQ(xs.GetParticleTypes().size(), 4U);
+    const auto xs1 = Load(header2 + kMomentOneCrossing + kFourGroupAbsorption + kNNPPTypes);
+    EXPECT_EQ(xs1.GetSigmaAbsorption(), (std::vector<double>{0.5, 1.0, 0.25, 0.125}));
   }
 }
 
-TEST(XSFileParticleTypesTest, ExplicitZeroTransfersDoNotCrossSpecies)
+TEST(XSFileParticleTypesTest, CrossingTransferValuesDoNotChangeTheTypedAbsorption)
 {
-  // A transfer between species written as 0.0 transfers nothing, so it is not a crossing: without
-  // SIGMA_A the file loads, with the absorption inferred as without the section. The same entry
-  // with a nonzero value is a crossing.
+  // With the section the absorption does not depend on the transfers between species: written as
+  // 0.0, tiny, or large, they give the same absorption. Without the section a moment-0 crossing
+  // counts as absorption and a moment-1 one does not.
   const auto header2 = std::string("NUM_GROUPS 4\nNUM_MOMENTS 2\n") +
                        "SIGMA_T_BEGIN\n0 1.0\n1 2.0\n2 0.5\n3 0.25\nSIGMA_T_END\n";
   // The entries (0, 0, 2), (0, 1, 3) and (1, 3, 1) cross species, in (moment, from, to) order.
@@ -414,39 +414,26 @@ TEST(XSFileParticleTypesTest, ExplicitZeroTransfersDoNotCrossSpecies)
   };
   const std::vector<ParticleType> nnpp = {
     ParticleType::NEUTRON, ParticleType::NEUTRON, ParticleType::PHOTON, ParticleType::PHOTON};
+  const std::vector<double> same_species = {0.375, 0.5, 0.4375, 0.25};
 
-  // Every crossing entry 0.0, in both moments.
-  {
-    const auto zeros = transfers("0.0", "0.0", "0.0");
-    const auto message = ReadError(header2 + kNNPPTypes + zeros);
-    ASSERT_TRUE(message.empty()) << message;
-    const auto typed = Load(header2 + kNNPPTypes + zeros);
-    const auto plain = Load(header2 + zeros);
-    const std::vector<double> inferred = {0.375, 0.5, 0.4375, 0.25};
-    EXPECT_EQ(plain.GetSigmaAbsorption(), inferred);
-    EXPECT_EQ(typed.GetSigmaAbsorption(), inferred);
-    EXPECT_EQ(typed.GetParticleTypes(), nnpp);
-  }
-
-  // One crossing entry nonzero, however small: refused, naming that entry and not the zeros
-  // before it.
-  const std::vector<std::pair<std::string, std::string>> cases = {
-    {transfers("1.0e-300", "0.0", "0.0"),
-     "(moment 0, from group 0, to group 2) transfers from neutron to photon"},
-    {transfers("0.0", "0.125", "0.0"),
-     "(moment 0, from group 1, to group 3) transfers from neutron to photon"},
-    {transfers("0.0", "0.0", "0.0625"),
-     "(moment 1, from group 3, to group 1) transfers from photon to neutron"},
+  // (transfers, absorption without the section)
+  const std::vector<std::pair<std::string, std::vector<double>>> cases = {
+    {transfers("0.0", "0.0", "0.0"), same_species},
+    {transfers("1.0e-300", "0.0", "0.0"), same_species},
+    {transfers("0.0", "0.125", "0.0"), {0.375, 0.375, 0.4375, 0.25}},
+    {transfers("0.0", "0.0", "0.0625"), same_species},
+    {transfers("0.25", "0.25", "0.5"), {0.125, 0.25, 0.4375, 0.25}},
   };
-  for (const auto& [data, reason] : cases)
+  for (const auto& [data, plain_absorption] : cases)
   {
     SCOPED_TRACE(data);
-    const auto typed = Cat(header2, kNNPPTypes, data);
-    const auto message = RefusalNamingTheFile(typed);
-    EXPECT_TRUE(Contains(message, reason)) << message;
-    EXPECT_TRUE(Contains(message, "SIGMA_A must be given")) << message;
-    EXPECT_THROW(Load(typed), std::logic_error);
-    EXPECT_NO_THROW(Load(header2 + data));
+    const auto typed_text = std::string(header2).append(kNNPPTypes).append(data);
+    const auto message = ReadError(typed_text);
+    ASSERT_TRUE(message.empty()) << message;
+    const auto typed = Load(typed_text);
+    EXPECT_EQ(typed.GetParticleTypes(), nnpp);
+    EXPECT_EQ(typed.GetSigmaAbsorption(), same_species);
+    EXPECT_EQ(Load(header2 + data).GetSigmaAbsorption(), plain_absorption);
   }
 }
 

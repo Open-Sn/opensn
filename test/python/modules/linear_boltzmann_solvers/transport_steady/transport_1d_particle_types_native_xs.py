@@ -20,8 +20,11 @@ Checks:
     file has no stopping power, so the problem is solved without CSDA and gives the same fluxes.
   PTYPES_NE_CSDA_REFUSED: 1 when a problem with csda_enabled=True and that file is refused for
     lack of stopping power.
-  PTYPES_NO_SIGMA_A_REFUSED: 1 when the file without SIGMA_A is refused (its transfer 0 -> 1
-    crosses species).
+  PTYPES_NP_PARTICLE_TYPES: 1 when xs.particle_types reads ["neutron", "photon"].
+  PTYPES_NOSA_SIGMA_A_0, PTYPES_NOSA_SIGMA_A_1: the file without SIGMA_A loads, and its absorption
+    counts only the transfers to groups of the same species: (1 - 0.5, 0.1 - 0.02) = (0.5, 0.08)
+    exactly, not 1 - (0.5 + 0.3) in group 0.
+  PTYPES_NOSA_PHI_0_AVG, PTYPES_NOSA_PHI_1_AVG: the group fluxes of that file, as above.
 """
 
 import os
@@ -130,7 +133,8 @@ def group_averages(xs):
 
 
 if __name__ == "__main__":
-    phi_np = group_averages(load_xs("np", xs_text("photon")))
+    xs_np = load_xs("np", xs_text("photon"))
+    phi_np = group_averages(xs_np)
     xs_ne = load_xs("ne", xs_text("electron"))
     phi_ne = group_averages(xs_ne)
 
@@ -141,12 +145,8 @@ if __name__ == "__main__":
         if "nonzero stopping power" in str(err):
             csda_refused = 1
 
-    no_sigma_a_refused = 0
-    try:
-        load_xs("np_no_sigma_a", xs_text("photon", with_sigma_a=False))
-    except Exception as err:
-        if "SIGMA_A must be given" in str(err):
-            no_sigma_a_refused = 1
+    xs_nosa = load_xs("np_no_sigma_a", xs_text("photon", with_sigma_a=False))
+    phi_nosa = group_averages(xs_nosa)
 
     if rank == 0:
         print(f"PTYPES_NP_PHI_0_AVG={phi_np[0]:.17e}")
@@ -154,4 +154,8 @@ if __name__ == "__main__":
         print(f"PTYPES_NE_PHI_0_AVG={phi_ne[0]:.17e}")
         print(f"PTYPES_NE_PHI_1_AVG={phi_ne[1]:.17e}")
         print(f"PTYPES_NE_CSDA_REFUSED={csda_refused}")
-        print(f"PTYPES_NO_SIGMA_A_REFUSED={no_sigma_a_refused}")
+        print(f"PTYPES_NP_PARTICLE_TYPES={int(xs_np.particle_types == ['neutron', 'photon'])}")
+        print(f"PTYPES_NOSA_SIGMA_A_0={xs_nosa.sigma_a[0]:.17e}")
+        print(f"PTYPES_NOSA_SIGMA_A_1={xs_nosa.sigma_a[1]:.17e}")
+        print(f"PTYPES_NOSA_PHI_0_AVG={phi_nosa[0]:.17e}")
+        print(f"PTYPES_NOSA_PHI_1_AVG={phi_nosa[1]:.17e}")
