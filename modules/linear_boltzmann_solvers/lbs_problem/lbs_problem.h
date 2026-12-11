@@ -377,6 +377,10 @@ public:
    */
   double ComputeFieldFunctionPowerScaleFactor(double power_normalization_target) const;
 
+  /**
+   * Reads restart data. `extra_reader` receives this rank's restart file, or rank 0's file when
+   * this rank has no file of its own.
+   */
   bool ReadRestartData(const RestartDataHook& extra_reader = {},
                        const std::filesystem::path& read_path = {},
                        bool allow_transient_initialization_from_steady = false);

@@ -128,6 +128,80 @@ leakage rates. The transient balance table reports these rates at
 statement holds for the last step; it is at the level of the iterative
 tolerances for any :math:`\theta`.
 
+BDF2
+----
+
+With ``time_scheme="bdf2"`` the transient solver uses the second-order backward
+differentiation formula with variable steps. For the step
+:math:`\Delta t = \Delta t_n` that follows a step :math:`\Delta t_{n-1}`, with
+the step ratio :math:`\omega = \Delta t_n/\Delta t_{n-1}`, the formula
+
+.. math::
+
+   \frac{1}{v\Delta t}\left[\frac{1+2\omega}{1+\omega}\psi^{n+1}
+   - (1+\omega)\psi^n + \frac{\omega^2}{1+\omega}\psi^{n-1}\right]
+   + \vec{\Omega}\cdot\vec{\nabla}\psi^{n+1} + \sigma_t\psi^{n+1}
+   = S\bigl(\psi^{n+1}\bigr) + Q\bigl(t^{n+1}\bigr)
+
+is solved as a backward-Euler step of size :math:`\theta_n\Delta t` from a
+starting state :math:`\hat\psi`,
+
+.. math::
+
+   \frac{\psi^{n+1} - \hat\psi}{v\,\theta_n\Delta t}
+   + \vec{\Omega}\cdot\vec{\nabla}\psi^{n+1} + \sigma_t\psi^{n+1}
+   = S\bigl(\psi^{n+1}\bigr) + Q\bigl(t^{n+1}\bigr),
+
+.. math::
+
+   \theta_n = \frac{1+\omega}{1+2\omega}, \qquad
+   w = \frac{\omega^2}{1+2\omega}, \qquad
+   \hat\psi = (1+w)\,\psi^n - w\,\psi^{n-1} .
+
+For constant steps, :math:`\theta_n = 2/3` and
+:math:`\hat\psi = (4\psi^n - \psi^{n-1})/3`. The sweep adds
+:math:`1/(v\theta_n\Delta t)` to the total cross section and
+:math:`\hat\psi/(v\theta_n\Delta t)` to the source, and the WGDSA and TGDSA
+operators use the time absorption :math:`\tau_g = 1/(v_g\theta_n\Delta t)`.
+The solution is :math:`\psi^{n+1}` itself, with no extrapolation. Sources and
+boundary conditions are evaluated at :math:`t^{n+1}`.
+
+The precursors use the same formula,
+
+.. math::
+
+   C_j^{n+1} = \frac{\hat C_j + \theta_n\Delta t\,\gamma_j F_d\phi^{n+1}}
+   {1 + \theta_n\Delta t\,\lambda_j}, \qquad
+   \hat C_j = (1+w)\,C_j^n - w\,C_j^{n-1},
+
+and the delayed source of the step is its implicit part proportional to
+:math:`\phi^{n+1}` plus
+:math:`\chi_{d,j}\lambda_j \hat C_j/(1+\theta_n\Delta t\lambda_j)`.
+
+The first step after the solver is initialized has no previous level and uses
+:math:`\omega = 0`, which is backward Euler. Its local error is
+:math:`O(\Delta t^2)`, so the transient remains second-order accurate. The
+method is zero-stable for :math:`\omega < 1 + \sqrt{2}`, and the solver
+rejects a step with :math:`\omega \ge 1 + \sqrt{2}`. BDF2 is L-stable: it damps modes much faster
+than the time step, which Crank-Nicolson does not. For smooth solutions and
+constant steps, its error is about four times that of Crank-Nicolson: the
+leading local errors per unit time are
+:math:`\tfrac{1}{3}\Delta t^2\,\partial_t^3\psi` and
+:math:`\tfrac{1}{12}\Delta t^2\,\partial_t^3\psi` in magnitude.
+
+With the rates :math:`R = P + I - A - L` evaluated at :math:`t^{n+1}`, the
+step satisfies
+:math:`N^{n+1} - \hat N = \theta_n\Delta t\,R\bigl(t^{n+1}\bigr)` with
+:math:`\hat N = (1+w)N^n - w N^{n-1}`, so
+
+.. math::
+
+   N^{n+1} - N^n = \theta_n\Delta t\,R\bigl(t^{n+1}\bigr)
+   + w\bigl(N^n - N^{n-1}\bigr).
+
+The transient balance table reports the rates at :math:`t^{n+1}` and this
+predicted inventory change.
+
 Initial state
 -------------
 

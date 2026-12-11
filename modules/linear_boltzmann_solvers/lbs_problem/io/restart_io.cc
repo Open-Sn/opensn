@@ -584,7 +584,7 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
     success &= ReadProblemRestartData(
       local_writer_file.Id(), allow_transient_initialization_from_steady, not same_partition);
     if (extra_reader)
-      success &= extra_reader(header_file.Id());
+      success &= extra_reader(local_writer_file.Id());
   }
 
   if (success)

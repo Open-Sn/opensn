@@ -2431,7 +2431,20 @@ WrapTransient(py::module& slv)
         Absolute end time of the transient, not a duration. A solver that starts after
         another one on the same problem continues from that problem's time.
     theta : float, optional, default=0.5
-        Time differencing scheme parameter.
+        Theta of the theta scheme: 1 for backward Euler, 0.5 for Crank-Nicolson. Only for
+        ``time_scheme="theta"``.
+    time_scheme : str, optional, default="theta"
+        Time discretization. Allowed values: theta, bdf2. "theta" is the theta scheme.
+        "bdf2" is the second-order backward differentiation formula with variable steps. It
+        is L-stable, so it damps the fast modes that Crank-Nicolson leaves oscillating at
+        large time steps. Its first step after :meth:`Initialize` is a backward-Euler step.
+        Each later step must grow by less than a factor of :math:`1 + \sqrt{2}`, the limit of
+        stability. In :meth:`Advance`, a step that grows by this factor or more raises an
+        error. :meth:`Execute` limits each step to twice the previous one, so after a shorter
+        step the steps double until they reach ``dt``. After a step whose transport solve
+        raises an error, the next step is a backward-Euler step. A step rejected before its
+        solve, such as a step that grows too much, keeps the history. BDF2 stores one more
+        level of the angular flux, scalar flux, and precursors than the theta scheme.
     initial_state : str, optional, default="existing"
         Initial state for the transient solve. Allowed values: existing, zero.
         "existing" continues from the problem's current solution and time. "zero"
@@ -2448,6 +2461,10 @@ WrapTransient(py::module& slv)
     -----
     The associated problem must have ``save_angular_flux=True`` enabled. This
     is required for transient problems.
+
+    A BDF2 solver keeps the state of the previous step. Between :meth:`Initialize` and its
+    steps, only this solver may change the problem's state. After another solver or the user
+    changes it, call :meth:`Initialize` to start again with a backward-Euler step.
 
     If the problem was constructed with ``options={'read_restart_path': ...}``,
     restart data is read during :meth:`Initialize`. If it was constructed with
@@ -2471,6 +2488,10 @@ WrapTransient(py::module& slv)
     buffers in the restart. Restart files are rank-layout specific: use the same MPI rank
     count and compatible problem definition when reading files written by a
     previous run.
+
+    Restart data written by a BDF2 solver includes the state of the previous step, so the
+    resumed transient continues with BDF2 steps. A solver whose ``time_scheme`` differs from
+    the one that wrote the restart data rejects it.
     )"
   );
   transient_solver.def(
@@ -2494,6 +2515,11 @@ WrapTransient(py::module& slv)
     ----------
     theta : float
         Theta value between 1.0e-16 and 1.
+
+    Raises
+    ------
+    ValueError
+        If the solver uses ``time_scheme="bdf2"``.
     )");
   transient_solver.def(
     "Advance",
@@ -2593,7 +2619,10 @@ WrapTransient(py::module& slv)
           ``integral (1 / v_g) * phi_new dV`` summed over groups and the full domain.
         - ``predicted_inventory_change``:
           Inventory change predicted by the current timestep balance, computed as
-          ``dt * balance``.
+          ``dt * balance``. For ``time_scheme="bdf2"`` it is
+          :math:`\theta_n \Delta t\,` ``balance`` :math:`+ w (N^n - N^{n-1})`, with
+          :math:`\theta_n` and :math:`w` the BDF2 coefficients of the step and :math:`N^n`
+          and :math:`N^{n-1}` the inventories at the start of this step and of the previous one.
         - ``actual_inventory_change``:
           Measured change in total particle inventory over the timestep, computed as
           ``final_inventory - initial_inventory``.
