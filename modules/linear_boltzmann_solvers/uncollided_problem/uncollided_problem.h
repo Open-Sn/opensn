@@ -102,7 +102,8 @@ protected:
     std::uint64_t boundary_id = 0;
     /// Unit outward normal of the faces of the boundary.
     Vector3 normal;
-    /// Dot product of the normal with a point of the plane.
+    /// Dot product of the normal with a point of the plane: the largest over the vertices of the
+    /// boundary, the same on every rank.
     double offset = 0.0;
     /// Shortest edge of the faces of the boundary, which scales the on-plane tolerance.
     double min_edge = 0.0;

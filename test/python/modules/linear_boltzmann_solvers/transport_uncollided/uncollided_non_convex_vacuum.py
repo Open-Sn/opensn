@@ -22,7 +22,8 @@ which faces the missing corner, is reflecting. It is planar, but the right arm l
 plane, so it is not a symmetry plane, and the problem rejects it on any number of ranks. The same
 option checks that a symmetry plane far from the origin is accepted: the top of a triangular
 prism mesh extruded to z = 1000000000.0000007, where the centroid of a triangular face rounds
-1.2e-7 below the plane of its vertices, more than the tolerance of the check.
+1.2e-7 below the plane of its vertices, more than the tolerance of the check, and that a point
+source given exactly on that plane is taken as on it, not as 1.2e-7 off it.
 
 Prints:
   NonConvexHiddenMaxFlux: the largest scalar flux at points of cells that the source cannot see
@@ -36,7 +37,7 @@ Prints:
   NonConvexReentrantPlaneRejected (reentrant_reflecting=True only): 1 if the problem was
     rejected because the mesh extends beyond the reflecting plane.
   FarReflectingPlaneAccepted (reentrant_reflecting=True only): 1 if the problem with the
-    reflecting top far from the origin was accepted.
+    reflecting top far from the origin, and a point source on it, was accepted.
 """
 
 import importlib
@@ -156,7 +157,10 @@ if __name__ == "__main__":
                 num_groups=1,
                 groupsets=[{"groups_from_to": [0, 0]}],
                 xs_map=[{"block_ids": [0], "xs": xs}],
-                point_sources=[PointSource(location=[0.1234, 0.2718, 0.5e9], strength=[1.0])],
+                point_sources=[
+                    PointSource(location=[0.1234, 0.2718, 0.5e9], strength=[1.0]),
+                    PointSource(location=[0.1234, 0.2718, top_z], strength=[1.0]),
+                ],
                 boundary_conditions=[{"name": "top", "type": "reflecting"}],
                 scattering_order=0,
                 method="ray_trace",

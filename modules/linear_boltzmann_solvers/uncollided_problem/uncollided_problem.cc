@@ -926,10 +926,12 @@ UncollidedProblem::ComputeReflectionPlanes(std::vector<std::string>& errors) con
     // crosses the plane is folded back to the domain side, so a cell beyond the plane would be
     // traced with the materials of its mirror image. The mesh must lie on the domain side of
     // the plane, as on a face of its bounding box. The distances are measured from the
-    // outermost vertex of the boundary rather than from the offset of the plane, which is
-    // taken from a face centroid: an average of coordinates far from the origin can round off
-    // the plane by more than the tolerance, while a vertex of the plane gives the same value as
-    // the others to round-off of its own coordinates, exactly so on a plane normal to an axis.
+    // outermost vertex of the boundary, which then becomes the offset of the plane, rather than
+    // from the offset taken above from a face centroid: an average of coordinates far from the
+    // origin can round off the plane by more than the tolerance, while a vertex of the plane
+    // gives the same value as the others to round-off of its own coordinates, exactly so on a
+    // plane normal to an axis. The vertex offset also places a source given on the plane
+    // exactly on it.
     constexpr double lowest = std::numeric_limits<double>::lowest();
     std::array<double, 2> extremes = {lowest, lowest}; // boundary vertices, all vertices
     for (const auto& cell : grid_->GetLocalCells())
@@ -957,7 +959,7 @@ UncollidedProblem::ComputeReflectionPlanes(std::vector<std::string>& errors) con
       errors.emplace_back(message.str());
       continue;
     }
-    planes.push_back({boundary_id, normal, offset, min_edge});
+    planes.push_back({boundary_id, normal, extremes[0], min_edge});
   }
 
   for (size_t i = 0; i < planes.size(); ++i)
