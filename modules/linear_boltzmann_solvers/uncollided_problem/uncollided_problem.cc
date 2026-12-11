@@ -1481,6 +1481,27 @@ UncollidedProblem::Execute(const std::string& file_name,
     }
   }
 
+  // Without parallel HDF5, rank 0 gathers each dataset of all ranks to write it, and a gather
+  // counts its values with an int. The largest gathers, the flux with each of its moments and
+  // the per-cell statistics of the hull tracer, are checked here, before anything is traced,
+  // rather than when they are written at the end.
+  if (opensn::mpi_comm.size() > 1 and not WritesFileInParallel())
+  {
+    std::array<std::uint64_t, 2> num_values = {num_loc_unknowns,
+                                               hull_tracer_statistics_ and write_diagnostics_
+                                                 ? num_loc_cells * HullStatistics().Entries().size()
+                                                 : 0};
+    std::array<std::uint64_t, 2> local_values = num_values;
+    opensn::mpi_comm.all_reduce(
+      local_values.data(), 2, num_values.data(), mpi::op::sum<std::uint64_t>());
+    constexpr auto max_count = static_cast<std::uint64_t>(std::numeric_limits<int>::max());
+    OpenSnLogicalErrorIf(num_values[0] > max_count or num_values[1] > max_count,
+                         GetName() + ": the uncollided flux of all ranks, " +
+                           std::to_string(num_values[0]) +
+                           " values per moment, is too large for rank 0 to gather and write "
+                           "with an HDF5 built without MPI-IO. Use an HDF5 with parallel I/O.");
+  }
+
   // The serial file stores one contiguous nodal segment per cell. Persist the
   // cell sizes so a later parallel solve can reconstruct offsets without
   // requiring access to nonlocal cells.
@@ -3433,7 +3454,7 @@ UncollidedProblem::CorrectRayTracedCells(const SourcePoint& source_point,
   auto local = std::move(packed);
   local.values.resize(num_correction_ranks);
 
-  // Sizes of what each rank sends: its number of cells, its keys and its values for each
+  // Sizes of what each rank holds: its number of cells, its keys and its values for each
   // correcting rank. Every message must fit an int count.
   const size_t stride = 2 + num_correction_ranks;
   std::vector<std::uint64_t> local_sizes = {num_local_cells, local.keys.size()};
@@ -3442,27 +3463,25 @@ UncollidedProblem::CorrectRayTracedCells(const SourcePoint& source_point,
   std::vector<std::uint64_t> sizes(num_ranks * stride, 0);
   opensn::mpi_comm.all_gather(
     local_sizes.data(), static_cast<int>(stride), sizes.data(), static_cast<int>(stride));
+  // Only what goes to another rank is a message: a rank keeps its own keys, values and scale
+  // factors, so that nothing is limited on one rank. Rank r sends its keys and its values in
+  // the groups of each other correcting rank, and receives from it the scale factors of its
+  // cells in those groups.
   constexpr auto max_count = static_cast<std::uint64_t>(std::numeric_limits<int>::max());
   bool fits = true;
   for (size_t r = 0; r < num_ranks; ++r)
-  {
-    fits = fits and sizes[r * stride] * num_groups_ <= max_count;
-    for (size_t k = 1; k < stride; ++k)
-      fits = fits and sizes[r * stride + k] <= max_count;
-  }
+    for (size_t owner = 0; owner < num_correction_ranks; ++owner)
+      if (owner != r)
+        fits = fits and sizes[r * stride + 1] <= max_count and
+               sizes[r * stride + 2 + owner] <= max_count and
+               sizes[r * stride] * OwnedGroupCount(owner) <= max_count;
   std::uint64_t all_cells = 0;
   for (size_t r = 0; r < num_ranks; ++r)
     all_cells += sizes[r * stride];
-  // The diagnostics of each correcting rank go to rank 0 in one message; the ranks own
-  // floor(groups / ranks) or one more group, so the largest message is that of the rank with
-  // the most groups.
-  if (summary.keep_cells and num_ranks > 1)
-  {
-    size_t max_owned_groups = 0;
-    for (size_t owner = 0; owner < num_correction_ranks; ++owner)
-      max_owned_groups = std::max(max_owned_groups, OwnedGroupCount(owner));
-    fits = fits and all_cells * max_owned_groups <= max_count;
-  }
+  // The diagnostics of each correcting rank other than rank 0 go to rank 0 in one message.
+  if (summary.keep_cells)
+    for (size_t owner = 1; owner < num_correction_ranks; ++owner)
+      fits = fits and all_cells * OwnedGroupCount(owner) <= max_count;
   OpenSnLogicalErrorIf(not fits,
                        GetName() + ": too much ray-traced data on one rank for the conservation "
                                    "correction; use more ranks.");
