@@ -1150,10 +1150,12 @@ OpenSn checks that the assembled operator :math:`A` is a nonsingular M-matrix. E
 flux must be positive, so that every closure coefficient is defined and finite, every
 off-diagonal entry nonpositive, and every diagonal entry positive: :math:`A` is then a Z-matrix.
 A Z-matrix is a nonsingular M-matrix exactly when some :math:`x > 0` has :math:`Ax > 0`
-(:cite:t:`berman1994nonnegative`, chapter 6). Diagonal
-dominance by columns or rows is the special case :math:`x = 1`. The forward operator has it,
-because its column sums are the coarse absorption plus the boundary leakage, but the adjoint
-operator, whose energy coupling is transposed while its face closures are not, need not. OpenSn
+(:cite:t:`berman1994nonnegative`, chapter 6). Strict
+diagonal dominance by rows is the special case :math:`x = 1`. Strict dominance by columns gives
+:math:`x = 1` for :math:`A^T` instead, which suffices because :math:`A` is a nonsingular M-matrix
+exactly when :math:`A^T` is. The forward operator is dominant by columns, because its column sums
+are the coarse absorption plus the boundary leakage, but the adjoint operator, whose energy
+coupling is transposed while its face closures are not, need not be. OpenSn
 computes the witness: for a nonsingular M-matrix, :math:`A^{-1} \ge 0` has no zero row, so
 :math:`y = A^{-1}\mathbf{1} > 0` and :math:`Ay = \mathbf{1} > 0`, and for any other Z-matrix no
 such vector exists. It solves :math:`Ay = \mathbf{1}` with the factorization that the first coarse
@@ -1220,11 +1222,11 @@ the start is already an eigenvector, and the shift would make the operator singu
 iteration stays unshifted. The upper bound can also equal :math:`k_0` while the lower bound is
 smaller when :math:`B` is reducible: for :math:`A = I`, :math:`F = \mathrm{diag}(2, 1)` and
 :math:`x = (1, 1)` the bounds are 1 and 2, and :math:`k_0 = 2`. The shifted operator is then
-singular, but in floating point only to round-off. A shifted operator near singularity does not
-spoil the iterates: inverse iteration with a backward stable solver gives an accurate eigenvector
-direction however close the shift is :cite:t:`peters1979inverse`, :cite:t:`ipsen1997computing`,
-and a shift at :math:`k_0` gives the fundamental mode in one iteration. A solve that fails the
-backward-error test described below skips the correction.
+singular, exactly as in this example or to round-off. A shifted operator near singularity does
+not spoil the iterates: inverse iteration with a backward stable solver gives an accurate
+eigenvector direction however close the shift is :cite:t:`peters1979inverse`,
+:cite:t:`ipsen1997computing`. An exactly singular system can have no solution. Its solve then
+fails the backward-error test described below, and the correction is skipped.
 
 The coarse eigensolve is an inner iteration of the power iteration. It stops when the change of
 the production-normalized coarse flux, divided by :math:`1-\rho` with :math:`\rho` its estimated
@@ -1316,9 +1318,11 @@ describes one angular flux. Left unscaled, they would carry the uncorrected flux
 sweep. The scaling does not change the fixed point, where all ratios are one.
 
 The certificate makes every restricted flux positive, and the coarse eigensolve keeps every
-coarse iterate nonnegative, so every ratio is positive. A ratio that is not positive and finite
-can only come from a coarse solve that was not accurate enough to keep that property, and the
-correction is then skipped. The whole correction is also skipped, keeping the unaccelerated
+coarse iterate nonnegative. A coarse value can still be exactly zero when the coarse operator
+does not connect it to any fission source: for :math:`A = I`, :math:`F = \mathrm{diag}(2, 0)` and
+:math:`x = (1, 1)`, :math:`Bx = (2, 0)`. A ratio that is not positive and finite, from such a
+value or from a coarse solve that was not accurate enough to keep the iterates nonnegative,
+skips the correction. The whole correction is also skipped, keeping the unaccelerated
 transport update for that outer iteration, if it produces non-finite scalar fluxes or a
 non-finite or non-positive k-eigenvalue. The correction is not damped: its fixed point is the
 transport solution, and damping only slows the approach to it.

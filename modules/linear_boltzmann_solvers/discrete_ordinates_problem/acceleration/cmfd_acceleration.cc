@@ -996,9 +996,9 @@ CMFDAcceleration::PostPowerIteration()
   // inverse iteration, SIAM Review 39, 1997). If the bounds coincide to round-off, the start is
   // already an eigenvector and the shift would make the operator singular, so the iteration stays
   // unshifted. For a reducible B the upper bound can equal k_0 while the lower bound is smaller
-  // (A = I, F = diag(2, 1), x = (1, 1)). The shifted operator is then singular to round-off, and
-  // one shifted iteration gives the fundamental mode. A solve that fails the backward-error test
-  // skips the correction.
+  // (A = I, F = diag(2, 1), x = (1, 1)). The shifted operator is then singular, exactly or to
+  // round-off. An exactly singular system can have no solution: its solve fails the backward-error
+  // test, and the correction is skipped.
   double k_shift = std::numeric_limits<double>::infinity();
   int shifted_iterations = 0;
   if (not coarse_eigensolve_failed)
@@ -2170,8 +2170,10 @@ CMFDAcceleration::CertifyCoarseOperator(CoarseOperatorCertificate& certificate)
 {
   // A Z-matrix A (off-diagonal entries <= 0) is a nonsingular M-matrix exactly when some x > 0 has
   // A x > 0 (Berman and Plemmons, Nonnegative Matrices in the Mathematical Sciences, SIAM 1994,
-  // ch. 6). Diagonal dominance by rows or columns is the special case x = 1, which the adjoint
-  // operator, whose energy coupling is transposed but whose face closures are not, need not have.
+  // ch. 6). Strict diagonal dominance by rows is the special case x = 1. Strict dominance by
+  // columns gives x = 1 for A^T, which suffices because A is a nonsingular M-matrix exactly when
+  // A^T is. The adjoint operator, whose energy coupling is transposed but whose face closures are
+  // not, need not have either.
   // The witness is computed: if A is a nonsingular M-matrix, A^-1 >= 0 has no zero row, so
   // y = A^-1 1 > 0 and A y = 1 > 0, and otherwise no x > 0 has A x > 0. The test therefore solves
   // A y = 1 and checks y > 0 and A y > 0 with an explicit product, so that it does not rely on the
@@ -2690,10 +2692,11 @@ CMFDAcceleration::ApplyFluxCorrection(std::span<const double> transport_phi_new,
   };
 
   // The correction scales the fine flux of each coarse cell and coarse group by the ratio of the
-  // coarse solution to the restricted transport flux. Both are positive: the certificate makes the
-  // restricted flux positive, and the coarse eigensolve keeps its iterates nonnegative. A ratio
-  // that is not positive and finite therefore means that a coarse solve was not accurate enough to
-  // keep that property, and the correction is skipped.
+  // coarse solution to the restricted transport flux. The certificate makes the restricted flux
+  // positive, and the coarse eigensolve keeps its iterates nonnegative. A coarse value can still
+  // be exactly zero where the coarse operator does not connect it to any fission source. A ratio
+  // that is not positive and finite, from such a value or from a coarse solve that was not
+  // accurate enough to keep the iterates nonnegative, skips the correction.
   int local_invalid_ratio = 0;
   for (std::size_t i = 0; i < coarse_phi.size() and local_invalid_ratio == 0; ++i)
   {
