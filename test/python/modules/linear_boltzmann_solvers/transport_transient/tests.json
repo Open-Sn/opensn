@@ -2174,5 +2174,29 @@
         "abs_tol": 1e-12
       }
     ]
+  },
+  {
+    "file": "transient_bdf2_restart.py",
+    "outfileprefix": "transient_bdf2_restart_timed_dump",
+    "comment": "A BDF2 transient resumed from a timed restart dump taken while the steps double after a short step keeps doubling to dt; the writer waits 30 s for the dump",
+    "num_procs": 1,
+    "weight_class": "intermediate",
+    "args": [
+      "timed_dump=True"
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_RESTART_TIMED_DUMP_DT=",
+        "goldvalue": 0.1,
+        "abs_tol": 1e-14
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_RESTART_TIMED_DUMP_MAX_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
   }
 ]

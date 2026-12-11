@@ -2437,7 +2437,8 @@ WrapTransient(py::module& slv)
         Time discretization. Allowed values: theta, bdf2. "theta" is the theta scheme.
         "bdf2" is the second-order backward differentiation formula with variable steps. It
         is L-stable, so it damps the fast modes that Crank-Nicolson leaves oscillating at
-        large time steps. Its first step after :meth:`Initialize` is a backward-Euler step.
+        large time steps. Its first step after :meth:`Initialize` is a backward-Euler step,
+        except after reading BDF2 restart data, which holds the previous time level.
         Each later step must grow by less than a factor of :math:`1 + \sqrt{2}`, the limit of
         stability. In :meth:`Advance`, a step that grows by this factor or more raises an
         error. :meth:`Execute` limits each step to twice the previous one, so after a shorter
@@ -2464,7 +2465,12 @@ WrapTransient(py::module& slv)
 
     A BDF2 solver keeps the state of the previous step. Between :meth:`Initialize` and its
     steps, only this solver may change the problem's state. After another solver or the user
-    changes it, call :meth:`Initialize` to start again with a backward-Euler step.
+    changes it, the transient must start again from the changed state with a backward-Euler
+    step. :meth:`Initialize` does this only with ``initial_state="existing"`` and without
+    ``read_restart_path``. With ``initial_state="zero"``, construct a new solver with
+    ``initial_state="existing"`` instead. With ``read_restart_path``, every :meth:`Initialize`
+    reads the restart data again, so do not change the state of such a problem between BDF2
+    steps.
 
     If the problem was constructed with ``options={'read_restart_path': ...}``,
     restart data is read during :meth:`Initialize`. If it was constructed with

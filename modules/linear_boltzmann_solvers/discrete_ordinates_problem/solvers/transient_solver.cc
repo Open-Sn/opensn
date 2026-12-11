@@ -793,6 +793,9 @@ bool
 TransientSolver::WriteRestartData()
 {
   do_problem_->SetTime(current_time_);
+  // Inside Execute, the problem holds the length of the current step, which can be shorter than
+  // dt. Store dt, so that a resumed transient returns to it.
+  ScopedTimeStep nominal_dt(*do_problem_, dt_);
   return do_problem_->WriteRestartData(
     [this](hid_t file_id)
     {

@@ -599,16 +599,18 @@ All schemes cost one transport solve per step.
   for example after a sudden change of a source or a material.
 * BDF2 (``time_scheme="bdf2"``) is second order and L-stable. Use it when steps
   much larger than the fastest time scales are wanted with second-order
-  accuracy. For smooth solutions, its error at a given step is about four times
-  that of Crank-Nicolson.
+  accuracy. For smooth solutions and constant steps, the leading term of its
+  error is about four times that of Crank-Nicolson. With varying steps, the
+  ratio depends on the step ratios.
 
 BDF2 uses the two previous time levels, so it stores one more copy of the
 angular flux, the scalar flux, and the precursors than the theta scheme. Its
 first step after :py:meth:`Initialize` is a backward-Euler step, which keeps
-the transient second-order accurate. Each later step must be less than
-:math:`1 + \sqrt{2} \approx 2.414` times the previous one, the stability limit
-of variable-step BDF2. In :py:meth:`Advance`, a step of
-:math:`1 + \sqrt{2}` times the previous one or more raises an error.
+the transient second-order accurate. The exception is a solver that resumes
+from BDF2 restart data, which continues with BDF2 steps (see below). Each later
+step must be less than :math:`1 + \sqrt{2} \approx 2.414` times the previous
+one, the stability limit of variable-step BDF2. In :py:meth:`Advance`, a step
+of :math:`1 + \sqrt{2}` times the previous one or more raises an error.
 :py:meth:`Execute` instead limits each step to twice the previous one, so after
 a shorter step, such as the shortened last step of an earlier
 :py:meth:`Execute` or of the run that wrote the restart data, the steps double
@@ -621,9 +623,20 @@ that grows too much, keeps the previous time level, so the next step is still a
 BDF2 step.
 
 The previous time level belongs to the BDF2 solver. If another solver or Python
-code changes the problem's state between its steps, call :py:meth:`Initialize`
-before the next step. Restart data written by a BDF2 solver holds the previous
-level, and a BDF2 solver resumes from it with BDF2 steps.
+code changes the problem's state between its steps, the transient must start
+again from the changed state with a backward-Euler step. :py:meth:`Initialize`
+does this only with ``initial_state="existing"`` and without
+``read_restart_path``. With ``initial_state="zero"``, it zeroes the state and
+starts at time 0 instead. To continue from the changed state, construct a new
+solver with ``initial_state="existing"`` and initialize it. With
+``read_restart_path``, every :py:meth:`Initialize` reads the restart data again
+and discards the changed state, so do not change the state of such a problem
+between BDF2 steps.
+
+Restart data written by a BDF2 solver holds the previous level, and a BDF2
+solver resumes from it with BDF2 steps. Restart data holds the solver's ``dt``,
+also when it is written after a shortened step, so the resumed steps grow back
+to ``dt``.
 
 Meaning of ``initial_state``:
 
