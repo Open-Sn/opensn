@@ -309,10 +309,11 @@ CopyUGridCellsAndPoints(std::shared_ptr<UnpartitionedMesh> mesh,
   const auto read_block_id = [block_id_array, &block_id_array_name](vtkIdType cell)
   {
     const double value = block_id_array->GetTuple1(cell);
-    if (not std::isfinite(value) or value != std::trunc(value) or
-        value < std::numeric_limits<int>::min() or value > std::numeric_limits<int>::max())
+    // Block IDs are unsigned, and a negative value would wrap to the ID of unassigned cells.
+    if (not std::isfinite(value) or value != std::trunc(value) or value < 0.0 or
+        value > std::numeric_limits<int>::max())
       throw std::invalid_argument("Material array '" + block_id_array_name +
-                                  "' must contain an integer ID in range at cell " +
+                                  "' must contain a non-negative integer ID in range at cell " +
                                   std::to_string(cell) + ".");
     return static_cast<int>(value);
   };
@@ -326,13 +327,21 @@ CopyUGridCellsAndPoints(std::shared_ptr<UnpartitionedMesh> mesh,
           global_ids->GetNumberOfComponents() != 1 or global_ids->GetNumberOfTuples() != count)
         throw std::invalid_argument(fname + ": VTK global IDs must be one integer per entry.");
       std::vector<vtkTypeInt64> ids(count);
-      for (vtkIdType i = 0; i < count; ++i)
+      if (auto* id_array = vtkIdTypeArray::SafeDownCast(global_ids))
       {
-        bool valid = false;
-        ids[i] = global_ids->GetVariantValue(i).ToTypeInt64(&valid);
-        if (not valid)
-          throw std::invalid_argument(fname + ": invalid VTK global ID at entry " +
-                                      std::to_string(i) + ".");
+        for (vtkIdType i = 0; i < count; ++i)
+          ids[i] = id_array->GetValue(i);
+      }
+      else
+      {
+        for (vtkIdType i = 0; i < count; ++i)
+        {
+          bool valid = false;
+          ids[i] = global_ids->GetVariantValue(i).ToTypeInt64(&valid);
+          if (not valid)
+            throw std::invalid_argument(fname + ": invalid VTK global ID at entry " +
+                                        std::to_string(i) + ".");
+        }
       }
 
       std::vector<vtkIdType> indices(count);

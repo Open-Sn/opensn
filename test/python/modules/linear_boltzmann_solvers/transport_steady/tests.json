@@ -2441,11 +2441,12 @@
   },
   {
     "file": "restart_mixed_files.py",
-    "comment": "A steady-state restart whose rank files come from two different restarts with the same time is rejected on every rank, and an unmixed restart is read",
+    "comment": "A steady-state restart whose rank files come from two different restarts with the same time is rejected on every rank, an unmixed restart is read, and a write that fails on one rank keeps the previous restart",
     "num_procs": 2,
     "checks": [
       {"type": "KeyValuePair", "key": "RESTART_MIXED_FILES_REJECTED", "goldvalue": 1, "abs_tol": 0},
-      {"type": "KeyValuePair", "key": "RESTART_UNMIXED_READ", "goldvalue": 1, "abs_tol": 0}
+      {"type": "KeyValuePair", "key": "RESTART_UNMIXED_READ", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "RESTART_FAILED_WRITE_KEPT", "goldvalue": 1, "abs_tol": 0}
     ]
   },
   {

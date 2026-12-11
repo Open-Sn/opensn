@@ -670,7 +670,8 @@ WrapSLDFEsqQuadrature(py::module& aquad)
     "PrintQuadratureToFile",
     &SLDFEsqQuadrature3DXYZ::PrintQuadratureToFile,
     R"(
-    Prints the quadrature to file. Only rank 0 writes the files.
+    Prints the quadrature to file. Only rank 0 writes the files, and the other ranks return without
+    waiting for them.
 
     Parameters
     ----------
@@ -749,7 +750,8 @@ WrapSLDFEsqQuadrature(py::module& aquad)
     "PrintQuadratureToFile",
     &SLDFEsqQuadrature2DXY::PrintQuadratureToFile,
     R"(
-    Prints the quadrature to file. Only rank 0 writes the files.
+    Prints the quadrature to file. Only rank 0 writes the files, and the other ranks return without
+    waiting for them.
 
     Parameters
     ----------

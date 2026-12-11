@@ -3008,13 +3008,13 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
         Residual tolerance of the diffusion solves, relative to the norm of their right-hand
         side (the name is historical).
     max_iters: int, default=100
-        Maximum allowable iterations.
+        Maximum allowable iterations of the diffusion solves. Must be at least 1.
     verbose: bool, default=False
         If true, enables verbose output.
     petsc_options: str, default="ssss"
         Additional PETSc options.
     pi_max_its: int, default=50
-        Maximum allowable iterations for inner power iterations.
+        Maximum allowable iterations for inner power iterations. Must be at least 1.
     pi_k_tol: float, default=1.0e-10
         k-eigenvalue tolerance for the inner power iterations.
     sdm: str, default="pwld"
@@ -3063,13 +3063,13 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
         Residual tolerance of the diffusion solves, relative to the norm of their right-hand
         side (the name is historical).
     max_iters: int, default=100
-        Maximum allowable iterations.
+        Maximum allowable iterations of the diffusion solves. Must be at least 1.
     verbose: bool, default=False
         If true, enables verbose output.
     petsc_options: str, default="ssss"
         Additional PETSc options.
     pi_max_its: int, default=50
-        Maximum allowable iterations for inner power iterations.
+        Maximum allowable iterations for inner power iterations. Must be at least 1.
     pi_k_tol: float, default=1.0e-10
         k-eigenvalue tolerance for the inner power iterations.
     sdm: str, default="pwlc"

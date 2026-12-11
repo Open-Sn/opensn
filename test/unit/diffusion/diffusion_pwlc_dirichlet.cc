@@ -96,11 +96,10 @@ TEST(DiffusionPWLC, NonzeroDirichletIsNodallyExact)
 // On an unstructured triangle mesh some triangles touch a boundary vertex without a boundary face.
 // The node is Dirichlet for those cells too, so their terms must not enter its row. With
 // u = 1 + x, D = 1, no source, Dirichlet values on xmin and xmax, and zero flux on ymin and ymax,
-// linear continuous finite elements reproduce u exactly at every node.
+// linear continuous finite elements reproduce u exactly at every node. On several ranks the
+// Dirichlet vertices of ghost cells must be marked too.
 TEST(DiffusionPWLC, DirichletNodeTouchedOnlyAtAVertex)
 {
-  if (opensn::mpi_comm.size() != 1)
-    return;
   const auto mfile =
     std::filesystem::path(OPENSN_TEST_ROOT) / "assets" / "mesh" / "rz_tri_coarse.msh";
   auto grid = BuildMeshFromFile(mfile);

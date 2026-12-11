@@ -827,10 +827,21 @@ LBSProblem::WriteRestartData(const RestartDataHook& extra_writer)
   {
     if (opensn::mpi_comm.rank() == 0)
     {
-      std::random_device device;
-      std::mt19937_64 generator(
-        (static_cast<std::uint64_t>(device()) << 32) ^ device() ^
-        static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count()));
+      // std::random_device can throw when no entropy source is available. Rank 0 then seeds from
+      // the clock alone, so that it always reaches the broadcast.
+      auto seed =
+        static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
+      try
+      {
+        std::random_device device;
+        seed ^= (static_cast<std::uint64_t>(device()) << 32) ^ device();
+      }
+      catch (const std::exception&)
+      {
+        seed ^=
+          static_cast<std::uint64_t>(std::chrono::system_clock::now().time_since_epoch().count());
+      }
+      std::mt19937_64 generator(seed);
       while (restart_run_id_ == 0)
         restart_run_id_ = generator() & restart_run_id_mask;
     }
@@ -915,7 +926,7 @@ LBSProblem::WriteRestartData(const RestartDataHook& extra_writer)
   }
 
   UpdateRestartWriteTime();
-  log.Log() << "Successfully wrote restart data" << std::endl;
+  log.Log() << "Wrote restart data. A rank whose rename failed reported it.";
   return true;
 }
 

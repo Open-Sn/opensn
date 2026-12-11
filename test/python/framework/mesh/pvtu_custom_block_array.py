@@ -21,6 +21,9 @@ with temporary_directory as directory:
     restored = FromFileMeshGenerator(filename=str(path.with_suffix(".pvtu")),
                                      block_id_fieldname="Block").Execute()
     assert restored.GetGlobalNumberOfCells() == 6
+    # The import merges the vertices that the pieces share. Unmerged vertices would leave the
+    # faces between pieces as boundary faces, which the orthogonal boundary setter rejects.
+    restored.SetOrthogonalBoundaries()
     volumes = restored.ComputeVolumePerBlockID()
     assert set(volumes) == {7, 18}
     assert math.isclose(volumes[7], 0.6, abs_tol=1e-12)

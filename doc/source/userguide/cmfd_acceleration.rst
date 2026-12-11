@@ -414,7 +414,7 @@ that sets one of them is rejected:
 * ``coarse_solver_policy``, ``coarse_direct_solve_threshold``, ``l_abs_tol``, ``l_rel_tol`` and
   ``max_iters``. Configure the coarse linear solver with ``petsc_options`` instead.
 * ``pi_max_its``, ``pi_k_tol`` and ``pi_phi_tol``. CMFD converges the coarse eigenproblem itself.
-* ``update_wgs_abs_tol``, ``correction_max_attempts`` and ``correction_min_damping``.
+* ``update_wgs_abs_tol``, ``correction_max_attempts`` and ``correction_min_damping``. Remove them.
 
 Results change only through the iterative path: a converged solution is the same. Iteration
 counts change, mostly downward, because corrections are now unrelaxed and the coarse eigensolve
