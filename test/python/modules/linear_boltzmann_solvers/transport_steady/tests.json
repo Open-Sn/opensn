@@ -2440,6 +2440,25 @@
     ]
   },
   {
+    "file": "restart_mixed_files.py",
+    "comment": "A steady-state restart whose rank files come from two different restarts with the same time is rejected on every rank, and an unmixed restart is read",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "RESTART_MIXED_FILES_REJECTED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "RESTART_UNMIXED_READ", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "rank_local_errors.py",
+    "comment": "A volume-interpolator operation function, a volumetric source function and a PVTU piece write that fail on the last rank only raise the same error on every rank, so a script that catches them continues",
+    "num_procs": 3,
+    "checks": [
+      {"type": "KeyValuePair", "key": "VOLUME_FUNCTION_ERRORS_AGREED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SOURCE_GROUP_COUNT_ERROR_AGREED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PVTU_ERROR_AGREED", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
     "file": "transport_fixed_source_verification.py",
     "comment": "Fixed-source verification: isotropic slab inflow/absorption/outflow vs discrete-ordinates exponentials with PWLD order, 1D/2D/3D two-group infinite medium, arbitrary vs isotropic boundary, and point-source balance",
     "num_procs": 2,

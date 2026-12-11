@@ -304,8 +304,10 @@ When a restart is read with the rank count and partition that wrote it, each
 rank reads only its own file, so the files may be on storage that only their
 own node can see. A read with a different rank count or partition reads the
 files of every writer rank on every rank, which needs storage that all ranks
-can see. A restart that cannot be read, or that does not match the problem,
-raises an error on every rank.
+can see. A restart that cannot be read, that does not match the problem, or
+whose files come from different restarts raises an error on every rank. After
+such an error the problem holds partly loaded data, so create it again before
+solving.
 
 .. warning::
 

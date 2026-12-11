@@ -10,6 +10,7 @@
 #include "framework/runtime.h"
 #include <cstdint>
 #include <optional>
+#include <string>
 
 namespace opensn
 {
@@ -205,23 +206,37 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
       const auto layout_name = "delayed_psi_layout_gs" + std::to_string(gs_id);
       const size_t expected_delayed_size = gs.angle_agg->GetNumDelayedAngularDOFs().first;
       const bool has_psi = H5Has(file_id, delayed_name);
-      // A layout, size or read that fails on one rank is agreed on below, like a different layout.
+      // A layout or size that differs on one rank is agreed on below, like a different layout. A
+      // dataset or attribute that cannot be read is an error, carried in the same reduction.
+      std::optional<std::string> read_error;
       std::vector<double> psi;
       bool layout_matches = true;
       if (H5Aexists(file_id, layout_name.c_str()) > 0)
       {
         std::uint64_t file_layout = 0;
-        layout_matches = H5ReadAttribute<std::uint64_t>(file_id, layout_name, file_layout) and
-                         file_layout == gs.angle_agg->GetDelayedAngularDOFLayoutFingerprint();
+        if (H5ReadAttribute<std::uint64_t>(file_id, layout_name, file_layout))
+          layout_matches = file_layout == gs.angle_agg->GetDelayedAngularDOFLayoutFingerprint();
+        else
+          read_error =
+            do_problem.GetName() + ": failed to read the restart attribute `" + layout_name + "`.";
       }
-      if (has_psi)
-        layout_matches = layout_matches and H5ReadDataset1D<double>(file_id, delayed_name, psi) and
-                         psi.size() == expected_delayed_size;
+      if (has_psi and not read_error)
+      {
+        if (H5ReadDataset1D<double>(file_id, delayed_name, psi))
+          layout_matches = layout_matches and psi.size() == expected_delayed_size;
+        else
+          read_error =
+            do_problem.GetName() + ": failed to read the restart dataset `" + delayed_name + "`.";
+      }
       if (full_time_dependent_restart and expected_delayed_size > 0 and not has_psi)
         layout_matches = false;
 
-      bool all_match = layout_matches;
-      opensn::mpi_comm.all_reduce(all_match, mpi::op::logical_and<bool>());
+      int local_flags[2] = {layout_matches ? 0 : 1, read_error ? 1 : 0};
+      int flags[2] = {0, 0};
+      opensn::mpi_comm.all_reduce(local_flags, 2, flags, mpi::op::max<int>());
+      if (flags[1] != 0)
+        ThrowLocalErrorOnEveryRank<std::invalid_argument>(read_error);
+      const bool all_match = flags[0] == 0;
       if (all_match)
       {
         if (has_psi)

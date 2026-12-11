@@ -541,9 +541,9 @@ WritePVTUFiles(vtkNew<vtkUnstructuredGrid>& ugrid, const std::string& file_base_
   std::string location_filename = base_filename + std::string("_") +
                                   std::to_string(opensn::mpi_comm.rank()) + std::string(".vtu");
 
-  // Every rank writes its piece and rank 0 also writes the summary. The one synchronization, like
-  // the barrier it replaces, returns only when every file is complete, and a failure on any rank is
-  // raised on every rank.
+  // Every rank writes its piece and rank 0 also writes the summary. The one synchronization, which
+  // replaces the barrier after the summary write, returns only when every file is complete, and a
+  // failure on any rank is raised on every rank.
   RunWithCollectiveErrors(
     [&]()
     {

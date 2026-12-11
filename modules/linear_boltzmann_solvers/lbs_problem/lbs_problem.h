@@ -20,6 +20,7 @@
 #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
 #include "framework/math/geometry.h"
 #include "framework/utils/hdf_utils.h"
+#include <cstdint>
 #include <memory>
 #include <utility>
 #include <petscksp.h>
@@ -610,6 +611,14 @@ protected:
 private:
   bool built_ = false;
   bool initial_condition_loaded_ = false;
+  /**
+   * Identity of the last restart that this problem wrote or read: a run ID, chosen by rank 0 at
+   * the first write or taken from the restart that was read, and a generation that counts the
+   * writes. Every rank holds the same values, and every file of one restart records them, so a read
+   * detects files from different restarts, also of different runs.
+   */
+  std::uint64_t restart_run_id_ = 0;
+  std::uint64_t restart_generation_ = 0;
 
   void InitializeRuntimeCore();
   void InitializeSources();
