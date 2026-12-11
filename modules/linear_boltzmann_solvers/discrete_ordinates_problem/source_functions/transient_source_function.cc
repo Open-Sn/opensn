@@ -7,8 +7,8 @@
 namespace opensn
 {
 
-TransientSourceFunction::TransientSourceFunction(const LBSProblem& lbs_problem)
-  : SourceFunction(lbs_problem)
+TransientSourceFunction::TransientSourceFunction(const DiscreteOrdinatesProblem& do_problem)
+  : SourceFunction(do_problem)
 {
 }
 

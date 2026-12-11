@@ -297,6 +297,18 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
       } // for g
     } // for i
 
+    // Annihilation photons of positrons slowing down through the cutoff, as emitted in the solve.
+    const auto& annihilations = do_problem.GetCSDAAnnihilations();
+    for (size_t a = 0; a < annihilations.size(); ++a)
+      for (size_t i = 0; i < num_nodes; ++i)
+      {
+        const double emitted =
+          do_problem.GetCSDAAnnihilationSource()[a][discretization.MapDOFLocal(*cell, i)] *
+          IntV_shapeI(i);
+        local_production += emitted;
+        local_csda_energy_production += energy.centers[annihilations[a].photon_group] * emitted;
+      }
+
     if (compute_csda_energy_balance)
     {
       const auto& collision_loss_coeff = csda_data->collision_loss_coeff;

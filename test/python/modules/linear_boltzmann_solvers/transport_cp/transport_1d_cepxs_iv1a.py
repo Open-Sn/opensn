@@ -36,6 +36,21 @@ hemisphere-integrated discrete-ordinates values published in the report:
 0.84 reverse and 8.20 forward. The tolerances account for the two-decimal
 reference precision and for representing normal incidence with the most-forward
 Gauss-Legendre ordinate.
+
+With `csda=True` (console argument) the problem is solved with the CSDA library,
+the same input with a MONTE-CARLO card after the title (SHA-256
+88d507ba4931497bc955bdaf30394fb68db86671a3349dcab8092a9727bac728). That library
+leaves out the annihilation of positrons slowing down through the 0.5 MeV cutoff,
+which OpenSn adds: two photons per positron in the photon group containing
+0.511 MeV, the lowest one here. The CSDA regression checks that group's reverse and
+forward leakage against the standard library, whose CEPXS transfer matrix carries
+the annihilation (0.326 and 0.887 per incident electron). The 10% tolerance
+covers the difference of the two energy discretizations. Without the
+annihilation photons the leakage falls to 0.09 and 0.41. It also checks that the
+CSDA particle and energy balances, which count the annihilation photons as
+production, close. The total reverse photon leakage of the CSDA solution is not
+checked: it exceeds the published discrete-ordinates value (and the Monte Carlo
+value, 0.70) by more than the standard library does.
 """
 
 import os
@@ -74,16 +89,18 @@ def make_normal_beam(quadrature):
     return AngularFluxFunction(boundary_flux)
 
 
-def xs_path():
+def xs_path(csda):
+    library = "CSDA" if csda else "standard"
     return os.path.abspath(
         os.path.join(
             os.path.dirname(__file__),
-            "../../../../assets/xs/W_50ge_30gp_50gpos_p15_CEPXS_standard.bxslib",
+            f"../../../../assets/xs/W_50ge_30gp_50gpos_p15_CEPXS_{library}.bxslib",
         )
     )
 
 
 if __name__ == "__main__":
+    csda = bool(globals().get("csda", False))
     num_cells = 50
     slab_thickness_cm = 1.0
     nodes = [i * slab_thickness_cm / num_cells for i in range(num_cells + 1)]
@@ -92,8 +109,9 @@ if __name__ == "__main__":
 
     xs = MultiGroupXS()
     xs.LoadFromCEPXS(
-        xs_path(),
+        xs_path(csda),
         material_id=0,
+        csda_format=csda,
         particle_order=["electron", "photon", "positron"],
     )
     if xs.num_groups != 130:
@@ -126,12 +144,13 @@ if __name__ == "__main__":
         ],
         options={
             "field_function_prefix": "iv1a",
+            "csda_enabled": csda,
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
     )
 
-    solver = SteadyStateSourceSolver(problem=problem)
+    solver = SteadyStateSourceSolver(problem=problem, compute_balance=csda)
     solver.Initialize()
     solver.Execute()
 
@@ -139,7 +158,16 @@ if __name__ == "__main__":
     photon_groups = slice(50, 80)
     reverse_photons = float(sum(leakage["zmin"][photon_groups]))
     forward_photons = float(sum(leakage["zmax"][photon_groups]))
+    # The lowest photon group, 0.5-0.597 MeV, holds the 0.511 MeV annihilation photons.
+    reverse_annihilation_group = float(leakage["zmin"][79])
+    forward_annihilation_group = float(leakage["zmax"][79])
+    balance = solver.ComputeBalanceTable() if csda else None
 
     if rank == 0:
         print(f"IV1A_REVERSE_PHOTONS={reverse_photons:.12e}")
         print(f"IV1A_FORWARD_PHOTONS={forward_photons:.12e}")
+        print(f"IV1A_REVERSE_ANNIHILATION_GROUP={reverse_annihilation_group:.12e}")
+        print(f"IV1A_FORWARD_ANNIHILATION_GROUP={forward_annihilation_group:.12e}")
+        if csda:
+            print(f"IV1A_CSDA_PARTICLE_BALANCE={balance['csda_particle_balance']:.12e}")
+            print(f"IV1A_CSDA_ENERGY_BALANCE={balance['csda_energy_balance']:.12e}")

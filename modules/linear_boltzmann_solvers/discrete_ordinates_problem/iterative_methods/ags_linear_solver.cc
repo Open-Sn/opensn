@@ -199,13 +199,14 @@ AGSLinearSolver::Solve()
   auto ordered_solvers = wgs_solvers_;
   if (descending)
     std::reverse(ordered_solvers.begin(), ordered_solvers.end());
-  const bool print_ags_stats = verbose_ and is_multi_groupset;
+  const bool reports_as_iteration = ReportsConvergence();
+  const bool print_ags_stats = verbose_ and reports_as_iteration;
   last_solve_ = {};
 
   // The change between passes needs the scalar flux of the previous pass. It is kept only when it
-  // is reported: with several groupsets, or when more than one pass is allowed. The source moments
-  // need no copy, because each groupset solve leaves them as it found them.
-  const bool measures_change = is_multi_groupset or max_iterations_ > 1;
+  // is reported: with several groupsets or a lagged source, or when more than one pass is allowed.
+  // The source moments need no copy, because each groupset solve leaves them as it found them.
+  const bool measures_change = reports_as_iteration or max_iterations_ > 1;
   std::vector<double> phi_old;
   if (measures_change)
   {
@@ -214,10 +215,11 @@ AGSLinearSolver::Solve()
   }
 
   // Without coupling to earlier groupsets, a second pass would only continue the groupset solves
-  // that already converged, so the iteration stops after the first pass in which they all do.
+  // that already converged, so the iteration stops after the first pass in which they all do. A
+  // lagged source always changes in the next pass.
   const auto inexact_reason =
     is_multi_groupset ? CheckAGSIterates(lbs_problem_, ordered_solvers) : std::nullopt;
-  const bool one_pass_exact = is_multi_groupset and not inexact_reason;
+  const bool one_pass_exact = is_multi_groupset and not has_lagged_source_ and not inexact_reason;
   // A power iteration or time step solves many times with the same reason, so it is logged when
   // it changes. Only a logged reason is remembered, so a later verbose solve still reports a
   // reason that a quiet solve found.
@@ -234,7 +236,6 @@ AGSLinearSolver::Solve()
   bool converged = false;
   bool failed = false;
   unsigned int num_iterations = 0;
-  const bool reports_as_iteration = is_multi_groupset;
   CALI_CXX_MARK_LOOP_BEGIN(ags_iteration, "AGSIteration");
   for (unsigned int iter = 0; iter < max_iterations_; ++iter)
   {

@@ -37,6 +37,7 @@
 #include <limits>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 namespace opensn
 {
@@ -787,6 +788,16 @@ void
 DiscreteOrdinatesProblem::InitializeSourceFunction()
 {
   using namespace std::placeholders;
+  // The emission is solution state, like the flux it comes from: a rebuild keeps it unless the
+  // couplings change.
+  auto annihilations = options_.csda_enabled
+                         ? FindCSDAAnnihilations(GetBlockID2XSMap(), num_groups_)
+                         : std::vector<CSDAAnnihilation>{};
+  if (annihilations != csda_annihilations_ or
+      csda_annihilation_source_.size() != annihilations.size())
+    csda_annihilation_source_.assign(annihilations.size(),
+                                     std::vector<double>(discretization_->GetNumLocalNodes(), 0.0));
+  csda_annihilations_ = std::move(annihilations);
   if (IsTimeDependent())
   {
     auto src_function = std::make_shared<TransientSourceFunction>(*this);
@@ -798,6 +809,35 @@ DiscreteOrdinatesProblem::InitializeSourceFunction()
     auto src_function = std::make_shared<SourceFunction>(*this);
     SetActiveSetSourceFunction(
       std::bind(&SourceFunction::operator(), src_function, _1, _2, _3, _4)); // NOLINT
+  }
+}
+
+void
+DiscreteOrdinatesProblem::UpdateCSDAAnnihilationSource(const LBSGroupset& groupset)
+{
+  for (size_t a = 0; a < csda_annihilations_.size(); ++a)
+  {
+    const auto& [g_pos, g_photon, width] = csda_annihilations_[a];
+    if (g_pos < groupset.first_group or g_pos > groupset.last_group)
+      continue;
+
+    auto& source = csda_annihilation_source_[a];
+    const auto phi = std::as_const(phi_new_local_).Block(flux_moment_layout_.GetGroupBlock(g_pos));
+    for (const auto& cell : grid_->GetLocalCells())
+    {
+      const auto& transport_view = cell_transport_views_[cell->local_id];
+      const auto& stopping_power = block_id_to_xs_map_.at(cell->block_id)->GetStoppingPower();
+      const double S = stopping_power.empty() ? 0.0 : stopping_power[g_pos];
+      const double phi_e = phi_e_new_local_[cell->local_id * num_groups_ + g_pos];
+      for (int i = 0; i < transport_view.GetNumNodes(); ++i)
+      {
+        // Positrons leaving the last group through the cutoff, two photons each.
+        const auto node = discretization_->MapDOFLocal(*cell, i);
+        source[node] = S > MultiGroupXS::STOPPING_POWER_TOLERANCE
+                         ? 2.0 * S * (phi[transport_view.MapBlockDOF(i, 0, g_pos)] / width - phi_e)
+                         : 0.0;
+      }
+    }
   }
 }
 
@@ -1585,6 +1625,8 @@ DiscreteOrdinatesProblem::ResetDerivedSolutionVectors()
   adjoint_solution_reoriented_ = false;
   ZeroPsi();
   ZeroPhiE();
+  for (auto& source : csda_annihilation_source_)
+    std::fill(source.begin(), source.end(), 0.0);
   for (auto& groupset : groupsets_)
     if (groupset.angle_agg)
       groupset.angle_agg->ZeroIncomingDelayedPsi();

@@ -186,6 +186,10 @@ SweepWGSContext::PostSolveCallback()
     const auto q_override = RedirectSourceMoments(false);
     RebuildAngularFluxFromConvergedPhi(sweep_chunk->IsTimeDependent());
   }
+
+  // The positron outflow through the cutoff of this groupset is now consistent with its scalar
+  // flux. It sources the annihilation photons of the next across-groupset iteration.
+  do_problem.UpdateCSDAAnnihilationSource(groupset);
 }
 
 } // namespace opensn

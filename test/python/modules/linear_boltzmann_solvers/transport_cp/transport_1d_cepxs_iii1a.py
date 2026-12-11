@@ -21,6 +21,36 @@ material density before plotting against depth in g/cm^2.
 
 With `apply_wgdsa=True` (console argument), the CSDA case also applies the CSDA
 WGDSA preconditioner. The converged result must match the unaccelerated one.
+
+The CEPXS-BFP libraries were generated from the input of case III.1.A of
+L. J. Lorence, Jr., J. E. Morel, and G. D. Valdez, "Results Guide to CEPXS/ONELD: A
+One-Dimensional Coupled Electron-Photon Discrete Ordinates Code Package," SAND89-2211,
+July 1990. The input, with DENSITY on its own line as CEPXS requires::
+
+    TITLE
+    PLASTIC
+    CUTOFF .01
+    ENERGY 1.0
+    LEGENDRE 15
+    ELECTRONS
+      LINEAR 40
+    ELECTRON-SOURCE
+      NO-COUPLING
+    MATERIAL C .742 H .093 O .165
+      DENSITY 1.0
+    GEOMETRY 1
+      1 50 .5
+    DIRECTION
+      NORMAL
+
+The standard library is this input as written. The CSDA library is the same input with a
+MONTE-CARLO card after the title. No library uses the CSDA card.
+SHA-256 of the checked-in libraries:
+
+- plastic.bxslib:
+  5395c53ddb3b193420e9cfaf0ce3abb00a83bf1ec549f7cd18e8ee66841453f5
+- plastic_csda.bxslib:
+  9998c58a17593bd6b30327cab1a7798877b7bf877b57dccc693c60531415a137
 """
 
 import csv

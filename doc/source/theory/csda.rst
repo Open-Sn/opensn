@@ -380,6 +380,42 @@ The ``csda_charge_deposition`` field adds this term to the imported CEPXS
 ``charge_deposition`` response. Multiplication by the elementary charge
 converts the signed particle-rate convention to electric-charge deposition.
 
+Positron annihilation
+---------------------
+
+A positron that slows down through the cutoff annihilates at rest into two
+0.511 MeV photons. A standard CEPXS library includes these photons in the
+transfer from the last positron group. A CSDA (``MONTE-CARLO``) library moves
+that group's cutoff loss into its stopping power and so has no annihilation
+photons for it. OpenSn adds them. For a positron block :math:`b` with terminal
+group :math:`g_e=g_e(b)` and the photon group :math:`g_a` that contains
+0.511 MeV, the isotropic source at node :math:`k` of cell :math:`i` is
+
+.. math::
+
+   q_{0,i,k,g_a} \mathrel{+}= 2\,S_{i,g_e}
+   \left(
+   \frac{\Phi_{i,k,g_e}}{\Delta E_{g_e}}
+   -\varphi^E_{i,g_e}
+   \right),
+
+with the nodal scalar flux :math:`\Phi_{i,k,g_e}` and the cellwise slope
+:math:`\varphi^E_{i,g_e}`. Because :math:`\sum_k v_k\Phi_{i,k,g}=V_i\overline{\Phi}_{i,g}`,
+the cell integral of this source is :math:`2V_iJ^E_{i,g_e}`: two photons for
+each positron that slows down through the cutoff. The term is omitted when the
+problem has no photon group containing 0.511 MeV.
+
+The slowing-down density depends on the energy slope :math:`\varphi^E`, which
+only the sweep produces and the Krylov vector does not carry. OpenSn therefore
+evaluates the source at the end of each solve of the positron groupset, from that
+solve's final sweep, and applies it with the across-groupset sources. The
+source is lagged by one across-groupset iteration and fixed during each
+groupset solve, so the across-groupset iteration also runs for a problem with
+one groupset. Only photons above 1.022 MeV produce pairs. When group
+:math:`g_a` lies below that energy, the coupling is one-way and the iteration
+converges in a few passes. A wider group can transfer to the positron groups,
+and the iteration then converges like any other coupling between groupsets.
+
 Particle balance
 ----------------
 
@@ -391,6 +427,10 @@ particle-deposition rate is
 .. math::
 
    D_N=\sum_i V_i\sum_b J^E_{i,g_e(b)}.
+
+The volumetric source :math:`Q_N` includes the annihilation photons, two for
+each positron that :math:`D_N` counts, and the energy source includes them at
+the midpoint energy of group :math:`g_a`.
 
 OpenSn reports the signed relative particle residual
 

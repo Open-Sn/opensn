@@ -4,6 +4,7 @@
 #pragma once
 
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/csda_utils.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/boundary_definition.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/boundary_bank.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h"
@@ -151,6 +152,27 @@ public:
 
   void ZeroPsi();
   void ZeroPhiE();
+
+  /// Positron annihilation couplings of a CSDA problem (empty without positrons and photons).
+  const std::vector<CSDAAnnihilation>& GetCSDAAnnihilations() const { return csda_annihilations_; }
+
+  /**
+   * Annihilation photon emission density (photons per unit volume and time) of each coupling at
+   * each local node, from the positron outflow through the cutoff at the end of the latest solve
+   * of the positron groupset. The across-groupset source uses it, so it is lagged by one
+   * across-groupset iteration and fixed during each groupset solve.
+   */
+  const std::vector<std::vector<double>>& GetCSDAAnnihilationSource() const
+  {
+    return csda_annihilation_source_;
+  }
+
+  /**
+   * Recomputes the annihilation emission of the couplings whose positron group belongs to
+   * `groupset` from its current scalar flux and energy slope. Call after the groupset's final
+   * sweep.
+   */
+  void UpdateCSDAAnnihilationSource(const LBSGroupset& groupset);
 
   bool SaveAngularFluxEnabled() const { return options_.save_angular_flux; }
 
@@ -455,6 +477,8 @@ protected:
   std::vector<std::vector<double>> psi_new_local_;
   std::vector<std::vector<double>> psi_old_local_;
   std::vector<double> phi_e_new_local_;
+  std::vector<CSDAAnnihilation> csda_annihilations_;
+  std::vector<std::vector<double>> csda_annihilation_source_;
   std::optional<SweepChunkMode> sweep_chunk_mode_;
   std::string uncollided_flux_file_;
   /// Cross sections the uncollided flux was computed with.

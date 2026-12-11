@@ -109,6 +109,14 @@ energy-reset block. OpenSn obtains the group counts from BXSLIB and validates
 the supplied names against the stopping-power data. At most one block of each
 type is supported.
 
+When a problem has a positron block and a photon group containing 0.511 MeV,
+OpenSn adds the annihilation photons of positrons that slow down through the
+cutoff, which CSDA libraries leave out (see
+:doc:`../theory/csda`). The source is updated once per across-groupset
+iteration, so these problems run the across-groupset iteration even with one
+groupset. Keep ``max_ags_iterations`` above 1. The solve reports convergence
+of this iteration, so a solve that stops at the limit is not converged.
+
 Materials without stopping power remain ordinary transport materials. Materials
 with stopping power must provide one stopping-power value per energy group.
 
@@ -266,7 +274,8 @@ With CSDA enabled, :py:meth:`ComputeBalanceTable` returns:
 
 * ``absorption_rate``, ``production_rate``, ``inflow_rate``, and
   ``outflow_rate``: the standard particle rates. ``production_rate`` is the
-  volumetric particle source rate integrated over the problem volume.
+  volumetric particle source rate integrated over the problem volume,
+  including positron annihilation photons.
 * ``csda_particle_deposition_rate``: the rate at which particles slow down out
   of the lowest-energy group of each charged-particle block. Those particles are
   deposited, so this is the CSDA loss term the standard rates don't include.
