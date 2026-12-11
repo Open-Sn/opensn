@@ -194,14 +194,20 @@ SLEPcKEigenSolver::ExecuteSolver()
     transport_settings.Restore();
   }
 
-  // The restart data holds the EPS result, which replaces the data of the warm start. It is
-  // written before the adjoint is reoriented, as power iteration writes it.
+  do_problem_->RecordBoundaryInflow();
+
+  if (do_problem_->GetOptions().use_precursors)
+  {
+    ComputePrecursors(*do_problem_);
+    do_problem_->ScalePrecursors(1.0 / context_->eigenvalue);
+  }
+
+  // The restart data holds the EPS flux, its precursors, and k, which replace the data of the warm
+  // start. It is written before the adjoint is reoriented, as the steady-state solver writes it.
   if (do_problem_->GetOptions().restart.writes_enabled)
     do_problem_->WriteRestartData(
       [this](hid_t file_id)
       { return H5CreateAttribute<double>(file_id, "keff", GetEigenvalue()); });
-
-  do_problem_->RecordBoundaryInflow();
 
   // The adjoint is solved by sweeping the forward directions; map it to the physical adjoint.
   if (do_problem_->GetOptions().adjoint)
@@ -214,12 +220,6 @@ SLEPcKEigenSolver::ExecuteSolver()
                                         GetNumSweeps(),
                                         "sweeps",
                                         context_->last_eps_solve.status);
-
-  if (do_problem_->GetOptions().use_precursors)
-  {
-    ComputePrecursors(*do_problem_);
-    do_problem_->ScalePrecursors(1.0 / context_->eigenvalue);
-  }
 
   if (IsBalanceEnabled())
   {
