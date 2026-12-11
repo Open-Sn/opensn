@@ -81,6 +81,22 @@ Reduced absorption cross section:
    mandatory in OpenSn. It is computed using the total cross section and
    the transfer matrix and is used in conservation (balance) statements.
 
+   When the groups carry particle species (neutron, photon, electron, or
+   positron), a transfer to a group of another species is the production of
+   that species, not a loss of the sending group. The sum then runs over the
+   groups :math:`g'` of the same species as :math:`g` only:
+
+   .. math:: \sigma_{\text{red.}a}^g  = \sigma_{t}^g  -  \sum_{g' \in s(g)} \vartheta^{g\to g'}\sigma_{s,0}^{g\to g'}
+
+   where :math:`s(g)` is the species of group :math:`g`. Groups of unknown
+   species form one species of their own. For a coupled neutron-photon
+   material, the neutron-to-photon yields are therefore not subtracted from the
+   neutron absorption, and the reduced absorption of a neutron group is the
+   same as that of the neutron data alone. Without particle species the sum runs
+   over all groups, as given previously. An explicit absorption cross section
+   (``SIGMA_A`` in the native format) is used as given and takes precedence
+   over this inference.
+
 Fission production:
    | Production by fission requires the given of the fission spectrum
      :math:`\chi^g` and the production by fission cross section
