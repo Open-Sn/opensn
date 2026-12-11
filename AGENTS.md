@@ -499,6 +499,22 @@ does not make a count reproducible across compilers, libraries, or rank counts,
 because those change the round-off in the convergence norms. It is also too slow
 for routine tests.
 
+A total that adds up the iterations of a Krylov inner solve varies more than
+this allowance. An example is the sweeps of power iteration with a GMRES
+within-group solve. Each inner solve can stop one iteration earlier or later,
+and the PETSc version, BLAS, and reduction order decide which. Over many outer
+iterations these shifts add up to several percent. Check the outer count
+instead, such as power iterations, AGS iterations, or time steps. An outer count
+varies more as well when the outer iteration converges slowly, because a small
+change in the error then moves the stopping iteration by several steps. Keep
+checks of total sweeps for Richardson iterations and other iterations with fixed
+work per step. Before adding a count check, run the defect or a deliberate
+perturbation and confirm that its count falls well outside the allowance. If a
+correct and a defective solve take too similar counts for that, check
+convergence and the answer instead. When the count itself is the claim, solve
+both variants in the same run and compare their counts, so that differences
+between software stacks mostly cancel.
+
 Print stable, unique metrics from one rank. Prefer numeric `KeyValuePair` or
 `FloatCompare` checks for physical quantities, errors, norms, balances, rates,
 or selected points. `ErrorCode` alone rarely establishes scientific correctness.

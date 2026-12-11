@@ -1369,6 +1369,7 @@ CMFDAcceleration::BuildHomogenizedXS(std::span<const double> phi, const bool use
   assembled_delayed_production_ = UseDelayedNeutronProduction(do_problem_);
   const bool adjoint = assembled_adjoint_;
   const auto& xs_map = assembled_xs_map_;
+  const double void_sigma_tr = do_problem_.GetOptions().dsa_void_sigma_tr;
   for (auto& coarse_xs : homogenized_xs_)
     for (auto& material : coarse_xs.materials)
       std::fill(material.weights.begin(), material.weights.end(), 0.0);
@@ -1415,6 +1416,13 @@ CMFDAcceleration::BuildHomogenizedXS(std::span<const double> phi, const bool use
       }
     }
   }
+
+  // The diffusion coefficients of the acceleration methods, which are V / S in void groups. They
+  // follow the current cross sections, so they are evaluated for every assembly.
+  std::map<const MultiGroupXS*, std::vector<double>> dsa_diffusion_coeff;
+  for (const auto& [block_id, xs] : xs_map)
+    if (not dsa_diffusion_coeff.contains(xs.get()))
+      dsa_diffusion_coeff.emplace(xs.get(), do_problem_.GetDSADiffusionCoefficient(*xs));
 
   // Normalize each coarse group's flux integrals into weights. Signed weights preserve the
   // transport reaction rates exactly, so the CMFD fixed point matches the transport solution;
@@ -1471,25 +1479,32 @@ CMFDAcceleration::BuildHomogenizedXS(std::span<const double> phi, const bool use
 
       // The diffusion coefficient only sets the coupling that the current correction completes,
       // so it uses weight magnitudes, which keep it positive. Each fine group's transport cross
-      // section is homogenized in space before it is inverted.
+      // section is homogenized in space before it is inverted. Below the void threshold
+      // (dsa_void_sigma_tr), the group uses the weighted diffusion coefficients of the acceleration
+      // methods instead, which are V / S in void materials
+      // (DiscreteOrdinatesProblem::GetDSADiffusionCoefficient).
       double diffusion_numerator = 0.0;
       double diffusion_denominator = 0.0;
       for (auto g = g_begin; g < g_end; ++g)
       {
         double group_weight = 0.0;
         double transport_rate = 0.0;
+        double dsa_diffusion_rate = 0.0;
         for (const auto& material : coarse_xs.materials)
         {
+          const auto& xs = *xs_map.at(material.block_id);
           const double weight = std::fabs(material.weights[g]);
           group_weight += weight;
-          transport_rate += xs_map.at(material.block_id)->GetSigmaTransport(adjoint)[g] * weight;
+          transport_rate += xs.GetSigmaTransport(adjoint)[g] * weight;
+          dsa_diffusion_rate += dsa_diffusion_coeff.at(&xs)[g] * weight;
         }
         if (group_weight == 0.0)
           continue;
         const double sigma_tr = transport_rate / group_weight;
-        const double diffusion = sigma_tr < MultiGroupXS::TRANSPORT_XS_TOLERANCE
-                                   ? MultiGroupXS::MAX_DIFFUSION_COEFFICIENT
-                                   : 1.0 / (3.0 * sigma_tr);
+        const double diffusion =
+          sigma_tr < void_sigma_tr
+            ? dsa_diffusion_rate / group_weight
+            : 1.0 / (3.0 * std::max(sigma_tr, MultiGroupXS::TRANSPORT_XS_TOLERANCE));
         diffusion_numerator += group_weight * diffusion;
         diffusion_denominator += group_weight;
       }

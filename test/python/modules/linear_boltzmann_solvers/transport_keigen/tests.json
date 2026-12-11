@@ -742,7 +742,7 @@
   },
   {
     "file": "cmfd_homogenization_initialization.py",
-    "comment": "Void and near-void diffusion bounds, mixed void/material transport-rate homogenization, and unequal-cell physical-volume fallback",
+    "comment": "Void and near-void diffusion coefficient V/S, the 1/(3e-12) bound with dsa_void_sigma_tr = 0, mixed void/material transport-rate homogenization, and unequal-cell physical-volume fallback",
     "num_procs": 1,
     "checks": [
       {
@@ -1976,14 +1976,14 @@
   },
   {
     "file": "keigen_acceleration_requirements.py",
-    "comment": "k-eigenvalue acceleration requirements (SCDSA/SMM single groupset, SMM P0, stored psi, and vacuum/reflecting boundaries, AAH sweep count, acceleration built for another problem, NLKE DSA single groupset, CMFD and SCDSA-pwlc rejected in 1D spherical, invalid reactor-lattice overlays, and mixed-material aggregation on a non-aggregation mesh) raise ValueError on every rank at Initialize(); neighboring valid configurations, including CMFD in RZ, SCDSA-pwld in 1D spherical, and a 2-by-2 reactor lattice, are accepted",
+    "comment": "k-eigenvalue acceleration requirements (SCDSA/SMM single groupset, SMM P0, stored psi, and vacuum/reflecting boundaries, AAH sweep count, acceleration built for another problem, NLKE DSA single groupset, CMFD and SCDSA-pwlc rejected in 1D spherical, invalid reactor-lattice overlays, mixed-material aggregation on a non-aggregation mesh, SMM with a void block, SMM with a thin absorber that the option dsa_void_sigma_tr makes void, and SMM with a void block and dsa_void_sigma_tr = 0) raise ValueError on every rank at Initialize(); neighboring valid configurations, including CMFD in RZ, SCDSA-pwld in 1D spherical, a 2-by-2 reactor lattice, and SMM with a thin absorber, are accepted",
     "num_procs": 2,
     "checks": [
       {
         "type": "FloatCompare",
         "key": "KEIGEN_ACCELERATION_REQUIREMENTS_PASSED",
         "wordnum": 1,
-        "gold": 18,
+        "gold": 22,
         "abs_tol": 1e-12
       }
     ]
@@ -2221,6 +2221,60 @@
       {"type": "KeyValuePair", "key": "KHET_EDEP_FUEL_REL_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
       {"type": "KeyValuePair", "key": "KHET_EDEP_REFL_REL_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
       {"type": "KeyValuePair", "key": "KHET_EDEP_ABSENT_MAX=", "goldvalue": 0, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "keigen_dsa_void_gap.py",
+    "comment": "SCDSA power iteration with a void gap (V / S = 3 cm). k equals unaccelerated power iteration to the k tolerance. 19 power iterations (within max(2, 2%)), 23 with the bounded coefficient of dsa_void_sigma_tr = 0.",
+    "num_procs": 2,
+    "args": [
+      "accel=\"scdsa\""
+    ],
+    "outfileprefix": "keigen_dsa_void_gap_scdsa",
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "KV_CONVERGED",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KV_POWER_ITERATIONS",
+        "goldvalue": 19,
+        "abs_tol": 2
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KV_K_DIFF_PCM",
+        "goldvalue": 0.0,
+        "abs_tol": 0.001
+      }
+    ]
+  },
+  {
+    "file": "keigen_dsa_void_gap.py",
+    "comment": "CMFD power iteration with a void gap. k equals unaccelerated power iteration to the k tolerance. With the bounded coefficient of dsa_void_sigma_tr = 0 CMFD does not converge within 1000 iterations. The iteration count (about 85) is not checked because CMFD converges slowly here and the count varies with the platform.",
+    "num_procs": 2,
+    "args": [
+      "accel=\"cmfd\""
+    ],
+    "outfileprefix": "keigen_dsa_void_gap_cmfd",
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "KV_CONVERGED",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "KV_K_DIFF_PCM",
+        "goldvalue": 0.0,
+        "abs_tol": 0.001
+      }
     ]
   }
 ]

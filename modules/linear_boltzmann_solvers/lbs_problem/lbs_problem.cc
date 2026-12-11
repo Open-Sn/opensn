@@ -711,6 +711,16 @@ LBSProblem::GetOptionsBlock()
                               "Default: 3.20435e-11 Joule (corresponding to 200 MeV per fission).");
   params.AddOptionalParameter(
     "csda_enabled", false, "Enable CSDA charged-particle transport with energy-slope solve.");
+  params.AddOptionalParameter(
+    "dsa_void_sigma_tr",
+    MultiGroupXS::TRANSPORT_XS_TOLERANCE,
+    "Transport cross section (1/cm) below which, in magnitude, a group of a material is void for "
+    "the diffusion acceleration methods. In such groups they use the largest V/S of the connected "
+    "regions of the material instead of 1/(3 sigma_tr). Regions with no faces to another material "
+    "or a non-reflecting boundary are skipped, and a material with no other region keeps "
+    "1/(3 sigma_tr). CMFD compares the homogenized transport cross section of each coarse cell "
+    "with the threshold instead. SMM rejects a void group, and a zero transport cross section "
+    "even with 0. With 0, no group is void.");
   params.AddOptionalParameter("field_function_prefix_option",
                               "prefix",
                               "Prefix option on field function names. Default: `\"prefix\"`. Can "
@@ -756,6 +766,8 @@ LBSProblem::GetOptionsBlock()
   params.ConstrainParameterRange(
     "power_default_kappa",
     AllowableRangeLowHighLimit::New(0.0, std::numeric_limits<double>::max(), false));
+  params.ConstrainParameterRange(
+    "dsa_void_sigma_tr", AllowableRangeLowHighLimit::New(0.0, std::numeric_limits<double>::max()));
 
   // Set last, so that every option names the block in its errors.
   params.SetErrorOriginScope("LBSProblem options");
@@ -854,6 +866,8 @@ LBSProblem::ParseOptions(const InputParameters& input)
      { options_.power_default_kappa = spec.GetValue<double>(); }},
     {"csda_enabled",
      [this](const ParameterBlock& spec) { options_.csda_enabled = spec.GetValue<bool>(); }},
+    {"dsa_void_sigma_tr",
+     [this](const ParameterBlock& spec) { options_.dsa_void_sigma_tr = spec.GetValue<double>(); }},
     {"field_function_prefix_option",
      [this](const ParameterBlock& spec)
      { options_.field_function_prefix_option = spec.GetValue<std::string>(); }},
