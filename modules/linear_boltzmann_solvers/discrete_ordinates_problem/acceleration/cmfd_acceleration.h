@@ -236,8 +236,9 @@ private:
   /**
    * Assemble the coarse operator without setting up the coarse linear solver. Before a transport
    * iterate exists the faces are closed by the diffusion coupling and the boundaries by the
-   * Marshak condition. Afterwards they are closed by the partial-current (pCMFD) closure, which
-   * needs a positive restricted flux on both sides. Returns the global number of coarse values
+   * Marshak condition. Afterwards they are closed by the partial-current (pCMFD) closure, which is
+   * applied only with a positive restricted flux on both sides, as the certificate of the coarse
+   * problem requires. Returns the global number of coarse values
    * whose restricted flux is not positive and of closures that are not finite; those closures are
    * left at the diffusion coupling, and such an operator is not used for a correction. Collective.
    */

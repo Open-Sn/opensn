@@ -987,7 +987,7 @@ CMFDAcceleration::PostPowerIteration()
   // stays nonnegative, and the iteration converges to the fundamental mode. The first iteration
   // is unshifted, B applied to the restricted transport flux,
   // which the certificate makes positive. Its Collatz-Wielandt upper bound is the shift of all
-  // further iterations, which is therefore above k_0 without a margin chosen by hand. The closer
+  // further iterations, which is therefore at least k_0 without a margin chosen by hand. The closer
   // the transport iterate is to the fundamental mode, the closer the bound is to k_0 and the
   // faster the shifted iteration converges. A shifted operator near singularity does not spoil the
   // iterates: inverse iteration with a backward stable solver gives an accurate eigenvector
@@ -995,7 +995,10 @@ CMFDAcceleration::PostPowerIteration()
   // equations and Newton's method, SIAM Review 21, 1979; Ipsen, Computing an eigenvector with
   // inverse iteration, SIAM Review 39, 1997). If the bounds coincide to round-off, the start is
   // already an eigenvector and the shift would make the operator singular, so the iteration stays
-  // unshifted.
+  // unshifted. For a reducible B the upper bound can equal k_0 while the lower bound is smaller
+  // (A = I, F = diag(2, 1), x = (1, 1)). The shifted operator is then singular to round-off, and
+  // one shifted iteration gives the fundamental mode. A solve that fails the backward-error test
+  // skips the correction.
   double k_shift = std::numeric_limits<double>::infinity();
   int shifted_iterations = 0;
   if (not coarse_eigensolve_failed)
@@ -2041,9 +2044,10 @@ CMFDAcceleration::AssembleOperator(const bool from_transport_iterate)
   OpenSnPETScCall(MatZeroEntries(A_));
 
   // The partial-current closure divides the transport partial currents by the restricted coarse
-  // fluxes on both sides of a face, so it is defined only where both are positive. Where it is not
-  // defined the face keeps the diffusion coupling, which does not reproduce the transport
-  // currents, and the caller does not use the operator for a correction.
+  // fluxes on both sides of a face. The division needs them to be nonzero, and the certificate of
+  // the coarse problem needs them to be positive, so the closure is applied only where both are
+  // positive. Elsewhere the face keeps the diffusion coupling, which does not reproduce the
+  // transport currents, and the caller does not use the operator for a correction.
   std::size_t local_nonpositive_fluxes = 0;
   std::size_t local_undefined_closures = 0;
   if (from_transport_iterate)

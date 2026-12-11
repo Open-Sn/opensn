@@ -1046,12 +1046,12 @@ coarse flux: the diffusion coupling is retained in both one-sided currents.
 
 The closure divides by the restricted coarse scalar fluxes :math:`\Phi_{I,g_c}` and
 :math:`\Phi_{J,g_c}`, the volume averages of the transport scalar flux over the coarse cells and
-coarse groups defined in :ref:`theory_cmfd_restriction`. It is therefore defined only where they
-are positive. A discontinuous transport discretization can give negative cell fluxes and partial
+coarse groups defined in :ref:`theory_cmfd_restriction`, so it needs them to be nonzero. The
+certificate of the coarse problem described below needs more: every restricted flux must be
+positive. A discontinuous transport discretization can give negative cell fluxes and partial
 currents in optically thick transport cells, and a restricted flux there can be negative. The
-coarse problem then has no positive fundamental mode to compute, and the coarse eigensolve below
-corrects an update only when its coarse problem is certified to have one. Otherwise the update
-keeps the unaccelerated transport iterate.
+coarse eigensolve corrects an update only when its coarse problem is certified to have a positive
+fundamental mode. Otherwise the update keeps the unaccelerated transport iterate.
 
 The net-current closure, as in standard CMFD, can make the coarse correction oscillate or
 diverge when the coarse cells are optically thick. The partial-current closure remains stable
@@ -1213,13 +1213,18 @@ every iterate stays nonnegative, and the iteration converges to the fundamental 
 
 The first iteration is unshifted. It applies :math:`B` to the restricted transport flux, which the
 certificate makes positive, and its Collatz-Wielandt upper bound is the shift :math:`k_s` of all
-further iterations. The shift is therefore above :math:`k_0` without a margin chosen by hand, and
-the closer the transport iterate is to the fundamental mode, the closer the bound is to
+further iterations. The shift is therefore at least :math:`k_0` without a margin chosen by hand,
+and the closer the transport iterate is to the fundamental mode, the closer the bound is to
 :math:`k_0` and the faster the shifted iteration converges. If the two bounds agree to round-off,
 the start is already an eigenvector, and the shift would make the operator singular, so the
-iteration stays unshifted. A shifted operator near singularity does not spoil the iterates:
-inverse iteration with a backward stable solver gives an accurate eigenvector direction however
-close the shift is :cite:t:`peters1979inverse`, :cite:t:`ipsen1997computing`.
+iteration stays unshifted. The upper bound can also equal :math:`k_0` while the lower bound is
+smaller when :math:`B` is reducible: for :math:`A = I`, :math:`F = \mathrm{diag}(2, 1)` and
+:math:`x = (1, 1)` the bounds are 1 and 2, and :math:`k_0 = 2`. The shifted operator is then
+singular, but in floating point only to round-off. A shifted operator near singularity does not
+spoil the iterates: inverse iteration with a backward stable solver gives an accurate eigenvector
+direction however close the shift is :cite:t:`peters1979inverse`, :cite:t:`ipsen1997computing`,
+and a shift at :math:`k_0` gives the fundamental mode in one iteration. A solve that fails the
+backward-error test described below skips the correction.
 
 The coarse eigensolve is an inner iteration of the power iteration. It stops when the change of
 the production-normalized coarse flux, divided by :math:`1-\rho` with :math:`\rho` its estimated

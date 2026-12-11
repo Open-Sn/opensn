@@ -390,9 +390,9 @@ Skipped Corrections
 ===================
 
 CMFD scales the transport flux of each coarse cell and coarse group by the ratio of corrected to
-uncorrected coarse flux. The partial-current closure divides by the restricted transport fluxes,
-so the coarse problem is defined only where they are positive, and its fundamental mode is
-positive only if the coarse operator is an M-matrix. Negative restricted fluxes and partial
+uncorrected coarse flux. The partial-current closure divides by the restricted transport fluxes.
+CMFD certifies that the coarse problem has a positive fundamental mode only when every restricted
+flux is positive and the coarse operator is an M-matrix. Negative restricted fluxes and partial
 currents occur with a discontinuous discretization in optically thick transport cells, for example
 in absorbers and in long thin cells. CMFD checks these properties at every update and corrects only
 when they hold; every ratio is then positive. It warns the first time a correction is skipped for
