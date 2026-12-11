@@ -846,7 +846,8 @@ introduces another iteration level.</p>
 <p>When there are multiple groupsets, the problem may need across-groupset
 iteration to converge the coupling between them.</p>
 <p>This is where AGS becomes important.</p>
-<p>Problem-level AGS controls live in the LBS options block:</p>
+<p>The AGS controls are parameters of the solver that runs the transport solve
+(see <a class="reference internal" href="iterative_methods.html"><span class="doc">Iterative Methods</span></a>):</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code></p></li>
@@ -865,7 +866,7 @@ iteration stops after one pass, and the accuracy of the result is that of the
 groupset solves. Set <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code> for the accuracy you need (see
 <a class="reference internal" href="iterative_methods.html#iterative-ags-one-pass"><span class="std std-ref">When one pass is exact</span></a>).</p></li>
 <li><p>in adjoint mode, scattering couples a groupset to the groupsets below it in
-energy. Set <code class="docutils literal notranslate"><span class="pre">ags_groupset_order</span></code> to <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> so that the groupsets are
+energy. Give the solver <code class="docutils literal notranslate"><span class="pre">ags_groupset_order=&quot;auto&quot;</span></code> so that the groupsets are
 solved from low to high energy and one pass suffices when upscatter stays
 within one groupset.</p></li>
 <li><p>when the AGS iteration has to iterate, the log says why before the first
@@ -966,7 +967,7 @@ and choose between them as described in <a class="reference internal" href="#cho
 structure,</p></li>
 <li><p>with TGDSA, keep every group that receives upscatter in the same groupset,</p></li>
 <li><p>with several groupsets, keep the groups that take part in upscatter in one
-groupset and set <code class="docutils literal notranslate"><span class="pre">ags_groupset_order</span></code> to <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code>, so that forward and
+groupset and give the solver <code class="docutils literal notranslate"><span class="pre">ags_groupset_order=&quot;auto&quot;</span></code>, so that forward and
 adjoint solves need one AGS pass (see
 <a class="reference internal" href="iterative_methods.html#iterative-ags-single-pass-design"><span class="std std-ref">Designing groupsets for a single pass</span></a>),</p></li>
 <li><p>if multiple groupsets and cross-groupset upscatter are present, enable and

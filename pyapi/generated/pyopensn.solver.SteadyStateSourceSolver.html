@@ -252,6 +252,18 @@ reached or the solve failed, if the solve applied no convergence test (a single 
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>problem</strong> (<a class="reference internal" href="pyopensn.solver.DiscreteOrdinatesProblem.html#pyopensn.solver.DiscreteOrdinatesProblem" title="pyopensn.solver.DiscreteOrdinatesProblem"><em>pyopensn.solver.DiscreteOrdinatesProblem</em></a>) – Existing discrete ordinates problem instance.</p></li>
 <li><p><strong>compute_balance</strong> (<em>bool</em><em>, </em><em>optional</em><em>, </em><em>default=False</em>) – If true, print the balance table after <a class="reference internal" href="#pyopensn.solver.SteadyStateSourceSolver.Execute" title="pyopensn.solver.SteadyStateSourceSolver.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a> completes.</p></li>
+<li><p><strong>max_ags_iterations</strong> (<em>int</em><em>, </em><em>optional</em><em>, </em><em>default=100</em>) – Maximum number of across-groupset (AGS) iterations per transport solve. Used only when the
+problem has more than one groupset. Must be at least 1.</p></li>
+<li><p><strong>ags_tolerance</strong> (<em>float</em><em>, </em><em>optional</em><em>, </em><em>default=1.0e-6</em>) – AGS convergence tolerance. It bounds the relative change with the <code class="docutils literal notranslate"><span class="pre">'pointwise'</span></code>
+check and the change in the units of the flux with the <code class="docutils literal notranslate"><span class="pre">'l2'</span></code> check. Must be at
+least <code class="docutils literal notranslate"><span class="pre">1.0e-18</span></code>.</p></li>
+<li><p><strong>ags_convergence_check</strong> (<em>{'pointwise'</em><em>, </em><em>'l2'}</em><em>, </em><em>optional</em><em>, </em><em>default='pointwise'</em>) – AGS convergence check. <code class="docutils literal notranslate"><span class="pre">'pointwise'</span></code> measures the largest change of any flux moment
+relative to the local flux, and <code class="docutils literal notranslate"><span class="pre">'l2'</span></code> the absolute L2 norm of the change of all flux
+moments.</p></li>
+<li><p><strong>ags_groupset_order</strong> (<em>{'ascending'</em><em>, </em><em>'descending'</em><em>, </em><em>'auto'}</em><em>, </em><em>optional</em><em>, </em><em>default='ascending'</em>) – Order in which the AGS iteration solves the groupsets. <code class="docutils literal notranslate"><span class="pre">'ascending'</span></code> solves groupset
+0 first, from high to low energy, <code class="docutils literal notranslate"><span class="pre">'descending'</span></code> the last groupset first, and
+<code class="docutils literal notranslate"><span class="pre">'auto'</span></code> ascends in forward mode and descends in adjoint mode. Use <code class="docutils literal notranslate"><span class="pre">'auto'</span></code> for
+adjoint problems with several groupsets.</p></li>
 </ul>
 </dd>
 </dl>

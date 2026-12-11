@@ -173,7 +173,8 @@ The most important constructor inputs are:
 * ``boundary_conditions``: defines vacuum, reflecting, isotropic, or arbitrary
   inflow boundaries
 * ``options``: controls restart behavior, verbosity, precursor usage, angular
-  flux storage, AGS behavior, and other global settings
+  flux storage, and other global settings. The across-groupset (AGS) controls
+  are solver parameters, not problem options.
 
 Problem options available in Python include:
 
@@ -192,10 +193,6 @@ Problem options available in Python include:
 * ``adjoint``
 * ``verbose_inner_iterations``
 * ``verbose_outer_iterations``
-* ``max_ags_iterations``
-* ``ags_tolerance``
-* ``ags_convergence_check``
-* ``ags_groupset_order``
 * ``dsa_void_sigma_tr`` (see :doc:`iterative_methods`)
 * ``field_function_prefix_option``
 * ``field_function_prefix``
@@ -388,6 +385,10 @@ The constructor takes:
 
 * ``problem``: an existing :py:class:`pyopensn.solver.DiscreteOrdinatesProblem`
   or :py:class:`pyopensn.solver.DiscreteOrdinatesCurvilinearProblem`
+* ``max_ags_iterations``, ``ags_tolerance``, ``ags_convergence_check`` and
+  ``ags_groupset_order``: the across-groupset (AGS) controls, used only with
+  more than one groupset. ``max_ags_iterations`` defaults to ``100`` per
+  transport solve (see :doc:`iterative_methods`)
 
 GPU support
 -----------
@@ -440,8 +441,8 @@ convergence guidance.
 .. note::
 
    This is the simplest outer solver in the LBS stack. Most of the numerical
-   work is still being done by the groupset and AGS machinery configured on the
-   problem.
+   work is still being done by the groupset solves configured on the problem and
+   the AGS iteration that this solver controls.
 
 .. note::
 
@@ -572,6 +573,10 @@ The transient solver constructor takes:
 * ``theta``: time differencing parameter, default ``0.5``
 * ``initial_state``: ``"existing"`` or ``"zero"``
 * ``verbose``: enable or disable transient log output
+* ``max_ags_iterations``, ``ags_tolerance``, ``ags_convergence_check`` and
+  ``ags_groupset_order``: the across-groupset (AGS) controls, used only with
+  more than one groupset. ``max_ags_iterations`` defaults to ``100`` per time step
+  (see :doc:`iterative_methods`)
 
 .. important::
 
@@ -801,6 +806,10 @@ The constructor takes:
   mean, but a cell whose previous source is not positive adds no change, so a
   cell that has just started to produce is not tested in that iteration
 * ``reset_phi0``: whether to reset scalar fluxes to 1.0 before solving
+* ``max_ags_iterations``, ``ags_tolerance``, ``ags_convergence_check`` and
+  ``ags_groupset_order``: the across-groupset (AGS) controls, used only with
+  more than one groupset. ``max_ags_iterations`` defaults to ``1`` per power
+  iteration (see :doc:`iterative_methods`)
 
 The problem must be in steady-state mode and have no external sources: no
 volumetric or point sources, no external source moments
@@ -863,8 +872,8 @@ At a high level, the solver:
    :math:`\ell` is multiplied by :math:`(-1)^\ell` (see :doc:`../theory/adjoint`). This happens after the final restart dump, so
    restart data holds the unreoriented iterate.
 
-This solver uses the groupset inner solver and AGS settings configured on the
-problem.
+This solver uses the groupset inner solver configured on the problem and its
+own AGS settings.
 
 .. note::
 
@@ -937,6 +946,10 @@ The constructor takes:
   ``l_gmres_restart_intvl``, ``l_gmres_breakdown_tol``
 * ``reset_phi0``
 * ``num_initial_power_iterations``
+* ``max_ags_iterations``, ``ags_tolerance``, ``ags_convergence_check`` and
+  ``ags_groupset_order``: the across-groupset (AGS) controls, used only with
+  more than one groupset. ``max_ags_iterations`` defaults to ``100`` per initial
+  power iteration (see :doc:`iterative_methods`)
 
 GPU support
 -----------

@@ -181,6 +181,13 @@
 <p>Only a solve whose convergence test passed counts as converged; a single sweep without a test does not. If the solve did not converge, logs a warning on rank 0. <code class="docutils literal notranslate"><span class="pre">what</span></code> names the solve in the message, for example “Time step 3”. </p>
 </dd></dl>
 
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn23DiscreteOrdinatesSolver16ApplyAGSSettingsEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_solver_1a4e2624fa310bd6168a92a1cea9c78afd"></span><a class="reference internal" href="classopensn_1_1_scoped_restore.html#_CPPv4N6opensn13ScopedRestoreE" title="opensn::ScopedRestore"><span class="n"><span class="pre">ScopedRestore</span></span></a><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ApplyAGSSettings</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn23DiscreteOrdinatesSolver16ApplyAGSSettingsEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Applies this solver’s across-groupset settings to the problem’s AGS solver and returns a guard that restores the previous settings. </p>
+<p>With one groupset the AGS solver keeps its single pass. </p>
+</dd></dl>
+
 </div>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-protected-attributes">Protected Attributes</p>

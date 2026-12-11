@@ -259,8 +259,8 @@ changes. It needs a positive, finite fission production: a starting flux without
 such as a zero flux with <code class="docutils literal notranslate"><span class="pre">reset_phi0=False</span></code>, raises an error when
 <a class="reference internal" href="#pyopensn.solver.PowerIterationKEigenSolver.Execute" title="pyopensn.solver.PowerIterationKEigenSolver.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a> starts. <code class="docutils literal notranslate"><span class="pre">0</span></code> disables it.</p></li>
 <li><p><strong>sweeps_per_update</strong> (<em>int</em><em>, </em><em>default = 0</em>) – Maximum number of within-group iterations of each groupset in each across-groupset (AGS)
-pass of a power iteration. A power iteration makes one AGS pass unless
-<code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code> is set. The number of sweeps depends on the within-group method:
+pass of a power iteration. A power iteration makes up to <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code> AGS
+passes, one by default. The number of sweeps depends on the within-group method:
 an iteration is one sweep with <code class="docutils literal notranslate"><span class="pre">classic_richardson</span></code>, and the PETSc methods make
 additional sweeps, for the right-hand side and to rebuild the angular flux. <code class="docutils literal notranslate"><span class="pre">0</span></code>
 selects 1. Use 2: it changes the total
@@ -269,12 +269,25 @@ sweeps little and can make the power iteration converge where one iteration osci
 <li><p><strong>reset_phi0</strong> (<em>bool</em><em>, </em><em>default=True</em>) – If true, reinitializes scalar fluxes to 1.0.</p></li>
 <li><p><strong>compute_balance</strong> (<em>bool</em><em>, </em><em>default=False</em>) – If true, print the balance table, with production scaled by <code class="docutils literal notranslate"><span class="pre">1/k_eff</span></code>, after
 <a class="reference internal" href="#pyopensn.solver.PowerIterationKEigenSolver.Execute" title="pyopensn.solver.PowerIterationKEigenSolver.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a> completes.</p></li>
+<li><p><strong>max_ags_iterations</strong> (<em>int</em><em>, </em><em>default=1</em>) – Maximum number of across-groupset (AGS) iterations per power iteration. Used only when
+the problem has more than one groupset. Must be at least 1.</p></li>
+<li><p><strong>ags_tolerance</strong> (<em>float</em><em>, </em><em>default=1.0e-6</em>) – AGS convergence tolerance. It bounds the relative change with the <code class="docutils literal notranslate"><span class="pre">'pointwise'</span></code>
+check and the change in the units of the flux with the <code class="docutils literal notranslate"><span class="pre">'l2'</span></code> check. Must be at
+least <code class="docutils literal notranslate"><span class="pre">1.0e-18</span></code>.</p></li>
+<li><p><strong>ags_convergence_check</strong> (<em>{'pointwise'</em><em>, </em><em>'l2'}</em><em>, </em><em>default='pointwise'</em>) – AGS convergence check. <code class="docutils literal notranslate"><span class="pre">'pointwise'</span></code> measures the largest change of any flux moment
+relative to the local flux, and <code class="docutils literal notranslate"><span class="pre">'l2'</span></code> the absolute L2 norm of the change of all flux
+moments.</p></li>
+<li><p><strong>ags_groupset_order</strong> (<em>{'ascending'</em><em>, </em><em>'descending'</em><em>, </em><em>'auto'}</em><em>, </em><em>default='ascending'</em>) – Order in which the AGS iteration solves the groupsets. <code class="docutils literal notranslate"><span class="pre">'ascending'</span></code> solves groupset
+0 first, from high to low energy, <code class="docutils literal notranslate"><span class="pre">'descending'</span></code> the last groupset first, and
+<code class="docutils literal notranslate"><span class="pre">'auto'</span></code> ascends in forward mode and descends in adjoint mode. Use <code class="docutils literal notranslate"><span class="pre">'auto'</span></code> for
+adjoint problems with several groupsets.</p></li>
 </ul>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
-<p>With more than one groupset, each power iteration makes one across-groupset pass unless the
-problem sets <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code>.</p>
+<p>With more than one groupset, each power iteration makes up to <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code>
+across-groupset passes, one by default. The fission source is lagged anyway, so the power
+iteration converges the coupling between groupsets together with the fission source.</p>
 <p>If the problem was constructed with <code class="docutils literal notranslate"><span class="pre">options={'read_restart_path':</span> <span class="pre">...}</span></code>,
 restart data is read during <a class="reference internal" href="#pyopensn.solver.PowerIterationKEigenSolver.Initialize" title="pyopensn.solver.PowerIterationKEigenSolver.Initialize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code></a>. If it was constructed with
 <code class="docutils literal notranslate"><span class="pre">options={'restart_writes_enabled':</span> <span class="pre">True,</span> <span class="pre">...}</span></code>, timed restart dumps may

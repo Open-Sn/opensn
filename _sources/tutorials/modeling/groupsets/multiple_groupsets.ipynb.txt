@@ -81,12 +81,10 @@
     "        {\"name\": \"zmax\", \"type\": \"reflecting\"},\n",
     "    ],\n",
     "    options={\n",
-    "        \"max_ags_iterations\": 100,\n",
-    "        \"ags_tolerance\": 1.0e-8,\n",
     "        \"verbose_inner_iterations\": False,\n",
     "    },\n",
     ")\n",
-    "solver = SteadyStateSourceSolver(problem=problem)\n",
+    "solver = SteadyStateSourceSolver(problem=problem, max_ags_iterations=100, ags_tolerance=1.0e-8)\n",
     "solver.Initialize()\n",
     "solver.Execute()"
    ]

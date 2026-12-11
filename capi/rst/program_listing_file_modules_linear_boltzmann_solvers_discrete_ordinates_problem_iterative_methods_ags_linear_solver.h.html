@@ -110,6 +110,8 @@
 <span class="w">      </span><span class="n">wgs_solvers_</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">wgs_solvers</span><span class="p">)),</span>
 <span class="w">      </span><span class="n">max_iterations_</span><span class="p">(</span><span class="mi">100</span><span class="p">),</span>
 <span class="w">      </span><span class="n">tolerance_</span><span class="p">(</span><span class="mf">1.0e-6</span><span class="p">),</span>
+<span class="w">      </span><span class="n">pointwise_convergence_</span><span class="p">(</span><span class="nb">true</span><span class="p">),</span>
+<span class="w">      </span><span class="n">groupset_order_</span><span class="p">(</span><span class="n">AGSGroupsetOrder</span><span class="o">::</span><span class="n">ASCENDING</span><span class="p">),</span>
 <span class="w">      </span><span class="n">verbose_</span><span class="p">(</span><span class="nb">true</span><span class="p">)</span>
 <span class="w">  </span><span class="p">{</span>
 <span class="w">  </span><span class="p">}</span>
@@ -130,6 +132,15 @@
 
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetMaxIterations</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">max_iterations</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">max_iterations_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">max_iterations</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
+<span class="w">  </span><span class="c1">/// True when the convergence test uses the pointwise relative change, false for the L2 change.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsPointwiseConvergence</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">pointwise_convergence_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetPointwiseConvergence</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">pointwise</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">pointwise_convergence_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">pointwise</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="n">AGSGroupsetOrder</span><span class="w"> </span><span class="nf">GetGroupsetOrder</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">groupset_order_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetGroupsetOrder</span><span class="p">(</span><span class="n">AGSGroupsetOrder</span><span class="w"> </span><span class="n">order</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">groupset_order_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">order</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">IterationSummary</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetLastSolveSummary</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">last_solve_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="k">private</span><span class="o">:</span>
@@ -137,6 +148,8 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">LinearSolver</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">wgs_solvers_</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">max_iterations_</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">tolerance_</span><span class="p">;</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">pointwise_convergence_</span><span class="p">;</span>
+<span class="w">  </span><span class="n">AGSGroupsetOrder</span><span class="w"> </span><span class="n">groupset_order_</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">verbose_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">IterationSummary</span><span class="w"> </span><span class="n">last_solve_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Why the last solve could not stop after one pass over the groupsets (empty when it could). A</span>

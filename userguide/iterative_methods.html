@@ -195,7 +195,7 @@ same place.</p>
 <li><p>solver-specific outer iterations, such as k-eigenvalue iterations</p></li>
 </ol>
 <p>In an OpenSn input, the inner groupset solver is selected in each groupset block,
-while across-groupset controls are set in the problem <code class="docutils literal notranslate"><span class="pre">options</span></code> block.</p>
+while across-groupset controls are parameters of the solver.</p>
 <p>Example:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">phys</span> <span class="o">=</span> <span class="n">DiscreteOrdinatesProblem</span><span class="p">(</span>
     <span class="n">mesh</span><span class="o">=</span><span class="n">grid</span><span class="p">,</span>
@@ -219,11 +219,12 @@ while across-groupset controls are set in the problem <code class="docutils lite
         <span class="p">},</span>
     <span class="p">],</span>
     <span class="n">xs_map</span><span class="o">=</span><span class="p">[{</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">xs</span><span class="p">}],</span>
-    <span class="n">options</span><span class="o">=</span><span class="p">{</span>
-        <span class="s2">"max_ags_iterations"</span><span class="p">:</span> <span class="mi">100</span><span class="p">,</span>
-        <span class="s2">"ags_tolerance"</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
-        <span class="s2">"ags_convergence_check"</span><span class="p">:</span> <span class="s2">"pointwise"</span><span class="p">,</span>
-    <span class="p">},</span>
+<span class="p">)</span>
+<span class="n">solver</span> <span class="o">=</span> <span class="n">SteadyStateSourceSolver</span><span class="p">(</span>
+    <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
+    <span class="n">max_ags_iterations</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
+    <span class="n">ags_tolerance</span><span class="o">=</span><span class="mf">1.0e-6</span><span class="p">,</span>
+    <span class="n">ags_convergence_check</span><span class="o">=</span><span class="s2">"pointwise"</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -272,28 +273,39 @@ iteration k-eigen solve, or a nonlinear k-eigen solve?</p></li>
 <h3><span class="section-number">8.2.2. </span>Problem-level controls<a class="headerlink" href="#problem-level-controls" title="Link to this heading"></a></h3>
 <p>These are specified in the problem <code class="docutils literal notranslate"><span class="pre">options</span></code> block:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code></p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code></p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">ags_convergence_check</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">verbose_inner_iterations</span></code> controls inner solver details, including WGS and AGS iterations.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">verbose_outer_iterations</span></code> controls outer solver progress, including PI/NLKE iterations and
 transient step summaries.</p></li>
 </ul>
-<p>These settings control how the solver coordinates multiple groupsets and how
-much iteration information is printed.</p>
-<p>A within-groupset solve that stops at its own iteration limit is treated as an
-inexact inner solve: the across-groupset iteration continues until
-<code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code> is met or <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code> is reached. If
-<code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code> is not set, each solver uses its own default: <code class="docutils literal notranslate"><span class="pre">100</span></code>
-for the steady-state and transient solvers, and <code class="docutils literal notranslate"><span class="pre">1</span></code> in each power iteration
-of the power iteration k-eigen solver. A value set in the problem options is
-used by every solver. The steady-state
-and transient solvers print a warning when their transport solve ends without
-converging (the across-groupset iteration with several groupsets, otherwise the
-within-groupset solve).</p>
+<p>These settings control how much iteration information is printed.</p>
 </section>
 <section id="solver-level-controls">
 <h3><span class="section-number">8.2.3. </span>Solver-level controls<a class="headerlink" href="#solver-level-controls" title="Link to this heading"></a></h3>
+<p>Every transport solver (<a class="reference internal" href="../pyapi/generated/pyopensn.solver.SteadyStateSourceSolver.html#pyopensn.solver.SteadyStateSourceSolver" title="pyopensn.solver.SteadyStateSourceSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.SteadyStateSourceSolver</span></code></a>,
+<a class="reference internal" href="../pyapi/generated/pyopensn.solver.TransientSolver.html#pyopensn.solver.TransientSolver" title="pyopensn.solver.TransientSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.TransientSolver</span></code></a>,
+<a class="reference internal" href="../pyapi/generated/pyopensn.solver.PowerIterationKEigenSolver.html#pyopensn.solver.PowerIterationKEigenSolver" title="pyopensn.solver.PowerIterationKEigenSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.PowerIterationKEigenSolver</span></code></a> and
+<a class="reference internal" href="../pyapi/generated/pyopensn.solver.NonLinearKEigenSolver.html#pyopensn.solver.NonLinearKEigenSolver" title="pyopensn.solver.NonLinearKEigenSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.NonLinearKEigenSolver</span></code></a>) takes the across-groupset
+(AGS) controls:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ags_convergence_check</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ags_groupset_order</span></code></p></li>
+</ul>
+<p>They control how the solver coordinates multiple groupsets, and they apply only
+while that solver executes. Two solvers of the same problem can use different
+values. <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">100</span></code> for the steady-state and
+transient solvers and for the initial power iterations of the nonlinear solver.
+It defaults to <code class="docutils literal notranslate"><span class="pre">1</span></code> per power iteration for the power iteration solver. With a
+single groupset these controls have no effect.</p>
+<p>They are solver parameters, not problem options. A problem rejects them in its
+<code class="docutils literal notranslate"><span class="pre">options</span></code>.</p>
+<p>A within-groupset solve that stops at its own iteration limit is treated as an
+inexact inner solve: the across-groupset iteration continues until
+<code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code> is met or <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code> is reached. The steady-state
+and transient solvers print a warning when their transport solve ends without
+converging (the across-groupset iteration with several groupsets, otherwise the
+within-groupset solve).</p>
 <p>Some solvers add their own iteration settings.</p>
 <p>For <a class="reference internal" href="../pyapi/generated/pyopensn.solver.PowerIterationKEigenSolver.html#pyopensn.solver.PowerIterationKEigenSolver" title="pyopensn.solver.PowerIterationKEigenSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.PowerIterationKEigenSolver</span></code></a>:</p>
 <ul class="simple">
@@ -602,7 +614,8 @@ dependencies contain cycles.</p>
 <h2><span class="section-number">8.5. </span>Across-Groupset Iteration<a class="headerlink" href="#across-groupset-iteration" title="Link to this heading"></a></h2>
 <p>When a problem has multiple groupsets, OpenSn may perform across-groupset
 iterations, usually abbreviated AGS.</p>
-<p>The relevant problem options are:</p>
+<p>The relevant controls are parameters of the solver (see
+<a class="reference internal" href="#solver-level-controls">Solver-level controls</a>):</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code></p></li>
@@ -756,8 +769,9 @@ same order as before. <code class="docutils literal notranslate"><span class="pr
     <span class="p">],</span>
     <span class="n">xs_map</span><span class="o">=</span><span class="n">xs_map</span><span class="p">,</span>
     <span class="n">volumetric_sources</span><span class="o">=</span><span class="p">[</span><span class="n">response</span><span class="p">],</span>
-    <span class="n">options</span><span class="o">=</span><span class="p">{</span><span class="s2">"adjoint"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"ags_groupset_order"</span><span class="p">:</span> <span class="s2">"auto"</span><span class="p">},</span>
+    <span class="n">options</span><span class="o">=</span><span class="p">{</span><span class="s2">"adjoint"</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
 <span class="p">)</span>
+<span class="n">solver</span> <span class="o">=</span> <span class="n">SteadyStateSourceSolver</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">,</span> <span class="n">ags_groupset_order</span><span class="o">=</span><span class="s2">"auto"</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>Here every group that receives upscatter is in the last groupset, so the
@@ -833,8 +847,8 @@ groups, and every group between them, in one groupset. In a thermal library
 this is the thermal groupset.</p></li>
 <li><p>Divide the remaining groups into groupsets as needed for memory or for
 different inner settings.</p></li>
-<li><p>Use <code class="docutils literal notranslate"><span class="pre">ags_groupset_order</span> <span class="pre">=</span> <span class="pre">&quot;auto&quot;</span></code>. It solves forward problems from high to
-low energy and adjoint problems from low to high energy.</p></li>
+<li><p>Give the solver <code class="docutils literal notranslate"><span class="pre">ags_groupset_order=&quot;auto&quot;</span></code>. It solves forward problems
+from high to low energy and adjoint problems from low to high energy.</p></li>
 <li><p>Run the problem. If the log says that the AGS will iterate, apply the
 suggestion in that message.</p></li>
 </ol>
@@ -938,11 +952,9 @@ iterations</p></li>
 </ul>
 <p>Defaults:</p>
 <ul class="simple">
-<li><p>if the option is not set, the steady-state and transient solvers use <code class="docutils literal notranslate"><span class="pre">100</span></code>
-and the power iteration k-eigen solver uses <code class="docutils literal notranslate"><span class="pre">1</span></code> in each power iteration</p></li>
-<li><p>a value set in the problem options is used by every solver, including the
-power iteration solver, which then makes up to that many passes in every power
-iteration</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">100</span></code> for the steady-state and transient solvers, and in each initial power
+iteration of the nonlinear k-eigen solver</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">1</span></code> in each power iteration of the power iteration k-eigen solver</p></li>
 </ul>
 <p>Reasonable values for fixed-source and time-dependent solves:</p>
 <ul class="simple">
@@ -953,11 +965,12 @@ cross-groupset coupling, an overly aggressive groupset split, or the need for
 tighter inner solves</p></li>
 </ul>
 <p>Example:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">options</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">"max_ags_iterations"</span><span class="p">:</span> <span class="mi">100</span><span class="p">,</span>
-    <span class="s2">"ags_tolerance"</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
-    <span class="s2">"ags_convergence_check"</span><span class="p">:</span> <span class="s2">"pointwise"</span><span class="p">,</span>
-<span class="p">}</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">solver</span> <span class="o">=</span> <span class="n">SteadyStateSourceSolver</span><span class="p">(</span>
+    <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
+    <span class="n">max_ags_iterations</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
+    <span class="n">ags_tolerance</span><span class="o">=</span><span class="mf">1.0e-6</span><span class="p">,</span>
+    <span class="n">ags_convergence_check</span><span class="o">=</span><span class="s2">"pointwise"</span><span class="p">,</span>
+<span class="p">)</span>
 </pre></div>
 </div>
 </section>
@@ -1166,7 +1179,7 @@ iteration on top of the transport solve.</p>
 <ul class="simple">
 <li><p>sets the fission source from the previous iterate</p></li>
 <li><p>performs the transport solve through AGS and the groupset inner solves, with
-one across-groupset pass unless the problem sets <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code></p></li>
+up to <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code> across-groupset passes, one by default</p></li>
 <li><p>updates <code class="docutils literal notranslate"><span class="pre">k_eff</span></code></p></li>
 <li><p>repeats until the relative eigenvalue change is below
 <span class="math notranslate nohighlight">\((1-\rho)\,\)</span> <code class="docutils literal notranslate"><span class="pre">k_tol</span></code> in two consecutive power iterations, the
@@ -1204,9 +1217,8 @@ only the fission production of fissionable cells, not the flux elsewhere. It is
 on by default, so a run can take more power iterations than with the eigenvalue
 test alone, or reach <code class="docutils literal notranslate"><span class="pre">max_iters</span></code> where that test would have stopped. <code class="docutils literal notranslate"><span class="pre">0</span></code>
 disables it, which leaves only the eigenvalue test.</p>
-<p>With more than one groupset, each power iteration makes one across-groupset
-pass unless the problem options set <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code>, in which case it
-makes up to that many. The fission source of a power iteration is itself only an
+<p>With more than one groupset, each power iteration makes up to
+<code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code> across-groupset passes, one by default. The fission source of a power iteration is itself only an
 estimate, so converging the scattering coupling between groupsets inside each
 power iteration does not change the converged eigenpair; it only adds sweeps.
 With a single pass, the power iteration converges the coupling between
@@ -1380,11 +1392,12 @@ difficult, the best improvements usually come from:</p>
         <span class="p">},</span>
     <span class="p">],</span>
     <span class="n">xs_map</span><span class="o">=</span><span class="p">[{</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">xs</span><span class="p">}],</span>
-    <span class="n">options</span><span class="o">=</span><span class="p">{</span>
-        <span class="s2">"max_ags_iterations"</span><span class="p">:</span> <span class="mi">100</span><span class="p">,</span>
-        <span class="s2">"ags_tolerance"</span><span class="p">:</span> <span class="mf">1.0e-6</span><span class="p">,</span>
-        <span class="s2">"ags_convergence_check"</span><span class="p">:</span> <span class="s2">"pointwise"</span><span class="p">,</span>
-    <span class="p">},</span>
+<span class="p">)</span>
+<span class="n">ss_solver</span> <span class="o">=</span> <span class="n">SteadyStateSourceSolver</span><span class="p">(</span>
+    <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
+    <span class="n">max_ags_iterations</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
+    <span class="n">ags_tolerance</span><span class="o">=</span><span class="mf">1.0e-6</span><span class="p">,</span>
+    <span class="n">ags_convergence_check</span><span class="o">=</span><span class="s2">"pointwise"</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>

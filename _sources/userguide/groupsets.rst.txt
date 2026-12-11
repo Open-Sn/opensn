@@ -763,7 +763,8 @@ iteration to converge the coupling between them.
 
 This is where AGS becomes important.
 
-Problem-level AGS controls live in the LBS options block:
+The AGS controls are parameters of the solver that runs the transport solve
+(see :doc:`iterative_methods`):
 
 * ``max_ags_iterations``
 * ``ags_tolerance``
@@ -782,7 +783,7 @@ Practical rule:
   groupset solves. Set ``l_abs_tol`` for the accuracy you need (see
   :ref:`iterative_ags_one_pass`).
 * in adjoint mode, scattering couples a groupset to the groupsets below it in
-  energy. Set ``ags_groupset_order`` to ``"auto"`` so that the groupsets are
+  energy. Give the solver ``ags_groupset_order="auto"`` so that the groupsets are
   solved from low to high energy and one pass suffices when upscatter stays
   within one groupset.
 * when the AGS iteration has to iterate, the log says why before the first
@@ -888,7 +889,7 @@ For most users:
   structure,
 * with TGDSA, keep every group that receives upscatter in the same groupset,
 * with several groupsets, keep the groups that take part in upscatter in one
-  groupset and set ``ags_groupset_order`` to ``"auto"``, so that forward and
+  groupset and give the solver ``ags_groupset_order="auto"``, so that forward and
   adjoint solves need one AGS pass (see
   :ref:`iterative_ags_single_pass_design`),
 * if multiple groupsets and cross-groupset upscatter are present, enable and

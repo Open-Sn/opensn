@@ -261,8 +261,9 @@ An update whose CMFD correction was skipped never ends the iteration.
 ``sweeps_per_update`` on the power iteration solver limits the within-group iterations of each
 groupset in each across-groupset (AGS) pass. With ``classic_richardson`` an iteration is one
 sweep. The PETSc methods make additional sweeps, for the right-hand side and to rebuild the
-angular flux, so they sweep more often than the limit. A power iteration makes one AGS pass unless
-the problem sets ``max_ags_iterations``. With one pass and ``classic_richardson``, the limit is
+angular flux, so they sweep more often than the limit. A power iteration makes up to
+``max_ags_iterations`` AGS passes, a parameter of the power iteration solver that defaults to 1.
+With one pass and ``classic_richardson``, the limit is
 the number of sweeps of each groupset between corrections. With ``max_ags_iterations=n`` a
 groupset can iterate up to ``n`` times as often. The default is 1. Use 2. Two iterations per
 update change the total number of sweeps little, with AAH and CBC sweeps alike. The C5G7 benchmark takes 33 sweeps with 1 and 40 with 2,
@@ -326,8 +327,8 @@ options prefix is the accelerator ``name`` with nothing in between, for example
 Multi-Groupset Behavior
 =======================
 
-CMFD is one accelerator for the problem, not one per groupset. Each transport update is one
-across-groupset pass, or up to ``max_ags_iterations`` passes if the problem sets it, with
+CMFD is one accelerator for the problem, not one per groupset. Each transport update is up to
+``max_ags_iterations`` across-groupset passes of the power iteration solver, one by default, with
 ``sweeps_per_update`` within-group iterations per groupset. CMFD restricts the all-groups scalar
 flux to one coarse system, which couples all transport groups whatever the groupsets are, so one
 pass per update is enough.

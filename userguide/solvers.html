@@ -317,7 +317,8 @@ defines the angular quadrature and iterative behavior for each range</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">boundary_conditions</span></code>: defines vacuum, reflecting, isotropic, or arbitrary
 inflow boundaries</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">options</span></code>: controls restart behavior, verbosity, precursor usage, angular
-flux storage, AGS behavior, and other global settings</p></li>
+flux storage, and other global settings. The across-groupset (AGS) controls
+are solver parameters, not problem options.</p></li>
 </ul>
 <p>Problem options available in Python include:</p>
 <ul class="simple">
@@ -336,10 +337,6 @@ flux storage, AGS behavior, and other global settings</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">adjoint</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">verbose_inner_iterations</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">verbose_outer_iterations</span></code></p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code></p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code></p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">ags_convergence_check</span></code></p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">ags_groupset_order</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">dsa_void_sigma_tr</span></code> (see <a class="reference internal" href="iterative_methods.html"><span class="doc">Iterative Methods</span></a>)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">field_function_prefix_option</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">field_function_prefix</span></code></p></li>
@@ -522,6 +519,10 @@ boundary conditions rather than an eigenvalue solve</p></li>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">problem</span></code>: an existing <a class="reference internal" href="../pyapi/generated/pyopensn.solver.DiscreteOrdinatesProblem.html#pyopensn.solver.DiscreteOrdinatesProblem" title="pyopensn.solver.DiscreteOrdinatesProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.DiscreteOrdinatesProblem</span></code></a>
 or <a class="reference internal" href="../pyapi/generated/pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.html#pyopensn.solver.DiscreteOrdinatesCurvilinearProblem" title="pyopensn.solver.DiscreteOrdinatesCurvilinearProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.DiscreteOrdinatesCurvilinearProblem</span></code></a></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code>, <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code>, <code class="docutils literal notranslate"><span class="pre">ags_convergence_check</span></code> and
+<code class="docutils literal notranslate"><span class="pre">ags_groupset_order</span></code>: the across-groupset (AGS) controls, used only with
+more than one groupset. <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">100</span></code> per
+transport solve (see <a class="reference internal" href="iterative_methods.html"><span class="doc">Iterative Methods</span></a>)</p></li>
 </ul>
 </section>
 <section id="gpu-support">
@@ -569,8 +570,8 @@ convergence guidance.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>This is the simplest outer solver in the LBS stack. Most of the numerical
-work is still being done by the groupset and AGS machinery configured on the
-problem.</p>
+work is still being done by the groupset solves configured on the problem and
+the AGS iteration that this solver controls.</p>
 </div>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
@@ -690,6 +691,10 @@ created with <code class="docutils literal notranslate"><span class="pre">time_d
 <li><p><code class="docutils literal notranslate"><span class="pre">theta</span></code>: time differencing parameter, default <code class="docutils literal notranslate"><span class="pre">0.5</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">initial_state</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;existing&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;zero&quot;</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">verbose</span></code>: enable or disable transient log output</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code>, <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code>, <code class="docutils literal notranslate"><span class="pre">ags_convergence_check</span></code> and
+<code class="docutils literal notranslate"><span class="pre">ags_groupset_order</span></code>: the across-groupset (AGS) controls, used only with
+more than one groupset. <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">100</span></code> per time step
+(see <a class="reference internal" href="iterative_methods.html"><span class="doc">Iterative Methods</span></a>)</p></li>
 </ul>
 <div class="admonition important">
 <p class="admonition-title">Important</p>
@@ -907,6 +912,10 @@ production, divided by <span class="math notranslate nohighlight">\(1-\rho\)</sp
 mean, but a cell whose previous source is not positive adds no change, so a
 cell that has just started to produce is not tested in that iteration</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">reset_phi0</span></code>: whether to reset scalar fluxes to 1.0 before solving</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code>, <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code>, <code class="docutils literal notranslate"><span class="pre">ags_convergence_check</span></code> and
+<code class="docutils literal notranslate"><span class="pre">ags_groupset_order</span></code>: the across-groupset (AGS) controls, used only with
+more than one groupset. <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">1</span></code> per power
+iteration (see <a class="reference internal" href="iterative_methods.html"><span class="doc">Iterative Methods</span></a>)</p></li>
 </ul>
 <p>The problem must be in steady-state mode and have no external sources: no
 volumetric or point sources, no external source moments
@@ -965,8 +974,8 @@ swapped with that of its opposite direction and each flux moment of degree
 <span class="math notranslate nohighlight">\(\ell\)</span> is multiplied by <span class="math notranslate nohighlight">\((-1)^\ell\)</span> (see <a class="reference internal" href="../theory/adjoint.html"><span class="doc">Adjoint Flux Formalism</span></a>). This happens after the final restart dump, so
 restart data holds the unreoriented iterate.</p></li>
 </ol>
-<p>This solver uses the groupset inner solver and AGS settings configured on the
-problem.</p>
+<p>This solver uses the groupset inner solver configured on the problem and its
+own AGS settings.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>Power iteration is usually the first k-eigen method to try because it uses
@@ -1032,6 +1041,10 @@ or <a class="reference internal" href="../pyapi/generated/pyopensn.solver.Discre
 <code class="docutils literal notranslate"><span class="pre">l_gmres_restart_intvl</span></code>, <code class="docutils literal notranslate"><span class="pre">l_gmres_breakdown_tol</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">reset_phi0</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">num_initial_power_iterations</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code>, <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code>, <code class="docutils literal notranslate"><span class="pre">ags_convergence_check</span></code> and
+<code class="docutils literal notranslate"><span class="pre">ags_groupset_order</span></code>: the across-groupset (AGS) controls, used only with
+more than one groupset. <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">100</span></code> per initial
+power iteration (see <a class="reference internal" href="iterative_methods.html"><span class="doc">Iterative Methods</span></a>)</p></li>
 </ul>
 </section>
 <section id="id6">

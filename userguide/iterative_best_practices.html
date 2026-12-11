@@ -274,11 +274,10 @@ iteration.</p>
 <li><p>the groupset solves alone are not enough,</p></li>
 <li><p>stopping after one pass through the groupsets is not a converged solve.</p></li>
 </ul>
-<p>The power iteration k-eigen solver is the exception: unless the problem sets
-<code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code>, it does one pass through the groupsets per power
-iteration, and the power iteration converges the coupling between groupsets
-together with the fission source. A <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code> set in the problem
-options applies to every power iteration as well.</p>
+<p>The power iteration k-eigen solver is the exception: by default it does one
+pass through the groupsets per power iteration (its <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code>
+defaults to 1), and the power iteration converges the coupling between groupsets
+together with the fission source.</p>
 <p>This is one of the most important best-practice points in multi-groupset
 transport problems.</p>
 <p>Why:</p>
@@ -293,8 +292,8 @@ is the mechanism by which the full multigroup problem is actually converged.</p>
 <ul class="simple">
 <li><p>if there is significant upscatter and you are free to choose the groupset
 split, strongly consider keeping the coupled groups in the same groupset</p></li>
-<li><p>if you do split them across groupsets, set <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code> and
-<code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code> deliberately and monitor convergence behavior</p></li>
+<li><p>if you do split them across groupsets, set the solver’s <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code>
+and <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code> deliberately and monitor convergence behavior</p></li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
