@@ -353,8 +353,9 @@ options prefix is the accelerator ``name`` with nothing in between, for example
 On several MPI ranks, a SuperLU_DIST factorization and solve can differ in the last bits from run
 to run. ``deterministic_sweeps`` makes only the sweeps reproducible, so CMFD runs with a
 SuperLU_DIST coarse solver are not bitwise identical even with that option. Their differences
-stay at the round-off level. For bitwise identical runs, set both ``deterministic_sweeps`` and an iterative
-coarse solver, as in the example above.
+stay at the round-off level. For bitwise identical runs, set both ``deterministic_sweeps`` and an
+iterative coarse solver without a factorization, as in the example above. Setting only
+``-cmfd_ksp_type`` keeps the SuperLU_DIST factorization as the preconditioner.
 
 Multi-Groupset Behavior
 =======================

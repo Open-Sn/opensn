@@ -612,7 +612,9 @@ CMFDAcceleration::CheckRequirements(std::vector<std::string>& errors) const
   // transport balance only if the angular integral of the discrete source, row 0 of D^T M applied
   // to the source moments, is its zeroth moment. A quadrature that does not integrate a harmonic
   // of the scattering source over the sphere adds that moment's scattering source to the
-  // transport balance, so the CMFD fixed point is not a transport eigenpair.
+  // transport balance, so the CMFD fixed point is not a transport eigenpair. The check does not
+  // rely on the threshold alone: aliasing below it that moves the CMFD fixed point beyond the
+  // solver's tolerances fails the power iteration's final check without acceleration.
   unsigned int xs_scattering_order = 0;
   for (const auto& [block_id, xs] : do_problem_.GetBlockID2XSMap())
     xs_scattering_order = std::max(xs_scattering_order, xs->GetScatteringOrder());

@@ -669,4 +669,13 @@ TEST(QuadratureTest, ZerothMomentAliasing)
   EXPECT_LT(two_levels.ZerothMomentAliasing(7), 1.0e-12);
   EXPECT_LT(two_levels.ZerothMomentAliasing(7), AngularQuadrature::moment_operator_tolerance);
   EXPECT_GT(one_level.ZerothMomentAliasing(5), AngularQuadrature::moment_operator_tolerance);
+
+  // Galerkin operators are inverse to each other by construction, so the directions that alias with
+  // the standard operators do not.
+  for (const auto method :
+       {OperatorConstructionMethod::GALERKIN_ONE, OperatorConstructionMethod::GALERKIN_THREE})
+  {
+    const GLCProductQuadrature2DXY galerkin(2, 16, 5, false, method);
+    EXPECT_LT(galerkin.ZerothMomentAliasing(5), 1.0e-12);
+  }
 }

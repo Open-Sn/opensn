@@ -1504,8 +1504,11 @@ WrapLBS(py::module& slv)
             the host after every sweep, which makes them roughly 2-5 times slower. Meant for
             debugging and reproducible comparisons.
             The option covers the sweeps only. With CMFD on several ranks, a SuperLU_DIST
-            coarse solve can still change the last bits. An iterative coarse solver set with
-            the ``petsc_options`` of :class:`pyopensn.solver.CMFDAcceleration` does not.
+            coarse solve can still change the last bits. An iterative coarse solver without a
+            factorization does not. Set both its Krylov method and its preconditioner with the
+            ``petsc_options`` of :class:`pyopensn.solver.CMFDAcceleration`, for example
+            ``-cmfd_ksp_type fgmres -cmfd_pc_type asm`` with ``name="cmfd_"``. Setting only the
+            Krylov method keeps the SuperLU_DIST factorization as its preconditioner.
           - adjoint: bool, default=False
           - csda_enabled: bool, default=False
             Enable CSDA charged-particle transport for CEPXS data loaded with
@@ -2181,8 +2184,11 @@ WrapLBS(py::module& slv)
             in the order that MPI messages arrive. Stores the angular flux in host memory without
             enabling ``save_angular_flux``. Meant for debugging and reproducible comparisons.
             The option covers the sweeps only. With CMFD on several ranks, a SuperLU_DIST
-            coarse solve can still change the last bits. An iterative coarse solver set with
-            the ``petsc_options`` of :class:`pyopensn.solver.CMFDAcceleration` does not.
+            coarse solve can still change the last bits. An iterative coarse solver without a
+            factorization does not. Set both its Krylov method and its preconditioner with the
+            ``petsc_options`` of :class:`pyopensn.solver.CMFDAcceleration`, for example
+            ``-cmfd_ksp_type fgmres -cmfd_pc_type asm`` with ``name="cmfd_"``. Setting only the
+            Krylov method keeps the SuperLU_DIST factorization as its preconditioner.
           - csda_enabled: bool, default=False
             Enable CSDA charged-particle transport for CEPXS data loaded with
             ``csda_format=True``. CSDA is not supported for this curvilinear

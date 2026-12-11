@@ -663,6 +663,8 @@ are made consistent with the latest transport sweep, how the coarse
 k-eigenvalue problem is solved, and how the coarse solution is prolonged
 back to the fine transport unknowns.
 
+.. _theory_cmfd_restriction:
+
 Restriction and energy collapse
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -1042,8 +1044,10 @@ this form reproduces the latest transport net current, so the CMFD fixed point
 is unchanged. It differs in how the coarse operator responds to a change of the
 coarse flux: the diffusion coupling is retained in both one-sided currents.
 
-The closure divides by the restricted coarse fluxes, so it is defined only where they are
-positive. A discontinuous transport discretization can give negative cell fluxes and partial
+The closure divides by the restricted coarse scalar fluxes :math:`\Phi_{I,g_c}` and
+:math:`\Phi_{J,g_c}`, the volume averages of the transport scalar flux over the coarse cells and
+coarse groups defined in :ref:`theory_cmfd_restriction`. It is therefore defined only where they
+are positive. A discontinuous transport discretization can give negative cell fluxes and partial
 currents in optically thick transport cells, and a restricted flux there can be negative. The
 coarse problem then has no positive fundamental mode to compute, and the coarse eigensolve below
 corrects an update only when its coarse problem is certified to have one. Otherwise the update
@@ -1060,9 +1064,9 @@ only the CMFD operator; it does not alter the high-order transport equation.
 
 With one transport sweep per update, the convergence rate of CMFD grows with the optical thickness
 of the coarse cells. A Fourier analysis, which linearizes the update about the infinite-medium
-solution and computes the spectral radius of the linearized update on a periodic slab (Larsen,
-*Transport Theory Stat. Phys.* 13, 1984; Zhu et al., *Ann. Nucl. Energy* 95, 2016), gives the
-rates of OpenSn's linear discontinuous discretization. For a fixed-source iteration the rate
+solution and computes the spectral radius of the linearized update on a periodic slab
+:cite:t:`larsen_DSA_1984`, :cite:t:`zhu2016optimally`, gives the rates of OpenSn's linear
+discontinuous discretization. For a fixed-source iteration the rate
 approaches the scattering ratio :math:`c`. In the power iteration the sweep uses the lagged
 scattering and fission sources, whose ratio to the total cross section is one at criticality, so
 the rate approaches one and does not depend on :math:`c`: 0.58, 0.76, 0.85 and 0.93 per update at
@@ -1145,8 +1149,8 @@ The coarse eigenproblem is solved only when it is certified to have a positive f
 OpenSn checks that the assembled operator :math:`A` is a nonsingular M-matrix. Every restricted
 flux must be positive, so that every closure coefficient is defined and finite, every
 off-diagonal entry nonpositive, and every diagonal entry positive: :math:`A` is then a Z-matrix.
-A Z-matrix is a nonsingular M-matrix exactly when some :math:`x > 0` has :math:`Ax > 0` (Berman and
-Plemmons, *Nonnegative Matrices in the Mathematical Sciences*, SIAM, 1994, ch. 6). Diagonal
+A Z-matrix is a nonsingular M-matrix exactly when some :math:`x > 0` has :math:`Ax > 0`
+(:cite:t:`berman1994nonnegative`, chapter 6). Diagonal
 dominance by columns or rows is the special case :math:`x = 1`. The forward operator has it,
 because its column sums are the coarse absorption plus the boundary leakage, but the adjoint
 operator, whose energy coupling is transposed while its face closures are not, need not. OpenSn
@@ -1158,11 +1162,11 @@ passed test does not depend on the accuracy of the solve. The test is one-sided:
 shows that :math:`A` is not a nonsingular M-matrix only if :math:`y` is :math:`A^{-1}\mathbf{1}`
 to the solver's tolerance. OpenSn therefore applies the backward-error test of the coarse solves,
 described below, to the solve of :math:`Ay = \mathbf{1}`. If that solve is not accepted, the
-certificate is undecided and the correction is skipped as a failed coarse linear solve. A product entry counts as positive only beyond
-the rounding error bound of a sum of :math:`n` terms, :math:`n\,u` times the sum of their
-magnitudes, with :math:`u` the unit roundoff (Higham, *Accuracy and Stability of Numerical
-Algorithms*, 2nd ed., SIAM, 2002, sec. 3.1). OpenSn also
-checks that the condensed production :math:`F` is nonnegative. Then :math:`A^{-1} \ge 0`, and
+certificate is undecided and the correction is skipped as a failed coarse linear solve. A
+product entry counts as positive only beyond the rounding error bound of a sum of :math:`n`
+terms, :math:`n\,u` times the sum of their magnitudes, with :math:`u` the unit roundoff
+(:cite:t:`higham2002accuracy`, section 3.1). OpenSn also checks that the condensed production
+:math:`F` is nonnegative. Then :math:`A^{-1} \ge 0`, and
 :math:`B = A^{-1}F \ge 0`. By the Perron-Frobenius theorem the spectral radius of :math:`B` is the
 fundamental eigenvalue :math:`k_0`, with a nonnegative eigenvector, and for every positive
 vector :math:`x` the Collatz-Wielandt bounds hold:
@@ -1171,7 +1175,7 @@ vector :math:`x` the Collatz-Wielandt bounds hold:
 
    \min_i \frac{(Bx)_i}{x_i} \le k_0 \le \max_i \frac{(Bx)_i}{x_i}
 
-(Varga, *Matrix Iterative Analysis*, 2nd ed., Springer, 2000, ch. 2). An update whose coarse
+(:cite:t:`varga2000matrix`, chapter 2). An update whose coarse
 problem is not certified keeps the unaccelerated transport iterate, with a one-time warning that
 reports which property failed.
 
@@ -1215,9 +1219,7 @@ the closer the transport iterate is to the fundamental mode, the closer the boun
 the start is already an eigenvector, and the shift would make the operator singular, so the
 iteration stays unshifted. A shifted operator near singularity does not spoil the iterates:
 inverse iteration with a backward stable solver gives an accurate eigenvector direction however
-close the shift is (Peters and Wilkinson, Inverse iteration, ill-conditioned equations and
-Newton's method, *SIAM Review* 21, 1979; Ipsen, Computing an eigenvector with inverse
-iteration, *SIAM Review* 39, 1997).
+close the shift is :cite:t:`peters1979inverse`, :cite:t:`ipsen1997computing`.
 
 The coarse eigensolve is an inner iteration of the power iteration. It stops when the change of
 the production-normalized coarse flux, divided by :math:`1-\rho` with :math:`\rho` its estimated
@@ -1225,7 +1227,7 @@ convergence rate, and the relative change of :math:`k` are both below :math:`10^
 where :math:`\delta` is the relative change that the transport update made to the normalized
 coarse flux. An inner tolerance proportional to the outer change, with the factor :math:`\eta`
 (the forcing term) below one, perturbs each outer update by at most :math:`\eta` times its change
-(Dembo, Eisenstat and Steihaug, Inexact Newton methods, *SIAM J. Numer. Anal.* 19, 1982). For an
+:cite:t:`dembo1982inexact`. For an
 outer iteration that converges linearly with rate :math:`\rho`, a change is at most
 :math:`(1 + \rho)` times the error, so the perturbed rate is at most
 :math:`\rho + \eta (1 + \rho)`. With :math:`\eta = 10^{-2}` it stays below one while
@@ -1244,8 +1246,9 @@ fill of the coarse graph, is at most 1 GiB per MPI rank, and FGMRES with an addi
 preconditioner and ILU(0) subdomain solves otherwise. A coarse solve is accepted when it is the
 exact solution of a nearby system: its normwise backward error
 :math:`\|r\|_2/(\|A\|_F\,\|x\|_2 + \|b\|_2)`, the smallest relative perturbation of the operator
-and right-hand side that :math:`x` solves exactly (Rigal and Gaches, *J. ACM* 14, 1967; Higham,
-thm. 7.1), must be within the relative tolerance of the linear solver. PETSc reports success for
+and right-hand side that :math:`x` solves exactly :cite:t:`rigal1967compatibility`
+(:cite:t:`higham2002accuracy`, theorem 7.1), must be within the relative tolerance of the linear
+solver. PETSc reports success for
 every direct solve and tests the preconditioned residual of iterative ones, so the test uses the
 true residual. A relative residual :math:`\|r\|/\|b\|` is not used: near the eigenvalue the
 shifted solution grows like :math:`\|b\|` over the distance of the shift from :math:`k_0`, and the
@@ -1635,8 +1638,16 @@ References
    fichtl2009krylov
    guthrie1999gmres
    hanuvs2019uncollided
+   berman1994nonnegative
+   dembo1982inexact
+   higham2002accuracy
+   ipsen1997computing
    larsen_DSA_1984
    morel1982synthetic_anisotropic
+   peters1979inverse
+   rigal1967compatibility
+   varga2000matrix
+   zhu2016optimally
    morel_smm_2024
    woodsford2026sweep
    openmoc_cmfd

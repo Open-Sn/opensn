@@ -242,6 +242,10 @@ PowerIterationKEigenSolver::ExecuteSolver()
   // result of the previous solve or the restart value.
   double k_eff_prev = k_eff_;
   double k_eff_change = 1.0;
+  // A failed check that is not final makes the last changes those of a power iteration without
+  // acceleration. The estimated errors divide by the rate of the accelerated iteration, so they
+  // are not reported for these changes.
+  bool changes_from_check = false;
   bool previous_k_change_converged = false;
   ConvergenceRateEstimator rate_estimator;
   std::vector<double> phi_previous;
@@ -333,6 +337,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
 
     // Check convergence, bookkeeping
     k_eff_change = std::fabs(k_eff_ - k_eff_prev) / k_eff_;
+    changes_from_check = false;
     k_eff_prev = k_eff_;
     nit += 1;
     num_power_iterations_ = nit;
@@ -415,7 +420,10 @@ PowerIterationKEigenSolver::ExecuteSolver()
       // A check that is not final continues from its result, so the reported changes become those
       // of the check, from the accelerated iterate in k_eff_prev and fission_source_previous.
       if (not final_verification)
+      {
         k_eff_change = std::fabs(k_eff_ - k_eff_prev) / k_eff_;
+        changes_from_check = true;
+      }
       k_eff_prev = k_eff_;
       if (test_fission_source)
       {
@@ -527,7 +535,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
   {
     std::ostringstream rate_info;
     rate_info << "PI convergence rate = " << std::setprecision(6) << convergence_rate_;
-    if (convergence_rate_ < 1.0)
+    if (convergence_rate_ < 1.0 and not changes_from_check)
     {
       rate_info << std::scientific << std::setprecision(2)
                 << ", estimated k_eff error = " << k_eff_change / (1.0 - convergence_rate_);
@@ -592,13 +600,14 @@ PowerIterationKEigenSolver::VerifyWithPlainPowerIteration(const bool final_check
   OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
 
   // The accelerated iterate is in phi_new. If the check passes it is the result, so the state that
-  // the update overwrites is saved: the scalar flux, the lagged angular fluxes, and the saved
-  // angular fluxes.
+  // the update overwrites is saved: the scalar flux, the lagged angular fluxes, the saved angular
+  // fluxes, and the outflow tallies that leakage and balance read.
   phi_old_local_.Assign(std::as_const(phi_new_local_).Data());
   const auto phi_new_data = std::as_const(phi_new_local_).Data();
   const std::vector<double> accelerated_phi(phi_new_data.begin(), phi_new_data.end());
   const auto accelerated_psi = do_problem_->GetPsiNewLocal();
   const auto accelerated_delayed_psi = GetDelayedAngularFluxes();
+  const auto accelerated_outflows = do_problem_->GetOutflowBank().GetOutflowData();
   const double production_old =
     ComputeFissionProduction(*do_problem_, phi_old_local_.ConstBlocks());
   const bool test_fission_source = fission_source_tolerance_ > 0.0;
@@ -656,6 +665,7 @@ PowerIterationKEigenSolver::VerifyWithPlainPowerIteration(const bool final_check
     phi_new_local_.Assign(accelerated_phi);
     do_problem_->GetPsiNewLocal() = accelerated_psi;
     SetDelayedAngularFluxes(accelerated_delayed_psi);
+    do_problem_->GetOutflowBank().GetOutflowData() = accelerated_outflows;
   }
   else
   {
