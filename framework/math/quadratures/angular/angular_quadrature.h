@@ -168,9 +168,9 @@ public:
    * threshold, not a rounding bound. Exact quadratures give deviations of at most about 1e-12, from
    * the rounding of their directions and weights, and aliasing quadratures 1e-4 or more (GLC
    * product and triangular, RZ, 1D Gauss-Legendre, SLDFE and Lebedev quadratures through
-   * scattering order 7). Any value between 1e-11 and 1e-5 classifies them identically. A k-eigen
-   * solve with CMFD does not rely on the value alone: aliasing below it that moves the CMFD fixed
-   * point beyond the solver's tolerances fails the power iteration's final eigenpair check.
+   * scattering order 7). Any value between 1e-11 and 1e-5 classifies them identically. Galerkin
+   * quadratures build one operator as the inverse of the other, so D^T M is the identity to
+   * rounding and they never alias.
    */
   static constexpr double moment_operator_tolerance = 1.0e-6;
 
@@ -179,7 +179,8 @@ public:
    * holds the integrals over the sphere of the harmonics that M maps the moments to, which vanish
    * for every harmonic of positive degree. A positive value means that the angular integral of a
    * discrete source picks up its moment j: the scalar-flux balance of a sweep then contains the
-   * moment-j scattering source. Returns 0 until both operators are built for the current moments.
+   * moment-j scattering source. It is zero to rounding for Galerkin quadratures. Returns 0 until
+   * both operators are built for the current moments.
    */
   double ZerothMomentAliasing(unsigned int max_ell) const;
 
