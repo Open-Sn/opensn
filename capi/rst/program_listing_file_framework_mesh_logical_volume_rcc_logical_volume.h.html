@@ -97,8 +97,6 @@
 
 <span class="cm">/**</span>
 <span class="cm"> * Right Circular Cylinder (RCC) logical volume.</span>
-<span class="cm"> *</span>
-<span class="cm"> * Determining whether a point is within an RCC is tricky.</span>
 <span class="cm"> */</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">RCCLogicalVolume</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">LogicalVolume</span>
 <span class="p">{</span>
@@ -113,6 +111,10 @@
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">r_</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">x0_</span><span class="p">,</span><span class="w"> </span><span class="n">y0_</span><span class="p">,</span><span class="w"> </span><span class="n">z0_</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">vx_</span><span class="p">,</span><span class="w"> </span><span class="n">vy_</span><span class="p">,</span><span class="w"> </span><span class="n">vz_</span><span class="p">;</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">length_</span><span class="p">;</span>
+<span class="w">  </span><span class="n">Vector3</span><span class="w"> </span><span class="n">unit_axis_</span><span class="p">;</span>
 
 <span class="k">public</span><span class="o">:</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">InputParameters</span><span class="w"> </span><span class="n">GetInputParameters</span><span class="p">();</span>

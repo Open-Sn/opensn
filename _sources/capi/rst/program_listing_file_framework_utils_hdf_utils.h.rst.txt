@@ -52,14 +52,17 @@ Program Listing for File hdf_utils.h
    
      hid_t Id() const { return file_id_; }
    
-   private:
-     void Close()
+     /// Closes the file, if it is open, and returns false if HDF5 failed to close it.
+     bool Close()
      {
+       bool closed = true;
        if (file_id_ >= 0)
-         H5Fclose(file_id_);
+         closed = H5Fclose(file_id_) >= 0;
        file_id_ = H5I_INVALID_HID;
+       return closed;
      }
    
+   private:
      hid_t file_id_ = H5I_INVALID_HID;
    };
    

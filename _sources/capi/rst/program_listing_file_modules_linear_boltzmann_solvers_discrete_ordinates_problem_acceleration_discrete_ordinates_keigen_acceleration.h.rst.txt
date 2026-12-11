@@ -148,18 +148,10 @@ Program Listing for File discrete_ordinates_keigen_acceleration.h
      /// The associated DiscreteOrdinatesProblem problem
      DiscreteOrdinatesProblem& do_problem_;
    
-     /// Absolute residual tolerance from parameters
-     const double l_abs_tol_;
-     /// Maximum allowable iterations from parameters
-     const unsigned int max_iters_;
      /// Verbosity flag from parameters
      const bool verbose_;
      /// PETSc options from parameters
      const std::string petsc_options_;
-     /// Maximum inner power iteration count, from parameters
-     const int pi_max_its_;
-     /// k-eigenvalue tolerance for inner power iterations, from parameters
-     const double pi_k_tol_;
    
      /// Groupsets from the LBSProblem
      const std::vector<LBSGroupset>& groupsets_;
@@ -197,6 +189,12 @@ Program Listing for File discrete_ordinates_keigen_acceleration.h
      static InputParameters GetInputParameters();
    
    protected:
+     /**
+      * Adds the iteration controls of an accelerator that solves its diffusion problem with an inner
+      * power iteration: l_abs_tol, max_iters, pi_max_its and pi_k_tol.
+      */
+     static void AddDiffusionIterationParameters(InputParameters& params);
+   
      static std::vector<uint64_t> MakePWLDGhostIndices(const SpatialDiscretization& pwld,
                                                        const UnknownManager& uk_man);
    

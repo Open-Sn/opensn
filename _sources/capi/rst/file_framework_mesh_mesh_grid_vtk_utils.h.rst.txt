@@ -73,8 +73,6 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a327d93dfb09c6e4b27ff28cd3b8f1e77`
 
-- :ref:`exhale_function_namespaceopensn_1a1f18b38c31316e2b4ed40c6b9ec89b08`
-
 - :ref:`exhale_function_namespaceopensn_1a2385799c61ab105543d6b9154a007104`
 
 - :ref:`exhale_function_namespaceopensn_1a0ea5e75edd022fcd106d2037520000a5`

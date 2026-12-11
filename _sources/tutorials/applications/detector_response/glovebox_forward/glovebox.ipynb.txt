@@ -515,6 +515,7 @@
    "outputs": [],
    "source": [
     "FFGrid = FieldFunctionGridBased\n",
+    "os.makedirs(\"Flux\", exist_ok=True)\n",
     "FFGrid.ExportMultipleToPVTU(fields, \"Flux/glovebox\")"
    ]
   },

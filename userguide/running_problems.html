@@ -152,6 +152,13 @@ methods needed for the calculation.</p>
 loops, helper functions, conditionals, and post-processing logic in addition
 to the solver setup itself.</p>
 </div>
+<p>Pass a Python expression with <code class="docutils literal notranslate"><span class="pre">-p</span></code> or <code class="docutils literal notranslate"><span class="pre">--py</span></code>. OpenSn evaluates these
+expressions in command-line order before running the input. Quote each
+expression so the shell passes it as one argument, and repeat the option
+to pass several expressions.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>build/python/opensn<span class="w"> </span>-i<span class="w"> </span>my_input.py<span class="w"> </span>-p<span class="w"> </span><span class="s1">'group_ids=(0, 1)'</span><span class="w"> </span>-p<span class="w"> </span><span class="s1">'label="left,right"'</span>
+</pre></div>
+</div>
 </section>
 <section id="running-under-mpi">
 <h2><span class="section-number">30.2. </span>Running under MPI<a class="headerlink" href="#running-under-mpi" title="Link to this heading"></a></h2>

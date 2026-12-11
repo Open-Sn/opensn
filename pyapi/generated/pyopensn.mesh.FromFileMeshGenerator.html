@@ -157,8 +157,14 @@ format. Must be positive and finite.</p></li>
 PETScGraphPartitioner with a “parmetis” setting.</p></li>
 <li><p><strong>replicated_mesh</strong> (<em>bool</em><em>, </em><em>default=False</em>) – Flag, when set, makes the mesh appear in full fidelity on each process.</p></li>
 <li><p><strong>filename</strong> (<em>str</em>) – Path to the file.</p></li>
-<li><p><strong>block_id_fieldname</strong> (<em>str</em><em>, </em><em>default='BlockID'</em>) – The name of the field storing cell block/block ids. Only really used for .vtu, .pvtu and
-.e files.</p></li>
+<li><p><strong>block_id_fieldname</strong> (<em>str</em><em>, </em><em>default='BlockID'</em>) – The name of the cell array that holds the block IDs of .vtu, .pvtu, ExodusII (.e) and
+EnSight Gold (.case) files. For ExodusII and EnSight Gold files, <code class="docutils literal notranslate"><span class="pre">'BlockID'</span></code> numbers the
+nonempty blocks or parts of the highest dimension in file order, starting at 0, and skips
+lower-dimensional ones. For parts [volume A, surface S, volume B], B gets ID 1. Another
+name selects a per-element variable of the file. The selected array or variable must be a
+scalar with one value per cell, every value must be a non-negative integer no larger than
+the largest 32-bit int, and an ExodusII or EnSight Gold variable must be defined on every block or
+part of the highest dimension.</p></li>
 <li><p><strong>boundary_id_fieldname</strong> (<em>str</em><em>, </em><em>default=''</em>) – The name of the field storing boundary-ids.</p></li>
 <li><p><strong>coord_sys</strong> (<em>{'cartesian'</em><em>, </em><em>'cylindrical'</em><em>, </em><em>'spherical'}</em>) – The coordinate system of the mesh.</p></li>
 </ul>

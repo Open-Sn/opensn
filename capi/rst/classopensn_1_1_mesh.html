@@ -224,6 +224,7 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn4Mesh20ComputeGeometricInfoEv">
 <span class="target" id="classopensn_1_1_mesh_1aac4d93fbe78c3d0eba01da5c07ee0a4e"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ComputeGeometricInfo</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn4Mesh20ComputeGeometricInfoEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Compute the geometric data for the cells and faces in the mesh. </p>
+<p>Throws if a local or ghost cell has a nonfinite or nonpositive volume. Makes no MPI calls. The mesh generators raise such an error on every rank through <a class="reference internal" href="classopensn_1_1_mesh_generator.html#classopensn_1_1_mesh_generator_1a0159c1864be476faba6663fdba1ffbf4"><span class="std std-ref">MeshGenerator::ComputeAndPrintStats</span></a>. </p>
 </dd></dl>
 
 <dl class="cpp function">

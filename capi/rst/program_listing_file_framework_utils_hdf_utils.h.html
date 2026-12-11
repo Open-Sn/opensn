@@ -127,14 +127,17 @@
 
 <span class="w">  </span><span class="n">hid_t</span><span class="w"> </span><span class="n">Id</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">file_id_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
-<span class="k">private</span><span class="o">:</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">Close</span><span class="p">()</span>
+<span class="w">  </span><span class="c1">/// Closes the file, if it is open, and returns false if HDF5 failed to close it.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">Close</span><span class="p">()</span>
 <span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">closed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">file_id_</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
-<span class="w">      </span><span class="n">H5Fclose</span><span class="p">(</span><span class="n">file_id_</span><span class="p">);</span>
+<span class="w">      </span><span class="n">closed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">H5Fclose</span><span class="p">(</span><span class="n">file_id_</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">    </span><span class="n">file_id_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">H5I_INVALID_HID</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">closed</span><span class="p">;</span>
 <span class="w">  </span><span class="p">}</span>
 
+<span class="k">private</span><span class="o">:</span>
 <span class="w">  </span><span class="n">hid_t</span><span class="w"> </span><span class="n">file_id_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">H5I_INVALID_HID</span><span class="p">;</span>
 <span class="p">};</span>
 

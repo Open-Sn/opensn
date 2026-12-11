@@ -6,6 +6,16 @@ Class SurfaceMeshLogicalVolume
 - Defined in :ref:`file_framework_mesh_logical_volume_surface_mesh_logical_volume.h`
 
 
+Nested Relationships
+--------------------
+
+
+Nested Types
+************
+
+- :ref:`exhale_struct_structopensn_1_1_surface_mesh_logical_volume_1_1_triangle`
+
+
 Inheritance Relationships
 -------------------------
 

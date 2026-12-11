@@ -129,7 +129,7 @@ target value.</p>
 <p>This is a collective operation and must be called on all MPI ranks.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>power_normalization_target</strong> (<em>float</em>) – Target total power (must be positive). The returned factor is
+<dd class="field-odd"><p><strong>power_normalization_target</strong> (<em>float</em>) – Target total power (must be finite and positive). The returned factor is
 <code class="docutils literal notranslate"><span class="pre">power_normalization_target</span> <span class="pre">/</span> <span class="pre">global_total_power</span></code>, where <code class="docutils literal notranslate"><span class="pre">global_total_power</span></code> is the
 same MPI-reduced, kappa-weighted total power <code class="docutils literal notranslate"><span class="pre">CreateFieldFunction(...,</span> <span class="pre">&quot;power&quot;,</span> <span class="pre">...)</span></code>
 and the <code class="docutils literal notranslate"><span class="pre">power</span></code> field function use.</p>
@@ -213,6 +213,9 @@ its physical orientation.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>file_base</strong> (<em>str</em>) – File basename.</p>
 </dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>RuntimeError</strong> – If the file cannot be written.</p>
+</dd>
 </dl>
 </dd></dl>
 
@@ -234,7 +237,7 @@ CSDA-enabled discrete-ordinates problems also support
 <code class="docutils literal notranslate"><span class="pre">csda_energy_deposition</span></code>. <code class="docutils literal notranslate"><span class="pre">cepxs_energy_deposition</span></code> preserves the
 imported CEPXS response plus the CSDA energy-space contribution.</p></li>
 <li><p><strong>power_normalization_target</strong> (<em>float</em><em>, </em><em>default=-1.0</em>) – If positive, scale the derived field function so that the raw power field would
-integrate to this total power.</p></li>
+integrate to this total power. Must be finite.</p></li>
 </ul>
 </dd>
 </dl>
@@ -586,7 +589,7 @@ boundary sources, which become vacuum. Vacuum and reflecting boundaries are kept
 <li><p><strong>point_sources</strong> (<em>List</em><em>[</em><a class="reference internal" href="pyopensn.source.PointSource.html#pyopensn.source.PointSource" title="pyopensn.source.PointSource"><em>pyopensn.source.PointSource</em></a><em>]</em>) – List of new point sources to be added to the problem. When both arguments are given,
 the current sources are cleared before the new ones are added, regardless of keyword
 order. The new list is validated as a whole: a rejected call leaves the problem’s
-sources unchanged.</p></li>
+sources unchanged. Null entries are rejected.</p></li>
 </ul>
 </dd>
 </dl>
@@ -606,7 +609,7 @@ each problem. Share one only when both problems use the same mesh and spatial la
 <li><p><strong>volumetric_sources</strong> (<em>List</em><em>[</em><a class="reference internal" href="pyopensn.source.VolumetricSource.html#pyopensn.source.VolumetricSource" title="pyopensn.source.VolumetricSource"><em>pyopensn.source.VolumetricSource</em></a><em>]</em>) – List of new volumetric sources to be added to the problem. When both arguments are given,
 the current sources are cleared before the new ones are added, regardless of keyword
 order. The new list is validated as a whole: a rejected call leaves the problem’s
-sources unchanged.</p></li>
+sources unchanged. Null entries are rejected.</p></li>
 </ul>
 </dd>
 </dl>
@@ -686,8 +689,12 @@ to each problem: problems that share a <code class="docutils literal notranslate
 <dd class="field-odd"><p><strong>file_base</strong> (<em>str</em>) – File basename.</p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>ValueError</strong> – If the problem has an uncollided flux, whose stored angular flux holds only the collided
-    part.</p>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>ValueError</strong> – If the problem has an uncollided flux, whose stored angular flux holds only the collided
+    part, or if the problem does not store angular fluxes. Enable <code class="docutils literal notranslate"><span class="pre">options.save_angular_flux</span></code>
+    before the solve to retain them.</p></li>
+<li><p><strong>RuntimeError</strong> – If the file cannot be written.</p></li>
+</ul>
 </dd>
 </dl>
 </dd></dl>
@@ -699,6 +706,9 @@ to each problem: problems that share a <code class="docutils literal notranslate
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>file_base</strong> (<em>str</em>) – File basename.</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>RuntimeError</strong> – If the file cannot be written.</p>
 </dd>
 </dl>
 </dd></dl>

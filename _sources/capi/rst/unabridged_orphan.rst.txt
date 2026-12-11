@@ -690,11 +690,6 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
-   structopensn_1_1_response_evaluator_1_1_boundary_source.rst
-
-.. toctree::
-   :maxdepth: 1
-
    structopensn_1_1_response_evaluator_1_1_flux_data.rst
 
 .. toctree::
@@ -786,6 +781,11 @@ Classes and Structs
    :maxdepth: 1
 
    structopensn_1_1_surface_mesh_1_1_poly_face.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   structopensn_1_1_surface_mesh_logical_volume_1_1_triangle.rst
 
 .. toctree::
    :maxdepth: 1

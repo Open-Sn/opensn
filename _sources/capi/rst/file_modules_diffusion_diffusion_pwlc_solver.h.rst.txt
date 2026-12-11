@@ -30,7 +30,11 @@ Includes
 --------
 
 
+- ``cstdint``
+
 - ``modules/diffusion/diffusion.h`` (:ref:`file_modules_diffusion_diffusion.h`)
+
+- ``unordered_map``
 
 
 

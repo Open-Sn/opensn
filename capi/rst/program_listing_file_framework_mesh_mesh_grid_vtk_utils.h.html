@@ -167,13 +167,6 @@
 <span class="kt">void</span><span class="w"> </span><span class="nf">SetBlockIDArrays</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">vtkUGridPtrAndName</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">ugrid_blocks</span><span class="p">);</span>
 
 <span class="cm">/**</span>
-<span class="cm"> * Retrieves block-ids from a field.</span>
-<span class="cm"> */</span>
-<span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">BuildCellBlockIDsFromField</span><span class="p">(</span><span class="n">vtkUGridPtr</span><span class="o">&amp;</span><span class="w"> </span><span class="n">ugrid</span><span class="p">,</span>
-<span class="w">                                            </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">field_name</span><span class="p">,</span>
-<span class="w">                                            </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">file_name</span><span class="p">);</span>
-
-<span class="cm">/**</span>
 <span class="cm"> * Uploads vertices and cells to an unstructured grid. This routine also uploads cell block ids</span>
 <span class="cm"> * (sub-domain ids) and partition ids.</span>
 <span class="cm"> */</span>
@@ -181,7 +174,8 @@
 <span class="w">                                                       </span><span class="kt">bool</span><span class="w"> </span><span class="n">discontinuous</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">);</span>
 
 <span class="cm">/**</span>
-<span class="cm"> * Writes an unstructured grid to files (.pvtu and .vtu).</span>
+<span class="cm"> * Collectively writes an unstructured grid to files (.pvtu and .vtu).</span>
+<span class="cm"> * A write failure on any rank is reported to all ranks.</span>
 <span class="cm"> */</span>
 <span class="kt">void</span><span class="w"> </span><span class="nf">WritePVTUFiles</span><span class="p">(</span><span class="n">vtkNew</span><span class="o">&lt;</span><span class="n">vtkUnstructuredGrid</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">ugrid</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">file_base_name</span><span class="p">);</span>
 

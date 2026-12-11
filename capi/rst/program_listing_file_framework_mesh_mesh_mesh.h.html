@@ -214,7 +214,11 @@
 <span class="w">  </span><span class="c1">/// Returns the unique boundary ids present in the problem.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetUniqueBoundaryIDs</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
-<span class="w">  </span><span class="c1">/// Compute the geometric data for the cells and faces in the mesh.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Compute the geometric data for the cells and faces in the mesh. Throws if a local or ghost cell</span>
+<span class="cm">   * has a nonfinite or nonpositive volume. Makes no MPI calls. The mesh generators raise such an</span>
+<span class="cm">   * error on every rank through MeshGenerator::ComputeAndPrintStats.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ComputeGeometricInfo</span><span class="p">();</span>
 
 <span class="w">  </span><span class="c1">/// Method to be called if cells and nodes have been transferred to another grid.</span>

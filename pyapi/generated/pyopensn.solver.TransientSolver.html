@@ -183,8 +183,10 @@ changes, computed as
 </dl>
 <p class="rubric">Notes</p>
 <p>This solver applies no extra normalization to the balance table.</p>
-<p>The transient inventory terms currently use the end-of-step rate balance to
-estimate the timestep inventory change.</p>
+<p>For a completed timestep, the rates use the theta-stage flux and the
+sources and boundaries at the start time plus theta times the timestep.
+The predicted inventory change is the timestep multiplied by this
+stage rate balance. The actual change uses the start and end states.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -273,7 +275,7 @@ upcoming step.</p>
 <dd><p>Set the theta parameter used by <a class="reference internal" href="#pyopensn.solver.TransientSolver.Advance" title="pyopensn.solver.TransientSolver.Advance"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Advance()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>theta</strong> (<em>float</em>) – Theta value between 1.0e-16 and 1.</p>
+<dd class="field-odd"><p><strong>theta</strong> (<em>float</em>) – Finite theta value greater than zero and at most one.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -284,7 +286,7 @@ upcoming step.</p>
 <dd><p>Set the timestep size used by <a class="reference internal" href="#pyopensn.solver.TransientSolver.Advance" title="pyopensn.solver.TransientSolver.Advance"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Advance()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>dt</strong> (<em>float</em>) – New timestep size.</p>
+<dd class="field-odd"><p><strong>dt</strong> (<em>float</em>) – Finite positive timestep size.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -297,8 +299,8 @@ upcoming step.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>pyopensn.solver.DiscreteOrdinatesProblem</strong> (<a class="reference internal" href="pyopensn.solver.DiscreteOrdinatesProblem.html#pyopensn.solver.DiscreteOrdinatesProblem" title="pyopensn.solver.DiscreteOrdinatesProblem"><em>DiscreteOrdinatesProblem</em></a>) – Existing discrete ordinates problem instance.</p></li>
-<li><p><strong>dt</strong> (<em>float</em><em>, </em><em>optional</em><em>, </em><em>default=2.0e-3</em>) – Time step size used during the simulation.</p></li>
-<li><p><strong>stop_time</strong> (<em>float</em><em>, </em><em>optional</em><em>, </em><em>default=0.1</em>) – Absolute end time of the transient, not a duration. A solver that starts after
+<li><p><strong>dt</strong> (<em>float</em><em>, </em><em>optional</em><em>, </em><em>default=2.0e-3</em>) – Finite time step size used during the simulation.</p></li>
+<li><p><strong>stop_time</strong> (<em>float</em><em>, </em><em>optional</em><em>, </em><em>default=0.1</em>) – Finite absolute end time of the transient, not a duration. A solver that starts after
 another one on the same problem continues from that problem’s time.</p></li>
 <li><p><strong>theta</strong> (<em>float</em><em>, </em><em>optional</em><em>, </em><em>default=0.5</em>) – Time differencing scheme parameter.</p></li>
 <li><p><strong>initial_state</strong> (<em>str</em><em>, </em><em>optional</em><em>, </em><em>default=&quot;existing&quot;</em>) – Initial state for the transient solve. Allowed values: existing, zero.

@@ -223,18 +223,10 @@
 <span class="w">  </span><span class="c1">/// The associated DiscreteOrdinatesProblem problem</span>
 <span class="w">  </span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">do_problem_</span><span class="p">;</span>
 
-<span class="w">  </span><span class="c1">/// Absolute residual tolerance from parameters</span>
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">l_abs_tol_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Maximum allowable iterations from parameters</span>
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">max_iters_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Verbosity flag from parameters</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">verbose_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// PETSc options from parameters</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">petsc_options_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Maximum inner power iteration count, from parameters</span>
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">pi_max_its_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// k-eigenvalue tolerance for inner power iterations, from parameters</span>
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">pi_k_tol_</span><span class="p">;</span>
 
 <span class="w">  </span><span class="c1">/// Groupsets from the LBSProblem</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">LBSGroupset</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">groupsets_</span><span class="p">;</span>
@@ -272,6 +264,12 @@
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">InputParameters</span><span class="w"> </span><span class="n">GetInputParameters</span><span class="p">();</span>
 
 <span class="k">protected</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Adds the iteration controls of an accelerator that solves its diffusion problem with an inner</span>
+<span class="cm">   * power iteration: l_abs_tol, max_iters, pi_max_its and pi_k_tol.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">AddDiffusionIterationParameters</span><span class="p">(</span><span class="n">InputParameters</span><span class="o">&amp;</span><span class="w"> </span><span class="n">params</span><span class="p">);</span>
+
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">MakePWLDGhostIndices</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">SpatialDiscretization</span><span class="o">&amp;</span><span class="w"> </span><span class="n">pwld</span><span class="p">,</span>
 <span class="w">                                                    </span><span class="k">const</span><span class="w"> </span><span class="n">UnknownManager</span><span class="o">&amp;</span><span class="w"> </span><span class="n">uk_man</span><span class="p">);</span>
 

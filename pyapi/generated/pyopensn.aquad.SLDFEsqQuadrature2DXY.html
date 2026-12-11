@@ -190,7 +190,8 @@ xi.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>ref_dir</strong> (<a class="reference internal" href="pyopensn.math.Vector3.html#pyopensn.math.Vector3" title="pyopensn.math.Vector3"><em>pyopensn.math.Vector3</em></a>) – Reference direction <span class="math notranslate nohighlight">\(\vec{r}\)</span>.</p></li>
-<li><p><strong>cone_size</strong> (<em>float</em>) – Cone size (in radians) <span class="math notranslate nohighlight">\(\theta\)</span>.</p></li>
+<li><p><strong>cone_size</strong> (<em>float</em>) – Cone size (in radians) <span class="math notranslate nohighlight">\(\theta\)</span>. It must be in <span class="math notranslate nohighlight">\([0, \pi]\)</span>, or in
+<span class="math notranslate nohighlight">\([0, \pi/2]\)</span> when <code class="docutils literal notranslate"><span class="pre">dir_as_plane_normal</span></code> is true.</p></li>
 <li><p><strong>dir_as_plane_normal</strong> (<em>bool</em><em>, </em><em>default=False</em>) – If true, interpret SQ-splitting as when <span class="math notranslate nohighlight">\(|\omega \cdot \vec{r}| &lt; \sin(\theta)\)</span>.
 Otherwise, SQs will be split if <span class="math notranslate nohighlight">\(\omega \cdot \vec{r} &gt; \cos(\theta)\)</span>.</p></li>
 </ul>
@@ -201,7 +202,8 @@ Otherwise, SQs will be split if <span class="math notranslate nohighlight">\(\om
 <dl class="py method">
 <dt class="sig sig-object py" id="pyopensn.aquad.SLDFEsqQuadrature2DXY.PrintQuadratureToFile">
 <span class="sig-name descname"><span class="pre">PrintQuadratureToFile</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pyopensn.aquad.SLDFEsqQuadrature2DXY" title="pyopensn.aquad.SLDFEsqQuadrature2DXY"><span class="pre">pyopensn.aquad.SLDFEsqQuadrature2DXY</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">file_base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#pyopensn.aquad.SLDFEsqQuadrature2DXY.PrintQuadratureToFile" title="Link to this definition"></a></dt>
-<dd><p>Prints the quadrature to file.</p>
+<dd><p>Prints the quadrature to file. Only rank 0 writes the files, and the other ranks return without
+waiting for them.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>file_base</strong> (<em>str</em>) – File base name.</p>

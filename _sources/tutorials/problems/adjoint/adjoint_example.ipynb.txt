@@ -585,6 +585,7 @@
    ],
    "source": [
     "FFGrid = FieldFunctionGridBased\n",
+    "os.makedirs(\"Flux\", exist_ok=True)\n",
     "FFGrid.ExportMultipleToPVTU([fflist[0]], \"Flux/fwdflux_p\")"
    ]
   },

@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1ab769d52571069e9322cd34ea0ca59003:
+
+Template Function opensn::ThrowLocalErrorOnEveryRank
+====================================================
+
+- Defined in :ref:`file_framework_utils_collective_error.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ThrowLocalErrorOnEveryRank(const std::optional<std::string>&)
+   :project: opensn

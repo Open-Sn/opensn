@@ -173,6 +173,7 @@
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Vector3</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetVertices</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">vertices_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Face</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetTriangles</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">faces_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">PolyFace</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">GetPolygons</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">poly_faces_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="n">SurfaceMesh</span><span class="p">();</span>
 <span class="w">  </span><span class="o">~</span><span class="n">SurfaceMesh</span><span class="p">();</span>
@@ -191,10 +192,8 @@
 <span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="nf">ImportFromMshFiles</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">fileName</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">as_poly</span><span class="p">);</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Runs over the faces of the surfacemesh and determines neighbors. The algorithm first</span>
-<span class="cm">   * establishes which cells subscribe to each vertex and then loops over faces and edges. For each</span>
-<span class="cm">   * edge, only the subscribing faces are searched for neighbors. This routine has time complexity</span>
-<span class="cm">   * O(N).</span>
+<span class="cm">   * Finds opposing directed edges within the triangle and polygon lists.</span>
+<span class="cm">   * Neighbor indices refer to the same face list as the original edge.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">UpdateInternalConnectivity</span><span class="p">();</span>
 

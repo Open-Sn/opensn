@@ -93,6 +93,8 @@
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/parameters/input_parameters.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/mesh/unpartitioned_mesh/unpartitioned_mesh.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"mpicpp-lite/mpicpp-lite.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;optional&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">mpi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nn">mpicpp_lite</span><span class="p">;</span>
 
@@ -173,13 +175,15 @@
 <span class="w">                                         </span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">global_id</span><span class="p">,</span>
 <span class="w">                                         </span><span class="kt">int</span><span class="w"> </span><span class="n">partition_id</span><span class="p">);</span>
 
-<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">ComputeAndPrintStats</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">Mesh</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">grid</span><span class="p">);</span>
-
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Adds the parameter scale, which only FromFileMeshGenerator uses, marked as an error. A</span>
-<span class="cm">   * generator that does not read a file calls it so that passing scale says where it belongs.</span>
+<span class="cm">   * Computes and logs the mesh statistics. `local_error` is this rank's failure while setting up</span>
+<span class="cm">   * its part of the mesh, for example in Mesh::ComputeGeometricInfo, which makes no MPI calls. It</span>
+<span class="cm">   * is carried in the first reduction of the statistics, and every rank then throws the error of</span>
+<span class="cm">   * the lowest failing rank, so no rank is left waiting. `grid` may be null on a failing rank.</span>
+<span class="cm">   * Collective.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">AddUnsupportedScaleParameter</span><span class="p">(</span><span class="n">InputParameters</span><span class="o">&amp;</span><span class="w"> </span><span class="n">params</span><span class="p">);</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">ComputeAndPrintStats</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">Mesh</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">grid</span><span class="p">,</span>
+<span class="w">                                   </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">local_error</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">nullopt</span><span class="p">);</span>
 
 <span class="w">  </span><span class="c1">/// Broadcasts PIDs to other locations.</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span>

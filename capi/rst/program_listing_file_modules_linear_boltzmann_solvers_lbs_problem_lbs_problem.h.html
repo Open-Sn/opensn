@@ -107,6 +107,7 @@
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/math/geometry.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/utils/hdf_utils.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;petscksp.h&gt;</span>
@@ -480,7 +481,8 @@
 <span class="w">  </span><span class="c1">/// Later solver initializations continue from the problem's current state.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">MarkInitialConditionLoaded</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">initial_condition_loaded_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
-<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">TriggerRestartDump</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">options_</span><span class="p">.</span><span class="n">restart</span><span class="p">.</span><span class="n">IsWriteDue</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="c1">/// Check for a timed checkpoint using rank zero's timer. Collective when enabled.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">TriggerRestartDump</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">UpdateRestartWriteTime</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">options_</span><span class="p">.</span><span class="n">restart</span><span class="p">.</span><span class="n">MarkWriteComplete</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 
@@ -696,6 +698,14 @@
 <span class="k">private</span><span class="o">:</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">built_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">initial_condition_loaded_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Identity of the restarts that this problem writes: a run ID, which rank 0 chooses at the</span>
+<span class="cm">   * first write, and a generation that counts the writes. Every rank holds the same values, and</span>
+<span class="cm">   * every file of one restart records them, so a read detects files from different restarts, also</span>
+<span class="cm">   * of different runs.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">restart_run_id_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">restart_generation_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">InitializeRuntimeCore</span><span class="p">();</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">InitializeSources</span><span class="p">();</span>

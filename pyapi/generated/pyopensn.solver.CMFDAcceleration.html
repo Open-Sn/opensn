@@ -300,10 +300,7 @@ along their axis.</p>
 </p></li>
 <li><p><strong>coarse_groups</strong> (<em>int</em><em> or </em><em>str</em><em>, </em><em>default=&quot;auto&quot;</em>) – Number of CMFD energy groups. The <code class="docutils literal notranslate"><span class="pre">G</span></code> transport groups are split into consecutive
 coarse groups of <code class="docutils literal notranslate"><span class="pre">ceil(G</span> <span class="pre">/</span> <span class="pre">coarse_groups)</span></code> groups each, which may give fewer coarse
-groups than requested. The value is a target count, not a width, so not every split of
-the deprecated <code class="docutils literal notranslate"><span class="pre">group_aggregation_size</span></code> can be reproduced. For example, <code class="docutils literal notranslate"><span class="pre">G</span> <span class="pre">=</span> <span class="pre">10</span></code>
-with <code class="docutils literal notranslate"><span class="pre">group_aggregation_size=6</span></code> gives groups of 6 and 4, and <code class="docutils literal notranslate"><span class="pre">coarse_groups=2</span></code>
-gives 5 and 5. <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> keeps every group when <code class="docutils literal notranslate"><span class="pre">G</span> <span class="pre">&lt;=</span> <span class="pre">16</span></code> and targets 16
+groups than requested. <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> keeps every group when <code class="docutils literal notranslate"><span class="pre">G</span> <span class="pre">&lt;=</span> <span class="pre">16</span></code> and targets 16
 coarse groups otherwise.</p></li>
 <li><p><strong>verbose</strong> (<em>bool</em><em>, </em><em>default=False</em>) – If true, prints the coarse-cell optical thickness, operator sign counts, balance
 residuals, correction metrics and timings.</p></li>
@@ -328,19 +325,6 @@ update at 1.35 transport mean free paths, 0.89 at 5.4 and 0.99 at 22, in a mediu
 scattering ratio 0.99. CMFD warns once when coarse cells are thicker than 3 mean free paths.
 Thinner transport cells in that direction restore fast convergence. The coarse mesh cannot
 be finer than the transport mesh.</p>
-<p><strong>Deprecated parameters.</strong> These names are accepted with a warning for one release:
-<code class="docutils literal notranslate"><span class="pre">aggregation_size</span></code> (use <code class="docutils literal notranslate"><span class="pre">coarse_mesh={&quot;type&quot;:</span> <span class="pre">t,</span> <span class="pre">&quot;size&quot;:</span> <span class="pre">n}</span></code> with <code class="docutils literal notranslate"><span class="pre">t</span></code> the
-aggregation type in use), <code class="docutils literal notranslate"><span class="pre">group_aggregation_size</span></code> (use <code class="docutils literal notranslate"><span class="pre">coarse_groups</span></code>, which gives the
-same number of coarse groups but can move their boundaries), <code class="docutils literal notranslate"><span class="pre">update_wgs_max_its</span></code> (use
-<code class="docutils literal notranslate"><span class="pre">sweeps_per_update</span></code> of the solver; the deprecated value is used while that is
-automatic), <code class="docutils literal notranslate"><span class="pre">allow_mixed_material_aggregation=True</span></code> (aggregates may always contain several
-materials, where earlier releases kept them within one mesh block by default), and <code class="docutils literal notranslate"><span class="pre">current_closure=&quot;partial&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">relaxation=1</span></code>,
-<code class="docutils literal notranslate"><span class="pre">inactive_iterations=0</span></code>, <code class="docutils literal notranslate"><span class="pre">update_wgs_abs_tol</span></code>, <code class="docutils literal notranslate"><span class="pre">balance_residual_tolerance</span></code>,
-<code class="docutils literal notranslate"><span class="pre">correction_max_attempts</span></code>, <code class="docutils literal notranslate"><span class="pre">correction_min_damping</span></code>, <code class="docutils literal notranslate"><span class="pre">coarse_solver_policy</span></code>,
-<code class="docutils literal notranslate"><span class="pre">coarse_direct_solve_threshold</span></code>, <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code>, <code class="docutils literal notranslate"><span class="pre">l_rel_tol</span></code>, <code class="docutils literal notranslate"><span class="pre">max_iters</span></code>,
-<code class="docutils literal notranslate"><span class="pre">pi_max_its</span></code>, <code class="docutils literal notranslate"><span class="pre">pi_k_tol</span></code> and <code class="docutils literal notranslate"><span class="pre">pi_phi_tol</span></code>, which are ignored. <code class="docutils literal notranslate"><span class="pre">current_closure=&quot;net&quot;</span></code>,
-<code class="docutils literal notranslate"><span class="pre">relaxation</span></code> other than 1, <code class="docutils literal notranslate"><span class="pre">inactive_iterations</span></code> other than 0, and
-<code class="docutils literal notranslate"><span class="pre">allow_mixed_material_aggregation=False</span></code> are errors.</p>
 </dd></dl>
 
 </dd></dl>

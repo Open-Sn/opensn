@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a9d0d7b43b2234c15f3c3e6af1927357a:
+
+Template Function opensn::CaptureLocalError
+===========================================
+
+- Defined in :ref:`file_framework_utils_collective_error.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::CaptureLocalError(const Function&)
+   :project: opensn

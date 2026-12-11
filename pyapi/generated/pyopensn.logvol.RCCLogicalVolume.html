@@ -133,13 +133,14 @@
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>r</strong> (<em>float</em><em>, </em><em>default=1.0</em>) – Radius of the sphere.</p></li>
+<li><p><strong>r</strong> (<em>float</em><em>, </em><em>default=1.0</em>) – Radius of the cylinder. Must be positive and finite.</p></li>
 <li><p><strong>x0</strong> (<em>float</em><em>, </em><em>default=0.0</em>) – X-coordinate of the volume base.</p></li>
 <li><p><strong>y0</strong> (<em>float</em><em>, </em><em>default=0.0</em>) – Y-coordinate of the volume base.</p></li>
 <li><p><strong>z0</strong> (<em>float</em><em>, </em><em>default=0.0</em>) – Z-coordinate of the volume base.</p></li>
 <li><p><strong>vx</strong> (<em>float</em><em>, </em><em>default=0.0</em>) – X-component of the volume extrusion vector.</p></li>
 <li><p><strong>vy</strong> (<em>float</em><em>, </em><em>default=0.0</em>) – Y-component of the volume extrusion vector.</p></li>
-<li><p><strong>vz</strong> (<em>float</em><em>, </em><em>default=1.0</em>) – Z-component of the volume extrusion vector.</p></li>
+<li><p><strong>vz</strong> (<em>float</em><em>, </em><em>default=1.0</em>) – Z-component of the volume extrusion vector. The extrusion vector, which runs from the
+base to the far cap, must have a finite, positive length.</p></li>
 </ul>
 </dd>
 </dl>

@@ -34,6 +34,8 @@ Includes
 
 - ``framework/runtime.h`` (:ref:`file_framework_runtime.h`)
 
+- ``optional``
+
 - ``stdexcept``
 
 - ``string`` (:ref:`file_framework_logging_stringstream_color.h`)
@@ -54,5 +56,9 @@ Functions
 ---------
 
 
-- :ref:`exhale_function_namespaceopensn_1a9aba412bd2ce4c70404e9181f4060e4e`
+- :ref:`exhale_function_namespaceopensn_1a9d0d7b43b2234c15f3c3e6af1927357a`
+
+- :ref:`exhale_function_namespaceopensn_1a0b095d3004af934446f0f1d02d6fda00`
+
+- :ref:`exhale_function_namespaceopensn_1ab769d52571069e9322cd34ea0ca59003`
 

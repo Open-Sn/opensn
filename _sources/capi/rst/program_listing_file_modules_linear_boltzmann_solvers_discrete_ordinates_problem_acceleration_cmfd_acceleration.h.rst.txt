@@ -184,13 +184,12 @@ Program Listing for File cmfd_acceleration.h
      };
    
      /**
-      * Parses the coarse_mesh parameter and the deprecated aggregation_size. Throws on input that
-      * does not match the schema of the selected type.
+      * Parses the coarse_mesh parameter. Throws on input that does not match the schema of the
+      * selected type.
       */
      static CoarseMeshSpec ParseCoarseMeshSpec(const InputParameters& params);
      /**
-      * Number of fine groups per coarse group for the coarse_groups parameter and the deprecated
-      * group_aggregation_size.
+      * Number of fine groups per coarse group for the coarse_groups parameter.
       */
      static unsigned int ParseGroupAggregationSize(const InputParameters& params,
                                                    unsigned int num_groups);
@@ -275,11 +274,6 @@ Program Listing for File cmfd_acceleration.h
                                 std::string& skip_reason);
    
      const CoarseMeshSpec coarse_mesh_spec_;
-     /**
-      * The deprecated update_wgs_max_its when given, which then overrides the sweeps of the owning
-      * solver's automatic choice.
-      */
-     const unsigned int legacy_update_wgs_max_its_;
      const unsigned int first_group_ = 0;
      const unsigned int num_groups_;
      const unsigned int group_aggregation_size_;

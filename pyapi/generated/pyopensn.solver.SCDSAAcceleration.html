@@ -133,10 +133,10 @@ than <code class="docutils literal notranslate"><span class="pre">l_max_its</spa
 <li><p><strong>problem</strong> (<a class="reference internal" href="pyopensn.solver.DiscreteOrdinatesProblem.html#pyopensn.solver.DiscreteOrdinatesProblem" title="pyopensn.solver.DiscreteOrdinatesProblem"><em>pyopensn.solver.DiscreteOrdinatesProblem</em></a>) – Existing DiscreteOrdinatesProblem instance.</p></li>
 <li><p><strong>l_abs_tol</strong> (<em>float</em><em>, </em><em>default=1.0e-10</em>) – Residual tolerance of the diffusion solves, relative to the norm of their right-hand
 side (the name is historical).</p></li>
-<li><p><strong>max_iters</strong> (<em>int</em><em>, </em><em>default=100</em>) – Maximum allowable iterations.</p></li>
+<li><p><strong>max_iters</strong> (<em>int</em><em>, </em><em>default=100</em>) – Maximum allowable iterations of the diffusion solves. Must be at least 1.</p></li>
 <li><p><strong>verbose</strong> (<em>bool</em><em>, </em><em>default=False</em>) – If true, enables verbose output.</p></li>
 <li><p><strong>petsc_options</strong> (<em>str</em><em>, </em><em>default=&quot;ssss&quot;</em>) – Additional PETSc options.</p></li>
-<li><p><strong>pi_max_its</strong> (<em>int</em><em>, </em><em>default=50</em>) – Maximum allowable iterations for inner power iterations.</p></li>
+<li><p><strong>pi_max_its</strong> (<em>int</em><em>, </em><em>default=50</em>) – Maximum allowable iterations for inner power iterations. Must be at least 1.</p></li>
 <li><p><strong>pi_k_tol</strong> (<em>float</em><em>, </em><em>default=1.0e-10</em>) – k-eigenvalue tolerance for the inner power iterations.</p></li>
 <li><p><strong>sdm</strong> (<em>str</em><em>, </em><em>default=&quot;pwld&quot;</em>) – <dl class="simple">
 <dt>Spatial discretization method to use for the diffusion solver. Valid choices are:</dt><dd><ul>

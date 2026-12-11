@@ -299,8 +299,6 @@ Classes
 
 - :ref:`exhale_struct_structopensn_1_1_reflecting_boundary_1_1_stride`
 
-- :ref:`exhale_struct_structopensn_1_1_response_evaluator_1_1_boundary_source`
-
 - :ref:`exhale_struct_structopensn_1_1_response_evaluator_1_1_flux_data`
 
 - :ref:`exhale_struct_structopensn_1_1_rule_values`
@@ -338,6 +336,8 @@ Classes
 - :ref:`exhale_struct_structopensn_1_1_surface_mesh_1_1_face`
 
 - :ref:`exhale_struct_structopensn_1_1_surface_mesh_1_1_poly_face`
+
+- :ref:`exhale_struct_structopensn_1_1_surface_mesh_logical_volume_1_1_triangle`
 
 - :ref:`exhale_struct_structopensn_1_1_surface_quadrature`
 
@@ -985,9 +985,9 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a911885d7f796205c4c7581a5d8ae68a6`
 
-- :ref:`exhale_function_namespaceopensn_1a9affbff5b51b7bfaa644f85f5053b003`
-
 - :ref:`exhale_function_namespaceopensn_1af306a78772d819be3c1ee3fd5cab48ed`
+
+- :ref:`exhale_function_namespaceopensn_1a9affbff5b51b7bfaa644f85f5053b003`
 
 - :ref:`exhale_function_namespaceopensn_1a1af06d1ab7a9c35fb0bbf2d9251c748d`
 
@@ -1004,8 +1004,6 @@ Functions
 - :ref:`exhale_function_namespaceopensn_1a556977d415bfd9ce00414f43ab64d02e`
 
 - :ref:`exhale_function_namespaceopensn_1a327d93dfb09c6e4b27ff28cd3b8f1e77`
-
-- :ref:`exhale_function_namespaceopensn_1a1f18b38c31316e2b4ed40c6b9ec89b08`
 
 - :ref:`exhale_function_namespaceopensn_1ab8dd289d1a78eb4563bd266a07f0ac43`
 
@@ -1054,6 +1052,8 @@ Functions
 - :ref:`exhale_function_namespaceopensn_1ab3e402558e7f774a5e14936c42dcbe4c`
 
 - :ref:`exhale_function_namespaceopensn_1afa6022cc68f7658c311991d45c3ac6dc`
+
+- :ref:`exhale_function_namespaceopensn_1a9d0d7b43b2234c15f3c3e6af1927357a`
 
 - :ref:`exhale_function_namespaceopensn_1aa9ca386f03b5ddb2b24b371a1aa1d655`
 
@@ -1387,13 +1387,13 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a172e62c208313f9c13a0db472c3e189a`
 
-- :ref:`exhale_function_namespaceopensn_1a6f9e8940eed9b16b67d28537ab0a97da`
-
 - :ref:`exhale_function_namespaceopensn_1a970db0121bb18a47a1400ae6630e8b89`
 
 - :ref:`exhale_function_namespaceopensn_1abd3fa1f9d91fc4c479aa1e5bb9cf00b7`
 
 - :ref:`exhale_function_namespaceopensn_1aab3c67d40e6e55826ed11805f566756f`
+
+- :ref:`exhale_function_namespaceopensn_1a6f9e8940eed9b16b67d28537ab0a97da`
 
 - :ref:`exhale_function_namespaceopensn_1a61330cf0e5ef3a0de870119d7770a19b`
 
@@ -1415,13 +1415,13 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a8bb8f334777c882e76f015a2ad58d724`
 
-- :ref:`exhale_function_namespaceopensn_1a6bd2666bac9065dd9be419de32751538`
-
 - :ref:`exhale_function_namespaceopensn_1a247b90c3d1b82fb25cb4b619bee575e7`
 
-- :ref:`exhale_function_namespaceopensn_1a82d9ea81b6e836be4901504d07e88ee0`
+- :ref:`exhale_function_namespaceopensn_1a6bd2666bac9065dd9be419de32751538`
 
 - :ref:`exhale_function_namespaceopensn_1a6b00057bd80fc6c712a5109f2a4d60c0`
+
+- :ref:`exhale_function_namespaceopensn_1a82d9ea81b6e836be4901504d07e88ee0`
 
 - :ref:`exhale_function_namespaceopensn_1a448e15b32bb0aa765c436a901a52ac8c`
 
@@ -1477,7 +1477,7 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1ad7498692cdd3514d11c457bac5afe9de`
 
-- :ref:`exhale_function_namespaceopensn_1a9aba412bd2ce4c70404e9181f4060e4e`
+- :ref:`exhale_function_namespaceopensn_1a0b095d3004af934446f0f1d02d6fda00`
 
 - :ref:`exhale_function_namespaceopensn_1a66d063a5930d52b5e36dfb7571799817`
 
@@ -1531,9 +1531,9 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a2089fb72f7703c7ce8dba7fb6d654dc1`
 
-- :ref:`exhale_function_namespaceopensn_1ad0c00d88888a00738dc5fa25ba3e15b1`
-
 - :ref:`exhale_function_namespaceopensn_1a9703a3c5ab99e86885289ed9122e096d`
+
+- :ref:`exhale_function_namespaceopensn_1ad0c00d88888a00738dc5fa25ba3e15b1`
 
 - :ref:`exhale_function_namespaceopensn_1a198d54428c01927dea20b2a975c350aa`
 
@@ -1541,15 +1541,17 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1ac5f3cd9b97b1a18969688c279fa229e3`
 
+- :ref:`exhale_function_namespaceopensn_1ab769d52571069e9322cd34ea0ca59003`
+
 - :ref:`exhale_function_namespaceopensn_1ab7514403170a9ae32c06e22bcbf85ba2`
 
 - :ref:`exhale_function_namespaceopensn_1a8a5a0b764bafcabf550979995200d07b`
 
+- :ref:`exhale_function_namespaceopensn_1a7b4142ead4ff28d43f260fb0b0766837`
+
 - :ref:`exhale_function_namespaceopensn_1af5d0740a6b08cd24f6f67db3c5eeb06c`
 
 - :ref:`exhale_function_namespaceopensn_1a77bc5fc58922a59f226a9636395bf610`
-
-- :ref:`exhale_function_namespaceopensn_1a7b4142ead4ff28d43f260fb0b0766837`
 
 - :ref:`exhale_function_namespaceopensn_1ae62f4dc1681fb76a73f286898a82c55b`
 

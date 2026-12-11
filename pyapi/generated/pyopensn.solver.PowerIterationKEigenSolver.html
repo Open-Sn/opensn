@@ -263,8 +263,7 @@ pass of a power iteration. A power iteration makes one AGS pass unless
 <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code> is set. The number of sweeps depends on the within-group method:
 an iteration is one sweep with <code class="docutils literal notranslate"><span class="pre">classic_richardson</span></code>, and the PETSc methods make
 additional sweeps, for the right-hand side and to rebuild the angular flux. <code class="docutils literal notranslate"><span class="pre">0</span></code>
-selects 1, or the deprecated <code class="docutils literal notranslate"><span class="pre">update_wgs_max_its</span></code> of
-<a class="reference internal" href="pyopensn.solver.CMFDAcceleration.html#pyopensn.solver.CMFDAcceleration" title="pyopensn.solver.CMFDAcceleration"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.CMFDAcceleration</span></code></a> when that is given. Use 2: it changes the total
+selects 1. Use 2: it changes the total
 sweeps little and can make the power iteration converge where one iteration oscillates. Applies only with
 <a class="reference internal" href="pyopensn.solver.CMFDAcceleration.html#pyopensn.solver.CMFDAcceleration" title="pyopensn.solver.CMFDAcceleration"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.CMFDAcceleration</span></code></a>; other acceleration methods reject it.</p></li>
 <li><p><strong>reset_phi0</strong> (<em>bool</em><em>, </em><em>default=True</em>) – If true, reinitializes scalar fluxes to 1.0.</p></li>

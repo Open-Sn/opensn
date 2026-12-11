@@ -194,7 +194,7 @@
 <section id="Geometry">
 <h2><span class="section-number">6.2.3.2. </span>Geometry<a class="headerlink" href="#Geometry" title="Link to this heading"></a></h2>
 <p>In this example, we define a 2D multigroup, source-driven detector response problem. The neutron source is modeled as a circular region of Cf-252 encased in 0.1 cm of stainless steel (SS-316). Two He-3 detectors are then defined as circular regions of He-3 within SS-316 sleeves, each embedded in a <span class="math notranslate nohighlight">\(10\text{cm}\times 10\text{cm}\)</span> block of high-density polyethylene (HDPE). The geometric layout of the problem is shown below:</p>
-<p><img alt="3539ba4acd784cda8be8a13d852fd226" src="../../../../_images/glovebox_geom1.png" /></p>
+<p><img alt="39e87658919441cf91dfa915c7bb01f2" src="../../../../_images/glovebox_geom1.png" /></p>
 <hr class="docutils" />
 </section>
 <section id="Mesh">
@@ -213,9 +213,9 @@
 </pre></div>
 </div>
 </div>
-<p><img alt="ff5656c61e214a00b5a21b86cbd7dcf2" src="../../../../_images/glovebox_mesh1.png" /></p>
-<p><img alt="e8f9949a38a542fa9b5f1eb091b5bdb2" class="no-scaled-link" src="../../../../_images/det_mesh1.png" width="400" /></p>
-<p><img alt="904d8e349d2b4604b968b55835f32fa1" class="no-scaled-link" src="../../../../_images/src_mesh1.png" width="400" /></p>
+<p><img alt="77b67acc98274e6caee735b67885c488" src="../../../../_images/glovebox_mesh1.png" /></p>
+<p><img alt="e1aad07ce2c247f8a5b07d8a4ba5f99f" class="no-scaled-link" src="../../../../_images/det_mesh1.png" width="400" /></p>
+<p><img alt="a10b0d16ff4e43599a44122916e4bb30" class="no-scaled-link" src="../../../../_images/src_mesh1.png" width="400" /></p>
 <p>The total cell count for this mesh is 8,214.</p>
 <section id="Cross-Sections">
 <h3><span class="section-number">6.2.3.3.1. </span>Cross Sections<a class="headerlink" href="#Cross-Sections" title="Link to this heading"></a></h3>
@@ -510,14 +510,15 @@
 </pre></div>
 </div>
 <div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">FFGrid</span> <span class="o">=</span> <span class="n">FieldFunctionGridBased</span>
+<span class="n">os</span><span class="o">.</span><span class="n">makedirs</span><span class="p">(</span><span class="s2">"Flux"</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="n">FFGrid</span><span class="o">.</span><span class="n">ExportMultipleToPVTU</span><span class="p">(</span><span class="n">fields</span><span class="p">,</span> <span class="s2">"Flux/glovebox"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
 <p>Group 3: [1.353, 2.231] MeV</p>
-<p><img alt="c597235f09e949e99eaac61b1b32b4ac" src="../../../../_images/glovebox_g3.png" /></p>
+<p><img alt="25f1460df22b49339887ec1a328e6da1" src="../../../../_images/glovebox_g3.png" /></p>
 <p>Group 52: [2.2e-07, 2.5e-07] MeV</p>
-<p><img alt="c420f5e7e6e44b69b8ada237fa2b2088" src="../../../../_images/glovebox_g52.png" /></p>
+<p><img alt="4fef1800ab44462cac41bccfb92a6df9" src="../../../../_images/glovebox_g52.png" /></p>
 </section>
 <section id="Compute-Leakage">
 <h3><span class="section-number">6.2.3.5.2. </span>Compute Leakage<a class="headerlink" href="#Compute-Leakage" title="Link to this heading"></a></h3>
@@ -580,7 +581,7 @@
 <div class="line">Total Leakage YMax : 4.702092e-01</div>
 </div>
 <p>Total Leakage : 1.035658e+00</p>
-<p><img alt="17d38b5642974ac5a54ac964a532beab" src="../../../../_images/Lkg.png" /></p>
+<p><img alt="e4ecb6e11d2b451b8ed6139d55aa4a74" src="../../../../_images/Lkg.png" /></p>
 </section>
 <section id="Compute-Balance">
 <h3><span class="section-number">6.2.3.5.3. </span>Compute Balance<a class="headerlink" href="#Compute-Balance" title="Link to this heading"></a></h3>

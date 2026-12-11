@@ -87,6 +87,15 @@
 <ul class="simple">
 <li><p>Defined in <a class="reference internal" href="file_framework_mesh_logical_volume_surface_mesh_logical_volume.h.html#file-framework-mesh-logical-volume-surface-mesh-logical-volume-h"><span class="std std-ref">File surface_mesh_logical_volume.h</span></a></p></li>
 </ul>
+<section id="nested-relationships">
+<h2>Nested Relationships<a class="headerlink" href="#nested-relationships" title="Link to this heading"></a></h2>
+<section id="nested-types">
+<h3>Nested Types<a class="headerlink" href="#nested-types" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><a class="reference internal" href="structopensn_1_1_surface_mesh_logical_volume_1_1_triangle.html#exhale-struct-structopensn-1-1-surface-mesh-logical-volume-1-1-triangle"><span class="std std-ref">Struct SurfaceMeshLogicalVolume::Triangle</span></a></p></li>
+</ul>
+</section>
+</section>
 <section id="inheritance-relationships">
 <h2>Inheritance Relationships<a class="headerlink" href="#inheritance-relationships" title="Link to this heading"></a></h2>
 <section id="base-type">
@@ -112,7 +121,8 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn24SurfaceMeshLogicalVolume6InsideERK7Vector3">
 <span class="target" id="classopensn_1_1_surface_mesh_logical_volume_1ab4e1fc142cda6085c1279aa1d0c10245"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Inside</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="structopensn_1_1_vector3.html#_CPPv4N6opensn7Vector3E" title="opensn::Vector3"><span class="n"><span class="pre">Vector3</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">point</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4NK6opensn24SurfaceMeshLogicalVolume6InsideERK7Vector3" title="Link to this definition"></a><br /></dt>
-<dd><p>Logical operation for surface mesh. </p>
+<dd><p>Returns true when the point is inside the surface. </p>
+<p>The surface should be closed and consistently oriented. A point is inside when it is within the bounding box of the surface and either on the inner side of every face plane or enclosed by a surface winding number whose magnitude exceeds one half. </p>
 </dd></dl>
 
 </div>

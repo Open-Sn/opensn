@@ -32,6 +32,7 @@ Program Listing for File lbs_problem.h
    #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
    #include "framework/math/geometry.h"
    #include "framework/utils/hdf_utils.h"
+   #include <cstdint>
    #include <memory>
    #include <utility>
    #include <petscksp.h>
@@ -405,7 +406,8 @@ Program Listing for File lbs_problem.h
      /// Later solver initializations continue from the problem's current state.
      void MarkInitialConditionLoaded() { initial_condition_loaded_ = true; }
    
-     bool TriggerRestartDump() const { return options_.restart.IsWriteDue(); }
+     /// Check for a timed checkpoint using rank zero's timer. Collective when enabled.
+     bool TriggerRestartDump() const;
    
      void UpdateRestartWriteTime() { options_.restart.MarkWriteComplete(); }
    
@@ -621,6 +623,14 @@ Program Listing for File lbs_problem.h
    private:
      bool built_ = false;
      bool initial_condition_loaded_ = false;
+     /**
+      * Identity of the restarts that this problem writes: a run ID, which rank 0 chooses at the
+      * first write, and a generation that counts the writes. Every rank holds the same values, and
+      * every file of one restart records them, so a read detects files from different restarts, also
+      * of different runs.
+      */
+     std::uint64_t restart_run_id_ = 0;
+     std::uint64_t restart_generation_ = 0;
    
      void InitializeRuntimeCore();
      void InitializeSources();

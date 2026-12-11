@@ -42,6 +42,8 @@ Included By
 
 - :ref:`file_framework_data_types_varying.h`
 
+- :ref:`file_framework_field_functions_interpolation_ffinter_point.h`
+
 - :ref:`file_framework_logging_log.h`
 
 - :ref:`file_framework_math_petsc_utils_petsc_utils.h`

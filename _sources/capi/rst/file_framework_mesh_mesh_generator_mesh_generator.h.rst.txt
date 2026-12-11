@@ -36,6 +36,10 @@ Includes
 
 - ``mpicpp-lite/mpicpp-lite.h``
 
+- ``optional``
+
+- ``string`` (:ref:`file_framework_logging_stringstream_color.h`)
+
 
 
 Included By

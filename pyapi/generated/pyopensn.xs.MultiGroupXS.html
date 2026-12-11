@@ -130,7 +130,7 @@
 <dd><p>Return a new combined cross-section.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>combinations</strong> (<em>List</em><em>[</em><em>Tuple</em><em>[</em><a class="reference internal" href="#pyopensn.xs.MultiGroupXS" title="pyopensn.xs.MultiGroupXS"><em>pyopensn.xs.MultiGroupXS</em></a><em>, </em><em>float</em><em>]</em><em>]</em>) – List of <code class="docutils literal notranslate"><span class="pre">(cross_section,</span> <span class="pre">density)</span></code> pairs.
+<dd class="field-odd"><p><strong>combinations</strong> (<em>List</em><em>[</em><em>Tuple</em><em>[</em><a class="reference internal" href="#pyopensn.xs.MultiGroupXS" title="pyopensn.xs.MultiGroupXS"><em>pyopensn.xs.MultiGroupXS</em></a><em>, </em><em>float</em><em>]</em><em>]</em>) – List of non-null cross sections paired with finite density weights.
 The density values are linear weights used to combine raw cross sections.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
@@ -173,12 +173,13 @@ along with the other cross sections. Particle-species energy bounds are preserve
 <dl class="py method">
 <dt class="sig sig-object py" id="pyopensn.xs.MultiGroupXS.CreateSimpleOneGroup">
 <span class="sig-name descname"><span class="pre">CreateSimpleOneGroup</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pyopensn.xs.MultiGroupXS" title="pyopensn.xs.MultiGroupXS"><span class="pre">pyopensn.xs.MultiGroupXS</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">sigma_t</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">SupportsFloat</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">SupportsIndex</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">c</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">SupportsFloat</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">SupportsIndex</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">velocity</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">SupportsFloat</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">SupportsIndex</span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">0.0</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#pyopensn.xs.MultiGroupXS.CreateSimpleOneGroup" title="Link to this definition"></a></dt>
-<dd><p>Populate this object with a one-group cross section.</p>
+<dd><p>Populate this object with a one-group cross section. All inputs must be finite.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>sigma_t</strong> (<em>float</em>) – Total cross section.</p></li>
-<li><p><strong>c</strong> (<em>float</em>) – Scattering ratio.</p></li>
+<li><p><strong>sigma_t</strong> (<em>float</em>) – Non-negative total cross section.</p></li>
+<li><p><strong>c</strong> (<em>float</em>) – Non-negative scattering ratio. Ratios greater than one represent net particle production
+in the transfer cross section.</p></li>
 <li><p><strong>velocity</strong> (<em>float</em><em>, </em><em>optional</em>) – Group velocity. If provided and positive, inverse velocity
 is populated with 1.0/velocity.</p></li>
 </ul>
@@ -286,7 +287,7 @@ TRANSFER_MOMENTS_END
 <dl class="py method">
 <dt class="sig sig-object py" id="pyopensn.xs.MultiGroupXS.Scale">
 <span class="sig-name descname"><span class="pre">Scale</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pyopensn.xs.MultiGroupXS" title="pyopensn.xs.MultiGroupXS"><span class="pre">pyopensn.xs.MultiGroupXS</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">factor</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">SupportsFloat</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">SupportsIndex</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#pyopensn.xs.MultiGroupXS.Scale" title="Link to this definition"></a></dt>
-<dd><p>Scale the cross sections in-place.</p>
+<dd><p>Scale the cross sections in-place by a finite, non-negative factor.</p>
 <p class="rubric">Notes</p>
 <p>Scaling does not compound. Each call scales from the original baseline data.
 Named custom 1D XS are scaled along with the standard 1D cross-section data.

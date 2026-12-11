@@ -92,6 +92,7 @@
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/runtime.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;exception&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;optional&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdexcept&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
 
@@ -99,38 +100,68 @@
 <span class="p">{</span>
 
 <span class="cm">/**</span>
-<span class="cm"> * Runs rank-local work that makes no MPI calls and propagates a failure to every rank. If the work</span>
-<span class="cm"> * throws on any rank, every rank throws std::runtime_error with the message from the lowest failing</span>
-<span class="cm"> * rank, so no rank is left waiting in a later collective. Collective.</span>
+<span class="cm"> * Runs rank-local work and returns the message of the exception it throws, or no value if it</span>
+<span class="cm"> * succeeds. It makes no MPI calls. A collective caller can carry the failure in a reduction it</span>
+<span class="cm"> * makes anyway and call ThrowLocalErrorOnEveryRank when some rank failed, so that reporting the</span>
+<span class="cm"> * error costs nothing when no rank fails.</span>
 <span class="cm"> */</span>
 <span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Function</span><span class="o">&gt;</span>
-<span class="kt">void</span>
-<span class="n">RunWithCollectiveErrors</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Function</span><span class="o">&amp;</span><span class="w"> </span><span class="n">function</span><span class="p">)</span>
+<span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span>
+<span class="n">CaptureLocalError</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Function</span><span class="o">&amp;</span><span class="w"> </span><span class="n">function</span><span class="p">)</span>
 <span class="p">{</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">message</span><span class="p">;</span>
-<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">failed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="w">  </span><span class="k">try</span>
 <span class="w">  </span><span class="p">{</span>
 <span class="w">    </span><span class="n">function</span><span class="p">();</span>
 <span class="w">  </span><span class="p">}</span>
 <span class="w">  </span><span class="k">catch</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">exception</span><span class="o">&amp;</span><span class="w"> </span><span class="n">error</span><span class="p">)</span>
 <span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="n">failed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
-<span class="w">    </span><span class="n">message</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">error</span><span class="p">.</span><span class="n">what</span><span class="p">();</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">(</span><span class="n">error</span><span class="p">.</span><span class="n">what</span><span class="p">());</span>
 <span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">catch</span><span class="w"> </span><span class="p">(...)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// A C++ callback can throw a type that does not derive from std::exception.</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">(</span><span class="s">"unknown exception"</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">nullopt</span><span class="p">;</span>
+<span class="p">}</span>
 
+<span class="cm">/**</span>
+<span class="cm"> * Throws Exception, std::runtime_error by default, on every rank with the error of the lowest rank</span>
+<span class="cm"> * whose `local_error` has a value. Call it on every rank, and only after a reduction has shown that</span>
+<span class="cm"> * some rank failed. Collective.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Exception</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">runtime_error</span><span class="o">&gt;</span>
+<span class="p">[[</span><span class="na">noreturn</span><span class="p">]]</span><span class="w"> </span><span class="kt">void</span>
+<span class="n">ThrowLocalErrorOnEveryRank</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">local_error</span><span class="p">)</span>
+<span class="p">{</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">comm_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mpi_comm</span><span class="p">.</span><span class="n">size</span><span class="p">();</span>
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">local_failure_rank</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">failed</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">mpi_comm</span><span class="p">.</span><span class="n">rank</span><span class="p">()</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">comm_size</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">local_failure_rank</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">local_error</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">mpi_comm</span><span class="p">.</span><span class="n">rank</span><span class="p">()</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">comm_size</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">failure_rank</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">comm_size</span><span class="p">;</span>
 <span class="w">  </span><span class="n">mpi_comm</span><span class="p">.</span><span class="n">all_reduce</span><span class="p">(</span><span class="n">local_failure_rank</span><span class="p">,</span><span class="w"> </span><span class="n">failure_rank</span><span class="p">,</span><span class="w"> </span><span class="n">mpi</span><span class="o">::</span><span class="n">op</span><span class="o">::</span><span class="n">min</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">());</span>
-<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">failure_rank</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">comm_size</span><span class="p">)</span>
-<span class="w">    </span><span class="k">return</span><span class="p">;</span>
-
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">message</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">local_error</span><span class="p">.</span><span class="n">value_or</span><span class="p">(</span><span class="s">""</span><span class="p">);</span>
 <span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">length</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">message</span><span class="p">.</span><span class="n">size</span><span class="p">());</span>
 <span class="w">  </span><span class="n">mpi_comm</span><span class="p">.</span><span class="n">broadcast</span><span class="p">(</span><span class="n">length</span><span class="p">,</span><span class="w"> </span><span class="n">failure_rank</span><span class="p">);</span>
 <span class="w">  </span><span class="n">message</span><span class="p">.</span><span class="n">resize</span><span class="p">(</span><span class="n">length</span><span class="p">);</span>
 <span class="w">  </span><span class="n">mpi_comm</span><span class="p">.</span><span class="n">broadcast</span><span class="p">(</span><span class="n">message</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">length</span><span class="p">,</span><span class="w"> </span><span class="n">failure_rank</span><span class="p">);</span>
-<span class="w">  </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">runtime_error</span><span class="p">(</span><span class="s">"Rank "</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">failure_rank</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">": "</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">message</span><span class="p">);</span>
+<span class="w">  </span><span class="k">throw</span><span class="w"> </span><span class="n">Exception</span><span class="p">(</span><span class="s">"Rank "</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">failure_rank</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">": "</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">message</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Runs rank-local work that makes no MPI calls and propagates a failure to every rank. If the work</span>
+<span class="cm"> * throws on any rank, every rank throws Exception, std::runtime_error by default, with the message</span>
+<span class="cm"> * from the lowest failing rank, so no rank is left waiting in a later collective. It costs one</span>
+<span class="cm"> * reduction when no rank fails. A function that makes a reduction anyway can avoid that cost with</span>
+<span class="cm"> * CaptureLocalError and ThrowLocalErrorOnEveryRank. Collective.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Exception</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">runtime_error</span><span class="p">,</span><span class="w"> </span><span class="k">typename</span><span class="w"> </span><span class="nc">Function</span><span class="o">&gt;</span>
+<span class="kt">void</span>
+<span class="n">RunWithCollectiveErrors</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Function</span><span class="o">&amp;</span><span class="w"> </span><span class="n">function</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">local_error</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CaptureLocalError</span><span class="p">(</span><span class="n">function</span><span class="p">);</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">any_failed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">local_error</span><span class="p">.</span><span class="n">has_value</span><span class="p">();</span>
+<span class="w">  </span><span class="n">mpi_comm</span><span class="p">.</span><span class="n">all_reduce</span><span class="p">(</span><span class="n">any_failed</span><span class="p">,</span><span class="w"> </span><span class="n">mpi</span><span class="o">::</span><span class="n">op</span><span class="o">::</span><span class="n">logical_or</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="p">());</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">any_failed</span><span class="p">)</span>
+<span class="w">    </span><span class="n">ThrowLocalErrorOnEveryRank</span><span class="o">&lt;</span><span class="n">Exception</span><span class="o">&gt;</span><span class="p">(</span><span class="n">local_error</span><span class="p">);</span>
 <span class="p">}</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>

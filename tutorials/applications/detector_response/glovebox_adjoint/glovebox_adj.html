@@ -193,7 +193,7 @@
 <section id="Geometry">
 <h2><span class="section-number">6.2.4.2. </span>Geometry<a class="headerlink" href="#Geometry" title="Link to this heading"></a></h2>
 <p>In this example, we define a 2D multigroup, source-driven detector response problem. The neutron source is modeled as a circular region of Cf-252 encased in 0.1 cm of stainless steel (SS-316). Two He-3 detectors are then defined as circular regions of He-3 within SS-316 sleeves, each embedded in a <span class="math notranslate nohighlight">\(10\text{cm}\times 10\text{cm}\)</span> block of high-density polyethylene (HDPE). The geometric layout of the problem is shown below:</p>
-<p><img alt="53e3e1e71cbe44c19e06c8d4c4e7cf0b" src="../../../../_images/glovebox_geom.png" /></p>
+<p><img alt="6eaf4867a4a34480b7320d80272f4a42" src="../../../../_images/glovebox_geom.png" /></p>
 <hr class="docutils" />
 </section>
 <section id="Mesh">
@@ -212,9 +212,9 @@
 </pre></div>
 </div>
 </div>
-<p><img alt="45876599698d4309b0801539fe0a05b8" src="../../../../_images/glovebox_mesh.png" /></p>
-<p><img alt="cacb0e6c6b1f407aa829398c372beec6" class="no-scaled-link" src="../../../../_images/det_mesh.png" width="400" /></p>
-<p><img alt="c98e3e0fac1a461e85a4485753c13551" class="no-scaled-link" src="../../../../_images/src_mesh.png" width="400" /></p>
+<p><img alt="df3bd316216744d59d52805113106279" src="../../../../_images/glovebox_mesh.png" /></p>
+<p><img alt="33d481069a164909a1a78c512b9c4b92" class="no-scaled-link" src="../../../../_images/det_mesh.png" width="400" /></p>
+<p><img alt="a2621ec2c002455b9d03c5b14e98d3d3" class="no-scaled-link" src="../../../../_images/src_mesh.png" width="400" /></p>
 <p>The total cell count for this mesh is 8,214.</p>
 <section id="Cross-Sections">
 <h3><span class="section-number">6.2.4.3.1. </span>Cross Sections<a class="headerlink" href="#Cross-Sections" title="Link to this heading"></a></h3>
@@ -476,20 +476,21 @@
     <span class="n">fields</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">fflist</span><span class="p">[</span><span class="n">g</span><span class="p">][</span><span class="mi">0</span><span class="p">])</span>
 
 <span class="n">FFGrid</span> <span class="o">=</span> <span class="n">FieldFunctionGridBased</span>
+<span class="n">os</span><span class="o">.</span><span class="n">makedirs</span><span class="p">(</span><span class="s2">"AdjFlux"</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="n">FFGrid</span><span class="o">.</span><span class="n">ExportMultipleToPVTU</span><span class="p">(</span><span class="n">fields</span><span class="p">,</span> <span class="s2">"AdjFlux/detector1_p"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
 <p>Detector 1:</p>
 <p>[1.353, 2.231] MeV</p>
-<p><img alt="ace91b204a6a49f599dcc672d25aab37" src="../../../../_images/det1_g3.png" /></p>
+<p><img alt="2086f02698b84e7693997c4d80868dc9" src="../../../../_images/det1_g3.png" /></p>
 <p>[2.2e-07, 2.5e-07] MeV</p>
-<p><img alt="c409d3291b454e5f9c7c524a0fb2b1ba" src="../../../../_images/det1_g52.png" /></p>
+<p><img alt="f2f49afaa6d64c28942d9a822f6ce167" src="../../../../_images/det1_g52.png" /></p>
 <p>Detector 2:</p>
 <p>[1.353, 2.231] MeV</p>
-<p><img alt="b590a1f8ceff49da86bd0cf0daf4539a" src="../../../../_images/det2_g3.png" /></p>
+<p><img alt="5cb59dc024d847feadcb95af63dcd928" src="../../../../_images/det2_g3.png" /></p>
 <p>[2.2e-07, 2.5e-07] MeV</p>
-<p><img alt="f4a7db21c3eb4568893d9cdbce04a3ee" src="../../../../_images/det2_g52.png" /></p>
+<p><img alt="1a4ff6da7eca45eb90f800262d291318" src="../../../../_images/det2_g52.png" /></p>
 </section>
 </section>
 <section id="Finalize-(for-Jupyter-Notebook-only)">
