@@ -53,25 +53,25 @@
       {
         "type": "KeyValuePair",
         "key": "UncollidedSweepHullLineMeanRelativeError=",
-        "goldvalue": 0.01704424107794,
+        "goldvalue": 1.704423706449e-02,
         "rel_tol": 1e-08
       },
       {
         "type": "KeyValuePair",
         "key": "UncollidedRayTraceLineMeanRelativeError=",
-        "goldvalue": 0.007780579037678,
+        "goldvalue": 7.780596360898e-03,
         "rel_tol": 1e-08
       },
       {
         "type": "KeyValuePair",
         "key": "UncollidedRayTraceLineMaxRelativeError=",
-        "goldvalue": 0.06620802129363,
+        "goldvalue": 6.620815135649e-02,
         "rel_tol": 1e-08
       },
       {
         "type": "KeyValuePair",
         "key": "UncollidedRayTraceNearSourceLineMeanRelativeError=",
-        "goldvalue": 0.01149882389688,
+        "goldvalue": 1.149885431139e-02,
         "rel_tol": 1e-08
       },
       {
@@ -137,19 +137,19 @@
       {
         "type": "KeyValuePair",
         "key": "Mean relative line difference, total:",
-        "goldvalue": 0.006176281855002,
+        "goldvalue": 6.176294907336e-03,
         "rel_tol": 1e-08
       },
       {
         "type": "KeyValuePair",
         "key": "Mean relative line difference, uncollided:",
-        "goldvalue": 0.01386601226844,
+        "goldvalue": 1.386601712870e-02,
         "rel_tol": 1e-08
       },
       {
         "type": "KeyValuePair",
         "key": "Mean relative line difference, collided:",
-        "goldvalue": 0.0005690775354222,
+        "goldvalue": 5.690937957312e-04,
         "rel_tol": 1e-08
       }
     ]
