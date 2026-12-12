@@ -27,6 +27,29 @@ struct SpeciesBalanceTable
   double cross_species_transfer_rate = 0.0;
   /// production + inflow + cross-species transfer - absorption - outflow.
   double balance = 0.0;
+  /// Particles slowing down out of the terminal groups of the species' charged-particle blocks.
+  std::optional<double> csda_particle_deposition_rate;
+  /// Signed particle residual, balance minus CSDA deposition, divided by production plus boundary
+  /// inflow plus cross-species transfer. Zero gain gives zero for a zero residual, otherwise signed
+  /// infinity.
+  std::optional<double> csda_particle_balance;
+  /// Group-midpoint-energy-weighted volumetric source rate.
+  std::optional<double> csda_energy_production_rate;
+  /// Group-midpoint-energy-weighted boundary inflow rate.
+  std::optional<double> csda_energy_inflow_rate;
+  /// Group-midpoint-energy-weighted boundary outflow rate.
+  std::optional<double> csda_energy_outflow_rate;
+  /// Collision energy loss with the transfers into the species' own groups only: transfers into
+  /// groups of other species leave the species with the receiving group's midpoint energy.
+  std::optional<double> csda_energy_collision_loss_rate;
+  /// CSDA continuous energy loss of the species' charged-particle blocks.
+  std::optional<double> csda_energy_continuous_loss_rate;
+  /// Transfers from groups of other species into the species' groups (P0 only), each weighted by
+  /// the midpoint energy of the receiving group.
+  std::optional<double> csda_energy_cross_species_transfer_rate;
+  /// Signed energy residual divided by energy production plus boundary inflow plus energy
+  /// cross-species transfer. Zero gain gives zero for a zero residual, otherwise signed infinity.
+  std::optional<double> csda_energy_balance;
   /// The inventory terms of BalanceTable over the species' own groups, in time-dependent mode; the
   /// predicted change is the timestep times the species' balance.
   std::optional<double> initial_inventory;
@@ -67,10 +90,10 @@ struct BalanceTable
   std::optional<double> uncollided_outflow_rate;
   /**
    * One table per particle species, in the group order of first appearance, for a problem whose
-   * groups have particle types, without CSDA and without an uncollided flux; empty otherwise. In a
-   * problem with particle types, absorption_rate above is absorption net of the cross-species
-   * transfers, the sum of the species absorption rates minus the sum of their cross-species
-   * transfer rates, so the totals keep their meaning.
+   * groups have particle types, without an uncollided flux; empty otherwise. In a problem with
+   * particle types, absorption_rate above is absorption net of the cross-species transfers, the sum
+   * of the species absorption rates minus the sum of their cross-species transfer rates, so the
+   * totals keep their meaning.
    */
   std::vector<SpeciesBalanceTable> species;
 };

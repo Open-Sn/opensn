@@ -88,7 +88,31 @@ BalanceTableToDict(const BalanceTable& table)
       rates["inflow_rate"] = species_table.inflow_rate;
       rates["outflow_rate"] = species_table.outflow_rate;
       rates["cross_species_transfer_rate"] = species_table.cross_species_transfer_rate;
-      rates["balance"] = species_table.balance;
+      // As in the total, the balance without CSDA deposition is omitted for CSDA runs.
+      if (not species_table.csda_particle_balance.has_value())
+        rates["balance"] = species_table.balance;
+      if (species_table.csda_particle_deposition_rate.has_value())
+        rates["csda_particle_deposition_rate"] =
+          species_table.csda_particle_deposition_rate.value();
+      if (species_table.csda_particle_balance.has_value())
+        rates["csda_particle_balance"] = species_table.csda_particle_balance.value();
+      if (species_table.csda_energy_production_rate.has_value())
+        rates["csda_energy_production_rate"] = species_table.csda_energy_production_rate.value();
+      if (species_table.csda_energy_inflow_rate.has_value())
+        rates["csda_energy_inflow_rate"] = species_table.csda_energy_inflow_rate.value();
+      if (species_table.csda_energy_outflow_rate.has_value())
+        rates["csda_energy_outflow_rate"] = species_table.csda_energy_outflow_rate.value();
+      if (species_table.csda_energy_collision_loss_rate.has_value())
+        rates["csda_energy_collision_loss_rate"] =
+          species_table.csda_energy_collision_loss_rate.value();
+      if (species_table.csda_energy_continuous_loss_rate.has_value())
+        rates["csda_energy_continuous_loss_rate"] =
+          species_table.csda_energy_continuous_loss_rate.value();
+      if (species_table.csda_energy_cross_species_transfer_rate.has_value())
+        rates["csda_energy_cross_species_transfer_rate"] =
+          species_table.csda_energy_cross_species_transfer_rate.value();
+      if (species_table.csda_energy_balance.has_value())
+        rates["csda_energy_balance"] = species_table.csda_energy_balance.value();
       if (species_table.initial_inventory.has_value())
         rates["initial_inventory"] = species_table.initial_inventory.value();
       if (species_table.final_inventory.has_value())
@@ -2642,8 +2666,8 @@ WrapSteadyState(py::module& slv)
           Omitted when CSDA is enabled, because it does not include CSDA
           particle deposition; use ``csda_particle_balance`` instead.
         - ``species``:
-          Present only for a problem whose groups have particle types, without CSDA and
-          without an uncollided flux. A dictionary from species name (``"neutron"``,
+          Present only for a problem whose groups have particle types, without an
+          uncollided flux. A dictionary from species name (``"neutron"``,
           ``"photon"``, ``"electron"``, ``"positron"``), in the group order of first
           appearance, to a dictionary with the species' ``absorption_rate`` (with the
           absorption cross section of the species' own groups), ``production_rate``,
@@ -2651,7 +2675,23 @@ WrapSteadyState(py::module& slv)
           transfers from groups of other species into the species' groups, a gain of the
           species; in adjoint mode with the transposed transfer matrices), and
           ``balance``, ``production_rate + inflow_rate + cross_species_transfer_rate -
-          absorption_rate - outflow_rate``.
+          absorption_rate - outflow_rate``. With CSDA each species' dictionary omits
+          ``balance`` and holds the CSDA entries below over the species' own groups, with
+          the species' cross-species transfers as a gain: ``csda_particle_deposition_rate``
+          of its charged-particle blocks; ``csda_particle_balance``, ``balance -
+          csda_particle_deposition_rate`` divided by ``production_rate + inflow_rate +
+          cross_species_transfer_rate``; ``csda_energy_production_rate``,
+          ``csda_energy_inflow_rate``, ``csda_energy_outflow_rate``;
+          ``csda_energy_collision_loss_rate``, the collision energy loss with transfers into
+          the species' own groups only; ``csda_energy_continuous_loss_rate``;
+          ``csda_energy_cross_species_transfer_rate``, the transfers from groups of other
+          species, each weighted by the midpoint energy of the receiving group; and
+          ``csda_energy_balance``, energy production plus boundary inflow plus the energy
+          transfer, minus boundary outflow and the two losses, divided by
+          ``csda_energy_production_rate + csda_energy_inflow_rate +
+          csda_energy_cross_species_transfer_rate``. The species' collision and continuous
+          losses less their energy transfers add up to the total collision and continuous
+          energy loss.
         - ``csda_particle_deposition_rate``:
           Present only when CSDA is enabled. Rate at which particles slow down
           out of the lowest-energy group of each charged-particle block. Electron
@@ -2945,8 +2985,8 @@ WrapTransient(py::module& slv)
           Rate balance,
           ``production_rate + inflow_rate - absorption_rate - outflow_rate``.
         - ``species``:
-          Present only for a problem whose groups have particle types, without CSDA and
-          without an uncollided flux. A dictionary from species name (``"neutron"``,
+          Present only for a problem whose groups have particle types, without an
+          uncollided flux. A dictionary from species name (``"neutron"``,
           ``"photon"``, ``"electron"``, ``"positron"``), in the group order of first
           appearance, to a dictionary with the species' ``absorption_rate`` (with the
           absorption cross section of the species' own groups), ``production_rate``,
@@ -3163,8 +3203,8 @@ WrapNLKEigen(py::module& slv)
           Rate balance,
           ``production_rate + inflow_rate - absorption_rate - outflow_rate``.
         - ``species``:
-          Present only for a problem whose groups have particle types, without CSDA and
-          without an uncollided flux. A dictionary from species name (``"neutron"``,
+          Present only for a problem whose groups have particle types, without an
+          uncollided flux. A dictionary from species name (``"neutron"``,
           ``"photon"``, ``"electron"``, ``"positron"``), in the group order of first
           appearance, to a dictionary with the species' ``absorption_rate`` (with the
           absorption cross section of the species' own groups), ``production_rate``,
@@ -3365,8 +3405,8 @@ WrapPIteration(py::module& slv)
           Rate balance,
           ``production_rate + inflow_rate - absorption_rate - outflow_rate``.
         - ``species``:
-          Present only for a problem whose groups have particle types, without CSDA and
-          without an uncollided flux. A dictionary from species name (``"neutron"``,
+          Present only for a problem whose groups have particle types, without an
+          uncollided flux. A dictionary from species name (``"neutron"``,
           ``"photon"``, ``"electron"``, ``"positron"``), in the group order of first
           appearance, to a dictionary with the species' ``absorption_rate`` (with the
           absorption cross section of the species' own groups), ``production_rate``,

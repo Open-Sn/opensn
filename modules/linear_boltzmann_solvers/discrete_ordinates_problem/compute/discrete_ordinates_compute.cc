@@ -208,6 +208,14 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
     double transfer = 0.0;
     double initial_inventory = 0.0;
     double final_inventory = 0.0;
+    double csda_particle_deposition = 0.0;
+    double csda_energy_collision_loss = 0.0;
+    double csda_energy_continuous_loss = 0.0;
+    double csda_energy_production = 0.0;
+    double csda_energy_in_flow = 0.0;
+    double csda_energy_out_flow = 0.0;
+    double csda_energy_net_in_flow = 0.0;
+    double csda_energy_transfer = 0.0;
   };
   std::vector<SpeciesRates> local_species(species_types.size());
 
@@ -289,7 +297,11 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
             if (typed)
               local_species[group_species[g]].in_flow += outflow;
             if (compute_csda_energy_balance)
+            {
               local_csda_energy_in_flow += energy.centers[g] * outflow;
+              if (typed)
+                local_species[group_species[g]].csda_energy_in_flow += energy.centers[g] * outflow;
+            }
           }
         }
         else
@@ -328,6 +340,12 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
                       const double energy_inflow = energy.centers[g] * inflow;
                       local_csda_energy_in_flow += energy_inflow;
                       local_csda_energy_net_in_flow += energy_inflow;
+                      if (typed)
+                      {
+                        auto& rates = local_species[group_species[g]];
+                        rates.csda_energy_in_flow += energy_inflow;
+                        rates.csda_energy_net_in_flow += energy_inflow;
+                      }
                     }
                   } // for group
                 } // for fi
@@ -362,6 +380,13 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
             local_csda_energy_out_flow += energy_outflow;
             if (not reflecting)
               local_csda_energy_net_in_flow -= energy_outflow;
+            if (typed)
+            {
+              auto& rates = local_species[group_species[g]];
+              rates.csda_energy_out_flow += energy_outflow;
+              if (not reflecting)
+                rates.csda_energy_net_in_flow -= energy_outflow;
+            }
           }
         }
       }
@@ -396,6 +421,9 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
         if (compute_csda_energy_balance)
         {
           local_csda_energy_production += energy.centers[g] * q_0g * IntV_shapeI(i);
+          if (typed)
+            local_species[group_species[g]].csda_energy_production +=
+              energy.centers[g] * q_0g * IntV_shapeI(i);
         }
       } // for g
     } // for i
@@ -432,7 +460,37 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
           const auto imap = transport_view.MapDOF(i, 0, g);
           local_csda_energy_collision_loss +=
             collision_loss_coeff[g] * phi_new_local[imap] * IntV_shapeI(i);
+          if (typed)
+            local_species[group_species[g]].csda_energy_collision_loss +=
+              collision_loss_coeff[g] * phi_new_local[imap] * IntV_shapeI(i);
         }
+
+      // The collision loss coefficients count a transfer into a group of another species as
+      // energy lost at the receiving group's midpoint energy. Per species, that energy leaves the
+      // sending species and is a gain of the receiving one, as in the particle balance. The forward
+      // P0 matrix gives the energy, as in the coefficients.
+      if (typed and not xs.GetTransferMatrices(false).empty())
+      {
+        const auto& S0 = xs.GetTransferMatrices(false).front();
+        const size_t num_rows = std::min<size_t>(S0.GetNumRows(), num_groups);
+        for (size_t i = 0; i < num_nodes; ++i)
+          for (size_t row = 0; row < num_rows; ++row)
+          {
+            const auto& cols = S0.rowI_indices[row];
+            const auto& vals = S0.rowI_values[row];
+            for (size_t t = 0; t < cols.size(); ++t)
+            {
+              const auto h = cols[t];
+              if (h >= num_groups or group_species[h] == group_species[row])
+                continue;
+              const double phi_0h = phi_new_local[transport_view.MapDOF(i, 0, h)];
+              const double energy_transfer =
+                energy.centers[row] * vals[t] * phi_0h * IntV_shapeI(i);
+              local_species[group_species[h]].csda_energy_collision_loss += energy_transfer;
+              local_species[group_species[row]].csda_energy_transfer += energy_transfer;
+            }
+          }
+      }
     }
 
     if (options.csda_enabled)
@@ -470,6 +528,15 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
 
               if (is_terminal_group)
                 local_csda_particle_deposition += energy_space_current * cell_volume;
+
+              if (typed)
+              {
+                auto& rates = local_species[group_species[g]];
+                rates.csda_energy_continuous_loss +=
+                  edge_energy_loss * energy_space_current * cell_volume;
+                if (is_terminal_group)
+                  rates.csda_particle_deposition += energy_space_current * cell_volume;
+              }
             }
           }
         }
@@ -567,14 +634,15 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
   global_production *= scaling_factor;
 
   // Species rates. The total absorption is net of the cross-species transfers, so the totals keep
-  // their meaning. The species tables are reported without CSDA and without an uncollided flux.
-  constexpr size_t num_species_rates = 8;
+  // their meaning. The species tables are reported without an uncollided flux.
+  constexpr size_t num_species_rates = 16;
   std::vector<SpeciesBalanceTable> species_tables;
   if (typed)
   {
     std::vector<double> local_species_table;
     local_species_table.reserve(num_species_rates * local_species.size());
     for (const auto& rates : local_species)
+    {
       for (const double value : {rates.absorption,
                                  rates.production,
                                  rates.in_flow,
@@ -584,6 +652,17 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
                                  rates.initial_inventory,
                                  rates.final_inventory})
         local_species_table.push_back(value * measure_scale);
+      // The CSDA entries are not scaled, as their totals are not.
+      for (const double value : {rates.csda_particle_deposition,
+                                 rates.csda_energy_collision_loss,
+                                 rates.csda_energy_continuous_loss,
+                                 rates.csda_energy_production,
+                                 rates.csda_energy_in_flow,
+                                 rates.csda_energy_out_flow,
+                                 rates.csda_energy_net_in_flow,
+                                 rates.csda_energy_transfer})
+        local_species_table.push_back(value);
+    }
     std::vector<double> global_species_table(local_species_table.size(), 0.0);
     mpi_comm.all_reduce(local_species_table.data(),
                         static_cast<int>(local_species_table.size()),
@@ -617,11 +696,39 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
         species_table.actual_inventory_change = actual_change;
         species_table.inventory_residual = actual_change - predicted_change;
       }
+      if (options.csda_enabled)
+      {
+        // The CSDA balances of the total, with the species' cross-species transfers as a gain in
+        // both the residual and the denominator.
+        const double deposition = global_species_table[offset + 8];
+        const double energy_collision_loss = global_species_table[offset + 9];
+        const double energy_continuous_loss = global_species_table[offset + 10];
+        const double energy_production = global_species_table[offset + 11] * scaling_factor;
+        const double energy_in_flow = global_species_table[offset + 12];
+        const double energy_out_flow = global_species_table[offset + 13];
+        const double energy_net_in_flow = global_species_table[offset + 14];
+        const double energy_transfer = global_species_table[offset + 15];
+        species_table.csda_particle_deposition_rate = deposition;
+        species_table.csda_particle_balance =
+          ComputeSignedRelativeBalance(species_table.production_rate + species_table.inflow_rate +
+                                         species_table.cross_species_transfer_rate,
+                                       species_table.balance - deposition);
+        species_table.csda_energy_production_rate = energy_production;
+        species_table.csda_energy_inflow_rate = energy_in_flow;
+        species_table.csda_energy_outflow_rate = energy_out_flow;
+        species_table.csda_energy_collision_loss_rate = energy_collision_loss;
+        species_table.csda_energy_continuous_loss_rate = energy_continuous_loss;
+        species_table.csda_energy_cross_species_transfer_rate = energy_transfer;
+        species_table.csda_energy_balance = ComputeSignedRelativeBalance(
+          energy_production + energy_in_flow + energy_transfer,
+          (energy_production - energy_collision_loss - energy_continuous_loss) +
+            energy_net_in_flow + energy_transfer);
+      }
       global_transfer += species_table.cross_species_transfer_rate;
       species_tables.push_back(species_table);
     }
     global_absorption -= global_transfer;
-    if (options.csda_enabled or do_problem.HasUncollidedFlux())
+    if (do_problem.HasUncollidedFlux())
       species_tables.clear();
   }
 
@@ -785,8 +892,11 @@ LogBalanceTable(const BalanceTable& table, const double dt)
               << " Production rate             = " << species.production_rate << "\n"
               << " In-flow rate                = " << species.inflow_rate << "\n"
               << " Out-flow rate               = " << species.outflow_rate << "\n"
-              << " Cross-species transfer rate = " << species.cross_species_transfer_rate << "\n"
-              << " Balance                     = " << species.balance << "\n";
+              << " Cross-species transfer rate = " << species.cross_species_transfer_rate << "\n";
+    // As in the total, the balance without CSDA deposition is not reported with CSDA.
+    if (not species.csda_particle_balance.has_value())
+      log.Log() << std::setprecision(6) << std::scientific
+                << " Balance                     = " << species.balance << "\n";
     if (species.initial_inventory.has_value())
       log.Log() << std::setprecision(6) << std::scientific
                 << " Initial inventory           = " << species.initial_inventory.value() << "\n"
@@ -798,6 +908,11 @@ LogBalanceTable(const BalanceTable& table, const double dt)
                 << species.actual_inventory_change.value_or(0.0) << "\n"
                 << " Inventory residual          = " << species.inventory_residual.value_or(0.0)
                 << "\n";
+    if (species.csda_particle_balance.has_value() and species.csda_energy_balance.has_value())
+      log.Log() << std::setprecision(6) << std::scientific
+                << " CSDA particle balance       = " << species.csda_particle_balance.value()
+                << "\n"
+                << " CSDA energy balance         = " << species.csda_energy_balance.value() << "\n";
     log.Log() << "\n";
   }
 }
