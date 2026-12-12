@@ -3917,7 +3917,11 @@
       {"type": "KeyValuePair", "key": "PTB_DICT_SWAPPED_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "PTB_SWAPPED_HAND_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
       {"type": "FloatCompare", "key": "Cross-species transfer rate", "wordnum": 7, "gold": 0.0, "abs_tol": 0, "skip_lines_until": "Balance table, neutron:"},
-      {"type": "FloatCompare", "key": "Cross-species transfer rate", "wordnum": 7, "gold": 6.0, "rel_tol": 1e-06, "skip_lines_until": "Balance table, photon:"}
+      {"type": "FloatCompare", "key": "Cross-species transfer rate", "wordnum": 7, "gold": 6.0, "rel_tol": 1e-06, "skip_lines_until": "Balance table, photon:"},
+      {"type": "FloatCompare", "key": "Absorption rate", "wordnum": 6, "gold": 10.0, "rel_tol": 1e-06, "skip_lines_until": "Balance table, neutron:"},
+      {"type": "FloatCompare", "key": "Production rate", "wordnum": 6, "gold": 10.0, "rel_tol": 1e-06, "skip_lines_until": "Balance table, neutron:"},
+      {"type": "FloatCompare", "key": "Absorption rate", "wordnum": 6, "gold": 6.0, "rel_tol": 1e-06, "skip_lines_until": "Balance table, photon:"},
+      {"type": "FloatCompare", "key": "Production rate", "wordnum": 6, "gold": 0.0, "abs_tol": 0, "skip_lines_until": "Balance table, photon:"}
     ]
   },
   {
@@ -3971,7 +3975,45 @@
       {"type": "KeyValuePair", "key": "PTB_DICT_SWAPPED_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "PTB_SWAPPED_HAND_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
       {"type": "FloatCompare", "key": "Cross-species transfer rate", "wordnum": 7, "gold": 0.0, "abs_tol": 0, "skip_lines_until": "Balance table, neutron:"},
-      {"type": "FloatCompare", "key": "Cross-species transfer rate", "wordnum": 7, "gold": 6.0, "rel_tol": 1e-06, "skip_lines_until": "Balance table, photon:"}
+      {"type": "FloatCompare", "key": "Cross-species transfer rate", "wordnum": 7, "gold": 6.0, "rel_tol": 1e-06, "skip_lines_until": "Balance table, photon:"},
+      {"type": "FloatCompare", "key": "Absorption rate", "wordnum": 6, "gold": 10.0, "rel_tol": 1e-06, "skip_lines_until": "Balance table, neutron:"},
+      {"type": "FloatCompare", "key": "Production rate", "wordnum": 6, "gold": 10.0, "rel_tol": 1e-06, "skip_lines_until": "Balance table, neutron:"},
+      {"type": "FloatCompare", "key": "Absorption rate", "wordnum": 6, "gold": 6.0, "rel_tol": 1e-06, "skip_lines_until": "Balance table, photon:"},
+      {"type": "FloatCompare", "key": "Production rate", "wordnum": 6, "gold": 0.0, "abs_tol": 0, "skip_lines_until": "Balance table, photon:"}
+    ]
+  },
+  {
+    "file": "transport_1d_particle_types_balance.py",
+    "comment": "Balance tables per particle species with boundary in-flow in two groupsets: four groups (neutron, neutron, photon, electron) in groupsets (0, 1) and (2, 3) on a slab with isotropic in-flow (1, 2, 3, 4) on both faces; the species' in-flow in the exact ratio 3 : 3 : 4, outflow less in-flow against the net leakage, absorption and transfers against the flux integrals, closure and the species-total identities",
+    "outfileprefix": "transport_1d_particle_types_balance_groupsets",
+    "num_procs": 1,
+    "args": ["part=\"groupsets\""],
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "PTB_GS_SPECIES_ORDER=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTB_GS_INFLOW_RATIO_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "PTB_GS_NET_OUTFLOW_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "PTB_GS_INTEGRAL_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "PTB_GS_CLOSURE_MAX=", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "PTB_GS_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "PTB_GS_TOTAL_BALANCE_REL=", "goldvalue": 0, "abs_tol": 1e-09}
+    ]
+  },
+  {
+    "file": "transport_1d_particle_types_balance.py",
+    "comment": "Same as transport_1d_particle_types_balance_groupsets on two ranks",
+    "outfileprefix": "transport_1d_particle_types_balance_groupsets_np2",
+    "num_procs": 2,
+    "args": ["part=\"groupsets\""],
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "PTB_GS_SPECIES_ORDER=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTB_GS_INFLOW_RATIO_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "PTB_GS_NET_OUTFLOW_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "PTB_GS_INTEGRAL_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "PTB_GS_CLOSURE_MAX=", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "PTB_GS_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "PTB_GS_TOTAL_BALANCE_REL=", "goldvalue": 0, "abs_tol": 1e-09}
     ]
   }
 ]

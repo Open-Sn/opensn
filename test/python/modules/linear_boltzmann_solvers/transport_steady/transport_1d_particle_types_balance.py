@@ -57,7 +57,26 @@ Checks:
     outflow_rate, cross_species_transfer_rate, balance; with the photon group first the order is
     (photon, neutron).
 The H2 noSA forward solve also logs its tables (compute_balance=True); the log checks read the
-species blocks.
+absorption, production and cross-species transfer lines of the species blocks.
+
+The argument part="groupsets" runs only the following case (without it, only the cases above run).
+Data G4: four groups of the species (neutron, neutron, photon, electron) in two groupsets, groups
+(0, 1) and (2, 3), so that the species of a group of the second groupset differs from that of its
+index within the groupset; sigma_t (1.0, 0.8, 0.5, 2.0), self-scatter (0.3, 0.2, 0.1, 0.5) and the
+transfers 0 -> 1 of 0.2 (within the neutron species), 1 -> 2 of 0.3 (neutron to photon) and 2 -> 3
+of 0.2 (photon to electron); SIGMA_A is left to the same-species inference, (0.5, 0.6, 0.4, 1.5).
+The slab of the cases above has no volumetric source and isotropic in-flow of strength (1, 2, 3, 4)
+on both faces. Each group's in-flow is its strength times one quadrature sum, the same in both
+groupsets, so the species' in-flow is in the exact ratio 3 : 3 : 4. Checks:
+  PTB_GS_SPECIES_ORDER: 1 when the species are (neutron, photon, electron) in that order.
+  PTB_GS_INFLOW_RATIO_MAX_ERR: the largest relative error of inflow_s / inflow (total) against
+    (0.3, 0.3, 0.4).
+  PTB_GS_NET_OUTFLOW_MAX_ERR: the largest relative error of outflow_s - inflow_s against the sum of
+    the species' groups' net ComputeLeakage over both faces.
+  PTB_GS_INTEGRAL_MAX_ERR: the largest relative error of the species' absorption against
+    sum_g sigma_a,g Phi_g and of the photon and electron transfers against 0.3 Phi_1 and
+    0.2 Phi_2 (field-function integrals); |neutron transfer| over its absorption.
+  PTB_GS_CLOSURE_MAX, PTB_GS_IDENTITY_MAX, PTB_GS_TOTAL_BALANCE_REL: as for PTB_VAC_<case>.
 """
 
 import math
@@ -351,7 +370,102 @@ def rz_case():
     return table, phi_int, volume
 
 
-if __name__ == "__main__":
+G4_SPECIES = ("neutron", "neutron", "photon", "electron")
+G4_SIGMA_T = (1.0, 0.8, 0.5, 2.0)
+G4_TRANSFERS = [(0, 0, 0.3), (0, 1, 0.2), (1, 1, 0.2), (1, 2, 0.3), (2, 2, 0.1), (2, 3, 0.2),
+                (3, 3, 0.5)]
+G4_INFLOW = [1.0, 2.0, 3.0, 4.0]
+
+
+def g4_xs():
+    lines = ["NUM_GROUPS 4", "NUM_MOMENTS 1", "PARTICLE_TYPES_BEGIN"]
+    lines += [f"{g} {name}" for g, name in enumerate(G4_SPECIES)]
+    lines += ["PARTICLE_TYPES_END", "SIGMA_T_BEGIN"]
+    lines += [f"{g} {value!r}" for g, value in enumerate(G4_SIGMA_T)]
+    lines += ["SIGMA_T_END", "TRANSFER_MOMENTS_BEGIN"]
+    lines += [f"M_GFROM_GTO_VAL 0 {f} {t} {v!r}" for f, t, v in G4_TRANSFERS]
+    lines.append("TRANSFER_MOMENTS_END")
+    return load_xs("g4", "\n".join(lines) + "\n")
+
+
+def groupsets_case():
+    xs = g4_xs()
+    grid = OrthogonalMeshGenerator(node_sets=[[float(i) for i in range(11)]]).Execute()
+    grid.SetUniformBlockID(0)
+    groupset = {
+        "inner_linear_method": "petsc_gmres",
+        "l_abs_tol": 1.0e-13,
+        "l_max_its": 1000,
+        "gmres_restart_interval": 30,
+    }
+    problem = DiscreteOrdinatesProblem(
+        mesh=grid,
+        num_groups=4,
+        groupsets=[
+            dict(groupset, groups_from_to=groups,
+                 angular_quadrature=GLProductQuadrature1DSlab(n_polar=8, scattering_order=0))
+            for groups in ((0, 1), (2, 3))
+        ],
+        xs_map=[{"block_ids": [0], "xs": xs}],
+        boundary_conditions=[
+            {"name": "zmin", "type": "isotropic", "group_strength": G4_INFLOW},
+            {"name": "zmax", "type": "isotropic", "group_strength": G4_INFLOW},
+        ],
+        options={
+            "ags_tolerance": 1.0e-12,
+            "max_ags_iterations": 100,
+            "verbose_inner_iterations": False,
+            "verbose_outer_iterations": False,
+        },
+    )
+    table = solve(problem)
+    phi_int = flux_integrals(problem, num_groups=4)
+    leakage = problem.ComputeLeakage(["zmin", "zmax"])
+    net = [float(leakage["zmin"][g] + leakage["zmax"][g]) for g in range(4)]
+
+    names = ["neutron", "photon", "electron"]
+    sigma_a = [G4_SIGMA_T[g] - sum(v for f, t, v in G4_TRANSFERS
+                                   if f == g and G4_SPECIES[t] == G4_SPECIES[g])
+               for g in range(4)]
+    tables = species_tables(table)
+    out = [f"PTB_GS_SPECIES_ORDER={int(list(tables) == names)}"]
+    if set(tables) != set(names):
+        ratio_err = net_err = integral_err = math.inf
+    else:
+        ratio_err = max(err(tables[s]["inflow_rate"] / table["inflow_rate"], ref)
+                        for s, ref in zip(names, (0.3, 0.3, 0.4)))
+        net_err = max(err(tables[s]["outflow_rate"] - tables[s]["inflow_rate"],
+                          sum(net[g] for g in range(4) if G4_SPECIES[g] == s)) for s in names)
+        errors = [err(tables[s]["absorption_rate"],
+                      sum(sigma_a[g] * phi_int[g] for g in range(4) if G4_SPECIES[g] == s))
+                  for s in names]
+        errors += [err(tables["photon"]["cross_species_transfer_rate"], 0.3 * phi_int[1]),
+                   err(tables["electron"]["cross_species_transfer_rate"], 0.2 * phi_int[2]),
+                   abs(tables["neutron"]["cross_species_transfer_rate"])
+                   / tables["neutron"]["absorption_rate"]]
+        integral_err = max(e if math.isfinite(e) else math.inf for e in errors)
+    out.append(f"PTB_GS_INFLOW_RATIO_MAX_ERR={ratio_err:.6e}")
+    out.append(f"PTB_GS_NET_OUTFLOW_MAX_ERR={net_err:.6e}")
+    out.append(f"PTB_GS_INTEGRAL_MAX_ERR={integral_err:.6e}")
+    out.append(f"PTB_GS_CLOSURE_MAX={closure_max(table):.6e}")
+    out.append(f"PTB_GS_IDENTITY_MAX={identity_max(table):.6e}")
+    gain = table["production_rate"] + table["inflow_rate"]
+    out.append(f"PTB_GS_TOTAL_BALANCE_REL={abs(table['balance']) / gain:.6e}")
+    return table, out
+
+
+PART = globals().get("part")
+if PART not in (None, "groupsets"):
+    raise ValueError('part must be "groupsets" or absent')
+
+
+if __name__ == "__main__" and PART == "groupsets":
+    table, out = groupsets_case()
+    if rank == 0:
+        print(f"PTB_TABLE G4 {table!r}")
+        for line in out:
+            print(line)
+elif __name__ == "__main__":
     out = []
     results = {}
 
