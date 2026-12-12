@@ -65,8 +65,11 @@ ToParameterBlock(const std::string& key, const py::object& obj, const std::strin
     for (auto [key, value] : dict_obj)
     {
       const auto name = key.cast<std::string>();
-      main.AddParameter(
-        ToParameterBlock(name, value.cast<py::object>(), path.empty() ? name : path + "." + name));
+      std::string entry_path = path;
+      if (not entry_path.empty())
+        entry_path += '.';
+      entry_path += name;
+      main.AddParameter(ToParameterBlock(name, value.cast<py::object>(), entry_path));
     }
     return main;
   }
@@ -79,8 +82,11 @@ ToParameterBlock(const std::string& key, const py::object& obj, const std::strin
     for (py::handle element : obj)
     {
       std::string index_string = std::to_string(list.GetNumParameters());
-      list.AddParameter(ToParameterBlock(
-        index_string, element.cast<py::object>(), path + "[" + index_string + "]"));
+      std::string element_path = path;
+      element_path += '[';
+      element_path += index_string;
+      element_path += ']';
+      list.AddParameter(ToParameterBlock(index_string, element.cast<py::object>(), element_path));
     }
     return list;
   }
