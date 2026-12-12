@@ -21,8 +21,8 @@ Both use the same binding code, so an application can provide both from one
 source tree.
 
 The ``example`` application in the
-`OpenSnApp repository <https://github.com/Open-Sn/OpenSnApp/tree/main/example>`_
-is a complete, minimal example of this page. Its one C++ class takes an
+`OpenSnApp repository <https://github.com/Open-Sn/OpenSnApp>`_ is a complete,
+minimal example of this page. Its one C++ class takes an
 **OpenSn** mesh and returns the volume of the cells with a given block ID. The
 application provides it as both a Python module and a console application, and
 tests it with ``test/run_tests``.
@@ -148,7 +148,7 @@ directory of the module on ``PYTHONPATH``:
 
 .. code-block:: shell
 
-   export PYTHONPATH=<OpenSn_PYTHON_DIR>:<module directory>
+   export PYTHONPATH=<OpenSn_PYTHON_DIR>:<module directory>${PYTHONPATH:+:$PYTHONPATH}
    mpiexec -n 4 python3 input.py
 
 As with ``pyopensn``, ``mpi4py`` initializes and finalizes MPI, and

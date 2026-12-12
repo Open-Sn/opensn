@@ -6,6 +6,21 @@ set(_OpenSn_PYTHON_INSTALL_DIR "@_opensn_config_python_dir@")
 
 @PACKAGE_INIT@
 
+# The configuration files of the dependencies below can set PACKAGE_PREFIX_DIR, so this file
+# records its own prefix before it finds them.
+set(_OpenSn_PREFIX_DIR "${PACKAGE_PREFIX_DIR}")
+
+# The directory that holds the installed pyopensn, which inputs of an application's Python module
+# add to PYTHONPATH. It is set only if OpenSn was built with the Python module.
+if(_OpenSn_PYTHON_INSTALL_DIR)
+  if(IS_ABSOLUTE "${_OpenSn_PYTHON_INSTALL_DIR}")
+    set(OpenSn_PYTHON_DIR "${_OpenSn_PYTHON_INSTALL_DIR}")
+  else()
+    set(OpenSn_PYTHON_DIR "${_OpenSn_PREFIX_DIR}/${_OpenSn_PYTHON_INSTALL_DIR}")
+  endif()
+endif()
+unset(_OpenSn_PYTHON_INSTALL_DIR)
+
 include(CMakeFindDependencyMacro)
 include(FindPackageHandleStandardArgs)
 
@@ -77,19 +92,9 @@ unset(_OpenSn_VTK_VERSION)
 
 include("${CMAKE_CURRENT_LIST_DIR}/OpenSnTargets.cmake")
 
-# The directory that holds the installed pyopensn, which inputs of an application's Python module
-# add to PYTHONPATH. It is set only if OpenSn was built with the Python module.
-if(_OpenSn_PYTHON_INSTALL_DIR)
-  if(IS_ABSOLUTE "${_OpenSn_PYTHON_INSTALL_DIR}")
-    set(OpenSn_PYTHON_DIR "${_OpenSn_PYTHON_INSTALL_DIR}")
-  else()
-    set(OpenSn_PYTHON_DIR "${PACKAGE_PREFIX_DIR}/${_OpenSn_PYTHON_INSTALL_DIR}")
-  endif()
-endif()
-unset(_OpenSn_PYTHON_INSTALL_DIR)
-
-find_library(OPENSN_LIBRARY NAMES opensn HINTS ${PACKAGE_PREFIX_DIR}/lib NO_DEFAULT_PATH)
-find_path(OPENSN_INCLUDE_DIR framework/runtime.h HINTS ${PACKAGE_PREFIX_DIR}/include/opensn)
+find_library(OPENSN_LIBRARY NAMES opensn HINTS ${_OpenSn_PREFIX_DIR}/@CMAKE_INSTALL_LIBDIR@ NO_DEFAULT_PATH)
+find_path(OPENSN_INCLUDE_DIR framework/runtime.h HINTS ${_OpenSn_PREFIX_DIR}/@CMAKE_INSTALL_INCLUDEDIR@/opensn)
+unset(_OpenSn_PREFIX_DIR)
 
 find_package_handle_standard_args(
     OpenSn
