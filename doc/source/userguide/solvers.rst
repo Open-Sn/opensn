@@ -848,6 +848,140 @@ Important points:
    time march is conceptually fixed and Python only needs hooks. A manual
    ``Advance`` loop is better when Python is actively steering the run.
 
+Balance Table
+-------------
+
+:py:meth:`ComputeBalanceTable` of the steady-state, transient, power-iteration,
+and nonlinear k-eigenvalue solvers summarizes where particles are produced and
+lost. The rates are integrals over the whole domain and all groups:
+
+* ``production_rate``: fixed, fission, and precursor sources (scaled by
+  :math:`1/k_\text{eff}` in a k-eigenvalue solve),
+* ``absorption_rate``: :math:`\sum_g\int\sigma_{a,g}\phi_{0,g}\,dV`,
+* ``inflow_rate`` and ``outflow_rate``: the particles entering and leaving
+  through the boundaries, and
+* ``balance``: ``production_rate + inflow_rate - absorption_rate -
+  outflow_rate``.
+
+Cross sections that give a transfer between groups of different particle
+species (neutron to photon, for example) make the absorption of a coupled
+problem easy to misread: the neutron that is removed by a capture and the
+photon that this capture produces appear in different groups. The table of a
+typed problem therefore reports each species separately, together with the
+rate at which the species gains particles from the others.
+
+Typed problems
+~~~~~~~~~~~~~~
+
+A problem is *typed* when at least one group of its materials has a known
+particle species (``neutron``, ``photon``, ``electron``, or ``positron``; see
+:doc:`materials_xs`). A problem without particle types reports the table
+described above and nothing else, exactly as before. Within a typed problem the
+absorption cross section inferred from the total and the scattering matrix
+subtracts only the transfers between groups of the same species, so a transfer
+to another species is not counted as scattering and not as absorption.
+
+For each species :math:`s` the table holds
+
+* ``absorption_rate``, ``production_rate``, ``inflow_rate``, and
+  ``outflow_rate``: the same rates, restricted to the groups of :math:`s`
+  (the absorption uses the absorption cross section of the species' own
+  groups),
+* ``cross_species_transfer_rate``:
+
+  .. math::
+
+     X_s = \sum_{\text{cells}}\;\sum_{g\in s}\;\sum_{h\notin s}
+     S_{0}[g\leftarrow h]\,\phi_{0,h}\,V,
+
+  the P0 transfers from groups of other species into the groups of :math:`s`.
+  It is a gain of :math:`s`; the loss is already in the absorption of the
+  sending species. It is not scaled by :math:`1/k_\text{eff}`, and
+* ``balance``: ``production_rate + inflow_rate + cross_species_transfer_rate -
+  absorption_rate - outflow_rate``, which vanishes for a converged steady
+  state.
+
+The top-level rates keep their names and meaning for every problem. In a typed
+problem ``absorption_rate`` is net of the cross-species transfers, the sum of
+the species' absorption rates minus the sum of their transfer rates, which is
+what the same data give when the absorption is inferred over all groups. So
+``production_rate + inflow_rate - absorption_rate - outflow_rate = balance``
+still holds for the totals, and scripts that read only the top-level entries
+work unchanged. The preCICE recipe of :doc:`precice_coupling`, which takes the
+source rate from ``production_rate + inflow_rate``, is therefore unchanged
+too.
+
+Adjoint mode
+~~~~~~~~~~~~
+
+In an adjoint solve the transfer matrices are transposed. A transfer from the
+neutron to the photon group in the forward problem becomes a gain of the
+*neutron* table, ``cross_species_transfer_rate`` is evaluated with the
+transposed matrices, and the absorption of a species subtracts the transposed
+entries between its own groups only. The totals are the same as for the
+all-species adjoint table of the same data.
+
+Python dictionary and log
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+For a problem without particle types the dictionary returned by
+:py:meth:`ComputeBalanceTable` is unchanged. For a typed problem it has the
+same top-level keys and one more, ``species``: a dictionary from the species
+name to a dictionary with the keys ``absorption_rate``, ``production_rate``,
+``inflow_rate``, ``outflow_rate``, ``cross_species_transfer_rate``, and
+``balance``, in the group order of each species' first appearance.
+
+.. code-block:: python
+
+   table = solver.ComputeBalanceTable()
+   total_balance = table["balance"]
+   for name, rates in table["species"].items():
+       print(name, rates["cross_species_transfer_rate"], rates["balance"])
+
+The log printed with ``compute_balance`` or after :meth:`Execute` shows the
+total block as before, followed by one block for each species of a typed
+problem.
+
+Worked example
+~~~~~~~~~~~~~~
+
+Take two groups, a neutron group (``neutron``) and a photon group
+(``photon``), a neutron source, and a neutron-to-photon transfer, on a
+reflecting slab. A forward solve gives:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Table
+     - absorption
+     - production
+     - transfer
+     - balance
+   * - neutron
+     - 10.0
+     - 10.0
+     - 0.0
+     - 0.0
+   * - photon
+     - 6.0
+     - 0.0
+     - 6.0
+     - 0.0
+   * - total
+     - 10.0
+     - 10.0
+     - (none)
+     - 0.0
+
+The photons have no source of their own: all 6.0 of their production is the
+transfer from the neutron group, which is also their absorption. The total
+absorption is :math:`10.0 + 6.0 - 6.0 = 10.0`, equal to the production, so
+the total balances without counting the photons twice. In the adjoint solve of
+the same data with a unit adjoint source in the photon group, the neutron table
+reads absorption 37.5, production 0.0, and transfer 37.5, the photon table
+absorption 10.0, production 10.0, and transfer 0.0, and the total absorption
+is :math:`37.5 + 10.0 - 37.5 = 10.0`.
+
 Balance Reporting
 -----------------
 
