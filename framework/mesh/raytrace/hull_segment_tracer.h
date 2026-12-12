@@ -79,6 +79,46 @@ struct HullCrossings
   }
 };
 
+/**
+ * Counts of the work done by a segment tracer, for monitoring.
+ * A tracer adds to them.
+ */
+struct HullTraceCounters
+{
+  /// Number of segments traced.
+  std::uint64_t segments = 0;
+  /// Number of tests against a box of a hierarchy or the rectangle of a direction-grid entry.
+  std::uint64_t box_tests = 0;
+  /// Number of tests of a segment against a triangle.
+  std::uint64_t triangle_tests = 0;
+  /// Number of crossings found, the excluded triangles left out.
+  std::uint64_t crossings = 0;
+  /// Number of candidate sets collected with CollectCandidates.
+  std::uint64_t candidate_sets = 0;
+  /// Number of tests of a box of the hierarchy while the candidate sets were collected.
+  std::uint64_t candidate_box_tests = 0;
+  /// Number of triangles in the candidate sets.
+  std::uint64_t candidate_triangles = 0;
+
+  /**
+   * Add the counts of another set of counters.
+   *
+   * \param other Counts to add.
+   * \return This set of counters.
+   */
+  HullTraceCounters& operator+=(const HullTraceCounters& other)
+  {
+    segments += other.segments;
+    box_tests += other.box_tests;
+    triangle_tests += other.triangle_tests;
+    crossings += other.crossings;
+    candidate_sets += other.candidate_sets;
+    candidate_box_tests += other.candidate_box_tests;
+    candidate_triangles += other.candidate_triangles;
+    return *this;
+  }
+};
+
 /// Prepared form of a segment for the segment-triangle test.
 struct HullSegmentFrame
 {
@@ -180,11 +220,78 @@ public:
    * \param excluded_triangles Sorted indices of triangles to ignore, such as those returned by
    *        MaterialHull::FindEndPointExclusions.
    * \param crossings Crossings of the segments, overwritten.
+   * \param counters Counts of the work done, added to.
    * \throw std::invalid_argument If excluded_triangles is not sorted.
    */
   virtual void Trace(const std::vector<HullSegment>& segments,
                      const std::vector<std::uint32_t>& excluded_triangles,
-                     HullCrossings& crossings) const = 0;
+                     HullCrossings& crossings,
+                     HullTraceCounters& counters) const = 0;
+
+  /**
+   * Find every crossing of each segment with the hull, without counting the work done.
+   *
+   * \param segments Segments to trace.
+   * \param excluded_triangles Sorted indices of triangles to ignore.
+   * \param crossings Crossings of the segments, overwritten.
+   * \throw std::invalid_argument If excluded_triangles is not sorted.
+   */
+  void Trace(const std::vector<HullSegment>& segments,
+             const std::vector<std::uint32_t>& excluded_triangles,
+             HullCrossings& crossings) const
+  {
+    HullTraceCounters counters;
+    Trace(segments, excluded_triangles, crossings, counters);
+  }
+
+  /**
+   * Collect the triangles that a segment from a point of a box to an apex can cross.
+   *
+   * The set may hold triangles that no such segment crosses, but misses none that Trace would
+   * report. This is for groups of segments that share their end point and start close to one
+   * another, such as the paths from the quadrature points of a cell to a point source: the hull
+   * is searched once for the group, and TraceCandidates then tests each segment against the set.
+   * The default implementation returns every triangle.
+   *
+   * \param lower Lower corner of the box of the start points.
+   * \param upper Upper corner of the box of the start points.
+   * \param apex End point of the segments.
+   * \param excluded_triangles Sorted indices of triangles to leave out.
+   * \param candidates Indices of the candidate triangles, overwritten.
+   * \param counters Counts of the work done, added to.
+   * \throw std::invalid_argument If excluded_triangles is not sorted, or if lower exceeds upper
+   *        on an axis.
+   */
+  virtual void CollectCandidates(const Vector3& lower,
+                                 const Vector3& upper,
+                                 const Vector3& apex,
+                                 const std::vector<std::uint32_t>& excluded_triangles,
+                                 std::vector<std::uint32_t>& candidates,
+                                 HullTraceCounters& counters) const;
+
+  /**
+   * Return the memory held by the search structure of the tracer.
+   *
+   * \return Memory in bytes, without the hull the tracer shares; zero for a tracer without a
+   *         search structure.
+   */
+  virtual std::size_t GetMemoryBytes() const { return 0; }
+
+  /**
+   * Find every crossing of each segment with a set of candidate triangles.
+   *
+   * With the candidates of a box and an apex, the crossings are those that Trace reports for
+   * segments that start in the box and end at the apex.
+   *
+   * \param segments Segments to trace.
+   * \param candidates Indices of the triangles to test, from CollectCandidates.
+   * \param crossings Crossings of the segments, overwritten.
+   * \param counters Counts of the work done, added to.
+   */
+  void TraceCandidates(const std::vector<HullSegment>& segments,
+                       const std::vector<std::uint32_t>& candidates,
+                       HullCrossings& crossings,
+                       HullTraceCounters& counters) const;
 
   /**
    * Compute the length of each segment in each material.
@@ -210,20 +317,21 @@ public:
                     std::vector<std::uint32_t>& start_materials,
                     HullCrossings& scratch) const;
 
-protected:
   /**
    * Test one triangle against a segment and append the crossing, if any.
    *
    * \param frame Segment, prepared.
    * \param triangle Index of the triangle in the hull.
-   * \param excluded_triangles Sorted indices of triangles to ignore.
+   * \param excluded_triangles Sorted indices of triangles that are not appended.
    * \param crossings Crossings to which the crossing is appended.
+   * \throw std::invalid_argument If triangle is not the index of a triangle of the hull.
    */
   void TestTriangle(const HullSegmentFrame& frame,
                     std::uint32_t triangle,
                     const std::vector<std::uint32_t>& excluded_triangles,
                     std::vector<HullCrossing>& crossings) const;
 
+protected:
   /// Traced hull.
   const std::shared_ptr<const MaterialHull> hull_;
 
@@ -234,16 +342,15 @@ public:
    * \param backend "bvh" (bounding volume hierarchy) or "brute_force" (every triangle is tested,
    *        for verification).
    * \param hull Hull to trace.
+   * \param bvh_leaf_size Largest number of triangles in a leaf of the hierarchy; zero selects
+   *        the default of BVHSegmentTracer.
    * \return Tracer of the hull.
    * \throw std::invalid_argument If backend is unknown or hull is null.
    */
   static std::unique_ptr<HullSegmentTracer> Create(const std::string& backend,
-                                                   std::shared_ptr<const MaterialHull> hull);
+                                                   std::shared_ptr<const MaterialHull> hull,
+                                                   unsigned int bvh_leaf_size = 0);
 
-  /// Start material of a segment whose crossings are not consistent.
-  static constexpr std::uint32_t INVALID_MATERIAL = std::numeric_limits<std::uint32_t>::max();
-
-protected:
   /**
    * Sort the crossings of a segment by fraction and then by triangle.
    *
@@ -253,6 +360,10 @@ protected:
    */
   static void SortCrossings(std::vector<HullCrossing>& crossings, std::size_t first);
 
+  /// Start material of a segment whose crossings are not consistent.
+  static constexpr std::uint32_t INVALID_MATERIAL = std::numeric_limits<std::uint32_t>::max();
+
+protected:
   /**
    * Check that a list of excluded triangles is sorted.
    *
@@ -260,6 +371,15 @@ protected:
    * \throw std::invalid_argument If excluded_triangles is not sorted.
    */
   static void CheckExcludedTriangles(const std::vector<std::uint32_t>& excluded_triangles);
+
+  /**
+   * Check that the box of CollectCandidates is a box.
+   *
+   * \param lower Lower corner of the box.
+   * \param upper Upper corner of the box.
+   * \throw std::invalid_argument If lower exceeds upper on an axis, or a coordinate is NaN.
+   */
+  static void CheckCandidateBox(const Vector3& lower, const Vector3& upper);
 };
 
 /**

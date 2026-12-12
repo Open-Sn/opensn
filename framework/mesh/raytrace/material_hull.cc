@@ -163,18 +163,30 @@ MaterialHull::Extract(const Mesh& grid, const FaceSelection selection)
           OpenSnLogicalErrorIf(num_vertices < 3,
                                "Cell " + std::to_string(cell->global_id) + " face " +
                                  std::to_string(f) + " has fewer than three vertices.");
-          // One triangle per edge of the face around the face centroid: the side triangles of the
-          // piecewise-linear discretization, for a face with three vertices too.
-          for (std::size_t side = 0; side < num_vertices; ++side)
-            Emit(grid.GlobalVertex(vertex_ids[side]),
-                 grid.GlobalVertex(vertex_ids[(side + 1) % num_vertices]),
-                 face.centroid,
+          // A face with three vertices is planar and is kept whole. Any other face gives one
+          // triangle per edge around the face centroid: the side triangles of the piecewise-linear
+          // discretization.
+          if (num_vertices == 3)
+            Emit(grid.GlobalVertex(vertex_ids[0]),
+                 grid.GlobalVertex(vertex_ids[1]),
+                 grid.GlobalVertex(vertex_ids[2]),
                  cell->block_id,
                  front_block,
                  boundary_id,
                  cell->global_id,
                  f,
-                 side);
+                 0);
+          else
+            for (std::size_t side = 0; side < num_vertices; ++side)
+              Emit(grid.GlobalVertex(vertex_ids[side]),
+                   grid.GlobalVertex(vertex_ids[(side + 1) % num_vertices]),
+                   face.centroid,
+                   cell->block_id,
+                   front_block,
+                   boundary_id,
+                   cell->global_id,
+                   f,
+                   side);
         }
 
       constexpr auto max_count = static_cast<std::size_t>(std::numeric_limits<int>::max());
@@ -261,6 +273,11 @@ MaterialHull::MaterialHull(std::vector<HullTriangle> triangles, std::vector<unsi
     }
   }
   size_ = triangles_.empty() ? 0.0 : (upper - lower).Norm();
+  sorted_by_face_ =
+    std::is_sorted(triangles_.begin(),
+                   triangles_.end(),
+                   [](const HullTriangle& a, const HullTriangle& b)
+                   { return std::tie(a.owner_cell, a.face) < std::tie(b.owner_cell, b.face); });
 }
 
 std::uint32_t
@@ -290,7 +307,42 @@ MaterialHull::FindTrianglesAt(const Vector3& point, const double relative_tolera
 std::vector<std::uint32_t>
 MaterialHull::FindEndPointExclusions(const Vector3& point, const double relative_tolerance) const
 {
-  const auto found = FindTrianglesAt(point, relative_tolerance);
+  return SelectEndPointExclusions(point, FindTrianglesAt(point, relative_tolerance));
+}
+
+std::vector<std::uint32_t>
+MaterialHull::FindFaceEndPointExclusions(const Vector3& point,
+                                         const std::uint64_t owner_cell,
+                                         const std::uint32_t face,
+                                         const double relative_tolerance) const
+{
+  // The triangles are sorted by (owner cell, face, side), so those of the face are contiguous.
+  OpenSnLogicalErrorIf(not sorted_by_face_,
+                       "The face lookup of a material hull needs triangles sorted by owner cell "
+                       "and face, as MaterialHull::Extract gives them.");
+  const auto first = std::lower_bound(
+    triangles_.begin(),
+    triangles_.end(),
+    std::pair{owner_cell, face},
+    [](const HullTriangle& triangle, const std::pair<std::uint64_t, std::uint32_t>& key)
+    { return std::tie(triangle.owner_cell, triangle.face) < std::tie(key.first, key.second); });
+  std::vector<std::uint32_t> found;
+  for (auto it = first;
+       it != triangles_.end() and it->owner_cell == owner_cell and it->face == face;
+       ++it)
+  {
+    const auto& v = it->vertices;
+    const double distance = (ClosestPointOnTriangle(point, v[0], v[1], v[2]) - point).Norm();
+    if (distance <= relative_tolerance * LongestEdge(*it))
+      found.push_back(static_cast<std::uint32_t>(it - triangles_.begin()));
+  }
+  return SelectEndPointExclusions(point, found);
+}
+
+std::vector<std::uint32_t>
+MaterialHull::SelectEndPointExclusions(const Vector3& point,
+                                       const std::vector<std::uint32_t>& found) const
+{
   // Only domain-boundary triangles are excluded. A triangle between two cells of one material,
   // which a hull of every face has, does not change the material and stays in the trace.
   std::vector<std::uint32_t> exclusions;

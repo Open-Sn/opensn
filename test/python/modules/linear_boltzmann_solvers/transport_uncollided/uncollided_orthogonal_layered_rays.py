@@ -17,6 +17,11 @@ of the straight line from the source to the boundary point. The line crosses z =
 once, so tau is exact, and each face is integrated with a composite Gauss-Legendre rule whose
 panels meet at z = 0, where the integrand has a kink. The reference changes by less than 1e-11
 when the panels are doubled.
+
+The optional argument ray_tracer="material_hull" traces the paths against the material hull instead
+of walking them through the cells, and method="ray_trace" ray traces every cell without a near-
+source region, on any number of ranks with the material hull. Every cell is ray traced in all
+cases, so both give the outflow of the cell walk to round-off.
 """
 
 import importlib
@@ -42,6 +47,14 @@ uncollided_utils = importlib.import_module("uncollided_unstructured_utils")
 composite_rule = uncollided_utils.composite_rule
 remove_file = uncollided_utils.remove_file
 volume_integral = uncollided_utils.volume_integral
+
+# Optional arguments. ray_tracer="material_hull" traces the paths against the material hull
+# instead of walking them through the cells. method="ray_trace" ray traces every cell, without a
+# near-source region; with the material hull it runs on any number of ranks.
+if "ray_tracer" not in globals():
+    ray_tracer = "cell_walk"
+if "method" not in globals():
+    method = "sweep"
 
 SIGMA_GROUND, SIGMA_ABOVE = 0.15, 1.0e-4
 SOURCE = (1030.0, 1010.0, 100.0)
@@ -85,6 +98,10 @@ def exact_escape(num_panels=24):
     return total / (4.0 * math.pi)
 
 
+def near_source_or_method(near_source):
+    return {"method": "ray_trace"} if method == "ray_trace" else {"near_source": near_source}
+
+
 def outflow(exact_near_source_leakage):
     grid = OrthogonalMeshGenerator(node_sets=[XY_NODES, XY_NODES, Z_NODES]).Execute()
     grid.SetUniformBlockID(1)
@@ -103,9 +120,10 @@ def outflow(exact_near_source_leakage):
         groupsets=[{"groups_from_to": [0, 0]}],
         xs_map=[{"block_ids": [0], "xs": xs_ground}, {"block_ids": [1], "xs": xs_above}],
         point_sources=[PointSource(location=list(SOURCE), strength=[1.0])],
-        near_source=[RPPLogicalVolume(infx=True, infy=True, infz=True)],
         exact_near_source_leakage=exact_near_source_leakage,
         scattering_order=0,
+        ray_tracer=ray_tracer,
+        **near_source_or_method([RPPLogicalVolume(infx=True, infy=True, infz=True)]),
     )
     solver = UncollidedSolver(problem=problem, file_name=file_name, progress_interval=0)
     solver.Initialize()
@@ -120,7 +138,7 @@ def outflow(exact_near_source_leakage):
 
 
 if __name__ == "__main__":
-    if size != 1:
+    if size != 1 and not (ray_tracer == "material_hull" and method == "ray_trace"):
         sys.exit(f"Expected one process, got {size}.")
 
     reference = exact_escape()

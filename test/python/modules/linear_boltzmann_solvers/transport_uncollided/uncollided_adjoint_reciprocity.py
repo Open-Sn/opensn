@@ -24,6 +24,10 @@ Checks:
   UncollidedReciprocityForwardError, UncollidedReciprocityAdjointError: relative errors with
     respect to the reference (below 0.03).
   UncollidedReciprocityDifference: |adjoint / forward - 1| (below 0.01).
+
+The optional argument ray_tracer="material_hull" traces the paths against the material hull instead
+of walking them through the cells, and method="ray_trace" ray traces every cell without a near-
+source region, on any number of ranks with the material hull.
 """
 
 import importlib
@@ -57,6 +61,14 @@ relative_error = uncollided_utils.relative_error
 remove_file = uncollided_utils.remove_file
 single_scatter_point_response = uncollided_utils.single_scatter_point_response
 
+# Optional arguments. ray_tracer="material_hull" traces the paths against the material hull
+# instead of walking them through the cells. method="ray_trace" ray traces every cell, without a
+# near-source region; with the material hull it runs on any number of ranks.
+if "ray_tracer" not in globals():
+    ray_tracer = "cell_walk"
+if "method" not in globals():
+    method = "sweep"
+
 SOURCE = (3.03, 4.11, 3.93)
 DETECTOR = (5.03, 4.11, 3.93)
 
@@ -84,9 +96,14 @@ def solve(grid, xs, adjoint):
         groupsets=[{"groups_from_to": [0, 1]}],
         xs_map=[{"block_ids": [0], "xs": xs}],
         point_sources=[PointSource(location=list(location), strength=strength)],
-        near_source=[near_source(location)],
         scattering_order=0,
         options={"adjoint": adjoint},
+        ray_tracer=ray_tracer,
+        **(
+            {"method": "ray_trace"}
+            if method == "ray_trace"
+            else {"near_source": [near_source(location)]}
+        ),
     )
     generation = UncollidedSolver(problem=generator, file_name=file_name)
     generation.Initialize()
@@ -122,7 +139,7 @@ def solve(grid, xs, adjoint):
 
 
 if __name__ == "__main__":
-    if size != 1:
+    if size != 1 and not (ray_tracer == "material_hull" and method == "ray_trace"):
         sys.exit(f"Expected one process, got {size}.")
 
     nodes = [0.5 * i for i in range(17)]

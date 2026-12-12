@@ -175,7 +175,11 @@ HullSegmentTracer::TestTriangle(const HullSegmentFrame& frame,
                                 const std::vector<std::uint32_t>& excluded_triangles,
                                 std::vector<HullCrossing>& crossings) const
 {
-  const auto& hull_triangle = hull_->GetTriangles()[triangle];
+  const auto& triangles = hull_->GetTriangles();
+  OpenSnInvalidArgumentIf(triangle >= triangles.size(),
+                          "Triangle " + std::to_string(triangle) +
+                            " is not a triangle of the material hull.");
+  const auto& hull_triangle = triangles[triangle];
   double fraction = 0.0;
   bool forward = false;
   if (not IntersectSegmentTriangle(frame, hull_triangle.vertices, fraction, forward))
@@ -198,6 +202,17 @@ HullSegmentTracer::CheckExcludedTriangles(const std::vector<std::uint32_t>& excl
 }
 
 void
+HullSegmentTracer::CheckCandidateBox(const Vector3& lower, const Vector3& upper)
+{
+  const bool has_nan = std::isnan(lower.x) or std::isnan(lower.y) or std::isnan(lower.z) or
+                       std::isnan(upper.x) or std::isnan(upper.y) or std::isnan(upper.z);
+  const bool inverted = lower.x > upper.x or lower.y > upper.y or lower.z > upper.z;
+  OpenSnInvalidArgumentIf(
+    has_nan or inverted,
+    "The lower corner of the box of the start points must not exceed its upper corner.");
+}
+
+void
 HullSegmentTracer::SortCrossings(std::vector<HullCrossing>& crossings, const std::size_t first)
 {
   std::sort(
@@ -205,6 +220,49 @@ HullSegmentTracer::SortCrossings(std::vector<HullCrossing>& crossings, const std
     crossings.end(),
     [](const HullCrossing& a, const HullCrossing& b)
     { return a.fraction < b.fraction or (a.fraction == b.fraction and a.triangle < b.triangle); });
+}
+
+void
+HullSegmentTracer::CollectCandidates(const Vector3& lower,
+                                     const Vector3& upper,
+                                     const Vector3& /*apex*/,
+                                     const std::vector<std::uint32_t>& excluded_triangles,
+                                     std::vector<std::uint32_t>& candidates,
+                                     HullTraceCounters& counters) const
+{
+  CheckExcludedTriangles(excluded_triangles);
+  CheckCandidateBox(lower, upper);
+  const auto num_triangles = static_cast<std::uint32_t>(hull_->GetTriangles().size());
+  candidates.clear();
+  for (std::uint32_t triangle = 0; triangle < num_triangles; ++triangle)
+    if (not std::binary_search(excluded_triangles.begin(), excluded_triangles.end(), triangle))
+      candidates.push_back(triangle);
+  ++counters.candidate_sets;
+  counters.candidate_triangles += candidates.size();
+}
+
+void
+HullSegmentTracer::TraceCandidates(const std::vector<HullSegment>& segments,
+                                   const std::vector<std::uint32_t>& candidates,
+                                   HullCrossings& crossings,
+                                   HullTraceCounters& counters) const
+{
+  static const std::vector<std::uint32_t> no_excluded_triangles;
+
+  crossings.crossings.clear();
+  crossings.offsets.assign(1, 0);
+  for (const auto& segment : segments)
+  {
+    const HullSegmentFrame frame(segment);
+    const std::size_t first = crossings.crossings.size();
+    for (const auto triangle : candidates)
+      TestTriangle(frame, triangle, no_excluded_triangles, crossings.crossings);
+    SortCrossings(crossings.crossings, first);
+    crossings.offsets.push_back(crossings.crossings.size());
+  }
+  counters.segments += segments.size();
+  counters.triangle_tests += segments.size() * candidates.size();
+  counters.crossings += crossings.crossings.size();
 }
 
 void
@@ -232,10 +290,13 @@ HullSegmentTracer::TraceLengths(const std::vector<HullSegment>& segments,
 }
 
 std::unique_ptr<HullSegmentTracer>
-HullSegmentTracer::Create(const std::string& backend, std::shared_ptr<const MaterialHull> hull)
+HullSegmentTracer::Create(const std::string& backend,
+                          std::shared_ptr<const MaterialHull> hull,
+                          const unsigned int bvh_leaf_size)
 {
   if (backend == "bvh")
-    return std::make_unique<BVHSegmentTracer>(std::move(hull));
+    return std::make_unique<BVHSegmentTracer>(
+      std::move(hull), bvh_leaf_size > 0 ? bvh_leaf_size : BVHSegmentTracer::DEFAULT_MAX_LEAF_SIZE);
   if (backend == "brute_force")
     return std::make_unique<BruteForceSegmentTracer>(std::move(hull));
   OpenSnInvalidArgument("Unknown segment tracer backend \"" + backend +

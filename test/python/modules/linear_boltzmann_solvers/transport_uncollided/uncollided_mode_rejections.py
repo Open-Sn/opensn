@@ -252,7 +252,7 @@ if __name__ == "__main__":
     generator.SetAdjoint(True)
     generator_cleared = generator.IsAdjoint() and rejected(
         lambda: run_generator(generator, "uncollided_mode_rejections_generator.h5"),
-        "at least one point source is required",
+        "at least one point source or volumetric source is required",
     )
 
     max_diff = float("inf")

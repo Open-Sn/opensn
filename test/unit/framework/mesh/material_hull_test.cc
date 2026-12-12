@@ -124,7 +124,7 @@ TEST(MaterialHullTest, AllFacesSelectionKeepsEveryFace)
   EXPECT_EQ(hull->GetBlockIDs(), std::vector<unsigned int>({0, 1, 2}));
 }
 
-TEST(MaterialHullTest, TriangularFacesAreSplitAroundTheirCentroid)
+TEST(MaterialHullTest, TriangularFacesAreKeptWhole)
 {
   const auto grid = BuildTetMesh();
   const auto hull = MaterialHull::Extract(*grid);
@@ -142,17 +142,13 @@ TEST(MaterialHullTest, TriangularFacesAreSplitAroundTheirCentroid)
   std::size_t boundary_faces = 0;
   mpi_comm.all_reduce(local_boundary_faces, boundary_faces, mpi::op::sum<std::size_t>());
 
-  // Three side triangles per face, as for the piecewise-linear discretization.
-  ASSERT_EQ(hull->GetTriangles().size(), 3U * boundary_faces);
+  // One triangle per face, whose vertices are those of the face.
+  ASSERT_EQ(hull->GetTriangles().size(), boundary_faces);
   double area = 0.0;
-  for (std::size_t t = 0; t < hull->GetTriangles().size(); ++t)
+  for (const auto& triangle : hull->GetTriangles())
   {
-    const auto& triangle = hull->GetTriangles()[t];
-    EXPECT_EQ(triangle.side, t % 3U);
+    EXPECT_EQ(triangle.side, 0U);
     area += TriangleArea(triangle);
-    // The third vertex is the face centroid, shared by the three triangles of the face.
-    EXPECT_EQ((triangle.vertices[2] - hull->GetTriangles()[t - t % 3U].vertices[2]).NormSquare(),
-              0.0);
   }
   // The mesh is a cube of side 0.032.
   EXPECT_NEAR(area, 6.0 * 0.032 * 0.032, 1.0e-15);
@@ -335,4 +331,48 @@ TEST(MaterialHullTest, EndPointExclusions)
   const Vector3 shared(0.25, 0.25, 0.0);
   EXPECT_EQ(two.FindTrianglesAt(shared).size(), 2U);
   EXPECT_EQ(two.FindEndPointExclusions(shared), std::vector<std::uint32_t>{1});
+}
+
+TEST(MaterialHullTest, FaceEndPointExclusionsMatchTheWholeHull)
+{
+  // Points inside a face, as face quadrature points are: the triangles of the face alone give
+  // the exclusions of a search of the whole hull.
+  const auto grid = BuildDoglegMesh();
+  const auto hull = MaterialHull::Extract(*grid);
+  const auto& triangles = hull->GetTriangles();
+  size_t num_boundary_points = 0;
+  for (const auto& triangle : triangles)
+  {
+    const auto& v = triangle.vertices;
+    for (const auto& point : {(v[0] + v[1] + v[2]) / 3.0, 0.7 * v[0] + 0.2 * v[1] + 0.1 * v[2]})
+    {
+      if (triangle.front_material == hull->GetExteriorIndex())
+      {
+        const auto expected = hull->FindEndPointExclusions(point);
+        EXPECT_FALSE(expected.empty());
+        EXPECT_EQ(hull->FindFaceEndPointExclusions(point, triangle.owner_cell, triangle.face),
+                  expected);
+        ++num_boundary_points;
+      }
+      else
+      {
+        EXPECT_THROW(hull->FindEndPointExclusions(point), std::invalid_argument);
+        EXPECT_THROW(hull->FindFaceEndPointExclusions(point, triangle.owner_cell, triangle.face),
+                     std::invalid_argument);
+      }
+    }
+  }
+  EXPECT_GT(num_boundary_points, 0U);
+  // A face without triangles in the hull, such as one between two cells of one material.
+  EXPECT_TRUE(hull->FindFaceEndPointExclusions(triangles.front().vertices[0], 1U << 30, 0).empty());
+
+  // The binary search needs the order of Extract: a hull of the same triangles in another order
+  // refuses the face lookup.
+  std::vector<HullTriangle> reversed(triangles.rbegin(), triangles.rend());
+  const MaterialHull unsorted(std::move(reversed), hull->GetBlockIDs());
+  const auto& last = triangles.back();
+  EXPECT_THROW(
+    unsorted.FindFaceEndPointExclusions(
+      (last.vertices[0] + last.vertices[1] + last.vertices[2]) / 3.0, last.owner_cell, last.face),
+    std::logic_error);
 }

@@ -1185,19 +1185,59 @@ WrapLBS(py::module& slv)
         ``type`` entries as ``DiscreteOrdinatesProblem``. Reflecting boundaries
         are represented with directly projected image sources and must be
         planar, mutually orthogonal symmetry planes without an opposing
-        reflecting plane.
+        reflecting plane. No image is made across a reflecting plane that
+        contains a source.
     point_sources : List[pyopensn.source.PointSource], default=[]
-        Explicit point sources. At least one point source is required. For now,
-        each source must belong to a single cell; sources exactly on faces,
-        edges, or vertices shared by more than one cell are rejected, as are
-        sources on a reflecting boundary. A source on a vacuum boundary emits
-        into the domain only the fraction of its strength in the solid angle
-        that its cell subtends; the rest is counted as outflow.
+        Explicit point sources, each given by ``strength``, without a
+        ``strength_function`` or a start or end time: generation is steady.
+        At least one point or volumetric source is required. Inside
+        the domain a source must belong to a single cell; sources exactly on
+        faces, edges, or vertices shared by more than one cell are rejected.
+        A source on the domain boundary may be shared by several cells, for
+        example at a corner of the domain. It emits into each of its cells only
+        the fraction of its strength in the solid angle that the cell subtends.
+        On a vacuum boundary the rest is counted as outflow. A source on
+        :math:`k` reflecting boundaries has the strength of the whole source,
+        whose image across those planes coincides with it: the uncollided flux
+        is that of the whole strength, and the fraction :math:`2^{-k}` of it
+        emitted into the domain is the production rate. At the corner of three
+        reflecting planes, give the strength of the whole source; the
+        production rate is one eighth of it. A source within :math:`10^{-6}` of
+        a reflecting boundary but not on it is rejected.
+    volumetric_sources : List[pyopensn.source.VolumetricSource], default=[]
+        Volumetric sources, given by ``block_ids`` and ``group_strength`` only
+        (no logical volume, no function, and no ``start_time`` or ``end_time``):
+        a constant emission rate per unit
+        volume in each group, in every cell of the listed blocks. They require
+        ``method='ray_trace'`` and ``ray_tracer='material_hull'``. At every
+        volume quadrature point, rays are traced towards the sources over an
+        angular quadrature (see ``volumetric_source_directions``), folded at
+        the reflecting boundaries, and the emission along each ray is
+        integrated exactly, piece by piece between hull crossings; the
+        scalar flux and the moments follow from the angular quadrature. The
+        flux inside a source is then as accurate as outside, unlike point
+        sources placed at quadrature points of the source. The flux of the
+        volumetric sources is not corrected for conservation, whatever
+        ``conservation_correction``: the balance table includes it as
+        projected and does not close to round-off.
+    volumetric_source_directions : List[int], default=[32, 64, 16, 32]
+        Angular quadrature of the volumetric sources: the numbers of polar
+        (Gauss-Legendre) and azimuthal (uniform) directions over the whole
+        sphere at points within 1.25 radii of the centre of the sphere that
+        bounds the emitting cells and their images across the reflecting
+        boundaries, then the numbers over the cone that holds that sphere at
+        points farther away: exactly four numbers, [polar, azimuthal, polar,
+        azimuthal], the polar numbers between 1 and 1024, a cap that bounds
+        the cost of finding the Gauss-Legendre roots, and the azimuthal
+        numbers between 1 and 4096. The cost of the volumetric sources is
+        proportional to the number of directions; the error is that of the
+        angular quadrature of a flux with the edges of the sources in it.
     near_source : List[pyopensn.logvol.LogicalVolume]
         Near-source ray-traced region for each point source, in the same order
-        as ``point_sources``. This list is required whenever point sources are
-        provided. Its length must equal the number of point sources, and every
-        point source must lie in its corresponding region.
+        as ``point_sources``. With ``method='sweep'`` this list is required
+        whenever point sources are provided. Its length must equal the number
+        of point sources, and every point source must lie in its corresponding
+        region. With ``method='ray_trace'`` it must be omitted.
     scattering_order : int, default=0
         Maximum spherical-harmonic order written to the HDF5 file. It must be
         at least the scattering order of the collided problem that consumes
@@ -1211,11 +1251,114 @@ WrapLBS(py::module& slv)
         sensitive to where the source lies in its cell. Each treated cell costs
         additional ray tracing. Non-convex cells keep the quadrature
         treatment.
+    method : {'sweep', 'ray_trace'}, default='sweep'
+        Treatment of the cells outside the near-source regions. ``'sweep'``
+        solves the advection-removal equation of the uncollided flux in them
+        with a sweep from the source outward. ``'ray_trace'`` ray traces every
+        cell and applies the conservation correction of the near-source cells
+        to all of them, from the source outward; there is then no sweep and no
+        near-source region. Its cost is that of tracing every volume and face
+        quadrature point of the mesh for every source, which
+        ``ray_tracer='material_hull'`` keeps independent of the number of cells
+        along each path.
+    conservation_correction : bool, default=True
+        Scale the flux and the outgoing leakage of each ray-traced cell by one
+        factor per group so that the cell balances what enters it, from the
+        source outward (Woodsford et al., 2026, Eqs. 24-25). ``False``
+        requires ``method='ray_trace'`` and keeps in every cell the flux
+        projected from its ray-traced values. The balance is then enforced in
+        no cell, and the balance table, made of the removal of the projected
+        flux and of the ray-traced leakage through the boundary, does not
+        close. In return the flux of a cell depends on that cell alone: a
+        cell with a poor outgoing leakage, for instance one cut by the edge of
+        a beam, no longer changes the cells downwind of it, and the
+        correction's pass over all cells is not made.
+    ray_tracer : {'cell_walk', 'material_hull'}, default='cell_walk'
+        How the optical depth between a point and a source is computed.
+        ``'cell_walk'`` follows the path from cell to cell, at a cost
+        proportional to the number of cells along it. ``'material_hull'``
+        intersects the path only with the faces across which the block id
+        changes and with the domain boundary, so its cost does not grow with
+        the number of cells along the path. Both use the same quadrature
+        points and give the same optical depth to round-off. With
+        ``'material_hull'``, a point source must not lie on a face between two
+        block ids.
+    hull_tracer_backend : {'bvh', 'brute_force'}, default='bvh'
+        Implementation of the ``'material_hull'`` ray tracer. ``'bvh'`` uses a
+        bounding volume hierarchy. ``'brute_force'`` tests every triangle of
+        the hull and is meant for verification. Ignored with ``'cell_walk'``.
+    hull_tracer_leaf_size : int, default=4
+        Largest number of triangles in a leaf of the hierarchy of
+        ``hull_tracer_backend='bvh'``, between 1 and 64. Smaller leaves trade
+        segment-triangle tests for segment-box tests.
+    hull_tracer_search : {'auto', 'segment', 'cell_shaft', 'source_directions'}, default='auto'
+        How the ``'material_hull'`` ray tracer finds the triangles a path can
+        cross. The three searches give the same crossings, and so the same
+        result to the last bit, except with reflecting boundaries and several
+        point sources, where ``'source_directions'`` adds the images one source
+        at a time and the results agree to round-off; they differ in cost and
+        memory.
+
+        ``'auto'`` is ``'source_directions'`` with ``method='ray_trace'`` and
+        ``'segment'`` with ``method='sweep'``, except for the paths to image
+        sources, which are traced from every cell with either method and use
+        ``'source_directions'``.
+
+        ``'segment'`` searches the hull for every path.
+
+        ``'cell_shaft'`` searches it once for all the paths from a cell to a
+        source, with the convex hull of the cell's bounding box and the
+        source, and tests each of these paths against every triangle found.
+        It pays off only when few triangles lie between the cell and the
+        source.
+
+        ``'source_directions'`` bins the triangles by direction seen from
+        each source, and a path tests the triangles of its direction that are
+        not farther from the source than its start point. There is no search,
+        and the number of triangle tests per path does not grow with the size
+        of the hull. Each rank holds one table per source at a time, whose
+        size grows with ``hull_tracer_direction_bins``, and building it takes
+        about as long as tracing a few thousand paths. It does not pay off
+        for a small mesh on many ranks, or for the few near-source cells of
+        ``method='sweep'`` with many sources.
+
+        With reflecting boundaries, the paths to the images of a source are
+        traced as straight paths to the source in the hull mirrored across the
+        reflecting planes; ``'source_directions'`` then builds a second table
+        for the source in that hull, and ``'cell_shaft'`` uses ``'segment'``
+        for them.
+    hull_tracer_direction_bins : int, default=128
+        Number of bins along each side of the six faces of the cube of
+        directions of ``hull_tracer_search='source_directions'``, between 1
+        and 4096. More bins shorten the list a path goes through and lengthen
+        the table, which every rank holds; its memory grows with the square of
+        the number of bins. A table that would need more than 2 GiB while it
+        is built is not built, and its source uses ``'segment'``, with a
+        warning.
+    hull_tracer_statistics : bool, default=False
+        Report the work of the ``'material_hull'`` ray tracer at the end of
+        :meth:`UncollidedSolver.Execute`, summed over the ranks and threads:
+        the number of paths; of segments, a ray of a volumetric source folded
+        at reflecting boundaries having several; of tests of a segment against a bound of
+        triangles, which is a box of the hierarchy or the rectangle of a
+        triangle in the table of directions; of segment-triangle tests; of
+        crossings; of candidate sets, one per cell and source with
+        ``'cell_shaft'`` and one per source and rank with
+        ``'source_directions'``, two with reflecting boundaries; of box tests made to collect them and of
+        triangles in them; the time spent finding the crossings; and the part
+        of it spent building the candidate sets. The counts do not depend on
+        the machine. The timing adds two clock readings per path. The same
+        numbers are written to the diagnostics file, as attributes for the
+        totals and as datasets for each cell. Ignored with ``'cell_walk'``,
+        which writes none of them.
+
     Notes
     -----
-    Only explicit point sources are supported by the uncollided generator.
-    Each point source must belong to a single cell. Uncollided generation must
-    run on a Cartesian three-dimensional mesh with exactly one MPI rank.
+    Point sources and volumetric sources given by blocks are supported by the
+    uncollided generator. Uncollided generation must run on a Cartesian three-dimensional mesh. It
+    requires exactly one MPI rank, except with ``method='ray_trace'`` and
+    ``ray_tracer='material_hull'``, which run on any number of ranks and give
+    a result that does not depend on the partitioning.
 
     Point-source placement affects spatial accuracy. The cell containing a
     source is represented by its exact cell average, but a source close to an
@@ -1225,10 +1368,12 @@ WrapLBS(py::module& slv)
     near-source correction does not guarantee that the local flux shape is
     resolved; monitor the reported correction and verify mesh convergence.
 
-    A volumetric source may be approximated externally by multiple weighted
-    point sources, as in the Kobayashi benchmark example. Choose the source
+    A volumetric source may also be approximated by weighted point sources, as
+    in the Kobayashi benchmark example, with any method. Choose the source
     quadrature and mesh together so that those points lie well inside their
-    cells, and verify convergence with respect to both discretizations.
+    cells, and verify convergence with respect to both discretizations; the
+    flux inside the source converges slowly that way, because each point
+    source is singular. ``volumetric_sources`` avoids that error.
 
     With ``options={'adjoint': True}`` the point sources are adjoint sources (for
     example, point detectors) and the file holds their adjoint uncollided flux for an
@@ -2277,13 +2422,60 @@ WrapUncollidedSolver(py::module& slv)
         completed source points, elapsed time, and estimated remaining time.
         Set to zero to disable progress reporting. Valid values are integers in
         ``[0, 100]``.
+    diagnostics_file : str, default=''
+        Name of a second HDF5 file with per-cell results of the conservation
+        correction, written when not empty. For each physical source ``s``, in
+        the order of ``point_sources``, it holds the global ids of the
+        ray-traced cells (``cell ids s``), their scale factors (``alpha s``)
+        and the relative residuals of their balance after the correction
+        (``balance residual s``), both indexed ``[cell * num_groups + group]``
+        in the order of the cell ids, and the relative balance residuals of the
+        swept cells (``bulk cell ids s``, ``bulk balance residual s``). The
+        attributes ``num groups`` and ``num sources`` give the sizes, and
+        ``conservation correction`` is 1 or 0. With
+        ``conservation_correction=False`` on the problem there are no scale
+        factors, and the file holds none of these datasets. With
+        ``hull_tracer_statistics`` and ``ray_tracer='material_hull'`` on the
+        problem, and only then, the attributes
+        ``hull tracer paths``, ``hull tracer segments``,
+        ``hull tracer box tests``, ``hull tracer triangle tests``,
+        ``hull tracer crossings``, ``hull tracer candidate sets``,
+        ``hull tracer candidate box tests``,
+        ``hull tracer candidate triangles``, ``hull tracer search time`` and
+        ``hull tracer collection time`` (seconds) hold the work of the
+        material-hull ray tracer, summed over the ranks and threads. The
+        datasets ``hull tracer cell paths``, ``hull tracer cell segments`` and
+        so on, one for each of these attributes, hold the same numbers for
+        each cell, summed over the sources and their images, in the order of
+        the global cell ids in ``hull tracer cell ids``, which is increasing
+        and does not depend on the partitioning. The table of directions of
+        ``'source_directions'`` is counted in the attributes only.
 
     Notes
     -----
-    :meth:`Initialize` requires exactly one MPI rank. The generated HDF5 file
-    may then be reused by a serial or parallel collided calculation on the
-    same mesh. :meth:`Execute` uses the problem's point sources as they are when
-    it runs, including sources replaced after :meth:`Initialize`.
+    :meth:`Initialize` requires exactly one MPI rank, unless the problem ray
+    traces every cell with the material-hull ray tracer
+    (``method='ray_trace'``, ``ray_tracer='material_hull'``), which runs on
+    any number of ranks. :meth:`Initialize` and :meth:`Execute` are then
+    collective: call both on every rank, in the same order and with the same
+    arguments, not only on rank 0. When HDF5 is built with MPI-IO, every
+    rank writes its own cells into the flux file; otherwise rank 0 writes it,
+    with the data of the other ranks gathered there. Rank 0 writes the
+    diagnostics file. The file stores the cells rank after rank, each with
+    its global id, so the order of its datasets depends on the partitioning
+    but the values of each cell do not, and the file may be reused by a serial
+    or parallel collided calculation on the same mesh. :meth:`Execute` uses the problem's point
+    sources as they are when it runs, including sources replaced after
+    :meth:`Initialize`.
+
+    With the conservation correction, :meth:`Execute` reports, for each
+    point source, the smallest and largest scale factor of the correction,
+    the number of cell-group pairs by the size of the correction, and the
+    largest balance residual left in a cell; with
+    ``conservation_correction=False`` it reports that the correction is off
+    instead. A scale factor far from one marks a cell whose flux the spatial
+    quadratures do not resolve, such as a cell cut by the shadow of a material
+    edge. It ends with the wall time of each phase.
 
     Internal threading in the current uncollided implementation is capped by
     the ``OPENSN_NUM_THREADS`` environment variable and defaults to ``1`` when

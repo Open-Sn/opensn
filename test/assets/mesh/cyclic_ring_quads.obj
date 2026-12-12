@@ -1,0 +1,18 @@
+# A square cell around the origin and a ring of four quadrilaterals around it whose faces
+# between ring cells, the spokes, are all turned the same way. Seen from a point source near the
+# origin, each ring cell flows into the next one around the ring, so the outflow graph of the
+# cells has a cycle.
+o cyclic_ring_quads
+v 2.0 0.0 0.0
+v 0.0 2.0 0.0
+v -2.0 0.0 0.0
+v 0.0 -2.0 0.0
+v 8.0 1.0 0.0
+v -1.0 8.0 0.0
+v -8.0 -1.0 0.0
+v 1.0 -8.0 0.0
+f 1 2 3 4
+f 1 5 6 2
+f 2 6 7 3
+f 3 7 8 4
+f 4 8 5 1
