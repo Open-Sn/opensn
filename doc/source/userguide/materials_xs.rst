@@ -486,8 +486,9 @@ comment may follow the name. An unknown name, a missing or repeated group, an
 index outside the groups, and a second section are errors. ``LoadFromOpenSn``
 stores the species in the per-group particle types of the material, as
 ``LoadFromCEPXS`` does for its libraries, and ``Combine`` merges them as for
-CEPXS data. A file without the section reads as before: the group species stay
-unknown and the check on fission data below does not apply.
+CEPXS data. A file without the section reads as before: the data have no
+particle types (``particle_types`` is an empty list), the absorption is inferred
+from all transfers, and the check on fission data below does not apply.
 
 A coupled neutron-photon material writes the neutron-to-photon yields as
 ordinary ``TRANSFER_MOMENTS`` entries. In the file below,
@@ -564,11 +565,15 @@ An all-unknown list is the same as no list. The following are refused:
 * Materials that assign different species to the same group, in one problem.
   The species of a group is the species any material gives it; materials
   without particle types, or with an unknown entry, take it from the others.
-* A typed material whose number of groups differs from the number of groups of
-  the problem.
+* A typed material with fewer groups than the problem simulates. A material
+  with more groups is read for its first groups only, as for any other
+  material, and the species of the extra groups are ignored.
+* CSDA transport with a material whose particle types do not have exactly as
+  many entries as the problem has groups.
 
-The section changes nothing else. The importer for CEPXS files and the
-treatment of a file without the section are unchanged.
+The section changes nothing else. The treatment of a file without the section
+is unchanged. The importer for CEPXS files differs only in the absorption of
+labeled libraries (see "Loading CEPXS-BFP Files").
 
 .. note::
 
@@ -736,7 +741,15 @@ Parameters:
 * ``csda_format``: whether to use OpenSn's CSDA CEPXS row convention
 * ``particle_order``: optional particle names for the energy-reset blocks, in
   the order reported by CEPXS. Valid names are ``"electron"``, ``"photon"``,
-  and ``"positron"``, with at most one block of each type
+  and ``"positron"``, with at most one block of each type. With
+  ``particle_order``, or for a single-block CSDA library with nonzero stopping
+  power (labeled electron), the groups carry particle species, and the
+  absorption is inferred from the total cross section minus the zeroth-moment
+  transfers to groups of the same species only, as for a native file with a
+  ``PARTICLE_TYPES`` section. The transfers between species (for example
+  photon to electron) are productions and are not subtracted from the
+  absorption of the sending group. Without labels the absorption is
+  inferred from all transfers, as before
 
 For ordinary CEPXS transport data, leave ``csda_format`` at its default value of
 ``False``. For charged-particle CSDA transport, load the library with:
