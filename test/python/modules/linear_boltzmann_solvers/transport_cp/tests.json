@@ -726,5 +726,65 @@
         "abs_tol": 1e-09
       }
     ]
+  },
+  {
+    "file": "transport_1d_cepxs_species_balance.py",
+    "comment": "Balance tables per particle species of the coupled CEPXS tungsten library of iv1a (electron, photon and positron groups, labeled) under a normal electron beam, without CSDA: the total balance first (converged solve), then each species closes and the species add up to the totals",
+    "outfileprefix": "transport_1d_cepxs_species_balance_w",
+    "num_procs": 1,
+    "args": ["library=\"W\""],
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CSB_W_TOTAL_BALANCE_REL=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSB_W_SPECIES_ORDER=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSB_W_INFLOW=", "goldvalue": 1.0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSB_W_CLOSURE_MAX=", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "CSB_W_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12}
+    ]
+  },
+  {
+    "file": "transport_1d_cepxs_species_balance.py",
+    "comment": "Same as transport_1d_cepxs_species_balance_w on two ranks",
+    "outfileprefix": "transport_1d_cepxs_species_balance_w_np2",
+    "num_procs": 2,
+    "args": ["library=\"W\""],
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CSB_W_TOTAL_BALANCE_REL=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSB_W_SPECIES_ORDER=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSB_W_INFLOW=", "goldvalue": 1.0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSB_W_CLOSURE_MAX=", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "CSB_W_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12}
+    ]
+  },
+  {
+    "file": "transport_1d_cepxs_species_balance.py",
+    "comment": "Balance tables per particle species of the standard copper library of ii3d (electron and photon groups, labeled) under a normal electron beam, without CSDA: the total balance, each species closes and the species add up to the totals",
+    "outfileprefix": "transport_1d_cepxs_species_balance_cu",
+    "num_procs": 1,
+    "args": ["library=\"CU\""],
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CSB_CU_TOTAL_BALANCE_REL=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSB_CU_SPECIES_ORDER=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSB_CU_INFLOW=", "goldvalue": 1.0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSB_CU_CLOSURE_MAX=", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "CSB_CU_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12}
+    ]
+  },
+  {
+    "file": "transport_1d_cepxs_species_balance.py",
+    "comment": "Same as transport_1d_cepxs_species_balance_cu on two ranks",
+    "outfileprefix": "transport_1d_cepxs_species_balance_cu_np2",
+    "num_procs": 2,
+    "args": ["library=\"CU\""],
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CSB_CU_TOTAL_BALANCE_REL=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSB_CU_SPECIES_ORDER=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSB_CU_INFLOW=", "goldvalue": 1.0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSB_CU_CLOSURE_MAX=", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "CSB_CU_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12}
+    ]
   }
 ]
