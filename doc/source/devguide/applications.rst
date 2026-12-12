@@ -20,8 +20,8 @@ itself does:
 Both use the same binding code, so an application can provide both from one
 source tree.
 
-The ``blockvolume`` application in the
-`OpenSnApp repository <https://github.com/Open-Sn/OpenSnApp/tree/main/blockvolume>`_
+The ``example`` application in the
+`OpenSnApp repository <https://github.com/Open-Sn/OpenSnApp/tree/main/example>`_
 is a complete, minimal example of this page. Its one C++ class takes an
 **OpenSn** mesh and returns the volume of the cells with a given block ID. The
 application provides it as both a Python module and a console application, and
