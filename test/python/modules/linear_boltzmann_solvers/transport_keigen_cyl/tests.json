@@ -92,5 +92,17 @@
       "sweep_type=\"CBC\""
     ],
     "outfileprefix": "transport_2d_cyl_disk_keigen_vacuum_gmsh_unstruct_cbc"
+  },
+  {
+    "file": "transport_2d_cyl_disk_keigen_slepc.py",
+    "comment": "RZ disk k-eigenvalue with the SLEPc solver: 3D disk reference, and agreement with power iteration on the same problem",
+    "num_procs": 2,
+    "requires_slepc": true,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "SLEPC_RZ_K_EIGEN", "goldvalue": 0.0900968, "abs_tol": 0.005},
+      {"type": "KeyValuePair", "key": "SLEPC_RZ_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SLEPC_RZ_PI_REL_DIFF", "goldvalue": 0, "abs_tol": 1e-09}
+    ]
   }
 ]
