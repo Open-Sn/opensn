@@ -810,5 +810,64 @@
       {"type": "KeyValuePair", "key": "CSB_CU_CSDA_PARTICLE_BALANCE=", "goldvalue": 0, "abs_tol": 1e-09},
       {"type": "KeyValuePair", "key": "CSB_CU_CSDA_INFLOW=", "goldvalue": 1.0, "abs_tol": 1e-12}
     ]
+  },
+  {
+    "file": "csda_species_balance.py",
+    "comment": "CSDA balance entries per particle species: the labeled Cu CSDA library of ii3d (electron, photon) under a beam, the csda_charge_sign fixture (electron, photon, positron; positron source), and a fixture whose photon net cross-species transfer is negative (a negative positron-to-photon entry); species particle and energy balances, the deposition and energy identities, the dictionary layout, rates against flux integrals, the relative balances with the sources halved, and the logged CSDA lines",
+    "num_procs": 1,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CSS_CU_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSS_CU_PARTICLE_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_CU_ENERGY_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_CU_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_PARTICLE_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_ENERGY_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_SPECIES_BALANCE_MAX=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSS_NEG_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSS_NEG_PARTICLE_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_NEG_ENERGY_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_NEG_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSS_NEG_SPECIES_BALANCE_MAX=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_DEPOSITION_SPLIT=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSS_NEG_PHOTON_TRANSFER_NEGATIVE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSS_NEG_HAND_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSS_NEG_DEFICIT_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "FloatCompare", "key": "Cross-species transfer rate", "wordnum": 7, "gold": -0.6657878434415, "rel_tol": 1e-06, "skip_lines_until": "Balance table, photon:"},
+      {"type": "FloatCompare", "key": "CSDA particle balance", "wordnum": 7, "gold": 0.0, "abs_tol": 1e-09, "skip_lines_until": "Balance table, photon:"},
+      {"type": "FloatCompare", "key": "CSDA energy balance", "wordnum": 7, "gold": 0.0, "abs_tol": 1e-09, "skip_lines_until": "Balance table, positron:"}
+    ]
+  },
+  {
+    "file": "csda_species_balance.py",
+    "comment": "Same as csda_species_balance on two ranks",
+    "num_procs": 2,
+    "outfileprefix": "csda_species_balance_np2",
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CSS_CU_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSS_CU_PARTICLE_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_CU_ENERGY_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_CU_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_PARTICLE_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_ENERGY_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_SPECIES_BALANCE_MAX=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSS_NEG_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSS_NEG_PARTICLE_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_NEG_ENERGY_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_NEG_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSS_NEG_SPECIES_BALANCE_MAX=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_DEPOSITION_SPLIT=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSS_NEG_PHOTON_TRANSFER_NEGATIVE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSS_NEG_HAND_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSS_NEG_DEFICIT_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "FloatCompare", "key": "Cross-species transfer rate", "wordnum": 7, "gold": -0.6657878434415, "rel_tol": 1e-06, "skip_lines_until": "Balance table, photon:"},
+      {"type": "FloatCompare", "key": "CSDA particle balance", "wordnum": 7, "gold": 0.0, "abs_tol": 1e-09, "skip_lines_until": "Balance table, photon:"},
+      {"type": "FloatCompare", "key": "CSDA energy balance", "wordnum": 7, "gold": 0.0, "abs_tol": 1e-09, "skip_lines_until": "Balance table, positron:"}
+    ]
   }
 ]
