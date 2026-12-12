@@ -396,8 +396,8 @@ mean free paths thick. On polygons it is half the default one; the default
 applies the factor 2 there for uniformity with polyhedra and a larger stability
 margin.</p>
 <p>On boundaries with a prescribed incoming flux the error has no incoming
-component, so the correction is a vacuum problem. The default
-(<code class="docutils literal notranslate"><span class="pre">wgdsa_boundary_closure</span> <span class="pre">=</span> <span class="pre">&quot;marshak&quot;</span></code>) imposes it through the natural Marshak
+component, so the correction is a vacuum problem. The option
+<code class="docutils literal notranslate"><span class="pre">wgdsa_boundary_closure</span> <span class="pre">=</span> <span class="pre">&quot;marshak&quot;</span></code> imposes it through the natural Marshak
 condition <span class="math notranslate nohighlight">\(\tfrac14\delta\Phi + \tfrac12 D\,\partial_n\delta\Phi = 0\)</span>. The
 original OpenSn treatment (<code class="docutils literal notranslate"><span class="pre">&quot;dirichlet&quot;</span></code>) imposes <span class="math notranslate nohighlight">\(\delta\Phi = 0\)</span> with
 the interior-penalty boundary term; under mesh refinement this limits the
@@ -406,7 +406,7 @@ condition removes. On boundary cells many mean free paths thick the transport
 error vanishes across most of the cell and the zero-correction condition is the
 better one: the Marshak condition leaves a boundary mode with a spectral radius
 near 0.47 there.</p>
-<p><code class="docutils literal notranslate"><span class="pre">&quot;closure_r&quot;</span></code> blends the two face by face. Its boundary term is</p>
+<p><code class="docutils literal notranslate"><span class="pre">&quot;closure_r&quot;</span></code>, the default, blends the two face by face. Its boundary term is</p>
 <div class="math notranslate nohighlight">
 \[\beta_f(1+\theta_f)\int_f \delta\Phi\, v
 - \frac{1-\theta_f}{2}\int_f D\,\big(v\,\partial_n\delta\Phi

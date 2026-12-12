@@ -552,7 +552,7 @@ and the groupset options take precedence over them.</p>
 correction on every boundary where the incoming angular flux is prescribed
 (<code class="docutils literal notranslate"><span class="pre">&quot;vacuum&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;isotropic&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;arbitrary&quot;</span></code>): the incoming flux is the
 same at every iteration, so its error is zero and all three are vacuum
-boundaries for the correction. <code class="docutils literal notranslate"><span class="pre">&quot;marshak&quot;</span></code> (the default) imposes the natural
+boundaries for the correction. <code class="docutils literal notranslate"><span class="pre">&quot;marshak&quot;</span></code> imposes the natural
 Marshak condition <span class="math notranslate nohighlight">\(\tfrac14\delta + \tfrac12 D\,\partial_n\delta = 0\)</span>,
 which adds <span class="math notranslate nohighlight">\(\tfrac12\int_f \delta\, v\)</span> on the face and needs no penalty.
 <code class="docutils literal notranslate"><span class="pre">&quot;dirichlet&quot;</span></code> (OpenSn’s original treatment) imposes a zero correction weakly
@@ -561,8 +561,8 @@ SI+DSA spectral radius to about 0.5 on bounded domains, which the Marshak
 condition removes. On boundary cells many mean free paths thick the roles
 reverse: the transport error vanishes across most of such a cell, which a zero
 correction matches, while the Marshak condition leaves a boundary mode with a
-spectral radius near 0.47. <code class="docutils literal notranslate"><span class="pre">&quot;closure_r&quot;</span></code> combines the two strengths, blending
-two transport-consistent forms face by face,</p>
+spectral radius near 0.47. <code class="docutils literal notranslate"><span class="pre">&quot;closure_r&quot;</span></code> (the default) combines the two
+strengths, blending two transport-consistent forms face by face,</p>
 <div class="math notranslate nohighlight">
 \[\beta_f (1 + \theta_f) \int_f \delta\, v
 - \frac{1 - \theta_f}{2} \int_f D\,(\partial_n \delta\, v + \partial_n v\, \delta),\]</div>
@@ -584,6 +584,10 @@ leakage coefficient matches the transport sweep. The blend is
 <span class="math notranslate nohighlight">\(\theta_{coer}\)</span> the smallest value that keeps the operator positive
 definite (computed from the cell matrices). With <code class="docutils literal notranslate"><span class="pre">&quot;closure_r&quot;</span></code> the floor of
 the interior penalty is <span class="math notranslate nohighlight">\(\beta_f\)</span> of each face instead of 1/4.
+<code class="docutils literal notranslate"><span class="pre">&quot;marshak&quot;</span></code> is the simpler condition: it converges at the same rate as
+<code class="docutils literal notranslate"><span class="pre">&quot;closure_r&quot;</span></code> when every boundary cell is thin, and can save one or two
+iterations on boundary cells 2 to 3 mean free paths thick, where the blend lies
+between its two forms.
 Reflecting boundaries are treated as zero-current (Neumann) boundaries. Of a
 pair of opposing reflecting boundaries, the sweep lags the incoming angular
 flux of one. In 1D spherical geometry it lags that of the reflecting outer
