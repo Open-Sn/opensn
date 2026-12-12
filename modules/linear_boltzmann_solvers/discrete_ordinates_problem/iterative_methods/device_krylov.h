@@ -37,12 +37,14 @@ void CopyVecToHost(Vec v, double* dst, std::size_t n);
 /// Copies `n` entries of the host array `src` into the first `n` local entries of `v`.
 void CopyHostToVec(const double* src, Vec v, std::size_t n);
 
-#ifdef __OPENSN_WITH_GPU__
+// GPU builds implement these in device_krylov.cu; CPU builds throw std::logic_error.
 /// Copies `n` doubles from device memory to host memory.
 void CopyDeviceToHostArray(double* dst, const double* src, std::size_t n);
 
 /// Copies `n` doubles from host memory to device memory.
 void CopyHostToDeviceArray(double* dst, const double* src, std::size_t n);
-#endif
+
+/// Copies `n` doubles within device memory.
+void CopyDeviceToDeviceArray(double* dst, const double* src, std::size_t n);
 
 } // namespace opensn

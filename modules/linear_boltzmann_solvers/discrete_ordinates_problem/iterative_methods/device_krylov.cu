@@ -19,4 +19,10 @@ CopyHostToDeviceArray(double* dst, const double* src, std::size_t n)
   caribou::impl::copy_h2d(dst, src, n);
 }
 
+void
+CopyDeviceToDeviceArray(double* dst, const double* src, std::size_t n)
+{
+  caribou::impl::sync_copy<double, ::GPU_API(MemcpyDeviceToDevice)>(dst, src, n);
+}
+
 } // namespace opensn

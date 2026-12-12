@@ -1965,6 +1965,12 @@ void
 DiscreteOrdinatesProblem::CopyPhiAndOutflowBackToHost(std::size_t /*flux_block*/)
 {
 }
+
+double*
+DiscreteOrdinatesProblem::GetPhiBlockDevicePtr(std::size_t /*flux_block*/)
+{
+  return nullptr;
+}
 #endif
 
 void

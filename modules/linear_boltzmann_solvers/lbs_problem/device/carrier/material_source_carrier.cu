@@ -315,7 +315,8 @@ void
 MaterialSourceCarrier::Apply(const LBSGroupset& groupset,
                              const GroupsetBlockedSpan<const double>& phi,
                              double* q_device,
-                             SourceFlags terms)
+                             SourceFlags terms,
+                             const double* own_block_device)
 {
   const bool apply_wgs_scatter = terms & APPLY_WGS_SCATTER_SOURCES;
   const bool apply_ags_scatter = terms & APPLY_AGS_SCATTER_SOURCES;
@@ -363,11 +364,19 @@ MaterialSourceCarrier::Apply(const LBSGroupset& groupset,
     for (std::size_t b = 0; b < phi.GetNumBlocks(); ++b)
       if (b == own_block ? reads_own : reads_others)
       {
+        const auto size = block_offsets_[b + 1] - block_offsets_[b];
+        if (size == 0)
+          continue;
+        if (b == own_block and own_block_device != nullptr)
+        {
+          crb::impl::sync_copy<double, ::GPU_API(MemcpyDeviceToDevice)>(
+            phi_.get() + block_offsets_[b], own_block_device, size);
+          continue;
+        }
         const auto block = phi.Block(b);
-        if (block.size() != block_offsets_[b + 1] - block_offsets_[b])
+        if (block.size() != size)
           throw std::invalid_argument("GPU material sources: a flux block has the wrong size.");
-        if (not block.empty())
-          crb::impl::copy_h2d(phi_.get() + block_offsets_[b], block.data(), block.size());
+        crb::impl::copy_h2d(phi_.get() + block_offsets_[b], block.data(), block.size());
       }
   }
 

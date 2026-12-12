@@ -61,6 +61,26 @@ SetDeviceVectorType(Mat A)
 #endif
 }
 
+#ifndef __OPENSN_WITH_GPU__
+void
+CopyDeviceToHostArray(double* /*dst*/, const double* /*src*/, std::size_t /*n*/)
+{
+  OpenSnLogicalError("CopyDeviceToHostArray: OpenSn was built without GPU support.");
+}
+
+void
+CopyHostToDeviceArray(double* /*dst*/, const double* /*src*/, std::size_t /*n*/)
+{
+  OpenSnLogicalError("CopyHostToDeviceArray: OpenSn was built without GPU support.");
+}
+
+void
+CopyDeviceToDeviceArray(double* /*dst*/, const double* /*src*/, std::size_t /*n*/)
+{
+  OpenSnLogicalError("CopyDeviceToDeviceArray: OpenSn was built without GPU support.");
+}
+#endif
+
 void
 CopyVecToHost(Vec v, double* dst, std::size_t n)
 {
@@ -68,13 +88,7 @@ CopyVecToHost(Vec v, double* dst, std::size_t n)
   PetscMemType mtype = PETSC_MEMTYPE_HOST;
   OpenSnPETScCall(VecGetArrayReadAndMemType(v, &src, &mtype));
   if (PetscMemTypeDevice(mtype))
-  {
-#ifdef __OPENSN_WITH_GPU__
     CopyDeviceToHostArray(dst, src, n);
-#else
-    OpenSnLogicalError("CopyVecToHost: device vector in a build without GPU support.");
-#endif
-  }
   else
     std::copy_n(src, n, dst);
   OpenSnPETScCall(VecRestoreArrayReadAndMemType(v, &src));
@@ -87,13 +101,7 @@ CopyHostToVec(const double* src, Vec v, std::size_t n)
   PetscMemType mtype = PETSC_MEMTYPE_HOST;
   OpenSnPETScCall(VecGetArrayWriteAndMemType(v, &dst, &mtype));
   if (PetscMemTypeDevice(mtype))
-  {
-#ifdef __OPENSN_WITH_GPU__
     CopyHostToDeviceArray(dst, src, n);
-#else
-    OpenSnLogicalError("CopyHostToVec: device vector in a build without GPU support.");
-#endif
-  }
   else
     std::copy_n(src, n, dst);
   OpenSnPETScCall(VecRestoreArrayWriteAndMemType(v, &dst));

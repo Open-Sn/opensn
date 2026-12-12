@@ -200,7 +200,10 @@ SweepWGSContext::PrepareSweep(SourceFlags scope)
     (scope & APPLY_FIXED_SOURCES) and (not do_problem.GetOptions().use_src_moments);
   const bool zero_incoming_delayed_psi = (scope & ZERO_INCOMING_DELAYED_PSI);
   do_problem.ZeroOutflowBalanceVars(groupset);
-  sweep_scheduler.PrepareForSweep(use_bndry_source_flag, zero_incoming_delayed_psi);
+  sweep_scheduler.PrepareForSweep(
+    use_bndry_source_flag,
+    zero_incoming_delayed_psi,
+    not do_problem.IsSweepFluxOnDevice(do_problem.GetFluxBlock(groupset)));
 }
 
 void

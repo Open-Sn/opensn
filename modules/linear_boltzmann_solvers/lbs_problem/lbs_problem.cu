@@ -109,15 +109,23 @@ LBSProblem::RebuildOutflowDependentGPUCarriers()
 bool
 LBSProblem::BuildSourceMomentsOnDevice(const LBSGroupset& groupset,
                                        const GroupsetBlockedSpan<const double>& phi,
-                                       SourceFlags terms) const
+                                       SourceFlags terms,
+                                       const double* own_block_device) const
 {
-  if (not use_gpus_ or not material_source_carrier_ or not source_pinner_ or
-      not material_source_carrier_->Supports(*this, terms))
+  if (not SupportsDeviceSourceMoments(terms))
     return false;
   CaliperRegionScope cali_source_scope("GPUSource", CaliperGPUTransferScopeDepth());
-  material_source_carrier_->Apply(groupset, phi, source_pinner_->GetDevicePtr(), terms);
+  material_source_carrier_->Apply(
+    groupset, phi, source_pinner_->GetDevicePtr(), terms, own_block_device);
   source_block_on_device_ = flux_moment_layout_.GetGroupBlock(groupset.first_group);
   return true;
+}
+
+bool
+LBSProblem::SupportsDeviceSourceMoments(SourceFlags terms) const
+{
+  return use_gpus_ and material_source_carrier_ and source_pinner_ and
+         material_source_carrier_->Supports(*this, terms);
 }
 
 bool

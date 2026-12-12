@@ -350,6 +350,24 @@ public:
   void CopyPhiAndSrcToDevice(std::size_t flux_block);
   /// Copies the scalar flux of block `flux_block`, and the outflows, back to the host.
   void CopyPhiAndOutflowBackToHost(std::size_t flux_block);
+
+  /**
+   * Makes sweeps of scalar-flux block `flux_block` keep it in device memory: the sweep zeroes the
+   * block on the device instead of on the host, and leaves the result only on the device, at
+   * GetPhiBlockDevicePtr. The host block is then stale. Without a value, sweeps transfer every
+   * block as usual.
+   */
+  void SetSweepFluxOnDevice(std::optional<std::size_t> flux_block)
+  {
+    sweep_flux_block_on_device_ = flux_block;
+  }
+  /// Whether sweeps keep scalar-flux block `flux_block` in device memory.
+  bool IsSweepFluxOnDevice(std::size_t flux_block) const
+  {
+    return sweep_flux_block_on_device_.has_value() and * sweep_flux_block_on_device_ == flux_block;
+  }
+  /// Device address of scalar-flux block `flux_block`, which a sweep writes.
+  double* GetPhiBlockDevicePtr(std::size_t flux_block);
   /**
    * Transfer data in boundary to device or vice-versa.
    * \param groupset_id Groupset ID.
@@ -603,6 +621,9 @@ protected:
   void InitializeFCS();
 
 private:
+  /// Scalar-flux block that sweeps keep in device memory, if any.
+  std::optional<std::size_t> sweep_flux_block_on_device_;
+
   /**
    * @name Angular flux field-function helpers
    * @{

@@ -71,6 +71,15 @@ struct WGSContext : public LinearSystemContext
 
   int MatrixAction(Mat& matrix, Vec& action_vector, Vec& action) override;
 
+  /**
+   * Computes the transport part of the operator action, DL^-1 M S v, entirely on the GPU when the
+   * Krylov vectors live in device memory and the GPU builds the sources: the flux part of `v`
+   * feeds the source kernel directly, the sweep keeps its flux on the device, and only the delayed
+   * angular unknowns pass through the host. Returns false, changing nothing, when that path does
+   * not apply.
+   */
+  bool DeviceTransportAction(Vec action_vector, Vec action);
+
   virtual std::pair<int64_t, int64_t> GetSystemSize() = 0;
 
   /**

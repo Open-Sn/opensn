@@ -60,6 +60,13 @@ WGSContext::MatrixAction(Mat& matrix, Vec& action_vector, Vec& action)
   WGSContext* gs_context_ptr = nullptr;
   OpenSnPETScCall(MatShellGetContext(matrix, static_cast<void*>(&gs_context_ptr)));
 
+  if (gs_context_ptr->DeviceTransportAction(action_vector, action))
+  {
+    // Av = [I - DLinvMS]v = v - DLinvMSv
+    OpenSnPETScCall(VecAYPX(action, -1.0, action_vector));
+    return 0;
+  }
+
   auto& phi_old = do_problem.GetPhiOldLocal();
   auto& phi_new = do_problem.GetPhiNewLocal();
   const auto block = do_problem.GetFluxBlock(groupset);
@@ -145,6 +152,94 @@ WGSContext::MatrixAction(Mat& matrix, Vec& action_vector, Vec& action)
   OpenSnPETScCall(VecAYPX(action, -1.0, action_vector));
 
   return 0;
+}
+
+bool
+WGSContext::DeviceTransportAction(Vec action_vector, Vec action)
+{
+  if (not device_krylov or not UseDeviceSourceMoments(do_problem.UseGPUs()) or
+      not do_problem.SupportsDeviceSourceMoments(lhs_src_scope_))
+    return false;
+
+  const auto block = do_problem.GetFluxBlock(groupset);
+  const auto block_size = do_problem.GetPhiOldLocal().GetBlockSize(block);
+  const auto num_delayed = krylov_in.size() - block_size;
+  // Index of the last flux entry; the delayed angular unknowns follow it.
+  const auto last_flux_index = static_cast<int64_t>(block_size) - 1;
+
+  // Input. The flux part stays on the device for the source kernel. The delayed unknowns are
+  // host data of the angle aggregation.
+  {
+    const PetscScalar* v = nullptr;
+    PetscMemType mtype = PETSC_MEMTYPE_HOST;
+    OpenSnPETScCall(VecGetArrayReadAndMemType(action_vector, &v, &mtype));
+    if (not PetscMemTypeDevice(mtype))
+    {
+      OpenSnPETScCall(VecRestoreArrayReadAndMemType(action_vector, &v));
+      return false;
+    }
+    try
+    {
+      if (groupset.angle_agg and num_delayed > 0)
+      {
+        CopyDeviceToHostArray(krylov_in.data() + block_size, v + block_size, num_delayed);
+        auto index = last_flux_index;
+        groupset.angle_agg->SetOldDelayedAngularDOFsFromArray(index, krylov_in.data());
+      }
+      CALI_CXX_MARK_SCOPE("Source");
+      const bool built = do_problem.BuildSourceMomentsOnDevice(
+        groupset, do_problem.GetPhiOldLocal().ConstBlocks(), lhs_src_scope_, v);
+      OpenSnLogicalErrorIf(not built,
+                           "WGSContext::DeviceTransportAction: the GPU did not build the sources.");
+    }
+    catch (...)
+    {
+      static_cast<void>(VecRestoreArrayReadAndMemType(action_vector, &v));
+      throw;
+    }
+    OpenSnPETScCall(VecRestoreArrayReadAndMemType(action_vector, &v));
+  }
+
+  // Sweep, keeping the destination flux on the device.
+  if (auto* sweep_ctx = dynamic_cast<SweepWGSContext*>(this);
+      sweep_ctx and sweep_ctx->sweep_chunk->IsTimeDependent())
+    sweep_ctx->sweep_chunk->IncludeRHSTimeTerm(false);
+  do_problem.SetSweepFluxOnDevice(block);
+  try
+  {
+    ApplyInverseTransportOperator(lhs_src_scope_);
+  }
+  catch (...)
+  {
+    do_problem.SetSweepFluxOnDevice(std::nullopt);
+    throw;
+  }
+  do_problem.SetSweepFluxOnDevice(std::nullopt);
+
+  // Output.
+  PetscScalar* av = nullptr;
+  PetscMemType mtype = PETSC_MEMTYPE_HOST;
+  OpenSnPETScCall(VecGetArrayAndMemType(action, &av, &mtype));
+  try
+  {
+    OpenSnLogicalErrorIf(not PetscMemTypeDevice(mtype),
+                         "WGSContext::DeviceTransportAction: the action vector is not on the "
+                         "device.");
+    CopyDeviceToDeviceArray(av, do_problem.GetPhiBlockDevicePtr(block), block_size);
+    if (groupset.angle_agg and num_delayed > 0)
+    {
+      auto index = last_flux_index;
+      groupset.angle_agg->AppendNewDelayedAngularDOFsToArray(index, krylov_out.data());
+      CopyHostToDeviceArray(av + block_size, krylov_out.data() + block_size, num_delayed);
+    }
+  }
+  catch (...)
+  {
+    static_cast<void>(VecRestoreArrayAndMemType(action, &av));
+    throw;
+  }
+  OpenSnPETScCall(VecRestoreArrayAndMemType(action, &av));
+  return true;
 }
 
 std::span<double>

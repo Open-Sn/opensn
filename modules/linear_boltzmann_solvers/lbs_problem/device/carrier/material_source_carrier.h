@@ -51,11 +51,14 @@ public:
    *        are uploaded.
    * \param q_device Device copy of the whole source-moment vector, in the problem layout.
    * \param terms Source terms; Supports(terms) must be true.
+   * \param own_block_device Optional device copy of the groupset's own flux block, used instead of
+   *        uploading that block of `phi`.
    */
   void Apply(const LBSGroupset& groupset,
              const GroupsetBlockedSpan<const double>& phi,
              double* q_device,
-             SourceFlags terms);
+             SourceFlags terms,
+             const double* own_block_device = nullptr);
 
 private:
   std::size_t num_groups_ = 0;

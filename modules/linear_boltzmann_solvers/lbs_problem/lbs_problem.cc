@@ -1575,7 +1575,14 @@ LBSProblem::TakeSourceBlockOnDevice(std::size_t block) const
 bool
 LBSProblem::BuildSourceMomentsOnDevice(const LBSGroupset& /*groupset*/,
                                        const GroupsetBlockedSpan<const double>& /*phi*/,
-                                       SourceFlags /*terms*/) const
+                                       SourceFlags /*terms*/,
+                                       const double* /*own_block_device*/) const
+{
+  return false;
+}
+
+bool
+LBSProblem::SupportsDeviceSourceMoments(SourceFlags /*terms*/) const
 {
   return false;
 }

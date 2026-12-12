@@ -251,7 +251,11 @@ public:
    */
   bool BuildSourceMomentsOnDevice(const LBSGroupset& groupset,
                                   const GroupsetBlockedSpan<const double>& phi,
-                                  SourceFlags terms) const;
+                                  SourceFlags terms,
+                                  const double* own_block_device = nullptr) const;
+
+  /// Whether BuildSourceMomentsOnDevice computes `terms` on the GPU.
+  bool SupportsDeviceSourceMoments(SourceFlags terms) const;
 
   /// Whether the device copy of source-moment block `block` is newer than the host block, and
   /// clears that state.
