@@ -342,6 +342,70 @@ means the opposite. If the gain (the denominator) is zero, the balance is zero
 when the residual is also zero and signed infinity otherwise. Rates are summed
 across all MPI ranks before normalizing.
 
+Typed problems
+--------------
+
+When the groups of a CSDA problem have particle types (see
+:doc:`materials_xs`), :py:meth:`ComputeBalanceTable` also returns the
+``species`` dictionary described in :doc:`solvers`, with one table for each
+species, for example ``electron`` and ``photon``. A species table holds the
+standard rates, ``cross_species_transfer_rate``, and the CSDA entries below,
+each summed over the species' own groups. Like the total, it omits ``balance``
+and reports ``csda_particle_balance`` instead.
+
+* ``csda_particle_deposition_rate``: the deposition of the species' own
+  charged-particle blocks.
+* ``csda_energy_production_rate``, ``csda_energy_inflow_rate``,
+  ``csda_energy_outflow_rate``, and ``csda_energy_continuous_loss_rate``: the
+  entries of the total restricted to the species' groups.
+* ``csda_energy_collision_loss_rate``: the collision energy loss with the
+  transfers into the species' own groups only.
+* ``csda_energy_cross_species_transfer_rate``: the P0 transfers from groups of
+  other species into the groups of the species, each weighted by the midpoint
+  energy :math:`E_h` of the receiving group :math:`h`,
+
+  .. math::
+
+     X^{E}_s = \sum_{\text{cells}}\;\sum_{h\in s}\;\sum_{g\notin s}
+     E_h\,S_{0}[h\leftarrow g]\,\phi_{0,g}\,V.
+
+  The collision-loss coefficients count a transfer into a group of another
+  species as energy lost at the receiving group's midpoint energy. In the
+  species tables that energy leaves the sending species and is a gain of the
+  receiving one, as in the particle balance. The forward P0 matrix gives this
+  energy in adjoint mode as well, as in the coefficients; the particle transfer
+  uses the problem's mode matrices.
+* ``csda_particle_balance``: the relative balance of the total with the
+  species' cross-species transfer as a gain in the residual and its magnitude
+  in the denominator,
+
+  .. code-block:: text
+
+     (production_rate + inflow_rate + cross_species_transfer_rate
+      - absorption_rate - outflow_rate - csda_particle_deposition_rate)
+     / (production_rate + inflow_rate + abs(cross_species_transfer_rate))
+
+* ``csda_energy_balance``: the energy production, boundary inflow, and
+  ``csda_energy_cross_species_transfer_rate`` minus the boundary outflow,
+  collision loss, and continuous loss, divided by
+
+  .. code-block:: text
+
+     csda_energy_production_rate + csda_energy_inflow_rate
+     + abs(csda_energy_cross_species_transfer_rate)
+
+The denominators take the magnitude of the transfer because negative transfer
+entries, as in CEPXS positron data, can make a species' net transfer negative,
+and a signed denominator could then approach zero. The transfer stays signed in
+the residual.
+
+Both balances follow the zero-gain rule above. Summed over the species, the
+collision and continuous losses less the energy transfers equal the total
+collision and continuous loss, and ``csda_particle_deposition_rate`` adds up to
+the total. The logged species block prints the two balances and, as the
+total does, not ``balance``. A problem with an uncollided flux still reports no
+species tables.
+
 The console balance summary prints only ``csda_particle_balance`` and
 ``csda_energy_balance``. The other entries are available only from
 ``ComputeBalanceTable``.

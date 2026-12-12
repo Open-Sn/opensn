@@ -879,8 +879,9 @@ particle species (``neutron``, ``photon``, ``electron``, or ``positron``; see
 exactly as before. Within a typed problem the
 absorption cross section inferred from the total and the scattering matrix
 when the cross sections are loaded subtracts only the transfers between
-groups of the same species, as given by the cross sections' own particle types, so a transfer
-to another species is not counted as scattering and not as absorption.
+groups of the same species, as given by the cross sections' own particle
+types, so a transfer to another species is not counted as scattering and not
+as absorption.
 
 For each species :math:`s` the table holds
 
@@ -1002,7 +1003,21 @@ satisfies the discrete balance exactly, so the inventory residual is at the leve
 of the iterative tolerances for any ``theta``. For BDF2 the rates are evaluated
 at the end of the step, and the predicted inventory change includes the change
 carried over from the previous step (see :doc:`../theory/time_discretization`).
-The inventory residual is again at the level of the iterative tolerances. This is often the most direct way
+The inventory residual is again at the level of the iterative tolerances.
+
+In a typed problem (see `Typed problems`_ above) each species' table in the
+``species`` dictionary also holds the five inventory entries, summed over the
+species' own groups: ``initial_inventory``, ``final_inventory``,
+``predicted_inventory_change``, ``actual_inventory_change``, and
+``inventory_residual``. The predicted change of a species is the timestep
+multiplied by its ``balance``, which includes its
+``cross_species_transfer_rate``; the actual change is ``final_inventory -
+initial_inventory``, and the residual is the actual minus the predicted change.
+The theta scheme balances each group, and the same-species absorption together
+with the cross-species transfer makes the balance of each species exact in the
+same way, so every species closes at the level of the iterative tolerances, as
+the total does. The logged species blocks list the same entries. A problem
+without particle types reports only the total. This is often the most direct way
 to check that a transient step is behaving sensibly. Pass
 ``compute_balance=True`` to print this table after every timestep, as the
 steady-state and k-eigenvalue solvers print theirs after :meth:`Execute`.
