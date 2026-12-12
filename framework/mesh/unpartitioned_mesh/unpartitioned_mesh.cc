@@ -570,8 +570,9 @@ UnpartitionedMesh::CheckQuality()
   log.Log0Verbose1() << "Checking cell-center-to-face orientations";
   const Vector3 khat(0.0, 0.0, 1.0);
   size_t num_negative_volume_elements = 0;
-  for (const auto& cell : raw_cells_)
+  for (size_t cell_index = 0; cell_index < raw_cells_.size(); ++cell_index)
   {
+    const auto& cell = raw_cells_[cell_index];
     if (cell->type == CellType::POLYGON)
     {
       // Form triangles
@@ -592,11 +593,13 @@ UnpartitionedMesh::CheckQuality()
     }
     else if (cell->type == CellType::POLYHEDRON)
     {
-      for (auto& face : cell->faces)
+      for (size_t f = 0; f < cell->faces.size(); ++f)
       {
+        const auto& face = cell->faces[f];
         if (face.vertex_ids.size() < 2)
-          throw std::logic_error("A face of a polyhedral cell has fewer than 2 vertices, so its "
-                                 "normal cannot be computed.");
+          throw std::logic_error("Face " + std::to_string(f) + " of polyhedral cell " +
+                                 std::to_string(cell_index) +
+                                 " has fewer than 2 vertices, so its normal cannot be computed.");
 
         // Compute centroid
         Vector3 face_centroid;

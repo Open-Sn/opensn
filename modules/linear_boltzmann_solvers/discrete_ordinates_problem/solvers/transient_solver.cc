@@ -15,6 +15,7 @@
 #include "framework/runtime.h"
 #include "caliper/cali.h"
 #include <cmath>
+#include <format>
 #include <iomanip>
 #include <limits>
 #include <utility>
@@ -341,9 +342,11 @@ TransientSolver::ExecuteSolver()
   const double dt_nominal = dt_;
 
   OpenSnInvalidArgumentIf(tf < t0,
-                          GetName() + ": stop_time (" + std::to_string(tf) +
-                            ") must not be earlier than the current time (" + std::to_string(t0) +
-                            ").");
+                          std::format("{}: stop_time ({}) must not be earlier than the current "
+                                      "time ({}).",
+                                      GetName(),
+                                      tf,
+                                      t0));
 
   const double tol =
     64.0 * std::numeric_limits<double>::epsilon() * std::max({1.0, std::abs(tf), std::abs(t0)});

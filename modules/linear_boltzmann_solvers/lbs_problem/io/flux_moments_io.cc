@@ -52,7 +52,10 @@ LBSSolverIO::WriteFluxMoments(
   auto num_local_nodes = discretization.GetNumLocalNodes();
   auto num_local_dofs = num_local_nodes * num_moments * num_groups;
   OpenSnLogicalErrorIf(src.size() != num_local_dofs,
-                       "The flux moments vector has the wrong size for the problem.");
+                       "Rank " + std::to_string(opensn::mpi_comm.rank()) +
+                         ": the flux moments vector has " + std::to_string(src.size()) +
+                         " values, but the problem has " + std::to_string(num_local_dofs) +
+                         " local flux moments.");
 
   // Open file only after the arguments are validated, since H5F_ACC_TRUNC discards existing data
   std::string file_name = file_base + std::to_string(opensn::mpi_comm.rank()) + ".h5";

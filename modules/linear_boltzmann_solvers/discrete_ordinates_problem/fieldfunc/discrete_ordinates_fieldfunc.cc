@@ -68,7 +68,8 @@ DiscreteOrdinatesProblem::CreateAngularFluxFieldFunctionList(
   for (const auto g : groups)
   {
     OpenSnLogicalErrorIf(g >= num_groups_,
-                         "Angular flux field functions: group index out of range.");
+                         "Angular flux field functions: group " + std::to_string(g) +
+                           " is out of range for " + std::to_string(num_groups_) + " groups.");
 
     const LBSGroupset* gs_ptr = nullptr;
     size_t gs_id = 0;
@@ -80,7 +81,8 @@ DiscreteOrdinatesProblem::CreateAngularFluxFieldFunctionList(
         break;
       }
     OpenSnLogicalErrorIf(gs_ptr == nullptr,
-                         "Angular flux field functions: group not found in any groupset.");
+                         "Angular flux field functions: group " + std::to_string(g) +
+                           " is not in any groupset.");
 
     const auto& groupset = *gs_ptr;
     const auto num_angles = groupset.quadrature->GetNumAngles();
@@ -88,9 +90,9 @@ DiscreteOrdinatesProblem::CreateAngularFluxFieldFunctionList(
     for (const auto a : angles)
     {
       OpenSnLogicalErrorIf(a >= num_angles,
-                           "Angular flux field functions: angle index out of range for "
-                           "groupset " +
-                             std::to_string(gs_id) + ".");
+                           "Angular flux field functions: angle " + std::to_string(a) +
+                             " is out of range for the " + std::to_string(num_angles) +
+                             " angles of groupset " + std::to_string(gs_id) + ".");
 
       auto ff_ptr = CreateEmptyFieldFunction(MakeAngularFieldFunctionName(gs_id, g, a));
       UpdateAngularFluxFieldFunction(*ff_ptr, gs_id, g, a);

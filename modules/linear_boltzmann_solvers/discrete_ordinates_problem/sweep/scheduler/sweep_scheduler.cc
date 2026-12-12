@@ -147,8 +147,9 @@ SweepScheduler::InitializeAlgoDOG()
       rule_values_.push_back(new_rule_vals);
     }
     else
-      throw std::runtime_error(
-        "SweepScheduler: Failed to find the location depth of an angle set.");
+      throw std::runtime_error("SweepScheduler: angle set " + std::to_string(angleset->GetID()) +
+                               " of groupset " + std::to_string(angleset->GetGroupsetID()) +
+                               " has no location depth.");
   } // for anglesets
 
   std::stable_sort(

@@ -40,8 +40,7 @@ PiecewiseLinear1D::PiecewiseLinear1D(const InputParameters& params)
   {
     delta_x_values_[k] = x_values_[k + 1] - x_values_[k];
     OpenSnInvalidArgumentIf(delta_x_values_[k] <= 0.0,
-                            "Piecewise-linear function x-values must increase "
-                            "increasing");
+                            "Piecewise-linear function x-values must increase strictly.");
     slopes_[k] = (y_values_[k + 1] - y_values_[k]) / delta_x_values_[k];
   }
 }

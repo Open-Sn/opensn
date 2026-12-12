@@ -75,8 +75,9 @@ std::vector<double>
 FluxMomentLayout::ToNodeMomentGroupOrder(std::span<const double> values) const
 {
   OpenSnInvalidArgumentIf(values.size() != num_local_dofs_,
-                          "Flux moment layout conversion: got " + std::to_string(values.size()) +
-                            " values, expected " + std::to_string(num_local_dofs_) + ".");
+                          "Conversion to node-moment-group order: got " +
+                            std::to_string(values.size()) + " values, expected " +
+                            std::to_string(num_local_dofs_) + ".");
   std::vector<double> ordered(num_local_dofs_);
   std::size_t k = 0;
   for (std::uint64_t node = 0; node < num_local_nodes_; ++node)
@@ -90,8 +91,9 @@ std::vector<double>
 FluxMomentLayout::FromNodeMomentGroupOrder(std::span<const double> values) const
 {
   OpenSnInvalidArgumentIf(values.size() != num_local_dofs_,
-                          "Flux moment layout conversion: got " + std::to_string(values.size()) +
-                            " values, expected " + std::to_string(num_local_dofs_) + ".");
+                          "Conversion from node-moment-group order: got " +
+                            std::to_string(values.size()) + " values, expected " +
+                            std::to_string(num_local_dofs_) + ".");
   std::vector<double> mapped(num_local_dofs_);
   std::size_t k = 0;
   for (std::uint64_t node = 0; node < num_local_nodes_; ++node)

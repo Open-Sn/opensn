@@ -7,6 +7,8 @@
 #include "framework/data_types/vector.h"
 #include <pybind11/pybind11.h>
 #include <cstddef>
+#include <optional>
+#include <string>
 #include <unordered_set>
 #include <unordered_map>
 #include <vector>
@@ -48,8 +50,13 @@ convert_vector(const Vector<T>& vec)
 
 // Cast kwargs to ParameterBlock
 
-/// Translate a Python object into a ParameterBlock.
-ParameterBlock pyobj_to_param_block(const std::string& key, const py::object& obj);
+/**
+ * Translate a Python object into a ParameterBlock named key. Error messages locate the object by
+ * path, which defaults to key.
+ */
+ParameterBlock pyobj_to_param_block(const std::string& key,
+                                    const py::object& obj,
+                                    const std::optional<std::string>& path = std::nullopt);
 
 /// Translate a Python dictionary into a ParameterBlock.
 ParameterBlock kwargs_to_param_block(const py::kwargs& params);

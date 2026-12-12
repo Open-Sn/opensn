@@ -523,9 +523,8 @@ SetBoundaryIDsFromBlocks(std::shared_ptr<UnpartitionedMesh> mesh,
 
       if (not map_found)
       {
-        log.Log0Warning() << "UnpartitionedMesh::"
-                             "VTK mesh reader: Failed to map vertex " +
-                               point.PrintStr() + " for boundary " + ugrid_name.second +
+        log.Log0Warning() << "VTK mesh reader: Failed to map vertex " + point.PrintStr() +
+                               " for boundary " + ugrid_name.second +
                                ", so the boundary assignment was skipped";
         mapping_failed = true;
         break;

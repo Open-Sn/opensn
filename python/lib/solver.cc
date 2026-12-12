@@ -962,10 +962,11 @@ WrapLBS(py::module& slv)
         if (c_key == "xs_map")
         {
           auto xs_entries = value.cast<py::list>();
-          for (auto entry : xs_entries)
+          for (std::size_t i = 0; i < xs_entries.size(); ++i)
           {
             InputParameters xs_entry_pars = LBSProblem::GetXSMapEntryBlock();
-            xs_entry_pars.AssignParameters(pyobj_to_param_block("", entry.cast<py::dict>()));
+            xs_entry_pars.AssignParameters(pyobj_to_param_block(
+              "", xs_entries[i].cast<py::dict>(), "xs_map[" + std::to_string(i) + "]"));
             const auto& block_ids =
               xs_entry_pars.GetParam("block_ids").GetVectorValue<unsigned int>();
             auto xs = xs_entry_pars.GetSharedPtrParam<MultiGroupXS>("xs");
@@ -1806,10 +1807,13 @@ WrapLBS(py::module& slv)
         else if (c_key == "boundary_conditions")
         {
           auto boundaries = value.cast<py::list>();
-          for (auto boundary : boundaries)
+          for (std::size_t i = 0; i < boundaries.size(); ++i)
           {
             InputParameters input = DiscreteOrdinatesProblem::GetBoundaryOptionsBlock();
-            input.AssignParameters(pyobj_to_param_block("", boundary.cast<py::dict>()));
+            input.AssignParameters(pyobj_to_param_block("",
+                                                        boundaries[i].cast<py::dict>(),
+                                                        "boundary_conditions[" +
+                                                          std::to_string(i) + "]"));
             boundary_params.push_back(std::move(input));
           }
         }

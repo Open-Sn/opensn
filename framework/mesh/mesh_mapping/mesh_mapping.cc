@@ -211,7 +211,8 @@ MeshMapping::GetCoarseMapping(const Cell& coarse_cell) const
 {
   const auto it = coarse_to_fine_.find(&coarse_cell);
   if (it == coarse_to_fine_.end())
-    OpenSnLogicalError("Mesh mapping: Coarse cell not found in mapping.");
+    OpenSnLogicalError("Mesh mapping: coarse cell " + std::to_string(coarse_cell.global_id) +
+                       " is not in the mapping.");
   return it->second;
 }
 
@@ -220,7 +221,8 @@ MeshMapping::GetFineMapping(const Cell& fine_cell) const
 {
   const auto it = fine_to_coarse_.find(&fine_cell);
   if (it == fine_to_coarse_.end())
-    OpenSnLogicalError("Mesh mapping: Fine cell not found in mapping.");
+    OpenSnLogicalError("Mesh mapping: fine cell " + std::to_string(fine_cell.global_id) +
+                       " is not in the mapping.");
   return it->second;
 }
 

@@ -208,8 +208,7 @@ TEST(MeshMappingTest, GetCoarseMappingMissing)
       }
       catch (const std::logic_error& e)
       {
-        EXPECT_TRUE(std::string(e.what()).find("Coarse cell not found in mapping") !=
-                    std::string::npos);
+        EXPECT_TRUE(std::string(e.what()).find("is not in the mapping") != std::string::npos);
         throw;
       }
     },
@@ -233,8 +232,7 @@ TEST(MeshMappingTest, GetFineMappingMissing)
       }
       catch (const std::logic_error& e)
       {
-        EXPECT_TRUE(std::string(e.what()).find("Fine cell not found in mapping") !=
-                    std::string::npos);
+        EXPECT_TRUE(std::string(e.what()).find("is not in the mapping") != std::string::npos);
         throw;
       }
     },
