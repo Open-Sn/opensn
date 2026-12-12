@@ -45,7 +45,7 @@
     "rank = MPI.COMM_WORLD.rank\n",
     "\n",
     "from pyopensn.aquad import GLProductQuadrature1DSlab\n",
-    "from pyopensn.context import Finalize, UseColor\n",
+    "from pyopensn.context import UseColor\n",
     "from pyopensn.fieldfunc import FieldFunctionInterpolationVolume\n",
     "from pyopensn.logvol import RPPLogicalVolume\n",
     "from pyopensn.mesh import OrthogonalMeshGenerator\n",
@@ -209,30 +209,6 @@
     "The center is least affected by vacuum leakage and therefore has the largest scalar flux. Try halving the slab length, increasing the total cross section, or changing the scattering ratio and predict how the maximum will respond before rerunning the notebook.\n",
     "\n",
     "Next: [Your First 2D Fixed-Source Calculation](first_2d_fixed_source.ipynb). See also the Python API pages for `OrthogonalMeshGenerator`, `MultiGroupXS`, and `DiscreteOrdinatesProblem`."
-   ]
-  },
-  {
-   "cell_type": "code",
-   "execution_count": null,
-   "id": "c44c85b4",
-   "metadata": {
-    "execution": {
-     "iopub.execute_input": "2026-08-21T03:37:02.421674Z",
-     "iopub.status.busy": "2026-08-21T03:37:02.421539Z",
-     "iopub.status.idle": "2026-08-21T03:37:02.467418Z",
-     "shell.execute_reply": "2026-08-21T03:37:02.466981Z"
-    }
-   },
-   "outputs": [],
-   "source": [
-    "import sys\n",
-    "\n",
-    "if \"IPython\" in sys.modules:\n",
-    "    from IPython import get_ipython\n",
-    "\n",
-    "    if get_ipython() is not None:\n",
-    "        Finalize()\n",
-    "        MPI.Finalize()"
    ]
   }
  ],

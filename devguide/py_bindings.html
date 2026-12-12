@@ -26,7 +26,7 @@
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="Appendices" href="../appendices/index.html" />
+    <link rel="next" title="Developing Applications" href="applications.html" />
     <link rel="prev" title="Doxygen guidelines" href="doxygen.html" /> 
 </head>
 
@@ -51,7 +51,7 @@
         </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
               <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="../install/index.html">Quick Install Guide</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../userguide/index.html">OpenSn User Guide (Draft)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../userguide/index.html">OpenSn User Guide</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../theory/index.html">Theory Manual</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../tutorials/index.html">Tutorials</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../capi/rst/index.html">C++ API</a></li>
@@ -68,6 +68,7 @@
 <li class="toctree-l3"><a class="reference internal" href="#pure-python-plug-ins-future-development">Pure Python plug-ins (future development)</a></li>
 </ul>
 </li>
+<li class="toctree-l2"><a class="reference internal" href="applications.html">Developing Applications</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../appendices/index.html">Appendices</a></li>
@@ -109,12 +110,14 @@ through the <strong>module</strong>. Both provide the same <code class="docutils
 submodules, so inputs import the same names in both. <code class="docutils literal notranslate"><span class="pre">py_pyopensn</span></code> binds the
 package. The module calls it when Python imports it, and the console, which
 does not load the module, registers it as a built-in module. An application
-built on the console binds its own classes in a submodule with
-<code class="docutils literal notranslate"><span class="pre">Console::BindModule(submodule,</span> <span class="pre">bind_function)</span></code>, so that its inputs import
-them from <code class="docutils literal notranslate"><span class="pre">pyopensn.&lt;submodule&gt;</span></code>. An application links the <code class="docutils literal notranslate"><span class="pre">opensn::opensn</span></code>
-and <code class="docutils literal notranslate"><span class="pre">opensn::libopensnpy</span></code> CMake targets. <code class="docutils literal notranslate"><span class="pre">libopensnpy</span></code> holds the console,
+built on the console registers its own module as a built-in module in the same
+way, so that its inputs import it as they import the application’s Python
+module. An application links the <code class="docutils literal notranslate"><span class="pre">opensn::opensn</span></code> and
+<code class="docutils literal notranslate"><span class="pre">opensn::libopensnpy</span></code> CMake targets. <code class="docutils literal notranslate"><span class="pre">libopensnpy</span></code> holds the console,
 which provides <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> as a built-in module, and links
-<code class="docutils literal notranslate"><span class="pre">opensn::libopensnpy_bindings</span></code>, the bindings that the Python module also uses.</p>
+<code class="docutils literal notranslate"><span class="pre">opensn::libopensnpy_bindings</span></code>, the bindings that the Python module also uses.
+<a class="reference internal" href="applications.html"><span class="doc">Developing Applications</span></a> describes how to build an application as a Python module, a
+console application, or both.</p>
 <p>All binding code is located in the <code class="docutils literal notranslate"><span class="pre">python/lib</span></code> directory.</p>
 <section id="namespaces">
 <h2>Namespaces<a class="headerlink" href="#namespaces" title="Link to this heading"></a></h2>
@@ -272,7 +275,7 @@ data visualization.</p>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
         <a href="doxygen.html" class="btn btn-neutral float-left" title="Doxygen guidelines" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="../appendices/index.html" class="btn btn-neutral float-right" title="Appendices" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="applications.html" class="btn btn-neutral float-right" title="Developing Applications" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

@@ -38,7 +38,7 @@
     "barrier = comm.Barrier\n",
     "\n",
     "from pyopensn.aquad import GLCProductQuadrature2DXY\n",
-    "from pyopensn.context import Finalize, UseColor\n",
+    "from pyopensn.context import UseColor\n",
     "from pyopensn.fieldfunc import FieldFunctionInterpolationLine\n",
     "from pyopensn.logvol import RPPLogicalVolume\n",
     "from pyopensn.math import Vector3\n",
@@ -369,23 +369,6 @@
     "## Next steps\n",
     "\n",
     "Compare the flux in the three source stripes, replace the external source with the original fission data to recover an eigenvalue problem, or change the reflecting faces to vacuum and examine the resulting leakage."
-   ]
-  },
-  {
-   "cell_type": "code",
-   "execution_count": null,
-   "id": "00c975f1",
-   "metadata": {},
-   "outputs": [],
-   "source": [
-    "import sys\n",
-    "\n",
-    "if \"IPython\" in sys.modules:\n",
-    "    from IPython import get_ipython\n",
-    "\n",
-    "    if get_ipython() is not None:\n",
-    "        Finalize()\n",
-    "        MPI.Finalize()"
    ]
   }
  ],

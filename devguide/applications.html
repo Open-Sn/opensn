@@ -1,0 +1,368 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Developing Applications &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Appendices" href="../appendices/index.html" />
+    <link rel="prev" title="Binding C++ classes to Python" href="py_bindings.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../userguide/index.html">OpenSn User Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../theory/index.html">Theory Manual</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../tutorials/index.html">Tutorials</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../capi/rst/index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="index.html">Developer’s Guide</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="workflow.html">Developer Workflow</a></li>
+<li class="toctree-l2"><a class="reference internal" href="dependency_management.html">Version and Dependency Maintenance</a></li>
+<li class="toctree-l2"><a class="reference internal" href="coding_standard.html">Coding Standards</a></li>
+<li class="toctree-l2"><a class="reference internal" href="doxygen.html">Doxygen guidelines</a></li>
+<li class="toctree-l2"><a class="reference internal" href="py_bindings.html">Binding C++ classes to Python</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">Developing Applications</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#building-against-opensn">Building against OpenSn</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#writing-the-bindings">Writing the bindings</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#python-module">Python module</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#console-application">Console application</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#applications-that-used-console-bindmodule">Applications that used <code class="docutils literal notranslate"><span class="pre">Console::BindModule</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#providing-both">Providing both</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#testing">Testing</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="index.html">Developer’s Guide</a></li>
+      <li class="breadcrumb-item active">Developing Applications</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="developing-applications">
+<h1>Developing Applications<a class="headerlink" href="#developing-applications" title="Link to this heading"></a></h1>
+<p>An application adds C++ classes to <strong>OpenSn</strong>, such as a new solver, and binds
+them to Python, so that inputs use them together with the classes of
+<code class="docutils literal notranslate"><span class="pre">pyopensn</span></code>. It is built against an installed <strong>OpenSn</strong> and is not part of the
+<strong>OpenSn</strong> source tree.</p>
+<p>An application reaches its users in one or both of the two ways that <strong>OpenSn</strong>
+itself does:</p>
+<ul class="simple">
+<li><p>A <strong>Python module</strong>. The application builds an extension module, which an
+input imports along with the <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> module and runs with <code class="docutils literal notranslate"><span class="pre">python3</span></code>.
+The application has no executable.</p></li>
+<li><p>A <strong>console application</strong>. The application builds an executable, like
+<code class="docutils literal notranslate"><span class="pre">opensn</span></code>, that runs inputs with <code class="docutils literal notranslate"><span class="pre">-i</span></code>. It provides <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> and the
+application’s own module as built-in modules, with the names and contents of
+the Python modules.</p></li>
+</ul>
+<p>Both use the same binding code, so an application can provide both from one
+source tree.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">example</span></code> application in the
+<a class="reference external" href="https://github.com/Open-Sn/OpenSnApp">OpenSnApp repository</a> is a complete,
+minimal example of this page. Its one C++ class takes an
+<strong>OpenSn</strong> mesh and returns the volume of the cells with a given block ID. The
+application provides it as both a Python module and a console application, and
+tests it with <code class="docutils literal notranslate"><span class="pre">test/run_tests</span></code>.</p>
+<section id="building-against-opensn">
+<h2>Building against OpenSn<a class="headerlink" href="#building-against-opensn" title="Link to this heading"></a></h2>
+<p>Install <strong>OpenSn</strong> with <code class="docutils literal notranslate"><span class="pre">cmake</span> <span class="pre">--install</span></code>. A console application needs only
+the console, which <strong>OpenSn</strong> builds by default. A Python module also needs the
+<code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> of the same installation. Build <strong>OpenSn</strong> with
+<code class="docutils literal notranslate"><span class="pre">-DOPENSN_WITH_PYTHON_MODULE=ON</span></code>, and <code class="docutils literal notranslate"><span class="pre">cmake</span> <span class="pre">--install</span></code> installs
+<code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> in <code class="docutils literal notranslate"><span class="pre">&lt;prefix&gt;/&lt;libdir&gt;/pythonX.Y/site-packages</span></code>, where
+<code class="docutils literal notranslate"><span class="pre">&lt;libdir&gt;</span></code> is the library directory of the installation, usually <code class="docutils literal notranslate"><span class="pre">lib</span></code> or
+<code class="docutils literal notranslate"><span class="pre">lib64</span></code>, and <code class="docutils literal notranslate"><span class="pre">X.Y</span></code> is the version of the Python that built it, or in the
+directory that <code class="docutils literal notranslate"><span class="pre">OPENSN_PYTHON_INSTALL_DIR</span></code> names. The application’s module and <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code>
+must load the same <code class="docutils literal notranslate"><span class="pre">libopensn</span></code>. A <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> that pip installed has a
+<code class="docutils literal notranslate"><span class="pre">libopensn</span></code> of its own, so do not use it with an application’s module.</p>
+<p>An application finds <strong>OpenSn</strong> with</p>
+<div class="highlight-cmake notranslate"><div class="highlight"><pre><span></span><span class="nb">find_package</span><span class="p">(</span><span class="s">OpenSn</span><span class="w"> </span><span class="s">CONFIG</span><span class="w"> </span><span class="s">REQUIRED</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>and is configured with <code class="docutils literal notranslate"><span class="pre">-DCMAKE_PREFIX_PATH=&lt;OpenSn</span> <span class="pre">install</span> <span class="pre">prefix&gt;</span></code>, or with
+<code class="docutils literal notranslate"><span class="pre">-DOpenSn_DIR=&lt;OpenSn</span> <span class="pre">install</span> <span class="pre">prefix&gt;/lib/cmake/opensn</span></code>. The package finds
+the dependencies that <strong>OpenSn</strong> was built with, including MPI, PETSc, Python,
+and pybind11. With the Python module, it sets <code class="docutils literal notranslate"><span class="pre">OpenSn_PYTHON_DIR</span></code> to the
+directory that holds the installed <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code>.</p>
+<p>Build the application with the compiler, MPI library, Python, and pybind11 that
+built <strong>OpenSn</strong>. An application’s module and <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> share their classes
+only if the same pybind11 and compiler built both.</p>
+</section>
+<section id="writing-the-bindings">
+<h2>Writing the bindings<a class="headerlink" href="#writing-the-bindings" title="Link to this heading"></a></h2>
+<p>An application binds its classes in a function that takes the module to bind
+them in, following <a class="reference internal" href="py_bindings.html"><span class="doc">Binding C++ classes to Python</span></a>. The examples below keep it in
+<code class="docutils literal notranslate"><span class="pre">myapp.cc</span></code>, declared in <code class="docutils literal notranslate"><span class="pre">myapp.h</span></code>:</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="c1">// myapp.h</span>
+<span class="cp">#pragma once</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;pybind11/pybind11.h&gt;</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">py</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nn">pybind11</span><span class="p">;</span>
+
+<span class="kt">void</span><span class="w"> </span><span class="nf">WrapMyApp</span><span class="p">(</span><span class="n">py</span><span class="o">::</span><span class="k">module</span><span class="o">&amp;</span><span class="w"> </span><span class="n">m</span><span class="p">);</span>
+</pre></div>
+</div>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="c1">// myapp.cc</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"myapp.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/mesh/mesh/mesh.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
+
+<span class="kt">void</span>
+<span class="nf">WrapMyApp</span><span class="p">(</span><span class="n">py</span><span class="o">::</span><span class="k">module</span><span class="o">&amp;</span><span class="w"> </span><span class="n">m</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="n">m</span><span class="p">.</span><span class="n">def</span><span class="p">(</span><span class="s">"GlobalCellCount"</span><span class="p">,</span>
+<span class="w">        </span><span class="p">[](</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">opensn</span><span class="o">::</span><span class="n">Mesh</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">mesh</span><span class="p">)</span>
+<span class="w">        </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">mesh</span><span class="o">-&gt;</span><span class="n">GetGlobalNumberOfCells</span><span class="p">();</span><span class="w"> </span><span class="p">});</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>The application’s functions and classes take and return the objects of
+<code class="docutils literal notranslate"><span class="pre">pyopensn</span></code>, such as the mesh that a mesh generator returns. <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> holds
+its objects in <code class="docutils literal notranslate"><span class="pre">std::shared_ptr</span></code>, so a function takes one as a
+<code class="docutils literal notranslate"><span class="pre">std::shared_ptr</span></code> or a reference. A function that is collective, such as
+<code class="docutils literal notranslate"><span class="pre">GlobalCellCount</span></code>, which sums the cells of every rank, is called on every
+rank, as the functions of <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> are.</p>
+</section>
+<section id="python-module">
+<h2>Python module<a class="headerlink" href="#python-module" title="Link to this heading"></a></h2>
+<p>The module’s source calls the binding function, after it imports <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code>:</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="c1">// module.cc</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"myapp.h"</span>
+
+<span class="n">PYBIND11_MODULE</span><span class="p">(</span><span class="n">myapp</span><span class="p">,</span><span class="w"> </span><span class="n">m</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">// pyopensn checks mpi4py, selects the GPU, initializes PETSc, and registers the OpenSn</span>
+<span class="w">  </span><span class="c1">// classes that myapp uses.</span>
+<span class="w">  </span><span class="n">py</span><span class="o">::</span><span class="n">module_</span><span class="o">::</span><span class="k">import</span><span class="p">(</span><span class="s">"pyopensn"</span><span class="p">);</span>
+<span class="w">  </span><span class="n">WrapMyApp</span><span class="p">(</span><span class="n">m</span><span class="p">);</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>The module links only <code class="docutils literal notranslate"><span class="pre">opensn::opensn</span></code>:</p>
+<div class="highlight-cmake notranslate"><div class="highlight"><pre><span></span><span class="nb">find_package</span><span class="p">(</span><span class="s">OpenSn</span><span class="w"> </span><span class="s">CONFIG</span><span class="w"> </span><span class="s">REQUIRED</span><span class="p">)</span>
+
+<span class="nb">pybind11_add_module</span><span class="p">(</span><span class="s">myapp</span><span class="w"> </span><span class="s">module.cc</span><span class="w"> </span><span class="s">myapp.cc</span><span class="p">)</span>
+<span class="nb">target_link_libraries</span><span class="p">(</span><span class="s">myapp</span><span class="w"> </span><span class="s">PRIVATE</span><span class="w"> </span><span class="s">opensn::opensn</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">opensn::opensn</span></code> is a shared library, so the module and <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> share
+one copy of <strong>OpenSn</strong>. The module does not link <code class="docutils literal notranslate"><span class="pre">opensn::libopensnpy</span></code>, which
+holds the console, or <code class="docutils literal notranslate"><span class="pre">opensn::libopensnpy_bindings</span></code>, the bindings that
+<code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> already contains.</p>
+<p>An input imports the module as it imports <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">mpi4py</span><span class="w"> </span><span class="kn">import</span> <span class="n">MPI</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">OrthogonalMeshGenerator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">myapp</span><span class="w"> </span><span class="kn">import</span> <span class="n">GlobalCellCount</span>
+
+<span class="n">nodes</span> <span class="o">=</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]</span>
+<span class="n">grid</span> <span class="o">=</span> <span class="n">OrthogonalMeshGenerator</span><span class="p">(</span><span class="n">node_sets</span><span class="o">=</span><span class="p">[</span><span class="n">nodes</span><span class="p">,</span> <span class="n">nodes</span><span class="p">])</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+<span class="n">num_cells</span> <span class="o">=</span> <span class="n">GlobalCellCount</span><span class="p">(</span><span class="n">grid</span><span class="p">)</span>
+<span class="k">if</span> <span class="n">MPI</span><span class="o">.</span><span class="n">COMM_WORLD</span><span class="o">.</span><span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">num_cells</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>and runs with Python, with the directory of the installed <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> and the
+directory of the module on <code class="docutils literal notranslate"><span class="pre">PYTHONPATH</span></code>:</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">PYTHONPATH</span><span class="o">=</span>&lt;OpenSn_PYTHON_DIR&gt;:&lt;module<span class="w"> </span>directory&gt;<span class="si">${</span><span class="nv">PYTHONPATH</span><span class="p">:+:</span><span class="nv">$PYTHONPATH</span><span class="si">}</span>
+mpiexec<span class="w"> </span>-n<span class="w"> </span><span class="m">4</span><span class="w"> </span>python3<span class="w"> </span>input.py
+</pre></div>
+</div>
+<p>As with <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code>, <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> initializes and finalizes MPI, and
+<code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> initializes and finalizes PETSc. The module does neither.</p>
+</section>
+<section id="console-application">
+<h2>Console application<a class="headerlink" href="#console-application" title="Link to this heading"></a></h2>
+<p>A console application provides its module as a built-in module, as the console
+provides <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code>, with the name of the Python module. Inputs then import
+the application’s classes the same way in the console and with the module.
+Python finds a built-in module before any package on its path, so an input run
+by the console cannot import an installed package with the same name. Give the
+module a distinctive name, for example one that starts with <code class="docutils literal notranslate"><span class="pre">opensn_</span></code>.
+<code class="docutils literal notranslate"><span class="pre">PYBIND11_EMBEDDED_MODULE</span></code> registers the module before <code class="docutils literal notranslate"><span class="pre">main</span></code> runs, so
+before Python starts. <code class="docutils literal notranslate"><span class="pre">main</span></code> returns <code class="docutils literal notranslate"><span class="pre">RunConsole</span></code>, which runs the
+application as <code class="docutils literal notranslate"><span class="pre">opensn</span></code> runs:</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="c1">// main.cc</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"myapp.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"python/lib/py_app.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"python/lib/run_console.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;pybind11/embed.h&gt;</span>
+
+<span class="n">PYBIND11_EMBEDDED_MODULE</span><span class="p">(</span><span class="n">myapp</span><span class="p">,</span><span class="w"> </span><span class="n">m</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="n">py</span><span class="o">::</span><span class="n">module_</span><span class="o">::</span><span class="k">import</span><span class="p">(</span><span class="s">"pyopensn"</span><span class="p">);</span>
+<span class="w">  </span><span class="n">WrapMyApp</span><span class="p">(</span><span class="n">m</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kt">int</span>
+<span class="n">main</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="kt">char</span><span class="o">**</span><span class="w"> </span><span class="n">argv</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">opensnpy</span><span class="o">::</span><span class="n">RunConsole</span><span class="o">&lt;</span><span class="n">opensnpy</span><span class="o">::</span><span class="n">PyApp</span><span class="o">&gt;</span><span class="p">(</span><span class="n">argc</span><span class="p">,</span><span class="w"> </span><span class="n">argv</span><span class="p">);</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">RunConsole</span></code> starts Python, checks <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code>, initializes MPI, selects each
+rank’s GPU, and initializes PETSc, in the order that the console requires. It
+then runs the application, and stops Python, PETSc, and MPI, in that order, so
+that the Python objects that hold <strong>OpenSn</strong> objects are destroyed while PETSc
+and MPI are active. An input that finalizes MPI, for example with
+<code class="docutils literal notranslate"><span class="pre">MPI.Finalize()</span></code>, stops the run with an error. <code class="docutils literal notranslate"><span class="pre">main</span></code> does not start any of
+them itself.</p>
+<p>The executable links <code class="docutils literal notranslate"><span class="pre">opensn::opensn</span></code> and <code class="docutils literal notranslate"><span class="pre">opensn::libopensnpy</span></code>:</p>
+<div class="highlight-cmake notranslate"><div class="highlight"><pre><span></span><span class="nb">find_package</span><span class="p">(</span><span class="s">OpenSn</span><span class="w"> </span><span class="s">CONFIG</span><span class="w"> </span><span class="s">REQUIRED</span><span class="p">)</span>
+
+<span class="nb">add_executable</span><span class="p">(</span><span class="s">myapp_exec</span><span class="w"> </span><span class="s">main.cc</span><span class="w"> </span><span class="s">myapp.cc</span><span class="p">)</span>
+<span class="nb">target_link_libraries</span><span class="p">(</span><span class="s">myapp_exec</span><span class="w"> </span><span class="s">PRIVATE</span><span class="w"> </span><span class="s">opensn::opensn</span><span class="w"> </span><span class="s">opensn::libopensnpy</span><span class="p">)</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">opensn::libopensnpy</span></code> holds the console and links
+<code class="docutils literal notranslate"><span class="pre">opensn::libopensnpy_bindings</span></code>, so the executable provides <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code>
+without the Python module. The input of the Python module runs unchanged with
+the executable:</p>
+<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>mpiexec<span class="w"> </span>-n<span class="w"> </span><span class="m">4</span><span class="w"> </span>./myapp_exec<span class="w"> </span>-i<span class="w"> </span>input.py
+</pre></div>
+</div>
+<p>The executable accepts the command-line options of <code class="docutils literal notranslate"><span class="pre">opensn</span></code>.</p>
+<section id="applications-that-used-console-bindmodule">
+<h3>Applications that used <code class="docutils literal notranslate"><span class="pre">Console::BindModule</span></code><a class="headerlink" href="#applications-that-used-console-bindmodule" title="Link to this heading"></a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">Console::BindModule</span></code> bound an application’s classes in the submodule
+<code class="docutils literal notranslate"><span class="pre">pyopensn.&lt;name&gt;</span></code>, and in the input’s globals. It is removed, so that the
+inputs of an application are the same with the console and with its Python
+module. To update an application:</p>
+<ol class="arabic simple">
+<li><p>Register the module with <code class="docutils literal notranslate"><span class="pre">PYBIND11_EMBEDDED_MODULE</span></code>, as above, instead of
+calling <code class="docutils literal notranslate"><span class="pre">BindModule</span></code> in the constructor of a class derived from
+<code class="docutils literal notranslate"><span class="pre">opensnpy::PyApp</span></code>. <code class="docutils literal notranslate"><span class="pre">main</span></code> then returns
+<code class="docutils literal notranslate"><span class="pre">RunConsole&lt;opensnpy::PyApp&gt;</span></code>, unless the class does more.</p></li>
+<li><p>In the inputs, replace <code class="docutils literal notranslate"><span class="pre">from</span> <span class="pre">pyopensn.&lt;name&gt;</span> <span class="pre">import</span> <span class="pre">...</span></code> with
+<code class="docutils literal notranslate"><span class="pre">from</span> <span class="pre">&lt;module&gt;</span> <span class="pre">import</span> <span class="pre">...</span></code>. Inputs that used the classes without importing
+them import them now.</p></li>
+</ol>
+</section>
+</section>
+<section id="providing-both">
+<h2>Providing both<a class="headerlink" href="#providing-both" title="Link to this heading"></a></h2>
+<p>An application that provides both builds the module and the executable from
+the same binding function, with both targets in one <code class="docutils literal notranslate"><span class="pre">CMakeLists.txt</span></code>:</p>
+<div class="highlight-cmake notranslate"><div class="highlight"><pre><span></span><span class="nb">find_package</span><span class="p">(</span><span class="s">OpenSn</span><span class="w"> </span><span class="s">CONFIG</span><span class="w"> </span><span class="s">REQUIRED</span><span class="p">)</span>
+
+<span class="nb">pybind11_add_module</span><span class="p">(</span><span class="s">myapp</span><span class="w"> </span><span class="s">module.cc</span><span class="w"> </span><span class="s">myapp.cc</span><span class="p">)</span>
+<span class="nb">target_link_libraries</span><span class="p">(</span><span class="s">myapp</span><span class="w"> </span><span class="s">PRIVATE</span><span class="w"> </span><span class="s">opensn::opensn</span><span class="p">)</span>
+
+<span class="nb">add_executable</span><span class="p">(</span><span class="s">myapp_exec</span><span class="w"> </span><span class="s">main.cc</span><span class="w"> </span><span class="s">myapp.cc</span><span class="p">)</span>
+<span class="nb">target_link_libraries</span><span class="p">(</span><span class="s">myapp_exec</span><span class="w"> </span><span class="s">PRIVATE</span><span class="w"> </span><span class="s">opensn::opensn</span><span class="w"> </span><span class="s">opensn::libopensnpy</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Their inputs are the same. The console provides the built-in module <code class="docutils literal notranslate"><span class="pre">myapp</span></code>
+before it searches Python’s path, so it does not load the Python module, even
+if it is installed.</p>
+</section>
+<section id="testing">
+<h2>Testing<a class="headerlink" href="#testing" title="Link to this heading"></a></h2>
+<p>An application tests its inputs with the regression runner of <strong>OpenSn</strong>,
+<code class="docutils literal notranslate"><span class="pre">test/run_tests</span></code>, and <code class="docutils literal notranslate"><span class="pre">tests.json</span></code> files beside the inputs, as <strong>OpenSn</strong>
+does. The runner runs the inputs with the console application with
+<code class="docutils literal notranslate"><span class="pre">--exe</span> <span class="pre">&lt;path</span> <span class="pre">to</span> <span class="pre">the</span> <span class="pre">executable&gt;</span></code>, and with the Python module with
+<code class="docutils literal notranslate"><span class="pre">--engine=module</span></code>, with <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> and the application’s module on
+<code class="docutils literal notranslate"><span class="pre">PYTHONPATH</span></code>.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="py_bindings.html" class="btn btn-neutral float-left" title="Binding C++ classes to Python" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../appendices/index.html" class="btn btn-neutral float-right" title="Appendices" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

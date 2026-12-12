@@ -30,7 +30,7 @@
     "rank = MPI.COMM_WORLD.rank\n",
     "\n",
     "from pyopensn.aquad import GLCProductQuadrature2DXY\n",
-    "from pyopensn.context import Finalize, UseColor\n",
+    "from pyopensn.context import UseColor\n",
     "from pyopensn.fieldfunc import FieldFunctionInterpolationVolume\n",
     "from pyopensn.logvol import RPPLogicalVolume\n",
     "from pyopensn.mesh import OrthogonalMeshGenerator\n",
@@ -266,23 +266,6 @@
     "## Next steps\n",
     "\n",
     "Compare diagonal and axis-aligned slices of the two-dimensional solution with the one-dimensional Reed flux. You can also refine the mesh near the absorber and void interfaces or increase the azimuthal quadrature to study ray effects."
-   ]
-  },
-  {
-   "cell_type": "code",
-   "execution_count": null,
-   "id": "037f880b",
-   "metadata": {},
-   "outputs": [],
-   "source": [
-    "import sys\n",
-    "\n",
-    "if \"IPython\" in sys.modules:\n",
-    "    from IPython import get_ipython\n",
-    "\n",
-    "    if get_ipython() is not None:\n",
-    "        Finalize()\n",
-    "        MPI.Finalize()"
    ]
   }
  ],

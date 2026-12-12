@@ -54,7 +54,7 @@
         </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
               <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="../../../install/index.html">Quick Install Guide</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../../userguide/index.html">OpenSn User Guide (Draft)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../userguide/index.html">OpenSn User Guide</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../theory/index.html">Theory Manual</a></li>
 <li class="toctree-l1 current"><a class="reference internal" href="../../index.html">Tutorials</a><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="../../foundations/index.html">1. Foundations</a></li>
@@ -133,7 +133,6 @@ and hold <span class="math notranslate nohighlight">\(N_y=8\)</span> fixed.</p>
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">mpi4py</span><span class="w"> </span><span class="kn">import</span> <span class="n">MPI</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.aquad</span><span class="w"> </span><span class="kn">import</span> <span class="n">GLCProductQuadrature2DXY</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.context</span><span class="w"> </span><span class="kn">import</span> <span class="n">Finalize</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.fieldfunc</span><span class="w"> </span><span class="kn">import</span> <span class="n">FieldFunctionInterpolationPoint</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.math</span><span class="w"> </span><span class="kn">import</span> <span class="n">Vector3</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">OrthogonalMeshGenerator</span>
@@ -193,7 +192,6 @@ and hold <span class="math notranslate nohighlight">\(N_y=8\)</span> fixed.</p>
         <span class="n">only_scalar_flux</span><span class="o">=</span><span class="kc">True</span>
     <span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
     <span class="k">return</span> <span class="n">leakage</span><span class="p">,</span> <span class="n">scalar_flux</span>
-
 
 <span class="k">def</span><span class="w"> </span><span class="nf">scalar_flux_l2_difference</span><span class="p">(</span><span class="n">coarse_flux</span><span class="p">,</span> <span class="n">fine_flux</span><span class="p">,</span> <span class="n">fine_nx</span><span class="p">,</span> <span class="n">ny</span><span class="o">=</span><span class="mi">8</span><span class="p">):</span>
     <span class="n">coarse_interpolator</span> <span class="o">=</span> <span class="n">FieldFunctionInterpolationPoint</span><span class="p">()</span>
@@ -369,15 +367,6 @@ second-order convergence for the scalar-flux field in <span class="math notransl
     <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
     <span class="n">fig</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
     <span class="c1"># fig.savefig("images/spatial_convergence.png", dpi=200, bbox_inches="tight")</span>
-
-<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
-
-<span class="k">if</span> <span class="s2">"IPython"</span> <span class="ow">in</span> <span class="n">sys</span><span class="o">.</span><span class="n">modules</span><span class="p">:</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">IPython</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_ipython</span>
-
-    <span class="k">if</span> <span class="n">get_ipython</span><span class="p">()</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">Finalize</span><span class="p">()</span>
-        <span class="n">MPI</span><span class="o">.</span><span class="n">Finalize</span><span class="p">()</span>
 </pre></div>
 </div>
 </div>

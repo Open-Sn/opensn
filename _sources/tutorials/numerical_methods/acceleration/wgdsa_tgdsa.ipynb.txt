@@ -37,7 +37,6 @@
     "\n",
     "from mpi4py import MPI\n",
     "from pyopensn.aquad import GLCProductQuadrature2DXY\n",
-    "from pyopensn.context import Finalize\n",
     "from pyopensn.logvol import RPPLogicalVolume\n",
     "from pyopensn.mesh import KBAGraphPartitioner, OrthogonalMeshGenerator\n",
     "from pyopensn.post import VolumePostprocessor\n",
@@ -313,33 +312,6 @@
     "![Energy-summed and thermal-group scalar flux from the source-detector WGDSA+TGDSA solve](images/wgdsa_tgdsa_flux.png)\n",
     "\n",
     "*Scalar flux from the combined WGDSA+TGDSA solve on a logarithmic scale: the sum over all 12 groups (left) and the thermal group 11 (right). Each 0.5 cm cell is drawn with its piecewise-linear discontinuous (PWLD) solution, the bilinear field defined by the cell's four nodal values. Dashed squares mark the source and the He-3 detector. The thermal flux is depressed inside the absorbing source and detector regions.*"
-   ]
-  },
-  {
-   "cell_type": "markdown",
-   "id": "finalize-text",
-   "metadata": {},
-   "source": [
-    "## Finalize (for Jupyter Notebook only)\n",
-    "\n",
-    "In script mode, PyOpenSn handles finalization automatically. In a Jupyter kernel, finalize OpenSn before MPI."
-   ]
-  },
-  {
-   "cell_type": "code",
-   "execution_count": null,
-   "id": "finalize",
-   "metadata": {},
-   "outputs": [],
-   "source": [
-    "import sys\n",
-    "\n",
-    "if \"IPython\" in sys.modules:\n",
-    "    from IPython import get_ipython\n",
-    "\n",
-    "    if get_ipython() is not None:\n",
-    "        Finalize()\n",
-    "        MPI.Finalize()"
    ]
   }
  ],

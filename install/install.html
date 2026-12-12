@@ -26,7 +26,7 @@
     <script src="../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="OpenSn User Guide (Draft)" href="../userguide/index.html" />
+    <link rel="next" title="OpenSn User Guide" href="../userguide/index.html" />
     <link rel="prev" title="Quick Install Guide" href="index.html" /> 
 </head>
 
@@ -71,7 +71,7 @@
 </li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="../userguide/index.html">OpenSn User Guide (Draft)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../userguide/index.html">OpenSn User Guide</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../theory/index.html">Theory Manual</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../tutorials/index.html">Tutorials</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../capi/rst/index.html">C++ API</a></li>
@@ -359,12 +359,11 @@ neither initializes nor finalizes MPI in the console:</p>
 <span class="n">size</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">COMM_WORLD</span><span class="o">.</span><span class="n">size</span>
 </pre></div>
 </div>
-<p>Finalization differs. In the console, <code class="docutils literal notranslate"><span class="pre">context.Finalize</span></code> does nothing, and
-an input that calls <code class="docutils literal notranslate"><span class="pre">MPI.Finalize()</span></code> stops the console with an error. A
-notebook that finalizes OpenSn and MPI itself, as Jupyter requires, does so
-only when it runs under IPython, as the documentation of
-<code class="docutils literal notranslate"><span class="pre">context.Finalize</span></code> shows. The same input then runs in the console and with
-the module.</p>
+<p>Finalization is the same. The console finalizes OpenSn, PETSc, and MPI after
+the input ends, and the module when Python exits, also in a Jupyter kernel that
+shuts down. Both do so after the input’s objects, which use PETSc and MPI, are
+destroyed. An input finalizes nothing itself. An input that calls
+<code class="docutils literal notranslate"><span class="pre">MPI.Finalize()</span></code> stops with an error.</p>
 </section>
 <section id="gpu-builds">
 <h3>GPU builds<a class="headerlink" href="#gpu-builds" title="Link to this heading"></a></h3>
@@ -388,6 +387,15 @@ these commands from the top of the OpenSn source tree, which contains
 python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--no-build-isolation<span class="w"> </span>.
 </pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">cmake</span> <span class="pre">--install</span></code> of a build configured with
+<code class="docutils literal notranslate"><span class="pre">-DOPENSN_WITH_PYTHON_MODULE=ON</span></code> also installs the module, under the install
+prefix in <code class="docutils literal notranslate"><span class="pre">&lt;libdir&gt;/pythonX.Y/site-packages</span></code>, where <code class="docutils literal notranslate"><span class="pre">&lt;libdir&gt;</span></code> is the
+library directory of the installation, usually <code class="docutils literal notranslate"><span class="pre">lib</span></code> or <code class="docutils literal notranslate"><span class="pre">lib64</span></code>, and <code class="docutils literal notranslate"><span class="pre">X.Y</span></code>
+is the Python version.
+<code class="docutils literal notranslate"><span class="pre">-DOPENSN_PYTHON_INSTALL_DIR</span></code> sets another directory, relative to the prefix
+or absolute. Add the directory to <code class="docutils literal notranslate"><span class="pre">PYTHONPATH</span></code>. An application that builds its
+own Python module uses this installation, not pip’s (see
+<a class="reference internal" href="../devguide/applications.html"><span class="doc">Developing Applications</span></a>).</p>
 <p>By default, pip builds in a separate environment with packages that it
 downloads, including <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> from a binary package. The build would then
 check and compile against that <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> instead of the one built with the MPI
@@ -452,7 +460,7 @@ opening <code class="docutils literal notranslate"><span class="pre">doc/build/h
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
         <a href="index.html" class="btn btn-neutral float-left" title="Quick Install Guide" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="../userguide/index.html" class="btn btn-neutral float-right" title="OpenSn User Guide (Draft)" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="../userguide/index.html" class="btn btn-neutral float-right" title="OpenSn User Guide" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

@@ -53,7 +53,7 @@
         </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
               <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="../../install/index.html">Quick Install Guide</a></li>
-<li class="toctree-l1"><a class="reference internal" href="../../userguide/index.html">OpenSn User Guide (Draft)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../userguide/index.html">OpenSn User Guide</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../theory/index.html">Theory Manual</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../tutorials/index.html">Tutorials</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../capi/rst/index.html">C++ API</a></li>
@@ -1029,13 +1029,14 @@ support <code class="docutils literal notranslate"><span class="pre">'polar'</sp
 </dd>
 </dl>
 </li>
-<li><p>inner_linear_method: {‘classic_richardson’, ‘petsc_richardson’,
-‘petsc_gmres’, ‘petsc_fgmres’, ‘petsc_bicgstab’}, default=’petsc_richardson’</p>
-<blockquote>
-<div><p>Iterative method used for inner linear solves. <code class="docutils literal notranslate"><span class="pre">'petsc_fgmres'</span></code> is flexible
-GMRES with right preconditioning; it remains exact when the WGDSA/TGDSA
-preconditioner solves its diffusion system only approximately.</p>
-</div></blockquote>
+<li><dl class="simple">
+<dt>inner_linear_method: str, default=’petsc_richardson’</dt><dd><p>Iterative method used for inner linear solves: <code class="docutils literal notranslate"><span class="pre">'classic_richardson'</span></code>,
+<code class="docutils literal notranslate"><span class="pre">'petsc_richardson'</span></code>, <code class="docutils literal notranslate"><span class="pre">'petsc_gmres'</span></code>, <code class="docutils literal notranslate"><span class="pre">'petsc_fgmres'</span></code>, or
+<code class="docutils literal notranslate"><span class="pre">'petsc_bicgstab'</span></code>. <code class="docutils literal notranslate"><span class="pre">'petsc_fgmres'</span></code> is flexible GMRES with right
+preconditioning. It remains exact when the WGDSA or TGDSA preconditioner solves
+its diffusion system only approximately.</p>
+</dd>
+</dl>
 </li>
 <li><dl class="simple">
 <dt>l_abs_tol: float, default=1.0e-6</dt><dd><p>Inner linear solver absolute residual tolerance.</p>

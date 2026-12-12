@@ -34,7 +34,6 @@
     "import math\n",
     "from mpi4py import MPI\n",
     "from pyopensn.aquad import GLProductQuadrature1DSlab\n",
-    "from pyopensn.context import Finalize\n",
     "from pyopensn.mesh import OrthogonalMeshGenerator\n",
     "from pyopensn.post import VolumePostprocessor\n",
     "from pyopensn.solver import DiscreteOrdinatesProblem, TransientSolver\n",
@@ -130,16 +129,7 @@
     "    print(f\"Transient relative error={relative_error:.8e}\")\n",
     "    print(f\"Transient inventory residual={inventory_residual:.8e}\")\n",
     "assert relative_error < 1.0e-2\n",
-    "assert abs(inventory_residual) < 1.0e-12\n",
-    "\n",
-    "import sys\n",
-    "\n",
-    "if \"IPython\" in sys.modules:\n",
-    "    from IPython import get_ipython\n",
-    "\n",
-    "    if get_ipython() is not None:\n",
-    "        Finalize()\n",
-    "        MPI.Finalize()"
+    "assert abs(inventory_residual) < 1.0e-12"
    ]
   }
  ],

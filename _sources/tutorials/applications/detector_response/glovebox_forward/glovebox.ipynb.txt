@@ -84,7 +84,6 @@
     "import math\n",
     "import numpy as np\n",
     "\n",
-    "\n",
     "from pyopensn.mesh import FromFileMeshGenerator, PETScGraphPartitioner\n",
     "from pyopensn.xs import MultiGroupXS\n",
     "from pyopensn.source import VolumetricSource\n",
@@ -96,7 +95,7 @@
     "                               FieldFunctionInterpolationLine, \\\n",
     "                               FieldFunctionGridBased\n",
     "from pyopensn.logvol import RCCLogicalVolume\n",
-    "from pyopensn.context import UseColor, Finalize\n"
+    "from pyopensn.context import UseColor"
    ]
   },
   {
@@ -620,38 +619,11 @@
    ]
   },
   {
-   "cell_type": "markdown",
-   "metadata": {},
-   "source": [
-    "## Finalize (for Jupyter Notebook only)\n",
-    "\n",
-    "In Python script mode, PyOpenSn automatically handles environment termination. However, this\n",
-    "automatic finalization does not occur when running in a Jupyter notebook, so explicit finalization\n",
-    "of the environment at the end of the notebook is required. Do not call the finalization in Python\n",
-    "script mode, or in console mode.\n",
-    "\n",
-    "Note that PyOpenSn's finalization must be called before MPI's finalization.\n"
-   ]
-  },
-  {
    "cell_type": "code",
    "execution_count": null,
    "metadata": {},
    "outputs": [],
    "source": [
-    "import sys\n",
-    "\n",
-    "def finalize_env():\n",
-    "    Finalize()\n",
-    "    MPI.Finalize()\n",
-    "\n",
-    "if \"IPython\" in sys.modules:\n",
-    "    from IPython import get_ipython\n",
-    "\n",
-    "    ipython_instance = get_ipython()\n",
-    "    if ipython_instance is not None:\n",
-    "        ipython_instance.events.register(\"post_execute\", finalize_env)\n",
-    "\n",
     "# Every rank must finish reading the files before rank 0 removes them\n",
     "barrier()\n",
     "if rank == 0:\n",
