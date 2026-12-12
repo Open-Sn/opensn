@@ -326,6 +326,26 @@ TEST(ParametersTest, ScopeReachesEveryParameter)
   EXPECT_THAT(message, HasSubstr("-1 is negative"));
 }
 
+// A parameter that is changed to optional or required keeps the scope of its block, so reading its
+// default reports the scope without an assignment.
+TEST(ParametersTest, ChangedParameterKeepsTheScope)
+{
+  using ::testing::StartsWith;
+
+  InputParameters params;
+  params.SetObjectType("test::Object");
+  params.AddRequiredParameter<int>("count", "Count");
+  params.AddOptionalParameter("limit", 1, "Limit");
+
+  params.ChangeExistingParamToOptional("count", -1);
+  EXPECT_EQ(params.GetParam("count").GetErrorOriginScope(), "test::Object");
+  EXPECT_THAT(ThrownMessage<std::logic_error>([&] { params.GetParamValue<unsigned int>("count"); }),
+              StartsWith("test::Object: Parameter \"count\": "));
+
+  params.ChangeExistingParamToRequired<int>("limit");
+  EXPECT_EQ(params.GetParam("limit").GetErrorOriginScope(), "test::Object");
+}
+
 // The object type of a block is also its error scope.
 TEST(ParametersTest, ObjectTypeIsTheScope)
 {

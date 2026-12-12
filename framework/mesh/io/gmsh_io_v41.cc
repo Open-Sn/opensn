@@ -411,7 +411,8 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
     }
 
     if (not IsElementSupported(element_type))
-      throw std::logic_error(fname + ": Found unsupported element type.");
+      throw std::logic_error(fname + ": Found unsupported element type " +
+                             std::to_string(element_type) + ".");
 
     for (size_t i = 0; i < num_elems_in_block; ++i)
       std::getline(file, file_line);
@@ -959,7 +960,8 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
         }
 
         if (not IsElementSupported(element_type))
-          throw std::logic_error(fname + ": Found unsupported element type.");
+          throw std::logic_error(fname + ": Found unsupported element type " +
+                                 std::to_string(element_type) + ".");
 
         int physical_reg = -1;
         if (entity_dim == 1)

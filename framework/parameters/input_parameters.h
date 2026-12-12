@@ -84,6 +84,8 @@ public:
   {
     auto& param = GetParam(name);
     param = ParameterBlock(name, value);
+    // The replacement keeps the scope that AddParameter gave the parameter.
+    param.SetErrorOriginScope(GetErrorOriginScope());
     parameter_class_tags_[name] = InputParameterTag::OPTIONAL;
     if (not doc_string.empty())
       parameter_doc_string_[name] = doc_string;
@@ -94,6 +96,8 @@ public:
   {
     auto& param = GetParam(name);
     param = ParameterBlock(name, Varying::DefaultValue<T>());
+    // The replacement keeps the scope that AddParameter gave the parameter.
+    param.SetErrorOriginScope(GetErrorOriginScope());
     parameter_class_tags_[name] = InputParameterTag::REQUIRED;
     if (not doc_string.empty())
       parameter_doc_string_[name] = doc_string;

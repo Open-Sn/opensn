@@ -204,7 +204,8 @@ MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
     }
 
     if (not IsElementSupported(element_type))
-      throw std::logic_error(fname + ": Found unsupported element type.");
+      throw std::logic_error(fname + ": Found unsupported element type " +
+                             std::to_string(element_type) + ".");
   }
 
   // Read element data
