@@ -77,13 +77,17 @@ RunConsole(int argc,
         retval = run(world, argc, argv);
     }
   }
+  // An exception can end the program on some ranks only, while the others wait for them in a
+  // collective, so every rank stops, as for an error in the input.
   catch (const std::exception& error)
   {
     opensn::log.LogAllError() << opensn::no_prefix << error.what();
+    world.abort(EXIT_FAILURE);
   }
   catch (...)
   {
     opensn::log.LogAllError() << opensn::no_prefix << "Unknown fatal error";
+    world.abort(EXIT_FAILURE);
   }
 
   py::finalize_interpreter();

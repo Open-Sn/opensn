@@ -247,7 +247,8 @@ third-party false positive, and scope the suppression narrowly.
   finalizes MPI. An input that calls `MPI.Finalize()` stops at the call,
   instead of crashing when its objects are destroyed after MPI.
 - An uncaught Python exception aborts every rank in both modes. The console
-  catches it while it runs the input. The module installs a `sys.excepthook`
+  catches it while it runs the input. A C++ exception that escapes the
+  program run by `RunConsole` also aborts every rank. The module installs a `sys.excepthook`
   that prints the traceback and, with more than one rank, aborts. Without the
   abort, the other ranks would wait for the failed rank in a collective.
 - `SystemExit`, which `sys.exit()` raises, differs. The console reports it like
