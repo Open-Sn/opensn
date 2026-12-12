@@ -34,9 +34,10 @@ Install **OpenSn** with ``cmake --install``. A console application needs only
 the console, which **OpenSn** builds by default. A Python module also needs the
 ``pyopensn`` of the same installation. Build **OpenSn** with
 ``-DOPENSN_WITH_PYTHON_MODULE=ON``, and ``cmake --install`` installs
-``pyopensn`` in ``<prefix>/lib/pythonX.Y/site-packages``, where ``X.Y`` is the
-version of the Python that built it, or in the directory that
-``OPENSN_PYTHON_INSTALL_DIR`` names. The application's module and ``pyopensn``
+``pyopensn`` in ``<prefix>/<libdir>/pythonX.Y/site-packages``, where
+``<libdir>`` is the library directory of the installation, usually ``lib`` or
+``lib64``, and ``X.Y`` is the version of the Python that built it, or in the
+directory that ``OPENSN_PYTHON_INSTALL_DIR`` names. The application's module and ``pyopensn``
 must load the same ``libopensn``. A ``pyopensn`` that pip installed has a
 ``libopensn`` of its own, so do not use it with an application's module.
 

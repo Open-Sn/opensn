@@ -335,7 +335,9 @@ these commands from the top of the OpenSn source tree, which contains
 
 ``cmake --install`` of a build configured with
 ``-DOPENSN_WITH_PYTHON_MODULE=ON`` also installs the module, under the install
-prefix in ``lib/pythonX.Y/site-packages``, where ``X.Y`` is the Python version.
+prefix in ``<libdir>/pythonX.Y/site-packages``, where ``<libdir>`` is the
+library directory of the installation, usually ``lib`` or ``lib64``, and ``X.Y``
+is the Python version.
 ``-DOPENSN_PYTHON_INSTALL_DIR`` sets another directory, relative to the prefix
 or absolute. Add the directory to ``PYTHONPATH``. An application that builds its
 own Python module uses this installation, not pip's (see
