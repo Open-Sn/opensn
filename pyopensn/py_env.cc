@@ -96,6 +96,8 @@ PyEnv::PyEnv()
     throw std::runtime_error("PETSc failed to initialize");
   log.SetColorEnabled(false);
   Initialize();
+  // Last, so that MPI_Finalize stops the run only while this environment is active.
+  opensnpy::StopRunIfInputFinalizesMPI();
 }
 
 PyEnv::~PyEnv()
@@ -103,6 +105,8 @@ PyEnv::~PyEnv()
   // Finalize the run
   Finalize();
   ::PetscFinalize();
+  // mpi4py finalizes MPI after Python exits.
+  opensnpy::AllowMPIFinalize();
   // Flush Caliper report
   cali_mgr.flush();
   // Print memory usage and execution time

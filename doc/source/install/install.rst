@@ -299,12 +299,11 @@ neither initializes nor finalizes MPI in the console:
    rank = MPI.COMM_WORLD.rank
    size = MPI.COMM_WORLD.size
 
-Finalization differs. In the console, ``context.Finalize`` does nothing, and
-an input that calls ``MPI.Finalize()`` stops the console with an error. A
-notebook that finalizes OpenSn and MPI itself, as Jupyter requires, does so
-only when it runs under IPython, as the documentation of
-``context.Finalize`` shows. The same input then runs in the console and with
-the module.
+Finalization is the same. The console finalizes OpenSn, PETSc, and MPI after
+the input ends, and the module when Python exits, also in a Jupyter kernel that
+shuts down. Both do so after the input's objects, which use PETSc and MPI, are
+destroyed. An input finalizes nothing itself. An input that calls
+``MPI.Finalize()`` stops with an error.
 
 GPU builds
 ^^^^^^^^^^

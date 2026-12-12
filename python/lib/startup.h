@@ -37,6 +37,19 @@ std::string CheckMPI4Py();
  */
 bool InitializePETSc();
 
+/**
+ * Makes MPI_Finalize stop the run with an error until AllowMPIFinalize is called. The console and
+ * the module finalize OpenSn, PETSc, and MPI themselves, after the input's objects are destroyed.
+ * An input that finalizes MPI, for example with MPI.Finalize(), would leave those objects, PETSc,
+ * and OpenSn to call MPI after it is finalized. MPI calls the check when MPI_Finalize begins, while
+ * MPI still works, so every rank that finalizes MPI reports the error and the job aborts. Call it
+ * once, after MPI is initialized.
+ */
+void StopRunIfInputFinalizesMPI();
+
+/// Lets MPI_Finalize proceed. A program calls it before it finalizes MPI itself.
+void AllowMPIFinalize();
+
 /// The first line of OpenSn's MPI_Get_library_version, which names the library and its version.
 std::string OpenSnMPILibrary();
 

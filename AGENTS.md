@@ -239,7 +239,13 @@ third-party false positive, and scope the suppression narrowly.
 - The module (`pyopensn`) leaves MPI to mpi4py. mpi4py initializes MPI when it
   is imported. `PyEnv` checks mpi4py, selects the GPU, and initializes PETSc
   when `pyopensn` is imported. At exit, Python destroys its objects, then
-  `PyEnv` finalizes PETSc, then mpi4py finalizes MPI.
+  `PyEnv` finalizes PETSc, then mpi4py finalizes MPI. A Jupyter kernel that
+  shuts down exits the same way.
+- An input finalizes nothing itself, in either mode. `StopRunIfInputFinalizesMPI`
+  (`python/lib/startup.h`) makes `MPI_Finalize` report an error and abort
+  every rank until the program calls `AllowMPIFinalize`, just before it
+  finalizes MPI. An input that calls `MPI.Finalize()` stops at the call,
+  instead of crashing when its objects are destroyed after MPI.
 - An uncaught Python exception aborts every rank in both modes. The console
   catches it while it runs the input. The module installs a `sys.excepthook`
   that prints the traceback and, with more than one rank, aborts. Without the

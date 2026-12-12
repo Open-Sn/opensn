@@ -20,7 +20,8 @@ namespace opensnpy
  * lowest-numbered rank that failed reports it and every rank returns a failure. Otherwise `run` is
  * called with MPI_COMM_WORLD and the command-line arguments. Python then stops, then PETSc, then
  * MPI, so that the Python objects that hold OpenSn objects are destroyed while PETSc and MPI are
- * active. An exception that `run` throws is reported, and the program fails.
+ * active. Until then, an input that finalizes MPI stops the run with an error (see
+ * StopRunIfInputFinalizesMPI). An exception that `run` throws is reported, and the program fails.
  *
  * Call it once, from main, before anything else starts Python, MPI, or PETSc.
  */

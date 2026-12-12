@@ -177,7 +177,9 @@ application as ``opensn`` runs:
 rank's GPU, and initializes PETSc, in the order that the console requires. It
 then runs the application, and stops Python, PETSc, and MPI, in that order, so
 that the Python objects that hold **OpenSn** objects are destroyed while PETSc
-and MPI are active. ``main`` does not start any of them itself.
+and MPI are active. An input that finalizes MPI, for example with
+``MPI.Finalize()``, stops the run with an error. ``main`` does not start any of
+them itself.
 
 The executable links ``opensn::opensn`` and ``opensn::libopensnpy``:
 

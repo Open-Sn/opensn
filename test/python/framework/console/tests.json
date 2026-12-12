@@ -60,5 +60,16 @@
       {"type": "KeyValuePair", "key": "LOG_FROM_PYOPENSN=", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "VECTOR_NORM=", "goldvalue": 5.0, "abs_tol": 0}
     ]
+  },
+  {
+    "file": "mpi_finalize_in_input.py",
+    "comment": "An input that calls MPI.Finalize() while a PETSc groupset solver is alive stops with exit code 1 and an error naming the call, in the console and with the module",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "StrCompare", "key": "MPI_FINALIZE_INPUT_SOLVED"},
+      {"type": "StrCompare", "key": "finalized MPI, for example with MPI.Finalize()"},
+      {"type": "ErrorCode", "error_code": 1}
+    ]
   }
 ]

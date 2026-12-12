@@ -7,7 +7,6 @@
 #include "framework/data_types/vector.h"
 #include <pybind11/pybind11.h>
 #include <cstddef>
-#include <functional>
 #include <unordered_set>
 #include <unordered_map>
 #include <vector>
@@ -196,15 +195,11 @@ construct_from_kwargs(py::kwargs& kwargs,
  * Bind the pyopensn package: its metadata and every submodule. The Python module and the console,
  * which provides pyopensn as a built-in module, both call this, so inputs import the same names in
  * both.
- *
- * \param finalize What pyopensn.context.Finalize does. The module passes the function that
- *        finalizes its environment. The console passes none, so Finalize does nothing, because the
- *        console finalizes OpenSn after the input ends.
  */
-void py_pyopensn(py::module& pyopensn, const std::function<void()>& finalize);
+void py_pyopensn(py::module& pyopensn);
 
-/// Wrap the context components of OpenSn. finalize is what pyopensn.context.Finalize does.
-void py_context(py::module& pyopensn, const std::function<void()>& finalize);
+/// Wrap the context components of OpenSn.
+void py_context(py::module& pyopensn);
 
 /// Wrap the logging functions of OpenSn.
 void WrapLog(py::module& module);

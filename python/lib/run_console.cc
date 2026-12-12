@@ -48,6 +48,9 @@ RunConsole(int argc,
     mpi::Communicator().abort(EXIT_FAILURE);
   }
 
+  // The console finalizes MPI itself, after the input's objects and PETSc.
+  StopRunIfInputFinalizesMPI();
+
   // The ranks may fail the checks differently, for example if Python starts differently on some of
   // them. Every rank takes the same path, and the lowest-numbered rank that failed reports its
   // error.
@@ -86,6 +89,7 @@ RunConsole(int argc,
   py::finalize_interpreter();
   if (petsc_initialized)
     PetscFinalize();
+  AllowMPIFinalize();
   return retval;
 }
 

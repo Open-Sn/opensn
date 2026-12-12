@@ -548,8 +548,7 @@ Settings
 .. note::
 
    In the console, the command-line options listed by ``opensn --help`` also
-   set these. In the console, ``context.Finalize`` does nothing, because the
-   console finalizes OpenSn after the input ends.
+   set these.
 
 Logs
 ^^^^
@@ -583,4 +582,3 @@ Argument vector
    :template: noinit.rst
 
    context.InitializeWithArgv
-   context.Finalize

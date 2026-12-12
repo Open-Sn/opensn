@@ -32,8 +32,7 @@ namespace opensnpy
 // The module does not link libopensnpy, which holds the console, so it never contains it.
 PYBIND11_EMBEDDED_MODULE(pyopensn, pyopensn)
 {
-  // The console finalizes OpenSn after the input ends, so pyopensn.context.Finalize does nothing.
-  opensn::py_pyopensn(pyopensn, {});
+  opensn::py_pyopensn(pyopensn);
 }
 
 Console& console = Console::GetInstance();
@@ -179,33 +178,6 @@ def find(path, names):
 }
 
 void
-Console::ExitIfMPIFinalized(bool root, const char* error)
-{
-  if (not mpi::Environment::is_finalized())
-    return;
-  // std::_Exit does not flush Python's streams, so the input's last output is flushed first.
-  std::ostringstream message;
-  try
-  {
-    py::exec("import sys; sys.stdout.flush(); sys.stderr.flush();");
-  }
-  catch (const py::error_already_set& flush_error)
-  {
-    message << flush_error.what() << "\n";
-  }
-  std::cout << std::flush;
-  if (error != nullptr)
-    message << error << "\n";
-  if (root)
-    message << "The input finalized MPI, for example with MPI.Finalize(). The console finalizes "
-               "MPI after the input ends, and after it destroys the input's objects and "
-               "finalizes PETSc, which need MPI. Remove the call from the input.\n";
-  // terminal-output-ok: MPI is finalized, and the logger calls MPI.
-  std::cerr << message.str() << std::flush;
-  std::_Exit(EXIT_FAILURE);
-}
-
-void
 Console::InitConsole()
 {
   assert(Py_IsInitialized());
@@ -239,14 +211,10 @@ Console::ExecuteFile(const std::string& input_filename) const
     py::exec("import sys; sys.stdout.flush(); sys.stderr.flush();");
     std::cout << std::flush;
     std::cerr << std::flush;
-    ExitIfMPIFinalized(root);
     ReleaseInputObjects();
   }
   catch (const py::error_already_set& e)
   {
-    // The logger and the abort call MPI, so an error after the input finalized MPI is reported
-    // without them.
-    ExitIfMPIFinalized(root, e.what());
     opensn::log.LogAllError() << e.what();
     opensn::mpi_comm.abort(EXIT_FAILURE);
   }
