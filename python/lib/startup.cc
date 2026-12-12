@@ -2,11 +2,17 @@
 // SPDX-License-Identifier: MIT
 
 #include "python/lib/startup.h"
+#include "framework/logging/log.h"
 #include "framework/utils/error.h"
+#include "mpicpp-lite/mpicpp-lite.h"
 #include "petscsys.h"
+#include <pybind11/eval.h>
 #include <mpi.h>
 #include <bit>
 #include <cstdint>
+#include <cstdlib>
+#include <exception>
+#include <string>
 #include <type_traits>
 
 namespace py = pybind11;
@@ -16,6 +22,47 @@ namespace opensnpy
 
 namespace
 {
+
+/// Whether the program lets MPI_Finalize proceed.
+bool&
+MPIFinalizeAllowed()
+{
+  static bool allowed = false;
+  return allowed;
+}
+
+/// Flushes Python's standard streams, if Python runs, and returns the error if that fails.
+std::string
+FlushPythonStreams() noexcept
+{
+  if (Py_IsInitialized() == 0)
+    return {};
+  try
+  {
+    py::gil_scoped_acquire gil;
+    py::exec("import sys; sys.stdout.flush(); sys.stderr.flush()");
+    return {};
+  }
+  catch (const std::exception& error)
+  {
+    return std::string(error.what()) + "\n";
+  }
+}
+
+/// The MPI_COMM_SELF attribute delete function that StopRunIfInputFinalizesMPI registers.
+int
+StopRunOnMPIFinalize(MPI_Comm /*comm*/, int /*keyval*/, void* /*value*/, void* /*extra*/) noexcept
+{
+  if (MPIFinalizeAllowed())
+    return MPI_SUCCESS;
+  // The input's last output comes first.
+  opensn::log.LogAllError() << FlushPythonStreams()
+                            << "The input finalized MPI, for example with MPI.Finalize(). OpenSn "
+                               "finalizes MPI itself, after it destroys the input's objects and "
+                               "finalizes PETSc, which need MPI. Remove the call from the input.";
+  mpicpp_lite::Communicator().abort(EXIT_FAILURE);
+  return MPI_SUCCESS;
+}
 
 /// An MPI handle as an integer, as mpi4py reports handles. MPICH-derived libraries define handles
 /// as integers, Open MPI as pointers.
@@ -116,6 +163,24 @@ InitializePETSc()
       PetscOptionsInsertString(nullptr, "-no_signal_handler") != PETSC_SUCCESS)
     return false;
   return PetscInitializeNoArguments() == PETSC_SUCCESS;
+}
+
+void
+StopRunIfInputFinalizesMPI()
+{
+  // MPI deletes the attributes of MPI_COMM_SELF first when it is finalized, which calls the delete
+  // function. Freeing the key now leaves the attribute, which MPI frees when it deletes it.
+  int keyval = MPI_KEYVAL_INVALID;
+  OpenSnMPICall(
+    MPI_Comm_create_keyval(MPI_COMM_NULL_COPY_FN, StopRunOnMPIFinalize, &keyval, nullptr));
+  OpenSnMPICall(MPI_Comm_set_attr(MPI_COMM_SELF, keyval, nullptr));
+  OpenSnMPICall(MPI_Comm_free_keyval(&keyval));
+}
+
+void
+AllowMPIFinalize()
+{
+  MPIFinalizeAllowed() = true;
 }
 
 std::string

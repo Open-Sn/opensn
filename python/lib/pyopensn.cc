@@ -3,17 +3,16 @@
 
 #include "python/lib/py_wrappers.h"
 #include "config.h"
-#include <functional>
 
 namespace opensn
 {
 
 void
-py_pyopensn(py::module& pyopensn, const std::function<void()>& finalize)
+py_pyopensn(py::module& pyopensn)
 {
   pyopensn.doc() = "Python interface for OpenSn.";
   pyopensn.attr("__version__") = PROJECT_VERSION;
-  py_context(pyopensn, finalize);
+  py_context(pyopensn);
   py_math(pyopensn);
   py_aquad(pyopensn);
   py_mesh(pyopensn);

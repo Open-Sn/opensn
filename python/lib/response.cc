@@ -73,6 +73,7 @@ WrapResEval(py::module& response)
                           Boundary type. Only isotropic boundary sources are supported.
                       - group_strength: List[float] (required)
                           Isotropic incident angular flux per group.
+
                       A boundary may have only one boundary source.
     )"
   );
@@ -278,6 +279,7 @@ WrapResEval(py::module& response)
                     Boundary type. Only isotropic boundary sources are supported.
                 - group_strength: List[float] (required)
                     Isotropic incident angular flux per group.
+
                 A boundary may have only one boundary source.
     )"
     );
@@ -316,6 +318,7 @@ WrapResEval(py::module& response)
               number of ranks wrote them, and their faces are distributed over the current ranks.
               Any rank may read any file, so the files must be on a file system that every rank
               can access.
+
         Flux-moment and angular-flux files must also match the problem's quadrature and groups.
         Adjoint data must be in physical orientation, as written after its solver finished.
         Forward data is also accepted.
@@ -369,6 +372,7 @@ WrapResEval(py::module& response)
               Boundary type. Only isotropic boundary sources are supported.
           - group_strength: List[float] (required)
               Isotropic incident angular flux per group.
+
           A boundary may have only one boundary source.
     )"
   );

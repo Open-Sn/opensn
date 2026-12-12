@@ -17,5 +17,5 @@ PYBIND11_MODULE(pyopensn, pyopensn)
     ::Py_AtExit([]() noexcept { PyEnv::p_default_env.reset(); });
   }
 
-  py_pyopensn(pyopensn, [] { PyEnv::p_default_env.reset(); });
+  py_pyopensn(pyopensn);
 }

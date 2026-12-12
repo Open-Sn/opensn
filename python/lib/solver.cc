@@ -1430,19 +1430,19 @@ WrapLBS(py::module& slv)
               Two-entry list with the first and last group id for the groupset, e.g. ``[0, 3]``.
           - angular_quadrature: pyopensn.aquad.AngularQuadrature, optional
               Handle to an angular quadrature.
-          - angle_aggregation_type: {'polar', 'single', 'azimuthal', 'quadrant', 'octant'},
-            default='single'
-              Angle aggregation method to use during sweeping. ``'quadrant'`` (2D) and
+          - angle_aggregation_type: str, default='single'
+              Angle aggregation method to use during sweeping: ``'polar'``, ``'single'``,
+              ``'azimuthal'``, ``'quadrant'``, or ``'octant'``. ``'quadrant'`` (2D) and
               ``'octant'`` (3D) put all directions in the same quadrant or octant in one angle
               set. They require a Cartesian orthogonal mesh and a quadrature in which every
               direction has nonzero ``Omega_x`` and ``Omega_y`` (and, for ``'octant'``,
               ``Omega_z``), so each direction lies strictly inside one quadrant or octant.
-          - inner_linear_method: {'classic_richardson', 'petsc_richardson',
-            'petsc_gmres', 'petsc_fgmres', 'petsc_bicgstab'}, default='petsc_richardson'
-
-              Iterative method used for inner linear solves. ``'petsc_fgmres'`` is flexible
-              GMRES with right preconditioning; it remains exact when the WGDSA/TGDSA
-              preconditioner solves its diffusion system only approximately.
+          - inner_linear_method: str, default='petsc_richardson'
+              Iterative method used for inner linear solves: ``'classic_richardson'``,
+              ``'petsc_richardson'``, ``'petsc_gmres'``, ``'petsc_fgmres'``, or
+              ``'petsc_bicgstab'``. ``'petsc_fgmres'`` is flexible GMRES with right
+              preconditioning. It remains exact when the WGDSA or TGDSA preconditioner solves
+              its diffusion system only approximately.
           - l_abs_tol: float, default=1.0e-6
               Inner linear solver absolute residual tolerance.
           - l_max_its: int, default=200
@@ -2135,12 +2135,12 @@ WrapLBS(py::module& slv)
           - angle_aggregation_type: {'single', 'azimuthal'}, default='single'
               Angle aggregation method to use during sweeping. Curvilinear problems do not
               support ``'polar'``.
-          - inner_linear_method: {'classic_richardson', 'petsc_richardson',
-            'petsc_gmres', 'petsc_fgmres', 'petsc_bicgstab'}, default='petsc_richardson'
-
-              Iterative method used for inner linear solves. ``'petsc_fgmres'`` is flexible
-              GMRES with right preconditioning; it remains exact when the WGDSA/TGDSA
-              preconditioner solves its diffusion system only approximately.
+          - inner_linear_method: str, default='petsc_richardson'
+              Iterative method used for inner linear solves: ``'classic_richardson'``,
+              ``'petsc_richardson'``, ``'petsc_gmres'``, ``'petsc_fgmres'``, or
+              ``'petsc_bicgstab'``. ``'petsc_fgmres'`` is flexible GMRES with right
+              preconditioning. It remains exact when the WGDSA or TGDSA preconditioner solves
+              its diffusion system only approximately.
           - l_abs_tol: float, default=1.0e-6
               Inner linear solver absolute residual tolerance.
           - l_max_its: int, default=200

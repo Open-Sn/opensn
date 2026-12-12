@@ -1,6 +1,6 @@
-=========================
-OpenSn User Guide (Draft)
-=========================
+=================
+OpenSn User Guide
+=================
 
 .. toctree::
    :maxdepth: 2
