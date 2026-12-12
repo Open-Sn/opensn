@@ -875,10 +875,11 @@ Typed problems
 
 A problem is *typed* when at least one group of its materials has a known
 particle species (``neutron``, ``photon``, ``electron``, or ``positron``; see
-:doc:`materials_xs`). A problem without particle types reports the table
-described above and nothing else, exactly as before. Within a typed problem the
+:doc:`materials_xs`). A problem without particle types reports its table
+exactly as before. Within a typed problem the
 absorption cross section inferred from the total and the scattering matrix
-subtracts only the transfers between groups of the same species, so a transfer
+when the cross sections are loaded subtracts only the transfers between
+groups of the same species, as given by the cross sections' own particle types, so a transfer
 to another species is not counted as scattering and not as absorption.
 
 For each species :math:`s` the table holds
@@ -938,16 +939,19 @@ name to a dictionary with the keys ``absorption_rate``, ``production_rate``,
    for name, rates in table["species"].items():
        print(name, rates["cross_species_transfer_rate"], rates["balance"])
 
-The log printed with ``compute_balance`` or after :meth:`Execute` shows the
-total block as before, followed by one block for each species of a typed
-problem.
+With ``compute_balance`` set, the log is printed at the end of :meth:`Execute`
+(and after each step of a transient). It shows the total block as before,
+followed by one block for each species of a typed problem.
 
 Worked example
 ~~~~~~~~~~~~~~
 
-Take two groups, a neutron group (``neutron``) and a photon group
-(``photon``), a neutron source, and a neutron-to-photon transfer, on a
-reflecting slab. A forward solve gives:
+Take two groups on a reflecting slab of 10 cm, 10 cells, with a unit source
+in the neutron group. The neutron group (``neutron``) has total cross section
+1.0, self-scatter 0.5, and absorption 0.5. The photon group (``photon``) has
+total cross section 0.1, self-scatter 0.02, and absorption 0.08. The
+neutron-to-photon transfer is 0.3. The scalar fluxes are 2.0 and 7.5. A
+forward solve gives the following rates, per unit cross-section area:
 
 .. list-table::
    :header-rows: 1
@@ -973,8 +977,8 @@ reflecting slab. A forward solve gives:
      - (none)
      - 0.0
 
-The photons have no source of their own: all 6.0 of their production is the
-transfer from the neutron group, which is also their absorption. The total
+The photons have no source of their own (production 0.0): their gain of 6.0
+is the transfer from the neutron group, which equals their absorption. The total
 absorption is :math:`10.0 + 6.0 - 6.0 = 10.0`, equal to the production, so
 the total balances without counting the photons twice. In the adjoint solve of
 the same data with a unit adjoint source in the photon group, the neutron table
