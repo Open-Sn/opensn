@@ -558,12 +558,15 @@ if(TARGET caliper)
 endif()
 list(REMOVE_DUPLICATES _opensn_rpath_extra)
 
+# The executables find libopensn from the binary directory, relative to it, also when
+# CMAKE_INSTALL_LIBDIR or CMAKE_INSTALL_BINDIR is absolute.
+file(RELATIVE_PATH _opensn_bin_to_lib "${CMAKE_INSTALL_FULL_BINDIR}" "${CMAKE_INSTALL_FULL_LIBDIR}")
 if (APPLE)
   list(PREPEND _opensn_rpath_extra "@loader_path")
-  list(PREPEND _opensn_rpath_extra "@loader_path/../${CMAKE_INSTALL_LIBDIR}")
+  list(PREPEND _opensn_rpath_extra "@loader_path/${_opensn_bin_to_lib}")
 elseif(UNIX)
   list(PREPEND _opensn_rpath_extra "$ORIGIN")
-  list(PREPEND _opensn_rpath_extra "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}")
+  list(PREPEND _opensn_rpath_extra "$ORIGIN/${_opensn_bin_to_lib}")
 endif()
 
 if(APPLE OR UNIX)
@@ -622,6 +625,7 @@ configure_package_config_file(
     ${PROJECT_SOURCE_DIR}/cmake/OpenSnConfig.cmake.in
     OpenSnConfig.cmake
     INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/opensn
+    PATH_VARS CMAKE_INSTALL_LIBDIR CMAKE_INSTALL_INCLUDEDIR
     NO_SET_AND_CHECK_MACRO
 )
 
