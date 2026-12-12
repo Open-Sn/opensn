@@ -22,7 +22,11 @@ enum SourceType
   APPLY_AGS_FISSION_SOURCES = (1 << 4),
   SUPPRESS_WG_SCATTER = (1 << 5),
   ZERO_INCOMING_DELAYED_PSI = (1 << 6),
-  APPLY_PREVIOUS_PRECURSOR_SOURCES = (1 << 7)
+  APPLY_PREVIOUS_PRECURSOR_SOURCES = (1 << 7),
+  /// The destination block starts at zero, and the sources may be built on the GPU into the device
+  /// copy of the source moments only, leaving the host block stale. Set only by
+  /// WGSContext::MatrixAction, whose destination is a zeroed scratch block.
+  BUILD_SOURCE_MOMENTS_ON_DEVICE = (1 << 8)
 };
 
 /**

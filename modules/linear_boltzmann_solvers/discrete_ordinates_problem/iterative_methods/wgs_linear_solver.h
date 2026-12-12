@@ -54,6 +54,8 @@ protected:
    * phi_new_generation_.
    */
   bool aliases_flux_ = false;
+  /// Whether x_, b_, and the Krylov vectors live in device memory (see UseDeviceKrylovVectors).
+  bool device_krylov_ = false;
   std::uint64_t phi_old_generation_ = 0;
   std::uint64_t phi_new_generation_ = 0;
 };

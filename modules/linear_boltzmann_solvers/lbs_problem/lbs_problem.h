@@ -38,6 +38,7 @@ class FieldFunctionGridBased;
 class TotalXSCarrier;
 class OutflowCarrier;
 class MeshCarrier;
+class MaterialSourceCarrier;
 template <typename T>
 class DeviceVectorMirror;
 
@@ -241,6 +242,20 @@ public:
 
   MeshCarrier* GetMeshCarrier() { return mesh_carrier_.get(); }
   const MeshCarrier* GetMeshCarrier() const { return mesh_carrier_.get(); }
+
+  /**
+   * Sets the groupset's block of the device copy of the source moments to the sources of `terms`
+   * computed from `phi` on the GPU, when the GPU supports them, and marks that block current on the
+   * device so the next sweep does not upload the host block. Returns false, changing nothing, when
+   * GPUs are not used or the GPU does not support `terms`.
+   */
+  bool BuildSourceMomentsOnDevice(const LBSGroupset& groupset,
+                                  const GroupsetBlockedSpan<const double>& phi,
+                                  SourceFlags terms) const;
+
+  /// Whether the device copy of source-moment block `block` is newer than the host block, and
+  /// clears that state.
+  bool TakeSourceBlockOnDevice(std::size_t block) const;
 
   DeviceVectorMirror<double>* GetSourceMomentsPinner() { return source_pinner_.get(); }
   const DeviceVectorMirror<double>* GetSourceMomentsPinner() const { return source_pinner_.get(); }
@@ -654,6 +669,9 @@ protected:
   std::shared_ptr<TotalXSCarrier> total_xs_carrier_ = nullptr;
   std::shared_ptr<OutflowCarrier> outflow_carrier_ = nullptr;
   std::shared_ptr<MeshCarrier> mesh_carrier_ = nullptr;
+  std::shared_ptr<MaterialSourceCarrier> material_source_carrier_ = nullptr;
+  /// Source-moment block whose device copy BuildSourceMomentsOnDevice wrote, if any.
+  mutable std::optional<std::size_t> source_block_on_device_;
 
   /// Memory pinners for source moments and destination phi.
   std::shared_ptr<DeviceVectorMirror<double>> source_pinner_ = nullptr;

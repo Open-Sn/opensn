@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/device_krylov.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/sweep_wgs_context.h"
 #include "framework/math/petsc_utils/petsc_utils.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
@@ -10,6 +11,7 @@
 #include "caliper/cali.h"
 #include <algorithm>
 #include <exception>
+#include <optional>
 #include <utility>
 
 namespace opensn
@@ -67,10 +69,25 @@ WGSContext::MatrixAction(Mat& matrix, Vec& action_vector, Vec& action)
 
   // Each checkout is guarded as soon as it succeeds, so an exception below restores every borrowed
   // array. The guards outlive the block overrides, which are released first.
-  ScopedVecArray<true> v_checkout(action_vector);
-  ScopedVecArray<false> av_checkout(action);
-  const PetscScalar* v = v_checkout.Get();
-  PetscScalar* av = av_checkout.Get();
+  // Device Krylov vectors are staged through host buffers, so PETSc never allocates host storage
+  // for them.
+  std::optional<ScopedVecArray<true>> v_checkout;
+  std::optional<ScopedVecArray<false>> av_checkout;
+  const PetscScalar* v = nullptr;
+  PetscScalar* av = nullptr;
+  if (device_krylov)
+  {
+    CopyVecToHost(action_vector, krylov_in.data(), krylov_in.size());
+    v = krylov_in.data();
+    av = krylov_out.data();
+  }
+  else
+  {
+    v_checkout.emplace(action_vector);
+    av_checkout.emplace(action);
+    v = v_checkout->Get();
+    av = av_checkout->Get();
+  }
   {
     // The flux part of the Krylov vector is the groupset's phi_old, and the sweep writes the flux
     // part of the action directly. Sources go to scratch so that q is left unchanged.
@@ -86,13 +103,17 @@ WGSContext::MatrixAction(Mat& matrix, Vec& action_vector, Vec& action)
       groupset.angle_agg->SetOldDelayedAngularDOFsFromArray(index, v);
     }
 
-    // Setting the source using updated phi_old
+    // Setting the source using updated phi_old. The redirected destination starts at zero, so the
+    // GPU may build it on the device.
     {
       CALI_CXX_MARK_SCOPE("Source");
+      SourceFlags scope = lhs_src_scope_;
+      if (UseDeviceSourceMoments(do_problem.UseGPUs()))
+        scope |= BUILD_SOURCE_MOMENTS_ON_DEVICE;
       set_source_function(groupset,
                           do_problem.GetQMomentsLocal().Blocks(),
                           do_problem.GetPhiOldLocal().ConstBlocks(),
-                          lhs_src_scope_);
+                          scope);
     }
 
     // Disable RHS time term in Krylov operator
@@ -109,8 +130,13 @@ WGSContext::MatrixAction(Mat& matrix, Vec& action_vector, Vec& action)
       groupset.angle_agg->AppendNewDelayedAngularDOFsToArray(index, av);
     }
   }
-  av_checkout.Restore();
-  v_checkout.Restore();
+  if (device_krylov)
+    CopyHostToVec(krylov_out.data(), action, krylov_out.size());
+  else
+  {
+    av_checkout->Restore();
+    v_checkout->Restore();
+  }
 
   // Computing action
   // A  = [I - DLinvMS]

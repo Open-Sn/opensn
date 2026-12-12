@@ -1563,7 +1563,23 @@ LBSProblem::InitializeParrays()
   log.Log() << "Done with parallel arrays" << std::endl;
 }
 
+bool
+LBSProblem::TakeSourceBlockOnDevice(std::size_t block) const
+{
+  const bool on_device = source_block_on_device_.has_value() and * source_block_on_device_ == block;
+  source_block_on_device_.reset();
+  return on_device;
+}
+
 #ifndef __OPENSN_WITH_GPU__
+bool
+LBSProblem::BuildSourceMomentsOnDevice(const LBSGroupset& /*groupset*/,
+                                       const GroupsetBlockedSpan<const double>& /*phi*/,
+                                       SourceFlags /*terms*/) const
+{
+  return false;
+}
+
 bool
 LBSProblem::HasIntegratedMemory()
 {

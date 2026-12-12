@@ -26,6 +26,15 @@ SourceFunction::operator()(const LBSGroupset& groupset,
   if (source_flags.Empty())
     return;
 
+  // MatrixAction's destination block starts at zero, so the GPU can build the whole block.
+  if (source_flags & BUILD_SOURCE_MOMENTS_ON_DEVICE)
+  {
+    auto terms = source_flags;
+    terms.Unset(BUILD_SOURCE_MOMENTS_ON_DEVICE);
+    if (lbs_problem_.BuildSourceMomentsOnDevice(groupset, phi, terms))
+      return;
+  }
+
   apply_fixed_src_ = (source_flags & APPLY_FIXED_SOURCES);
   apply_wgs_scatter_src_ = (source_flags & APPLY_WGS_SCATTER_SOURCES);
   apply_ags_scatter_src_ = (source_flags & APPLY_AGS_SCATTER_SOURCES);

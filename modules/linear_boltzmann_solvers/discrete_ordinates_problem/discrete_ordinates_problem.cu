@@ -16,7 +16,8 @@ DiscreteOrdinatesProblem::CopyPhiAndSrcToDevice(std::size_t flux_block)
     return;
   CaliperRegionScope cali_gpu_transfer_scope("GPUTransfer", CaliperGPUTransferScopeDepth());
   auto* src = GetSourceMomentsPinner();
-  src->CopyBlockToDevice(flux_block);
+  if (not TakeSourceBlockOnDevice(flux_block))
+    src->CopyBlockToDevice(flux_block);
   DeviceVectorMirror<double>* phi = GetPhiPinner();
   phi->CopyBlockToDevice(flux_block);
   outflow_carrier_->CopyToDevice();

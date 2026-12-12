@@ -141,6 +141,14 @@ struct WGSContext : public LinearSystemContext
    */
   double initial_residual = -1.0;
 
+  /**
+   * Whether the solver's Krylov vectors live in device memory. MatrixAction then stages the input
+   * vector and the action through krylov_in and krylov_out, which the solver sizes to the system.
+   */
+  bool device_krylov = false;
+  std::vector<double> krylov_in;
+  std::vector<double> krylov_out;
+
 private:
   /// The scratch block of a source redirect: a copy of the owned block `block`, or zero.
   std::span<double> SourceRedirectTarget(std::size_t block, bool zero);
