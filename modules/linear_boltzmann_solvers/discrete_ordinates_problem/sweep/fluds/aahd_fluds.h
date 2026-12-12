@@ -71,7 +71,7 @@ struct AAHD_DelayedLocalBank : public AAHD_Bank
 
   /// Host storage for old delayed bank.
   crb::HostVector<double> host_old_storage;
-  /// Device storage for old delayed bank, only allocated for integrated memory.
+  /// Device storage for old delayed bank.
   crb::DeviceMemory<double> device_old_storage;
 };
 
