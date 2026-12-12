@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 The OpenSn Authors <https://open-sn.github.io/opensn/>
 # SPDX-License-Identifier: MIT
-"""Generate independent two-group DG-Sn eigenpairs for the CMFD slab tests.
+"""Generate independent two-group DG-Sn eigenpairs for the CMFD and SLEPc slab tests.
 
 No OpenSn code or exported operator is used. Each slab has linear elements of
 width 0.5 cm with the exact mass matrix h/6 [[2,1],[1,2]], weak streaming,
-upwind traces, specular reflection at z=0 and vacuum at the right end. Four
-Gauss-Legendre directions use the normalized dmu/2 measure. The scattering
-matrices below are indexed [destination, source]. Each case writes its
-cross-section files and a reference file that holds k, the two outgoing group
-currents, and then the [cell, node, group] scalar flux in cell order. The flux
-is normalized so that the integrated nu-fission production is one.
+upwind traces, specular reflection at z=0, and vacuum or specular reflection at
+the right end. Four Gauss-Legendre directions use the normalized dmu/2 measure.
+The scattering matrices below are indexed [destination, source]. Each case
+writes its cross-section files and a reference file that holds k, the two
+outgoing group currents (zero with reflection at both ends), and then the
+[cell, node, group] scalar flux in cell order. The flux is normalized so that
+the integrated nu-fission production is one.
 
 Run this script in this directory to reproduce the checked-in assets.
 """
@@ -43,6 +44,16 @@ CASES = {
         scatter=[[[0.8, 0.0], [0.0, 1.8]], [[0.0, 0.0], [0.0, 0.0]]],
         nu_sigma_f=[[0.4, 0.4], [0.0, 0.0]],
         chi=[[1.0 / 101.0, 100.0 / 101.0], [0.0, 0.0]]),
+    # The alternating slab with reflection at both ends, so that the reflected angular fluxes
+    # of the two ends depend on each other.
+    "slepc_reflected_slab_dg_reference.txt": dict(
+        cell_materials=[0, 1, 0, 1, 0, 1, 0, 1],
+        xs_files=["cmfd_material_a_2g.xs", "cmfd_material_b_2g.xs"],
+        totals=[[1.0, 2.0], [3.0, 4.0]],
+        scatter=[[[0.6, 0.02], [0.1, 1.8]], [[2.5, 0.03], [0.2, 3.5]]],
+        nu_sigma_f=[[0.2, 0.1], [0.4, 0.05]],
+        chi=[[0.8, 0.2], [0.1, 0.9]],
+        right="reflecting"),
 }
 
 
@@ -64,7 +75,7 @@ def write_xs(path, totals, scatter, nu_sigma_f, chi):
     path.write_text("\n".join(lines) + "\n")
 
 
-def solve(cell_materials, totals, scatter, nu_sigma_f, chi):
+def solve(cell_materials, totals, scatter, nu_sigma_f, chi, right="vacuum"):
     cells, angles, groups = len(cell_materials), len(MU), 2
     totals, scatter = np.asarray(totals), np.asarray(scatter)
     nu_sigma_f, chi = np.asarray(nu_sigma_f), np.asarray(chi)
@@ -91,6 +102,9 @@ def solve(cell_materials, totals, scatter, nu_sigma_f, chi):
                 elif c == 0 and direction > 0:
                     reflected = int(np.argmin(abs(MU + direction)))
                     loss[index(c, m, g, 0), index(c, reflected, g, 0)] -= direction
+                elif c == cells - 1 and direction < 0 and right == "reflecting":
+                    reflected = int(np.argmin(abs(MU + direction)))
+                    loss[index(c, m, g, 1), index(c, reflected, g, 1)] += direction
                 for mp in range(angles):
                     for gp in range(groups):
                         for i in range(2):
@@ -115,7 +129,9 @@ def solve(cell_materials, totals, scatter, nu_sigma_f, chi):
     residual = loss @ psi.ravel() - fission @ psi.ravel() / k
     relative_residual = np.linalg.norm(residual) / np.linalg.norm(fission @ psi.ravel() / k)
     assert relative_residual < 1e-12
-    leakage = np.einsum("m,mg->g", WEIGHTS[MU > 0] * MU[MU > 0], psi[-1, MU > 0, :, 1])
+    leakage = np.zeros(groups)
+    if right == "vacuum":
+        leakage = np.einsum("m,mg->g", WEIGHTS[MU > 0] * MU[MU > 0], psi[-1, MU > 0, :, 1])
     absorption = sum(
         WIDTH * np.sum(phi[c].mean(axis=0) * (totals[material] - scatter[material].sum(axis=0)))
         for c, material in enumerate(cell_materials))
@@ -130,7 +146,7 @@ if __name__ == "__main__":
     # checked-in cross sections and references consistent.
     solutions = {
         filename: solve(case["cell_materials"], case["totals"], case["scatter"],
-                        case["nu_sigma_f"], case["chi"])
+                        case["nu_sigma_f"], case["chi"], case.get("right", "vacuum"))
         for filename, case in CASES.items()
     }
     for filename, case in CASES.items():

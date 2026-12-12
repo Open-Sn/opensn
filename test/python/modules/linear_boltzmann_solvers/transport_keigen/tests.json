@@ -2308,5 +2308,58 @@
       {"type": "KeyValuePair", "key": "SLEPcRestart SLEPc k-eigenvalue:", "goldvalue": 0.647082071109, "abs_tol": 5e-06},
       {"type": "KeyValuePair", "key": "SLEPcRestart fewer sweeps:", "goldvalue": 1, "abs_tol": 0}
     ]
+  },
+  {
+    "file": "keigenvalue_transport_1d_2g_slepc_slab.py",
+    "comment": "SLEPc EPS types, CMFD warm start, and adjoint on a fuel and absorber slab with a negative exact cell-average flux reproduce an independent DG-S4 eigenpair",
+    "outfileprefix": "keigenvalue_transport_1d_2g_slepc_slab_signed",
+    "num_procs": 2,
+    "requires_slepc": true,
+    "weight_class": "short",
+    "args": ["scenario=\"signed\""],
+    "checks": [
+      {"type": "KeyValuePair", "key": "SLEPC_SLAB_SIGNED_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SLEPC_SLAB_SIGNED_K_ERROR", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "SLEPC_SLAB_SIGNED_CELL_MEAN_ERROR", "goldvalue": 0, "abs_tol": 1e-07},
+      {"type": "KeyValuePair", "key": "SLEPC_SLAB_SIGNED_LEAKAGE_ERROR", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "SLEPC_SLAB_SIGNED_NEGATIVE_LAST_CELL", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "keigenvalue_transport_1d_2g_slepc_slab.py",
+    "comment": "SLEPc EPS types, CMFD warm start, and adjoint on an alternating slab reflected at both ends reproduce an independent DG-S4 eigenpair",
+    "outfileprefix": "keigenvalue_transport_1d_2g_slepc_slab_reflected",
+    "num_procs": 2,
+    "requires_slepc": true,
+    "weight_class": "short",
+    "args": ["scenario=\"reflected\""],
+    "checks": [
+      {"type": "KeyValuePair", "key": "SLEPC_SLAB_REFLECTED_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SLEPC_SLAB_REFLECTED_K_ERROR", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "SLEPC_SLAB_REFLECTED_CELL_MEAN_ERROR", "goldvalue": 0, "abs_tol": 1e-07}
+    ]
+  },
+  {
+    "file": "keigenvalue_transport_1d_2g_slepc_slab.py",
+    "comment": "SLEPc solver reports an inner iteration limit as not converged and rejects warm-start options without acceleration",
+    "outfileprefix": "keigenvalue_transport_1d_2g_slepc_slab_status",
+    "num_procs": 2,
+    "requires_slepc": true,
+    "weight_class": "short",
+    "args": ["scenario=\"status\""],
+    "checks": [
+      {"type": "KeyValuePair", "key": "SLEPC_SLAB_STATUS_INNER_LIMIT_NOT_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SLEPC_SLAB_STATUS_WARM_START_OPTIONS_REJECTED", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "keigenvalue_transport_2d_slepc_null_transient.py",
+    "comment": "Null transients from SLEPc eigenstates at 1/k-critical stay stationary, in the same problem and from the SLEPc restart data (with a one-iteration CMFD warm start whose restart data the EPS result replaces)",
+    "num_procs": 2,
+    "requires_slepc": true,
+    "weight_class": "short",
+    "checks": [
+      {"type": "FloatCompare", "key": "SLEPC_NULL_TRANSIENT_MAX_REL_DRIFT", "wordnum": 1, "gold": 0.0, "abs_tol": 1e-09}
+    ]
   }
 ]
