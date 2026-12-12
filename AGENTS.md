@@ -207,7 +207,9 @@ third-party false positive, and scope the suppression narrowly.
   communicators derived from it inherit that handler, so an unchecked call
   continues after an error. Do not change error handlers. The console sets
   `mpi4py.rc.errors = "default"` so that mpi4py does not set them either.
-- The console (`python/main.cc`) starts up in this order:
+- The console starts up in this order, in `RunConsole`
+  (`python/lib/run_console.cc`), which `opensn` and applications built on the
+  console call from `main`:
   1. It starts the Python interpreter.
   2. `CheckMPI4Py` imports mpi4py, with `rc.initialize`, `rc.finalize`, and
      `rc.errors` set, and the `MPI4PY_RC_*` variables that would override them
@@ -237,9 +239,16 @@ third-party false positive, and scope the suppression narrowly.
 - The module (`pyopensn`) leaves MPI to mpi4py. mpi4py initializes MPI when it
   is imported. `PyEnv` checks mpi4py, selects the GPU, and initializes PETSc
   when `pyopensn` is imported. At exit, Python destroys its objects, then
-  `PyEnv` finalizes PETSc, then mpi4py finalizes MPI.
+  `PyEnv` finalizes PETSc, then mpi4py finalizes MPI. A Jupyter kernel that
+  shuts down exits the same way.
+- An input finalizes nothing itself, in either mode. `StopRunIfInputFinalizesMPI`
+  (`python/lib/startup.h`) makes `MPI_Finalize` report an error and abort
+  every rank until the program calls `AllowMPIFinalize`, just before it
+  finalizes MPI. An input that calls `MPI.Finalize()` stops at the call,
+  instead of crashing when its objects are destroyed after MPI.
 - An uncaught Python exception aborts every rank in both modes. The console
-  catches it while it runs the input. The module installs a `sys.excepthook`
+  catches it while it runs the input. A C++ exception that escapes the
+  program run by `RunConsole` also aborts every rank. The module installs a `sys.excepthook`
   that prints the traceback and, with more than one rank, aborts. Without the
   abort, the other ranks would wait for the failed rank in a collective.
 - `SystemExit`, which `sys.exit()` raises, differs. The console reports it like

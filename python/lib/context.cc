@@ -7,7 +7,6 @@
 #include "caliper/cali.h"
 #include "petscsys.h"
 #include <pybind11/eval.h>
-#include <functional>
 #include <stdexcept>
 
 namespace opensn
@@ -15,57 +14,6 @@ namespace opensn
 
 namespace
 {
-
-// Wrap Finalize
-void
-WrapFinalize(py::module& context, const std::function<void()>& finalize)
-{
-  // clang-format off
-  // finalize
-  context.def(
-    "Finalize",
-    [finalize]()
-    {
-      if (finalize)
-        finalize();
-    },
-    R"(
-    Finalize OpenSn context.
-
-    This function can only be invoked **once at the end of the runtime process**.
-
-    In standard Python module mode, the context is automatically finalized when the interpreter ends
-    the lifecycle of variables. However, in environments like IPython within Jupyter, functions
-    registered with `atexit` may not be executed.
-
-    In such cases, users must explicitly call this finalize function followed by MPI Finalize to
-    properly terminate the context; otherwise, an MPI error will occur. This process can be
-    registered to the ``post_execute`` event of IPython console as follows:
-
-    .. code-block::
-
-       import sys
-
-       def finalize_env():
-           Finalize()
-           MPI.Finalize()
-
-       if "IPython" in sys.modules:
-           from IPython import get_ipython
-
-           ipython_instance = get_ipython()
-           if ipython_instance is not None:
-               ipython_instance.events.register("post_execute", finalize_env)
-
-    This approach allows the module, and the console, to safely execute the Python script generated
-    by ``nbconvert``, without IPython installed.
-
-    In the console, this function does nothing. The console finalizes OpenSn, PETSc, and MPI after
-    the input ends, and stops with an error if the input finalized MPI.
-    )"
-  );
-  // clang-format on
-}
 
 // Wrap settings
 void
@@ -253,10 +201,9 @@ WrapSysArgv(py::module& context)
 
 // Wrap the context components of OpenSn
 void
-py_context(py::module& pyopensn, const std::function<void()>& finalize)
+py_context(py::module& pyopensn)
 {
   py::module context = pyopensn.def_submodule("context", "Context manager module.");
-  WrapFinalize(context, finalize);
   WrapSettings(context);
   WrapLog(context);
   WrapSysArgv(context);

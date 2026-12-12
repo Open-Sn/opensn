@@ -299,12 +299,11 @@ neither initializes nor finalizes MPI in the console:
    rank = MPI.COMM_WORLD.rank
    size = MPI.COMM_WORLD.size
 
-Finalization differs. In the console, ``context.Finalize`` does nothing, and
-an input that calls ``MPI.Finalize()`` stops the console with an error. A
-notebook that finalizes OpenSn and MPI itself, as Jupyter requires, does so
-only when it runs under IPython, as the documentation of
-``context.Finalize`` shows. The same input then runs in the console and with
-the module.
+Finalization is the same. The console finalizes OpenSn, PETSc, and MPI after
+the input ends, and the module when Python exits, also in a Jupyter kernel that
+shuts down. Both do so after the input's objects, which use PETSc and MPI, are
+destroyed. An input finalizes nothing itself. An input that calls
+``MPI.Finalize()`` stops with an error.
 
 GPU builds
 ^^^^^^^^^^
@@ -333,6 +332,16 @@ these commands from the top of the OpenSn source tree, which contains
 
    python -m pip install setuptools wheel "cmake>=3.29" pybind11 numpy
    python -m pip install --no-build-isolation .
+
+``cmake --install`` of a build configured with
+``-DOPENSN_WITH_PYTHON_MODULE=ON`` also installs the module, under the install
+prefix in ``<libdir>/pythonX.Y/site-packages``, where ``<libdir>`` is the
+library directory of the installation, usually ``lib`` or ``lib64``, and ``X.Y``
+is the Python version.
+``-DOPENSN_PYTHON_INSTALL_DIR`` sets another directory, relative to the prefix
+or absolute. Add the directory to ``PYTHONPATH``. An application that builds its
+own Python module uses this installation, not pip's (see
+:doc:`../devguide/applications`).
 
 By default, pip builds in a separate environment with packages that it
 downloads, including ``mpi4py`` from a binary package. The build would then

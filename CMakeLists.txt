@@ -558,12 +558,15 @@ if(TARGET caliper)
 endif()
 list(REMOVE_DUPLICATES _opensn_rpath_extra)
 
+# The executables find libopensn from the binary directory, relative to it, also when
+# CMAKE_INSTALL_LIBDIR or CMAKE_INSTALL_BINDIR is absolute.
+file(RELATIVE_PATH _opensn_bin_to_lib "${CMAKE_INSTALL_FULL_BINDIR}" "${CMAKE_INSTALL_FULL_LIBDIR}")
 if (APPLE)
   list(PREPEND _opensn_rpath_extra "@loader_path")
-  list(PREPEND _opensn_rpath_extra "@loader_path/../${CMAKE_INSTALL_LIBDIR}")
+  list(PREPEND _opensn_rpath_extra "@loader_path/${_opensn_bin_to_lib}")
 elseif(UNIX)
   list(PREPEND _opensn_rpath_extra "$ORIGIN")
-  list(PREPEND _opensn_rpath_extra "$ORIGIN/../${CMAKE_INSTALL_LIBDIR}")
+  list(PREPEND _opensn_rpath_extra "$ORIGIN/${_opensn_bin_to_lib}")
 endif()
 
 if(APPLE OR UNIX)
@@ -604,11 +607,25 @@ endif()
 
 configure_file(config.h.in config.h)
 
+# pyopensn is installed under the prefix, in the site-packages layout of the Python that builds it,
+# so that it loads the libopensn of the same installation, which applications link too. Inputs add
+# the directory to PYTHONPATH, and OpenSnConfig.cmake reports it as OpenSn_PYTHON_DIR. pip installs
+# the module without these rules.
+set(_opensn_config_python_dir "")
+if(OPENSN_WITH_PYTHON_MODULE)
+  find_package(Python3 COMPONENTS Interpreter Development REQUIRED)
+  set(OPENSN_PYTHON_INSTALL_DIR
+      "${CMAKE_INSTALL_LIBDIR}/python${Python3_VERSION_MAJOR}.${Python3_VERSION_MINOR}/site-packages"
+      CACHE STRING "Directory in which cmake --install installs pyopensn, relative to the prefix")
+  set(_opensn_config_python_dir "${OPENSN_PYTHON_INSTALL_DIR}")
+endif()
+
 # find_package(OpenSn)
 configure_package_config_file(
     ${PROJECT_SOURCE_DIR}/cmake/OpenSnConfig.cmake.in
     OpenSnConfig.cmake
     INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/opensn
+    PATH_VARS CMAKE_INSTALL_LIBDIR CMAKE_INSTALL_INCLUDEDIR
     NO_SET_AND_CHECK_MACRO
 )
 
@@ -708,17 +725,23 @@ if(OPENSN_WITH_PYTHON)
     )
 
   if(OPENSN_WITH_PYTHON_MODULE)
-    find_package(Python3 COMPONENTS Interpreter Development REQUIRED)
-    set(_opensn_python_module_install_dir "${Python3_SITEARCH}")
-    if(NOT _opensn_python_module_install_dir)
-      set(_opensn_python_module_install_dir "${Python3_SITELIB}")
-    endif()
-    if(NOT _opensn_python_module_install_dir)
-      set(_opensn_python_module_install_dir "${CMAKE_INSTALL_LIBDIR}")
-    endif()
-    set(_opensn_python_package_dir "${_opensn_python_module_install_dir}/pyopensn")
-    if (UNIX)
-      set_target_properties(__init__ PROPERTIES INSTALL_RPATH "${_opensn_install_rpath_lib}")
+    set(_opensn_python_package_dir "${OPENSN_PYTHON_INSTALL_DIR}/pyopensn")
+    if(APPLE OR UNIX)
+      # The module finds libopensn relative to itself, so that the installation can be moved.
+      if(IS_ABSOLUTE "${_opensn_python_package_dir}")
+        set(_opensn_python_package_full_dir "${_opensn_python_package_dir}")
+      else()
+        set(_opensn_python_package_full_dir "${CMAKE_INSTALL_PREFIX}/${_opensn_python_package_dir}")
+      endif()
+      file(RELATIVE_PATH _opensn_python_to_lib
+           "${_opensn_python_package_full_dir}" "${CMAKE_INSTALL_FULL_LIBDIR}")
+      if(APPLE)
+        set(_opensn_python_origin "@loader_path")
+      else()
+        set(_opensn_python_origin "$ORIGIN")
+      endif()
+      set_target_properties(__init__ PROPERTIES INSTALL_RPATH
+        "${_opensn_python_origin}/${_opensn_python_to_lib};${_opensn_install_rpath_lib}")
     endif()
     install(
           TARGETS __init__

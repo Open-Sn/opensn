@@ -5,7 +5,6 @@
 
 #include "framework/utils/utils.h"
 #include "mpicpp-lite/mpicpp-lite.h"
-#include <functional>
 #include <map>
 #include <vector>
 #include <string>
@@ -38,20 +37,6 @@ public:
    */
   void DefineLegacyNames();
 
-  /**
-   * Binds an application's classes and functions in the submodule pyopensn.<submodule>, which is
-   * created if it does not exist, so that inputs import them as they import OpenSn's. Like
-   * DefineLegacyNames, it also defines them in the main module's globals, which is deprecated.
-   */
-  void BindModule(const std::string& submodule,
-                  const std::function<void(py::module&)>& bind_function);
-
-  /**
-   * Binds an application's classes and functions in the main module's globals, as earlier consoles
-   * did. Inputs cannot import them from pyopensn. Use the overload that takes a submodule.
-   */
-  static void BindModule(const std::function<void(py::module&)>& bind_function);
-
   Console() noexcept = default;
   Console(const Console&) = delete;
   Console& operator=(const Console&) = delete;
@@ -65,13 +50,6 @@ private:
    * DefineLegacyNames defines without importing it. The input's source is checked before it runs.
    */
   void WarnDeprecatedUse(const std::string& input_filename) const;
-
-  /**
-   * If the input finalized MPI, reports it on rank 0 and exits every rank without further MPI or
-   * PETSc calls, which would fail with MPI finalized. Python's streams are flushed first, so the
-   * input's output is not lost. An error that the input raised, if given, is printed on every rank.
-   */
-  static void ExitIfMPIFinalized(bool root, const char* error = nullptr);
 
   /**
    * Deletes the names the input defined in the main module's globals, in the order it defined them,
