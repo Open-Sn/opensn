@@ -206,6 +206,8 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
     double out_flow = 0.0;
     double net_in_flow = 0.0;
     double transfer = 0.0;
+    double initial_inventory = 0.0;
+    double final_inventory = 0.0;
   };
   std::vector<SpeciesRates> local_species(species_types.size());
 
@@ -483,6 +485,12 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
           const double val = inv_vel[g] * IntV_shapeI(i);
           local_initial += val * (*initial_phi)[imap];
           local_final += val * (*final_phi)[imap];
+          if (typed)
+          {
+            auto& rates = local_species[group_species[g]];
+            rates.initial_inventory += val * (*initial_phi)[imap];
+            rates.final_inventory += val * (*final_phi)[imap];
+          }
         }
     }
     else if (time_dependent)
@@ -512,6 +520,12 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
             const double val = inv_vel[g] * IntV_shapeI(i);
             local_initial += val * phi;
             local_final += val * phi;
+            if (typed)
+            {
+              auto& rates = local_species[group_species[g]];
+              rates.initial_inventory += val * phi;
+              rates.final_inventory += val * phi;
+            }
           }
         }
       }
@@ -554,7 +568,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
 
   // Species rates. The total absorption is net of the cross-species transfers, so the totals keep
   // their meaning. The species tables are reported without CSDA and without an uncollided flux.
-  constexpr size_t num_species_rates = 6;
+  constexpr size_t num_species_rates = 8;
   std::vector<SpeciesBalanceTable> species_tables;
   if (typed)
   {
@@ -566,7 +580,9 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
                                  rates.in_flow,
                                  rates.out_flow,
                                  rates.net_in_flow,
-                                 rates.transfer})
+                                 rates.transfer,
+                                 rates.initial_inventory,
+                                 rates.final_inventory})
         local_species_table.push_back(value * measure_scale);
     std::vector<double> global_species_table(local_species_table.size(), 0.0);
     mpi_comm.all_reduce(local_species_table.data(),
@@ -588,6 +604,19 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
       species_table.balance = (species_table.production_rate - species_table.absorption_rate) +
                               global_species_table[offset + 4] +
                               species_table.cross_species_transfer_rate;
+      if (time_dependent)
+      {
+        // The same inventory terms as the total, from the species' own groups.
+        const double initial_inventory = global_species_table[offset + 6];
+        const double final_inventory = global_species_table[offset + 7];
+        const double predicted_change = dt * species_table.balance;
+        const double actual_change = final_inventory - initial_inventory;
+        species_table.initial_inventory = initial_inventory;
+        species_table.final_inventory = final_inventory;
+        species_table.predicted_inventory_change = predicted_change;
+        species_table.actual_inventory_change = actual_change;
+        species_table.inventory_residual = actual_change - predicted_change;
+      }
       global_transfer += species_table.cross_species_transfer_rate;
       species_tables.push_back(species_table);
     }
@@ -749,6 +778,7 @@ LogBalanceTable(const BalanceTable& table, const double dt)
   }
 
   for (const auto& species : table.species)
+  {
     log.Log() << "\nBalance table, " << ParticleTypeName(species.particle_type) << ":\n"
               << std::setprecision(6) << std::scientific
               << " Absorption rate             = " << species.absorption_rate << "\n"
@@ -756,7 +786,20 @@ LogBalanceTable(const BalanceTable& table, const double dt)
               << " In-flow rate                = " << species.inflow_rate << "\n"
               << " Out-flow rate               = " << species.outflow_rate << "\n"
               << " Cross-species transfer rate = " << species.cross_species_transfer_rate << "\n"
-              << " Balance                     = " << species.balance << "\n\n";
+              << " Balance                     = " << species.balance << "\n";
+    if (species.initial_inventory.has_value())
+      log.Log() << std::setprecision(6) << std::scientific
+                << " Initial inventory           = " << species.initial_inventory.value() << "\n"
+                << " Final inventory             = " << species.final_inventory.value_or(0.0)
+                << "\n"
+                << " Predicted inventory change  = "
+                << species.predicted_inventory_change.value_or(0.0) << "\n"
+                << " Actual inventory change     = "
+                << species.actual_inventory_change.value_or(0.0) << "\n"
+                << " Inventory residual          = " << species.inventory_residual.value_or(0.0)
+                << "\n";
+    log.Log() << "\n";
+  }
 }
 
 void

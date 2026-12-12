@@ -27,6 +27,13 @@ struct SpeciesBalanceTable
   double cross_species_transfer_rate = 0.0;
   /// production + inflow + cross-species transfer - absorption - outflow.
   double balance = 0.0;
+  /// The inventory terms of BalanceTable over the species' own groups, in time-dependent mode; the
+  /// predicted change is the timestep times the species' balance.
+  std::optional<double> initial_inventory;
+  std::optional<double> final_inventory;
+  std::optional<double> predicted_inventory_change;
+  std::optional<double> actual_inventory_change;
+  std::optional<double> inventory_residual;
 };
 
 struct BalanceTable

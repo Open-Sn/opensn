@@ -89,6 +89,16 @@ BalanceTableToDict(const BalanceTable& table)
       rates["outflow_rate"] = species_table.outflow_rate;
       rates["cross_species_transfer_rate"] = species_table.cross_species_transfer_rate;
       rates["balance"] = species_table.balance;
+      if (species_table.initial_inventory.has_value())
+        rates["initial_inventory"] = species_table.initial_inventory.value();
+      if (species_table.final_inventory.has_value())
+        rates["final_inventory"] = species_table.final_inventory.value();
+      if (species_table.predicted_inventory_change.has_value())
+        rates["predicted_inventory_change"] = species_table.predicted_inventory_change.value();
+      if (species_table.actual_inventory_change.has_value())
+        rates["actual_inventory_change"] = species_table.actual_inventory_change.value();
+      if (species_table.inventory_residual.has_value())
+        rates["inventory_residual"] = species_table.inventory_residual.value();
       species[py::str(ParticleTypeName(species_table.particle_type))] = rates;
     }
     values["species"] = species;
@@ -2944,7 +2954,10 @@ WrapTransient(py::module& slv)
           transfers from groups of other species into the species' groups, a gain of the
           species; in adjoint mode with the transposed transfer matrices), and
           ``balance``, ``production_rate + inflow_rate + cross_species_transfer_rate -
-          absorption_rate - outflow_rate``.
+          absorption_rate - outflow_rate``. For a timestep each species' dictionary also
+          holds the five inventory entries below, summed over the species' own groups, with
+          ``predicted_inventory_change`` the timestep multiplied by the species'
+          ``balance``.
         - ``initial_inventory``:
           Total particle inventory at the start of the timestep, computed as
           ``integral (1 / v_g) * phi_old dV`` summed over groups and the full domain.
