@@ -30,9 +30,9 @@ int RunConsole(int argc,
                const std::function<int(const mpi::Communicator&, int, char**)>& run);
 
 /**
- * Runs the console program whose application class is App. App derives from PyApp, and its
- * constructor takes the communicator and binds the application's classes, for example with
- * Console::BindModule.
+ * Runs the console program whose application class is App: PyApp, or a class derived from it whose
+ * constructor takes the communicator. An application that only adds classes uses PyApp and
+ * registers its module with PYBIND11_EMBEDDED_MODULE.
  */
 template <typename App>
 int

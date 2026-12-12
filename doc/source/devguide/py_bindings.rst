@@ -11,10 +11,10 @@ through the **module**. Both provide the same ``pyopensn`` package with the same
 submodules, so inputs import the same names in both. ``py_pyopensn`` binds the
 package. The module calls it when Python imports it, and the console, which
 does not load the module, registers it as a built-in module. An application
-built on the console binds its own classes in a submodule with
-``Console::BindModule(submodule, bind_function)``, so that its inputs import
-them from ``pyopensn.<submodule>``. An application links the ``opensn::opensn``
-and ``opensn::libopensnpy`` CMake targets. ``libopensnpy`` holds the console,
+built on the console registers its own module as a built-in module in the same
+way, so that its inputs import it as they import the application's Python
+module. An application links the ``opensn::opensn`` and
+``opensn::libopensnpy`` CMake targets. ``libopensnpy`` holds the console,
 which provides ``pyopensn`` as a built-in module, and links
 ``opensn::libopensnpy_bindings``, the bindings that the Python module also uses.
 :doc:`applications` describes how to build an application as a Python module, a

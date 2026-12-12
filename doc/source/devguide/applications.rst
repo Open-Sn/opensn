@@ -14,7 +14,8 @@ itself does:
   The application has no executable.
 * A **console application**. The application builds an executable, like
   ``opensn``, that runs inputs with ``-i``. It provides ``pyopensn`` and the
-  application's own submodule, ``pyopensn.<name>``, as built-in modules.
+  application's own module as built-in modules, with the names and contents of
+  the Python modules.
 
 Both use the same binding code, so an application can provide both from one
 source tree.
@@ -148,37 +149,31 @@ As with ``pyopensn``, ``mpi4py`` initializes and finalizes MPI, and
 Console application
 -------------------
 
-A console application derives a class from ``opensnpy::PyApp``. Its constructor
-binds the application's classes in the submodule ``pyopensn.<name>`` with
-``Console::BindModule``. Its ``main`` returns ``RunConsole``, which runs the
+A console application provides its module as a built-in module, as the console
+provides ``pyopensn``, with the name of the Python module. Inputs then import
+the application's classes the same way in the console and with the module.
+``PYBIND11_EMBEDDED_MODULE`` registers the module before ``main`` runs, so
+before Python starts. ``main`` returns ``RunConsole``, which runs the
 application as ``opensn`` runs:
 
 .. code-block:: cpp
 
    // main.cc
    #include "myapp.h"
-   #include "python/lib/console.h"
    #include "python/lib/py_app.h"
    #include "python/lib/run_console.h"
+   #include <pybind11/embed.h>
 
-   namespace
+   PYBIND11_EMBEDDED_MODULE(myapp, m)
    {
-
-   class MyApp : public opensnpy::PyApp
-   {
-   public:
-     explicit MyApp(const mpi::Communicator& comm) : opensnpy::PyApp(comm)
-     {
-       opensnpy::console.BindModule("myapp", WrapMyApp);
-     }
-   };
-
-   } // namespace
+     py::module_::import("pyopensn");
+     WrapMyApp(m);
+   }
 
    int
    main(int argc, char** argv)
    {
-     return opensnpy::RunConsole<MyApp>(argc, argv);
+     return opensnpy::RunConsole<opensnpy::PyApp>(argc, argv);
    }
 
 ``RunConsole`` starts Python, checks ``mpi4py``, initializes MPI, selects each
@@ -200,16 +195,8 @@ The executable links ``opensn::opensn`` and ``opensn::libopensnpy``:
 
 ``opensn::libopensnpy`` holds the console and links
 ``opensn::libopensnpy_bindings``, so the executable provides ``pyopensn``
-without the Python module. An input imports the application's classes from
-``pyopensn.myapp``:
-
-.. code-block:: python
-
-   from mpi4py import MPI
-   from pyopensn.mesh import OrthogonalMeshGenerator
-   from pyopensn.myapp import GlobalCellCount
-
-and runs with the executable:
+without the Python module. The input of the Python module runs unchanged with
+the executable:
 
 .. code-block:: shell
 
@@ -233,8 +220,9 @@ the same binding function, with both targets in one ``CMakeLists.txt``:
    add_executable(myapp_exec main.cc myapp.cc)
    target_link_libraries(myapp_exec PRIVATE opensn::opensn opensn::libopensnpy)
 
-Their inputs differ only in where they import the application's classes from:
-``myapp`` with the module, and ``pyopensn.myapp`` in the console.
+Their inputs are the same. The console provides the built-in module ``myapp``
+before it searches Python's path, so it does not load the Python module, even
+if it is installed.
 
 Testing
 -------
