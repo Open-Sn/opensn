@@ -372,9 +372,7 @@ and reports ``csda_particle_balance`` instead.
   The collision-loss coefficients count a transfer into a group of another
   species as energy lost at the receiving group's midpoint energy. In the
   species tables that energy leaves the sending species and is a gain of the
-  receiving one, as in the particle balance. The forward P0 matrix gives this
-  energy in adjoint mode as well, as in the coefficients; the particle transfer
-  uses the problem's mode matrices.
+  receiving one, as in the particle balance.
 * ``csda_particle_balance``: the relative balance of the total with the
   species' cross-species transfer as a gain in the residual and its magnitude
   in the denominator,
