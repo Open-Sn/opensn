@@ -138,7 +138,7 @@
 <span class="cm"> * constructor only parses input) and passes it to Build(), so public methods operate on a fully</span>
 <span class="cm"> * built and validated problem:</span>
 <span class="cm"> *</span>
-<span class="cm"> *   return Build(std::shared_ptr&lt;T&gt;(new T(MakeInputParameters&lt;T&gt;("lbs::T", params))));</span>
+<span class="cm"> *   return Build(std::shared_ptr&lt;T&gt;(new T(MakeInputParameters&lt;T&gt;("T", params))));</span>
 <span class="cm"> */</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">LBSProblem</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">Problem</span><span class="p">,</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">enable_shared_from_this</span><span class="o">&lt;</span><span class="n">LBSProblem</span><span class="o">&gt;</span>
 <span class="p">{</span>

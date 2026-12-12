@@ -387,7 +387,7 @@ configuration. <code class="docutils literal notranslate"><span class="pre">LBSP
 <span class="n">MyProblem</span><span class="o">::</span><span class="n">Create</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">ParameterBlock</span><span class="o">&amp;</span><span class="w"> </span><span class="n">params</span><span class="p">)</span>
 <span class="p">{</span>
 <span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">Build</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">MyProblem</span><span class="o">&gt;</span><span class="p">(</span>
-<span class="w">    </span><span class="k">new</span><span class="w"> </span><span class="n">MyProblem</span><span class="p">(</span><span class="n">MakeInputParameters</span><span class="o">&lt;</span><span class="n">MyProblem</span><span class="o">&gt;</span><span class="p">(</span><span class="s">"lbs::MyProblem"</span><span class="p">,</span><span class="w"> </span><span class="n">params</span><span class="p">))));</span>
+<span class="w">    </span><span class="k">new</span><span class="w"> </span><span class="n">MyProblem</span><span class="p">(</span><span class="n">MakeInputParameters</span><span class="o">&lt;</span><span class="n">MyProblem</span><span class="o">&gt;</span><span class="p">(</span><span class="s">"MyProblem"</span><span class="p">,</span><span class="w"> </span><span class="n">params</span><span class="p">))));</span>
 <span class="p">}</span>
 </pre></div>
 </div>

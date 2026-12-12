@@ -113,7 +113,7 @@
 <span class="w">  </span><span class="n">InputParameters</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span>
 <span class="w">  </span><span class="n">InputParameters</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">+=</span><span class="p">(</span><span class="n">InputParameters</span><span class="w"> </span><span class="n">other</span><span class="p">);</span>
 
-<span class="w">  </span><span class="c1">/// Sets the object type string for more descriptive error messages.</span>
+<span class="w">  </span><span class="c1">/// Sets the object type string for more descriptive error messages. It is also the error scope.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetObjectType</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">obj_type</span><span class="p">);</span>
 
 <span class="w">  </span><span class="c1">/// Returns the object type string.</span>
@@ -171,6 +171,8 @@
 <span class="w">  </span><span class="p">{</span>
 <span class="w">    </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">param</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">GetParam</span><span class="p">(</span><span class="n">name</span><span class="p">);</span>
 <span class="w">    </span><span class="n">param</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ParameterBlock</span><span class="p">(</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">value</span><span class="p">);</span>
+<span class="w">    </span><span class="c1">// The replacement keeps the scope that AddParameter gave the parameter.</span>
+<span class="w">    </span><span class="n">param</span><span class="p">.</span><span class="n">SetErrorOriginScope</span><span class="p">(</span><span class="n">GetErrorOriginScope</span><span class="p">());</span>
 <span class="w">    </span><span class="n">parameter_class_tags_</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">InputParameterTag</span><span class="o">::</span><span class="n">OPTIONAL</span><span class="p">;</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">doc_string</span><span class="p">.</span><span class="n">empty</span><span class="p">())</span>
 <span class="w">      </span><span class="n">parameter_doc_string_</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">doc_string</span><span class="p">;</span>
@@ -181,6 +183,8 @@
 <span class="w">  </span><span class="p">{</span>
 <span class="w">    </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">param</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">GetParam</span><span class="p">(</span><span class="n">name</span><span class="p">);</span>
 <span class="w">    </span><span class="n">param</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ParameterBlock</span><span class="p">(</span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">Varying</span><span class="o">::</span><span class="n">DefaultValue</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="p">());</span>
+<span class="w">    </span><span class="c1">// The replacement keeps the scope that AddParameter gave the parameter.</span>
+<span class="w">    </span><span class="n">param</span><span class="p">.</span><span class="n">SetErrorOriginScope</span><span class="p">(</span><span class="n">GetErrorOriginScope</span><span class="p">());</span>
 <span class="w">    </span><span class="n">parameter_class_tags_</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">InputParameterTag</span><span class="o">::</span><span class="n">REQUIRED</span><span class="p">;</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">doc_string</span><span class="p">.</span><span class="n">empty</span><span class="p">())</span>
 <span class="w">      </span><span class="n">parameter_doc_string_</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">doc_string</span><span class="p">;</span>

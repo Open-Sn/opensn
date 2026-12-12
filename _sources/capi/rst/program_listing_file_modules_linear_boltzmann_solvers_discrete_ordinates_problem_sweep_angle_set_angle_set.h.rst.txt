@@ -73,7 +73,7 @@ Program Listing for File angle_set.h
    
      virtual AsynchronousCommunicator* GetCommunicator()
      {
-       OpenSnLogicalError("Method not implemented");
+       OpenSnLogicalError("This angle set has no asynchronous communicator.");
      }
    
      /**

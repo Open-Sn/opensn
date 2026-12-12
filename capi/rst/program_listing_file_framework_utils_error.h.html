@@ -125,19 +125,19 @@
 <span class="p">}</span>
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>
 
+<span class="c1">// Error messages describe the error in the terms of the input, so they do not name the C++ function</span>
+<span class="c1">// that detected it.</span>
 <span class="cp">#define OpenSnInvalidArgumentIf(condition, message)                                                \</span>
 <span class="cp">  if (condition)                                                                                   \</span>
-<span class="cp">  throw std::invalid_argument(std::string(__PRETTY_FUNCTION__) + ": " + (message))</span>
+<span class="cp">  throw std::invalid_argument(std::string(message))</span>
 
-<span class="cp">#define OpenSnInvalidArgument(message)                                                             \</span>
-<span class="cp">  throw std::invalid_argument(std::string(__PRETTY_FUNCTION__) + ": " + (message))</span>
+<span class="cp">#define OpenSnInvalidArgument(message) throw std::invalid_argument(std::string(message))</span>
 
 <span class="cp">#define OpenSnLogicalErrorIf(condition, message)                                                   \</span>
 <span class="cp">  if (condition)                                                                                   \</span>
-<span class="cp">  throw std::logic_error(std::string(__PRETTY_FUNCTION__) + ": " + (message))</span>
+<span class="cp">  throw std::logic_error(std::string(message))</span>
 
-<span class="cp">#define OpenSnLogicalError(message)                                                                \</span>
-<span class="cp">  throw std::logic_error(std::string(__PRETTY_FUNCTION__) + ": " + (message))</span>
+<span class="cp">#define OpenSnLogicalError(message) throw std::logic_error(std::string(message))</span>
 
 <span class="cp">#define OpenSnMPICall(expr) ::opensn::CheckMPICall((expr), #expr, __FILE__, __LINE__)</span>
 <span class="cp">#define OpenSnPETScCall(expr) ::opensn::CheckPETScCall((expr), #expr, __FILE__, __LINE__)</span>

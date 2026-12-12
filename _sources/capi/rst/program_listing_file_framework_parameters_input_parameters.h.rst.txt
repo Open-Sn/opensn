@@ -38,7 +38,7 @@ Program Listing for File input_parameters.h
      InputParameters() = default;
      InputParameters& operator+=(InputParameters other);
    
-     /// Sets the object type string for more descriptive error messages.
+     /// Sets the object type string for more descriptive error messages. It is also the error scope.
      void SetObjectType(const std::string& obj_type);
    
      /// Returns the object type string.
@@ -96,6 +96,8 @@ Program Listing for File input_parameters.h
      {
        auto& param = GetParam(name);
        param = ParameterBlock(name, value);
+       // The replacement keeps the scope that AddParameter gave the parameter.
+       param.SetErrorOriginScope(GetErrorOriginScope());
        parameter_class_tags_[name] = InputParameterTag::OPTIONAL;
        if (not doc_string.empty())
          parameter_doc_string_[name] = doc_string;
@@ -106,6 +108,8 @@ Program Listing for File input_parameters.h
      {
        auto& param = GetParam(name);
        param = ParameterBlock(name, Varying::DefaultValue<T>());
+       // The replacement keeps the scope that AddParameter gave the parameter.
+       param.SetErrorOriginScope(GetErrorOriginScope());
        parameter_class_tags_[name] = InputParameterTag::REQUIRED;
        if (not doc_string.empty())
          parameter_doc_string_[name] = doc_string;
