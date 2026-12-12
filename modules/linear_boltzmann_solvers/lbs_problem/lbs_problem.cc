@@ -661,7 +661,8 @@ LBSProblem::GetOptionsBlock()
     "use_precursors",
     true,
     "Flag for delayed neutrons. When false, every solve uses prompt neutrons only, even if the "
-    "cross sections have delayed-neutron data.");
+    "cross sections have delayed-neutron data. When not given, it is true exactly when the "
+    "active cross sections have a fissionable material.");
   params.AddOptionalParameter(
     "delayed_neutrons", true, "Alias of use_precursors. Give at most one of the two names.");
   params.AddOptionalParameter("use_source_moments",
@@ -848,13 +849,18 @@ LBSProblem::ParseOptions(const InputParameters& input)
   // Without assigned options the block holds every default, so whether a name was given is taken
   // from the assignment.
   const bool delayed_neutrons_given = params_at_assignment.Has("delayed_neutrons");
-  OpenSnInvalidArgumentIf(params_at_assignment.Has("use_precursors") and delayed_neutrons_given,
+  const bool use_precursors_given = params_at_assignment.Has("use_precursors");
+  OpenSnInvalidArgumentIf(use_precursors_given and delayed_neutrons_given,
                           "options.use_precursors and options.delayed_neutrons are the same "
                           "option. Give only one of them.");
+  // An option that is not given keeps its current value: at construction the default, which
+  // InitializeMaterials replaces with whether the cross sections have a fissionable material.
   if (delayed_neutrons_given)
     options_.use_precursors = delayed_neutrons.value_or(options_.use_precursors);
-  else
+  else if (use_precursors_given)
     options_.use_precursors = use_precursors.value_or(options_.use_precursors);
+  if (delayed_neutrons_given or use_precursors_given)
+    options_.use_precursors_given = true;
 }
 
 std::filesystem::path
@@ -1145,7 +1151,9 @@ LBSProblem::CheckConfigurationErrors(std::vector<std::string>& errors) const
     xs_map.end(),
     [](const auto& entry)
     { return entry.second->IsFissionable() and not entry.second->GetPrecursors().empty(); });
-  if (options_.use_precursors and has_fissionable_precursors)
+  // Without a given value, use_precursors is true for any map with a fissionable material.
+  const bool precursors_requested = options_.use_precursors or not options_.use_precursors_given;
+  if (precursors_requested and has_fissionable_precursors)
     for (const auto& [block_id, xs] : xs_map)
       if (xs->IsFissionable() and xs->GetPrecursors().empty())
         errors.emplace_back(
@@ -1324,6 +1332,11 @@ LBSProblem::InitializeMaterials()
     std::any_of(block_id_to_xs_map_.begin(),
                 block_id_to_xs_map_.end(),
                 [](const auto& mat_id_xs) { return mat_id_xs.second->IsFissionable(); });
+
+  // Unless the user gave it, precursor treatment follows whether a material can fission. Without
+  // fissionable material it has no effect, so this changes no result.
+  if (not options_.use_precursors_given)
+    options_.use_precursors = has_fissionable_material;
 
   const bool has_any_precursor_data =
     std::any_of(block_id_to_xs_map_.begin(),
