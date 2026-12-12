@@ -333,6 +333,14 @@ these commands from the top of the OpenSn source tree, which contains
    python -m pip install setuptools wheel "cmake>=3.29" pybind11 numpy
    python -m pip install --no-build-isolation .
 
+``cmake --install`` of a build configured with
+``-DOPENSN_WITH_PYTHON_MODULE=ON`` also installs the module, under the install
+prefix in ``lib/pythonX.Y/site-packages``, where ``X.Y`` is the Python version.
+``-DOPENSN_PYTHON_INSTALL_DIR`` sets another directory, relative to the prefix
+or absolute. Add the directory to ``PYTHONPATH``. An application that builds its
+own Python module uses this installation, not pip's (see
+:doc:`../devguide/applications`).
+
 By default, pip builds in a separate environment with packages that it
 downloads, including ``mpi4py`` from a binary package. The build would then
 check and compile against that ``mpi4py`` instead of the one built with the MPI

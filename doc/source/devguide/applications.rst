@@ -30,10 +30,15 @@ tests it with ``test/run_tests``.
 Building against OpenSn
 -----------------------
 
-Install **OpenSn** with ``cmake --install``. A Python module needs an **OpenSn**
-built with ``-DOPENSN_WITH_PYTHON_MODULE=ON``, which also installs
-``pyopensn``. A console application needs only the console, which **OpenSn**
-builds by default.
+Install **OpenSn** with ``cmake --install``. A console application needs only
+the console, which **OpenSn** builds by default. A Python module also needs the
+``pyopensn`` of the same installation. Build **OpenSn** with
+``-DOPENSN_WITH_PYTHON_MODULE=ON``, and ``cmake --install`` installs
+``pyopensn`` in ``<prefix>/lib/pythonX.Y/site-packages``, where ``X.Y`` is the
+version of the Python that built it, or in the directory that
+``OPENSN_PYTHON_INSTALL_DIR`` names. The application's module and ``pyopensn``
+must load the same ``libopensn``. A ``pyopensn`` that pip installed has a
+``libopensn`` of its own, so do not use it with an application's module.
 
 An application finds **OpenSn** with
 
@@ -44,7 +49,8 @@ An application finds **OpenSn** with
 and is configured with ``-DCMAKE_PREFIX_PATH=<OpenSn install prefix>``, or with
 ``-DOpenSn_DIR=<OpenSn install prefix>/lib/cmake/opensn``. The package finds
 the dependencies that **OpenSn** was built with, including MPI, PETSc, Python,
-and pybind11.
+and pybind11. With the Python module, it sets ``OpenSn_PYTHON_DIR`` to the
+directory that holds the installed ``pyopensn``.
 
 Build the application with the compiler, MPI library, Python, and pybind11 that
 built **OpenSn**. An application's module and ``pyopensn`` share their classes
@@ -136,11 +142,12 @@ An input imports the module as it imports ``pyopensn``:
    if MPI.COMM_WORLD.rank == 0:
        print(num_cells)
 
-and runs with Python, with the module's directory on ``PYTHONPATH`` unless the
-module is installed:
+and runs with Python, with the directory of the installed ``pyopensn`` and the
+directory of the module on ``PYTHONPATH``:
 
 .. code-block:: shell
 
+   export PYTHONPATH=<OpenSn_PYTHON_DIR>:<module directory>
    mpiexec -n 4 python3 input.py
 
 As with ``pyopensn``, ``mpi4py`` initializes and finalizes MPI, and
@@ -206,6 +213,22 @@ the executable:
    mpiexec -n 4 ./myapp_exec -i input.py
 
 The executable accepts the command-line options of ``opensn``.
+
+Applications that used ``Console::BindModule``
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``Console::BindModule`` bound an application's classes in the submodule
+``pyopensn.<name>``, and in the input's globals. It is removed, so that the
+inputs of an application are the same with the console and with its Python
+module. To update an application:
+
+#. Register the module with ``PYBIND11_EMBEDDED_MODULE``, as above, instead of
+   calling ``BindModule`` in the constructor of a class derived from
+   ``opensnpy::PyApp``. ``main`` then returns
+   ``RunConsole<opensnpy::PyApp>``, unless the class does more.
+#. In the inputs, replace ``from pyopensn.<name> import ...`` with
+   ``from <module> import ...``. Inputs that used the classes without importing
+   them import them now.
 
 Providing both
 --------------
