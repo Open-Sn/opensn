@@ -6,7 +6,8 @@ them to Python, so that inputs use them together with the classes of
 ``pyopensn``. It is built against an installed **OpenSn** and is not part of the
 **OpenSn** source tree.
 
-An application reaches its users in one or both of two ways:
+An application reaches its users in one or both of the two ways that **OpenSn**
+itself does:
 
 * A **Python module**. The application builds an extension module, which an
   input imports along with the ``pyopensn`` module and runs with ``python3``.
@@ -17,6 +18,13 @@ An application reaches its users in one or both of two ways:
 
 Both use the same binding code, so an application can provide both from one
 source tree.
+
+The ``blockvolume`` application in the
+`OpenSnApp repository <https://github.com/Open-Sn/OpenSnApp/tree/main/blockvolume>`_
+is a complete, minimal example of this page. Its one C++ class takes an
+**OpenSn** mesh and returns the volume of the cells with a given block ID. The
+application provides it as both a Python module and a console application, and
+tests it with ``test/run_tests``.
 
 Building against OpenSn
 -----------------------
