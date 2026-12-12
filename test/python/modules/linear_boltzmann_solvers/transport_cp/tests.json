@@ -786,5 +786,29 @@
       {"type": "KeyValuePair", "key": "CSB_CU_CLOSURE_MAX=", "goldvalue": 0, "abs_tol": 1e-08},
       {"type": "KeyValuePair", "key": "CSB_CU_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12}
     ]
+  },
+  {
+    "file": "transport_1d_cepxs_species_balance.py",
+    "comment": "CSDA particle balance of the CSDA copper library of ii3d labeled electron and photon under a normal electron beam: the total absorption stays net of the transfers between species, so the balance vanishes",
+    "outfileprefix": "transport_1d_cepxs_species_balance_cu_csda",
+    "num_procs": 1,
+    "args": ["library=\"CU_CSDA\""],
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CSB_CU_CSDA_PARTICLE_BALANCE=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSB_CU_CSDA_INFLOW=", "goldvalue": 1.0, "abs_tol": 1e-12}
+    ]
+  },
+  {
+    "file": "transport_1d_cepxs_species_balance.py",
+    "comment": "Same as transport_1d_cepxs_species_balance_cu_csda on two ranks",
+    "outfileprefix": "transport_1d_cepxs_species_balance_cu_csda_np2",
+    "num_procs": 2,
+    "args": ["library=\"CU_CSDA\""],
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CSB_CU_CSDA_PARTICLE_BALANCE=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSB_CU_CSDA_INFLOW=", "goldvalue": 1.0, "abs_tol": 1e-12}
+    ]
   }
 ]
