@@ -482,6 +482,20 @@ Power iteration solver
 
    solver.PowerIterationKEigenSolver
 
+SLEPc k-eigen solver
+^^^^^^^^^^^^^^^^^^^^
+
+.. note::
+
+   This solver is available only in builds configured with ``OPENSN_WITH_SLEPC=ON``.
+
+.. autosummary::
+   :toctree: generated
+   :nosignatures:
+   :template: python.rst
+
+   solver.SLEPcKEigenSolver
+
 
 Acceleration methods
 --------------------

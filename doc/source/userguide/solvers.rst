@@ -18,6 +18,7 @@ The main solver classes are:
 * :py:class:`pyopensn.solver.TransientSolver`
 * :py:class:`pyopensn.solver.PowerIterationKEigenSolver`
 * :py:class:`pyopensn.solver.NonLinearKEigenSolver`
+* :py:class:`pyopensn.solver.SLEPcKEigenSolver`, in builds with SLEPc
 
 This section describes what each solver does, how the problem and solver layers
 work together, which options belong where, and how transient problems can be
@@ -1073,6 +1074,126 @@ As with power iteration, :py:meth:`ComputeBalanceTable` uses
 In adjoint mode, the solution is reoriented after the nonlinear solve: each
 direction's angular flux is swapped with that of its opposite direction and each
 flux moment of degree :math:`\ell` is multiplied by :math:`(-1)^\ell` (see :doc:`../theory/adjoint`).
+
+.. _slepc-keigen-solver:
+
+SLEPc k-Eigen Solver
+====================
+
+:py:class:`pyopensn.solver.SLEPcKEigenSolver` finds the dominant eigenpair of
+the k-eigenvalue problem with an eigenvalue solver (EPS) from SLEPc. It exists
+only in builds configured with ``-DOPENSN_WITH_SLEPC=ON`` and SLEPc built for
+the PETSc that builds OpenSn (see :doc:`../install/install`).
+
+The EPS works in scalar-flux space on the operator
+:math:`(I - DL^{-1}MS)^{-1} DL^{-1}F`. Each application of the operator is a
+transport solve with a fixed fission source. The groupset solvers converge it,
+and with more than one groupset, so does the across-groupset iteration, which
+makes up to ``max_ags_iterations`` passes, 100 by default.
+
+After the EPS converges to the eigenvalue :math:`k_r` and the eigenvector
+:math:`x`, one more transport solve gives :math:`y = A x / k_r`, where
+:math:`A` is the operator. The solver returns
+:math:`k = k_r F(y) / F(x) = F(A x) / F(x)`, where :math:`F` is the fission
+production, and the operator residual :math:`\|A x - k x\| / \|x\|`.
+
+Use it when:
+
+* you want a convergence test on the residual of the eigenpair rather than on
+  the change between iterations, or
+* you want a method other than power iteration for a problem with several
+  groupsets that use WGDSA, which
+  :py:class:`pyopensn.solver.NonLinearKEigenSolver` does not support.
+
+Power iteration with CMFD acceleration usually needs far fewer sweeps.
+
+Constructor
+-----------
+
+The constructor takes:
+
+* ``problem``: an existing :py:class:`pyopensn.solver.DiscreteOrdinatesProblem`
+  or :py:class:`pyopensn.solver.DiscreteOrdinatesCurvilinearProblem`
+* EPS controls: ``eps_type`` (``krylovschur``, ``arnoldi``, ``subspace``, or
+  ``power``), ``eigen_tol``, ``max_iters``, and ``ncv``
+* ``reset_phi0``
+* warm-start controls: ``acceleration``, ``warm_start_tol``,
+  ``warm_start_max_iters``, and ``sweeps_per_update``
+* ``compute_balance``
+* ``max_ags_iterations``, ``ags_tolerance``, ``ags_convergence_check`` and
+  ``ags_groupset_order``: the across-groupset (AGS) controls, used only with
+  more than one groupset. ``max_ags_iterations`` defaults to ``100`` per
+  transport solve (see :doc:`iterative_methods`)
+
+The ``krylovschur``, ``arnoldi``, and ``subspace`` types test convergence only
+when their subspace is full, and each dimension of the subspace costs one
+transport solve. ``ncv`` sets that dimension. Zero leaves it to SLEPc, which
+uses 16 for one eigenpair.
+
+Example:
+
+.. code-block:: python
+
+   solver = SLEPcKEigenSolver(
+       problem=phys,
+       eps_type="krylovschur",
+       eigen_tol=1.0e-8,
+       max_iters=50,
+   )
+   solver.Initialize()
+   solver.Execute()
+   if solver.IsConverged():
+       print(solver.GetEigenvalue())
+   else:
+       print("Not converged, estimate", solver.GetEigenvalue())
+
+As with power iteration, the flux scale is arbitrary; see
+:ref:`keigen-flux-normalization`. The solver returns the eigenvector with the
+fission production of the initial flux. With ``reset_phi0=False``, the initial
+flux is the current flux if its fission production is positive and finite, and
+a flat flux of 1.0 otherwise.
+
+With ``read_restart_path``, :py:meth:`Initialize` reads the restart data, and
+the EPS, or the warm start, starts from its flux. With
+``restart_writes_enabled``, :py:meth:`Execute` writes the eigenvector and the
+k-eigenvalue after the EPS, replacing the data that the warm start writes. A
+:py:class:`pyopensn.solver.PowerIterationKEigenSolver` can continue from it.
+
+Warm start
+----------
+
+With ``acceleration``, a power iteration with that acceleration method runs to
+``warm_start_tol`` first, and its flux is the initial vector of the EPS. The EPS
+residual test decides convergence either way. A warm start helps only with a
+small ``ncv``, 2 to 4, because the EPS cannot stop before its subspace is full.
+
+The warm start and the EPS use the same groupset solvers, so the requirements
+of the acceleration method apply to both. A method that requires
+``classic_richardson`` without WGDSA leaves the EPS to iterate the unaccelerated
+groupset solve to convergence in every operator application. The warm start
+makes one across-groupset pass per power iteration, with the solver's
+``ags_tolerance``, ``ags_convergence_check`` and ``ags_groupset_order``.
+``sweeps_per_update`` applies only with
+:py:class:`pyopensn.solver.CMFDAcceleration`.
+
+Statuses and errors
+-------------------
+
+:py:meth:`IsConverged` returns whether the EPS of the last :py:meth:`Execute`
+converged an eigenpair and the transport solves of every operator application
+converged. A groupset solve that applies no convergence test, such as
+``petsc_richardson`` with ``l_max_its=1``, does not count as converged. When an
+inner transport solve stops at its iteration limit, the solver warns that the
+EPS solved an approximation of the operator. It also warns when the final
+operator residual exceeds ten times ``eigen_tol``, ten times the
+across-groupset tolerance, and ``1e-10``.
+:py:meth:`GetNumSweeps` returns the cumulative number of sweeps, including those
+of the warm start, and :py:meth:`GetNumWarmStartIterations` returns the number of
+warm-start power iterations.
+
+:py:meth:`ComputeBalanceTable` uses ``1 / k_eff`` scaling on the production
+term. In adjoint mode, the solution is reoriented after the solve, as for the
+other k-eigen solvers.
 
 Initialization Order and Common Patterns
 ========================================

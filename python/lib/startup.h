@@ -31,11 +31,14 @@ bool MPI4PyUsesOpenSnMPI(const pybind11::module_& mpi);
 std::string CheckMPI4Py();
 
 /**
- * Initializes PETSc after MPI, in the console and in the module. PETSc installs no signal handlers,
- * which would replace Python's, and does not report unused options. Returns false if PETSc fails,
- * after PETSc reports why.
+ * Initializes PETSc after MPI, in the console and in the module, and SLEPc in a build with SLEPc.
+ * PETSc installs no signal handlers, which would replace Python's, and does not report unused
+ * options. Returns false if PETSc or SLEPc fails, after it reports why.
  */
 bool InitializePETSc();
+
+/// Finalizes what InitializePETSc initialized.
+void FinalizePETSc();
 
 /// The first line of OpenSn's MPI_Get_library_version, which names the library and its version.
 std::string OpenSnMPILibrary();

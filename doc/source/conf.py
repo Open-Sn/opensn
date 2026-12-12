@@ -41,6 +41,20 @@ if not hasattr(pyopensn, "coupling"):
     pyopensn.coupling = _coupling
     sys.modules["pyopensn.coupling"] = _coupling
 
+# The SLEPc solver exists only in builds configured with OPENSN_WITH_SLEPC=ON. Without it,
+# document a placeholder so the API index still builds.
+if not hasattr(pyopensn.solver, "SLEPcKEigenSolver"):
+
+    class SLEPcKEigenSolver:
+        """Linear k-eigenvalue solver that uses a SLEPc eigenvalue solver (EPS).
+
+        Not available in this build. Configure OpenSn with ``OPENSN_WITH_SLEPC=ON`` to build
+        it, as :ref:`slepc-keigen-solver` describes.
+        """
+
+    SLEPcKEigenSolver.__module__ = "pyopensn.solver"
+    pyopensn.solver.SLEPcKEigenSolver = SLEPcKEigenSolver
+
 # -- Project information -----------------------------------------------------
 
 project = "OpenSn"

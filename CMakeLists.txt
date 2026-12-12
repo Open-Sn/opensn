@@ -156,6 +156,7 @@ option(OPENSN_WITH_PYTHON "Build with python support" ON)
 option(OPENSN_WITH_PYTHON_MODULE "Build with python module" OFF)
 option(OPENSN_CHECK_MPI4PY "Check that mpi4py uses the MPI library that builds OpenSn" ON)
 option(OPENSN_WITH_PRECICE "Build the optional preCICE coupling adapter" OFF)
+option(OPENSN_WITH_SLEPC "Build the SLEPc k-eigenvalue solver" OFF)
 # Follow the standard BUILD_TESTING setting when one is provided.
 if(DEFINED BUILD_TESTING)
   set(_opensn_build_testing_default ${BUILD_TESTING})
@@ -278,6 +279,11 @@ if(caliper_FOUND)
   message(STATUS "Found Caliper: ${caliper_DIR}")
 endif()
 
+if(OPENSN_WITH_SLEPC)
+  find_package(SLEPc REQUIRED)
+  message(STATUS "SLEPc k-eigenvalue solver enabled (SLEPc ${SLEPC_VERSION})")
+endif()
+
 if(OPENSN_WITH_PRECICE)
   find_package(precice 3.4 CONFIG REQUIRED)
   message(STATUS "preCICE coupling adapter enabled")
@@ -335,6 +341,9 @@ file(GLOB_RECURSE LIBOPENSN_SRCS CONFIGURE_DEPENDS
     framework/*.cc
     modules/*.cc
 )
+if(NOT OPENSN_WITH_SLEPC)
+  list(FILTER LIBOPENSN_SRCS EXCLUDE REGEX "/slepc_[^/]*\\.cc$")
+endif()
 
 if (OPENSN_WITH_GPU)
   file(GLOB_RECURSE LIBOPENSNGPU_SRCS CONFIGURE_DEPENDS framework/*.cu modules/*.cu)
@@ -466,6 +475,9 @@ target_link_libraries(libopensn
 if (OPENSN_WITH_GPU)
   target_link_libraries(libopensn PRIVATE libopensngpu)
 endif()
+if(OPENSN_WITH_SLEPC)
+  target_link_libraries(libopensn PUBLIC SLEPc::SLEPc)
+endif()
 
 if(UNIX AND NOT APPLE)
   # Keep the symbols of a static BLAS/LAPACK private to libopensn
@@ -550,7 +562,8 @@ function(_opensn_add_rpath_from_lib item)
   endif()
 endfunction()
 
-foreach(_lib IN LISTS PETSC_LIBRARY PETSC_BLASLAPACK_LIBRARIES HDF5_LIBRARIES VTK_LIBRARIES)
+foreach(_lib IN LISTS PETSC_LIBRARY SLEPC_LIBRARY PETSC_BLASLAPACK_LIBRARIES HDF5_LIBRARIES
+                      VTK_LIBRARIES)
   _opensn_add_rpath_from_lib("${_lib}")
 endforeach()
 if(TARGET caliper)
@@ -680,6 +693,7 @@ install(
         "${CMAKE_CURRENT_BINARY_DIR}/OpenSnConfig.cmake"
         "${CMAKE_CURRENT_BINARY_DIR}/OpenSnConfigVersion.cmake"
         "${PROJECT_SOURCE_DIR}/cmake/FindPETSc.cmake"
+        "${PROJECT_SOURCE_DIR}/cmake/FindSLEPc.cmake"
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/opensn
 )
 

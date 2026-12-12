@@ -18,6 +18,9 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/io/discrete_ordinates_problem_io.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/transient_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/steady_state_solver.h"
+#ifdef OPENSN_WITH_SLEPC
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/slepc_keigen_solver.h"
+#endif
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/nl_keigen_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/pi_keigen_solver.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/io/lbs_problem_io.h"
@@ -2897,6 +2900,155 @@ WrapTransient(py::module& slv)
   // clang-format on
 }
 
+#ifdef OPENSN_WITH_SLEPC
+// Wrap SLEPc k-eigen solver
+void
+WrapSLEPcKEigen(py::module& slv)
+{
+  // clang-format off
+  auto slepc_k_eigen_solver = py::class_<SLEPcKEigenSolver, std::shared_ptr<SLEPcKEigenSolver>,
+                                         Solver>(
+    slv,
+    "SLEPcKEigenSolver",
+    R"(
+    Linear k-eigenvalue solver that uses a SLEPc eigenvalue solver (EPS).
+
+    Wrapper of :cpp:class:`opensn::SLEPcKEigenSolver`.
+
+    The EPS finds the dominant eigenpair of the k-eigenvalue operator
+    :math:`(I - DL^{-1}MS)^{-1} DL^{-1}F` in scalar-flux space. Each application of the
+    operator is a transport solve, converged by the groupset solvers and, with more than one
+    groupset, by the across-groupset iteration, which makes up to ``max_ags_iterations``
+    passes. After the EPS converges to the eigenvalue :math:`k_r` and the eigenvector
+    :math:`x`, one more transport solve gives :math:`y = A x / k_r`. The solver returns
+    :math:`k = k_r F(y) / F(x) = F(A x) / F(x)`, where :math:`F` is the fission production,
+    and the operator residual :math:`\|A x - k x\| / \|x\|`.
+
+    With ``read_restart_path``, :meth:`Initialize` reads the restart data, and the EPS, or the
+    warm start, starts from its flux. With ``restart_writes_enabled``, :meth:`Execute` writes
+    the eigenvector and the k-eigenvalue after the EPS, replacing the data that the warm start
+    writes.
+
+    With ``acceleration``, an accelerated power iteration to ``warm_start_tol`` first gives the
+    EPS its initial vector. The EPS residual test decides convergence either way. The warm start
+    and the EPS use the same groupset solvers, so the requirements of the acceleration method
+    apply to both. A method that needs ``classic_richardson`` without WGDSA, for example, leaves
+    the EPS to iterate it to convergence in every operator application. Use a small ``ncv`` with
+    a warm start. The warm start makes one across-groupset pass per power iteration, with this
+    solver's ``ags_tolerance``, ``ags_convergence_check``, and ``ags_groupset_order``.
+
+    Available only in a build with ``OPENSN_WITH_SLEPC``.
+    )"
+  );
+  slepc_k_eigen_solver.def(
+    py::init(
+      [](py::kwargs& params)
+      {
+        return SLEPcKEigenSolver::Create(kwargs_to_param_block(params));
+      }
+        ),
+    R"(
+    Construct a SLEPc k-eigenvalue solver.
+
+    Parameters
+    ----------
+    problem: pyopensn.solver.DiscreteOrdinatesProblem
+        Existing discrete ordinates problem instance.
+    eps_type: {'krylovschur', 'arnoldi', 'subspace', 'power'}, default='krylovschur'
+        SLEPc EPS type.
+    eigen_tol: float, default=1.0e-8
+        EPS tolerance on the residual norm of the eigenpair relative to the eigenvalue.
+    max_iters: int, default=50
+        Maximum number of EPS iterations.
+    ncv: int, default=0
+        Largest dimension of the subspace of the ``krylovschur``, ``arnoldi``, and ``subspace``
+        EPS types, which test convergence only when the subspace is full. Each dimension costs
+        one transport solve, so a small value (2 to 4) lets a warm-started solve stop early. Zero
+        leaves the choice to SLEPc, which uses 16 for one eigenpair.
+    reset_phi0: bool, default=True
+        If true, reinitializes scalar fluxes to 1.0. Otherwise the EPS, or the warm start,
+        starts from the current flux if its fission production is positive and finite, and
+        from a flat flux of 1.0 otherwise.
+    acceleration: pyopensn.solver.DiscreteOrdinatesKEigenAcceleration, optional
+        Acceleration method of a power iteration that gives the EPS its initial vector.
+    warm_start_tol: float, default=1.0e-4
+        ``k_tol`` and ``fission_source_tol`` of the accelerated power iteration. Applies only
+        with ``acceleration``.
+    warm_start_max_iters: int, default=100
+        Maximum number of accelerated power iterations. Applies only with ``acceleration``.
+    sweeps_per_update: int, default=0
+        ``sweeps_per_update`` of the accelerated power iteration. Applies only with
+        ``acceleration``, and positive values require
+        :class:`pyopensn.solver.CMFDAcceleration`.
+    compute_balance: bool, default=False
+        If true, print the balance table, with production scaled by ``1/k_eff``, after
+        :meth:`Execute` completes.
+    max_ags_iterations: int, default=100
+        Maximum number of across-groupset (AGS) iterations per transport solve of the EPS. Used
+        only when the problem has more than one groupset. Must be at least 1.
+    ags_tolerance: float, default=1.0e-6
+        AGS convergence tolerance. It bounds the relative change with the ``'pointwise'``
+        check and the change in the units of the flux with the ``'l2'`` check. Must be at
+        least ``1.0e-18``.
+    ags_convergence_check: {'pointwise', 'l2'}, default='pointwise'
+        AGS convergence check. ``'pointwise'`` measures the largest change of any flux moment
+        relative to the local flux, and ``'l2'`` the absolute L2 norm of the change of all flux
+        moments.
+    ags_groupset_order: {'ascending', 'descending', 'auto'}, default='ascending'
+        Order in which the AGS iteration solves the groupsets. ``'ascending'`` solves groupset
+        0 first, from high to low energy, ``'descending'`` the last groupset first, and
+        ``'auto'`` ascends in forward mode and descends in adjoint mode. Use ``'auto'`` for
+        adjoint problems with several groupsets.
+    )"
+  );
+  slepc_k_eigen_solver.def(
+    "GetEigenvalue",
+    &SLEPcKEigenSolver::GetEigenvalue,
+    R"(
+    Return the k-eigenvalue.
+    )"
+  );
+  slepc_k_eigen_solver.def(
+    "IsConverged",
+    &SLEPcKEigenSolver::IsConverged,
+    R"(
+    Return True if the EPS of the last :meth:`Execute` converged an eigenpair and the inner
+    transport solves of every operator application converged. A groupset solve that applies no
+    convergence test, such as ``petsc_richardson`` with ``l_max_its=1``, does not count as
+    converged.
+    )"
+  );
+  slepc_k_eigen_solver.def(
+    "GetNumSweeps",
+    &SLEPcKEigenSolver::GetNumSweeps,
+    R"(
+    Return the cumulative number of transport sweeps performed by all groupsets, including
+    those of the warm start.
+    )"
+  );
+  slepc_k_eigen_solver.def(
+    "GetNumWarmStartIterations",
+    &SLEPcKEigenSolver::GetNumWarmStartIterations,
+    R"(
+    Return the number of power iterations of the warm start of the last :meth:`Execute`, or 0
+    without ``acceleration``.
+    )"
+  );
+  slepc_k_eigen_solver.def(
+    "ComputeBalanceTable",
+    [](const SLEPcKEigenSolver& self)
+    {
+      return BalanceTableToDict(self.ComputeBalanceTable());
+    },
+    R"(
+    Compute and return the global balance table, with production scaled by ``1/k_eff``.
+    This is a collective operation and must be called on all ranks.
+    )"
+  );
+  // clang-format on
+}
+#endif // OPENSN_WITH_SLEPC
+
 // Wrap non-linear k-eigen solver
 void
 WrapNLKEigen(py::module& slv)
@@ -3645,6 +3797,9 @@ py_solver(py::module& pyopensn)
   WrapUncollidedSolver(slv);
   WrapSteadyState(slv);
   WrapTransient(slv);
+#ifdef OPENSN_WITH_SLEPC
+  WrapSLEPcKEigen(slv);
+#endif
   WrapNLKEigen(slv);
   WrapDiscreteOrdinatesKEigenAcceleration(slv);
   WrapPIteration(slv);

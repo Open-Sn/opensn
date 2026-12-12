@@ -111,9 +111,10 @@ Solver-level controls
 
 Every transport solver (:py:class:`pyopensn.solver.SteadyStateSourceSolver`,
 :py:class:`pyopensn.solver.TransientSolver`,
-:py:class:`pyopensn.solver.PowerIterationKEigenSolver` and
-:py:class:`pyopensn.solver.NonLinearKEigenSolver`) takes the across-groupset
-(AGS) controls:
+:py:class:`pyopensn.solver.PowerIterationKEigenSolver`,
+:py:class:`pyopensn.solver.NonLinearKEigenSolver` and, in builds with SLEPc,
+:py:class:`pyopensn.solver.SLEPcKEigenSolver`) takes the across-groupset (AGS)
+controls:
 
 - ``max_ags_iterations``
 - ``ags_tolerance``
@@ -123,7 +124,8 @@ Every transport solver (:py:class:`pyopensn.solver.SteadyStateSourceSolver`,
 They control how the solver coordinates multiple groupsets, and they apply only
 while that solver executes. Two solvers of the same problem can use different
 values. ``max_ags_iterations`` defaults to ``100`` for the steady-state and
-transient solvers and for the initial power iterations of the nonlinear solver.
+transient solvers, for the initial power iterations of the nonlinear solver, and
+for the transport solves of the SLEPc solver.
 It defaults to ``1`` per power iteration for the power iteration solver. With a
 single groupset these controls have no effect.
 
@@ -834,9 +836,11 @@ What it tests:
 
 Defaults:
 
-- ``100`` for the steady-state and transient solvers, and in each initial power
-  iteration of the nonlinear k-eigen solver
-- ``1`` in each power iteration of the power iteration k-eigen solver
+- ``100`` for the steady-state and transient solvers, in each initial power
+  iteration of the nonlinear k-eigen solver, and in each transport solve of the
+  SLEPc k-eigen solver
+- ``1`` in each power iteration of the power iteration k-eigen solver, which
+  includes the warm start of the SLEPc k-eigen solver
 
 Reasonable values for fixed-source and time-dependent solves:
 
