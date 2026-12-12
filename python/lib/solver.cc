@@ -77,6 +77,22 @@ BalanceTableToDict(const BalanceTable& table)
     values["inventory_residual"] = table.inventory_residual.value();
   if (table.uncollided_outflow_rate.has_value())
     values["uncollided_outflow_rate"] = table.uncollided_outflow_rate.value();
+  if (not table.species.empty())
+  {
+    py::dict species;
+    for (const auto& species_table : table.species)
+    {
+      py::dict rates;
+      rates["absorption_rate"] = species_table.absorption_rate;
+      rates["production_rate"] = species_table.production_rate;
+      rates["inflow_rate"] = species_table.inflow_rate;
+      rates["outflow_rate"] = species_table.outflow_rate;
+      rates["cross_species_transfer_rate"] = species_table.cross_species_transfer_rate;
+      rates["balance"] = species_table.balance;
+      species[py::str(ParticleTypeName(species_table.particle_type))] = rates;
+    }
+    values["species"] = species;
+  }
   return values;
 }
 
@@ -2592,7 +2608,9 @@ WrapSteadyState(py::module& slv)
 
         - ``absorption_rate``:
           Global absorption rate, approximately ``integral sigma_a * phi dV`` summed over
-          groups and the full domain.
+          groups and the full domain. In a problem whose groups have particle types, the
+          absorption net of the cross-species transfers: the sum of the species absorption
+          rates minus the sum of their ``cross_species_transfer_rate`` (see ``species``).
         - ``production_rate``:
           Global volumetric production/source rate used by the solver,
           approximately ``integral Q dV`` summed over groups and the full domain.
@@ -2613,6 +2631,17 @@ WrapSteadyState(py::module& slv)
           ``production_rate + inflow_rate - absorption_rate - outflow_rate``.
           Omitted when CSDA is enabled, because it does not include CSDA
           particle deposition; use ``csda_particle_balance`` instead.
+        - ``species``:
+          Present only for a problem whose groups have particle types, without CSDA and
+          without an uncollided flux. A dictionary from species name (``"neutron"``,
+          ``"photon"``, ``"electron"``, ``"positron"``), in the group order of first
+          appearance, to a dictionary with the species' ``absorption_rate`` (with the
+          absorption cross section of the species' own groups), ``production_rate``,
+          ``inflow_rate``, ``outflow_rate``, ``cross_species_transfer_rate`` (the P0
+          transfers from groups of other species into the species' groups, a gain of the
+          species; in adjoint mode with the transposed transfer matrices), and
+          ``balance``, ``production_rate + inflow_rate + cross_species_transfer_rate -
+          absorption_rate - outflow_rate``.
         - ``csda_particle_deposition_rate``:
           Present only when CSDA is enabled. Rate at which particles slow down
           out of the lowest-energy group of each charged-particle block. Electron
@@ -2884,7 +2913,9 @@ WrapTransient(py::module& slv)
 
         - ``absorption_rate``:
           Global absorption rate, approximately ``integral sigma_a * phi dV`` summed over
-          groups and the full domain.
+          groups and the full domain. In a problem whose groups have particle types, the
+          absorption net of the cross-species transfers: the sum of the species absorption
+          rates minus the sum of their ``cross_species_transfer_rate`` (see ``species``).
         - ``production_rate``:
           Global volumetric production/source rate used by the solver,
           approximately ``integral Q dV`` summed over groups and the full domain.
@@ -2903,6 +2934,17 @@ WrapTransient(py::module& slv)
         - ``balance``:
           Rate balance,
           ``production_rate + inflow_rate - absorption_rate - outflow_rate``.
+        - ``species``:
+          Present only for a problem whose groups have particle types, without CSDA and
+          without an uncollided flux. A dictionary from species name (``"neutron"``,
+          ``"photon"``, ``"electron"``, ``"positron"``), in the group order of first
+          appearance, to a dictionary with the species' ``absorption_rate`` (with the
+          absorption cross section of the species' own groups), ``production_rate``,
+          ``inflow_rate``, ``outflow_rate``, ``cross_species_transfer_rate`` (the P0
+          transfers from groups of other species into the species' groups, a gain of the
+          species; in adjoint mode with the transposed transfer matrices), and
+          ``balance``, ``production_rate + inflow_rate + cross_species_transfer_rate -
+          absorption_rate - outflow_rate``.
         - ``initial_inventory``:
           Total particle inventory at the start of the timestep, computed as
           ``integral (1 / v_g) * phi_old dV`` summed over groups and the full domain.
@@ -3086,7 +3128,9 @@ WrapNLKEigen(py::module& slv)
 
         - ``absorption_rate``:
           Global absorption rate, approximately ``integral sigma_a * phi dV`` summed over
-          groups and the full domain.
+          groups and the full domain. In a problem whose groups have particle types, the
+          absorption net of the cross-species transfers: the sum of the species absorption
+          rates minus the sum of their ``cross_species_transfer_rate`` (see ``species``).
         - ``production_rate``:
           Global volumetric production/source rate used by the solver,
           approximately ``integral Q dV`` summed over groups and the full domain.
@@ -3105,6 +3149,17 @@ WrapNLKEigen(py::module& slv)
         - ``balance``:
           Rate balance,
           ``production_rate + inflow_rate - absorption_rate - outflow_rate``.
+        - ``species``:
+          Present only for a problem whose groups have particle types, without CSDA and
+          without an uncollided flux. A dictionary from species name (``"neutron"``,
+          ``"photon"``, ``"electron"``, ``"positron"``), in the group order of first
+          appearance, to a dictionary with the species' ``absorption_rate`` (with the
+          absorption cross section of the species' own groups), ``production_rate``,
+          ``inflow_rate``, ``outflow_rate``, ``cross_species_transfer_rate`` (the P0
+          transfers from groups of other species into the species' groups, a gain of the
+          species; in adjoint mode with the transposed transfer matrices), and
+          ``balance``, ``production_rate + inflow_rate + cross_species_transfer_rate -
+          absorption_rate - outflow_rate``.
 
     Notes
     -----
@@ -3275,7 +3330,9 @@ WrapPIteration(py::module& slv)
 
         - ``absorption_rate``:
           Global absorption rate, approximately ``integral sigma_a * phi dV`` summed over
-          groups and the full domain.
+          groups and the full domain. In a problem whose groups have particle types, the
+          absorption net of the cross-species transfers: the sum of the species absorption
+          rates minus the sum of their ``cross_species_transfer_rate`` (see ``species``).
         - ``production_rate``:
           Global volumetric production/source rate used by the solver,
           approximately ``integral Q dV`` summed over groups and the full domain.
@@ -3294,6 +3351,17 @@ WrapPIteration(py::module& slv)
         - ``balance``:
           Rate balance,
           ``production_rate + inflow_rate - absorption_rate - outflow_rate``.
+        - ``species``:
+          Present only for a problem whose groups have particle types, without CSDA and
+          without an uncollided flux. A dictionary from species name (``"neutron"``,
+          ``"photon"``, ``"electron"``, ``"positron"``), in the group order of first
+          appearance, to a dictionary with the species' ``absorption_rate`` (with the
+          absorption cross section of the species' own groups), ``production_rate``,
+          ``inflow_rate``, ``outflow_rate``, ``cross_species_transfer_rate`` (the P0
+          transfers from groups of other species into the species' groups, a gain of the
+          species; in adjoint mode with the transposed transfer matrices), and
+          ``balance``, ``production_rate + inflow_rate + cross_species_transfer_rate -
+          absorption_rate - outflow_rate``.
 
     Notes
     -----
