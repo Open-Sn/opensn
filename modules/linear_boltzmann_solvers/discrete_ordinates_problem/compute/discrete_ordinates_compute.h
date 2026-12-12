@@ -30,8 +30,8 @@ struct SpeciesBalanceTable
   /// Particles slowing down out of the terminal groups of the species' charged-particle blocks.
   std::optional<double> csda_particle_deposition_rate;
   /// Signed particle residual, balance minus CSDA deposition, divided by production plus boundary
-  /// inflow plus cross-species transfer. Zero gain gives zero for a zero residual, otherwise signed
-  /// infinity.
+  /// inflow plus the magnitude of the cross-species transfer. Zero gain gives zero for a zero
+  /// residual, otherwise signed infinity.
   std::optional<double> csda_particle_balance;
   /// Group-midpoint-energy-weighted volumetric source rate.
   std::optional<double> csda_energy_production_rate;
@@ -47,8 +47,9 @@ struct SpeciesBalanceTable
   /// Transfers from groups of other species into the species' groups (P0 only), each weighted by
   /// the midpoint energy of the receiving group.
   std::optional<double> csda_energy_cross_species_transfer_rate;
-  /// Signed energy residual divided by energy production plus boundary inflow plus energy
-  /// cross-species transfer. Zero gain gives zero for a zero residual, otherwise signed infinity.
+  /// Signed energy residual divided by energy production plus boundary inflow plus the magnitude of
+  /// the energy cross-species transfer. Zero gain gives zero for a zero residual, otherwise signed
+  /// infinity.
   std::optional<double> csda_energy_balance;
   /// The inventory terms of BalanceTable over the species' own groups, in time-dependent mode; the
   /// predicted change is the timestep times the species' balance.

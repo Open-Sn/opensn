@@ -699,7 +699,8 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
       if (options.csda_enabled)
       {
         // The CSDA balances of the total, with the species' cross-species transfers as a gain in
-        // both the residual and the denominator.
+        // the residual. The denominator takes their magnitude: transfers with negative entries
+        // (CEPXS) can make a species' net transfer negative.
         const double deposition = global_species_table[offset + 8];
         const double energy_collision_loss = global_species_table[offset + 9];
         const double energy_continuous_loss = global_species_table[offset + 10];
@@ -711,7 +712,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
         species_table.csda_particle_deposition_rate = deposition;
         species_table.csda_particle_balance =
           ComputeSignedRelativeBalance(species_table.production_rate + species_table.inflow_rate +
-                                         species_table.cross_species_transfer_rate,
+                                         std::abs(species_table.cross_species_transfer_rate),
                                        species_table.balance - deposition);
         species_table.csda_energy_production_rate = energy_production;
         species_table.csda_energy_inflow_rate = energy_in_flow;
@@ -720,7 +721,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
         species_table.csda_energy_continuous_loss_rate = energy_continuous_loss;
         species_table.csda_energy_cross_species_transfer_rate = energy_transfer;
         species_table.csda_energy_balance = ComputeSignedRelativeBalance(
-          energy_production + energy_in_flow + energy_transfer,
+          energy_production + energy_in_flow + std::abs(energy_transfer),
           (energy_production - energy_collision_loss - energy_continuous_loss) +
             energy_net_in_flow + energy_transfer);
       }

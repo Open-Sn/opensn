@@ -2680,7 +2680,7 @@ WrapSteadyState(py::module& slv)
           the species' cross-species transfers as a gain: ``csda_particle_deposition_rate``
           of its charged-particle blocks; ``csda_particle_balance``, ``balance -
           csda_particle_deposition_rate`` divided by ``production_rate + inflow_rate +
-          cross_species_transfer_rate``; ``csda_energy_production_rate``,
+          abs(cross_species_transfer_rate)``; ``csda_energy_production_rate``,
           ``csda_energy_inflow_rate``, ``csda_energy_outflow_rate``;
           ``csda_energy_collision_loss_rate``, the collision energy loss with transfers into
           the species' own groups only; ``csda_energy_continuous_loss_rate``;
@@ -2689,9 +2689,10 @@ WrapSteadyState(py::module& slv)
           ``csda_energy_balance``, energy production plus boundary inflow plus the energy
           transfer, minus boundary outflow and the two losses, divided by
           ``csda_energy_production_rate + csda_energy_inflow_rate +
-          csda_energy_cross_species_transfer_rate``. The species' collision and continuous
-          losses less their energy transfers add up to the total collision and continuous
-          energy loss.
+          abs(csda_energy_cross_species_transfer_rate)``; the denominators take the
+          magnitude of the transfer, which negative transfer entries can make negative.
+          The species' collision and continuous losses less their energy transfers add up
+          to the total collision and continuous energy loss.
         - ``csda_particle_deposition_rate``:
           Present only when CSDA is enabled. Rate at which particles slow down
           out of the lowest-energy group of each charged-particle block. Electron
