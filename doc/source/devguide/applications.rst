@@ -152,6 +152,9 @@ Console application
 A console application provides its module as a built-in module, as the console
 provides ``pyopensn``, with the name of the Python module. Inputs then import
 the application's classes the same way in the console and with the module.
+Python finds a built-in module before any package on its path, so an input run
+by the console cannot import an installed package with the same name. Give the
+module a distinctive name, for example one that starts with ``opensn_``.
 ``PYBIND11_EMBEDDED_MODULE`` registers the module before ``main`` runs, so
 before Python starts. ``main`` returns ``RunConsole``, which runs the
 application as ``opensn`` runs:

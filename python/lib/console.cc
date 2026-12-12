@@ -9,7 +9,6 @@
 #include <pybind11/stl.h>
 #include <cstddef>
 #include <cstdlib>
-#include <functional>
 #include <iostream>
 #include <map>
 #include <regex>
@@ -80,25 +79,6 @@ Console::DefineLegacyNames(const std::string& submodule)
     globals[key] = value;
     legacy_names_[name] = submodule;
   }
-}
-
-void
-Console::BindModule(const std::string& submodule,
-                    const std::function<void(py::module&)>& bind_function)
-{
-  auto pyopensn = py::module_::import("pyopensn");
-  auto module = py::hasattr(pyopensn, submodule.c_str())
-                  ? pyopensn.attr(submodule.c_str()).cast<py::module_>()
-                  : pyopensn.def_submodule(submodule.c_str());
-  bind_function(module);
-  DefineLegacyNames(submodule);
-}
-
-void
-Console::BindModule(const std::function<void(py::module&)>& bind_function)
-{
-  py::module main = py::module::import("__main__");
-  bind_function(main);
 }
 
 void

@@ -5,7 +5,6 @@
 
 #include "framework/utils/utils.h"
 #include "mpicpp-lite/mpicpp-lite.h"
-#include <functional>
 #include <map>
 #include <vector>
 #include <string>
@@ -37,20 +36,6 @@ public:
    * the module.
    */
   void DefineLegacyNames();
-
-  /**
-   * Binds an application's classes and functions in the submodule pyopensn.<submodule>, which is
-   * created if it does not exist, so that inputs import them as they import OpenSn's. Like
-   * DefineLegacyNames, it also defines them in the main module's globals, which is deprecated.
-   */
-  void BindModule(const std::string& submodule,
-                  const std::function<void(py::module&)>& bind_function);
-
-  /**
-   * Binds an application's classes and functions in the main module's globals, as earlier consoles
-   * did. Inputs cannot import them from pyopensn. Use the overload that takes a submodule.
-   */
-  static void BindModule(const std::function<void(py::module&)>& bind_function);
 
   Console() noexcept = default;
   Console(const Console&) = delete;
