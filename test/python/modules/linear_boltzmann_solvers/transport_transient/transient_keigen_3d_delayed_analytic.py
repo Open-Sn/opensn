@@ -14,10 +14,18 @@ exponentials with eigenvalues w1,w2. The helper delayed_phi_ratio implements
 that exact form.
 
 ANALYTIC_PASS is 1 if |FP_ratio - delayed_phi_ratio(t)| < 2% for all steps up to
-t=0.2. Parameters: beta=0.0065, lambda=0.08, k=1.2 => rho=(k-1)/k=0.166666...,
+t=0.2. ANALYTIC_MAX_REL_ERR is the largest |FP_ratio / delayed_phi_ratio(t) - 1| over those steps.
+The transport solution follows the point-kinetics solution to about 7e-5, so a tolerance of 5e-4
+holds it close while a step that leaves the stored angular flux at its old value (FP_ratio stays at
+its first-step value, 1.1% low at t=0.2) fails.
+
+Parameters: beta=0.0065, lambda=0.08, k=1.2 => rho=(k-1)/k=0.166666...,
 nu_total=2.0, sigma_f=0.18, Lambda = 1/(v*nu*sigma_f) = 1/0.36 ≈ 2.7778. These
 are the inputs to delayed_phi_ratio. ANALYTIC_PASS validates delayed source and
 precursor updates against the semi-analytic solution.
+
+Options: ``use_gpus`` (default False) runs the k-eigenvalue and transient sweeps on GPUs, and
+``fused_aao_sweep`` (default False, GPU only) uses the fused all-at-once scheduler.
 """
 
 import math
@@ -37,6 +45,10 @@ from pyopensn.solver import (
 from pyopensn.aquad import GLCProductQuadrature3DXYZ
 from pyopensn.xs import MultiGroupXS
 from pyopensn.mesh import OrthogonalMeshGenerator
+
+
+USE_GPUS = globals().get("use_gpus", False)
+FUSED = globals().get("fused_aao_sweep", False)
 
 
 def delayed_phi_ratio(t, beta, lam, rho, Lambda):
@@ -79,6 +91,14 @@ if __name__ == "__main__":
     pquad = GLCProductQuadrature3DXYZ(n_polar=2, n_azimuthal=4, scattering_order=0)
 
     num_groups = 1
+    options = {
+        "save_angular_flux": True,
+        "use_precursors": True,
+        "verbose_inner_iterations": False,
+        "verbose_outer_iterations": False,
+    }
+    if USE_GPUS:
+        options["fused_aao_sweep"] = FUSED
     phys = DiscreteOrdinatesProblem(
         mesh=grid,
         num_groups=num_groups,
@@ -100,12 +120,8 @@ if __name__ == "__main__":
             {"name": "zmin", "type": "reflecting"},
             {"name": "zmax", "type": "reflecting"},
         ],
-        options={
-            "save_angular_flux": True,
-            "use_precursors": True,
-            "verbose_inner_iterations": False,
-            "verbose_outer_iterations": False,
-        },
+        options=options,
+        use_gpus=USE_GPUS,
     )
 
     keigen = PowerIterationKEigenSolver(problem=phys, max_iters=200, k_tol=1.0e-10)
@@ -142,6 +158,7 @@ if __name__ == "__main__":
     t_end = 0.2
     rel_tol = 2.0e-2
     ok = True
+    max_rel_err = 0.0
     if rank == 0:
         print("step time ratio_numeric ratio_analytic")
     step = 0
@@ -157,6 +174,8 @@ if __name__ == "__main__":
             print(f"{step:4d} {t_to:10.4e} {ratio_num:12.6e} {ratio_ana:12.6e}")
         if abs(ratio_num - ratio_ana) > rel_tol * ratio_ana:
             ok = False
+        max_rel_err = max(max_rel_err, abs(ratio_num / ratio_ana - 1.0))
 
     if rank == 0:
         print(f"ANALYTIC_PASS {1 if ok else 0}")
+        print(f"ANALYTIC_MAX_REL_ERR {max_rel_err:.6e}")

@@ -5,6 +5,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/aahd_angle_set.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/aahd_fluds.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/aahd_sweep_chunk.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/aahd_sweep_chunk_td.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/cbcd_angle_set.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_fluds.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/cbcd_sweep_chunk.h"
@@ -37,8 +38,10 @@ DiscreteOrdinatesProblem::CreateAAHD_AngleSet(
 }
 
 std::shared_ptr<SweepChunk>
-DiscreteOrdinatesProblem::CreateAAHD_SweepChunk(LBSGroupset& groupset)
+DiscreteOrdinatesProblem::CreateAAHD_SweepChunk(LBSGroupset& groupset, bool time_dependent)
 {
+  if (time_dependent)
+    return std::make_shared<AAHDSweepChunkTD>(*this, groupset);
   return std::make_shared<AAHDSweepChunk>(*this, groupset);
 }
 
@@ -48,16 +51,14 @@ DiscreteOrdinatesProblem::CreateCBCD_FLUDS(std::size_t num_groups,
                                            std::size_t num_local_cells,
                                            const FLUDSCommonData& common_data,
                                            const UnknownManager& psi_uk_man,
-                                           const SpatialDiscretization& sdm,
-                                           bool save_angular_flux)
+                                           const SpatialDiscretization& sdm)
 {
   return std::make_shared<CBCD_FLUDS>(num_groups,
                                       num_angles,
                                       num_local_cells,
                                       dynamic_cast<const CBCD_FLUDSCommonData&>(common_data),
                                       psi_uk_man,
-                                      sdm,
-                                      save_angular_flux);
+                                      sdm);
 }
 
 std::shared_ptr<AngleSet>

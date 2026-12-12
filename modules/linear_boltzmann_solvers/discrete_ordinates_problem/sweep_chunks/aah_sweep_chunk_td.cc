@@ -13,7 +13,7 @@ namespace opensn
 
 AAHSweepChunkTD::AAHSweepChunkTD(DiscreteOrdinatesProblem& problem, LBSGroupset& groupset)
   : SweepChunk(problem.GetPhiNewLocal(),
-               problem.GetPsiNewLocal()[groupset.id],
+               problem.GetPsiNewLocal(),
                problem.GetGrid(),
                problem.GetSpatialDiscretization(),
                problem.GetUnitCellMatrices(),
@@ -27,10 +27,13 @@ AAHSweepChunkTD::AAHSweepChunkTD(DiscreteOrdinatesProblem& problem, LBSGroupset&
                problem.GetMaxCellDOFCount(),
                problem.GetMinCellDOFCount()),
     problem_(problem),
-    psi_old_(problem.GetPsiOldLocal()[groupset.id])
+    psi_old_(AsCpuPsiLocalStorage(destination_psi_))
 {
   if (problem.UseGPUs())
     throw std::runtime_error("Time-dependent calculations do not yet support GPUs.\n");
+
+  if (problem.GetOptions().deterministic_sweeps)
+    deterministic_psi_ = problem.CreateAngularFluxStorage(groupset.id);
 
   if (min_num_cell_dofs_ == max_num_cell_dofs_ and min_num_cell_dofs_ >= 2 and
       min_num_cell_dofs_ <= 8)
@@ -86,6 +89,7 @@ AAHSweepChunkTD::Sweep(AngleSet& angle_set)
 void
 AAHSweepChunkTD::Sweep_Generic(AngleSet& angle_set)
 {
+  auto* psi_store = GetAngularFluxStore();
   AAHSweepData data{grid_,
                     discretization_,
                     unit_cell_matrices_,
@@ -97,11 +101,9 @@ AAHSweepChunkTD::Sweep_Generic(AngleSet& angle_set)
                     num_moments_,
                     max_num_cell_dofs_,
                     min_num_cell_dofs_,
-                    SaveAngularFluxEnabled(),
-                    groupset_angle_group_stride_,
-                    groupset_group_stride_,
+                    psi_store != nullptr,
                     destination_phi_,
-                    destination_psi_,
+                    AsCpuPsiLocalStorage(psi_store != nullptr ? *psi_store : destination_psi_),
                     surface_source_active_,
                     include_rhs_time_term_,
                     problem_,
@@ -117,6 +119,7 @@ template <int NumNodes>
 void
 AAHSweepChunkTD::Sweep_FixedN(AngleSet& angle_set)
 {
+  auto* psi_store = GetAngularFluxStore();
   AAHSweepData data{grid_,
                     discretization_,
                     unit_cell_matrices_,
@@ -128,11 +131,9 @@ AAHSweepChunkTD::Sweep_FixedN(AngleSet& angle_set)
                     num_moments_,
                     max_num_cell_dofs_,
                     min_num_cell_dofs_,
-                    SaveAngularFluxEnabled(),
-                    groupset_angle_group_stride_,
-                    groupset_group_stride_,
+                    psi_store != nullptr,
                     destination_phi_,
-                    destination_psi_,
+                    AsCpuPsiLocalStorage(psi_store != nullptr ? *psi_store : destination_psi_),
                     surface_source_active_,
                     include_rhs_time_term_,
                     problem_,
@@ -157,7 +158,21 @@ AAHSweepChunkTD::~AAHSweepChunkTD() = default;
 void
 AAHSweepChunkTD::SetDestinationsFromAngularFlux(const AngleAggregation& angle_agg)
 {
-  ComputeTimeDependentDestinationsFromAngularFlux(angle_agg, psi_old_, problem_.GetTheta());
+  OpenSnLogicalErrorIf(
+    not deterministic_psi_,
+    "Rebuilding time-dependent sweep destinations requires deterministic sweeps.");
+  ComputeTimeDependentDestinationsFromAngularFlux(
+    angle_agg, *deterministic_psi_, psi_old_, problem_.GetTheta());
+  if (advance_angular_flux_)
+    destination_psi_.CopyFrom(*deterministic_psi_, groupset_.id);
+}
+
+PsiLocalStorage*
+AAHSweepChunkTD::GetAngularFluxStore()
+{
+  if (deterministic_psi_)
+    return deterministic_psi_.get();
+  return advance_angular_flux_ ? &destination_psi_ : nullptr;
 }
 
 } // namespace opensn

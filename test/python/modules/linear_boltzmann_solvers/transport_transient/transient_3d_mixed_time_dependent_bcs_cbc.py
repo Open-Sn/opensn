@@ -13,11 +13,28 @@ Uses a small orthogonal mesh with:
 The pulse is active for t <= 0.1. Boundary conditions are evaluated at
 t^{n+theta}, which is t^{n+1} for backward Euler, so with dt = 0.1 only the
 first step sees the pulse and the second step is source-free.
+
+Checks:
+  TD_MIXED_3D_MAX_PHI is max |phi| after the two steps. Its gold value is a regression baseline
+  from a CPU run, not an independent reference.
+  TD_MIXED_3D_BALANCE is the largest |inventory_residual / actual_inventory_change| of the balance
+  tables of the two steps. The theta scheme conserves particles exactly,
+  (N^{n+1} - N^n) / dt = R(t^{n+theta}). The table takes the inventories N from the scalar flux,
+  and each sweep conserves particles against the stored angular flux psi^n, so the two agree only
+  if psi^n is the angular flux at the end of the previous step. If the stored angular flux were not
+  advanced, the second step would start from psi = 0 and its residual would be of order one.
+  The medium is a pure absorber, so the last sweep of a step computes the scalar flux and the
+  outflows from its own sources, and the residual is round-off.
+  TD_MIXED_3D_PSI_MOMENT_ERR is max |sum_d w_d psi_d - phi| / max |phi| after the second step.
+  With theta = 1 the scalar flux is the zeroth moment of the angular flux that the last sweep
+  stored, so this is round-off unless the stored angular flux (on GPUs, its host copy) is not the
+  one that sweep wrote.
 """
 
 import os
 import sys
 
+import numpy as np
 from mpi4py import MPI
 
 comm = MPI.COMM_WORLD
@@ -106,11 +123,25 @@ if __name__ == "__main__":
     solver = TransientSolver(problem=problem, dt=0.1, theta=1.0, initial_state="zero")
     solver.Initialize()
     solver.SetTimeStep(0.1)
-    solver.Advance()
-    solver.Advance()
+    balance = 0.0
+    for _ in range(2):
+        solver.Advance()
+        table = solver.ComputeBalanceTable()
+        balance = max(balance, abs(table["inventory_residual"] / table["actual_inventory_change"]))
 
     phi = list(problem.GetPhiNewLocal())
     max_phi = MPIAllReduce(max([abs(v) for v in phi] + [0.0]), "max")
 
+    # One group and one moment: the scalar flux of each node is the zeroth moment of its angular
+    # flux, which GetPsi lists node by node.
+    weights = np.array(quad.weights)
+    moments = np.array(problem.GetPsi()[0]).reshape(-1, len(weights)) @ weights
+    local_error = float(np.max(np.abs(moments - np.array(phi)))) if len(phi) > 0 else 0.0
+    psi_moment_error = MPIAllReduce(local_error, "max")
+    # A zero flux fails TD_MIXED_3D_MAX_PHI; report it here too rather than divide by zero.
+    psi_moment_error = psi_moment_error / max_phi if max_phi > 0.0 else float("inf")
+
     if rank == 0:
         print(f"TD_MIXED_3D_MAX_PHI {max_phi:.12e}")
+        print(f"TD_MIXED_3D_BALANCE {balance:.6e}")
+        print(f"TD_MIXED_3D_PSI_MOMENT_ERR {psi_moment_error:.6e}")

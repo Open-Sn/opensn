@@ -16,7 +16,11 @@ changing time steps, which rebuilds the DSA operators:
   1. one group, c = 0.99, Richardson with WGDSA;
   2. two groups with strong upscatter, Richardson with WGDSA and TGDSA, with a
      cross-section swap (rebuilding the two-grid data) partway through.
-Each is compared against GMRES without acceleration at a tight tolerance. On a
+Each is compared against GMRES without acceleration at a tight tolerance. The
+classic Richardson steps advance the stored angular flux with one more sweep,
+and GMRES with the final sweep it defers to the end of the step, so the
+comparison also covers both ways of ending a step. The input variable use_gpus
+runs the sweeps on GPUs. On a
 single rank the WGDSA and TGDSA diffusion solves use direct factorizations, so
 case 2 also covers rebuilding two coexisting direct diffusion solvers.
 
@@ -82,6 +86,7 @@ def run(grid, xs_list, num_groups, method, wgdsa, tgdsa, steps, swap_step):
     problem = DiscreteOrdinatesProblem(
         mesh=grid,
         num_groups=num_groups,
+        use_gpus=use_gpus,
         groupsets=[
             {
                 "groups_from_to": (0, num_groups - 1),
@@ -118,6 +123,10 @@ def run(grid, xs_list, num_groups, method, wgdsa, tgdsa, steps, swap_step):
         history.append(np.array(problem.GetPhiNewLocal(), copy=True))
     return history
 
+
+# The input variable use_gpus runs the sweeps on GPUs.
+if "use_gpus" not in globals():
+    use_gpus = False
 
 if __name__ == "__main__":
     nodes = [i * 10.0 / 8 for i in range(9)]

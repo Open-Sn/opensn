@@ -74,14 +74,10 @@ AAHD_AngleSet::AngleSetAdvance(SweepChunk& sweep_chunk, AngleSetStatus permissio
     return AngleSetStatus::FINISHED;
 
   auto* aahd_fluds = dynamic_cast<AAHD_FLUDS*>(fluds_.get());
-  auto& aahd_sweep_chunk = dynamic_cast<AAHDSweepChunk&>(sweep_chunk);
 
   aahd_fluds->CopyNonLocalIncomingPsiToDevice();
-  aahd_fluds->AllocateSaveAngularFlux(aahd_sweep_chunk.GetProblem(),
-                                      aahd_sweep_chunk.GetGroupset());
-  aahd_sweep_chunk.Sweep(*this);
+  sweep_chunk.Sweep(*this);
   aahd_fluds->CopyPsiFromDevice();
-  aahd_fluds->CopySaveAngularFluxFromDevice();
   stream_.synchronize();
 
   if (not following_angle_sets_.empty())
@@ -91,9 +87,6 @@ AAHD_AngleSet::AngleSetAdvance(SweepChunk& sweep_chunk, AngleSetStatus permissio
       following_as->DecrementCounter();
   }
   async_comm_.SendDownstreamPsi();
-
-  aahd_fluds->CopySaveAngularFluxToDestinationPsi(
-    aahd_sweep_chunk.GetProblem(), aahd_sweep_chunk.GetGroupset(), *this);
 
   executed_ = true;
   return AngleSetStatus::FINISHED;
@@ -128,13 +121,10 @@ void
 AAHD_AngleSet::PrepareForBatch(SweepChunk& sweep_chunk, crb::Stream& stream)
 {
   auto* aahd_fluds = dynamic_cast<AAHD_FLUDS*>(fluds_.get());
-  auto& aahd_sweep_chunk = dynamic_cast<AAHDSweepChunk&>(sweep_chunk);
   // Put this angle set's FLUDS copies on its run's lane stream, so they stay ordered relative to
   // that run's fused kernel launches.
   aahd_fluds->GetStream() = stream;
   aahd_fluds->CopyNonLocalIncomingPsiToDevice();
-  aahd_fluds->AllocateSaveAngularFlux(aahd_sweep_chunk.GetProblem(),
-                                      aahd_sweep_chunk.GetGroupset());
 }
 
 std::size_t
@@ -159,7 +149,6 @@ AAHD_AngleSet::FillBatchSlots(std::size_t num_levels,
   slot.angleset_size = static_cast<std::uint32_t>(angles_.size());
   slot.flud_index = aahd_fluds->GetCommonData().GetDeviceIndex();
   slot.flud_data = aahd_fluds->GetDevicePointerSet();
-  slot.saved_psi = aahd_fluds->GetSavedAngularFluxDevicePointer();
   for (std::size_t level = 0; level < num_levels; ++level)
   {
     if (level < levelized_spls.size())
@@ -181,17 +170,13 @@ AAHD_AngleSet::SubmitCompletionCopies()
 {
   auto* aahd_fluds = dynamic_cast<AAHD_FLUDS*>(fluds_.get());
   aahd_fluds->CopyPsiFromDevice();
-  aahd_fluds->CopySaveAngularFluxFromDevice();
 }
 
 void
 AAHD_AngleSet::FinishCompletion(SweepChunk& sweep_chunk)
 {
-  auto* aahd_fluds = dynamic_cast<AAHD_FLUDS*>(fluds_.get());
-  auto& aahd_sweep_chunk = dynamic_cast<AAHDSweepChunk&>(sweep_chunk);
-
   // The caller saw this angle set's lane stream complete after SubmitCompletionCopies, so the
-  // host buffers sent below and read by CopySaveAngularFluxToDestinationPsi are complete.
+  // host buffers sent below are complete.
 
   if (not following_angle_sets_.empty())
   {
@@ -200,9 +185,6 @@ AAHD_AngleSet::FinishCompletion(SweepChunk& sweep_chunk)
       following_as->DecrementCounter();
   }
   async_comm_.SendDownstreamPsi();
-
-  aahd_fluds->CopySaveAngularFluxToDestinationPsi(
-    aahd_sweep_chunk.GetProblem(), aahd_sweep_chunk.GetGroupset(), *this);
 
   executed_ = true;
 }

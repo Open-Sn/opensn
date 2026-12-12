@@ -92,6 +92,7 @@ def make_problem(xs_path, restart_read="", restart_write=""):
         mesh=grid,
         num_groups=2,
         time_dependent=True,
+        use_gpus=use_gpus,
         groupsets=[
             {
                 "groups_from_to": (0, 1),
@@ -117,6 +118,10 @@ def max_abs_diff(v1, v2):
         diff = max(diff, abs(a - b))
     return diff
 
+
+# The input variable use_gpus runs the sweeps on GPUs.
+if "use_gpus" not in globals():
+    use_gpus = False
 
 if __name__ == "__main__":
     num_procs = 4

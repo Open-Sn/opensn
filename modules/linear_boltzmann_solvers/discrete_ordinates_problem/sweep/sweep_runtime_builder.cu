@@ -34,13 +34,16 @@ BuildAAHGPUFludsCommonData(SweepRuntime& runtime,
 
   const size_t nthreads = std::min<size_t>(std::max(1U, opensn_num_threads), work.size());
   log.Log() << "FLUDS construction: " << work.size() << " angles (" << nthreads << " threads(s))";
+  // Every sweep ordering numbers the face nodes of the same mesh alike.
+  const auto layout =
+    std::make_shared<const AAHD_FaceNodeLayout>(*work.front().spds->GetGrid(), discretization);
   std::vector<std::unique_ptr<AAHD_FLUDSCommonData>> result(work.size());
   opensn::ParallelFor(work.size(),
                       nthreads,
                       [&](size_t i)
                       {
                         result[i] = std::make_unique<AAHD_FLUDSCommonData>(
-                          *work[i].spds, grid_nodal_mappings, discretization);
+                          *work[i].spds, grid_nodal_mappings, discretization, layout);
                       });
   for (size_t i = 0; i < work.size(); ++i)
     runtime.quadrature_fluds_commondata_map[work[i].quadrature].push_back(std::move(result[i]));

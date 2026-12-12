@@ -12,6 +12,9 @@ restart without keff. Also check a nonuniform leaking eigenstate: saved keff rec
 its angular distribution, while unavailable operator data must still preserve
 scalar flux at EVERY node (including an isotropic fallback from zero psi).
 AAH/CBC, serial/MPI, and theta=1, 1/2 share the same independent recurrence.
+The input variable use_gpus runs the AAH sweeps on GPUs and skips CBC, which
+time-dependent GPU problems do not support. The reconstruction edits the stored
+angular flux on the host, which the GPU sweeps must then read.
 Tolerances allow accumulation of the 1e-12 inner and eigen iteration errors.
 """
 
@@ -41,7 +44,7 @@ from pyopensn.solver import (
 
 def make_problem(grid, xs, quad, sweep, vacuum, options, source=False):
     return DiscreteOrdinatesProblem(
-        mesh=grid, num_groups=1, sweep_type=sweep,
+        mesh=grid, num_groups=1, sweep_type=sweep, use_gpus=use_gpus,
         groupsets=[{
             "groups_from_to": (0, 0), "angular_quadrature": quad,
             "inner_linear_method": "petsc_gmres", "l_abs_tol": 1e-12, "l_max_its": 500,
@@ -67,6 +70,10 @@ def relative_error(actual, expected):
     return diff / scale
 
 
+# The input variable use_gpus runs the AAH sweeps on GPUs.
+if "use_gpus" not in globals():
+    use_gpus = False
+
 if __name__ == "__main__":
     grid = OrthogonalMeshGenerator(node_sets=[[i / 4 for i in range(9)]]).Execute()
     grid.SetUniformBlockID(0)
@@ -77,7 +84,7 @@ if __name__ == "__main__":
     quad = GLProductQuadrature1DSlab(n_polar=4, scattering_order=0)
     weights = np.array(quad.weights)
     moment_error = angular_error = transient_error = 0.0
-    for sweep in ("AAH", "CBC"):
+    for sweep in ("AAH",) if use_gpus else ("AAH", "CBC"):
         for vacuum in (False, True):
             for saved in (False, True):
                 prefix = f"reconstructed_eigen_{sweep}_{int(vacuum)}_{int(saved)}_"

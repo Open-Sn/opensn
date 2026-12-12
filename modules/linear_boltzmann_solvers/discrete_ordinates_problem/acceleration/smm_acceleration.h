@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/discrete_ordinates_keigen_acceleration.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/psi_local_storage.h"
 #include "framework/data_types/ndarray.h"
 #include "framework/math/unknown_manager/unknown_manager.h"
 
@@ -26,7 +27,7 @@ private:
   void ComputeBoundaryFactors();
   void AssembleDiffusionBCs() const;
 
-  void ComputeClosures(const std::vector<std::vector<double>>& psi);
+  void ComputeClosures(const PsiLocalStorage& psi);
   std::vector<double> ComputeSourceCorrection() const;
 
   void SetNodalDiffusionFissionSource(const std::vector<double>& phi0,
@@ -46,7 +47,7 @@ private:
   /// k-eigenvalue tolerance for inner power iterations, from parameters
   const double pi_k_tol_;
 
-  std::vector<std::vector<double>>& psi_new_local_;
+  PsiLocalStorage& psi_new_local_;
 
   /// Grid dimension, set in Initialize()
   unsigned int dimension_;

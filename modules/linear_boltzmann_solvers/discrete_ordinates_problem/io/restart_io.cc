@@ -54,8 +54,18 @@ bool
 DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem,
                                             hid_t file_id,
                                             bool allow_transient_initialization_from_steady,
-                                            bool repartitioned)
+                                            bool repartitioned,
+                                            bool& angular_flux_replaced)
 {
+  angular_flux_replaced = false;
+  const auto& groupsets = do_problem.GetGroupsets();
+  auto& psi_local = do_problem.GetPsiNewLocal();
+
+  // The angular flux and the lagged angular flux are staged and set only after every rank has read
+  // and checked all of them, so that a failed read leaves them as they were.
+  std::vector<std::optional<std::vector<double>>> staged_psi(groupsets.size());
+  std::vector<std::optional<std::vector<double>>> staged_delayed_psi(groupsets.size());
+
   // Each rank reads its own file. Its checks and its angular-flux reads run first, without
   // communication, and their failure is carried in the reduction that agrees on the time-dependent
   // mode. A failure on one rank is then raised on every rank without another synchronization.
@@ -94,80 +104,52 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
 
       if (not repartitioned)
       {
-        if (do_problem.IsTimeDependent())
+        if (full_time_dependent_restart)
         {
-          if (not steady_to_transient_initial_condition)
+          // The files hold the nodal order; the storage converts it to its own layout. Between
+          // time steps the problem stores one angular flux, the state at the restart time, as
+          // psi_new_gs. Files that also hold psi_old_gs, the start of the step that ended there,
+          // came from an older OpenSn that kept it equal to psi_new_gs, and psi_old_gs is read
+          // only without it.
+          for (size_t gsid = 0; gsid < groupsets.size(); ++gsid)
           {
-            auto& psi_old_local = do_problem.GetPsiOldLocal();
-            auto& psi_new_local = do_problem.GetPsiNewLocal();
-            std::vector<size_t> expected_psi_old_sizes;
-            std::vector<size_t> expected_psi_new_sizes;
-            expected_psi_old_sizes.reserve(psi_old_local.size());
-            expected_psi_new_sizes.reserve(psi_new_local.size());
-            for (const auto& psi : psi_old_local)
-              expected_psi_old_sizes.push_back(psi.size());
-            for (const auto& psi : psi_new_local)
-              expected_psi_new_sizes.push_back(psi.size());
-            psi_old_local.clear();
-            psi_new_local.clear();
-            psi_old_local.reserve(do_problem.GetGroupsets().size());
-            psi_new_local.reserve(do_problem.GetGroupsets().size());
+            const auto new_name = "psi_new_gs" + std::to_string(gsid);
+            const auto old_name = "psi_old_gs" + std::to_string(gsid);
+            const bool has_psi_new = H5Has(file_id, new_name);
+            ThrowInvalidArgumentIf(
+              not has_psi_new and not H5Has(file_id, old_name),
+              do_problem.GetName() +
+                ": time-dependent restart requires saved angular flux state for groupset " +
+                std::to_string(gsid) + ".");
 
-            for (size_t gsid = 0; gsid < do_problem.GetGroupsets().size(); ++gsid)
-            {
-              std::vector<double> psi_old;
-              std::vector<double> psi_new;
-              const auto old_name = "psi_old_gs" + std::to_string(gsid);
-              const auto new_name = "psi_new_gs" + std::to_string(gsid);
-              const bool has_psi_old = H5Has(file_id, old_name);
-              const bool has_psi_new = H5Has(file_id, new_name);
-              const size_t expected_old_size = expected_psi_old_sizes.at(gsid);
-              const size_t expected_new_size = expected_psi_new_sizes.at(gsid);
-
-              ThrowInvalidArgumentIf(
-                not has_psi_old and not has_psi_new,
-                do_problem.GetName() +
-                  ": time-dependent restart requires saved angular flux state for groupset " +
-                  std::to_string(gsid) + ".");
-
-              if (has_psi_old)
-                success &= ReadSizedDoubleVector(
-                  file_id, old_name, psi_old, expected_old_size, do_problem.GetName());
-              if (has_psi_new)
-                success &= ReadSizedDoubleVector(
-                  file_id, new_name, psi_new, expected_new_size, do_problem.GetName());
-              else
-                psi_new = psi_old;
-              if (psi_old.empty())
-                psi_old = psi_new;
-
-              psi_old_local.push_back(std::move(psi_old));
-              psi_new_local.push_back(std::move(psi_new));
-            }
+            std::vector<double> psi;
+            const bool read =
+              ReadSizedDoubleVector(file_id,
+                                    has_psi_new ? new_name : old_name,
+                                    psi,
+                                    psi_local.IsAllocated(gsid) ? psi_local.Size(gsid) : 0,
+                                    do_problem.GetName());
+            success &= read;
+            if (read and psi_local.IsAllocated(gsid))
+              staged_psi[gsid] = std::move(psi);
           }
         }
-
         // A steady-state restart that includes the angular flux supplies it for a transient initial
         // condition. The switch to time-dependent mode keeps a stored angular flux instead of
         // reconstructing it from the flux moments.
-        if (not full_time_dependent_restart and do_problem.GetOptions().save_angular_flux)
+        else if (do_problem.GetOptions().save_angular_flux)
         {
-          auto& psi_old_local = do_problem.GetPsiOldLocal();
-          auto& psi_new_local = do_problem.GetPsiNewLocal();
-          for (size_t gsid = 0; gsid < psi_new_local.size(); ++gsid)
+          for (size_t gsid = 0; gsid < psi_local.GetNumGroupsets(); ++gsid)
           {
             const auto new_name = "psi_new_gs" + std::to_string(gsid);
-            if (psi_new_local[gsid].empty() or not H5Has(file_id, new_name))
+            if (not psi_local.IsAllocated(gsid) or not H5Has(file_id, new_name))
               continue;
             std::vector<double> psi_new;
-            success &= ReadSizedDoubleVector(
-              file_id, new_name, psi_new, psi_new_local[gsid].size(), do_problem.GetName());
-            if (success)
-            {
-              psi_new_local[gsid] = psi_new;
-              if (gsid < psi_old_local.size() and psi_old_local[gsid].size() == psi_new.size())
-                psi_old_local[gsid] = std::move(psi_new);
-            }
+            const bool read = ReadSizedDoubleVector(
+              file_id, new_name, psi_new, psi_local.Size(gsid), do_problem.GetName());
+            success &= read;
+            if (read)
+              staged_psi[gsid] = std::move(psi_new);
           }
         }
       }
@@ -194,7 +176,7 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
   }
 
   int gs_id = 0;
-  for (const auto& gs : do_problem.GetGroupsets())
+  for (const auto& gs : groupsets)
   {
     if (gs.angle_agg)
     {
@@ -240,7 +222,7 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
       if (all_match)
       {
         if (has_psi)
-          gs.angle_agg->SetOldDelayedAngularDOFsFromSTLVector(psi);
+          staged_delayed_psi[gs_id] = std::move(psi);
       }
       else
       {
@@ -258,7 +240,32 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
     ++gs_id;
   }
 
-  do_problem.NormalizeLoadedAdjointSolutionOrientation(file_adjoint_solution_reoriented);
+  // Every rank has read and checked all of its angular data. Setting it can still fail on one rank,
+  // for example when the storage allocates. That failure is carried in the reduction that agrees
+  // whether the angular flux of every groupset was set on every rank.
+  size_t num_psi_replaced = 0;
+  const auto commit_error = CaptureLocalError(
+    [&]()
+    {
+      for (size_t gsid = 0; gsid < groupsets.size(); ++gsid)
+      {
+        if (staged_delayed_psi[gsid])
+          groupsets[gsid].angle_agg->SetOldDelayedAngularDOFsFromSTLVector(
+            *staged_delayed_psi[gsid]);
+        if (staged_psi[gsid])
+        {
+          psi_local.SetNodalVector(gsid, *staged_psi[gsid]);
+          ++num_psi_replaced;
+        }
+      }
+      do_problem.NormalizeLoadedAdjointSolutionOrientation(file_adjoint_solution_reoriented);
+    });
+  int local_commit_flags[2] = {commit_error ? 1 : 0, num_psi_replaced == groupsets.size() ? 0 : 1};
+  int commit_flags[2] = {0, 0};
+  opensn::mpi_comm.all_reduce(local_commit_flags, 2, commit_flags, mpi::op::max<int>());
+  if (commit_flags[0] != 0)
+    ThrowLocalErrorOnEveryRank<std::invalid_argument>(commit_error);
+  angular_flux_replaced = commit_flags[1] == 0;
 
   return true;
 }
@@ -272,8 +279,8 @@ DiscreteOrdinatesProblemIO::WriteRestartData(const DiscreteOrdinatesProblem& do_
     file_id, "adjoint_solution_reoriented", do_problem.IsAdjointSolutionReoriented());
 
   // A time-dependent restart cannot be read without the angular flux and the lagged angular
-  // flux, so they are always written in time-dependent mode. Time-dependent mode keeps both
-  // angular-flux levels regardless of `save_angular_flux`.
+  // flux, so they are always written in time-dependent mode. Time-dependent mode keeps the angular
+  // flux regardless of `save_angular_flux`.
   const bool time_dependent = do_problem.IsTimeDependent();
   const auto& restart_options = do_problem.GetOptions().restart;
   if (time_dependent and
@@ -310,16 +317,13 @@ DiscreteOrdinatesProblemIO::WriteRestartData(const DiscreteOrdinatesProblem& do_
 
   if (write_angular_flux)
   {
-    const auto& psi_old_local = do_problem.GetPsiOldLocal();
     const auto& psi_new_local = do_problem.GetPsiNewLocal();
 
-    for (size_t gsid = 0; gsid < psi_old_local.size(); ++gsid)
+    // The files hold the nodal order, whatever the storage layout. The problem stores one angular
+    // flux. Older OpenSn versions read psi_new_gs when a file has no psi_old_gs.
+    for (size_t gsid = 0; gsid < psi_new_local.GetNumGroupsets(); ++gsid)
       success &= H5WriteDataset1D<double>(
-        file_id, "psi_old_gs" + std::to_string(gsid), psi_old_local.at(gsid));
-
-    for (size_t gsid = 0; gsid < psi_new_local.size(); ++gsid)
-      success &= H5WriteDataset1D<double>(
-        file_id, "psi_new_gs" + std::to_string(gsid), psi_new_local.at(gsid));
+        file_id, "psi_new_gs" + std::to_string(gsid), psi_new_local.GetNodalVector(gsid));
   }
 
   return success;

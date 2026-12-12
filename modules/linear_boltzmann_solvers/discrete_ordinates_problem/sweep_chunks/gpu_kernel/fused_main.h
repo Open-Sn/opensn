@@ -65,6 +65,7 @@ SlotArguments(const Arguments<SweepKind::AAH>& shared_args, const AAHD_BatchSlot
   args.angleset_size = slot.angleset_size;
   args.flud_index = slot.flud_index;
   args.flud_data = slot.flud_data;
+  args.psi_angleset_offset = slot.psi_angleset_offset;
   return args;
 }
 
@@ -76,13 +77,14 @@ SlotArguments(const Arguments<SweepKind::AAH>& shared_args, const AAHD_BatchSlot
  * data and the thread's batch slot.
  *
  * \tparam fixed_ndofs Single compiled cell DOF count, or 0 for all counts (see DispatchCellDOFs).
+ * \tparam time_dependent Whether the sweep solves a step of the theta scheme.
  * \param shared_args Launch data shared by every angle set of the launch.
  * \param batch_slots Batch slots of the launch, one per grid-z slice.
  * \param linear_mapping If true, x enumerates the slot's (cell, angle-group) pairs cell by cell,
  *        so a warp covers consecutive cells' angle-groups with no idle lanes. If false, x is the
  *        angle-group and y is the cell, which spreads a small level over more warps.
  */
-template <std::uint32_t fixed_ndofs>
+template <std::uint32_t fixed_ndofs, bool time_dependent>
 __CRB_GLOBAL_FUNC__ void
 AAHDFusedSweepKernel(crb::Index index,
                      Arguments<SweepKind::AAH> shared_args,
@@ -118,14 +120,8 @@ AAHDFusedSweepKernel(crb::Index index,
   }
   auto sweep = [&](auto dof_c)
   {
-    Sweep<decltype(dof_c)::value, SweepKind::AAH>(args,
-                                                  cell,
-                                                  direction,
-                                                  cell_edge_data,
-                                                  angle_group_idx,
-                                                  group_idx,
-                                                  num_moments,
-                                                  slot.saved_psi);
+    Sweep<decltype(dof_c)::value, SweepKind::AAH, time_dependent>(
+      args, cell, direction, cell_edge_data, angle_group_idx, group_idx, num_moments);
   };
   DispatchCellDOFs<fixed_ndofs>(cell.num_nodes, sweep);
 }

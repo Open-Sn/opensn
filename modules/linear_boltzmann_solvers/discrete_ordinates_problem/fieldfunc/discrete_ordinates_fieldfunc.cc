@@ -138,15 +138,15 @@ DiscreteOrdinatesProblem::ComputeAngularFieldFunctionData(const size_t groupset_
 {
   std::vector<double> data_vector_local(local_node_count_, 0.0);
 
-  if (groupset_id >= psi_new_local_.size() || psi_new_local_[groupset_id].empty())
+  if (not psi_new_local_ or groupset_id >= psi_new_local_->GetNumGroupsets() or
+      not psi_new_local_->IsAllocated(groupset_id))
     return data_vector_local;
 
   const auto& sdm = *discretization_;
   const auto& groupset = groupsets_.at(groupset_id);
   const auto group_start = static_cast<size_t>(groupset.first_group);
-  const auto group_in_groupset = group - group_start;
-  const auto& uk_man = groupset.psi_uk_man_;
-  const auto& psi = psi_new_local_.at(groupset_id);
+  const auto group_in_groupset = static_cast<unsigned int>(group - group_start);
+  const auto& psi = *psi_new_local_;
 
   for (const auto& cell : grid_->GetLocalCells())
   {
@@ -155,9 +155,12 @@ DiscreteOrdinatesProblem::ComputeAngularFieldFunctionData(const size_t groupset_
 
     for (size_t i = 0; i < num_nodes; ++i)
     {
-      const auto imapA = sdm.MapDOFLocal(*cell, i, uk_man, angle, group_in_groupset);
       const auto imapB = sdm.MapDOFLocal(*cell, i);
-      data_vector_local[imapB] = psi[imapA];
+      data_vector_local[imapB] = psi.Get(cell->local_id,
+                                         static_cast<std::uint32_t>(angle),
+                                         groupset_id,
+                                         group_in_groupset,
+                                         static_cast<std::uint32_t>(i));
     }
   }
 

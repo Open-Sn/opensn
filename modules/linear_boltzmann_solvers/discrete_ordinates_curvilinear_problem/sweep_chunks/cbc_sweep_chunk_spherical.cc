@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The OpenSn Authors <https://open-sn.github.io/opensn/>
 // SPDX-License-Identifier: MIT
 
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/cpu_psi_local_storage.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_curvilinear_problem/sweep_chunks/cbc_sweep_chunk_spherical.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_curvilinear_problem/sweep_chunks/curvilinear_sweep_chunk_utils.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_curvilinear_problem/discrete_ordinates_curvilinear_problem.h"
@@ -40,7 +41,7 @@ RequireSphericalQuadrature(const LBSGroupset& groupset)
 CBCSweepChunkSpherical::CBCSweepChunkSpherical(DiscreteOrdinatesProblem& problem,
                                                LBSGroupset& groupset)
   : SweepChunk(problem.GetPhiNewLocal(),
-               problem.GetPsiNewLocal()[groupset.id],
+               problem.GetPsiNewLocal(),
                problem.GetGrid(),
                problem.GetSpatialDiscretization(),
                problem.GetUnitCellMatrices(),
@@ -269,15 +270,12 @@ CBCSweepChunkSpherical::Sweep_Generic(AngleSet& angle_set)
 
     if (SaveAngularFluxEnabled())
     {
-      double* cell_psi_data =
-        &destination_psi_[discretization_.MapDOFLocal(cell, 0, groupset_.psi_uk_man_, 0, 0)];
-      for (size_t i = 0; i < cell_num_nodes; ++i)
-      {
-        const size_t imap =
-          i * groupset_angle_group_stride_ + direction_num * groupset_group_stride_;
-        for (size_t gsg = 0; gsg < gs_size; ++gsg)
-          cell_psi_data[imap + gsg] = b[gsg](i);
-      }
+      // Group-major: group g at node i is g * N + i.
+      double* cell_psi_data = AsCpuPsiLocalStorage(destination_psi_)
+                                .GetCellAngleData(cell.local_id, direction_num, groupset_.id);
+      for (std::size_t gsg = 0; gsg < gs_size; ++gsg)
+        for (std::size_t i = 0; i < cell_num_nodes; ++i)
+          cell_psi_data[gsg * cell_num_nodes + i] = b[gsg](i);
     }
 
     // Outgoing faces: downstream fluxes, reflected fluxes, and outflow tallies
@@ -568,16 +566,11 @@ CBCSweepChunkSpherical::Sweep_FixedN(AngleSet& angle_set)
 
     if (SaveAngularFluxEnabled())
     {
-      double* cell_psi_data =
-        &destination_psi_[discretization_.MapDOFLocal(cell, 0, groupset_.psi_uk_man_, 0, 0)];
-      PRAGMA_UNROLL
-      for (std::size_t i = 0; i < NumNodes; ++i)
-      {
-        const size_t imap =
-          i * groupset_angle_group_stride_ + direction_num * groupset_group_stride_;
-        for (size_t gsg = 0; gsg < gs_size; ++gsg)
-          cell_psi_data[imap + gsg] = b[gsg * NumNodes + i];
-      }
+      // Group-major: group g at node i is g * N + i.
+      double* cell_psi_data = AsCpuPsiLocalStorage(destination_psi_)
+                                .GetCellAngleData(cell.local_id, direction_num, groupset_.id);
+      for (std::size_t k = 0; k < static_cast<std::size_t>(gs_size) * NumNodes; ++k)
+        cell_psi_data[k] = b[k];
     }
 
     // Outgoing faces: downstream fluxes, reflected fluxes, and outflow tallies

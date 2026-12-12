@@ -14,6 +14,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_view.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/aah_sweep_chunk.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/aah_cell_sweep_data.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/cpu_psi_local_storage.h"
 #include "framework/utils/error.h"
 #include <algorithm>
 
@@ -35,16 +36,15 @@ struct AAHSweepData
   const unsigned int max_num_cell_dofs;
   const unsigned int min_num_cell_dofs;
   const bool save_angular_flux;
-  const size_t groupset_angle_group_stride;
-  const size_t groupset_group_stride;
   /// Groupset block of the scalar flux moments.
   std::span<double> destination_phi;
-  std::vector<double>& destination_psi;
+  /// Angular flux the sweep saves to; written only if save_angular_flux.
+  CpuPsiLocalStorage& destination_psi;
   bool surface_source_active;
   bool include_rhs_time_term;
   DiscreteOrdinatesProblem& problem;
-  const std::vector<double>* psi_old; // nullptr for steady sweeps
-  unsigned int group_block_size;      // used by fixed-N/AVX path
+  const CpuPsiLocalStorage* psi_old; // nullptr for steady sweeps
+  unsigned int group_block_size;     // used by fixed-N/AVX path
   /**
    * Cell data of the fixed-N and unified kernels.
    * The time-dependent generic kernel reads the cells, their mappings, and their unit matrices
@@ -215,9 +215,10 @@ AAH_Sweep_Generic(AAHSweepData& data, AngleSet& angle_set)
         }
       }
 
+      // psi_old of this cell and direction, group-major: group g at node i is g * N + i.
       const double* psi_old =
         (time_dependent and data.psi_old)
-          ? &(*data.psi_old)[data.discretization.MapDOFLocal(cell, 0, groupset.psi_uk_man_, 0, 0)]
+          ? data.psi_old->GetCellAngleData(cell_local_id, direction_num, groupset.id)
           : nullptr;
       const double* m2d_row = m2d_op.data() + direction_num * static_cast<size_t>(data.num_moments);
       const double* d2m_row = d2m_op.data() + direction_num * static_cast<size_t>(data.num_moments);
@@ -243,10 +244,8 @@ AAH_Sweep_Generic(AAHSweepData& data, AngleSet& angle_set)
 
           if constexpr (time_dependent)
           {
-            const size_t imap =
-              i * data.groupset_angle_group_stride + direction_num * data.groupset_group_stride;
             if (data.include_rhs_time_term and psi_old)
-              temp_src += tau_gsg[gsg] * psi_old[imap + gsg];
+              temp_src += tau_gsg[gsg] * psi_old[gsg * cell_num_nodes + i];
           }
 
           source[i] = temp_src;
@@ -280,9 +279,9 @@ AAH_Sweep_Generic(AAHSweepData& data, AngleSet& angle_set)
 
       if (data.save_angular_flux)
       {
+        // Group-major like the solution, so this writes the cell's block in order.
         double* psi_new =
-          &data
-             .destination_psi[data.discretization.MapDOFLocal(cell, 0, groupset.psi_uk_man_, 0, 0)];
+          data.destination_psi.GetCellAngleData(cell_local_id, direction_num, groupset.id);
         double theta = 1.0;
         double inv_theta = 1.0;
         if constexpr (time_dependent)
@@ -291,21 +290,20 @@ AAH_Sweep_Generic(AAHSweepData& data, AngleSet& angle_set)
           inv_theta = 1.0 / theta;
         }
 
-        for (size_t i = 0; i < cell_num_nodes; ++i)
+        for (size_t gsg = 0; gsg < gs_size; ++gsg)
         {
-          const size_t imap =
-            i * data.groupset_angle_group_stride + direction_num * data.groupset_group_stride;
-          for (size_t gsg = 0; gsg < gs_size; ++gsg)
+          for (size_t i = 0; i < cell_num_nodes; ++i)
           {
+            const size_t k = gsg * cell_num_nodes + i;
             const double psi_sol = b[gsg](i);
             if constexpr (time_dependent)
             {
-              const double psi_old_val = psi_old ? psi_old[imap + gsg] : 0.0;
-              psi_new[imap + gsg] = inv_theta * (psi_sol + (theta - 1.0) * psi_old_val);
+              const double psi_old_val = psi_old ? psi_old[k] : 0.0;
+              psi_new[k] = inv_theta * (psi_sol + (theta - 1.0) * psi_old_val);
             }
             else
             {
-              psi_new[imap + gsg] = psi_sol;
+              psi_new[k] = psi_sol;
             }
           }
         }
@@ -578,20 +576,12 @@ AAH_Sweep_Unified(AAHSweepData& data, AngleSet& angle_set)
         }
       }
 
+      // The solution is group-major, b[g * N + i], as is the cell's block of the storage.
       if (data.save_angular_flux)
-      {
-        const auto& cell = data.grid->GetLocalCell(cell_local_id);
-        double* psi_new =
-          &data
-             .destination_psi[data.discretization.MapDOFLocal(cell, 0, groupset.psi_uk_man_, 0, 0)];
-        for (size_t i = 0; i < N; ++i)
-        {
-          const size_t imap =
-            i * data.groupset_angle_group_stride + direction_num * data.groupset_group_stride;
-          for (size_t gsg = 0; gsg < gs_size; ++gsg)
-            psi_new[imap + gsg] = b[gsg * N + i];
-        }
-      }
+        std::copy_n(b.data(),
+                    static_cast<size_t>(gs_size) * N,
+                    data.destination_psi.GetCellAngleData(
+                      static_cast<std::uint32_t>(cell_local_id), direction_num, groupset.id));
 
       int out_face_counter = -1;
       for (size_t f = 0; f < cell_num_faces; ++f)

@@ -121,18 +121,33 @@ WGSContext::MatrixAction(Mat& matrix, Vec& action_vector, Vec& action)
   return 0;
 }
 
-GroupsetBlockedVector::ScopedBlockOverride
-WGSContext::RedirectSourceMoments(bool zero)
+std::span<double>
+WGSContext::SourceRedirectTarget(std::size_t block, bool zero)
 {
-  auto& q_moments = do_problem.GetQMomentsLocal();
-  const auto block = do_problem.GetFluxBlock(groupset);
-  const auto owned = std::as_const(q_moments).Block(block);
+  const auto owned = std::as_const(do_problem.GetQMomentsLocal()).Block(block);
   const auto scratch = GetSourceScratch(owned.size());
   if (zero)
     std::fill(scratch.begin(), scratch.end(), 0.0);
   else
     std::copy(owned.begin(), owned.end(), scratch.begin());
-  return {q_moments, block, scratch};
+  return scratch;
+}
+
+GroupsetBlockedVector::ScopedBlockOverride
+WGSContext::RedirectSourceMoments(bool zero)
+{
+  const auto block = do_problem.GetFluxBlock(groupset);
+  const auto scratch = SourceRedirectTarget(block, zero);
+  return {do_problem.GetQMomentsLocal(), block, scratch};
+}
+
+void
+WGSContext::RedirectSourceMoments(bool zero,
+                                  std::optional<GroupsetBlockedVector::ScopedBlockOverride>& guard)
+{
+  const auto block = do_problem.GetFluxBlock(groupset);
+  const auto scratch = SourceRedirectTarget(block, zero);
+  guard.emplace(do_problem.GetQMomentsLocal(), block, scratch);
 }
 
 std::span<double>

@@ -557,9 +557,13 @@ Use it when:
 Supported problems
 ------------------
 
-Transient solves do not currently support GPU acceleration, curvilinear (RZ or
-1D spherical) geometry, or adjoint mode. A problem with any of these is rejected when it is
-created with ``time_dependent=True`` or switched with ``SetTimeDependentMode()``.
+Transient solves do not currently support curvilinear (RZ or 1D spherical) geometry, adjoint
+mode, or GPU acceleration with ``sweep_type="CBC"``. A problem with any of these is rejected when
+it is created with ``time_dependent=True`` or switched with ``SetTimeDependentMode()``.
+
+With ``use_gpus=True`` and ``sweep_type="AAH"``, the transient sweeps run on the GPU with either
+the all-at-once scheduler or ``options.fused_aao_sweep=True``. They solve the same theta-scheme
+equations as the CPU sweeps, so the two agree to floating-point rounding and iteration tolerance.
 
 Constructor
 -----------
@@ -584,6 +588,38 @@ The transient solver constructor takes:
    options. Set this on the
    :py:class:`pyopensn.solver.DiscreteOrdinatesProblem` before constructing the
    :py:class:`pyopensn.solver.TransientSolver`.
+
+The problem stores one copy of the angular flux. Every sweep of a step reads it
+as the state at the start of the step. After the groupsets converge, one more
+sweep per groupset replaces it with the state at the end of the step. With a
+Krylov inner method (GMRES, FGMRES, BiCGSTAB, or multi-iteration PETSc
+Richardson), this sweep replaces the final sweep that the method needs anyway.
+With ``classic_richardson``, and with ``petsc_richardson`` limited to one
+iteration (``l_max_its = 1``), it is one sweep per groupset per step more than
+the iterations themselves. On a GPU, the angular flux stays on the device
+between steps and is copied to the host once per step, after that sweep.
+
+An error raised before a step completes leaves the problem at the start of the
+step: the time, the scalar flux, and the precursors are restored. If the error
+comes from one of the final sweeps, or from the work that follows them before
+the step completes, the groupsets already swept hold the angular flux at the
+end of the step, and the solver cannot restore it. The problem then marks its
+angular flux as mixed. Until the angular flux is replaced, :py:meth:`Advance`
+and :py:meth:`Execute` of every transient solver on the problem raise an error,
+and the problem writes no restart data. The ranks agree on this, so a step that
+fails on some ranks only makes every rank raise the error at the next
+:py:meth:`Advance`, :py:meth:`Execute`, or restart write.
+:py:meth:`Initialize` with ``initial_state="zero"`` or with restart data
+replaces the angular flux, and so does any solve that completes, such as a
+steady-state solve after ``SetSteadyStateMode()``. ``initial_state="existing"``
+keeps the angular flux and does not.
+
+When a step completes, the time and the step count advance. Errors raised after
+that do not undo the step: an error from the balance table that
+``compute_balance=True`` prints at the end of :py:meth:`Advance`, from a
+post-advance callback, or from a restart write. The problem then holds the state
+at the end of the step, and calling :py:meth:`Advance` again takes the next step
+instead of repeating this one.
 
 The module also exposes:
 

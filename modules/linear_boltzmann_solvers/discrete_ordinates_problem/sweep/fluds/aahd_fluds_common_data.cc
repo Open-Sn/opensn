@@ -16,11 +16,37 @@
 namespace opensn
 {
 
+AAHD_FaceNodeLayout::AAHD_FaceNodeLayout(const Mesh& grid, const SpatialDiscretization& sdm)
+{
+  const auto num_cells = grid.GetLocalCellCount();
+  std::vector<std::uint32_t> num_faces(num_cells, 0);
+  for (const auto& cell : grid.GetLocalCells())
+    num_faces[cell->local_id] = static_cast<std::uint32_t>(cell->faces.size());
+
+  cell_face_offsets_.assign(num_cells + 1, 0);
+  for (std::size_t c = 0; c < num_cells; ++c)
+    cell_face_offsets_[c + 1] = cell_face_offsets_[c] + num_faces[c];
+
+  face_node_offsets_.assign(cell_face_offsets_.back() + 1, 0);
+  for (const auto& cell : grid.GetLocalCells())
+  {
+    const auto& cell_mapping = sdm.GetCellMapping(*cell);
+    const auto first_face = cell_face_offsets_[cell->local_id];
+    for (std::size_t f = 0; f < cell->faces.size(); ++f)
+      face_node_offsets_[first_face + f + 1] = cell_mapping.GetNumFaceNodes(f);
+  }
+  for (std::size_t k = 1; k < face_node_offsets_.size(); ++k)
+    face_node_offsets_[k] += face_node_offsets_[k - 1];
+}
+
 AAHD_FLUDSCommonData::AAHD_FLUDSCommonData(
   const SPDS& spds,
   const std::vector<CellFaceNodalMapping>& grid_nodal_mappings,
-  const SpatialDiscretization& sdm)
-  : FLUDSCommonData(spds, grid_nodal_mappings)
+  const SpatialDiscretization& sdm,
+  std::shared_ptr<const AAHD_FaceNodeLayout> layout)
+  : FLUDSCommonData(spds, grid_nodal_mappings),
+    layout_(std::move(layout)),
+    node_indexes_(layout_->GetNumFaceNodes())
 {
   ComputeNodeIndexForNonDelayedLocalFaces(sdm);
   ComputeNodeIndexForDelayedLocalFaces(sdm);
@@ -48,10 +74,9 @@ AAHD_FLUDSCommonData::ComputeDelayedIncomingNodes()
       const auto num_face_nodes = grid_nodal_mappings_[cell->local_id][f].face_node_mapping_.size();
       for (std::uint32_t fnode = 0; fnode < num_face_nodes; ++fnode)
       {
-        const auto it = node_tracker_.find(FaceNode(cell->local_id, f, fnode));
-        if (it == node_tracker_.end())
+        const AAHD_NodeIndex node_index = GetNodeIndex(FaceNode(cell->local_id, f, fnode));
+        if (node_index.IsUndefined())
           continue;
-        const AAHD_NodeIndex& node_index = it->second;
         if (node_index.IsBoundary() or node_index.IsOutgoing() or not node_index.IsDelayed())
           continue;
 
@@ -102,10 +127,10 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForNonDelayedLocalFaces(const SpatialDiscr
   auto RegisterNode = [&](std::uint64_t stack_index, const AAHD_DirectedEdgeNode& new_node)
   {
     downwind_index[new_node.downwind_node.GetCellIndex()].push_back(stack_index);
-    node_tracker_.emplace(new_node.upwind_node,
-                          AAHD_NodeIndex(stack_index, true, false, true, false));
-    node_tracker_.emplace(new_node.downwind_node,
-                          AAHD_NodeIndex(stack_index, false, false, true, false));
+    SetNodeIndexIfUndefined(new_node.upwind_node,
+                            AAHD_NodeIndex(stack_index, true, false, true, false));
+    SetNodeIndexIfUndefined(new_node.downwind_node,
+                            AAHD_NodeIndex(stack_index, false, false, true, false));
   };
 
   for (const std::vector<std::uint32_t>& level : topological_levels)
@@ -218,12 +243,13 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForDelayedLocalFaces(const SpatialDiscreti
           for (std::uint32_t fnode = 0; fnode < num_face_nodes; ++fnode)
           {
             FaceNode upwind(edge.first, f, fnode);
-            node_tracker_.emplace(upwind, AAHD_NodeIndex(fas_node_index, true, false, true, true));
+            SetNodeIndexIfUndefined(upwind,
+                                    AAHD_NodeIndex(fas_node_index, true, false, true, true));
             FaceNode downwind(edge.second,
                               face_nodal_mapping.associated_face_,
                               face_nodal_mapping.face_node_mapping_.at(fnode));
-            node_tracker_.emplace(downwind,
-                                  AAHD_NodeIndex(fas_node_index, false, false, true, true));
+            SetNodeIndexIfUndefined(downwind,
+                                    AAHD_NodeIndex(fas_node_index, false, false, true, true));
             fas_node_index++;
           }
         }
@@ -309,7 +335,7 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForNonLocalFaces(const SpatialDiscretizati
   {
     for (const AAHD_NonLocalFaceNode& nl_en : incoming_bank[loc_idx])
     {
-      node_tracker_.emplace(nl_en.node, AAHD_NodeIndex(node_index, false, false, false, false));
+      SetNodeIndexIfUndefined(nl_en.node, AAHD_NodeIndex(node_index, false, false, false, false));
       node_index++;
     }
   }
@@ -318,7 +344,7 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForNonLocalFaces(const SpatialDiscretizati
   {
     for (const AAHD_NonLocalFaceNode& nl_en : delayed_incoming_bank[loc_idx])
     {
-      node_tracker_.emplace(nl_en.node, AAHD_NodeIndex(node_index, false, false, false, true));
+      SetNodeIndexIfUndefined(nl_en.node, AAHD_NodeIndex(node_index, false, false, false, true));
       node_index++;
     }
   }
@@ -327,7 +353,7 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForNonLocalFaces(const SpatialDiscretizati
   {
     for (const AAHD_NonLocalFaceNode& nl_en : outgoing_bank[loc_idx])
     {
-      node_tracker_.emplace(nl_en.node, AAHD_NodeIndex(node_index, true, false, false, false));
+      SetNodeIndexIfUndefined(nl_en.node, AAHD_NodeIndex(node_index, true, false, false, false));
       node_index++;
     }
   }
@@ -379,7 +405,7 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForParallelFaces(const SpatialDiscretizati
       // construct index for parallel faces
       for (std::uint32_t fnode = 0; fnode < num_face_nodes; ++fnode)
       {
-        node_tracker_.emplace(FaceNode(cell->local_id, f, fnode), AAHD_NodeIndex());
+        SetNodeIndexIfUndefined(FaceNode(cell->local_id, f, fnode), AAHD_NodeIndex());
       }
     }
   }
@@ -387,7 +413,7 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForParallelFaces(const SpatialDiscretizati
 
 #ifndef __OPENSN_WITH_GPU__
 void
-AAHD_FLUDSCommonData::CopyFlattenNodeIndexToDevice(const SpatialDiscretization& sdm)
+AAHD_FLUDSCommonData::CopyFlattenNodeIndexToDevice()
 {
 }
 

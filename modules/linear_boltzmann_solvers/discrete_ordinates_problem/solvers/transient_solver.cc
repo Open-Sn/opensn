@@ -10,6 +10,7 @@
 #include "framework/logging/log.h"
 #include "framework/utils/error.h"
 #include "framework/utils/caliper_scopes.h"
+#include "framework/utils/collective_error.h"
 #include "framework/utils/hdf_utils.h"
 #include "framework/runtime.h"
 #include "caliper/cali.h"
@@ -24,33 +25,58 @@ namespace opensn
 namespace
 {
 
-/// Includes the RHS time term in the sweeps of `problem` until destroyed.
-class ScopedRHSTimeTerm
+/**
+ * Sets up the sweeps of `problem` for a time step until destroyed: they include the RHS time term,
+ * and the groupset solves leave their final sweep to AdvanceAngularFlux.
+ */
+class ScopedTimeStepSweeps
 {
 public:
-  explicit ScopedRHSTimeTerm(DiscreteOrdinatesProblem& problem)
+  explicit ScopedTimeStepSweeps(DiscreteOrdinatesProblem& problem)
   {
     for (size_t gsid = 0; gsid < problem.GetNumWGSSolvers(); ++gsid)
       if (auto context =
             std::dynamic_pointer_cast<SweepWGSContext>(problem.GetWGSSolver(gsid)->GetContext()))
       {
         context->sweep_chunk->IncludeRHSTimeTerm(true);
+        context->DeferFinalSweep(true);
         contexts_.push_back(std::move(context));
       }
   }
-  ScopedRHSTimeTerm(const ScopedRHSTimeTerm&) = delete;
-  ScopedRHSTimeTerm& operator=(const ScopedRHSTimeTerm&) = delete;
-  ScopedRHSTimeTerm(ScopedRHSTimeTerm&&) = delete;
-  ScopedRHSTimeTerm& operator=(ScopedRHSTimeTerm&&) = delete;
-  ~ScopedRHSTimeTerm()
+  ScopedTimeStepSweeps(const ScopedTimeStepSweeps&) = delete;
+  ScopedTimeStepSweeps& operator=(const ScopedTimeStepSweeps&) = delete;
+  ScopedTimeStepSweeps(ScopedTimeStepSweeps&&) = delete;
+  ScopedTimeStepSweeps& operator=(ScopedTimeStepSweeps&&) = delete;
+  ~ScopedTimeStepSweeps()
   {
     for (const auto& context : contexts_)
+    {
       context->sweep_chunk->IncludeRHSTimeTerm(false);
+      context->DeferFinalSweep(false);
+    }
   }
 
 private:
   std::vector<std::shared_ptr<SweepWGSContext>> contexts_;
 };
+
+/**
+ * Overwrites the stored angular flux psi^n of every groupset with psi^{n+1}, by one sweep per
+ * groupset with the converged flux moments. The problem stores one angular flux, which the sweeps
+ * of the step read as psi^n, so this follows the last of them. The sweep also recovers the solution
+ * of a Krylov groupset solve, whose own final sweep the time step defers to this one.
+ */
+void
+AdvanceAngularFlux(DiscreteOrdinatesProblem& problem)
+{
+  for (size_t gsid = 0; gsid < problem.GetNumWGSSolvers(); ++gsid)
+  {
+    auto context =
+      std::dynamic_pointer_cast<SweepWGSContext>(problem.GetWGSSolver(gsid)->GetContext());
+    OpenSnLogicalErrorIf(not context, "AdvanceAngularFlux: groupset solver is not a sweep solver.");
+    context->AdvanceAngularFlux();
+  }
+}
 
 } // namespace
 namespace
@@ -259,11 +285,11 @@ TransientSolver::InitializeSolver()
 
   auto& phi_new_local = do_problem_->GetPhiNewLocal();
   auto& precursor_new_local = do_problem_->GetPrecursorsNewLocal();
-  auto& psi_new_local = do_problem_->GetPsiNewLocal();
   OpenSnLogicalErrorIf(phi_new_local.Empty(),
                        GetName() + ": Problem must be fully constructed before "
                                    "TransientSolver initialization.");
 
+  // A failed restart read throws rather than continuing from a partly read state.
   if (not options.restart.read_path.empty())
     restart_successful = ReadRestartData();
   else if (do_problem_->HasPendingInitialCondition())
@@ -274,25 +300,24 @@ TransientSolver::InitializeSolver()
   if (not state_loaded)
     do_problem_->SetTime(start_time);
 
+  // Zeroing the angular flux, like reading restart data, replaces an angular flux that a failed
+  // step left mixed. "existing" keeps it, and stepping stays refused. The lagged angular flux is
+  // zeroed first, so that the first sweep starts from a zero state even where a sweep reads it,
+  // such as a classic Richardson AAH sweep across cycles. "existing" and restart data keep it.
   if (initial_state_ == "zero" and not state_loaded)
   {
     do_problem_->ZeroPhi();
     do_problem_->ZeroPrecursors();
-    for (auto& psi : psi_new_local)
-      std::fill(psi.begin(), psi.end(), 0.0);
+    do_problem_->ZeroIncomingDelayedPsi();
+    do_problem_->ZeroPsi();
   }
 
   CheckPrecursorStatus();
 
+  // Keep initialization side-effect free: zero/existing differ only by initial-condition setup, not
+  // by additional sweeps. The stored angular flux is the psi^n of the first step.
   if (not restart_successful)
-  {
-    // Sync psi_old with the steady-state angular flux before enabling RHS time term
-    do_problem_->UpdatePsiOld();
-
-    // Keep initialization side-effect free: zero/existing differ only by
-    // initial-condition setup, not by additional sweeps.
     do_problem_->CopyPhiNewToOld();
-  }
 
   // Sync with the current solution
   current_time_ = do_problem_->GetTime();
@@ -307,6 +332,7 @@ TransientSolver::ExecuteSolver()
   CaliperPhaseScope cali_solve_phase("Solve", CaliperSolvePhaseDepth());
   CaliperRegionScope cali_transient("Transient", CaliperTransientScopeDepth());
 
+  CheckAngularFluxValid();
   log.Log() << "Starting solver execution " << GetName();
 
   const auto& options = do_problem_->GetOptions();
@@ -390,6 +416,7 @@ TransientSolver::AdvanceSolver()
   CaliperRegionScope cali_transient("Transient", CaliperTransientScopeDepth());
   CALI_CXX_MARK_SCOPE("Advance");
 
+  CheckAngularFluxValid();
   const auto& options = do_problem_->GetOptions();
   // Execute() applies the (possibly shortened) step itself.
   if (not enforce_stop_time_)
@@ -427,77 +454,104 @@ TransientSolver::AdvanceSolver()
   OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
   const auto ags_settings = ApplyAGSSettings();
 
+  // Everything up to the commit of the new time and step runs here, so that a failure anywhere in
+  // it leaves the problem at the start of the step, or marks the angular flux mixed if it was
+  // already being overwritten.
+  bool angular_flux_overwritten = false;
+  bool step_converged = false;
   try
   {
-    const ScopedRHSTimeTerm rhs_time_term(*do_problem_);
+    {
+      const ScopedTimeStepSweeps time_step_sweeps(*do_problem_);
 
-    // The theta scheme solves for the state at t^{n+theta}; evaluate time-dependent sources and
-    // boundaries there.
-    do_problem_->SetTime(current_time_ + theta * dt);
+      // The theta scheme solves for the state at t^{n+theta}; evaluate time-dependent sources and
+      // boundaries there.
+      do_problem_->SetTime(current_time_ + theta * dt);
 
-    // Zero source moments before recomputing sources for this step
-    do_problem_->ZeroQMoments();
+      // Zero source moments before recomputing sources for this step
+      do_problem_->ZeroQMoments();
 
-    // Solve
-    do_problem_->SetPhiOldFrom(phi_prev_local_);
-    if (options.use_precursors)
-      do_problem_->SetPrecursorsOldFrom(precursor_prev_local_);
-    ags_solver->Solve();
+      // Solve
+      do_problem_->SetPhiOldFrom(phi_prev_local_);
+      if (options.use_precursors)
+        do_problem_->SetPrecursorsOldFrom(precursor_prev_local_);
+      ags_solver->Solve();
+
+      // The sweeps of the solve read psi^n. The final sweep overwrites it with psi^{n+1}.
+      angular_flux_overwritten = true;
+      AdvanceAngularFlux(*do_problem_);
+    }
+
+    // The work up to the end time is rank-local and can fail on some ranks only. A failure on any
+    // rank is raised on every rank before the next collective, so that all of them take the
+    // failure path below and none commits the step.
+    RunWithCollectiveErrors(
+      [&]
+      {
+        step_converged = CheckTransportSolveConverged("Time step " + std::to_string(step_ + 1));
+        // Recorded at t^{n+theta}, where the sweeps evaluated the boundaries.
+        do_problem_->RecordBoundaryInflow();
+
+        if (verbose_)
+        {
+          std::vector<IterationSummary> wgs_summaries;
+          wgs_summaries.reserve(do_problem_->GetNumWGSSolvers());
+          for (size_t gsid = 0; gsid < do_problem_->GetNumWGSSolvers(); ++gsid)
+          {
+            auto wgs_context =
+              std::dynamic_pointer_cast<WGSContext>(do_problem_->GetWGSSolver(gsid)->GetContext());
+            if (wgs_context and HasIterationStatus(wgs_context->last_solve))
+              wgs_summaries.emplace_back(wgs_context->last_solve);
+          }
+
+          const auto ags_summary = ags_solver->GetLastSolveSummary();
+          log.Log() << FormatTransientStepSummary(
+            "TS", step_ + 1, dt, end_time, ags_summary, wgs_summaries);
+        }
+
+        // The solve produced phi^{n+theta}. Advance the precursors with it, consistent with the
+        // delayed source used in the solve, before extrapolating the flux to t^{n+1}.
+        if (options.use_precursors)
+          StepPrecursors();
+
+        // Compute t^{n+1}
+        const double inv_theta = 1.0 / theta;
+        const auto& phi_prev = phi_prev_local_;
+        const auto phi_new = phi_new_local.Data();
+        for (size_t i = 0; i < phi_new.size(); ++i)
+          phi_new[i] = inv_theta * (phi_new[i] + (theta - 1.0) * phi_prev[i]);
+
+        // The problem moves to the end time before the solver commits the step, so that a failure
+        // here leaves both at the start time.
+        do_problem_->SetTime(end_time);
+      });
+
+    if (verbose_ and has_fissionable_material and options.use_precursors)
+    {
+      const double FP_new = ComputeFissionProduction(*do_problem_, phi_new_local.ConstBlocks());
+      log.Log() << GetName() << " FP = " << std::scientific << std::setprecision(6) << FP_new;
+    }
   }
   catch (...)
   {
-    // Leave the problem at the start of the step: a failed solve leaves a partial phi and psi.
+    // Leave the problem at the start of the step: a failed solve leaves a partial phi, and a later
+    // failure may leave phi^{n+theta} or phi^{n+1} and stepped precursors. The angular flux
+    // changes only from the final sweeps on. Once they began, psi^n cannot be restored, so the
+    // problem marks the angular flux mixed and no solver steps until it is replaced. It is marked
+    // first, so that a failure of the cleanup below cannot leave it unmarked.
+    if (angular_flux_overwritten)
+      do_problem_->MarkAngularFluxMixed();
     phi_new_local.Assign(phi_prev_local_);
-    do_problem_->GetPsiNewLocal() = do_problem_->GetPsiOldLocal();
+    if (options.use_precursors)
+      precursor_new_local = precursor_prev_local_;
     do_problem_->SetTime(current_time_);
     throw;
   }
-  const bool step_converged =
-    CheckTransportSolveConverged("Time step " + std::to_string(step_ + 1));
+
   converged_ = step_converged and converged_.value_or(true);
-  // Recorded at t^{n+theta}, where the sweeps evaluated the boundaries.
-  do_problem_->RecordBoundaryInflow();
-
-  if (verbose_)
-  {
-    std::vector<IterationSummary> wgs_summaries;
-    wgs_summaries.reserve(do_problem_->GetNumWGSSolvers());
-    for (size_t gsid = 0; gsid < do_problem_->GetNumWGSSolvers(); ++gsid)
-    {
-      auto wgs_context =
-        std::dynamic_pointer_cast<WGSContext>(do_problem_->GetWGSSolver(gsid)->GetContext());
-      if (wgs_context and HasIterationStatus(wgs_context->last_solve))
-        wgs_summaries.emplace_back(wgs_context->last_solve);
-    }
-
-    const auto ags_summary = ags_solver->GetLastSolveSummary();
-    log.Log() << FormatTransientStepSummary(
-      "TS", step_ + 1, dt, current_time_ + dt, ags_summary, wgs_summaries);
-  }
-
-  // The solve produced phi^{n+theta}. Advance the precursors with it, consistent with the delayed
-  // source used in the solve, before extrapolating the flux to t^{n+1}.
-  if (options.use_precursors)
-    StepPrecursors();
-
-  // Compute t^{n+1}
-  const double inv_theta = 1.0 / theta;
-  const auto& phi_prev = phi_prev_local_;
-  const auto phi_new = phi_new_local.Data();
-  for (size_t i = 0; i < phi_new.size(); ++i)
-    phi_new[i] = inv_theta * (phi_new[i] + (theta - 1.0) * phi_prev[i]);
-
-  if (verbose_ and has_fissionable_material and options.use_precursors)
-  {
-    const double FP_new = ComputeFissionProduction(*do_problem_, phi_new_local.ConstBlocks());
-    log.Log() << GetName() << " FP = " << std::scientific << std::setprecision(6) << FP_new;
-  }
-
   current_time_ = end_time;
   last_dt_ = dt;
   last_theta_ = theta;
-  do_problem_->SetTime(current_time_);
-  do_problem_->UpdatePsiOld();
   ++step_;
 
   if (IsBalanceEnabled())
@@ -505,6 +559,23 @@ TransientSolver::AdvanceSolver()
     CALI_CXX_MARK_SCOPE("Balance");
     LogBalanceTable(ComputeBalanceTable(), last_dt_);
   }
+}
+
+void
+TransientSolver::CheckAngularFluxValid() const
+{
+  // A step can fail on some ranks only, and the other ranks then complete it. The ranks agree, so
+  // that all of them refuse to step, and the marker is set on every rank, so that the problem is
+  // in the same state on all of them until the angular flux is replaced.
+  const bool mixed = do_problem_->IsAngularFluxMixedOnAnyRank();
+  if (mixed)
+    do_problem_->MarkAngularFluxMixed();
+  OpenSnLogicalErrorIf(
+    mixed,
+    GetName() + ": a previous time step on this problem failed, on this or another rank, while it "
+                "overwrote the stored angular flux with the state at the end of the step, so the "
+                "angular flux mixes two time levels. Call Initialize() with "
+                "initial_state=\"zero\" or restart data before taking another step.");
 }
 
 void
@@ -579,7 +650,7 @@ TransientSolver::ReadInitialConditionData()
 bool
 TransientSolver::ReadRestartData()
 {
-  bool success = do_problem_->ReadRestartData(
+  const bool success = do_problem_->ReadRestartData(
     [this](hid_t file_id)
     {
       if (H5Aexists(file_id, "transient_step") <= 0)
@@ -587,13 +658,11 @@ TransientSolver::ReadRestartData()
       return H5ReadAttribute<unsigned int>(file_id, "transient_step", step_);
     });
 
-  if (success)
-  {
-    current_time_ = do_problem_->GetTime();
-    // A resumed transient continues with the time step and theta stored in the restart data.
-    dt_ = do_problem_->GetTimeStep();
-    theta_ = do_problem_->GetTheta();
-  }
+  // A failed read throws on every rank, so the transient never starts from a partly read state.
+  current_time_ = do_problem_->GetTime();
+  // A resumed transient continues with the time step and theta stored in the restart data.
+  dt_ = do_problem_->GetTimeStep();
+  theta_ = do_problem_->GetTheta();
 
   return success;
 }

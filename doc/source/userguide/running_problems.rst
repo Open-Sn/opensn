@@ -116,7 +116,7 @@ Important restrictions:
 
 * OpenSn must be built with GPU support.
 * Curvilinear discrete ordinates problems do not support GPU acceleration.
-* Time-dependent problems do not support GPU acceleration.
+* Time-dependent problems support GPU acceleration only with ``sweep_type="AAH"``.
 * OpenSn uses one GPU per MPI rank.
 
 Practical guidance:

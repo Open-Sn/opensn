@@ -15,7 +15,7 @@ namespace opensn
 
 AAHSweepChunk::AAHSweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& groupset)
   : SweepChunk(problem.GetPhiNewLocal(),
-               problem.GetPsiNewLocal()[groupset.id],
+               problem.GetPsiNewLocal(),
                problem.GetGrid(),
                problem.GetSpatialDiscretization(),
                problem.GetUnitCellMatrices(),
@@ -93,10 +93,8 @@ AAHSweepChunk::Sweep_Generic(AngleSet& angle_set)
                     max_num_cell_dofs_,
                     min_num_cell_dofs_,
                     SaveAngularFluxEnabled(),
-                    groupset_angle_group_stride_,
-                    groupset_group_stride_,
                     destination_phi_,
-                    destination_psi_,
+                    AsCpuPsiLocalStorage(destination_psi_),
                     surface_source_active_,
                     include_rhs_time_term_,
                     problem_,

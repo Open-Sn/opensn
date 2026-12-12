@@ -18,6 +18,22 @@
 namespace opensn
 {
 
+namespace
+{
+
+/// The problem's angular flux in nodal order, one vector per groupset.
+std::vector<std::vector<double>>
+CopyNodalAngularFlux(const DiscreteOrdinatesProblem& problem)
+{
+  const auto& psi = problem.GetPsiNewLocal();
+  std::vector<std::vector<double>> values(psi.GetNumGroupsets());
+  for (std::size_t gs = 0; gs < values.size(); ++gs)
+    values[gs] = psi.GetNodalVector(gs);
+  return values;
+}
+
+} // namespace
+
 InputParameters
 CrossSectionSensitivityPostprocessor::GetInputParameters()
 {
@@ -255,7 +271,7 @@ CrossSectionSensitivityPostprocessor::LoadAngularFluxes(
     OpenSnInvalidArgumentIf(do_problem_->IsAdjoint(),
                             "A forward angular-flux file is required when the problem's current "
                             "solution is adjoint.");
-    forward_psi = do_problem_->GetPsiNewLocal();
+    forward_psi = CopyNodalAngularFlux(*do_problem_);
   }
   else
     DiscreteOrdinatesProblemIO::ReadAngularFluxes(*do_problem_,
@@ -272,7 +288,7 @@ CrossSectionSensitivityPostprocessor::LoadAngularFluxes(
     OpenSnInvalidArgumentIf(not do_problem_->IsAdjointSolutionReoriented(),
                             "The current adjoint angular flux is still in solver orientation; "
                             "solve the adjoint problem first.");
-    adjoint_psi = do_problem_->GetPsiNewLocal();
+    adjoint_psi = CopyNodalAngularFlux(*do_problem_);
   }
   else
     DiscreteOrdinatesProblemIO::ReadAngularFluxes(*do_problem_,

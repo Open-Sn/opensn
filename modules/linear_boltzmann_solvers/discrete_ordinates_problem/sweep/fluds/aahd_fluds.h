@@ -150,8 +150,6 @@ public:
   void AllocateDelayedPrelocIOutgoingPsi() override;
   /// Allocate non-local outgoing psi storage.
   void AllocateOutgoingPsi() override {}
-  /// Allocate memory for save angular flux if needed.
-  void AllocateSaveAngularFlux(DiscreteOrdinatesProblem& problem, const LBSGroupset& groupset);
   /// \}
 
   /// \name Size getters
@@ -204,22 +202,12 @@ public:
   AAHD_FLUDSPointerSet GetDevicePointerSet();
   /// Copy non-local outgoing and delayed local psi from device to host.
   void CopyPsiFromDevice();
-  /// Copy save angular flux from device to host.
-  void CopySaveAngularFluxFromDevice();
-  /// Copy save angular flux from host contiguous buffer to destination psi.
-  void CopySaveAngularFluxToDestinationPsi(DiscreteOrdinatesProblem& problem,
-                                           const LBSGroupset& groupset,
-                                           AngleSet& angle_set);
   /// \}
 
   /// Get reference to the common data
   const AAHD_FLUDSCommonData& GetCommonData() { return common_data_; }
   /// Get reference to stream.
   crb::Stream& GetStream() { return stream_; }
-  /// Get saved angular flux device pointer.
-  double* GetSavedAngularFluxDevicePointer() { return save_angular_flux_.device_storage.get(); }
-  /// Check if the FLUDS has save angular flux storage.
-  bool HasSaveAngularFlux() const { return not save_angular_flux_.host_storage.empty(); }
 
 protected:
   /**
@@ -246,9 +234,6 @@ protected:
   AAHD_NonLocalDelayedBank nonlocal_delayed_incoming_psi_bank_;
   /// Non-local bank for outgoing angular fluxes.
   AAHD_NonLocalBank nonlocal_outgoing_psi_bank_;
-
-  /// Storage for saved angular fluxes.
-  AAHD_Bank save_angular_flux_;
 
   /// Stream for asynchronous operations.
   crb::Stream stream_ = crb::Stream::get_null_stream();

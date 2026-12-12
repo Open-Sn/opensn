@@ -3,6 +3,7 @@
 
 #include "modules/linear_boltzmann_solvers/lbs_problem/device/carrier/total_xs_carrier.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h"
+#include <algorithm>
 
 namespace opensn
 {
@@ -38,7 +39,8 @@ TotalXSCarrier::ComputeSize(LBSProblem& lbs_problem)
   }
   // compute size
   num_block_ids = static_cast<std::uint32_t>(xs_map.size());
-  alloc_size += num_block_ids * num_groups * sizeof(double);
+  // Total cross sections and inverse velocities.
+  alloc_size += 2 * static_cast<std::uint64_t>(num_block_ids) * num_groups * sizeof(double);
   return alloc_size;
 }
 
@@ -54,7 +56,13 @@ TotalXSCarrier::Assemble(LBSProblem& lbs_problem)
     double* total_xs_data = reinterpret_cast<double*>(data);
     const std::vector<double>& sigma_total = xs->GetSigmaTotal();
     std::copy(sigma_total.begin(), sigma_total.end(), total_xs_data);
-    data = reinterpret_cast<char*>(total_xs_data + sigma_total.size());
+    double* inv_velocity_data = total_xs_data + num_groups;
+    const std::vector<double>& inv_velocity = xs->GetInverseVelocity();
+    if (inv_velocity.size() == num_groups)
+      std::copy(inv_velocity.begin(), inv_velocity.end(), inv_velocity_data);
+    else
+      std::fill(inv_velocity_data, inv_velocity_data + num_groups, 0.0);
+    data = reinterpret_cast<char*>(inv_velocity_data + num_groups);
   }
 }
 
@@ -63,7 +71,7 @@ TotalXSCarrier::GetXSGPUData(int block_id)
 {
   char* gpu_data = device_memory_.get();
   return reinterpret_cast<double*>(gpu_data) +
-         static_cast<std::size_t>(block_id_to_index[block_id]) * num_groups;
+         static_cast<std::size_t>(block_id_to_index[block_id]) * 2 * num_groups;
 }
 
 // NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast, modernize-use-auto)

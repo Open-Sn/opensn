@@ -179,10 +179,11 @@ AAH_Sweep_FixedN(AAHSweepData& data, AngleSet& angle_set)
       const double* __restrict m2d_row = m2d_op.data() + dir_moment_offset;
       const double* __restrict d2m_row = d2m_op.data() + dir_moment_offset;
 
+      // psi_old of this cell and direction, group-major like b: group g at node i is g * N + i.
       const double* psi_old =
         (time_dependent and data.psi_old)
-          ? &(*data.psi_old)[data.discretization.MapDOFLocal(
-              data.grid->GetLocalCell(cell_local_id), 0, groupset.psi_uk_man_, 0, 0)]
+          ? data.psi_old->GetCellAngleData(
+              static_cast<std::uint32_t>(cell_local_id), direction_num, groupset.id)
           : nullptr;
 
       ComputeAngularSource(data.moments,
@@ -228,6 +229,7 @@ AAH_Sweep_FixedN(AAHSweepData& data, AngleSet& angle_set)
             {
               const double tau = tau_gsg[gsg];
               double* __restrict bg = &b[gsg * NumNodes];
+              const double* __restrict psi_old_g = psi_old + gsg * NumNodes;
 
               for (int i = 0; i < NumNodes; ++i)
               {
@@ -235,12 +237,7 @@ AAH_Sweep_FixedN(AAHSweepData& data, AngleSet& angle_set)
                 const double* row = &mass_matrix[Idx(i, 0)];
                 PRAGMA_UNROLL
                 for (int j = 0; j < NumNodes; ++j)
-                {
-                  const size_t imap = static_cast<size_t>(j) * data.groupset_angle_group_stride +
-                                      direction_num * data.groupset_group_stride;
-                  const double psi_old_val = psi_old[imap + gsg];
-                  value += row[j] * psi_old_val;
-                }
+                  value += row[j] * psi_old_g[j];
                 bg[i] += tau * value;
               }
             }
@@ -307,27 +304,23 @@ AAH_Sweep_FixedN(AAHSweepData& data, AngleSet& angle_set)
 
       if (data.save_angular_flux)
       {
-        double* cell_psi_data = &data.destination_psi[data.discretization.MapDOFLocal(
-          data.grid->GetLocalCell(cell_local_id), 0, groupset.psi_uk_man_, 0, 0)];
-        PRAGMA_UNROLL
-        for (int i = 0; i < NumNodes; ++i)
+        // The storage holds a cell and direction group-major, b[g * N + i], so the save is one
+        // sequential pass. It can be psi_old, so it is not restrict.
+        double* cell_psi_data = data.destination_psi.GetCellAngleData(
+          static_cast<std::uint32_t>(cell_local_id), direction_num, groupset.id);
+        const std::size_t num_values = static_cast<std::size_t>(gs_size) * NumNodes;
+        if constexpr (time_dependent)
         {
-          const size_t imap =
-            i * data.groupset_angle_group_stride + direction_num * data.groupset_group_stride;
-          for (size_t gsg = 0; gsg < gs_size; ++gsg)
+          const double theta = data.problem.GetTheta();
+          const double inv_theta = 1.0 / theta;
+          for (std::size_t k = 0; k < num_values; ++k)
           {
-            const double psi_sol = b[gsg * NumNodes + i];
-            if constexpr (time_dependent)
-            {
-              const double theta = data.problem.GetTheta();
-              const double inv_theta = 1.0 / theta;
-              const double psi_old_val = psi_old ? psi_old[imap + gsg] : 0.0;
-              cell_psi_data[imap + gsg] = inv_theta * (psi_sol + (theta - 1.0) * psi_old_val);
-            }
-            else
-              cell_psi_data[imap + gsg] = psi_sol;
+            const double psi_old_val = psi_old ? psi_old[k] : 0.0;
+            cell_psi_data[k] = inv_theta * (b[k] + (theta - 1.0) * psi_old_val);
           }
         }
+        else
+          std::copy_n(b.data(), num_values, cell_psi_data);
       }
 
       int out_face_counter = -1;
@@ -395,10 +388,8 @@ AAHSweepChunk::Sweep_FixedN(AngleSet& angle_set)
                     max_num_cell_dofs_,
                     min_num_cell_dofs_,
                     SaveAngularFluxEnabled(),
-                    groupset_angle_group_stride_,
-                    groupset_group_stride_,
                     destination_phi_,
-                    destination_psi_,
+                    AsCpuPsiLocalStorage(destination_psi_),
                     surface_source_active_,
                     include_rhs_time_term_,
                     problem_,

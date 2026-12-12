@@ -34,8 +34,7 @@ public:
              std::size_t num_local_cells,
              const CBCD_FLUDSCommonData& common_data,
              const UnknownManager& psi_uk_man,
-             const SpatialDiscretization& sdm,
-             bool save_angular_flux);
+             const SpatialDiscretization& sdm);
 
   ~CBCD_FLUDS() override;
 
@@ -45,7 +44,7 @@ public:
   /// Get reference to the associated device stream.
   crb::Stream& GetStream() { return stream_; }
 
-  /// Allocate local and saved angular-flux buffers.
+  /// Allocate local angular-flux buffers.
   void AllocateLocalAndSavedPsi();
 
   /// Get the face-node angular-flux stride.
@@ -53,15 +52,6 @@ public:
 
   /// Get the local cells ready for device sweep.
   crb::MappedHostVector<std::uint32_t>& GetLocalCellIDs() { return local_cell_ids_; }
-
-  /// Get the saved angular-flux device pointer.
-  double* GetSavedAngularFluxDevicePointer() { return device_saved_psi_.get(); }
-
-  /// Copy saved angular flux from device to host.
-  void CopySavedPsiFromDevice();
-
-  /// Copy saved angular flux into the destination host vector.
-  void CopySavedPsiToDestinationPsi(CBCDSweepChunk& sweep_chunk, CBCD_AngleSet* angle_set);
 
   /// Get pointer set to device angular flux data.
   CBCD_FLUDSPointerSet& GetDevicePointerSet() { return pointer_set_; }
@@ -144,12 +134,8 @@ private:
   crb::Stream stream_ = crb::Stream::get_null_stream();
   /// Local cell IDs scheduled for device sweep.
   crb::MappedHostVector<std::uint32_t> local_cell_ids_;
-  bool save_angular_flux_;
   /// Device storage for local psi.
   crb::DeviceMemory<double> local_psi_;
-  /// Device and host storage for saved psi.
-  crb::DeviceMemory<double> device_saved_psi_;
-  crb::HostVector<double> host_saved_psi_;
   /// Pointer set to device angular flux data.
   CBCD_FLUDSPointerSet pointer_set_;
   /// Received nonlocal face psi by upstream face.
