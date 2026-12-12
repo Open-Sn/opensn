@@ -32,4 +32,23 @@ SteppingMethod SteppingMethodFromString(const std::string& name);
  */
 bool IsTimeInWindow(double time, double start_time, double end_time);
 
+/**
+ * Coefficients of a variable-step BDF2 step written as a backward-Euler solve.
+ *
+ * The step from t^n to t^n + dt solves (y^{n+1} - y_hat) / (theta dt) = f(y^{n+1}, t^{n+1}) with
+ * y_hat = (1 + history_weight) y^n - history_weight y^{n-1}.
+ */
+struct BDF2StepCoefficients
+{
+  double theta = 1.0;
+  double history_weight = 0.0;
+};
+
+/**
+ * Returns the BDF2 coefficients of a step of size dt that follows a step of size dt_prev. With
+ * dt_prev = 0 there is no previous step, and the coefficients give backward Euler. The method is
+ * zero-stable for dt / dt_prev < 1 + sqrt(2).
+ */
+BDF2StepCoefficients ComputeBDF2StepCoefficients(double dt, double dt_prev);
+
 } // namespace opensn
