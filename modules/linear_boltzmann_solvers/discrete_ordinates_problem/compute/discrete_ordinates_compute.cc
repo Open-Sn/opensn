@@ -75,9 +75,13 @@ GetInflow(const Cell& cell,
  * equation scatters with the transposed transfer matrix, so the rate removed from group g summed
  * over groups is sigma_t[g] minus the column-g sum of the transposed P0 transfer matrix. That is
  * the forward scattering into g, not the forward scattering out of g that defines sigma_a.
+ *
+ * With the particle types of a problem (problem_types non-empty), only the entries whose row and
+ * column groups have the same species are subtracted; a transfer between species is a gain of the
+ * receiving species. Groups beyond the problem's take the material's own particle types.
  */
 std::vector<double>
-ComputeAdjointAbsorption(const MultiGroupXS& xs)
+ComputeAdjointAbsorption(const MultiGroupXS& xs, const std::vector<ParticleType>& problem_types)
 {
   auto sigma_a = xs.GetSigmaTotal();
   if (xs.GetTransferMatrices(false).empty())
@@ -88,12 +92,32 @@ ComputeAdjointAbsorption(const MultiGroupXS& xs)
                        "ComputeBalanceTable: adjoint transfer matrices were not built.");
 
   const auto& S0 = transfer_matrices.front();
+  if (problem_types.empty())
+  {
+    for (size_t row = 0; row < S0.GetNumRows(); ++row)
+    {
+      const auto& cols = S0.rowI_indices[row];
+      const auto& vals = S0.rowI_values[row];
+      for (size_t t = 0; t < cols.size(); ++t)
+        sigma_a.at(cols[t]) -= vals[t];
+    }
+    return sigma_a;
+  }
+
+  const auto& xs_types = xs.GetParticleTypes();
+  const auto species = [&](const size_t g)
+  {
+    if (g < problem_types.size())
+      return problem_types[g];
+    return g < xs_types.size() ? xs_types[g] : ParticleType::UNKNOWN;
+  };
   for (size_t row = 0; row < S0.GetNumRows(); ++row)
   {
     const auto& cols = S0.rowI_indices[row];
     const auto& vals = S0.rowI_values[row];
     for (size_t t = 0; t < cols.size(); ++t)
-      sigma_a.at(cols[t]) -= vals[t];
+      if (species(row) == species(cols[t]))
+        sigma_a.at(cols[t]) -= vals[t];
   }
   return sigma_a;
 }
@@ -146,6 +170,44 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
   // Adjoint absorption per cross-section object, built on first use.
   const bool adjoint = do_problem.IsAdjoint();
   std::map<const MultiGroupXS*, std::vector<double>> adjoint_sigma_a;
+
+  // A problem whose groups have particle types also accumulates the rates of each species, in the
+  // group order of first appearance, and the transfers into each species from the others.
+  const auto& particle_types = do_problem.GetParticleTypes();
+  const bool typed =
+    std::any_of(particle_types.begin(),
+                particle_types.end(),
+                [](const ParticleType type) { return type != ParticleType::UNKNOWN; });
+  const std::vector<ParticleType> no_particle_types;
+  std::vector<ParticleType> species_types;
+  std::vector<size_t> group_species;
+  if (typed)
+  {
+    OpenSnLogicalErrorIf(particle_types.size() != num_groups,
+                         "ComputeBalanceTable: the problem's particle types must have one entry "
+                         "per group.");
+    group_species.resize(num_groups);
+    for (unsigned int g = 0; g < num_groups; ++g)
+    {
+      OpenSnLogicalErrorIf(particle_types[g] == ParticleType::UNKNOWN,
+                           "ComputeBalanceTable: group " + std::to_string(g) +
+                             " has no particle species in a problem with particle types.");
+      const auto it = std::find(species_types.begin(), species_types.end(), particle_types[g]);
+      group_species[g] = static_cast<size_t>(it - species_types.begin());
+      if (it == species_types.end())
+        species_types.push_back(particle_types[g]);
+    }
+  }
+  struct SpeciesRates
+  {
+    double absorption = 0.0;
+    double production = 0.0;
+    double in_flow = 0.0;
+    double out_flow = 0.0;
+    double net_in_flow = 0.0;
+    double transfer = 0.0;
+  };
+  std::vector<SpeciesRates> local_species(species_types.size());
 
   // Compute absorption, material-source and in-flow
   double local_out_flow = 0.0;
@@ -222,6 +284,8 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
           {
             const double outflow = outflow_view.Get(f, g);
             local_in_flow += outflow;
+            if (typed)
+              local_species[group_species[g]].in_flow += outflow;
             if (compute_csda_energy_balance)
               local_csda_energy_in_flow += energy.centers[g] * outflow;
           }
@@ -251,6 +315,12 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
                     const double inflow = -mu * wt * psi * IntFi_shapeI;
                     local_in_flow += inflow;
                     local_net_in_flow += inflow;
+                    if (typed)
+                    {
+                      auto& rates = local_species[group_species[g]];
+                      rates.in_flow += inflow;
+                      rates.net_in_flow += inflow;
+                    }
                     if (compute_csda_energy_balance)
                     {
                       const double energy_inflow = energy.centers[g] * inflow;
@@ -277,6 +347,13 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
           local_out_flow += outflow;
           if (not reflecting)
             local_net_in_flow -= outflow;
+          if (typed)
+          {
+            auto& rates = local_species[group_species[g]];
+            rates.out_flow += outflow;
+            if (not reflecting)
+              rates.net_in_flow -= outflow;
+          }
           if (compute_csda_energy_balance)
           {
             const double energy_outflow = energy.centers[g] * outflow;
@@ -290,7 +367,8 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
     // Absorption and sources
     const auto& xs = transport_view.GetXS();
     if (adjoint and not adjoint_sigma_a.contains(&xs))
-      adjoint_sigma_a[&xs] = ComputeAdjointAbsorption(xs);
+      adjoint_sigma_a[&xs] =
+        ComputeAdjointAbsorption(xs, typed ? particle_types : no_particle_types);
     const auto& sigma_a = adjoint ? adjoint_sigma_a.at(&xs) : xs.GetSigmaAbsorption();
     const auto& inv_vel = xs.GetInverseVelocity();
     const auto& stopping_power = xs_data->GetStoppingPower();
@@ -307,12 +385,41 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
         const double abs_contrib = sigma_a[g] * phi_0g * IntV_shapeI(i);
         local_absorption += abs_contrib;
         local_production += q_0g * IntV_shapeI(i);
+        if (typed)
+        {
+          auto& rates = local_species[group_species[g]];
+          rates.absorption += abs_contrib;
+          rates.production += q_0g * IntV_shapeI(i);
+        }
         if (compute_csda_energy_balance)
         {
           local_csda_energy_production += energy.centers[g] * q_0g * IntV_shapeI(i);
         }
       } // for g
     } // for i
+
+    // Transfers into each species from the groups of the other species, with the P0 transfer
+    // matrix of the problem's mode (rows are the receiving groups). The sending species' absorption
+    // already counts them as a loss.
+    if (typed and not xs.GetTransferMatrices(adjoint).empty())
+    {
+      const auto& S0 = xs.GetTransferMatrices(adjoint).front();
+      const size_t num_rows = std::min<size_t>(S0.GetNumRows(), num_groups);
+      for (size_t i = 0; i < num_nodes; ++i)
+        for (size_t row = 0; row < num_rows; ++row)
+        {
+          const auto& cols = S0.rowI_indices[row];
+          const auto& vals = S0.rowI_values[row];
+          for (size_t t = 0; t < cols.size(); ++t)
+          {
+            const auto h = cols[t];
+            if (h >= num_groups or group_species[h] == group_species[row])
+              continue;
+            const double phi_0h = phi_new_local[transport_view.MapDOF(i, 0, h)];
+            local_species[group_species[row]].transfer += vals[t] * phi_0h * IntV_shapeI(i);
+          }
+        }
+    }
 
     if (compute_csda_energy_balance)
     {
@@ -444,6 +551,51 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
     global_net_in_flow -= do_problem.GetUncollidedOutflowRate();
   }
   global_production *= scaling_factor;
+
+  // Species rates. The total absorption is net of the cross-species transfers, so the totals keep
+  // their meaning. The species tables are reported without CSDA and without an uncollided flux.
+  constexpr size_t num_species_rates = 6;
+  std::vector<SpeciesBalanceTable> species_tables;
+  if (typed)
+  {
+    std::vector<double> local_species_table;
+    local_species_table.reserve(num_species_rates * local_species.size());
+    for (const auto& rates : local_species)
+      for (const double value : {rates.absorption,
+                                 rates.production,
+                                 rates.in_flow,
+                                 rates.out_flow,
+                                 rates.net_in_flow,
+                                 rates.transfer})
+        local_species_table.push_back(value * measure_scale);
+    std::vector<double> global_species_table(local_species_table.size(), 0.0);
+    mpi_comm.all_reduce(local_species_table.data(),
+                        static_cast<int>(local_species_table.size()),
+                        global_species_table.data(),
+                        mpi::op::sum<double>());
+
+    double global_transfer = 0.0;
+    for (size_t s = 0; s < species_types.size(); ++s)
+    {
+      const size_t offset = num_species_rates * s;
+      SpeciesBalanceTable species_table;
+      species_table.particle_type = species_types[s];
+      species_table.absorption_rate = global_species_table[offset];
+      species_table.production_rate = global_species_table[offset + 1] * scaling_factor;
+      species_table.inflow_rate = global_species_table[offset + 2];
+      species_table.outflow_rate = global_species_table[offset + 3];
+      species_table.cross_species_transfer_rate = global_species_table[offset + 5];
+      species_table.balance = (species_table.production_rate - species_table.absorption_rate) +
+                              global_species_table[offset + 4] +
+                              species_table.cross_species_transfer_rate;
+      global_transfer += species_table.cross_species_transfer_rate;
+      species_tables.push_back(species_table);
+    }
+    global_absorption -= global_transfer;
+    if (options.csda_enabled or do_problem.HasUncollidedFlux())
+      species_tables.clear();
+  }
+
   const double global_balance = (global_production - global_absorption) + global_net_in_flow;
   double global_initial = 0.0;
   double global_final = 0.0;
@@ -510,45 +662,48 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
     const double predicted_inventory_change = dt * global_balance;
     const double actual_inventory_change = global_final - global_initial;
     const double inventory_residual = actual_inventory_change - predicted_inventory_change;
-    const BalanceTable table{global_absorption,
-                             global_production,
-                             global_in_flow,
-                             global_out_flow,
-                             global_balance,
-                             csda_particle_deposition_rate,
-                             csda_particle_balance,
-                             csda_energy_production_rate,
-                             csda_energy_inflow_rate,
-                             csda_energy_outflow_rate,
-                             csda_energy_balance,
-                             global_initial,
-                             global_final,
-                             predicted_inventory_change,
-                             actual_inventory_change,
-                             inventory_residual,
-                             uncollided_outflow_rate};
+    BalanceTable table{global_absorption,
+                       global_production,
+                       global_in_flow,
+                       global_out_flow,
+                       global_balance,
+                       csda_particle_deposition_rate,
+                       csda_particle_balance,
+                       csda_energy_production_rate,
+                       csda_energy_inflow_rate,
+                       csda_energy_outflow_rate,
+                       csda_energy_balance,
+                       global_initial,
+                       global_final,
+                       predicted_inventory_change,
+                       actual_inventory_change,
+                       inventory_residual,
+                       uncollided_outflow_rate};
+    table.species = std::move(species_tables);
     opensn::mpi_comm.barrier();
     return table;
   }
 
+  BalanceTable table{global_absorption,
+                     global_production,
+                     global_in_flow,
+                     global_out_flow,
+                     global_balance,
+                     csda_particle_deposition_rate,
+                     csda_particle_balance,
+                     csda_energy_production_rate,
+                     csda_energy_inflow_rate,
+                     csda_energy_outflow_rate,
+                     csda_energy_balance,
+                     std::nullopt,
+                     std::nullopt,
+                     std::nullopt,
+                     std::nullopt,
+                     std::nullopt,
+                     uncollided_outflow_rate};
+  table.species = std::move(species_tables);
   opensn::mpi_comm.barrier();
-  return {global_absorption,
-          global_production,
-          global_in_flow,
-          global_out_flow,
-          global_balance,
-          csda_particle_deposition_rate,
-          csda_particle_balance,
-          csda_energy_production_rate,
-          csda_energy_inflow_rate,
-          csda_energy_outflow_rate,
-          csda_energy_balance,
-          std::nullopt,
-          std::nullopt,
-          std::nullopt,
-          std::nullopt,
-          std::nullopt,
-          uncollided_outflow_rate};
+  return table;
 }
 
 void
@@ -592,6 +747,16 @@ LogBalanceTable(const BalanceTable& table, const double dt)
                 << "\n";
     log.Log() << " Balance                     = " << table.balance << "\n\n";
   }
+
+  for (const auto& species : table.species)
+    log.Log() << "\nBalance table, " << ParticleTypeName(species.particle_type) << ":\n"
+              << std::setprecision(6) << std::scientific
+              << " Absorption rate             = " << species.absorption_rate << "\n"
+              << " Production rate             = " << species.production_rate << "\n"
+              << " In-flow rate                = " << species.inflow_rate << "\n"
+              << " Out-flow rate               = " << species.outflow_rate << "\n"
+              << " Cross-species transfer rate = " << species.cross_species_transfer_rate << "\n"
+              << " Balance                     = " << species.balance << "\n\n";
 }
 
 void

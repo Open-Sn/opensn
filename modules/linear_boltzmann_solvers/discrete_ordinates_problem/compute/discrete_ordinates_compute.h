@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -12,6 +13,21 @@ namespace opensn
 {
 
 class DiscreteOrdinatesProblem;
+
+/// Balance of one particle species in a problem whose groups have particle types.
+struct SpeciesBalanceTable
+{
+  ParticleType particle_type = ParticleType::UNKNOWN;
+  /// Absorption with the absorption cross section of the species' own groups.
+  double absorption_rate = 0.0;
+  double production_rate = 0.0;
+  double inflow_rate = 0.0;
+  double outflow_rate = 0.0;
+  /// Rate of transfers from groups of other species into the species' groups (P0 only).
+  double cross_species_transfer_rate = 0.0;
+  /// production + inflow + cross-species transfer - absorption - outflow.
+  double balance = 0.0;
+};
 
 struct BalanceTable
 {
@@ -42,6 +58,14 @@ struct BalanceTable
   /// Outflow of the uncollided flux, which outflow_rate includes. Present only for a problem with
   /// an uncollided flux. ComputeLeakage does not include it.
   std::optional<double> uncollided_outflow_rate;
+  /**
+   * One table per particle species, in the group order of first appearance, for a problem whose
+   * groups have particle types, without CSDA and without an uncollided flux; empty otherwise. In a
+   * problem with particle types, absorption_rate above is absorption net of the cross-species
+   * transfers, the sum of the species absorption rates minus the sum of their cross-species
+   * transfer rates, so the totals keep their meaning.
+   */
+  std::vector<SpeciesBalanceTable> species;
 };
 
 /**
