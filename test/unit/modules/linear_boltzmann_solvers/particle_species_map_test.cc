@@ -129,9 +129,13 @@ InvalidArgument(const F& f)
   return "";
 }
 
-/// A two-block 2D problem with the given cross sections on blocks 0 and 1.
+/// A two-block 2D problem of num_groups groups with the given cross sections on blocks 0 and 1,
+/// with CSDA when `csda` is true.
 std::shared_ptr<DiscreteOrdinatesProblem>
-MakeProblem(const std::shared_ptr<MultiGroupXS>& left, const std::shared_ptr<MultiGroupXS>& right)
+MakeProblem(const std::shared_ptr<MultiGroupXS>& left,
+            const std::shared_ptr<MultiGroupXS>& right,
+            const int num_groups = 2,
+            const bool csda = false)
 {
   auto grid = BuildSquareMesh(1.0, 4, 0.0);
   grid->SetUniformBlockID(0);
@@ -143,7 +147,7 @@ MakeProblem(const std::shared_ptr<MultiGroupXS>& left, const std::shared_ptr<Mul
   grid->SetBlockIDFromLogicalVolume(*RPPLogicalVolume::Create(right_half), 1, true);
 
   ParameterBlock groupset("0");
-  groupset.AddParameter(ParameterBlock("groups_from_to", std::vector<int>{0, 1}));
+  groupset.AddParameter(ParameterBlock("groups_from_to", std::vector<int>{0, num_groups - 1}));
   groupset.AddParameter(
     "angular_quadrature",
     std::shared_ptr<AngularQuadrature>(std::make_shared<GLCProductQuadrature2DXY>(2, 4, 0)));
@@ -162,9 +166,15 @@ MakeProblem(const std::shared_ptr<MultiGroupXS>& left, const std::shared_ptr<Mul
   xs_map.ChangeToArray();
   ParameterBlock params;
   params.AddParameter("mesh", grid);
-  params.AddParameter("num_groups", 2);
+  params.AddParameter("num_groups", num_groups);
   params.AddParameter(groupsets);
   params.AddParameter(xs_map);
+  if (csda)
+  {
+    ParameterBlock options("options");
+    options.AddParameter("csda_enabled", true);
+    params.AddParameter(options);
+  }
   return DiscreteOrdinatesProblem::Create(params);
 }
 
@@ -225,10 +235,113 @@ TEST(ParticleSpeciesMapTest, RefusesConflictingSpecies)
     InvalidArgument([&] { LBSProblem::ResolveParticleTypes({{0, nn}, {1, np}, {2, np}}, 2); })
       .ends_with("group 1: neutron on block 0 and photon on block 1."));
 
-  // A material with species needs one per simulated group.
-  EXPECT_TRUE(InvalidArgument([&] { LBSProblem::ResolveParticleTypes({{0, untyped}, {4, np}}, 1); })
+  // A material with species needs one per simulated group: fewer entries are refused. More
+  // entries are not (see MapUsesTheFirstNumGroupsEntries).
+  EXPECT_TRUE(InvalidArgument([&] { LBSProblem::ResolveParticleTypes({{0, untyped}, {4, np}}, 3); })
                 .ends_with("Material on block 4: particle types are incompatible with the "
-                           "configured number of groups (2 entries for 1 groups)."));
+                           "configured number of groups (2 entries for 3 groups)."));
+  // An untyped or all-unknown material with fewer groups is not judged here.
+  EXPECT_EQ(LBSProblem::ResolveParticleTypes({{0, untyped}}, 3),
+            (std::vector<ParticleType>{U, U, U}));
+}
+
+TEST(ParticleSpeciesMapTest, MapUsesTheFirstNumGroupsEntries)
+{
+  const auto np = NP();
+  // Four groups, neutron, neutron, photon, photon, without transfers between species.
+  const auto nnpp = Load({1.0, 0.5, 0.25, 0.125},
+                         {{0, 0, 0, 0.5}, {0, 0, 1, 0.125}, {0, 2, 2, 0.0625}, {0, 2, 3, 0.03125}},
+                         {"neutron", "neutron", "photon", "photon"});
+
+  // The map is resolved from the first num_groups entries of each material; the others are
+  // ignored, also where they would conflict.
+  EXPECT_EQ(LBSProblem::ResolveParticleTypes({{4, np}}, 1), (std::vector<ParticleType>{N}));
+  EXPECT_EQ(LBSProblem::ResolveParticleTypes({{0, nnpp}}, 2), (std::vector<ParticleType>{N, N}));
+  EXPECT_EQ(LBSProblem::ResolveParticleTypes({{0, nnpp}}, 3), (std::vector<ParticleType>{N, N, P}));
+  EXPECT_EQ(LBSProblem::ResolveParticleTypes({{0, nnpp}, {1, np}}, 1),
+            (std::vector<ParticleType>{N}));
+  EXPECT_TRUE(InvalidArgument([&] { LBSProblem::ResolveParticleTypes({{0, nnpp}, {1, np}}, 2); })
+                .ends_with("group 1: neutron on block 0 and photon on block 1."));
+
+  // A problem with fewer groups than a typed material builds, with the first entries as its map.
+  {
+    const auto problem = MakeProblem(nnpp, nnpp);
+    EXPECT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{N, N}));
+  }
+  {
+    const auto problem = MakeProblem(nnpp, nnpp, 3);
+    EXPECT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{N, N, P}));
+  }
+  {
+    // An untyped material may transfer across species beyond the simulated groups.
+    const auto untyped =
+      Load({1.0, 0.5, 0.25, 0.125},
+           {{0, 0, 0, 0.5}, {0, 1, 1, 0.25}, {0, 1, 3, 0.125}, {0, 3, 0, 0.0625}},
+           {});
+    const auto problem = MakeProblem(np, untyped);
+    EXPECT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{N, P}));
+  }
+  {
+    const auto message = InvalidArgument([&] { MakeProblem(nnpp, np); });
+    EXPECT_TRUE(message.find("Materials assign conflicting particle species to group 1: neutron "
+                             "on block 0 and photon on block 1.") != std::string::npos)
+      << message;
+  }
+
+  // A labeled CEPXS library of 40 electron and 40 photon groups in a 40-group problem without
+  // CSDA: every simulated group is an electron group.
+  {
+    const auto labeled = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromCEPXS(
+      CEPXSAsset("Cu_40ge_40gp_p15_CEPXS_standard.bxslib"), 0, false, {"electron", "photon"}));
+    const auto problem = MakeProblem(labeled, labeled, 40);
+    EXPECT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>(40, E)));
+  }
+}
+
+TEST(ParticleSpeciesMapTest, FewerGroupsGiveTheGroupCountErrorOnly)
+{
+  const auto np = NP();
+  for (const auto& right : {np, Untyped({{0, 0, 0, 0.5}, {0, 0, 1, 0.25}})})
+  {
+    const auto message = InvalidArgument([&] { MakeProblem(np, right, 3); });
+    EXPECT_TRUE(message.find("Cross-sections for block \"0\" have fewer groups (2) than the "
+                             "simulation (3).") != std::string::npos)
+      << message;
+    EXPECT_EQ(message.find("particle types"), std::string::npos) << message;
+    EXPECT_EQ(message.find("particle species"), std::string::npos) << message;
+  }
+}
+
+TEST(ParticleSpeciesMapTest, CSDARefusesParticleTypesOfAnotherGroupCount)
+{
+  const std::string csda_message =
+    "CSDA particle metadata is incompatible with the configured number of groups.";
+  // A labeled CSDA library, and an unlabeled standard library (two particle blocks, so every entry
+  // is unknown; a multi-block CSDA library needs particle_order). Both have 80 groups.
+  for (const auto& [name, csda_format, order] :
+       std::vector<std::tuple<std::string, bool, std::vector<std::string>>>{
+         {"Cu_40ge_40gp_p15_CEPXS_CSDA.bxslib", true, {"electron", "photon"}},
+         {"Cu_40ge_40gp_p15_CEPXS_standard.bxslib", false, {}}})
+  {
+    SCOPED_TRACE(name);
+    const auto xs = std::make_shared<MultiGroupXS>(
+      MultiGroupXS::LoadFromCEPXS(CEPXSAsset(name), 0, csda_format, order));
+    ASSERT_EQ(xs->GetParticleTypes().size(), 80U);
+    {
+      const auto message = InvalidArgument([&] { MakeProblem(xs, xs, 40, true); });
+      EXPECT_TRUE(message.find(csda_message) != std::string::npos) << message;
+    }
+    // Not without CSDA, and not with the library's own number of groups.
+    EXPECT_NO_THROW(MakeProblem(xs, xs, 40, false));
+    try
+    {
+      MakeProblem(xs, xs, 80, true);
+    }
+    catch (const std::invalid_argument& err)
+    {
+      EXPECT_EQ(std::string(err.what()).find(csda_message), std::string::npos) << err.what();
+    }
+  }
 }
 
 TEST(ParticleSpeciesMapTest, RefusesUntypedMaterialsTransferringAcrossSpecies)
