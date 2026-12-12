@@ -1,0 +1,414 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>4.4.4. A Point Source on Symmetry Planes &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/nbsphinx-code-cells.css?v=2aa19091" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../../../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../../../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../../../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+      <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+    <link rel="next" title="4.5. Parameter Studies" href="../../parameter_studies/index.html" />
+    <link rel="prev" title="4.4.3. Uncollided Flux in a Dog-Leg Duct" href="dog_leg_duct.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../../../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../userguide/index.html">OpenSn User Guide (Draft)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../theory/index.html">Theory Manual</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../../index.html">Tutorials</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="../../../foundations/index.html">1. Foundations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../modeling/index.html">2. Modeling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../problems/index.html">3. Problems</a></li>
+<li class="toctree-l2 current"><a class="reference internal" href="../../index.html">4. Workflows</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="../../postprocessing/index.html">4.1. Postprocessing</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../verification/index.html">4.2. Verification</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../restart/index.html">4.3. Restart</a></li>
+<li class="toctree-l3 current"><a class="reference internal" href="../index.html">4.4. Data Reuse</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="uncollided.html">4.4.1. Generate and validate an uncollided flux</a></li>
+<li class="toctree-l4"><a class="reference internal" href="collided.html">4.4.2. Reuse an uncollided flux in a collided solve</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dog_leg_duct.html">4.4.3. Uncollided flux in a dog-leg duct</a></li>
+<li class="toctree-l4 current"><a class="current reference internal" href="#">4.4.4. A point source on symmetry planes</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../parameter_studies/index.html">4.5. Parameter Studies</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../numerical_methods/index.html">5. Numerical Methods</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../applications/index.html">6. Applications</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../capi/rst/index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../devguide/index.html">Developer’s Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../index.html">Tutorials</a></li>
+          <li class="breadcrumb-item"><a href="../../index.html"><span class="section-number">4. </span>Workflows</a></li>
+          <li class="breadcrumb-item"><a href="../index.html"><span class="section-number">4.4. </span>Data Reuse</a></li>
+      <li class="breadcrumb-item active"><span class="section-number">4.4.4. </span>A Point Source on Symmetry Planes</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="A-Point-Source-on-Symmetry-Planes">
+<h1><span class="section-number">4.4.4. </span>A Point Source on Symmetry Planes<a class="headerlink" href="#A-Point-Source-on-Symmetry-Planes" title="Link to this heading"></a></h1>
+<p>A problem that is symmetric about three orthogonal planes through a point source can be reduced to one octant: the source then sits at the corner of the octant, on three reflecting boundaries. This tutorial computes the uncollided flux of such an octant model, checks that it reproduces the flux of the full problem, and shows how the balance accounts for the part of the source that the octant receives.</p>
+<p>It also contrasts a source <em>on</em> a reflecting plane with a source <em>off</em> it. A source off a reflecting plane is mirrored by an image source on the other side of the plane; a source on the plane is its own image and is not mirrored. The two cases follow different conventions for the source strength, explained below.</p>
+<section id="Prerequisites">
+<h2><span class="section-number">4.4.4.1. </span>Prerequisites<a class="headerlink" href="#Prerequisites" title="Link to this heading"></a></h2>
+<p>This example runs in serial and requires the OpenSn Python module and <code class="docutils literal notranslate"><span class="pre">h5py</span></code>, used to read the balance stored in the uncollided-flux files.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">h5py</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">mpi4py</span><span class="w"> </span><span class="kn">import</span> <span class="n">MPI</span>
+
+<span class="n">rank</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">COMM_WORLD</span><span class="o">.</span><span class="n">rank</span>
+</pre></div>
+</div>
+</div>
+</section>
+<section id="Import-OpenSn">
+<h2><span class="section-number">4.4.4.2. </span>Import OpenSn<a class="headerlink" href="#Import-OpenSn" title="Link to this heading"></a></h2>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">repo_root</span> <span class="o">=</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+<span class="k">while</span> <span class="n">repo_root</span> <span class="o">!=</span> <span class="n">repo_root</span><span class="o">.</span><span class="n">parent</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">repo_root</span> <span class="o">/</span> <span class="s2">"test"</span> <span class="o">/</span> <span class="s2">"assets"</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+    <span class="n">repo_root</span> <span class="o">=</span> <span class="n">repo_root</span><span class="o">.</span><span class="n">parent</span>
+<span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">repo_root</span> <span class="o">/</span> <span class="s2">"test"</span> <span class="o">/</span> <span class="s2">"assets"</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"Could not locate the OpenSn repository root."</span><span class="p">)</span>
+
+<span class="c1"># Generated files go in the working directory, this tutorial's directory when run from there</span>
+<span class="n">tutorial_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span>
+<span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">repo_root</span> <span class="o">/</span> <span class="s2">"build"</span><span class="p">))</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.fieldfunc</span><span class="w"> </span><span class="kn">import</span> <span class="n">FieldFunctionInterpolationPoint</span><span class="p">,</span> <span class="n">FieldFunctionInterpolationVolume</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.logvol</span><span class="w"> </span><span class="kn">import</span> <span class="n">RPPLogicalVolume</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.math</span><span class="w"> </span><span class="kn">import</span> <span class="n">Vector3</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">OrthogonalMeshGenerator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.solver</span><span class="w"> </span><span class="kn">import</span> <span class="n">UncollidedProblem</span><span class="p">,</span> <span class="n">UncollidedSolver</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.source</span><span class="w"> </span><span class="kn">import</span> <span class="n">PointSource</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.xs</span><span class="w"> </span><span class="kn">import</span> <span class="n">MultiGroupXS</span>
+</pre></div>
+</div>
+</div>
+</section>
+<section id="The-Full-Problem-and-the-Octant-Model">
+<h2><span class="section-number">4.4.4.3. </span>The Full Problem and the Octant Model<a class="headerlink" href="#The-Full-Problem-and-the-Octant-Model" title="Link to this heading"></a></h2>
+<p>The full problem is a homogeneous cube of side 21 cm centered at the origin, with total cross section <span class="math notranslate nohighlight">\(\Sigma_t = 0.2\)</span> cm<span class="math notranslate nohighlight">\(^{-1}\)</span>, vacuum boundaries, and an isotropic point source of strength <span class="math notranslate nohighlight">\(S=1\)</span> at its center. It is meshed with <span class="math notranslate nohighlight">\(21^3 = 9{,}261\)</span> hexahedra of 1 cm. The source must lie inside a single cell, so the cube has an odd number of cells along each axis and the source is at the center of the central cell.</p>
+<p>The octant model is the part of the cube with <span class="math notranslate nohighlight">\(x, y, z &gt; 0\)</span>, with reflecting boundaries on the planes <span class="math notranslate nohighlight">\(x=0\)</span>, <span class="math notranslate nohighlight">\(y=0\)</span>, and <span class="math notranslate nohighlight">\(z=0\)</span> and the source at the corner <span class="math notranslate nohighlight">\((0,0,0)\)</span>. Its mesh has the nodes of the full mesh at <span class="math notranslate nohighlight">\(0.5, 1.5, \ldots, 10.5\)</span> cm along each axis, plus the planes through the source, for <span class="math notranslate nohighlight">\(11^3 = 1{,}331\)</span> cells. The cells of the full mesh that the planes cut are split into halves, quarters, and, for the central cell, eighths of 0.5 cm, one of which
+holds the source; the other <span class="math notranslate nohighlight">\(10^3 = 1{,}000\)</span> cells of the octant are cells of the full mesh.</p>
+<p>Both problems are generated by ray tracing every cell against the material hull (<code class="docutils literal notranslate"><span class="pre">method=&quot;ray_trace&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">ray_tracer=&quot;material_hull&quot;</span></code>), which here costs little because the material hull of a homogeneous box is its boundary. The octant source lies at a corner of its cell and the full source at the center of its cell; <code class="docutils literal notranslate"><span class="pre">exact_near_source_leakage=True</span></code> integrates the cells around each source exactly over direction.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">sigma_t</span> <span class="o">=</span> <span class="mf">0.2</span>
+<span class="n">source_strength</span> <span class="o">=</span> <span class="mf">1.0</span>
+<span class="n">half_width</span> <span class="o">=</span> <span class="mf">10.5</span>
+<span class="n">full_nodes</span> <span class="o">=</span> <span class="p">[</span><span class="o">-</span><span class="n">half_width</span> <span class="o">+</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">22</span><span class="p">)]</span>
+<span class="n">octant_nodes</span> <span class="o">=</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="mf">0.5</span> <span class="o">+</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">11</span><span class="p">)]</span>
+<span class="n">reflecting_planes</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"reflecting"</span><span class="p">}</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"xmin"</span><span class="p">,</span> <span class="s2">"ymin"</span><span class="p">,</span> <span class="s2">"zmin"</span><span class="p">)]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">generate</span><span class="p">(</span><span class="n">nodes</span><span class="p">,</span> <span class="n">sources</span><span class="p">,</span> <span class="n">boundary_conditions</span><span class="p">,</span> <span class="n">file_name</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Generate the uncollided flux; return its field function and the balance in the file."""</span>
+    <span class="n">grid</span> <span class="o">=</span> <span class="n">OrthogonalMeshGenerator</span><span class="p">(</span><span class="n">node_sets</span><span class="o">=</span><span class="p">[</span><span class="n">nodes</span><span class="p">]</span> <span class="o">*</span> <span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+    <span class="n">grid</span><span class="o">.</span><span class="n">SetUniformBlockID</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">grid</span><span class="o">.</span><span class="n">SetOrthogonalBoundaries</span><span class="p">()</span>
+    <span class="n">xs</span> <span class="o">=</span> <span class="n">MultiGroupXS</span><span class="p">()</span>
+    <span class="n">xs</span><span class="o">.</span><span class="n">CreateSimpleOneGroup</span><span class="p">(</span><span class="n">sigma_t</span><span class="o">=</span><span class="n">sigma_t</span><span class="p">,</span> <span class="n">c</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
+    <span class="n">problem</span> <span class="o">=</span> <span class="n">UncollidedProblem</span><span class="p">(</span>
+        <span class="n">mesh</span><span class="o">=</span><span class="n">grid</span><span class="p">,</span>
+        <span class="n">num_groups</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+        <span class="n">groupsets</span><span class="o">=</span><span class="p">[{</span><span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]}],</span>
+        <span class="n">xs_map</span><span class="o">=</span><span class="p">[{</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">xs</span><span class="p">}],</span>
+        <span class="n">point_sources</span><span class="o">=</span><span class="p">[</span>
+            <span class="n">PointSource</span><span class="p">(</span><span class="n">location</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">source</span><span class="p">),</span> <span class="n">strength</span><span class="o">=</span><span class="p">[</span><span class="n">source_strength</span><span class="p">])</span> <span class="k">for</span> <span class="n">source</span> <span class="ow">in</span> <span class="n">sources</span>
+        <span class="p">],</span>
+        <span class="n">boundary_conditions</span><span class="o">=</span><span class="n">boundary_conditions</span><span class="p">,</span>
+        <span class="n">exact_near_source_leakage</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">scattering_order</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="n">method</span><span class="o">=</span><span class="s2">"ray_trace"</span><span class="p">,</span>
+        <span class="n">ray_tracer</span><span class="o">=</span><span class="s2">"material_hull"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">output</span> <span class="o">=</span> <span class="n">tutorial_dir</span> <span class="o">/</span> <span class="n">file_name</span>
+    <span class="n">output</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">solver</span> <span class="o">=</span> <span class="n">UncollidedSolver</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">,</span> <span class="n">file_name</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">output</span><span class="p">),</span> <span class="n">progress_interval</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">solver</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>
+    <span class="n">solver</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+    <span class="k">with</span> <span class="n">h5py</span><span class="o">.</span><span class="n">File</span><span class="p">(</span><span class="n">output</span><span class="p">,</span> <span class="s2">"r"</span><span class="p">)</span> <span class="k">as</span> <span class="n">file</span><span class="p">:</span>
+        <span class="n">balance</span> <span class="o">=</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">file</span><span class="o">.</span><span class="n">attrs</span><span class="p">[</span><span class="n">key</span><span class="p">])</span>
+                   <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"source strength"</span><span class="p">,</span> <span class="s2">"production"</span><span class="p">,</span> <span class="s2">"removal"</span><span class="p">,</span> <span class="s2">"out-flow"</span><span class="p">)}</span>
+    <span class="k">return</span> <span class="n">problem</span><span class="o">.</span><span class="n">GetScalarFluxFieldFunction</span><span class="p">()[</span><span class="mi">0</span><span class="p">],</span> <span class="n">balance</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">point_value</span><span class="p">(</span><span class="n">field_function</span><span class="p">,</span> <span class="n">point</span><span class="p">):</span>
+    <span class="n">interpolation</span> <span class="o">=</span> <span class="n">FieldFunctionInterpolationPoint</span><span class="p">()</span>
+    <span class="n">interpolation</span><span class="o">.</span><span class="n">SetPointOfInterest</span><span class="p">(</span><span class="n">Vector3</span><span class="p">(</span><span class="o">*</span><span class="n">point</span><span class="p">))</span>
+    <span class="n">interpolation</span><span class="o">.</span><span class="n">AddFieldFunction</span><span class="p">(</span><span class="n">field_function</span><span class="p">)</span>
+    <span class="n">interpolation</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">interpolation</span><span class="o">.</span><span class="n">GetPointValue</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">volume_integral</span><span class="p">(</span><span class="n">field_function</span><span class="p">,</span> <span class="n">logical_volume</span><span class="p">):</span>
+    <span class="n">interpolation</span> <span class="o">=</span> <span class="n">FieldFunctionInterpolationVolume</span><span class="p">()</span>
+    <span class="n">interpolation</span><span class="o">.</span><span class="n">SetOperationType</span><span class="p">(</span><span class="s2">"sum"</span><span class="p">)</span>
+    <span class="n">interpolation</span><span class="o">.</span><span class="n">SetLogicalVolume</span><span class="p">(</span><span class="n">logical_volume</span><span class="p">)</span>
+    <span class="n">interpolation</span><span class="o">.</span><span class="n">AddFieldFunction</span><span class="p">(</span><span class="n">field_function</span><span class="p">)</span>
+    <span class="n">interpolation</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">interpolation</span><span class="o">.</span><span class="n">GetValue</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">point_kernel</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">point</span><span class="p">):</span>
+    <span class="n">radius</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">dist</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">point</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">source_strength</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">sigma_t</span> <span class="o">*</span> <span class="n">radius</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mf">4.0</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">radius</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</section>
+<section id="Generate-Both-Fluxes">
+<h2><span class="section-number">4.4.4.4. </span>Generate Both Fluxes<a class="headerlink" href="#Generate-Both-Fluxes" title="Link to this heading"></a></h2>
+<p>The full problem has no reflecting boundary. In the octant model the source lies on all three reflecting planes; the log reports that the seven images across them are skipped, because each would coincide with the source.</p>
+<p>The strength given to the octant source is that of the <strong>whole</strong> source, <span class="math notranslate nohighlight">\(S=1\)</span>, not <span class="math notranslate nohighlight">\(S/8\)</span>. A source on <span class="math notranslate nohighlight">\(k\)</span> reflecting planes stands for the whole source of the symmetric problem: the uncollided flux in the domain is the point kernel of the whole strength, and the source emits the fraction <span class="math notranslate nohighlight">\(2^{-k}\)</span> of its strength into the domain, here one eighth.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">full_flux</span><span class="p">,</span> <span class="n">full_balance</span> <span class="o">=</span> <span class="n">generate</span><span class="p">(</span><span class="n">full_nodes</span><span class="p">,</span> <span class="p">[(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)],</span> <span class="p">[],</span> <span class="s2">"symmetry_full.h5"</span><span class="p">)</span>
+<span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"Generate the octant model"</span><span class="p">)</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>
+<span class="n">octant_flux</span><span class="p">,</span> <span class="n">octant_balance</span> <span class="o">=</span> <span class="n">generate</span><span class="p">(</span>
+    <span class="n">octant_nodes</span><span class="p">,</span> <span class="p">[(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)],</span> <span class="n">reflecting_planes</span><span class="p">,</span> <span class="s2">"symmetry_octant.h5"</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</section>
+<section id="Compare-the-Octant-with-the-Full-Problem">
+<h2><span class="section-number">4.4.4.5. </span>Compare the Octant with the Full Problem<a class="headerlink" href="#Compare-the-Octant-with-the-Full-Problem" title="Link to this heading"></a></h2>
+<p>The two fluxes are compared at the centers of the cells the two meshes share, on three lines from the source: along a row of cells next to an edge of the octant, along a diagonal of a face, and along the main diagonal. The integral of the flux over the octant model is compared with one eighth of the integral over the full cube, and the integral over the 1,000 shared cells with the same integral in the full problem.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">sample_points</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
+    <span class="p">{(</span><span class="nb">float</span><span class="p">(</span><span class="n">i</span><span class="p">),</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">11</span><span class="p">)}</span>
+    <span class="o">|</span> <span class="p">{(</span><span class="nb">float</span><span class="p">(</span><span class="n">i</span><span class="p">),</span> <span class="nb">float</span><span class="p">(</span><span class="n">i</span><span class="p">),</span> <span class="mf">1.0</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">11</span><span class="p">)}</span>
+    <span class="o">|</span> <span class="p">{(</span><span class="nb">float</span><span class="p">(</span><span class="n">i</span><span class="p">),</span> <span class="nb">float</span><span class="p">(</span><span class="n">i</span><span class="p">),</span> <span class="nb">float</span><span class="p">(</span><span class="n">i</span><span class="p">))</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">11</span><span class="p">)}</span>
+<span class="p">)</span>
+<span class="n">max_octant_full</span> <span class="o">=</span> <span class="mf">0.0</span>
+<span class="n">max_octant_exact</span> <span class="o">=</span> <span class="mf">0.0</span>
+<span class="k">for</span> <span class="n">point</span> <span class="ow">in</span> <span class="n">sample_points</span><span class="p">:</span>
+    <span class="n">full_value</span> <span class="o">=</span> <span class="n">point_value</span><span class="p">(</span><span class="n">full_flux</span><span class="p">,</span> <span class="n">point</span><span class="p">)</span>
+    <span class="n">octant_value</span> <span class="o">=</span> <span class="n">point_value</span><span class="p">(</span><span class="n">octant_flux</span><span class="p">,</span> <span class="n">point</span><span class="p">)</span>
+    <span class="n">exact_value</span> <span class="o">=</span> <span class="n">point_kernel</span><span class="p">((</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="n">point</span><span class="p">)</span>
+    <span class="n">max_octant_full</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">max_octant_full</span><span class="p">,</span> <span class="nb">abs</span><span class="p">(</span><span class="n">octant_value</span> <span class="o">-</span> <span class="n">full_value</span><span class="p">)</span> <span class="o">/</span> <span class="n">full_value</span><span class="p">)</span>
+    <span class="n">max_octant_exact</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">max_octant_exact</span><span class="p">,</span> <span class="nb">abs</span><span class="p">(</span><span class="n">octant_value</span> <span class="o">-</span> <span class="n">exact_value</span><span class="p">)</span> <span class="o">/</span> <span class="n">exact_value</span><span class="p">)</span>
+
+<span class="n">everything</span> <span class="o">=</span> <span class="n">RPPLogicalVolume</span><span class="p">(</span><span class="n">infx</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">infy</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">infz</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">shared_cells</span> <span class="o">=</span> <span class="n">RPPLogicalVolume</span><span class="p">(</span><span class="n">xmin</span><span class="o">=</span><span class="mf">0.6</span><span class="p">,</span> <span class="n">xmax</span><span class="o">=</span><span class="mf">11.0</span><span class="p">,</span> <span class="n">ymin</span><span class="o">=</span><span class="mf">0.6</span><span class="p">,</span> <span class="n">ymax</span><span class="o">=</span><span class="mf">11.0</span><span class="p">,</span> <span class="n">zmin</span><span class="o">=</span><span class="mf">0.6</span><span class="p">,</span> <span class="n">zmax</span><span class="o">=</span><span class="mf">11.0</span><span class="p">)</span>
+<span class="n">octant_integral</span> <span class="o">=</span> <span class="n">volume_integral</span><span class="p">(</span><span class="n">octant_flux</span><span class="p">,</span> <span class="n">everything</span><span class="p">)</span>
+<span class="n">full_integral</span> <span class="o">=</span> <span class="n">volume_integral</span><span class="p">(</span><span class="n">full_flux</span><span class="p">,</span> <span class="n">everything</span><span class="p">)</span>
+<span class="n">shared_octant</span> <span class="o">=</span> <span class="n">volume_integral</span><span class="p">(</span><span class="n">octant_flux</span><span class="p">,</span> <span class="n">shared_cells</span><span class="p">)</span>
+<span class="n">shared_full</span> <span class="o">=</span> <span class="n">volume_integral</span><span class="p">(</span><span class="n">full_flux</span><span class="p">,</span> <span class="n">shared_cells</span><span class="p">)</span>
+<span class="n">integral_ratio</span> <span class="o">=</span> <span class="n">octant_integral</span> <span class="o">/</span> <span class="n">full_integral</span>
+<span class="n">shared_difference</span> <span class="o">=</span> <span class="p">(</span><span class="n">shared_octant</span> <span class="o">-</span> <span class="n">shared_full</span><span class="p">)</span> <span class="o">/</span> <span class="n">shared_full</span>
+
+<span class="k">if</span> <span class="n">max_octant_full</span> <span class="o">&gt;</span> <span class="mf">1.0e-4</span> <span class="ow">or</span> <span class="nb">abs</span><span class="p">(</span><span class="n">integral_ratio</span> <span class="o">-</span> <span class="mf">0.125</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mf">1.0e-5</span><span class="p">:</span>
+    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"The octant model does not reproduce the full problem."</span><span class="p">)</span>
+
+<span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SymmetrySamplePoints=</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">sample_points</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SymmetryOctantFullMaxRelativeDifference=</span><span class="si">{</span><span class="n">max_octant_full</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SymmetryOctantExactMaxRelativeError=</span><span class="si">{</span><span class="n">max_octant_exact</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SymmetryOctantToFullIntegralRatio=</span><span class="si">{</span><span class="n">integral_ratio</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SymmetrySharedCellsIntegralRelativeDifference=</span><span class="si">{</span><span class="n">shared_difference</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<p>At the 28 sample points the octant model and the full problem agree to better than <span class="math notranslate nohighlight">\(10^{-6}\)</span> in relative terms, and the integral of the flux over the octant is one eighth of the integral over the full cube to the same precision. The error of both against the point kernel, up to about 5% at these points, is the same in the two models: it is the error of representing the kernel by a linear function on cells of 1 cm, largest close to the source.</p>
+<p>The two fluxes are not identical to the last bit because the cells along the planes differ: the full problem has a source cell of 1 cm centered on the source and cells of 1 cm across the planes, the octant a source cell of 0.5 cm at its corner and the halves and quarters of those cells. The conservation correction passes the corrected leakage of each cell to the cells downstream of it, so the slightly different leakages of these cells reach the shared cells at a level below <span class="math notranslate nohighlight">\(10^{-6}\)</span>. With
+the same octant mesh and vacuum planes in place of the reflecting planes, the flux is the same as with reflecting planes to the last bit: a source on a vacuum boundary also emits the whole point kernel into the domain, and with the source at the corner of three reflecting planes there is no image to add.</p>
+</section>
+<section id="The-Balance-of-the-Octant">
+<h2><span class="section-number">4.4.4.6. </span>The Balance of the Octant<a class="headerlink" href="#The-Balance-of-the-Octant" title="Link to this heading"></a></h2>
+<p>Each uncollided file stores the balance of its generation: the strength of the whole source, the production rate (the rate emitted into the domain), the removal rate (the rate of collisions in the domain), and the outflow rate through the vacuum boundaries. The log prints the same balance table after each generation.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">''</span><span class="si">:</span><span class="s2">18s</span><span class="si">}{</span><span class="s1">'full'</span><span class="si">:</span><span class="s2">&gt;14s</span><span class="si">}{</span><span class="s1">'octant'</span><span class="si">:</span><span class="s2">&gt;14s</span><span class="si">}{</span><span class="s1">'octant / full'</span><span class="si">:</span><span class="s2">&gt;16s</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"source strength"</span><span class="p">,</span> <span class="s2">"production"</span><span class="p">,</span> <span class="s2">"removal"</span><span class="p">,</span> <span class="s2">"out-flow"</span><span class="p">):</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">key</span><span class="si">:</span><span class="s2">18s</span><span class="si">}{</span><span class="n">full_balance</span><span class="p">[</span><span class="n">key</span><span class="p">]</span><span class="si">:</span><span class="s2">14.6e</span><span class="si">}{</span><span class="n">octant_balance</span><span class="p">[</span><span class="n">key</span><span class="p">]</span><span class="si">:</span><span class="s2">14.6e</span><span class="si">}</span><span class="s2">"</span>
+              <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">octant_balance</span><span class="p">[</span><span class="n">key</span><span class="p">]</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">full_balance</span><span class="p">[</span><span class="n">key</span><span class="p">]</span><span class="si">:</span><span class="s2">16.10f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"production"</span><span class="p">,</span> <span class="s2">"Production"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"removal"</span><span class="p">,</span> <span class="s2">"Removal"</span><span class="p">),</span>
+                      <span class="p">(</span><span class="s2">"out-flow"</span><span class="p">,</span> <span class="s2">"Outflow"</span><span class="p">)):</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SymmetryOctant</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">Ratio=</span><span class="si">{</span><span class="n">octant_balance</span><span class="p">[</span><span class="n">key</span><span class="p">]</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">full_balance</span><span class="p">[</span><span class="n">key</span><span class="p">]</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">octant_residual</span> <span class="o">=</span> <span class="n">octant_balance</span><span class="p">[</span><span class="s2">"production"</span><span class="p">]</span> <span class="o">-</span> <span class="p">(</span>
+        <span class="n">octant_balance</span><span class="p">[</span><span class="s2">"removal"</span><span class="p">]</span> <span class="o">+</span> <span class="n">octant_balance</span><span class="p">[</span><span class="s2">"out-flow"</span><span class="p">]</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SymmetryOctantBalanceResidual=</span><span class="si">{</span><span class="n">octant_residual</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<p>Both files record the whole source strength, <span class="math notranslate nohighlight">\(S=1\)</span>. The production rate of the octant, the rate emitted into the domain, is exactly <span class="math notranslate nohighlight">\(S/8\)</span>: a source on <span class="math notranslate nohighlight">\(k\)</span> reflecting planes emits the fraction <span class="math notranslate nohighlight">\(2^{-k}\)</span> of its strength into the domain. The removal and outflow rates of the octant are one eighth of those of the full problem to within <span class="math notranslate nohighlight">\(5\times10^{-7}\)</span> in relative terms, and the balance of the octant closes to round-off. At the corner of three reflecting planes nothing
+leaves the domain directly; a source on a vacuum boundary would count the part of its strength not emitted into its cells as outflow.</p>
+<p>A collided problem with the same reflecting boundaries reads the production and the outflow from the file, so its balance closes as well, and every entry of its balance is one eighth of that of the full problem; a result divided by its production rate is per source particle of the whole source. This convention differs from that of a plain discrete-ordinates point source, without an uncollided flux, which puts all of its strength into the domain: the equivalent octant problem solved that way uses
+the strength <span class="math notranslate nohighlight">\(S/8\)</span>.</p>
+</section>
+<section id="A-Source-off-the-Planes:-Image-Sources">
+<h2><span class="section-number">4.4.4.7. </span>A Source off the Planes: Image Sources<a class="headerlink" href="#A-Source-off-the-Planes:-Image-Sources" title="Link to this heading"></a></h2>
+<p>A source inside the octant, off the reflecting planes, is mirrored by an image source across each reflecting plane, and by images of images: with three planes, seven images. The octant model then stands for a full problem with eight sources, the given one and its mirror images, each with the given strength. The source below, at <span class="math notranslate nohighlight">\((3.2, 4.1, 5.3)\)</span> cm, has strength <span class="math notranslate nohighlight">\(S=1\)</span>; it emits all of it into the octant, and the flux is the sum of eight point kernels.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">image_source</span> <span class="o">=</span> <span class="p">(</span><span class="mf">3.2</span><span class="p">,</span> <span class="mf">4.1</span><span class="p">,</span> <span class="mf">5.3</span><span class="p">)</span>
+<span class="n">images</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">(</span><span class="n">sx</span> <span class="o">*</span> <span class="n">image_source</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">sy</span> <span class="o">*</span> <span class="n">image_source</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">sz</span> <span class="o">*</span> <span class="n">image_source</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span>
+    <span class="k">for</span> <span class="n">sx</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">)</span> <span class="k">for</span> <span class="n">sy</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">)</span> <span class="k">for</span> <span class="n">sz</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">)</span>
+<span class="p">]</span>
+<span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"Generate the octant model with a source off the planes"</span><span class="p">)</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">flush</span><span class="p">()</span>
+<span class="n">image_flux</span><span class="p">,</span> <span class="n">image_balance</span> <span class="o">=</span> <span class="n">generate</span><span class="p">(</span>
+    <span class="n">octant_nodes</span><span class="p">,</span> <span class="p">[</span><span class="n">image_source</span><span class="p">],</span> <span class="n">reflecting_planes</span><span class="p">,</span> <span class="s2">"symmetry_octant_images.h5"</span>
+<span class="p">)</span>
+
+<span class="n">image_points</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">sample_points</span> <span class="k">if</span> <span class="n">math</span><span class="o">.</span><span class="n">dist</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">image_source</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mf">2.0</span><span class="p">]</span>
+<span class="n">max_image_error</span> <span class="o">=</span> <span class="mf">0.0</span>
+<span class="n">max_no_image_error</span> <span class="o">=</span> <span class="mf">0.0</span>
+<span class="k">for</span> <span class="n">point</span> <span class="ow">in</span> <span class="n">image_points</span><span class="p">:</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="n">point_value</span><span class="p">(</span><span class="n">image_flux</span><span class="p">,</span> <span class="n">point</span><span class="p">)</span>
+    <span class="n">exact_value</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">point_kernel</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">point</span><span class="p">)</span> <span class="k">for</span> <span class="n">image</span> <span class="ow">in</span> <span class="n">images</span><span class="p">)</span>
+    <span class="n">no_image_value</span> <span class="o">=</span> <span class="n">point_kernel</span><span class="p">(</span><span class="n">image_source</span><span class="p">,</span> <span class="n">point</span><span class="p">)</span>
+    <span class="n">max_image_error</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">max_image_error</span><span class="p">,</span> <span class="nb">abs</span><span class="p">(</span><span class="n">value</span> <span class="o">-</span> <span class="n">exact_value</span><span class="p">)</span> <span class="o">/</span> <span class="n">exact_value</span><span class="p">)</span>
+    <span class="n">max_no_image_error</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">max_no_image_error</span><span class="p">,</span> <span class="nb">abs</span><span class="p">(</span><span class="n">value</span> <span class="o">-</span> <span class="n">no_image_value</span><span class="p">)</span> <span class="o">/</span> <span class="n">no_image_value</span><span class="p">)</span>
+
+<span class="k">if</span> <span class="n">max_image_error</span> <span class="o">&gt;</span> <span class="mf">0.05</span><span class="p">:</span>
+    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"The image sources do not reproduce the eight point kernels."</span><span class="p">)</span>
+
+<span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SymmetryImagePoints=</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">image_points</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SymmetryImageMaxRelativeError=</span><span class="si">{</span><span class="n">max_image_error</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SymmetryImageMaxDifferenceFromSingleKernel=</span><span class="si">{</span><span class="n">max_no_image_error</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SymmetryImageProduction=</span><span class="si">{</span><span class="n">image_balance</span><span class="p">[</span><span class="s1">'production'</span><span class="p">]</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"SymmetryImageSourceStrength=</span><span class="si">{</span><span class="n">image_balance</span><span class="p">[</span><span class="s1">'source strength'</span><span class="p">]</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<p>At the sample points more than 2 cm from the source, the flux of the octant agrees with the sum of the eight point kernels to within about 3%, the same resolution error as before, while the kernel of the given source alone gives less than a third of the flux at some of them. The production rate is now the whole strength, <span class="math notranslate nohighlight">\(S=1\)</span>: the source is inside the domain and emits all of it there, and the log reports seven images added.</p>
+<p>The two cases follow different conventions, and the model must use the right one:</p>
+<ul class="simple">
+<li><p><strong>On the planes.</strong> The source stands for the whole source of the symmetric problem. Give it the whole strength <span class="math notranslate nohighlight">\(S\)</span>; the octant receives <span class="math notranslate nohighlight">\(S/8\)</span>, and the flux is that of a single source of strength <span class="math notranslate nohighlight">\(S\)</span> at the center of the full problem.</p></li>
+<li><p><strong>Off the planes.</strong> The source stands for itself, and its images for its mirror copies. Give it the strength of one copy; the full problem has eight sources of that strength, <span class="math notranslate nohighlight">\(8S\)</span> in all.</p></li>
+</ul>
+<p>The conventions are not continuous: moving the source from the corner by a small distance into the octant multiplies the source of the full problem it represents by eight. On one reflecting plane the factor is two. A source that is meant to be on a plane must therefore be placed exactly on it. The mesh places a source within <span class="math notranslate nohighlight">\(10^{-6}\)</span> of a boundary face on that face, and a source closer than this to a reflecting plane without being on it is rejected.</p>
+<p>See <a class="reference internal" href="../../../../userguide/discrete_ordinates_problems.html#sources-on-reflecting-planes"><span class="std std-ref">Sources on reflecting planes</span></a> in the user guide for the complete rules.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="dog_leg_duct.html" class="btn btn-neutral float-left" title="4.4.3. Uncollided Flux in a Dog-Leg Duct" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../../parameter_studies/index.html" class="btn btn-neutral float-right" title="4.5. Parameter Studies" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

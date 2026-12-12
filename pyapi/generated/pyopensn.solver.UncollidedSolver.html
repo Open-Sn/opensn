@@ -164,14 +164,59 @@ cross-section metadata, and production/removal/outflow balance terms.</p></li>
 completed source points, elapsed time, and estimated remaining time.
 Set to zero to disable progress reporting. Valid values are integers in
 <code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">100]</span></code>.</p></li>
+<li><p><strong>diagnostics_file</strong> (<em>str</em><em>, </em><em>default=''</em>) – Name of a second HDF5 file with per-cell results of the conservation
+correction, written when not empty. For each physical source <code class="docutils literal notranslate"><span class="pre">s</span></code>, in
+the order of <code class="docutils literal notranslate"><span class="pre">point_sources</span></code>, it holds the global ids of the
+ray-traced cells (<code class="docutils literal notranslate"><span class="pre">cell</span> <span class="pre">ids</span> <span class="pre">s</span></code>), their scale factors (<code class="docutils literal notranslate"><span class="pre">alpha</span> <span class="pre">s</span></code>)
+and the relative residuals of their balance after the correction
+(<code class="docutils literal notranslate"><span class="pre">balance</span> <span class="pre">residual</span> <span class="pre">s</span></code>), both indexed <code class="docutils literal notranslate"><span class="pre">[cell</span> <span class="pre">*</span> <span class="pre">num_groups</span> <span class="pre">+</span> <span class="pre">group]</span></code>
+in the order of the cell ids, and the relative balance residuals of the
+swept cells (<code class="docutils literal notranslate"><span class="pre">bulk</span> <span class="pre">cell</span> <span class="pre">ids</span> <span class="pre">s</span></code>, <code class="docutils literal notranslate"><span class="pre">bulk</span> <span class="pre">balance</span> <span class="pre">residual</span> <span class="pre">s</span></code>). The
+attributes <code class="docutils literal notranslate"><span class="pre">num</span> <span class="pre">groups</span></code> and <code class="docutils literal notranslate"><span class="pre">num</span> <span class="pre">sources</span></code> give the sizes, and
+<code class="docutils literal notranslate"><span class="pre">conservation</span> <span class="pre">correction</span></code> is 1 or 0. With
+<code class="docutils literal notranslate"><span class="pre">conservation_correction=False</span></code> on the problem there are no scale
+factors, and the file holds none of these datasets. With
+<code class="docutils literal notranslate"><span class="pre">hull_tracer_statistics</span></code> and <code class="docutils literal notranslate"><span class="pre">ray_tracer='material_hull'</span></code> on the
+problem, and only then, the attributes
+<code class="docutils literal notranslate"><span class="pre">hull</span> <span class="pre">tracer</span> <span class="pre">paths</span></code>, <code class="docutils literal notranslate"><span class="pre">hull</span> <span class="pre">tracer</span> <span class="pre">segments</span></code>,
+<code class="docutils literal notranslate"><span class="pre">hull</span> <span class="pre">tracer</span> <span class="pre">box</span> <span class="pre">tests</span></code>, <code class="docutils literal notranslate"><span class="pre">hull</span> <span class="pre">tracer</span> <span class="pre">triangle</span> <span class="pre">tests</span></code>,
+<code class="docutils literal notranslate"><span class="pre">hull</span> <span class="pre">tracer</span> <span class="pre">crossings</span></code>, <code class="docutils literal notranslate"><span class="pre">hull</span> <span class="pre">tracer</span> <span class="pre">candidate</span> <span class="pre">sets</span></code>,
+<code class="docutils literal notranslate"><span class="pre">hull</span> <span class="pre">tracer</span> <span class="pre">candidate</span> <span class="pre">box</span> <span class="pre">tests</span></code>,
+<code class="docutils literal notranslate"><span class="pre">hull</span> <span class="pre">tracer</span> <span class="pre">candidate</span> <span class="pre">triangles</span></code>, <code class="docutils literal notranslate"><span class="pre">hull</span> <span class="pre">tracer</span> <span class="pre">search</span> <span class="pre">time</span></code> and
+<code class="docutils literal notranslate"><span class="pre">hull</span> <span class="pre">tracer</span> <span class="pre">collection</span> <span class="pre">time</span></code> (seconds) hold the work of the
+material-hull ray tracer, summed over the ranks and threads. The
+datasets <code class="docutils literal notranslate"><span class="pre">hull</span> <span class="pre">tracer</span> <span class="pre">cell</span> <span class="pre">paths</span></code>, <code class="docutils literal notranslate"><span class="pre">hull</span> <span class="pre">tracer</span> <span class="pre">cell</span> <span class="pre">segments</span></code> and
+so on, one for each of these attributes, hold the same numbers for
+each cell, summed over the sources and their images, in the order of
+the global cell ids in <code class="docutils literal notranslate"><span class="pre">hull</span> <span class="pre">tracer</span> <span class="pre">cell</span> <span class="pre">ids</span></code>, which is increasing
+and does not depend on the partitioning. The table of directions of
+<code class="docutils literal notranslate"><span class="pre">'source_directions'</span></code> is counted in the attributes only.</p></li>
 </ul>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
-<p><a class="reference internal" href="#pyopensn.solver.UncollidedSolver.Initialize" title="pyopensn.solver.UncollidedSolver.Initialize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code></a> requires exactly one MPI rank. The generated HDF5 file
-may then be reused by a serial or parallel collided calculation on the
-same mesh. <a class="reference internal" href="#pyopensn.solver.UncollidedSolver.Execute" title="pyopensn.solver.UncollidedSolver.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a> uses the problem’s point sources as they are when
-it runs, including sources replaced after <a class="reference internal" href="#pyopensn.solver.UncollidedSolver.Initialize" title="pyopensn.solver.UncollidedSolver.Initialize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code></a>.</p>
+<p><a class="reference internal" href="#pyopensn.solver.UncollidedSolver.Initialize" title="pyopensn.solver.UncollidedSolver.Initialize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code></a> requires exactly one MPI rank, unless the problem ray
+traces every cell with the material-hull ray tracer
+(<code class="docutils literal notranslate"><span class="pre">method='ray_trace'</span></code>, <code class="docutils literal notranslate"><span class="pre">ray_tracer='material_hull'</span></code>), which runs on
+any number of ranks. <a class="reference internal" href="#pyopensn.solver.UncollidedSolver.Initialize" title="pyopensn.solver.UncollidedSolver.Initialize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code></a> and <a class="reference internal" href="#pyopensn.solver.UncollidedSolver.Execute" title="pyopensn.solver.UncollidedSolver.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a> are then
+collective: call both on every rank, in the same order and with the same
+arguments, not only on rank 0. When HDF5 is built with MPI-IO, every
+rank writes its own cells into the flux file; otherwise rank 0 writes it,
+with the data of the other ranks gathered there. Rank 0 writes the
+diagnostics file. The file stores the cells rank after rank, each with
+its global id, so the order of its datasets depends on the partitioning
+but the values of each cell do not, and the file may be reused by a serial
+or parallel collided calculation on the same mesh. <a class="reference internal" href="#pyopensn.solver.UncollidedSolver.Execute" title="pyopensn.solver.UncollidedSolver.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a> uses the problem’s point
+sources as they are when it runs, including sources replaced after
+<a class="reference internal" href="#pyopensn.solver.UncollidedSolver.Initialize" title="pyopensn.solver.UncollidedSolver.Initialize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code></a>.</p>
+<p>With the conservation correction, <a class="reference internal" href="#pyopensn.solver.UncollidedSolver.Execute" title="pyopensn.solver.UncollidedSolver.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a> reports, for each
+point source, the smallest and largest scale factor of the correction,
+the number of cell-group pairs by the size of the correction, and the
+largest balance residual left in a cell; with
+<code class="docutils literal notranslate"><span class="pre">conservation_correction=False</span></code> it reports that the correction is off
+instead. A scale factor far from one marks a cell whose flux the spatial
+quadratures do not resolve, such as a cell cut by the shadow of a material
+edge. It ends with the wall time of each phase.</p>
 <p>Internal threading in the current uncollided implementation is capped by
 the <code class="docutils literal notranslate"><span class="pre">OPENSN_NUM_THREADS</span></code> environment variable and defaults to <code class="docutils literal notranslate"><span class="pre">1</span></code> when
 the variable is unset or invalid.</p>

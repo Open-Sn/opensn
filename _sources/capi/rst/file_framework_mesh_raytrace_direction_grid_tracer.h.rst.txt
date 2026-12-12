@@ -1,0 +1,66 @@
+
+.. _file_framework_mesh_raytrace_direction_grid_tracer.h:
+
+File direction_grid_tracer.h
+============================
+
+|exhale_lsh| :ref:`Parent directory <dir_framework_mesh_raytrace>` (``framework/mesh/raytrace``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+Definition (``framework/mesh/raytrace/direction_grid_tracer.h``)
+----------------------------------------------------------------
+
+
+.. toctree::
+   :maxdepth: 1
+
+   program_listing_file_framework_mesh_raytrace_direction_grid_tracer.h.rst
+
+
+
+
+
+Includes
+--------
+
+
+- ``framework/mesh/raytrace/hull_segment_tracer.h`` (:ref:`file_framework_mesh_raytrace_hull_segment_tracer.h`)
+
+- ``stdexcept``
+
+
+
+Included By
+-----------
+
+
+- :ref:`file_modules_linear_boltzmann_solvers_uncollided_problem_uncollided_problem.h`
+
+
+
+
+Namespaces
+----------
+
+
+- :ref:`namespace_opensn`
+
+
+Classes
+-------
+
+
+- :ref:`exhale_struct_structopensn_1_1_direction_grid_tracer_1_1_entry`
+
+- :ref:`exhale_struct_structopensn_1_1_direction_grid_tracer_1_1_outline`
+
+- :ref:`exhale_class_classopensn_1_1_direction_grid_tracer`
+
+- :ref:`exhale_class_classopensn_1_1_direction_grid_tracer_1_1_too_large`
+

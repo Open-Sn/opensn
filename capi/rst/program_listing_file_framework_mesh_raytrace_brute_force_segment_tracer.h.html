@@ -109,7 +109,9 @@
 
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Trace</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">HullSegment</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">segments</span><span class="p">,</span>
 <span class="w">             </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">excluded_triangles</span><span class="p">,</span>
-<span class="w">             </span><span class="n">HullCrossings</span><span class="o">&amp;</span><span class="w"> </span><span class="n">crossings</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+<span class="w">             </span><span class="n">HullCrossings</span><span class="o">&amp;</span><span class="w"> </span><span class="n">crossings</span><span class="p">,</span>
+<span class="w">             </span><span class="n">HullTraceCounters</span><span class="o">&amp;</span><span class="w"> </span><span class="n">counters</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">HullSegmentTracer</span><span class="o">::</span><span class="n">Trace</span><span class="p">;</span>
 <span class="p">};</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>

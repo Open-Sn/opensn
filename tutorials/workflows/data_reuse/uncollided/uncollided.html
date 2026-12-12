@@ -67,6 +67,8 @@
 <li class="toctree-l3 current"><a class="reference internal" href="../index.html">4.4. Data Reuse</a><ul class="current">
 <li class="toctree-l4 current"><a class="current reference internal" href="#">4.4.1. Generate and validate an uncollided flux</a></li>
 <li class="toctree-l4"><a class="reference internal" href="collided.html">4.4.2. Reuse an uncollided flux in a collided solve</a></li>
+<li class="toctree-l4"><a class="reference internal" href="dog_leg_duct.html">4.4.3. Uncollided flux in a dog-leg duct</a></li>
+<li class="toctree-l4"><a class="reference internal" href="symmetry_planes.html">4.4.4. A point source on symmetry planes</a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../../parameter_studies/index.html">4.5. Parameter Studies</a></li>
@@ -112,7 +114,7 @@
   <section id="Generate-and-Validate-an-Uncollided-Flux">
 <h1><span class="section-number">4.4.1. </span>Generate and Validate an Uncollided Flux<a class="headerlink" href="#Generate-and-Validate-an-Uncollided-Flux" title="Link to this heading"></a></h1>
 <p>This tutorial computes the uncollided angular-flux moments from an isotropic point source in a homogeneous three-dimensional cube containing 5,880 tetrahedral cells. The result is written to <code class="docutils literal notranslate"><span class="pre">uncollided.h5</span></code> for reuse by the <a class="reference internal" href="collided.html"><span class="doc">collided-flux tutorial</span></a>.</p>
-<p>The scalar flux is also compared with the analytic uncollided solution along a line offset from the source. Avoiding the point-source singularity makes this a meaningful comparison.</p>
+<p>The scalar flux is also compared with the analytic uncollided solution along a line offset from the source. Avoiding the point-source singularity makes this a meaningful comparison. A last section generates the same flux with the material-hull ray tracer, with and without ray tracing every cell, and compares the accuracy and cost of the three configurations.</p>
 <section id="Prerequisites">
 <h2><span class="section-number">4.4.1.1. </span>Prerequisites<a class="headerlink" href="#Prerequisites" title="Link to this heading"></a></h2>
 <p>This example runs in serial and requires the OpenSn Python module.</p>
@@ -123,6 +125,7 @@
 <div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">mpi4py</span><span class="w"> </span><span class="kn">import</span> <span class="n">MPI</span>
@@ -268,7 +271,9 @@
     <span class="n">progress_interval</span><span class="o">=</span><span class="mi">25</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="n">uncollided_solver</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>
+<span class="n">sweep_start</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
 <span class="n">uncollided_solver</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+<span class="n">sweep_seconds</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">sweep_start</span>
 </pre></div>
 </div>
 </div>
@@ -503,6 +508,187 @@ This near-source line reuses the two field functions already solved above; no ad
 <p><img alt="OpenSn and analytic uncollided scalar flux, coarse vs. refined mesh, bulk-only vs. near-source line" src="../../../../_images/uncollided_flux_refinement_check.png" /></p>
 <p>Top row: the bulk-only line from above. Refining from 5,880 to about 46,000 cells reduces its mean relative error from about 1.7% to about 0.5%, and its maximum relative error from about 8.7% to about 1.8% — the jumps visibly shrink and the errors asserted above confirm it numerically rather than only by eye.</p>
 <p>Bottom row: a second line, offset only 0.006 m in y and z instead of the 0.0126 m/0.00936 m used above, so it crosses the ray-traced near-source region. Its mean relative error drops from about 1.4% to about 0.4% under the same refinement, a reduction similar to that of the bulk-only line.</p>
+</section>
+<section id="Ray-Trace-with-the-Material-Hull">
+<h2><span class="section-number">4.4.1.8. </span>Ray Trace with the Material Hull<a class="headerlink" href="#Ray-Trace-with-the-Material-Hull" title="Link to this heading"></a></h2>
+<p>Everything above uses the default configuration of <code class="docutils literal notranslate"><span class="pre">UncollidedProblem</span></code>: <code class="docutils literal notranslate"><span class="pre">method=&quot;sweep&quot;</span></code> with <code class="docutils literal notranslate"><span class="pre">ray_tracer=&quot;cell_walk&quot;</span></code>. Only the cells of the near-source region are ray traced, with paths followed from cell to cell (the <em>cell walk</em>); the uncollided flux in every other cell comes from a sweep of the advection-removal equation from the source outward. Two options change this (see <a class="reference internal" href="../../../../userguide/discrete_ordinates_problems.html#ray-tracers"><span class="std std-ref">Ray tracers</span></a> and <a class="reference internal" href="../../../../userguide/discrete_ordinates_problems.html#ray-tracing-every-cell"><span class="std std-ref">Ray tracing every
+cell</span></a> in the user guide):</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">ray_tracer=&quot;material_hull&quot;</span></code> computes the optical depth of a path from its crossings with the <em>material hull</em> only: the faces across which the block id changes, and the domain boundary. The cost of a path then no longer grows with the number of cells it crosses. In this homogeneous cube the hull is just the boundary of the cube, so a path from a quadrature point to the source crosses nothing.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">method=&quot;ray_trace&quot;</span></code> removes the sweep and the near-source region: every cell is ray traced and then corrected for conservation, from the source outward, exactly as the near-source cells are. <code class="docutils literal notranslate"><span class="pre">near_source</span></code> must then be omitted.</p></li>
+</ul>
+<p>The three configurations compared below are:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Label</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">method</span></code></p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">ray_tracer</span></code></p></th>
+<th class="head"><p>Cells ray traced</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>SW (default, above)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;sweep&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;cell_walk&quot;</span></code></p></td>
+<td><p>near-source region; the rest is swept</p></td>
+</tr>
+<tr class="row-odd"><td><p>SH</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;sweep&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;material_hull&quot;</span></code></p></td>
+<td><p>near-source region; the rest is swept</p></td>
+</tr>
+<tr class="row-even"><td><p>TH</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;ray_trace&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;material_hull&quot;</span></code></p></td>
+<td><p>every cell</p></td>
+</tr>
+</tbody>
+</table>
+<p>The fourth combination, <code class="docutils literal notranslate"><span class="pre">method=&quot;ray_trace&quot;</span></code> with the cell walk, gives the same flux as TH but runs on one rank only and is much slower on larger meshes, because every one of the roughly 130 quadrature points of each tetrahedron is walked back to the source cell by cell. TH runs on any number of MPI ranks, with a result that does not depend on the partitioning.</p>
+<p>The SH and TH files are written to <code class="docutils literal notranslate"><span class="pre">tutorial_output/</span></code> under their own names; the <a class="reference internal" href="collided.html"><span class="doc">collided tutorial</span></a> reuses the TH file.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">sweep_hull_file</span> <span class="o">=</span> <span class="n">output_dir</span> <span class="o">/</span> <span class="s2">"uncollided_sweep_hull.h5"</span>
+<span class="n">ray_trace_file</span> <span class="o">=</span> <span class="n">tutorial_dir</span> <span class="o">/</span> <span class="s2">"uncollided_ray_trace.h5"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">generate</span><span class="p">(</span><span class="n">method</span><span class="p">,</span> <span class="n">ray_tracer</span><span class="p">,</span> <span class="n">file_name</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Generate the uncollided flux of the coarse-mesh problem; return the problem and the</span>
+<span class="sd">    wall time of Execute."""</span>
+    <span class="n">file_name</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">options</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"method"</span><span class="p">:</span> <span class="n">method</span><span class="p">,</span> <span class="s2">"ray_tracer"</span><span class="p">:</span> <span class="n">ray_tracer</span><span class="p">}</span>
+    <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"sweep"</span><span class="p">:</span>
+        <span class="n">options</span><span class="p">[</span><span class="s2">"near_source"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">make_near_source_region</span><span class="p">()]</span>
+    <span class="n">problem</span> <span class="o">=</span> <span class="n">UncollidedProblem</span><span class="p">(</span>
+        <span class="n">mesh</span><span class="o">=</span><span class="n">make_mesh</span><span class="p">(),</span>
+        <span class="n">num_groups</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+        <span class="n">groupsets</span><span class="o">=</span><span class="p">[{</span><span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]}],</span>
+        <span class="n">xs_map</span><span class="o">=</span><span class="p">[{</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">make_xs</span><span class="p">()}],</span>
+        <span class="n">point_sources</span><span class="o">=</span><span class="p">[</span><span class="n">PointSource</span><span class="p">(</span><span class="n">location</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">source_location</span><span class="p">),</span> <span class="n">strength</span><span class="o">=</span><span class="p">[</span><span class="mf">1.0</span><span class="p">])],</span>
+        <span class="n">scattering_order</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">options</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">solver</span> <span class="o">=</span> <span class="n">UncollidedSolver</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">,</span> <span class="n">file_name</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">file_name</span><span class="p">),</span> <span class="n">progress_interval</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">solver</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>
+    <span class="n">start</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
+    <span class="n">solver</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">problem</span><span class="p">,</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span>
+
+
+<span class="n">sweep_hull_problem</span><span class="p">,</span> <span class="n">sweep_hull_seconds</span> <span class="o">=</span> <span class="n">generate</span><span class="p">(</span><span class="s2">"sweep"</span><span class="p">,</span> <span class="s2">"material_hull"</span><span class="p">,</span> <span class="n">sweep_hull_file</span><span class="p">)</span>
+<span class="n">ray_trace_problem</span><span class="p">,</span> <span class="n">ray_trace_seconds</span> <span class="o">=</span> <span class="n">generate</span><span class="p">(</span><span class="s2">"ray_trace"</span><span class="p">,</span> <span class="s2">"material_hull"</span><span class="p">,</span> <span class="n">ray_trace_file</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<p>The three solutions are sampled on the same two lines as above: the line offset from the source, which lies entirely in the swept region of SW and SH, and the near-source line, which crosses the ray-traced near-source region.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">line_errors</span><span class="p">(</span><span class="n">field_function</span><span class="p">,</span> <span class="n">name</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Relative errors on the offset line and the near-source line, and the line values."""</span>
+    <span class="n">_</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">values</span> <span class="o">=</span> <span class="n">export_line_data</span><span class="p">(</span><span class="n">field_function</span><span class="p">,</span> <span class="n">output_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">_line"</span><span class="p">)</span>
+    <span class="n">_</span><span class="p">,</span> <span class="n">x_near</span><span class="p">,</span> <span class="n">values_near</span> <span class="o">=</span> <span class="n">export_line_data</span><span class="p">(</span>
+        <span class="n">field_function</span><span class="p">,</span> <span class="n">output_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">_near_source_line"</span><span class="p">,</span>
+        <span class="n">start</span><span class="o">=</span><span class="n">near_source_line_start</span><span class="p">,</span> <span class="n">end</span><span class="o">=</span><span class="n">near_source_line_end</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">errors</span> <span class="o">=</span> <span class="p">[</span><span class="nb">abs</span><span class="p">(</span><span class="n">v</span> <span class="o">-</span> <span class="n">analytic_uncollided_flux</span><span class="p">(</span><span class="n">p</span><span class="p">))</span> <span class="o">/</span> <span class="n">analytic_uncollided_flux</span><span class="p">(</span><span class="n">p</span><span class="p">)</span>
+              <span class="k">for</span> <span class="n">p</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">values</span><span class="p">)]</span>
+    <span class="n">errors_near</span> <span class="o">=</span> <span class="p">[</span><span class="nb">abs</span><span class="p">(</span><span class="n">v</span> <span class="o">-</span> <span class="n">a</span><span class="p">)</span> <span class="o">/</span> <span class="n">a</span> <span class="k">for</span> <span class="n">v</span><span class="p">,</span> <span class="n">a</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">values_near</span><span class="p">,</span> <span class="n">near_source_analytic</span><span class="p">)]</span>
+    <span class="n">sample</span> <span class="o">=</span> <span class="n">point_value</span><span class="p">(</span><span class="n">field_function</span><span class="p">,</span> <span class="n">sample_point</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"values"</span><span class="p">:</span> <span class="n">values</span><span class="p">,</span>
+        <span class="s2">"values_near"</span><span class="p">:</span> <span class="n">values_near</span><span class="p">,</span>
+        <span class="s2">"errors"</span><span class="p">:</span> <span class="n">errors</span><span class="p">,</span>
+        <span class="s2">"line_mean"</span><span class="p">:</span> <span class="nb">sum</span><span class="p">(</span><span class="n">errors</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">errors</span><span class="p">),</span>
+        <span class="s2">"line_max"</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="n">errors</span><span class="p">),</span>
+        <span class="s2">"near_mean"</span><span class="p">:</span> <span class="nb">sum</span><span class="p">(</span><span class="n">errors_near</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">errors_near</span><span class="p">),</span>
+        <span class="s2">"sample"</span><span class="p">:</span> <span class="nb">abs</span><span class="p">(</span><span class="n">sample</span> <span class="o">-</span> <span class="n">sample_analytic</span><span class="p">)</span> <span class="o">/</span> <span class="n">sample_analytic</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
+<span class="n">results</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"SW"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s2">"values"</span><span class="p">:</span> <span class="n">line_uncollided</span><span class="p">,</span>
+        <span class="s2">"values_near"</span><span class="p">:</span> <span class="n">near_source_coarse</span><span class="p">,</span>
+        <span class="s2">"errors"</span><span class="p">:</span> <span class="n">relative_errors</span><span class="p">,</span>
+        <span class="s2">"line_mean"</span><span class="p">:</span> <span class="n">line_mean_relative_error</span><span class="p">,</span>
+        <span class="s2">"line_max"</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="n">relative_errors</span><span class="p">),</span>
+        <span class="s2">"near_mean"</span><span class="p">:</span> <span class="n">near_source_coarse_mean</span><span class="p">,</span>
+        <span class="s2">"sample"</span><span class="p">:</span> <span class="n">sample_relative_error</span><span class="p">,</span>
+    <span class="p">},</span>
+    <span class="s2">"SH"</span><span class="p">:</span> <span class="n">line_errors</span><span class="p">(</span><span class="n">sweep_hull_problem</span><span class="o">.</span><span class="n">GetScalarFluxFieldFunction</span><span class="p">()[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"sweep_hull"</span><span class="p">),</span>
+    <span class="s2">"TH"</span><span class="p">:</span> <span class="n">line_errors</span><span class="p">(</span><span class="n">ray_trace_problem</span><span class="o">.</span><span class="n">GetScalarFluxFieldFunction</span><span class="p">()[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"ray_trace"</span><span class="p">),</span>
+<span class="p">}</span>
+<span class="n">seconds</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"SW"</span><span class="p">:</span> <span class="n">sweep_seconds</span><span class="p">,</span> <span class="s2">"SH"</span><span class="p">:</span> <span class="n">sweep_hull_seconds</span><span class="p">,</span> <span class="s2">"TH"</span><span class="p">:</span> <span class="n">ray_trace_seconds</span><span class="p">}</span>
+
+<span class="c1"># The two ray tracers compute the same optical depths to round-off, so SH reproduces SW.</span>
+<span class="n">hull_walk_difference</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span>
+    <span class="nb">abs</span><span class="p">(</span><span class="n">a</span> <span class="o">-</span> <span class="n">b</span><span class="p">)</span> <span class="o">/</span> <span class="nb">abs</span><span class="p">(</span><span class="n">b</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"values"</span><span class="p">,</span> <span class="s2">"values_near"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">results</span><span class="p">[</span><span class="s2">"SH"</span><span class="p">][</span><span class="n">key</span><span class="p">],</span> <span class="n">results</span><span class="p">[</span><span class="s2">"SW"</span><span class="p">][</span><span class="n">key</span><span class="p">])</span>
+<span class="p">)</span>
+<span class="k">if</span> <span class="n">hull_walk_difference</span> <span class="o">&gt;</span> <span class="mf">1.0e-10</span><span class="p">:</span>
+    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"The material-hull and cell-walk tracers disagree."</span><span class="p">)</span>
+<span class="c1"># Ray tracing every cell removes the numerical diffusion of the sweep.</span>
+<span class="k">if</span> <span class="n">results</span><span class="p">[</span><span class="s2">"TH"</span><span class="p">][</span><span class="s2">"line_mean"</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">results</span><span class="p">[</span><span class="s2">"SW"</span><span class="p">][</span><span class="s2">"line_mean"</span><span class="p">]:</span>
+    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"Ray tracing every cell did not reduce the line error."</span><span class="p">)</span>
+
+<span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">''</span><span class="si">:</span><span class="s2">4s</span><span class="si">}{</span><span class="s1">'line mean'</span><span class="si">:</span><span class="s2">&gt;12s</span><span class="si">}{</span><span class="s1">'line max'</span><span class="si">:</span><span class="s2">&gt;12s</span><span class="si">}{</span><span class="s1">'near mean'</span><span class="si">:</span><span class="s2">&gt;12s</span><span class="si">}{</span><span class="s1">'sample'</span><span class="si">:</span><span class="s2">&gt;12s</span><span class="si">}</span><span class="s2">"</span>
+          <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'time (s)'</span><span class="si">:</span><span class="s2">&gt;10s</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">results</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">:</span><span class="s2">4s</span><span class="si">}{</span><span class="n">r</span><span class="p">[</span><span class="s1">'line_mean'</span><span class="p">]</span><span class="si">:</span><span class="s2">12.4e</span><span class="si">}{</span><span class="n">r</span><span class="p">[</span><span class="s1">'line_max'</span><span class="p">]</span><span class="si">:</span><span class="s2">12.4e</span><span class="si">}{</span><span class="n">r</span><span class="p">[</span><span class="s1">'near_mean'</span><span class="p">]</span><span class="si">:</span><span class="s2">12.4e</span><span class="si">}</span><span class="s2">"</span>
+              <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="p">[</span><span class="s1">'sample'</span><span class="p">]</span><span class="si">:</span><span class="s2">12.4e</span><span class="si">}{</span><span class="n">seconds</span><span class="p">[</span><span class="n">label</span><span class="p">]</span><span class="si">:</span><span class="s2">10.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"UncollidedSweepHullMaxDifferenceFromCellWalk=</span><span class="si">{</span><span class="n">hull_walk_difference</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"UncollidedSweepHullLineMeanRelativeError=</span><span class="si">{</span><span class="n">results</span><span class="p">[</span><span class="s1">'SH'</span><span class="p">][</span><span class="s1">'line_mean'</span><span class="p">]</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"UncollidedRayTraceLineMeanRelativeError=</span><span class="si">{</span><span class="n">results</span><span class="p">[</span><span class="s1">'TH'</span><span class="p">][</span><span class="s1">'line_mean'</span><span class="p">]</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"UncollidedRayTraceLineMaxRelativeError=</span><span class="si">{</span><span class="n">results</span><span class="p">[</span><span class="s1">'TH'</span><span class="p">][</span><span class="s1">'line_max'</span><span class="p">]</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"UncollidedRayTraceNearSourceLineMeanRelativeError=</span><span class="si">{</span><span class="n">results</span><span class="p">[</span><span class="s1">'TH'</span><span class="p">][</span><span class="s1">'near_mean'</span><span class="p">]</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"UncollidedRayTraceSampleRelativeError=</span><span class="si">{</span><span class="n">results</span><span class="p">[</span><span class="s1">'TH'</span><span class="p">][</span><span class="s1">'sample'</span><span class="p">]</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">fig</span><span class="p">,</span> <span class="p">(</span><span class="n">ax_flux</span><span class="p">,</span> <span class="n">ax_error</span><span class="p">)</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mf">7.0</span><span class="p">,</span> <span class="mf">6.4</span><span class="p">),</span> <span class="n">sharex</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">ax_flux</span><span class="o">.</span><span class="n">semilogy</span><span class="p">(</span><span class="n">line_x</span><span class="p">,</span> <span class="n">plot_analytic</span><span class="p">,</span> <span class="s2">"k-"</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">1.2</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"Analytic"</span><span class="p">)</span>
+<span class="n">ax_flux</span><span class="o">.</span><span class="n">semilogy</span><span class="p">(</span><span class="n">line_x</span><span class="p">,</span> <span class="n">results</span><span class="p">[</span><span class="s2">"SW"</span><span class="p">][</span><span class="s2">"values"</span><span class="p">],</span> <span class="s2">"--"</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">1.4</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"SW (sweep, cell walk)"</span><span class="p">)</span>
+<span class="n">ax_flux</span><span class="o">.</span><span class="n">semilogy</span><span class="p">(</span><span class="n">line_x</span><span class="p">,</span> <span class="n">results</span><span class="p">[</span><span class="s2">"TH"</span><span class="p">][</span><span class="s2">"values"</span><span class="p">],</span> <span class="s2">"-."</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">1.4</span><span class="p">,</span>
+                 <span class="n">label</span><span class="o">=</span><span class="s2">"TH (ray trace, material hull)"</span><span class="p">)</span>
+<span class="n">ax_flux</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">"Scalar flux"</span><span class="p">)</span>
+<span class="n">ax_flux</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="n">which</span><span class="o">=</span><span class="s2">"both"</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span>
+<span class="n">ax_flux</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
+<span class="n">ax_error</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">line_x</span><span class="p">,</span> <span class="p">[</span><span class="mf">100.0</span> <span class="o">*</span> <span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">results</span><span class="p">[</span><span class="s2">"SW"</span><span class="p">][</span><span class="s2">"errors"</span><span class="p">]],</span> <span class="s2">"--"</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">1.4</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"SW"</span><span class="p">)</span>
+<span class="n">ax_error</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">line_x</span><span class="p">,</span> <span class="p">[</span><span class="mf">100.0</span> <span class="o">*</span> <span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">results</span><span class="p">[</span><span class="s2">"TH"</span><span class="p">][</span><span class="s2">"errors"</span><span class="p">]],</span> <span class="s2">"-."</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">1.4</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"TH"</span><span class="p">)</span>
+<span class="n">ax_error</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">"x (m)"</span><span class="p">)</span>
+<span class="n">ax_error</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">"Relative error (%)"</span><span class="p">)</span>
+<span class="n">ax_error</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span>
+<span class="n">ax_error</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+
+<span class="c1"># The documentation uses the saved image below. Uncomment only to regenerate it.</span>
+<span class="c1"># fig.savefig(tutorial_dir / "images/uncollided_flux_methods.png", dpi=150)</span>
+
+<span class="n">fig</span>
+</pre></div>
+</div>
+</div>
+<p><img alt="Uncollided scalar flux on the offset line with the default sweep (SW) and with every cell ray traced against the material hull (TH), and their relative errors" src="../../../../_images/uncollided_flux_methods.png" /></p>
+<p><strong>Accuracy.</strong> SH reproduces SW exactly: the material hull changes how the optical depth of a path is computed, not its value, and both configurations ray trace the same near-source cells and sweep the same bulk cells. TH halves the mean error on the offset line, from about 1.7% to about 0.8%, and lowers the error at the sample point from 3.1% to 2.6%. On the offset line SW and SH take every value from the sweep. Its upwind PWLD discretization of the advection-removal equation computes the flux
+of a cell from the flux entering through its upwind faces, so the discretization error of each cell is passed on, and smeared, to the cells downstream of it: this numerical diffusion is the broad error of a few percent that SW shows over most of the line, for example between x = 0.012 m and 0.014 m. With TH there is no sweep. The flux of every cell is the projection of the exact point kernel, scaled by a factor close to one so that the cell balances what enters it, and the error that remains is
+that of representing the kernel by a linear function in each cell. It shows as narrow spikes where the line crosses a cell boundary, which TH and SW share, but it no longer accumulates along the paths from the source. On the near-source line, whose central part is ray traced in all three configurations, the improvement is smaller, from 1.35% to 1.15%.</p>
+<p><strong>Cost.</strong> The three generations take less than a second each here, and their times are close: on a mesh of 5,880 cells they are dominated by work common to all of them, such as the moments, the balance, and the output. They differ on larger problems:</p>
+<ul class="simple">
+<li><p>SW and SH ray trace only the near-source region. The hull tracer is cheaper per path whenever the paths cross many cells, which matters when the near-source region is large, when the mesh is fine compared with the material regions, or with reflecting boundaries, whose image sources are traced from every cell.</p></li>
+<li><p>TH traces every volume and face quadrature point of the mesh, roughly 130 per tetrahedron, for every source. With the material hull the cost of a path does not grow with the number of cells it crosses, which keeps TH close to the cost of the sweep on these meshes. With the cell walk instead (<code class="docutils literal notranslate"><span class="pre">method=&quot;ray_trace&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">ray_tracer=&quot;cell_walk&quot;</span></code>, not run here), the same calculation took about 2.5 times as long as TH on this mesh and about 30 times as long on the dog-leg duct of <a class="reference internal" href="dog_leg_duct.html"><span class="doc">Uncollided Flux in
+a Dog-Leg Duct</span></a>, and it runs on one rank only.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">UncollidedSolver.Execute</span></code> ends its log with the wall time of each phase (material hull, cell ordering, ray tracing, conservation correction, bulk sweep, image sources, balance and moments, output), which shows where the time goes on a given problem.</p>
 </section>
 </section>
 

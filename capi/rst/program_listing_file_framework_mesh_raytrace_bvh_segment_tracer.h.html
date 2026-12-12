@@ -106,6 +106,8 @@
 <span class="cm"> * one of them, at a cost linear in their number. The boxes are</span>
 <span class="cm"> * padded so that a triangle the segment-triangle test would report is never skipped: the</span>
 <span class="cm"> * crossings are identical to those of BruteForceSegmentTracer.</span>
+<span class="cm"> *</span>
+<span class="cm"> * CollectCandidates searches the hierarchy for a group of segments at once; see HullSegmentTracer.</span>
 <span class="cm"> */</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">BVHSegmentTracer</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">HullSegmentTracer</span>
 <span class="p">{</span>
@@ -114,13 +116,30 @@
 <span class="cm">   * Tracer of a hull, with the hierarchy built from its triangles.</span>
 <span class="cm">   *</span>
 <span class="cm">   * \param hull Hull to trace, shared with the tracer.</span>
-<span class="cm">   * \throw std::invalid_argument If hull is null or has more than 2^31 triangles.</span>
+<span class="cm">   * \param max_leaf_size Largest number of triangles in a leaf of the hierarchy.</span>
+<span class="cm">   * \throw std::invalid_argument If hull is null, max_leaf_size is zero, or the hull has more</span>
+<span class="cm">   *        than 2^31 triangles.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="k">explicit</span><span class="w"> </span><span class="n">BVHSegmentTracer</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">MaterialHull</span><span class="o">&gt;</span><span class="w"> </span><span class="n">hull</span><span class="p">);</span>
+<span class="w">  </span><span class="k">explicit</span><span class="w"> </span><span class="n">BVHSegmentTracer</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">MaterialHull</span><span class="o">&gt;</span><span class="w"> </span><span class="n">hull</span><span class="p">,</span>
+<span class="w">                            </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">max_leaf_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DEFAULT_MAX_LEAF_SIZE</span><span class="p">);</span>
 
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Trace</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">HullSegment</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">segments</span><span class="p">,</span>
 <span class="w">             </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">excluded_triangles</span><span class="p">,</span>
-<span class="w">             </span><span class="n">HullCrossings</span><span class="o">&amp;</span><span class="w"> </span><span class="n">crossings</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+<span class="w">             </span><span class="n">HullCrossings</span><span class="o">&amp;</span><span class="w"> </span><span class="n">crossings</span><span class="p">,</span>
+<span class="w">             </span><span class="n">HullTraceCounters</span><span class="o">&amp;</span><span class="w"> </span><span class="n">counters</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">HullSegmentTracer</span><span class="o">::</span><span class="n">Trace</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Collect the candidate triangles by one search of the hierarchy with the shaft of the box and</span>
+<span class="cm">   * the apex, the convex hull of the two: a box of the hierarchy that the shaft misses holds no</span>
+<span class="cm">   * candidate. See HullSegmentTracer::CollectCandidates.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CollectCandidates</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lower</span><span class="p">,</span>
+<span class="w">                         </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">upper</span><span class="p">,</span>
+<span class="w">                         </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">apex</span><span class="p">,</span>
+<span class="w">                         </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">excluded_triangles</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">candidates</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">HullTraceCounters</span><span class="o">&amp;</span><span class="w"> </span><span class="n">counters</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Return the number of boxes in the hierarchy.</span>
@@ -128,6 +147,11 @@
 <span class="cm">   * \return Number of nodes, interior and leaves.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetNumNodes</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">nodes_</span><span class="p">.</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetMemoryBytes</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">nodes_</span><span class="p">.</span><span class="n">capacity</span><span class="p">()</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">Node</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">triangle_ids_</span><span class="p">.</span><span class="n">capacity</span><span class="p">()</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
 
 <span class="k">private</span><span class="o">:</span>
 <span class="w">  </span><span class="c1">/// Box of the hierarchy, a leaf or an interior node.</span>
@@ -146,10 +170,18 @@
 <span class="w">  </span><span class="c1">/// Build the hierarchy over the triangles of the hull.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Build</span><span class="p">();</span>
 
+<span class="w">  </span><span class="c1">/// Largest number of triangles in a leaf.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">max_leaf_size_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Padding of the boxes of the hierarchy.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">margin_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Boxes of the hierarchy, the root first.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Node</span><span class="o">&gt;</span><span class="w"> </span><span class="n">nodes_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Triangle indices, ordered so that each leaf holds a contiguous range.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">triangle_ids_</span><span class="p">;</span>
+
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Default largest number of triangles in a leaf of the hierarchy.</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">DEFAULT_MAX_LEAF_SIZE</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span>
 <span class="p">};</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>

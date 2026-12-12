@@ -1,0 +1,311 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Program Listing for File direction_grid_tracer.h &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../userguide/index.html">OpenSn User Guide (Draft)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../theory/index.html">Theory Manual</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tutorials/index.html">Tutorials</a></li>
+<li class="toctree-l1"><a class="reference internal" href="index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../devguide/index.html">Developer’s Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Program Listing for File direction_grid_tracer.h</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="program-listing-for-file-direction-grid-tracer-h">
+<span id="program-listing-file-framework-mesh-raytrace-direction-grid-tracer-h"></span><h1>Program Listing for File direction_grid_tracer.h<a class="headerlink" href="#program-listing-for-file-direction-grid-tracer-h" title="Link to this heading"></a></h1>
+<p>↰ <a class="reference internal" href="file_framework_mesh_raytrace_direction_grid_tracer.h.html#file-framework-mesh-raytrace-direction-grid-tracer-h"><span class="std std-ref">Return to documentation for file</span></a> (<code class="docutils literal notranslate"><span class="pre">framework/mesh/raytrace/direction_grid_tracer.h</span></code>)</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="c1">// SPDX-FileCopyrightText: 2026 The OpenSn Authors &lt;https://open-sn.github.io/opensn/&gt;</span>
+<span class="c1">// SPDX-License-Identifier: MIT</span>
+
+<span class="cp">#pragma once</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/mesh/raytrace/hull_segment_tracer.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdexcept&gt;</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
+<span class="p">{</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Tracer of the segments that end at one point, the apex, through a grid of directions.</span>
+<span class="cm"> *</span>
+<span class="cm"> * Seen from the apex, such a segment is one direction, and it can only cross the triangles that</span>
+<span class="cm"> * cover this direction and are not farther from the apex than its start point. The directions</span>
+<span class="cm"> * are binned on the six faces of a cube centered at the apex, num_bins x num_bins bins per face.</span>
+<span class="cm"> * Each bin lists the triangles that cover part of it, the nearest to the apex first, with the</span>
+<span class="cm"> * bounding rectangle of the outline of each on the face. A segment goes through the list of the</span>
+<span class="cm"> * bin of its direction, up to the distance of its start point, and tests the triangles whose</span>
+<span class="cm"> * rectangle and outline hold its direction: there is no search, and the number of triangle</span>
+<span class="cm"> * tests does not grow with the size of the hull.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The lists are conservative. The rectangle and the outline of a triangle are enlarged by more</span>
+<span class="cm"> * than their round-off, the triangle is listed in every bin that the rectangle touches, and</span>
+<span class="cm"> * the triangles closer to the apex than a millionth of the size of the hull are tested by</span>
+<span class="cm"> * every segment. The outline is the projection of the three vertices on the plane of the face;</span>
+<span class="cm"> * it is used when the three are in front of the apex and project within eight face widths,</span>
+<span class="cm"> * and the rectangle alone otherwise. The triangle test is that of HullSegmentTracer, so the</span>
+<span class="cm"> * crossings are identical to those of the tracer the grid is built from. A segment that does not</span>
+<span class="cm"> * end at the apex is handed to that tracer.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The grid is only read after construction, so several threads may trace with it at the same</span>
+<span class="cm"> * time.</span>
+<span class="cm"> */</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">DirectionGridTracer</span>
+<span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Exception thrown by the constructor when the grid would need more memory than allowed.</span>
+<span class="w">  </span><span class="k">class</span><span class="w"> </span><span class="nc">TooLarge</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">length_error</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">  </span><span class="k">public</span><span class="o">:</span>
+<span class="w">    </span><span class="k">using</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">length_error</span><span class="o">::</span><span class="n">length_error</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Grid of the triangles of the hull of a tracer seen from an apex.</span>
+<span class="cm">   *</span>
+<span class="cm">   * The memory of the grid grows with the square of num_bins, through the offsets of the bins</span>
+<span class="cm">   * and the number of bins each triangle covers: at 4096 bins, a cube seen from its center</span>
+<span class="cm">   * already needs about 2e8 entries. The construction counts, with checked arithmetic, the</span>
+<span class="cm">   * offsets and the entries before it allocates them, and throws TooLarge, with the estimate,</span>
+<span class="cm">   * as soon as their peak memory while the grid is built would exceed max_bytes. The caller</span>
+<span class="cm">   * then traces with the tracer itself. The peak counts each entry twice with its bin, while</span>
+<span class="cm">   * the list of entries grows, and one outline per entry; only the indices of the triangles</span>
+<span class="cm">   * near the apex, at most one per triangle of the hull, are not counted.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param tracer Tracer of the hull, shared with the grid, which hands it the segments that do</span>
+<span class="cm">   *        not end at the apex.</span>
+<span class="cm">   * \param apex End point of the segments.</span>
+<span class="cm">   * \param excluded_triangles Sorted indices of the triangles that Trace ignores.</span>
+<span class="cm">   * \param num_bins Number of bins along each side of a face of the cube, from 1 to 4096.</span>
+<span class="cm">   * \param max_bytes Limit on the memory of the grid while it is built.</span>
+<span class="cm">   * \throw std::invalid_argument If tracer is null, num_bins is outside [1, 4096], or</span>
+<span class="cm">   *        excluded_triangles is not sorted.</span>
+<span class="cm">   * \throw TooLarge If the grid would need more than max_bytes while it is built.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">DirectionGridTracer</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">HullSegmentTracer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">tracer</span><span class="p">,</span>
+<span class="w">                      </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">apex</span><span class="p">,</span>
+<span class="w">                      </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">excluded_triangles</span><span class="p">,</span>
+<span class="w">                      </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_bins</span><span class="p">,</span>
+<span class="w">                      </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">max_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DEFAULT_MAX_BYTES</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Find every crossing of each segment with the hull.</span>
+<span class="cm">   *</span>
+<span class="cm">   * The crossings are those that HullSegmentTracer::Trace reports with the excluded triangles of</span>
+<span class="cm">   * this grid.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param segments Segments to trace.</span>
+<span class="cm">   * \param crossings Crossings of the segments, overwritten.</span>
+<span class="cm">   * \param counters Counts of the work done, added to.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Trace</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">HullSegment</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">segments</span><span class="p">,</span>
+<span class="w">             </span><span class="n">HullCrossings</span><span class="o">&amp;</span><span class="w"> </span><span class="n">crossings</span><span class="p">,</span>
+<span class="w">             </span><span class="n">HullTraceCounters</span><span class="o">&amp;</span><span class="w"> </span><span class="n">counters</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Return the apex of the grid.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetApex</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">apex_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the number of entries of the lists of the bins.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Number of entries, the triangles tested by every segment included.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetNumEntries</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">entries_</span><span class="p">.</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">near_triangles_</span><span class="p">.</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the length of the longest list of a bin.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Largest number of entries in one bin.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetMaxBinSize</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the memory held by the grid.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Memory in bytes, without the tracer and the hull the grid shares.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetMemoryBytes</span><span class="p">()</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">near_triangles_</span><span class="p">.</span><span class="n">capacity</span><span class="p">()</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">           </span><span class="n">offsets_</span><span class="p">.</span><span class="n">capacity</span><span class="p">()</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">entries_</span><span class="p">.</span><span class="n">capacity</span><span class="p">()</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">Entry</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">           </span><span class="n">outlines_</span><span class="p">.</span><span class="n">capacity</span><span class="p">()</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">Outline</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">           </span><span class="n">excluded_triangles_</span><span class="p">.</span><span class="n">capacity</span><span class="p">()</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Triangle in the list of a bin.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">Entry</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Lower bound of the distance from the apex to the triangle.</span>
+<span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">distance</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Lower u bound of the part of the triangle seen through the face, in face coordinates.</span>
+<span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">lower_u</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Upper u bound of the part of the triangle seen through the face, in face coordinates.</span>
+<span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">upper_u</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Lower v bound of the part of the triangle seen through the face, in face coordinates.</span>
+<span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">lower_v</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Upper v bound of the part of the triangle seen through the face, in face coordinates.</span>
+<span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">upper_v</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Index of the triangle in the hull.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">triangle</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Index of the outline of the triangle in outlines_, or NO_OUTLINE.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">outline</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="c1">/// Projection of the three vertices of a triangle on the plane of a face, counter-clockwise.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">Outline</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// u coordinates of the projected vertices.</span>
+<span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">u</span><span class="p">[</span><span class="mi">3</span><span class="p">];</span>
+<span class="w">    </span><span class="c1">/// v coordinates of the projected vertices.</span>
+<span class="w">    </span><span class="kt">float</span><span class="w"> </span><span class="n">v</span><span class="p">[</span><span class="mi">3</span><span class="p">];</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="c1">/// Tracer of the hull, for the segments that do not end at the apex.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">HullSegmentTracer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">tracer_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// End point of the segments traced with the grid.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="w"> </span><span class="n">apex_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Sorted indices of the triangles that Trace ignores.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">excluded_triangles_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of bins along each side of a face of the cube.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_bins_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Distance from the apex within which the end point of a segment must lie to use the grid.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">end_tolerance_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Distance from the apex within which the triangles are tested by every segment.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">near_distance_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Triangles tested by every segment.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">near_triangles_</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Start of the list of each bin in entries_, followed by the number of entries.</span>
+<span class="cm">   * The list of bin b is entries_[offsets_[b]] to entries_[offsets_[b + 1] - 1], sorted by</span>
+<span class="cm">   * distance.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">offsets_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Lists of all bins.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Entry</span><span class="o">&gt;</span><span class="w"> </span><span class="n">entries_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Outlines of the triangles, referenced by the entries.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Outline</span><span class="o">&gt;</span><span class="w"> </span><span class="n">outlines_</span><span class="p">;</span>
+
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Default limit on the memory of the grid while it is built, 2 GiB.</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">DEFAULT_MAX_BYTES</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="p">{</span><span class="mi">2</span><span class="p">}</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">30</span><span class="p">;</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Test whether a point of a face is outside an outline, enlarged.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param outline Outline of a triangle on the face.</span>
+<span class="cm">   * \param u First coordinate of the point on the face.</span>
+<span class="cm">   * \param v Second coordinate of the point on the face.</span>
+<span class="cm">   * \return True when (u, v) is outside the enlarged outline.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">IsOutside</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Outline</span><span class="o">&amp;</span><span class="w"> </span><span class="n">outline</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">u</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">v</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// Outline index of an entry whose triangle has no outline.</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">NO_OUTLINE</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;::</span><span class="n">max</span><span class="p">();</span>
+<span class="p">};</span>
+
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>
+</pre></div>
+</div>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

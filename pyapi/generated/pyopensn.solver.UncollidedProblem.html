@@ -804,17 +804,55 @@ checking by the collided problem.</p></li>
 <code class="docutils literal notranslate"><span class="pre">type</span></code> entries as <code class="docutils literal notranslate"><span class="pre">DiscreteOrdinatesProblem</span></code>. Reflecting boundaries
 are represented with directly projected image sources and must be
 planar, mutually orthogonal symmetry planes without an opposing
-reflecting plane.</p></li>
-<li><p><strong>point_sources</strong> (<em>List</em><em>[</em><a class="reference internal" href="pyopensn.source.PointSource.html#pyopensn.source.PointSource" title="pyopensn.source.PointSource"><em>pyopensn.source.PointSource</em></a><em>]</em><em>, </em><em>default=</em><em>[</em><em>]</em>) – Explicit point sources. At least one point source is required. For now,
-each source must belong to a single cell; sources exactly on faces,
-edges, or vertices shared by more than one cell are rejected, as are
-sources on a reflecting boundary. A source on a vacuum boundary emits
-into the domain only the fraction of its strength in the solid angle
-that its cell subtends; the rest is counted as outflow.</p></li>
+reflecting plane. No image is made across a reflecting plane that
+contains a source.</p></li>
+<li><p><strong>point_sources</strong> (<em>List</em><em>[</em><a class="reference internal" href="pyopensn.source.PointSource.html#pyopensn.source.PointSource" title="pyopensn.source.PointSource"><em>pyopensn.source.PointSource</em></a><em>]</em><em>, </em><em>default=</em><em>[</em><em>]</em>) – Explicit point sources, each given by <code class="docutils literal notranslate"><span class="pre">strength</span></code>, without a
+<code class="docutils literal notranslate"><span class="pre">strength_function</span></code> or a start or end time: generation is steady.
+At least one point or volumetric source is required. Inside
+the domain a source must belong to a single cell; sources exactly on
+faces, edges, or vertices shared by more than one cell are rejected.
+A source on the domain boundary may be shared by several cells, for
+example at a corner of the domain. It emits into each of its cells only
+the fraction of its strength in the solid angle that the cell subtends.
+On a vacuum boundary the rest is counted as outflow. A source on
+<span class="math notranslate nohighlight">\(k\)</span> reflecting boundaries has the strength of the whole source,
+whose image across those planes coincides with it: the uncollided flux
+is that of the whole strength, and the fraction <span class="math notranslate nohighlight">\(2^{-k}\)</span> of it
+emitted into the domain is the production rate. At the corner of three
+reflecting planes, give the strength of the whole source; the
+production rate is one eighth of it. A source within <span class="math notranslate nohighlight">\(10^{-6}\)</span> of
+a reflecting boundary but not on it is rejected.</p></li>
+<li><p><strong>volumetric_sources</strong> (<em>List</em><em>[</em><a class="reference internal" href="pyopensn.source.VolumetricSource.html#pyopensn.source.VolumetricSource" title="pyopensn.source.VolumetricSource"><em>pyopensn.source.VolumetricSource</em></a><em>]</em><em>, </em><em>default=</em><em>[</em><em>]</em>) – Volumetric sources, given by <code class="docutils literal notranslate"><span class="pre">block_ids</span></code> and <code class="docutils literal notranslate"><span class="pre">group_strength</span></code> only
+(no logical volume, no function, and no <code class="docutils literal notranslate"><span class="pre">start_time</span></code> or <code class="docutils literal notranslate"><span class="pre">end_time</span></code>):
+a constant emission rate per unit
+volume in each group, in every cell of the listed blocks. They require
+<code class="docutils literal notranslate"><span class="pre">method='ray_trace'</span></code> and <code class="docutils literal notranslate"><span class="pre">ray_tracer='material_hull'</span></code>. At every
+volume quadrature point, rays are traced towards the sources over an
+angular quadrature (see <code class="docutils literal notranslate"><span class="pre">volumetric_source_directions</span></code>), folded at
+the reflecting boundaries, and the emission along each ray is
+integrated exactly, piece by piece between hull crossings; the
+scalar flux and the moments follow from the angular quadrature. The
+flux inside a source is then as accurate as outside, unlike point
+sources placed at quadrature points of the source. The flux of the
+volumetric sources is not corrected for conservation, whatever
+<code class="docutils literal notranslate"><span class="pre">conservation_correction</span></code>: the balance table includes it as
+projected and does not close to round-off.</p></li>
+<li><p><strong>volumetric_source_directions</strong> (<em>List</em><em>[</em><em>int</em><em>]</em><em>, </em><em>default=</em><em>[</em><em>32</em><em>, </em><em>64</em><em>, </em><em>16</em><em>, </em><em>32</em><em>]</em>) – Angular quadrature of the volumetric sources: the numbers of polar
+(Gauss-Legendre) and azimuthal (uniform) directions over the whole
+sphere at points within 1.25 radii of the centre of the sphere that
+bounds the emitting cells and their images across the reflecting
+boundaries, then the numbers over the cone that holds that sphere at
+points farther away: exactly four numbers, [polar, azimuthal, polar,
+azimuthal], the polar numbers between 1 and 1024, a cap that bounds
+the cost of finding the Gauss-Legendre roots, and the azimuthal
+numbers between 1 and 4096. The cost of the volumetric sources is
+proportional to the number of directions; the error is that of the
+angular quadrature of a flux with the edges of the sources in it.</p></li>
 <li><p><strong>near_source</strong> (<em>List</em><em>[</em><a class="reference internal" href="pyopensn.logvol.LogicalVolume.html#pyopensn.logvol.LogicalVolume" title="pyopensn.logvol.LogicalVolume"><em>pyopensn.logvol.LogicalVolume</em></a><em>]</em>) – Near-source ray-traced region for each point source, in the same order
-as <code class="docutils literal notranslate"><span class="pre">point_sources</span></code>. This list is required whenever point sources are
-provided. Its length must equal the number of point sources, and every
-point source must lie in its corresponding region.</p></li>
+as <code class="docutils literal notranslate"><span class="pre">point_sources</span></code>. With <code class="docutils literal notranslate"><span class="pre">method='sweep'</span></code> this list is required
+whenever point sources are provided. Its length must equal the number
+of point sources, and every point source must lie in its corresponding
+region. With <code class="docutils literal notranslate"><span class="pre">method='ray_trace'</span></code> it must be omitted.</p></li>
 <li><p><strong>scattering_order</strong> (<em>int</em><em>, </em><em>default=0</em>) – Maximum spherical-harmonic order written to the HDF5 file. It must be
 at least the scattering order of the collided problem that consumes
 the file.</p></li>
@@ -826,13 +864,103 @@ percent throughout the domain; with it, the result is much less
 sensitive to where the source lies in its cell. Each treated cell costs
 additional ray tracing. Non-convex cells keep the quadrature
 treatment.</p></li>
+<li><p><strong>method</strong> (<em>{'sweep'</em><em>, </em><em>'ray_trace'}</em><em>, </em><em>default='sweep'</em>) – Treatment of the cells outside the near-source regions. <code class="docutils literal notranslate"><span class="pre">'sweep'</span></code>
+solves the advection-removal equation of the uncollided flux in them
+with a sweep from the source outward. <code class="docutils literal notranslate"><span class="pre">'ray_trace'</span></code> ray traces every
+cell and applies the conservation correction of the near-source cells
+to all of them, from the source outward; there is then no sweep and no
+near-source region. Its cost is that of tracing every volume and face
+quadrature point of the mesh for every source, which
+<code class="docutils literal notranslate"><span class="pre">ray_tracer='material_hull'</span></code> keeps independent of the number of cells
+along each path.</p></li>
+<li><p><strong>conservation_correction</strong> (<em>bool</em><em>, </em><em>default=True</em>) – Scale the flux and the outgoing leakage of each ray-traced cell by one
+factor per group so that the cell balances what enters it, from the
+source outward (Woodsford et al., 2026, Eqs. 24-25). <code class="docutils literal notranslate"><span class="pre">False</span></code>
+requires <code class="docutils literal notranslate"><span class="pre">method='ray_trace'</span></code> and keeps in every cell the flux
+projected from its ray-traced values. The balance is then enforced in
+no cell, and the balance table, made of the removal of the projected
+flux and of the ray-traced leakage through the boundary, does not
+close. In return the flux of a cell depends on that cell alone: a
+cell with a poor outgoing leakage, for instance one cut by the edge of
+a beam, no longer changes the cells downwind of it, and the
+correction’s pass over all cells is not made.</p></li>
+<li><p><strong>ray_tracer</strong> (<em>{'cell_walk'</em><em>, </em><em>'material_hull'}</em><em>, </em><em>default='cell_walk'</em>) – How the optical depth between a point and a source is computed.
+<code class="docutils literal notranslate"><span class="pre">'cell_walk'</span></code> follows the path from cell to cell, at a cost
+proportional to the number of cells along it. <code class="docutils literal notranslate"><span class="pre">'material_hull'</span></code>
+intersects the path only with the faces across which the block id
+changes and with the domain boundary, so its cost does not grow with
+the number of cells along the path. Both use the same quadrature
+points and give the same optical depth to round-off. With
+<code class="docutils literal notranslate"><span class="pre">'material_hull'</span></code>, a point source must not lie on a face between two
+block ids.</p></li>
+<li><p><strong>hull_tracer_backend</strong> (<em>{'bvh'</em><em>, </em><em>'brute_force'}</em><em>, </em><em>default='bvh'</em>) – Implementation of the <code class="docutils literal notranslate"><span class="pre">'material_hull'</span></code> ray tracer. <code class="docutils literal notranslate"><span class="pre">'bvh'</span></code> uses a
+bounding volume hierarchy. <code class="docutils literal notranslate"><span class="pre">'brute_force'</span></code> tests every triangle of
+the hull and is meant for verification. Ignored with <code class="docutils literal notranslate"><span class="pre">'cell_walk'</span></code>.</p></li>
+<li><p><strong>hull_tracer_leaf_size</strong> (<em>int</em><em>, </em><em>default=4</em>) – Largest number of triangles in a leaf of the hierarchy of
+<code class="docutils literal notranslate"><span class="pre">hull_tracer_backend='bvh'</span></code>, between 1 and 64. Smaller leaves trade
+segment-triangle tests for segment-box tests.</p></li>
+<li><p><strong>hull_tracer_search</strong> (<em>{'auto'</em><em>, </em><em>'segment'</em><em>, </em><em>'cell_shaft'</em><em>, </em><em>'source_directions'}</em><em>, </em><em>default='auto'</em>) – <p>How the <code class="docutils literal notranslate"><span class="pre">'material_hull'</span></code> ray tracer finds the triangles a path can
+cross. The three searches give the same crossings, and so the same
+result to the last bit, except with reflecting boundaries and several
+point sources, where <code class="docutils literal notranslate"><span class="pre">'source_directions'</span></code> adds the images one source
+at a time and the results agree to round-off; they differ in cost and
+memory.</p>
+<p><code class="docutils literal notranslate"><span class="pre">'auto'</span></code> is <code class="docutils literal notranslate"><span class="pre">'source_directions'</span></code> with <code class="docutils literal notranslate"><span class="pre">method='ray_trace'</span></code> and
+<code class="docutils literal notranslate"><span class="pre">'segment'</span></code> with <code class="docutils literal notranslate"><span class="pre">method='sweep'</span></code>, except for the paths to image
+sources, which are traced from every cell with either method and use
+<code class="docutils literal notranslate"><span class="pre">'source_directions'</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">'segment'</span></code> searches the hull for every path.</p>
+<p><code class="docutils literal notranslate"><span class="pre">'cell_shaft'</span></code> searches it once for all the paths from a cell to a
+source, with the convex hull of the cell’s bounding box and the
+source, and tests each of these paths against every triangle found.
+It pays off only when few triangles lie between the cell and the
+source.</p>
+<p><code class="docutils literal notranslate"><span class="pre">'source_directions'</span></code> bins the triangles by direction seen from
+each source, and a path tests the triangles of its direction that are
+not farther from the source than its start point. There is no search,
+and the number of triangle tests per path does not grow with the size
+of the hull. Each rank holds one table per source at a time, whose
+size grows with <code class="docutils literal notranslate"><span class="pre">hull_tracer_direction_bins</span></code>, and building it takes
+about as long as tracing a few thousand paths. It does not pay off
+for a small mesh on many ranks, or for the few near-source cells of
+<code class="docutils literal notranslate"><span class="pre">method='sweep'</span></code> with many sources.</p>
+<p>With reflecting boundaries, the paths to the images of a source are
+traced as straight paths to the source in the hull mirrored across the
+reflecting planes; <code class="docutils literal notranslate"><span class="pre">'source_directions'</span></code> then builds a second table
+for the source in that hull, and <code class="docutils literal notranslate"><span class="pre">'cell_shaft'</span></code> uses <code class="docutils literal notranslate"><span class="pre">'segment'</span></code>
+for them.</p>
+</p></li>
+<li><p><strong>hull_tracer_direction_bins</strong> (<em>int</em><em>, </em><em>default=128</em>) – Number of bins along each side of the six faces of the cube of
+directions of <code class="docutils literal notranslate"><span class="pre">hull_tracer_search='source_directions'</span></code>, between 1
+and 4096. More bins shorten the list a path goes through and lengthen
+the table, which every rank holds; its memory grows with the square of
+the number of bins. A table that would need more than 2 GiB while it
+is built is not built, and its source uses <code class="docutils literal notranslate"><span class="pre">'segment'</span></code>, with a
+warning.</p></li>
+<li><p><strong>hull_tracer_statistics</strong> (<em>bool</em><em>, </em><em>default=False</em>) – Report the work of the <code class="docutils literal notranslate"><span class="pre">'material_hull'</span></code> ray tracer at the end of
+<a class="reference internal" href="pyopensn.solver.UncollidedSolver.html#pyopensn.solver.UncollidedSolver.Execute" title="pyopensn.solver.UncollidedSolver.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">UncollidedSolver.Execute()</span></code></a>, summed over the ranks and threads:
+the number of paths; of segments, a ray of a volumetric source folded
+at reflecting boundaries having several; of tests of a segment against a bound of
+triangles, which is a box of the hierarchy or the rectangle of a
+triangle in the table of directions; of segment-triangle tests; of
+crossings; of candidate sets, one per cell and source with
+<code class="docutils literal notranslate"><span class="pre">'cell_shaft'</span></code> and one per source and rank with
+<code class="docutils literal notranslate"><span class="pre">'source_directions'</span></code>, two with reflecting boundaries; of box tests made to collect them and of
+triangles in them; the time spent finding the crossings; and the part
+of it spent building the candidate sets. The counts do not depend on
+the machine. The timing adds two clock readings per path. The same
+numbers are written to the diagnostics file, as attributes for the
+totals and as datasets for each cell. Ignored with <code class="docutils literal notranslate"><span class="pre">'cell_walk'</span></code>,
+which writes none of them.</p></li>
 </ul>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
-<p>Only explicit point sources are supported by the uncollided generator.
-Each point source must belong to a single cell. Uncollided generation must
-run on a Cartesian three-dimensional mesh with exactly one MPI rank.</p>
+<p>Point sources and volumetric sources given by blocks are supported by the
+uncollided generator. Uncollided generation must run on a Cartesian three-dimensional mesh. It
+requires exactly one MPI rank, except with <code class="docutils literal notranslate"><span class="pre">method='ray_trace'</span></code> and
+<code class="docutils literal notranslate"><span class="pre">ray_tracer='material_hull'</span></code>, which run on any number of ranks and give
+a result that does not depend on the partitioning.</p>
 <p>Point-source placement affects spatial accuracy. The cell containing a
 source is represented by its exact cell average, but a source close to an
 edge or vertex of that cell is also close to its neighbors, whose flux is
@@ -840,10 +968,12 @@ then poorly resolved by spatial quadrature unless
 <code class="docutils literal notranslate"><span class="pre">exact_near_source_leakage</span></code> is enabled. Exact balance after the
 near-source correction does not guarantee that the local flux shape is
 resolved; monitor the reported correction and verify mesh convergence.</p>
-<p>A volumetric source may be approximated externally by multiple weighted
-point sources, as in the Kobayashi benchmark example. Choose the source
+<p>A volumetric source may also be approximated by weighted point sources, as
+in the Kobayashi benchmark example, with any method. Choose the source
 quadrature and mesh together so that those points lie well inside their
-cells, and verify convergence with respect to both discretizations.</p>
+cells, and verify convergence with respect to both discretizations; the
+flux inside the source converges slowly that way, because each point
+source is singular. <code class="docutils literal notranslate"><span class="pre">volumetric_sources</span></code> avoids that error.</p>
 <p>With <code class="docutils literal notranslate"><span class="pre">options={'adjoint':</span> <span class="pre">True}</span></code> the point sources are adjoint sources (for
 example, point detectors) and the file holds their adjoint uncollided flux for an
 adjoint collided problem. The file records the mode, and a collided problem in

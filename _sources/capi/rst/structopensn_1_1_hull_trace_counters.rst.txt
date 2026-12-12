@@ -1,0 +1,17 @@
+.. _exhale_struct_structopensn_1_1_hull_trace_counters:
+
+Struct HullTraceCounters
+========================
+
+- Defined in :ref:`file_framework_mesh_raytrace_hull_segment_tracer.h`
+
+
+Struct Documentation
+--------------------
+
+
+.. doxygenstruct:: opensn::HullTraceCounters
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

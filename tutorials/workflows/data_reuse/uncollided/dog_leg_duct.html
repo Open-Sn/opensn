@@ -1,0 +1,500 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>4.4.3. Uncollided Flux in a Dog-Leg Duct &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/nbsphinx-code-cells.css?v=2aa19091" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../../../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../../../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../../../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+      <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+    <link rel="next" title="4.4.4. A Point Source on Symmetry Planes" href="symmetry_planes.html" />
+    <link rel="prev" title="4.4.2. Reuse an Uncollided Flux in a Collided Solve" href="collided.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../../../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../userguide/index.html">OpenSn User Guide (Draft)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../theory/index.html">Theory Manual</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../../index.html">Tutorials</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="../../../foundations/index.html">1. Foundations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../modeling/index.html">2. Modeling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../problems/index.html">3. Problems</a></li>
+<li class="toctree-l2 current"><a class="reference internal" href="../../index.html">4. Workflows</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="../../postprocessing/index.html">4.1. Postprocessing</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../verification/index.html">4.2. Verification</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../restart/index.html">4.3. Restart</a></li>
+<li class="toctree-l3 current"><a class="reference internal" href="../index.html">4.4. Data Reuse</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="uncollided.html">4.4.1. Generate and validate an uncollided flux</a></li>
+<li class="toctree-l4"><a class="reference internal" href="collided.html">4.4.2. Reuse an uncollided flux in a collided solve</a></li>
+<li class="toctree-l4 current"><a class="current reference internal" href="#">4.4.3. Uncollided flux in a dog-leg duct</a></li>
+<li class="toctree-l4"><a class="reference internal" href="symmetry_planes.html">4.4.4. A point source on symmetry planes</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="../../parameter_studies/index.html">4.5. Parameter Studies</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../../numerical_methods/index.html">5. Numerical Methods</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../applications/index.html">6. Applications</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../capi/rst/index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../devguide/index.html">Developer’s Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../index.html">Tutorials</a></li>
+          <li class="breadcrumb-item"><a href="../../index.html"><span class="section-number">4. </span>Workflows</a></li>
+          <li class="breadcrumb-item"><a href="../index.html"><span class="section-number">4.4. </span>Data Reuse</a></li>
+      <li class="breadcrumb-item active"><span class="section-number">4.4.3. </span>Uncollided Flux in a Dog-Leg Duct</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="Uncollided-Flux-in-a-Dog-Leg-Duct">
+<h1><span class="section-number">4.4.3. </span>Uncollided Flux in a Dog-Leg Duct<a class="headerlink" href="#Uncollided-Flux-in-a-Dog-Leg-Duct" title="Link to this heading"></a></h1>
+<p>A duct through a shield is the classic case where the uncollided flux is hard to compute: radiation streams along the duct, the flux drops by orders of magnitude around each bend, and the regions in the line of sight of the source and in its shadow meet at sharp boundaries. This tutorial computes the uncollided flux of a point source at the entrance of a dog-leg duct, compares the default sweep-based method with ray tracing every cell against the material hull, and checks both against the exact
+solution along the centerline of the duct.</p>
+<p>The model is the point-source variant of Kobayashi benchmark problem 3 used by Woodsford, Ragusa, and Morel (Progress in Nuclear Energy 200, 2026, 106524): one eighth of the benchmark geometry, a box of 60 x 100 x 60 cm, with a point source of strength 1000 at the origin. The duct runs from the source region along y, turns along x, then z, then y again, and leaves the box at y = 100 cm.</p>
+<section id="Prerequisites">
+<h2><span class="section-number">4.4.3.1. </span>Prerequisites<a class="headerlink" href="#Prerequisites" title="Link to this heading"></a></h2>
+<p>This notebook runs in serial: the default sweep-based generation requires one MPI rank. The generation that ray traces every cell against the material hull runs on any number of ranks; see <a class="reference internal" href="#Run-on-Several-Ranks"><span class="std std-ref">Run on several ranks</span></a> at the end.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">mpi4py</span><span class="w"> </span><span class="kn">import</span> <span class="n">MPI</span>
+
+<span class="n">rank</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">COMM_WORLD</span><span class="o">.</span><span class="n">rank</span>
+<span class="n">size</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">COMM_WORLD</span><span class="o">.</span><span class="n">size</span>
+<span class="k">if</span> <span class="n">size</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"This notebook compares a sweep-based generation, which runs in serial."</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</section>
+<section id="Import-OpenSn">
+<h2><span class="section-number">4.4.3.2. </span>Import OpenSn<a class="headerlink" href="#Import-OpenSn" title="Link to this heading"></a></h2>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">repo_root</span> <span class="o">=</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+<span class="k">while</span> <span class="n">repo_root</span> <span class="o">!=</span> <span class="n">repo_root</span><span class="o">.</span><span class="n">parent</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span><span class="n">repo_root</span> <span class="o">/</span> <span class="s2">"test"</span> <span class="o">/</span> <span class="s2">"assets"</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+    <span class="n">repo_root</span> <span class="o">=</span> <span class="n">repo_root</span><span class="o">.</span><span class="n">parent</span>
+<span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">repo_root</span> <span class="o">/</span> <span class="s2">"test"</span> <span class="o">/</span> <span class="s2">"assets"</span><span class="p">)</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"Could not locate the OpenSn repository root."</span><span class="p">)</span>
+
+<span class="c1"># Generated files go in the working directory, this tutorial's directory when run from there</span>
+<span class="n">tutorial_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span>
+<span class="n">sys</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">repo_root</span> <span class="o">/</span> <span class="s2">"build"</span><span class="p">))</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.fieldfunc</span><span class="w"> </span><span class="kn">import</span> <span class="n">FieldFunctionInterpolationPoint</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.logvol</span><span class="w"> </span><span class="kn">import</span> <span class="n">RPPLogicalVolume</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.math</span><span class="w"> </span><span class="kn">import</span> <span class="n">Vector3</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">FromFileMeshGenerator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.solver</span><span class="w"> </span><span class="kn">import</span> <span class="n">UncollidedProblem</span><span class="p">,</span> <span class="n">UncollidedSolver</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.source</span><span class="w"> </span><span class="kn">import</span> <span class="n">PointSource</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.xs</span><span class="w"> </span><span class="kn">import</span> <span class="n">MultiGroupXS</span>
+</pre></div>
+</div>
+</div>
+</section>
+<section id="The-Model-and-Its-Exact-Uncollided-Flux">
+<h2><span class="section-number">4.4.3.3. </span>The Model and Its Exact Uncollided Flux<a class="headerlink" href="#The-Model-and-Its-Exact-Uncollided-Flux" title="Link to this heading"></a></h2>
+<p>The mesh <code class="docutils literal notranslate"><span class="pre">kobayashi_dog_leg.msh</span></code> has 4,826 tetrahedra in three blocks: the source region (block 1, the cube 0 &lt; x, y, z &lt; 10 cm), the duct (block 2), and the shield (block 3). The total cross section is 0.1 cm<span class="math notranslate nohighlight">\(^{-1}\)</span> in the source region and the shield and <span class="math notranslate nohighlight">\(10^{-4}\)</span> cm<span class="math notranslate nohighlight">\(^{-1}\)</span> in the duct; the uncollided flux depends on nothing else. The source sits at the origin, a corner of the mesh, on the three planes through which the full benchmark would continue. These planes are
+left as vacuum boundaries, which is exact for the uncollided flux: a source on a vacuum boundary emits into the domain the fraction of its strength in the solid angle its cells subtend, here one eighth, and the flux in the domain is that of the whole source.</p>
+<p>The exact uncollided scalar flux at a point <span class="math notranslate nohighlight">\(\mathbf{x}\)</span> is</p>
+<div class="math notranslate nohighlight">
+\[\phi_u(\mathbf{x}) = \frac{S\,e^{-\tau(\mathbf{x})}}{4\pi|\mathbf{x}|^2},
+\qquad
+\tau(\mathbf{x}) = \Sigma_s|\mathbf{x}| - (\Sigma_s - \Sigma_d)\,\ell_d(\mathbf{x}),\]</div>
+<p>where <span class="math notranslate nohighlight">\(S=1000\)</span>, <span class="math notranslate nohighlight">\(\Sigma_s=0.1\)</span> cm<span class="math notranslate nohighlight">\(^{-1}\)</span> is the cross section of the shield and the source region, <span class="math notranslate nohighlight">\(\Sigma_d=10^{-4}\)</span> cm<span class="math notranslate nohighlight">\(^{-1}\)</span> that of the duct, and <span class="math notranslate nohighlight">\(\ell_d(\mathbf{x})\)</span> is the length of the straight path from the source to <span class="math notranslate nohighlight">\(\mathbf{x}\)</span> that lies in the duct. The duct is the union of four boxes, so <span class="math notranslate nohighlight">\(\ell_d\)</span> is the sum of the lengths of the path clipped against each box. The exact solution is computed from the benchmark boxes, not from the
+mesh.</p>
+<p>The flux is compared along the centerline of the duct, four straight legs of 150 cm in all, sampled every centimeter.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">mesh_dir</span> <span class="o">=</span> <span class="n">repo_root</span> <span class="o">/</span> <span class="s2">"test/assets/mesh/kobayashi"</span>
+<span class="n">source_strength</span> <span class="o">=</span> <span class="mf">1000.0</span>
+<span class="n">sigma_shield</span> <span class="o">=</span> <span class="mf">0.1</span>
+<span class="n">sigma_duct</span> <span class="o">=</span> <span class="mf">1.0e-4</span>
+<span class="n">sigma_t</span> <span class="o">=</span> <span class="p">{</span><span class="mi">1</span><span class="p">:</span> <span class="n">sigma_shield</span><span class="p">,</span> <span class="mi">2</span><span class="p">:</span> <span class="n">sigma_duct</span><span class="p">,</span> <span class="mi">3</span><span class="p">:</span> <span class="n">sigma_shield</span><span class="p">}</span>
+<span class="c1"># The four boxes of the duct, (lower corner, upper corner), in cm.</span>
+<span class="n">duct_boxes</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">((</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="p">(</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">50.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">)),</span>
+    <span class="p">((</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">50.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="p">(</span><span class="mf">30.0</span><span class="p">,</span> <span class="mf">60.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">)),</span>
+    <span class="p">((</span><span class="mf">30.0</span><span class="p">,</span> <span class="mf">50.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="p">(</span><span class="mf">40.0</span><span class="p">,</span> <span class="mf">60.0</span><span class="p">,</span> <span class="mf">30.0</span><span class="p">)),</span>
+    <span class="p">((</span><span class="mf">30.0</span><span class="p">,</span> <span class="mf">50.0</span><span class="p">,</span> <span class="mf">30.0</span><span class="p">),</span> <span class="p">(</span><span class="mf">40.0</span><span class="p">,</span> <span class="mf">100.0</span><span class="p">,</span> <span class="mf">40.0</span><span class="p">)),</span>
+<span class="p">]</span>
+<span class="c1"># Corners of the centerline of the duct.</span>
+<span class="n">centerline_corners</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">(</span><span class="mf">5.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">),</span> <span class="p">(</span><span class="mf">5.0</span><span class="p">,</span> <span class="mf">55.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">),</span> <span class="p">(</span><span class="mf">35.0</span><span class="p">,</span> <span class="mf">55.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">),</span> <span class="p">(</span><span class="mf">35.0</span><span class="p">,</span> <span class="mf">55.0</span><span class="p">,</span> <span class="mf">35.0</span><span class="p">),</span> <span class="p">(</span><span class="mf">35.0</span><span class="p">,</span> <span class="mf">95.0</span><span class="p">,</span> <span class="mf">35.0</span><span class="p">),</span>
+<span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">length_in_box</span><span class="p">(</span><span class="n">point</span><span class="p">,</span> <span class="n">lower</span><span class="p">,</span> <span class="n">upper</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Length of the straight path from the origin to point that lies in a box."""</span>
+    <span class="n">enter</span><span class="p">,</span> <span class="n">leave</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span>
+    <span class="k">for</span> <span class="n">axis</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">3</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">point</span><span class="p">[</span><span class="n">axis</span><span class="p">]</span> <span class="o">!=</span> <span class="mf">0.0</span><span class="p">:</span>
+            <span class="n">t0</span><span class="p">,</span> <span class="n">t1</span> <span class="o">=</span> <span class="n">lower</span><span class="p">[</span><span class="n">axis</span><span class="p">]</span> <span class="o">/</span> <span class="n">point</span><span class="p">[</span><span class="n">axis</span><span class="p">],</span> <span class="n">upper</span><span class="p">[</span><span class="n">axis</span><span class="p">]</span> <span class="o">/</span> <span class="n">point</span><span class="p">[</span><span class="n">axis</span><span class="p">]</span>
+            <span class="n">enter</span><span class="p">,</span> <span class="n">leave</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">enter</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="n">t0</span><span class="p">,</span> <span class="n">t1</span><span class="p">)),</span> <span class="nb">min</span><span class="p">(</span><span class="n">leave</span><span class="p">,</span> <span class="nb">max</span><span class="p">(</span><span class="n">t0</span><span class="p">,</span> <span class="n">t1</span><span class="p">))</span>
+        <span class="k">elif</span> <span class="ow">not</span> <span class="n">lower</span><span class="p">[</span><span class="n">axis</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="mf">0.0</span> <span class="o">&lt;=</span> <span class="n">upper</span><span class="p">[</span><span class="n">axis</span><span class="p">]:</span>
+            <span class="k">return</span> <span class="mf">0.0</span>
+    <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">leave</span> <span class="o">-</span> <span class="n">enter</span><span class="p">)</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="o">*</span><span class="n">point</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">exact_flux</span><span class="p">(</span><span class="n">point</span><span class="p">):</span>
+    <span class="n">radius</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="o">*</span><span class="n">point</span><span class="p">)</span>
+    <span class="n">in_duct</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">length_in_box</span><span class="p">(</span><span class="n">point</span><span class="p">,</span> <span class="n">lower</span><span class="p">,</span> <span class="n">upper</span><span class="p">)</span> <span class="k">for</span> <span class="n">lower</span><span class="p">,</span> <span class="n">upper</span> <span class="ow">in</span> <span class="n">duct_boxes</span><span class="p">)</span>
+    <span class="n">tau</span> <span class="o">=</span> <span class="n">sigma_shield</span> <span class="o">*</span> <span class="n">radius</span> <span class="o">-</span> <span class="p">(</span><span class="n">sigma_shield</span> <span class="o">-</span> <span class="n">sigma_duct</span><span class="p">)</span> <span class="o">*</span> <span class="n">in_duct</span>
+    <span class="k">return</span> <span class="n">source_strength</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">tau</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mf">4.0</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">radius</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+
+
+<span class="c1"># Points every centimeter along the centerline: (path length, leg index, point).</span>
+<span class="n">centerline</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="n">path_length</span> <span class="o">=</span> <span class="mf">0.0</span>
+<span class="k">for</span> <span class="n">leg</span><span class="p">,</span> <span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">centerline_corners</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">centerline_corners</span><span class="p">[</span><span class="mi">1</span><span class="p">:])):</span>
+    <span class="n">length</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">dist</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span>
+    <span class="n">num_steps</span> <span class="o">=</span> <span class="nb">round</span><span class="p">(</span><span class="n">length</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span> <span class="k">if</span> <span class="n">leg</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="mi">1</span><span class="p">,</span> <span class="n">num_steps</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">t</span> <span class="o">=</span> <span class="n">n</span> <span class="o">/</span> <span class="n">num_steps</span>
+        <span class="n">centerline</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">path_length</span> <span class="o">+</span> <span class="n">t</span> <span class="o">*</span> <span class="n">length</span><span class="p">,</span> <span class="n">leg</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">p</span> <span class="o">+</span> <span class="n">t</span> <span class="o">*</span> <span class="p">(</span><span class="n">q</span> <span class="o">-</span> <span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span><span class="p">,</span> <span class="n">q</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">)))</span>
+        <span class="p">)</span>
+    <span class="n">path_length</span> <span class="o">+=</span> <span class="n">length</span>
+<span class="n">exact_centerline</span> <span class="o">=</span> <span class="p">[</span><span class="n">exact_flux</span><span class="p">(</span><span class="n">point</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">point</span> <span class="ow">in</span> <span class="n">centerline</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">point_value</span><span class="p">(</span><span class="n">field_function</span><span class="p">,</span> <span class="n">point</span><span class="p">):</span>
+    <span class="n">interpolation</span> <span class="o">=</span> <span class="n">FieldFunctionInterpolationPoint</span><span class="p">()</span>
+    <span class="n">interpolation</span><span class="o">.</span><span class="n">SetPointOfInterest</span><span class="p">(</span><span class="n">Vector3</span><span class="p">(</span><span class="o">*</span><span class="n">point</span><span class="p">))</span>
+    <span class="n">interpolation</span><span class="o">.</span><span class="n">AddFieldFunction</span><span class="p">(</span><span class="n">field_function</span><span class="p">)</span>
+    <span class="n">interpolation</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">interpolation</span><span class="o">.</span><span class="n">GetPointValue</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+</section>
+<section id="Generate-the-Uncollided-Flux">
+<h2><span class="section-number">4.4.3.4. </span>Generate the Uncollided Flux<a class="headerlink" href="#Generate-the-Uncollided-Flux" title="Link to this heading"></a></h2>
+<p>The function below generates the uncollided flux with a given <code class="docutils literal notranslate"><span class="pre">method</span></code> and <code class="docutils literal notranslate"><span class="pre">ray_tracer</span></code>, with the labels of the <a class="reference internal" href="uncollided.html"><span class="doc">uncollided tutorial</span></a>:</p>
+<ul class="simple">
+<li><p>SW, the default: <code class="docutils literal notranslate"><span class="pre">method=&quot;sweep&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">ray_tracer=&quot;cell_walk&quot;</span></code>. The near-source region, here the source region of the benchmark, is ray traced; the rest of the mesh is swept.</p></li>
+<li><p>SH: <code class="docutils literal notranslate"><span class="pre">method=&quot;sweep&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">ray_tracer=&quot;material_hull&quot;</span></code>. The same, with the optical depth of each path computed from its crossings with the material hull, the faces between blocks and the domain boundary, instead of cell by cell.</p></li>
+<li><p>TH: <code class="docutils literal notranslate"><span class="pre">method=&quot;ray_trace&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">ray_tracer=&quot;material_hull&quot;</span></code>. Every cell is ray traced and corrected for conservation; there is no sweep and no near-source region.</p></li>
+</ul>
+<p>All three use <code class="docutils literal notranslate"><span class="pre">exact_near_source_leakage=True</span></code>: the source lies on a vertex shared by several cells, and the cells around it are integrated exactly over direction. <code class="docutils literal notranslate"><span class="pre">progress_interval=0</span></code> keeps the log short.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">generate</span><span class="p">(</span><span class="n">mesh_file</span><span class="p">,</span> <span class="n">method</span><span class="p">,</span> <span class="n">ray_tracer</span><span class="p">,</span> <span class="n">file_name</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Generate the uncollided flux; return the problem and the wall time of Execute."""</span>
+    <span class="n">grid</span> <span class="o">=</span> <span class="n">FromFileMeshGenerator</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">mesh_dir</span> <span class="o">/</span> <span class="n">mesh_file</span><span class="p">))</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+    <span class="n">xs_map</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">block_id</span><span class="p">,</span> <span class="n">sigma</span> <span class="ow">in</span> <span class="n">sigma_t</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">xs</span> <span class="o">=</span> <span class="n">MultiGroupXS</span><span class="p">()</span>
+        <span class="n">xs</span><span class="o">.</span><span class="n">CreateSimpleOneGroup</span><span class="p">(</span><span class="n">sigma_t</span><span class="o">=</span><span class="n">sigma</span><span class="p">,</span> <span class="n">c</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">xs_map</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="n">block_id</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">xs</span><span class="p">})</span>
+    <span class="n">options</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"method"</span><span class="p">:</span> <span class="n">method</span><span class="p">,</span> <span class="s2">"ray_tracer"</span><span class="p">:</span> <span class="n">ray_tracer</span><span class="p">}</span>
+    <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"sweep"</span><span class="p">:</span>
+        <span class="n">options</span><span class="p">[</span><span class="s2">"near_source"</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">RPPLogicalVolume</span><span class="p">(</span><span class="n">xmin</span><span class="o">=-</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">xmax</span><span class="o">=</span><span class="mf">10.0</span><span class="p">,</span> <span class="n">ymin</span><span class="o">=-</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">ymax</span><span class="o">=</span><span class="mf">10.0</span><span class="p">,</span> <span class="n">zmin</span><span class="o">=-</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">zmax</span><span class="o">=</span><span class="mf">10.0</span><span class="p">)</span>
+        <span class="p">]</span>
+    <span class="n">problem</span> <span class="o">=</span> <span class="n">UncollidedProblem</span><span class="p">(</span>
+        <span class="n">mesh</span><span class="o">=</span><span class="n">grid</span><span class="p">,</span>
+        <span class="n">num_groups</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+        <span class="n">groupsets</span><span class="o">=</span><span class="p">[{</span><span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]}],</span>
+        <span class="n">xs_map</span><span class="o">=</span><span class="n">xs_map</span><span class="p">,</span>
+        <span class="n">point_sources</span><span class="o">=</span><span class="p">[</span><span class="n">PointSource</span><span class="p">(</span><span class="n">location</span><span class="o">=</span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span> <span class="n">strength</span><span class="o">=</span><span class="p">[</span><span class="n">source_strength</span><span class="p">])],</span>
+        <span class="n">exact_near_source_leakage</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">scattering_order</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">options</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">output</span> <span class="o">=</span> <span class="n">tutorial_dir</span> <span class="o">/</span> <span class="n">file_name</span>
+    <span class="n">output</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">solver</span> <span class="o">=</span> <span class="n">UncollidedSolver</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">,</span> <span class="n">file_name</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">output</span><span class="p">),</span> <span class="n">progress_interval</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">solver</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>
+    <span class="n">start</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
+    <span class="n">solver</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">problem</span><span class="p">,</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span>
+
+
+<span class="n">configurations</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"SW"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"kobayashi_dog_leg.msh"</span><span class="p">,</span> <span class="s2">"sweep"</span><span class="p">,</span> <span class="s2">"cell_walk"</span><span class="p">,</span> <span class="s2">"dog_leg_sweep.h5"</span><span class="p">),</span>
+    <span class="s2">"SH"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"kobayashi_dog_leg.msh"</span><span class="p">,</span> <span class="s2">"sweep"</span><span class="p">,</span> <span class="s2">"material_hull"</span><span class="p">,</span> <span class="s2">"dog_leg_sweep_hull.h5"</span><span class="p">),</span>
+    <span class="s2">"TH"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"kobayashi_dog_leg.msh"</span><span class="p">,</span> <span class="s2">"ray_trace"</span><span class="p">,</span> <span class="s2">"material_hull"</span><span class="p">,</span> <span class="s2">"dog_leg_ray_trace.h5"</span><span class="p">),</span>
+<span class="p">}</span>
+<span class="n">solutions</span> <span class="o">=</span> <span class="p">{}</span>
+<span class="n">seconds</span> <span class="o">=</span> <span class="p">{}</span>
+<span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">configuration</span> <span class="ow">in</span> <span class="n">configurations</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+    <span class="n">problem</span><span class="p">,</span> <span class="n">seconds</span><span class="p">[</span><span class="n">label</span><span class="p">]</span> <span class="o">=</span> <span class="n">generate</span><span class="p">(</span><span class="o">*</span><span class="n">configuration</span><span class="p">)</span>
+    <span class="n">flux</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">GetScalarFluxFieldFunction</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">solutions</span><span class="p">[</span><span class="n">label</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">point_value</span><span class="p">(</span><span class="n">flux</span><span class="p">,</span> <span class="n">point</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">point</span> <span class="ow">in</span> <span class="n">centerline</span><span class="p">]</span>
+</pre></div>
+</div>
+</div>
+</section>
+<section id="Compare-with-the-Exact-Solution">
+<h2><span class="section-number">4.4.3.5. </span>Compare with the Exact Solution<a class="headerlink" href="#Compare-with-the-Exact-Solution" title="Link to this heading"></a></h2>
+<p>The error is measured by the mean of <span class="math notranslate nohighlight">\(|\phi/\phi_u - 1|\)</span> over the points of each leg of the centerline, and by the ratio of the computed to the exact flux at its end, <span class="math notranslate nohighlight">\((35, 95, 35)\)</span> cm.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">leg_names</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"leg 1 (along y)"</span><span class="p">,</span> <span class="s2">"leg 2 (along x)"</span><span class="p">,</span> <span class="s2">"leg 3 (along z)"</span><span class="p">,</span> <span class="s2">"leg 4 (along y)"</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">leg_errors</span><span class="p">(</span><span class="n">values</span><span class="p">):</span>
+    <span class="n">errors</span> <span class="o">=</span> <span class="p">[[]</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">leg_names</span><span class="p">]</span>
+    <span class="k">for</span> <span class="p">(</span><span class="n">_</span><span class="p">,</span> <span class="n">leg</span><span class="p">,</span> <span class="n">_</span><span class="p">),</span> <span class="n">value</span><span class="p">,</span> <span class="n">exact</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">centerline</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">exact_centerline</span><span class="p">):</span>
+        <span class="n">errors</span><span class="p">[</span><span class="n">leg</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">value</span> <span class="o">/</span> <span class="n">exact</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">))</span>
+    <span class="k">return</span> <span class="p">[</span><span class="nb">sum</span><span class="p">(</span><span class="n">e</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">e</span><span class="p">)</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">errors</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">mean_error</span><span class="p">(</span><span class="n">values</span><span class="p">):</span>
+    <span class="k">return</span> <span class="nb">sum</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">v</span> <span class="o">/</span> <span class="n">e</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span><span class="p">,</span> <span class="n">e</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">exact_centerline</span><span class="p">))</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
+
+
+<span class="n">hull_walk_difference</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span>
+    <span class="nb">abs</span><span class="p">(</span><span class="n">a</span> <span class="o">-</span> <span class="n">b</span><span class="p">)</span> <span class="o">/</span> <span class="nb">abs</span><span class="p">(</span><span class="n">b</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">solutions</span><span class="p">[</span><span class="s2">"SH"</span><span class="p">],</span> <span class="n">solutions</span><span class="p">[</span><span class="s2">"SW"</span><span class="p">])</span>
+<span class="p">)</span>
+<span class="k">if</span> <span class="n">hull_walk_difference</span> <span class="o">&gt;</span> <span class="mf">1.0e-10</span><span class="p">:</span>
+    <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"The material-hull and cell-walk tracers disagree."</span><span class="p">)</span>
+
+<span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">''</span><span class="si">:</span><span class="s2">20s</span><span class="si">}</span><span class="s2">"</span> <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">:</span><span class="s2">&gt;10s</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">solutions</span><span class="p">))</span>
+    <span class="k">for</span> <span class="n">leg</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">leg_names</span><span class="p">):</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">20s</span><span class="si">}</span><span class="s2">"</span>
+              <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">leg_errors</span><span class="p">(</span><span class="n">v</span><span class="p">)[</span><span class="n">leg</span><span class="p">]</span><span class="si">:</span><span class="s2">10.4f</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">solutions</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'whole centerline'</span><span class="si">:</span><span class="s2">20s</span><span class="si">}</span><span class="s2">"</span>
+          <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">mean_error</span><span class="p">(</span><span class="n">v</span><span class="p">)</span><span class="si">:</span><span class="s2">10.4f</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">solutions</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'ratio at the end'</span><span class="si">:</span><span class="s2">20s</span><span class="si">}</span><span class="s2">"</span>
+          <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">v</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">exact_centerline</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">:</span><span class="s2">10.4f</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">solutions</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'time (s)'</span><span class="si">:</span><span class="s2">20s</span><span class="si">}</span><span class="s2">"</span> <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">seconds</span><span class="p">[</span><span class="n">label</span><span class="p">]</span><span class="si">:</span><span class="s2">10.3f</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">solutions</span><span class="p">))</span>
+    <span class="nb">print</span><span class="p">()</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"DogLegSweepHullMaxDifferenceFromCellWalk=</span><span class="si">{</span><span class="n">hull_walk_difference</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"SW"</span><span class="p">,</span> <span class="s2">"TH"</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">leg</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">leg_names</span><span class="p">)):</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"DogLeg</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2">Leg</span><span class="si">{</span><span class="n">leg</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">MeanRelativeError="</span>
+                  <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">leg_errors</span><span class="p">(</span><span class="n">solutions</span><span class="p">[</span><span class="n">label</span><span class="p">])[</span><span class="n">leg</span><span class="p">]</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"DogLeg</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2">CenterlineMeanRelativeError=</span><span class="si">{</span><span class="n">mean_error</span><span class="p">(</span><span class="n">solutions</span><span class="p">[</span><span class="n">label</span><span class="p">])</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"DogLeg</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2">EndRatio=</span><span class="si">{</span><span class="n">solutions</span><span class="p">[</span><span class="n">label</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">exact_centerline</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</section>
+<section id="Refine-the-Mesh">
+<h2><span class="section-number">4.4.3.6. </span>Refine the Mesh<a class="headerlink" href="#Refine-the-Mesh" title="Link to this heading"></a></h2>
+<p>Part of the error of both methods is the resolution of the 4,826-cell mesh, whose cells are several centimeters across while the flux in the shield falls by a factor <span class="math notranslate nohighlight">\(e\)</span> every 10 cm and changes abruptly at the edges of the shadows cast by the bends. The same comparison on <code class="docutils literal notranslate"><span class="pre">kobayashi_dog_leg_fine.msh</span></code>, with 13,909 tetrahedra, separates this resolution error from the error of the sweep itself.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">fine_configurations</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"SW fine"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"kobayashi_dog_leg_fine.msh"</span><span class="p">,</span> <span class="s2">"sweep"</span><span class="p">,</span> <span class="s2">"cell_walk"</span><span class="p">,</span> <span class="s2">"dog_leg_sweep_fine.h5"</span><span class="p">),</span>
+    <span class="s2">"TH fine"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"kobayashi_dog_leg_fine.msh"</span><span class="p">,</span> <span class="s2">"ray_trace"</span><span class="p">,</span> <span class="s2">"material_hull"</span><span class="p">,</span>
+                <span class="s2">"dog_leg_ray_trace_fine.h5"</span><span class="p">),</span>
+<span class="p">}</span>
+<span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">configuration</span> <span class="ow">in</span> <span class="n">fine_configurations</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+    <span class="n">problem</span><span class="p">,</span> <span class="n">seconds</span><span class="p">[</span><span class="n">label</span><span class="p">]</span> <span class="o">=</span> <span class="n">generate</span><span class="p">(</span><span class="o">*</span><span class="n">configuration</span><span class="p">)</span>
+    <span class="n">flux</span> <span class="o">=</span> <span class="n">problem</span><span class="o">.</span><span class="n">GetScalarFluxFieldFunction</span><span class="p">()[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">solutions</span><span class="p">[</span><span class="n">label</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">point_value</span><span class="p">(</span><span class="n">flux</span><span class="p">,</span> <span class="n">point</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">point</span> <span class="ow">in</span> <span class="n">centerline</span><span class="p">]</span>
+
+<span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="n">compared</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"SW"</span><span class="p">,</span> <span class="s2">"SW fine"</span><span class="p">,</span> <span class="s2">"TH"</span><span class="p">,</span> <span class="s2">"TH fine"</span><span class="p">]</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">''</span><span class="si">:</span><span class="s2">20s</span><span class="si">}</span><span class="s2">"</span> <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">:</span><span class="s2">&gt;10s</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">compared</span><span class="p">))</span>
+    <span class="k">for</span> <span class="n">leg</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">leg_names</span><span class="p">):</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">20s</span><span class="si">}</span><span class="s2">"</span>
+              <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">leg_errors</span><span class="p">(</span><span class="n">solutions</span><span class="p">[</span><span class="n">label</span><span class="p">])[</span><span class="n">leg</span><span class="p">]</span><span class="si">:</span><span class="s2">10.4f</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">compared</span><span class="p">))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'ratio at the end'</span><span class="si">:</span><span class="s2">20s</span><span class="si">}</span><span class="s2">"</span>
+          <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">solutions</span><span class="p">[</span><span class="n">label</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">exact_centerline</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">:</span><span class="s2">10.4f</span><span class="si">}</span><span class="s2">"</span>
+                    <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">compared</span><span class="p">))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'time (s)'</span><span class="si">:</span><span class="s2">20s</span><span class="si">}</span><span class="s2">"</span> <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">seconds</span><span class="p">[</span><span class="n">label</span><span class="p">]</span><span class="si">:</span><span class="s2">10.3f</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">compared</span><span class="p">))</span>
+    <span class="nb">print</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"SW fine"</span><span class="p">,</span> <span class="s2">"SWFine"</span><span class="p">),</span> <span class="p">(</span><span class="s2">"TH fine"</span><span class="p">,</span> <span class="s2">"THFine"</span><span class="p">)):</span>
+        <span class="k">for</span> <span class="n">leg</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">leg_names</span><span class="p">)):</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"DogLeg</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">Leg</span><span class="si">{</span><span class="n">leg</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">MeanRelativeError="</span>
+                  <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">leg_errors</span><span class="p">(</span><span class="n">solutions</span><span class="p">[</span><span class="n">label</span><span class="p">])[</span><span class="n">leg</span><span class="p">]</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"DogLeg</span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">EndRatio=</span><span class="si">{</span><span class="n">solutions</span><span class="p">[</span><span class="n">label</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">exact_centerline</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">:</span><span class="s2">.12e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+
+<span class="n">s_values</span> <span class="o">=</span> <span class="p">[</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">centerline</span><span class="p">]</span>
+<span class="n">styles</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"SW"</span><span class="p">:</span> <span class="s2">"--"</span><span class="p">,</span> <span class="s2">"TH"</span><span class="p">:</span> <span class="s2">"-."</span><span class="p">,</span> <span class="s2">"SW fine"</span><span class="p">:</span> <span class="s2">":"</span><span class="p">,</span> <span class="s2">"TH fine"</span><span class="p">:</span> <span class="s2">"-"</span><span class="p">}</span>
+<span class="n">fig</span><span class="p">,</span> <span class="p">(</span><span class="n">ax_flux</span><span class="p">,</span> <span class="n">ax_ratio</span><span class="p">)</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mf">7.5</span><span class="p">,</span> <span class="mf">7.0</span><span class="p">),</span> <span class="n">sharex</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">ax_flux</span><span class="o">.</span><span class="n">semilogy</span><span class="p">(</span><span class="n">s_values</span><span class="p">,</span> <span class="n">exact_centerline</span><span class="p">,</span> <span class="s2">"k-"</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">2.2</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"Exact"</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">style</span> <span class="ow">in</span> <span class="n">styles</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+    <span class="n">ax_flux</span><span class="o">.</span><span class="n">semilogy</span><span class="p">(</span><span class="n">s_values</span><span class="p">,</span> <span class="n">solutions</span><span class="p">[</span><span class="n">label</span><span class="p">],</span> <span class="n">style</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">1.3</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">)</span>
+    <span class="n">ax_ratio</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">s_values</span><span class="p">,</span> <span class="p">[</span><span class="n">v</span> <span class="o">/</span> <span class="n">e</span> <span class="k">for</span> <span class="n">v</span><span class="p">,</span> <span class="n">e</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">solutions</span><span class="p">[</span><span class="n">label</span><span class="p">],</span> <span class="n">exact_centerline</span><span class="p">)],</span>
+                  <span class="n">style</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">1.3</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">label</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">corner</span> <span class="ow">in</span> <span class="p">(</span><span class="mf">50.0</span><span class="p">,</span> <span class="mf">80.0</span><span class="p">,</span> <span class="mf">110.0</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">ax</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ax_flux</span><span class="p">,</span> <span class="n">ax_ratio</span><span class="p">):</span>
+        <span class="n">ax</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span><span class="n">corner</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"0.6"</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">0.8</span><span class="p">)</span>
+<span class="n">ax_flux</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">"Uncollided scalar flux (cm$^{-2}$ s$^{-1}$)"</span><span class="p">)</span>
+<span class="n">ax_flux</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="n">which</span><span class="o">=</span><span class="s2">"both"</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span>
+<span class="n">ax_flux</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
+<span class="n">ax_ratio</span><span class="o">.</span><span class="n">axhline</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"k"</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">0.8</span><span class="p">)</span>
+<span class="n">ax_ratio</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">"Path length along the centerline (cm)"</span><span class="p">)</span>
+<span class="n">ax_ratio</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">"Computed / exact"</span><span class="p">)</span>
+<span class="n">ax_ratio</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+
+<span class="c1"># The documentation uses the saved image below. Uncomment only to regenerate it.</span>
+<span class="c1"># fig.savefig(tutorial_dir / "images/dog_leg_centerline.png", dpi=150)</span>
+
+<span class="n">fig</span>
+</pre></div>
+</div>
+</div>
+<p><img alt="Uncollided scalar flux along the centerline of the dog-leg duct, exact and computed with the default sweep (SW) and with every cell ray traced against the material hull (TH), on the 4,826-cell and 13,909-cell meshes, and the ratio of the computed to the exact flux. The vertical lines mark the bends." src="../../../../_images/dog_leg_centerline.png" /></p>
+<p><strong>SH and SW.</strong> The two agree to round-off, as they must: the material hull changes how the optical depth of a path is computed, not its value.</p>
+<p><strong>Where the sweep is diffusive.</strong> In the first leg the duct points straight at the source, and SW is within a few percent of the exact flux. Its error then grows with each bend: about 2.5% in the first leg, 4.5% in the second, 9% in the third, and 39% in the last, where it underestimates the flux at the exit by almost a factor of two. Beyond the first bend, a point on the centerline sees the source only through the shield, at the corners of the duct, and the flux there changes abruptly across
+the edges of the shadows cast by those corners. The sweep computes the flux of each cell from the flux entering through its upwind faces, with a linear representation in each tetrahedron. Each cell smears the sharp contrast between the bright duct and the dark shield a little, and the sweep carries this smearing from cell to cell along the paths from the source, so the error accumulates with the number of cells between the source and the point. Refining the mesh reduces it only slowly: on the
+13,909-cell mesh the error of the last leg is still 23%, and that of the second leg does not decrease at all.</p>
+<p><strong>Ray tracing every cell.</strong> TH has no sweep, so the error of one cell no longer travels downstream. The flux of each cell is the projection of the exact point kernel, scaled so that the cell balances what enters it. Its errors are about 1.5% to 2% in the first three legs and 14% in the last, where the flux falls by an order of magnitude over 40 cm and the paths graze the edges of the duct, so that the kernel varies faster than a linear function on a cell of several centimeters can follow. That
+error is local and decreases under refinement as a projection error should: on the finer mesh TH is within 1% in the first two legs, 1.7% in the third, and 5% in the last, and its flux at the exit is within 6% of the exact value, against 35% for SW.</p>
+<p>Close to the source, around a path length of 5 cm where the centerline passes from the source region into the duct, all four solutions dip by up to 20%. The flux varies quickly there and the region is ray traced in every configuration, so these dips are the resolution error of the cells, not an error of the sweep.</p>
+<p><strong>Cost.</strong> The three configurations take about a second each on the 4,826-cell mesh and two seconds on the 13,909-cell mesh; most of the time is spent in work they share. Ray tracing every cell with the cell walk instead (<code class="docutils literal notranslate"><span class="pre">method=&quot;ray_trace&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">ray_tracer=&quot;cell_walk&quot;</span></code>) gives the TH flux but took about 30 times as long as TH on the coarse mesh, because every path is followed through each of the tens of cells between its start and the source, while with the material hull a path is only
+intersected with the faces between blocks and the boundary. That configuration also runs on one rank only.</p>
+</section>
+<section id="Run-on-Several-Ranks">
+<h2><span class="section-number">4.4.3.7. </span>Run on Several Ranks<a class="headerlink" href="#Run-on-Several-Ranks" title="Link to this heading"></a></h2>
+<p>The TH generation, <code class="docutils literal notranslate"><span class="pre">method=&quot;ray_trace&quot;</span></code> with <code class="docutils literal notranslate"><span class="pre">ray_tracer=&quot;material_hull&quot;</span></code>, runs on any number of MPI ranks: each rank traces its own cells, rank 0 applies the conservation correction from a few numbers per face, and the file does not depend on the number of ranks. The other combinations require one rank. To run it in parallel, put the TH part of this notebook in a script, for example <code class="docutils literal notranslate"><span class="pre">dog_leg_ray_trace.py</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">FromFileMeshGenerator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.solver</span><span class="w"> </span><span class="kn">import</span> <span class="n">UncollidedProblem</span><span class="p">,</span> <span class="n">UncollidedSolver</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.source</span><span class="w"> </span><span class="kn">import</span> <span class="n">PointSource</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.xs</span><span class="w"> </span><span class="kn">import</span> <span class="n">MultiGroupXS</span>
+
+<span class="n">grid</span> <span class="o">=</span> <span class="n">FromFileMeshGenerator</span><span class="p">(</span><span class="n">filename</span><span class="o">=</span><span class="s2">"kobayashi_dog_leg_fine.msh"</span><span class="p">)</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+<span class="n">xs_map</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="k">for</span> <span class="n">block_id</span><span class="p">,</span> <span class="n">sigma</span> <span class="ow">in</span> <span class="p">{</span><span class="mi">1</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">,</span> <span class="mi">2</span><span class="p">:</span> <span class="mf">1.0e-4</span><span class="p">,</span> <span class="mi">3</span><span class="p">:</span> <span class="mf">0.1</span><span class="p">}</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+    <span class="n">xs</span> <span class="o">=</span> <span class="n">MultiGroupXS</span><span class="p">()</span>
+    <span class="n">xs</span><span class="o">.</span><span class="n">CreateSimpleOneGroup</span><span class="p">(</span><span class="n">sigma_t</span><span class="o">=</span><span class="n">sigma</span><span class="p">,</span> <span class="n">c</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
+    <span class="n">xs_map</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="n">block_id</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">xs</span><span class="p">})</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">UncollidedProblem</span><span class="p">(</span>
+    <span class="n">mesh</span><span class="o">=</span><span class="n">grid</span><span class="p">,</span>
+    <span class="n">num_groups</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">groupsets</span><span class="o">=</span><span class="p">[{</span><span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]}],</span>
+    <span class="n">xs_map</span><span class="o">=</span><span class="n">xs_map</span><span class="p">,</span>
+    <span class="n">point_sources</span><span class="o">=</span><span class="p">[</span><span class="n">PointSource</span><span class="p">(</span><span class="n">location</span><span class="o">=</span><span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">],</span> <span class="n">strength</span><span class="o">=</span><span class="p">[</span><span class="mf">1000.0</span><span class="p">])],</span>
+    <span class="n">exact_near_source_leakage</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">scattering_order</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+    <span class="n">method</span><span class="o">=</span><span class="s2">"ray_trace"</span><span class="p">,</span>
+    <span class="n">ray_tracer</span><span class="o">=</span><span class="s2">"material_hull"</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">solver</span> <span class="o">=</span> <span class="n">UncollidedSolver</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">,</span> <span class="n">file_name</span><span class="o">=</span><span class="s2">"dog_leg_ray_trace.h5"</span><span class="p">)</span>
+<span class="n">solver</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>
+<span class="n">solver</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>and run it with, for example, <code class="docutils literal notranslate"><span class="pre">mpiexec</span> <span class="pre">-n</span> <span class="pre">4</span> <span class="pre">python</span> <span class="pre">dog_leg_ray_trace.py</span></code>. The file can then be read by a collided problem on any number of ranks, as in the <a class="reference internal" href="collided.html"><span class="doc">collided-flux tutorial</span></a>.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="collided.html" class="btn btn-neutral float-left" title="4.4.2. Reuse an Uncollided Flux in a Collided Solve" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="symmetry_planes.html" class="btn btn-neutral float-right" title="4.4.4. A Point Source on Symmetry Planes" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

@@ -1,0 +1,29 @@
+.. _exhale_class_classopensn_1_1_direction_grid_tracer:
+
+Class DirectionGridTracer
+=========================
+
+- Defined in :ref:`file_framework_mesh_raytrace_direction_grid_tracer.h`
+
+
+Nested Relationships
+--------------------
+
+
+Nested Types
+************
+
+- :ref:`exhale_struct_structopensn_1_1_direction_grid_tracer_1_1_entry`
+- :ref:`exhale_struct_structopensn_1_1_direction_grid_tracer_1_1_outline`
+- :ref:`exhale_class_classopensn_1_1_direction_grid_tracer_1_1_too_large`
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::DirectionGridTracer
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

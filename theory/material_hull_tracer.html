@@ -74,7 +74,11 @@
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#implementation">8.5. Implementation</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#verification">8.6. Verification</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#segments-that-share-their-end-point">8.6. Segments that share their end point</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#use-in-the-uncollided-problem">8.7. Use in the uncollided problem</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ray-tracing-every-cell-on-several-ranks">8.8. Ray tracing every cell on several ranks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#volumetric-sources">8.9. Volumetric sources</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#verification">8.10. Verification</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="adjoint.html">9. Adjoint Flux Formalism</a></li>
@@ -160,16 +164,17 @@ faces of the mesh and keeps a face when</p>
 <li><p>it is a domain-boundary face. Its far side is the <em>exterior</em>, a material of its
 own with a zero cross section.</p></li>
 </ul>
-<p>A kept face is turned into triangles in the same way the piecewise-linear
-spatial discretization defines the surface of a cell: it is split into one
-triangle per edge around the face centroid, which is the average of the face
-vertices. The tracer therefore sees the faceted geometry of the solver,
-including for non-planar faces, and each hull triangle is a side triangle of the
-discretization, identified by its cell, face and side.</p>
-<p>A face with three vertices is planar, so splitting it does not change the
-surface. It is split all the same: the rule is then the same for every face, at
-the cost of three times as many triangles on tetrahedral meshes and of about one
-fifth more tracing time there.</p>
+<p>A kept face with more than three vertices is turned into triangles in the same
+way the piecewise-linear spatial discretization defines the surface of a cell:
+it is split into one triangle per edge around the face centroid, which is the
+average of the face vertices. The tracer therefore sees the faceted geometry of
+the solver, including for non-planar faces, and each such hull triangle is a
+side triangle of the discretization, identified by its cell, face and side.</p>
+<p>A face with three vertices is planar, so splitting it would not change the
+surface: it is kept as one triangle, with side 0. On a tetrahedral mesh this
+gives a third of the triangles of the split, and no edges or vertices inside a
+face for a segment to pass through. Two neighboring faces share their mesh
+edges whether or not they are split, so the hull stays closed.</p>
 <p>Each triangle stores its three vertices, the material on each side, the boundary
 id of a boundary face, and the cell, face and side it comes from. The normal
 <span class="math notranslate nohighlight">\((\mathbf{v}_1 - \mathbf{v}_0) \times (\mathbf{v}_2 - \mathbf{v}_0)\)</span> points
@@ -274,8 +279,9 @@ around it.</p>
 facet between two materials. On such a facet, the crossing at fraction zero may
 be reported or not; the lengths are the same either way, but the returned start
 material is the material on either side of the facet. A caller that compares
-must then accept both. The end-point rule below does not apply to start points:
-a start point may lie inside any facet.</p>
+must then accept both, as the uncollided problem does for its face quadrature
+points. The end-point rule below does not apply to start points: a start point
+may lie inside any facet.</p>
 <p>A start point on an edge or a vertex of the hull is different, because each of
 the facets that meet there rounds its own fraction. A segment that leaves the
 edge of a region tangentially touches the region and crosses either no facet or
@@ -338,12 +344,310 @@ the triangles in the boxes a segment passes through. The boxes are padded by
 more than the round-off of the box test and of the triangle test, including the
 round-off from a start point far from the origin, and both tracers use the same
 triangle test, so their crossings are identical.</p>
+<p><code class="docutils literal notranslate"><span class="pre">Trace</span></code> adds the work it does to a <code class="docutils literal notranslate"><span class="pre">HullTraceCounters</span></code>: segments, segment-box
+tests, segment-triangle tests and crossings. The counts depend only on the hull and
+on the segments, not on the machine, which makes them the measure to compare
+search strategies with.</p>
 <p><code class="docutils literal notranslate"><span class="pre">HullSegmentTracer::Create</span></code> selects a tracer by name; there is no default. A
 tracer built on a third-party library would be a third implementation of the
 interface, enabled by its own CMake option.</p>
 </section>
+<section id="segments-that-share-their-end-point">
+<h2><span class="section-number">8.6. </span>Segments that share their end point<a class="headerlink" href="#segments-that-share-their-end-point" title="Link to this heading"></a></h2>
+<p>The paths of an uncollided calculation all end at a source, and those from one
+cell start close to one another. Two classes use this. Both find the same
+crossings as <code class="docutils literal notranslate"><span class="pre">Trace</span></code>, with the same triangle test, so a result does not depend
+on which is used.</p>
+<p><strong>Candidates of a box.</strong> <code class="docutils literal notranslate"><span class="pre">HullSegmentTracer::CollectCandidates</span></code> returns the
+triangles that a segment from a point of a box to a point, the apex, can cross,
+and <code class="docutils literal notranslate"><span class="pre">TraceCandidates</span></code> tests segments against them. <code class="docutils literal notranslate"><span class="pre">BVHSegmentTracer</span></code> searches
+its hierarchy once with the <em>shaft</em> of the box and the apex, their convex hull
+(Haines and Wallace, 1991). The shaft is described by its bounding box and by
+the planes through the apex and the edges of the box that are on its outline
+seen from the apex, at most six; a box of the hierarchy that lies outside one of
+them holds no candidate. The description is conservative, and the shaft is
+padded by the margin of the hierarchy. The cost per segment is one triangle test
+per candidate, so this pays off only when the shaft meets few triangles. It does
+not when the paths run along a surface of the hull, as they do next to a
+boundary plane that contains the source.</p>
+<p><strong>Direction grid.</strong> Seen from the apex, a segment that ends there is one
+direction, and it can only cross the triangles that cover this direction and are
+not farther from the apex than its start point. <code class="docutils literal notranslate"><span class="pre">DirectionGridTracer</span></code> bins the
+directions on the six faces of a cube centered at the apex. On a face, with
+<span class="math notranslate nohighlight">\(w\)</span> the coordinate along its axis and <span class="math notranslate nohighlight">\((u, v)\)</span> the two others
+divided by <span class="math notranslate nohighlight">\(w\)</span>, a triangle clipped to the pyramid of the face projects
+onto a convex polygon. The triangle is listed, with the bounding rectangle of
+that polygon and its distance to the apex, in every bin the rectangle touches.
+The list of a bin is sorted by distance. A segment computes its face and
+<span class="math notranslate nohighlight">\((u, v)\)</span>, goes through the list of its bin up to the distance of its start
+point, and tests the triangles whose rectangle holds <span class="math notranslate nohighlight">\((u, v)\)</span>. There is no
+search.</p>
+<p>The rectangle of a thin or slanted triangle is much larger than the triangle. A
+triangle whose three vertices are in front of the apex, <span class="math notranslate nohighlight">\(w &gt; 0\)</span>, projects
+onto the triangle of its projected vertices, its <em>outline</em>. When the three
+project within eight face widths, the outline is kept, in single precision, and
+a direction inside the rectangle is tested against its three edges before the
+triangle test. On the Kobayashi meshes this brings the number of triangle tests
+per path from three times the number of crossings down to the number of
+crossings.</p>
+<p>The grid is conservative for three reasons:</p>
+<ul class="simple">
+<li><p>the rectangles and the outlines are enlarged by <span class="math notranslate nohighlight">\(10^{-5}\)</span>, in the units
+of <span class="math notranslate nohighlight">\((u, v)\)</span>, and the pyramid of a face by as much before clipping, so a
+direction on the border of two faces finds the triangle on both. The rounding
+of an outline to single precision is below <span class="math notranslate nohighlight">\(10^{-6}\)</span>;</p></li>
+<li><p>a segment is accepted only when its end point is within <span class="math notranslate nohighlight">\(10^{-12}\)</span> of
+the size of the hull from the apex, and the triangles within <span class="math notranslate nohighlight">\(10^{-6}\)</span>
+of that size from the apex are tested by every segment. A crossing farther
+than that is seen from the apex within <span class="math notranslate nohighlight">\(10^{-6}\)</span> of the direction of
+the start point, which the enlargement covers;</p></li>
+<li><p>the listed distance is a lower bound, in single precision, of the distance
+to the triangle.</p></li>
+</ul>
+<p>A segment that does not end at the apex is handed to the tracer the grid was
+built from. The memory of the grid is one entry of 28 bytes per triangle and
+bin and one outline of 24 bytes per triangle and face, and it is built in one
+pass over the triangles followed by a sort.</p>
+</section>
+<section id="use-in-the-uncollided-problem">
+<h2><span class="section-number">8.7. </span>Use in the uncollided problem<a class="headerlink" href="#use-in-the-uncollided-problem" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">UncollidedProblem</span></code> uses the tracer when <code class="docutils literal notranslate"><span class="pre">ray_tracer=&quot;material_hull&quot;</span></code>. The
+hull, the tracer, the total cross section of each hull material and the hull
+material of each cell are built at the start of <code class="docutils literal notranslate"><span class="pre">Execute</span></code>, once for all
+sources. For each source, <code class="docutils literal notranslate"><span class="pre">FindEndPointExclusions</span></code> gives the triangles to
+ignore and the material at the source is that of its cell.</p>
+<p><code class="docutils literal notranslate"><span class="pre">RaytraceLineInto</span></code> computes the optical depth of one path either with
+<code class="docutils literal notranslate"><span class="pre">ComputeCellWalkOpticalDepth</span></code> or with <code class="docutils literal notranslate"><span class="pre">ComputeHullOpticalDepth</span></code>. Everything
+else, the quadrature points, the projection, the exact integration next to the
+source and the conservation correction, is shared by the two tracers.</p>
+<p><code class="docutils literal notranslate"><span class="pre">hull_tracer_search</span></code> selects how <code class="docutils literal notranslate"><span class="pre">ComputeHullOpticalDepth</span></code> finds the
+crossings of a path. Its default, <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code>, is resolved by <code class="docutils literal notranslate"><span class="pre">ResolveHullSearch</span></code>
+when the problem is constructed: <code class="docutils literal notranslate"><span class="pre">&quot;source_directions&quot;</span></code> with
+<code class="docutils literal notranslate"><span class="pre">method=&quot;ray_trace&quot;</span></code>, where the table of a source serves every cell, and
+<code class="docutils literal notranslate"><span class="pre">&quot;segment&quot;</span></code> with <code class="docutils literal notranslate"><span class="pre">method=&quot;sweep&quot;</span></code>, where it would serve the near-source
+cells only. The paths to image sources are traced from every cell with either
+method, so for them <code class="docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> is always <code class="docutils literal notranslate"><span class="pre">&quot;source_directions&quot;</span></code>.
+<code class="docutils literal notranslate"><span class="pre">BuildMaterialHull</span></code> logs the searches in use.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;segment&quot;</span></code>: <code class="docutils literal notranslate"><span class="pre">Trace</span></code>, for every path.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;cell_shaft&quot;</span></code>: each thread keeps the candidates of the cell and source it
+is working on, collected for the bounding box of the vertices of the cell, and
+calls <code class="docutils literal notranslate"><span class="pre">TraceCandidates</span></code>. A path whose start point is not in that box searches
+the hierarchy.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;source_directions&quot;</span></code>: a <code class="docutils literal notranslate"><span class="pre">DirectionGridTracer</span></code> is built for each physical
+source before its cells are traced and released afterwards, so one grid exists
+at a time on each rank. The constructor counts the offsets of the bins and the
+entries, with checked arithmetic, before it allocates them, and throws
+<code class="docutils literal notranslate"><span class="pre">DirectionGridTracer::TooLarge</span></code> when their memory while the grid is built,
+the entries being held twice for the sort, would exceed a limit, 2 GiB by
+default. The problem then traces the paths to that source with <code class="docutils literal notranslate"><span class="pre">Trace</span></code>, and
+warns. The limit applies to this estimate, not to the peak memory: the
+outlines and the triangles near the source, which grow with the number of
+triangles and not with the number of bins, are not counted, and while the list
+of entries grows its old and new storage coexist, up to a fifth more near the
+limit.</p></li>
+</ul>
+<p>For a path to an image source, <code class="docutils literal notranslate"><span class="pre">&quot;source_directions&quot;</span></code> uses the grid of its
+physical source in the unfolded hull (below): <code class="docutils literal notranslate"><span class="pre">ProjectReflectedImageSources</span></code>
+then takes the images of one physical source at a time and builds that grid
+before their cells are traced. <code class="docutils literal notranslate"><span class="pre">&quot;segment&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;cell_shaft&quot;</span></code> use <code class="docutils literal notranslate"><span class="pre">Trace</span></code>
+on the unfolded hull.</p>
+<p><code class="docutils literal notranslate"><span class="pre">hull_tracer_statistics</span></code> gathers a <code class="docutils literal notranslate"><span class="pre">HullTraceCounters</span></code> and the time of the
+searches in each thread; the threads add them to those of the problem when they
+are done, and <code class="docutils literal notranslate"><span class="pre">ReportHullStatistics</span></code> sums them over the ranks. When a
+diagnostics file is written, a thread also adds what its statistics gained
+while it traced a cell to the statistics of that cell
+(<code class="docutils literal notranslate"><span class="pre">AddHullCellStatistics</span></code>); a cell is traced by one thread at a time, so this
+needs no lock. <code class="docutils literal notranslate"><span class="pre">ReportHullStatistics</span></code> gathers the statistics of the cells on
+rank 0 and orders them by global cell id.</p>
+<p><code class="docutils literal notranslate"><span class="pre">ComputeHullOpticalDepth</span></code> checks every path:</p>
+<ul class="simple">
+<li><p>The start material returned by <code class="docutils literal notranslate"><span class="pre">ComputeMaterialLengths</span></code> must be the material
+of the cell the point belongs to. For a point on a face of the cell, the
+material beyond that face is accepted too.</p></li>
+<li><p>If the check fails, the start point is displaced into the cell by about
+<span class="math notranslate nohighlight">\(10^{-10}\)</span> of its distance to the cell centroid, slightly sideways so
+that it also leaves any plane of symmetry, and the path is traced again, up
+to four times. The number of retries is logged: a path traced again twice
+counts twice.</p></li>
+<li><p>A path to a physical source on a vacuum boundary can reach the source from the
+exterior, through a vacuum region of a non-convex domain. It crosses one of
+the excluded triangles at the source, so the material just before the source
+is the exterior, and every attempt above fails. Its crossings are then
+evaluated with the exterior as end material; when they are consistent the
+path has a length in the exterior and gives zero flux, as below.</p></li>
+<li><p>A path that still fails is an error.</p></li>
+<li><p>A path to an image source with more than <span class="math notranslate nohighlight">\(10^{-9}\)</span> of its length in the
+exterior is an error: an image source must see every cell through the mesh.
+A path to a physical source in that case gives zero flux, as described below.</p></li>
+</ul>
+<p>The path to an image source is not folded at the reflecting planes. When the
+mesh has reflecting boundaries, <code class="docutils literal notranslate"><span class="pre">BuildMaterialHull</span></code> also builds the <em>unfolded
+hull</em>: the hull mirrored across every combination of the reflecting planes,
+which are mutually orthogonal, without the triangles on the planes, whose two
+sides are then the same material. A mirrored triangle keeps its materials; after
+an odd number of reflections two of its vertices are swapped, so that its normal
+still points from the back material to the front material. The path from a
+point to an image source, unfolded, is the mirror image of the straight segment
+from the mirrored point (<code class="docutils literal notranslate"><span class="pre">MirrorPoint</span></code>) to the physical source, and that
+segment is traced in the unfolded hull, with the triangles of the unfolded hull
+at the physical source excluded (<code class="docutils literal notranslate"><span class="pre">SourcePoint::unfolded_excluded_triangles</span></code>).
+Every image of a source thus ends at the same point, and one direction grid
+serves the source and all its images. The unfolded hull has <span class="math notranslate nohighlight">\(2^p\)</span> times
+the triangles of the hull, less those on the planes, for <span class="math notranslate nohighlight">\(p\)</span> reflecting
+planes. Tracing a straight segment also avoids the points where a folded path
+meets the planes, which can lie on the edge where a material interface meets a
+reflecting plane.</p>
+<p>A source on reflecting planes has no image across them
+(<code class="docutils literal notranslate"><span class="pre">SourcePoint::on_plane_mask</span></code>), so sources can have different numbers of
+images. Each image records the index of its physical source
+(<code class="docutils literal notranslate"><span class="pre">physical_source_index</span></code>), from which <code class="docutils literal notranslate"><span class="pre">BuildMaterialHull</span></code> takes its end
+material and its excluded triangles in the unfolded hull.</p>
+<p>The cell walk (<code class="docutils literal notranslate"><span class="pre">ray_tracer=&quot;cell_walk&quot;</span></code>) does not use the hull. It follows a
+path from cell to cell with <code class="docutils literal notranslate"><span class="pre">MeshSegmentTracer</span></code>
+(<code class="docutils literal notranslate"><span class="pre">framework/mesh/raytrace/mesh_segment_tracer.h</span></code>), which computes the exact
+interval of the fixed path in each cell and resolves paths through mesh edges
+and vertices without moving them. It is built only in that mode, so a
+material-hull run neither pays for it nor depends on the cells it accepts. A
+path to a physical source that leaves a non-convex domain through a vacuum
+boundary gives zero flux there and is counted in a warning. The material-hull
+tracer does the same when a path to a physical source has a length in the
+exterior material, more than 1e-9 of the path; the count is summed over the
+ranks before the warning. The threshold separates a path that only touches the
+boundary, whose length in the exterior is round-off, from a path that runs
+outside the mesh. A vacuum gap that a path crosses over less than 1e-9 of its
+length is therefore taken for a touch, and the path is attenuated as if the gap
+were not there.</p>
+</section>
+<section id="ray-tracing-every-cell-on-several-ranks">
+<h2><span class="section-number">8.8. </span>Ray tracing every cell on several ranks<a class="headerlink" href="#ray-tracing-every-cell-on-several-ranks" title="Link to this heading"></a></h2>
+<p>With <code class="docutils literal notranslate"><span class="pre">method=&quot;ray_trace&quot;</span></code> every cell is traced and corrected, and with the
+material-hull tracer this runs on several ranks. The work is split in two.</p>
+<p><code class="docutils literal notranslate"><span class="pre">TraceNearSourceCell</span></code> computes what a cell needs from ray tracing: the leakage
+through its outgoing faces, its projected flux, and the exact integrals of the
+cells next to the source. It reads nothing that another cell writes. Each rank
+runs it for its own cells, on <code class="docutils literal notranslate"><span class="pre">OPENSN_NUM_THREADS</span></code> threads, against its copy
+of the hull, in batches of at most 16384 cells. The projected flux of a batch
+goes to the flux vector and only the numbers the correction needs, a few per
+face and group, are kept for every cell, so a rank holds the ray-traced data of
+one batch at a time.</p>
+<p><code class="docutils literal notranslate"><span class="pre">CorrectCellBalance</span></code> applies the conservation correction to one cell. Its
+inputs are the corrected leakage of the cells upwind and a few numbers of the
+cell itself: its raw leakages, the integral of its projected flux, its total
+cross section and the part of the source emitted into it.
+The cells must be corrected one after the other, from the source outward: a
+cell is ready when the cells upwind of it are done, and among the ready cells
+the lowest global id goes first. The groups, however, are independent: the
+correction of a group reads nothing of the other groups. <code class="docutils literal notranslate"><span class="pre">CorrectRayTracedCells</span></code>
+therefore splits the groups into contiguous ranges over the first
+<span class="math notranslate nohighlight">\(\min(\text{groups}, \text{ranks})\)</span> ranks. Each of these ranks receives
+the face data of every cell (orientation, neighbor, whether the face is on a
+vacuum boundary) and the numbers of every cell in its own groups, corrects the
+whole mesh in its groups, and sends each rank the scale factors of its cells,
+which scale their fluxes. With 64 groups on 64 ranks or more, each of 64 ranks
+corrects one group: the serial work and the memory of the correction are
+divided by 64. The order depends only on the mesh and the arithmetic of a group
+is the same whichever rank does it, so the fluxes do not depend on the
+partitioning or on the number of ranks; only the totals that are summed over
+groups for the report (the outflow, the sums of the summary) change in the last
+digits. Rank 0 keeps the totals that do not depend on the group, and gathers
+the summary and, when a diagnostics file is written, the scale factors of every
+cell and group.</p>
+<p>More things make the run collective:</p>
+<ul class="simple">
+<li><p>The orientation of a face is decided by the cell with the lower global id. On
+a partition boundary that cell can be a ghost; the rank then decides from the
+ghost’s copy of the face, which has the same vertices and therefore the same
+centroid and normal as on the rank that owns it.</p></li>
+<li><p>When HDF5 is built with MPI-IO, every rank writes its own cells into the
+output file, with collective writes at offsets that follow from the cell
+counts of the lower ranks, so the file holds the cells of all ranks, rank
+after rank, and nothing is gathered. Otherwise rank 0 creates and writes the
+file, gathering one dataset at a time, and a failure there is rethrown on
+every rank, so that no rank waits for a rank that has stopped. The file is
+the same either way.</p></li>
+<li><p>The work of a rank on its own cells makes no MPI call: the tracing, the
+projection of the image sources and the accumulation of the moments. A
+failure in it on one rank, such as a path with inconsistent crossings, is
+raised on every rank before the next collective, with the message of the
+lowest failing rank.</p></li>
+<li><p>A rank sees only the faces between its own cells, so it cannot tell whether
+the face orientations form a cycle around the source. <code class="docutils literal notranslate"><span class="pre">BuildSweepOrdering</span></code>
+therefore leaves a cycle to <code class="docutils literal notranslate"><span class="pre">CorrectRayTracedCells</span></code>, which reports it on
+any number of ranks; without the correction no order is needed and a cycle is
+no error.</p></li>
+</ul>
+<p>The default method keeps its own correction loop, because the corrected leakage
+of a near-source cell also feeds the sweep of the bulk cells next to it; it
+calls the same <code class="docutils literal notranslate"><span class="pre">CorrectCellBalance</span></code>, on batches of at most 16384 cells taken
+in sweep order. A batch is traced on the threads and corrected before the next
+is traced, and only the corrected leakage of a cell is kept, until the last
+cell downwind of it has read it. The result does not depend on the batch size:
+the cells are corrected in the same order with the same arithmetic.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">conservation_correction=False</span></code> the second half is left out.
+<code class="docutils literal notranslate"><span class="pre">KeepRayTracedCells</span></code> replaces <code class="docutils literal notranslate"><span class="pre">CorrectRayTracedCells</span></code>: each rank stores the
+projected flux of its own cells as it is and adds the ray-traced leakage
+through the vacuum boundary faces of these cells to the outflow. Nothing is
+gathered on rank 0 and no scale factor is sent back. The ranks exchange four
+totals only: the fraction of the source emitted into the cells of the source,
+which gives the part emitted out of the domain, the two counts of the cells
+integrated exactly, and the number of cells. The flux of a cell is computed
+from that cell alone, so it does not depend on the partitioning or on the
+number of threads.</p>
+<p>What is lost is the balance of each cell and, with it, the global balance to
+round-off. <code class="docutils literal notranslate"><span class="pre">FinalizeBalance</span></code> then reports the source against the removal of
+the projected flux and the uncorrected leakage through the boundary, states
+that this balance is not expected to close, and does not treat a removal above
+the source as an error. What is gained is that the leakage error of a cell is
+no longer handed to the cells downwind of it as inflow, where it changes the
+scale factor of cells whose projected flux was accurate, and that the pass over
+all cells is gone. The switch requires <code class="docutils literal notranslate"><span class="pre">method=&quot;ray_trace&quot;</span></code>:
+with the default method the corrected leakage of the near-source cells is the
+inflow of the swept cells, and <code class="docutils literal notranslate"><span class="pre">CheckConfigurationErrors</span></code> rejects it. The
+diagnostics file then has no scale factors and no balance residuals. A
+residual of the uncorrected flux would need, for each cell, the leakage of the
+cells upwind of it, which on a partition boundary belong to another rank.</p>
+</section>
+<section id="volumetric-sources">
+<h2><span class="section-number">8.9. </span>Volumetric sources<a class="headerlink" href="#volumetric-sources" title="Link to this heading"></a></h2>
+<p>A source that is constant in each block, <span class="math notranslate nohighlight">\(q_{m,g}\)</span> in hull material
+<span class="math notranslate nohighlight">\(m\)</span>, is not split into point sources. At a point <span class="math notranslate nohighlight">\(\mathbf{x}\)</span> the
+uncollided angular flux in the direction of travel <span class="math notranslate nohighlight">\(\boldsymbol\Omega\)</span> is
+the emission along the ray from <span class="math notranslate nohighlight">\(\mathbf{x}\)</span> towards
+<span class="math notranslate nohighlight">\(-\boldsymbol\Omega\)</span>, attenuated to the point. Between two hull crossings
+the material, and with it <span class="math notranslate nohighlight">\(q\)</span> and <span class="math notranslate nohighlight">\(\sigma_t\)</span>, is constant, so the
+integral along each piece <span class="math notranslate nohighlight">\(k\)</span> of length <span class="math notranslate nohighlight">\(L_k\)</span> is exact:</p>
+<div class="math notranslate nohighlight">
+\[\psi_g(\mathbf{x}, \boldsymbol\Omega) = \frac{1}{4\pi} \sum_k q_{m_k,g}\,
+e^{-\tau_{k,g}} \, \frac{1 - e^{-\sigma_{t,m_k,g} L_k}}{\sigma_{t,m_k,g}},\]</div>
+<p>where <span class="math notranslate nohighlight">\(\tau_{k,g}\)</span> is the optical depth from the point to the start of
+piece <span class="math notranslate nohighlight">\(k\)</span>. The walk along the crossings takes the crossings at one
+position together, as for the lengths per material, and stops where the ray
+leaves the domain through a vacuum boundary. At a reflecting boundary the ray
+is folded back into the domain, and the triangles of the reflecting boundaries
+are excluded from the search; the paths to image sources are instead traced
+straight in the unfolded hull.</p>
+<p>The scalar flux and the moments at each volume quadrature point follow from an
+angular quadrature, and are projected on the cell as the flux of the image
+sources is. Near the sources (within 1.25 radii of the centre of the sphere
+that bounds the emitting cells and their images) the quadrature covers the
+sphere of directions; farther away it covers the cone that holds the bounding
+sphere, which is all a ray can see of the sources. Each direction costs one
+traced path, so the cost is that of a point source per direction. The outflow
+through the vacuum boundary is integrated in the same way at the face
+quadrature points. A ray from such a point ignores the boundary triangles at the
+point on its first piece only, where it cannot cross them again; a piece folded
+back at a reflecting plane can reach the same triangle, and leaves the domain
+there. These triangles are found among those of the face alone
+(<code class="docutils literal notranslate"><span class="pre">MaterialHull::FindFaceEndPointExclusions</span></code>), so their cost does not grow
+with the size of the hull.</p>
+<p>This flux is not corrected for conservation: inside and near a volume source,
+the flux crosses a face both ways, so the cells have no order from the source
+outward. The balance table therefore does not close to round-off; on the
+Kobayashi dog-leg it closes to <span class="math notranslate nohighlight">\(4\times10^{-4}\)</span> of the production.</p>
+</section>
 <section id="verification">
-<h2><span class="section-number">8.6. </span>Verification<a class="headerlink" href="#verification" title="Link to this heading"></a></h2>
+<h2><span class="section-number">8.10. </span>Verification<a class="headerlink" href="#verification" title="Link to this heading"></a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">test/unit/framework/mesh/material_hull_test.cc</span></code> and <code class="docutils literal notranslate"><span class="pre">hull_segment_tracer_test.cc</span></code>
 run at one, two and four ranks. The reference is a description of the materials
 on a grid of boxes that shares no code with the tracer: its triangles are written
@@ -355,6 +659,29 @@ the domain, a start point far from the origin, a segment in the plane of a
 triangle, tracing against every cell face, the cell-by-cell walk of
 <code class="docutils literal notranslate"><span class="pre">RayTracer</span></code>, and every quadrature point of a regular mesh whose source is
 placed so that some paths pass exactly through mesh edges.</p>
+<p>The regression tests in
+<code class="docutils literal notranslate"><span class="pre">test/python/modules/linear_boltzmann_solvers/transport_uncollided</span></code> run the
+analytic uncollided problems with both tracers against the same reference
+values, compare the two tracers and the two tracer backends directly, and run
+<code class="docutils literal notranslate"><span class="pre">method=&quot;ray_trace&quot;</span></code> on one, two and four ranks with the same reference
+values.</p>
+<p>The two searches for segments that share their end point are compared, crossing
+by crossing, with <code class="docutils literal notranslate"><span class="pre">BruteForceSegmentTracer</span></code>, for end points inside the domain,
+on a corner, a face and an edge of its boundary, and within <span class="math notranslate nohighlight">\(2\times
+10^{-7}\)</span> of the boundary. The start points include points on the planes of the
+hull, points whose segment runs within a plane of the hull or through one of its
+vertices, and points at and around the end point. The regression variants with
+<code class="docutils literal notranslate"><span class="pre">hull_tracer_search</span></code> keep the flux checks of the other variants and check the
+numbers of paths, segments and crossings of a run with
+<code class="docutils literal notranslate"><span class="pre">hull_tracer_backend=&quot;brute_force&quot;</span></code>. The variants with <code class="docutils literal notranslate"><span class="pre">compare_search</span></code>
+solve the problem a second time with <code class="docutils literal notranslate"><span class="pre">&quot;segment&quot;</span></code> and require every value of
+the flux of every rank to be equal, bit for bit, to that of the default search.
+The variants with <code class="docutils literal notranslate"><span class="pre">conservation_correction=False</span></code> check the uncorrected flux
+against the analytic references on one, two and four ranks and the balance
+that is reported for it; those with <code class="docutils literal notranslate"><span class="pre">compare_correction</span></code> also solve with the
+correction and require the ratio of the two fluxes to be the same at all nodes
+of a cell, to round-off, and its extremes to be the smallest and the largest
+scale factor of the corrected solve.</p>
 </section>
 </section>
 

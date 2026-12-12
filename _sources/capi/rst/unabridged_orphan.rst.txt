@@ -295,6 +295,16 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   structopensn_1_1_direction_grid_tracer_1_1_entry.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   structopensn_1_1_direction_grid_tracer_1_1_outline.rst
+
+.. toctree::
+   :maxdepth: 1
+
    structopensn_1_1_direction_view.rst
 
 .. toctree::
@@ -411,6 +421,11 @@ Classes and Structs
    :maxdepth: 1
 
    structopensn_1_1_hull_segment_frame.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   structopensn_1_1_hull_trace_counters.rst
 
 .. toctree::
    :maxdepth: 1
@@ -850,7 +865,22 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   structopensn_1_1_uncollided_problem_1_1_conservation_summary.rst
+
+.. toctree::
+   :maxdepth: 1
+
    structopensn_1_1_uncollided_problem_1_1_exact_cell_integrals.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   structopensn_1_1_uncollided_problem_1_1_hull_candidate_cache.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   structopensn_1_1_uncollided_problem_1_1_hull_statistics.rst
 
 .. toctree::
    :maxdepth: 1
@@ -860,7 +890,27 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   structopensn_1_1_uncollided_problem_1_1_packed_ray_traced_cells.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   structopensn_1_1_uncollided_problem_1_1_phase_timings.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   structopensn_1_1_uncollided_problem_1_1_raw_near_source_cell.rst
+
+.. toctree::
+   :maxdepth: 1
+
    structopensn_1_1_uncollided_problem_1_1_reflection_plane.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   structopensn_1_1_uncollided_problem_1_1_source_diagnostics.rst
 
 .. toctree::
    :maxdepth: 1
@@ -1346,6 +1396,16 @@ Classes and Structs
    :maxdepth: 1
 
    classopensn_1_1_diffusion_solver.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   classopensn_1_1_direction_grid_tracer.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   classopensn_1_1_direction_grid_tracer_1_1_too_large.rst
 
 .. toctree::
    :maxdepth: 1
@@ -3218,6 +3278,11 @@ Files
    :maxdepth: 1
 
    file_modules_diffusion_diffusion_pwlc_solver.h.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   file_framework_mesh_raytrace_direction_grid_tracer.h.rst
 
 .. toctree::
    :maxdepth: 1

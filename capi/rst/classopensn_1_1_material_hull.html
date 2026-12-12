@@ -94,7 +94,7 @@
 <span class="target" id="classopensn_1_1_material_hull"></span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">MaterialHull</span></span></span><a class="headerlink" href="#_CPPv4N6opensn12MaterialHullE" title="Link to this definition"></a><br /></dt>
 <dd><p>Surfaces of a mesh across which the material changes. </p>
 <p>Cross sections are constant in a material, so the optical depth along a segment depends only on where the segment crosses a material interface or the domain boundary. The hull holds these surfaces as triangles: a face is kept when its two cells have different block ids or when it is a domain-boundary face, whose far side is the exterior.</p>
-<p>Every face is split into one triangle per edge around the face centroid. These are the side triangles of the piecewise-linear spatial discretization, so the hull is the surface the solver uses, including for non-planar faces, and a hull triangle is identified by the (cell, face, side) of a side triangle. A face with three vertices is split too, for uniformity.</p>
+<p>A face with more than three vertices is split into one triangle per edge around the face centroid. These are the side triangles of the piecewise-linear spatial discretization, so the hull is the surface the solver uses, including for non-planar faces, and a hull triangle is identified by the (cell, face, side) of a side triangle. A face with three vertices is planar and is one triangle, with side 0: splitting it would not change the surface.</p>
 <p>The hull of the whole mesh is replicated on every MPI rank and its triangles are sorted by (owner cell global id, face, side), so it does not depend on the partitioning. Its memory cost is O(number of ranks times number of hull triangles). </p>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-types">Public Types</p>
@@ -215,6 +215,17 @@
 </dd></dl>
 
 <dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn12MaterialHull14GetMemoryBytesEv">
+<span class="target" id="classopensn_1_1_material_hull_1a8ea918502c65d605e55fadbc5028ca80"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetMemoryBytes</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn12MaterialHull14GetMemoryBytesEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Return the memory held by the hull. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Memory of the triangles and block ids, in bytes. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn12MaterialHull15FindTrianglesAtERK7Vector3d">
 <span class="target" id="classopensn_1_1_material_hull_1ae2de147f079a0642f5576defca2d5565"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">FindTrianglesAt</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="structopensn_1_1_vector3.html#_CPPv4N6opensn7Vector3E" title="opensn::Vector3"><span class="n"><span class="pre">Vector3</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">point</span></span>, <span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">relative_tolerance</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">1.0e-10</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn12MaterialHull15FindTrianglesAtERK7Vector3d" title="Link to this definition"></a><br /></dt>
 <dd><p>Find the triangles that contain a point. </p>
@@ -254,6 +265,32 @@
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>Sorted indices into <a class="reference internal" href="#classopensn_1_1_material_hull_1acb39fa1f4f7739c13ee91ec747375bed"><span class="std std-ref">GetTriangles()</span></a> of the domain-boundary triangles at the point. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn12MaterialHull26FindFaceEndPointExclusionsERK7Vector3NSt8uint64_tENSt8uint32_tEd">
+<span class="target" id="classopensn_1_1_material_hull_1aa27d1d504b0454dcaafb285b22bacd33"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">FindFaceEndPointExclusions</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="structopensn_1_1_vector3.html#_CPPv4N6opensn7Vector3E" title="opensn::Vector3"><span class="n"><span class="pre">Vector3</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">point</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">owner_cell</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">face</span></span>, <span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">relative_tolerance</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">1.0e-10</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn12MaterialHull26FindFaceEndPointExclusionsERK7Vector3NSt8uint64_tENSt8uint32_tEd" title="Link to this definition"></a><br /></dt>
+<dd><p>Find the domain-boundary triangles to exclude for segments that end at a point of one face. </p>
+<p>The result is that of FindEndPointExclusions for a point inside the face, away from its edges, which can lie on no triangle of another face: only the triangles of the face are tested, found by a binary search, so the cost does not grow with the size of the hull. The search needs the triangles sorted by owner cell and face, as Extract gives them.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>point</strong> – End point of the segments, on the face. </p></li>
+<li><p><strong>owner_cell</strong> – Global id of the cell that emitted the face. </p></li>
+<li><p><strong>face</strong> – Index of the face in that cell. </p></li>
+<li><p><strong>relative_tolerance</strong> – Distance at which a triangle is matched, relative to its longest edge. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If the point lies on a triangle of the face between two materials. </p></li>
+<li><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If the triangles are not sorted by owner cell and face. </p></li>
+</ul>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Sorted indices into <a class="reference internal" href="#classopensn_1_1_material_hull_1acb39fa1f4f7739c13ee91ec747375bed"><span class="std std-ref">GetTriangles()</span></a> of the domain-boundary triangles of the face at the point; empty when the hull has no triangle of the face. </p>
 </dd>
 </dl>
 </dd></dl>

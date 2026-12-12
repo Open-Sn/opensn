@@ -92,6 +92,7 @@
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/data_types/vector3.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;array&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;limits&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
@@ -123,7 +124,7 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">owner_cell</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Face index in the owner cell.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">face</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Index of the triangle in the face, from face vertices side and side + 1 and the centroid.</span>
+<span class="w">  </span><span class="c1">/// Index of the side triangle in the face; 0 for a face with three vertices, kept whole.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">side</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="p">};</span>
 
@@ -135,10 +136,11 @@
 <span class="cm"> * surfaces as triangles: a face is kept when its two cells have different block ids or when it is</span>
 <span class="cm"> * a domain-boundary face, whose far side is the exterior.</span>
 <span class="cm"> *</span>
-<span class="cm"> * Every face is split into one triangle per edge around the face centroid. These are the side</span>
-<span class="cm"> * triangles of the piecewise-linear spatial discretization, so the hull is the surface the solver</span>
-<span class="cm"> * uses, including for non-planar faces, and a hull triangle is identified by the (cell, face,</span>
-<span class="cm"> * side) of a side triangle. A face with three vertices is split too, for uniformity.</span>
+<span class="cm"> * A face with more than three vertices is split into one triangle per edge around the face</span>
+<span class="cm"> * centroid. These are the side triangles of the piecewise-linear spatial discretization, so the</span>
+<span class="cm"> * hull is the surface the solver uses, including for non-planar faces, and a hull triangle is</span>
+<span class="cm"> * identified by the (cell, face, side) of a side triangle. A face with three vertices is planar</span>
+<span class="cm"> * and is one triangle, with side 0: splitting it would not change the surface.</span>
 <span class="cm"> *</span>
 <span class="cm"> * The hull of the whole mesh is replicated on every MPI rank and its triangles are sorted by</span>
 <span class="cm"> * (owner cell global id, face, side), so it does not depend on the partitioning. Its memory cost</span>
@@ -208,6 +210,17 @@
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">GetSize</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">size_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the memory held by the hull.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Memory of the triangles and block ids, in bytes.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetMemoryBytes</span><span class="p">()</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">triangles_</span><span class="p">.</span><span class="n">capacity</span><span class="p">()</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">HullTriangle</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">           </span><span class="n">block_ids_</span><span class="p">.</span><span class="n">capacity</span><span class="p">()</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Find the triangles that contain a point.</span>
 <span class="cm">   *</span>
 <span class="cm">   * A triangle is matched when it passes within relative_tolerance times its longest edge of the</span>
@@ -253,13 +266,50 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">FindEndPointExclusions</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">point</span><span class="p">,</span>
 <span class="w">                                                    </span><span class="kt">double</span><span class="w"> </span><span class="n">relative_tolerance</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0e-10</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Find the domain-boundary triangles to exclude for segments that end at a point of one face.</span>
+<span class="cm">   *</span>
+<span class="cm">   * The result is that of FindEndPointExclusions for a point inside the face, away from its</span>
+<span class="cm">   * edges, which can lie on no triangle of another face: only the triangles of the face are</span>
+<span class="cm">   * tested, found by a binary search, so the cost does not grow with the size of the hull. The</span>
+<span class="cm">   * search needs the triangles sorted by owner cell and face, as Extract gives them.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param point End point of the segments, on the face.</span>
+<span class="cm">   * \param owner_cell Global id of the cell that emitted the face.</span>
+<span class="cm">   * \param face Index of the face in that cell.</span>
+<span class="cm">   * \param relative_tolerance Distance at which a triangle is matched, relative to its longest</span>
+<span class="cm">   *        edge.</span>
+<span class="cm">   * \return Sorted indices into GetTriangles() of the domain-boundary triangles of the face at</span>
+<span class="cm">   *         the point; empty when the hull has no triangle of the face.</span>
+<span class="cm">   * \throw std::invalid_argument If the point lies on a triangle of the face between two</span>
+<span class="cm">   *        materials.</span>
+<span class="cm">   * \throw std::logic_error If the triangles are not sorted by owner cell and face.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">FindFaceEndPointExclusions</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">point</span><span class="p">,</span>
+<span class="w">                                                        </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">owner_cell</span><span class="p">,</span>
+<span class="w">                                                        </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">face</span><span class="p">,</span>
+<span class="w">                                                        </span><span class="kt">double</span><span class="w"> </span><span class="n">relative_tolerance</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0e-10</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
 <span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Select the end-point exclusions among the triangles found at a point.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param point End point of the segments.</span>
+<span class="cm">   * \param found Sorted indices of the triangles at the point.</span>
+<span class="cm">   * \return The domain-boundary triangles among them.</span>
+<span class="cm">   * \throw std::invalid_argument If one of them lies between two materials.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="n">SelectEndPointExclusions</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">point</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">found</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
 <span class="w">  </span><span class="c1">/// Triangles of the hull, sorted by owner cell, face and side.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">HullTriangle</span><span class="o">&gt;</span><span class="w"> </span><span class="n">triangles_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Sorted block ids of the materials, whose positions are the material indices.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">block_ids_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Diagonal of the bounding box of the triangles; zero for an empty hull.</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">size_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Whether the triangles are sorted by owner cell and face, as FindFaceEndPointExclusions needs.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">sorted_by_face_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 
 <span class="k">public</span><span class="o">:</span>
 <span class="w">  </span><span class="cm">/**</span>

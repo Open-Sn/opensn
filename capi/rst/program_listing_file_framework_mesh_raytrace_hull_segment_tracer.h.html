@@ -166,6 +166,46 @@
 <span class="w">  </span><span class="p">}</span>
 <span class="p">};</span>
 
+<span class="cm">/**</span>
+<span class="cm"> * Counts of the work done by a segment tracer, for monitoring.</span>
+<span class="cm"> * A tracer adds to them.</span>
+<span class="cm"> */</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">HullTraceCounters</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Number of segments traced.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">segments</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of tests against a box of a hierarchy or the rectangle of a direction-grid entry.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">box_tests</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of tests of a segment against a triangle.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">triangle_tests</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of crossings found, the excluded triangles left out.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">crossings</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of candidate sets collected with CollectCandidates.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">candidate_sets</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of tests of a box of the hierarchy while the candidate sets were collected.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">candidate_box_tests</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of triangles in the candidate sets.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">candidate_triangles</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Add the counts of another set of counters.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param other Counts to add.</span>
+<span class="cm">   * \return This set of counters.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">HullTraceCounters</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">+=</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">HullTraceCounters</span><span class="o">&amp;</span><span class="w"> </span><span class="n">other</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">segments</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">other</span><span class="p">.</span><span class="n">segments</span><span class="p">;</span>
+<span class="w">    </span><span class="n">box_tests</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">other</span><span class="p">.</span><span class="n">box_tests</span><span class="p">;</span>
+<span class="w">    </span><span class="n">triangle_tests</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">other</span><span class="p">.</span><span class="n">triangle_tests</span><span class="p">;</span>
+<span class="w">    </span><span class="n">crossings</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">other</span><span class="p">.</span><span class="n">crossings</span><span class="p">;</span>
+<span class="w">    </span><span class="n">candidate_sets</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">other</span><span class="p">.</span><span class="n">candidate_sets</span><span class="p">;</span>
+<span class="w">    </span><span class="n">candidate_box_tests</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">other</span><span class="p">.</span><span class="n">candidate_box_tests</span><span class="p">;</span>
+<span class="w">    </span><span class="n">candidate_triangles</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">other</span><span class="p">.</span><span class="n">candidate_triangles</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="o">*</span><span class="k">this</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+
 <span class="c1">/// Prepared form of a segment for the segment-triangle test.</span>
 <span class="k">struct</span><span class="w"> </span><span class="nc">HullSegmentFrame</span>
 <span class="p">{</span>
@@ -267,11 +307,78 @@
 <span class="cm">   * \param excluded_triangles Sorted indices of triangles to ignore, such as those returned by</span>
 <span class="cm">   *        MaterialHull::FindEndPointExclusions.</span>
 <span class="cm">   * \param crossings Crossings of the segments, overwritten.</span>
+<span class="cm">   * \param counters Counts of the work done, added to.</span>
 <span class="cm">   * \throw std::invalid_argument If excluded_triangles is not sorted.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">Trace</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">HullSegment</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">segments</span><span class="p">,</span>
 <span class="w">                     </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">excluded_triangles</span><span class="p">,</span>
-<span class="w">                     </span><span class="n">HullCrossings</span><span class="o">&amp;</span><span class="w"> </span><span class="n">crossings</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">                     </span><span class="n">HullCrossings</span><span class="o">&amp;</span><span class="w"> </span><span class="n">crossings</span><span class="p">,</span>
+<span class="w">                     </span><span class="n">HullTraceCounters</span><span class="o">&amp;</span><span class="w"> </span><span class="n">counters</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Find every crossing of each segment with the hull, without counting the work done.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param segments Segments to trace.</span>
+<span class="cm">   * \param excluded_triangles Sorted indices of triangles to ignore.</span>
+<span class="cm">   * \param crossings Crossings of the segments, overwritten.</span>
+<span class="cm">   * \throw std::invalid_argument If excluded_triangles is not sorted.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Trace</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">HullSegment</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">segments</span><span class="p">,</span>
+<span class="w">             </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">excluded_triangles</span><span class="p">,</span>
+<span class="w">             </span><span class="n">HullCrossings</span><span class="o">&amp;</span><span class="w"> </span><span class="n">crossings</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">HullTraceCounters</span><span class="w"> </span><span class="n">counters</span><span class="p">;</span>
+<span class="w">    </span><span class="n">Trace</span><span class="p">(</span><span class="n">segments</span><span class="p">,</span><span class="w"> </span><span class="n">excluded_triangles</span><span class="p">,</span><span class="w"> </span><span class="n">crossings</span><span class="p">,</span><span class="w"> </span><span class="n">counters</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Collect the triangles that a segment from a point of a box to an apex can cross.</span>
+<span class="cm">   *</span>
+<span class="cm">   * The set may hold triangles that no such segment crosses, but misses none that Trace would</span>
+<span class="cm">   * report. This is for groups of segments that share their end point and start close to one</span>
+<span class="cm">   * another, such as the paths from the quadrature points of a cell to a point source: the hull</span>
+<span class="cm">   * is searched once for the group, and TraceCandidates then tests each segment against the set.</span>
+<span class="cm">   * The default implementation returns every triangle.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param lower Lower corner of the box of the start points.</span>
+<span class="cm">   * \param upper Upper corner of the box of the start points.</span>
+<span class="cm">   * \param apex End point of the segments.</span>
+<span class="cm">   * \param excluded_triangles Sorted indices of triangles to leave out.</span>
+<span class="cm">   * \param candidates Indices of the candidate triangles, overwritten.</span>
+<span class="cm">   * \param counters Counts of the work done, added to.</span>
+<span class="cm">   * \throw std::invalid_argument If excluded_triangles is not sorted, or if lower exceeds upper</span>
+<span class="cm">   *        on an axis.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">CollectCandidates</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lower</span><span class="p">,</span>
+<span class="w">                                 </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">upper</span><span class="p">,</span>
+<span class="w">                                 </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">apex</span><span class="p">,</span>
+<span class="w">                                 </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">excluded_triangles</span><span class="p">,</span>
+<span class="w">                                 </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">candidates</span><span class="p">,</span>
+<span class="w">                                 </span><span class="n">HullTraceCounters</span><span class="o">&amp;</span><span class="w"> </span><span class="n">counters</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the memory held by the search structure of the tracer.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Memory in bytes, without the hull the tracer shares; zero for a tracer without a</span>
+<span class="cm">   *         search structure.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetMemoryBytes</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Find every crossing of each segment with a set of candidate triangles.</span>
+<span class="cm">   *</span>
+<span class="cm">   * With the candidates of a box and an apex, the crossings are those that Trace reports for</span>
+<span class="cm">   * segments that start in the box and end at the apex.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param segments Segments to trace.</span>
+<span class="cm">   * \param candidates Indices of the triangles to test, from CollectCandidates.</span>
+<span class="cm">   * \param crossings Crossings of the segments, overwritten.</span>
+<span class="cm">   * \param counters Counts of the work done, added to.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">TraceCandidates</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">HullSegment</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">segments</span><span class="p">,</span>
+<span class="w">                       </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">candidates</span><span class="p">,</span>
+<span class="w">                       </span><span class="n">HullCrossings</span><span class="o">&amp;</span><span class="w"> </span><span class="n">crossings</span><span class="p">,</span>
+<span class="w">                       </span><span class="n">HullTraceCounters</span><span class="o">&amp;</span><span class="w"> </span><span class="n">counters</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Compute the length of each segment in each material.</span>
@@ -297,20 +404,21 @@
 <span class="w">                    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">start_materials</span><span class="p">,</span>
 <span class="w">                    </span><span class="n">HullCrossings</span><span class="o">&amp;</span><span class="w"> </span><span class="n">scratch</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
-<span class="k">protected</span><span class="o">:</span>
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Test one triangle against a segment and append the crossing, if any.</span>
 <span class="cm">   *</span>
 <span class="cm">   * \param frame Segment, prepared.</span>
 <span class="cm">   * \param triangle Index of the triangle in the hull.</span>
-<span class="cm">   * \param excluded_triangles Sorted indices of triangles to ignore.</span>
+<span class="cm">   * \param excluded_triangles Sorted indices of triangles that are not appended.</span>
 <span class="cm">   * \param crossings Crossings to which the crossing is appended.</span>
+<span class="cm">   * \throw std::invalid_argument If triangle is not the index of a triangle of the hull.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">TestTriangle</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">HullSegmentFrame</span><span class="o">&amp;</span><span class="w"> </span><span class="n">frame</span><span class="p">,</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">TestTriangle</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">HullSegmentFrame</span><span class="o">&amp;</span><span class="w"> </span><span class="n">frame</span><span class="p">,</span>
 <span class="w">                    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">triangle</span><span class="p">,</span>
 <span class="w">                    </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">excluded_triangles</span><span class="p">,</span>
 <span class="w">                    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">HullCrossing</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">crossings</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
+<span class="k">protected</span><span class="o">:</span>
 <span class="w">  </span><span class="c1">/// Traced hull.</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">MaterialHull</span><span class="o">&gt;</span><span class="w"> </span><span class="n">hull_</span><span class="p">;</span>
 
@@ -321,16 +429,15 @@
 <span class="cm">   * \param backend "bvh" (bounding volume hierarchy) or "brute_force" (every triangle is tested,</span>
 <span class="cm">   *        for verification).</span>
 <span class="cm">   * \param hull Hull to trace.</span>
+<span class="cm">   * \param bvh_leaf_size Largest number of triangles in a leaf of the hierarchy; zero selects</span>
+<span class="cm">   *        the default of BVHSegmentTracer.</span>
 <span class="cm">   * \return Tracer of the hull.</span>
 <span class="cm">   * \throw std::invalid_argument If backend is unknown or hull is null.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">HullSegmentTracer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">Create</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">backend</span><span class="p">,</span>
-<span class="w">                                                   </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">MaterialHull</span><span class="o">&gt;</span><span class="w"> </span><span class="n">hull</span><span class="p">);</span>
+<span class="w">                                                   </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">MaterialHull</span><span class="o">&gt;</span><span class="w"> </span><span class="n">hull</span><span class="p">,</span>
+<span class="w">                                                   </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">bvh_leaf_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
 
-<span class="w">  </span><span class="c1">/// Start material of a segment whose crossings are not consistent.</span>
-<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">INVALID_MATERIAL</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;::</span><span class="n">max</span><span class="p">();</span>
-
-<span class="k">protected</span><span class="o">:</span>
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Sort the crossings of a segment by fraction and then by triangle.</span>
 <span class="cm">   *</span>
@@ -338,15 +445,28 @@
 <span class="cm">   * \param first Position of the first crossing of the segment; the crossings from there to the</span>
 <span class="cm">   *        end are sorted.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">SortCrossings</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">HullCrossing</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">crossings</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">first</span><span class="p">);</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">SortCrossings</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">HullCrossing</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">crossings</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">first</span><span class="p">);</span>
 
+<span class="w">  </span><span class="c1">/// Start material of a segment whose crossings are not consistent.</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">INVALID_MATERIAL</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;::</span><span class="n">max</span><span class="p">();</span>
+
+<span class="k">protected</span><span class="o">:</span>
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Check that a list of excluded triangles is sorted.</span>
 <span class="cm">   *</span>
 <span class="cm">   * \param excluded_triangles Indices of triangles to ignore.</span>
 <span class="cm">   * \throw std::invalid_argument If excluded_triangles is not sorted.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckExcludedTriangles</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">excluded_triangles</span><span class="p">);</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">CheckExcludedTriangles</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">excluded_triangles</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check that the box of CollectCandidates is a box.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param lower Lower corner of the box.</span>
+<span class="cm">   * \param upper Upper corner of the box.</span>
+<span class="cm">   * \throw std::invalid_argument If lower exceeds upper on an axis, or a coordinate is NaN.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckCandidateBox</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lower</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">upper</span><span class="p">);</span>
 <span class="p">};</span>
 
 <span class="cm">/**</span>

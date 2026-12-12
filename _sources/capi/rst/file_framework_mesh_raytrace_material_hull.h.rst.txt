@@ -32,6 +32,8 @@ Includes
 
 - ``array`` (:ref:`file_framework_data_types_byte_array.h`)
 
+- ``cstddef``
+
 - ``cstdint``
 
 - ``framework/data_types/vector3.h`` (:ref:`file_framework_data_types_vector3.h`)
@@ -49,6 +51,8 @@ Included By
 
 
 - :ref:`file_framework_mesh_raytrace_hull_segment_tracer.h`
+
+- :ref:`file_modules_linear_boltzmann_solvers_uncollided_problem_uncollided_problem.h`
 
 
 

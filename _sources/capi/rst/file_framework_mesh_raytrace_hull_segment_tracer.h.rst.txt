@@ -58,6 +58,10 @@ Included By
 
 - :ref:`file_framework_mesh_raytrace_bvh_segment_tracer.h`
 
+- :ref:`file_framework_mesh_raytrace_direction_grid_tracer.h`
+
+- :ref:`file_modules_linear_boltzmann_solvers_uncollided_problem_uncollided_problem.h`
+
 
 
 
@@ -79,6 +83,8 @@ Classes
 - :ref:`exhale_struct_structopensn_1_1_hull_segment`
 
 - :ref:`exhale_struct_structopensn_1_1_hull_segment_frame`
+
+- :ref:`exhale_struct_structopensn_1_1_hull_trace_counters`
 
 - :ref:`exhale_class_classopensn_1_1_hull_segment_tracer`
 

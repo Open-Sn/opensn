@@ -72,8 +72,15 @@ Program Listing for File point_source.h
      const std::vector<Subscriber>& GetSubscribers() const { return subscribers_; }
    
      const Vector3& GetLocation() const { return location_; }
+     /// Return the group strengths; empty when the source is given by a strength function.
      const std::vector<double>& GetStrength() const { return strength_; }
      std::vector<double> GetStrength(double time, unsigned int num_groups) const;
+     /// Check whether the source has a finite start time or end time.
+     bool HasTimeWindow() const
+     {
+       return start_time_ != -std::numeric_limits<double>::infinity() or
+              end_time_ != std::numeric_limits<double>::infinity();
+     }
      bool IsActive(double time) const;
    
    private:
