@@ -1043,21 +1043,29 @@ LBSProblem::CheckConfigurationErrors(std::vector<std::string>& errors) const
     errors.emplace_back(std::to_string(cells_without_xs) +
                         " cells encountered with an invalid material id.");
 
+  bool has_fewer_groups = false;
   for (const auto& [block_id, xs] : xs_map)
     if (xs->GetNumGroups() < num_groups_)
+    {
+      has_fewer_groups = true;
       errors.emplace_back("Cross-sections for block \"" + std::to_string(block_id) +
                           "\" have fewer groups (" + std::to_string(xs->GetNumGroups()) +
                           ") than the simulation (" + std::to_string(num_groups_) +
                           "). Cross-sections must have at least as many groups as the simulation.");
+    }
 
-  // Every material must agree on the particle species of each group.
-  try
+  // Every material must agree on the particle species of each simulated group. A material with
+  // fewer groups than the simulation is already refused above.
+  if (not has_fewer_groups)
   {
-    CheckUntypedMaterials(xs_map, ResolveParticleTypes(xs_map, num_groups_));
-  }
-  catch (const std::invalid_argument& error)
-  {
-    errors.emplace_back(error.what());
+    try
+    {
+      CheckUntypedMaterials(xs_map, ResolveParticleTypes(xs_map, num_groups_));
+    }
+    catch (const std::invalid_argument& error)
+    {
+      errors.emplace_back(error.what());
+    }
   }
 
   // Cross sections that provide energy bounds must agree on the boundaries between the simulated
@@ -1276,12 +1284,14 @@ LBSProblem::ResolveParticleTypes(const BlockID2XSMap& xs_map, const unsigned int
                     types.end(),
                     [](const ParticleType type) { return type == ParticleType::UNKNOWN; }))
       continue;
-    if (types.size() != num_groups)
+    if (types.size() < num_groups)
       throw std::invalid_argument(
         "Material on block " + std::to_string(block_id) +
         ": particle types are incompatible with the configured number of groups (" +
         std::to_string(types.size()) + " entries for " + std::to_string(num_groups) + " groups).");
 
+    // Only the simulated groups, the first num_groups, are resolved. The groups of a material
+    // beyond them are not simulated.
     for (unsigned int g = 0; g < num_groups; ++g)
     {
       if (types[g] == ParticleType::UNKNOWN)

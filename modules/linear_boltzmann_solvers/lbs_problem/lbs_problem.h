@@ -231,10 +231,12 @@ public:
   const std::vector<ParticleType>& GetParticleTypes() const { return particle_types_; }
 
   /**
-   * Resolves the particle species of each of the num_groups groups from the materials of xs_map.
-   * Materials without particle types, and unknown entries, do not override a known species.
-   * Throws std::invalid_argument when two materials assign different known species to a group,
-   * or when a material with a known species does not give one per group.
+   * Resolves the particle species of each of the num_groups groups from the materials of xs_map,
+   * using the first num_groups entries of each material's particle types; the entries of groups
+   * beyond them are ignored. Materials without particle types, and unknown entries, do not
+   * override a known species. Throws std::invalid_argument when two materials assign different
+   * known species to a group, or when a material with a known species has fewer entries than
+   * num_groups.
    */
   static std::vector<ParticleType> ResolveParticleTypes(const BlockID2XSMap& xs_map,
                                                         unsigned int num_groups);

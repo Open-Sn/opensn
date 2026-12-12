@@ -666,16 +666,33 @@ DiscreteOrdinatesProblem::CheckCSDA(std::vector<std::string>& errors) const
     errors.emplace_back(
       "CSDA supports at most two disjoint nonzero-stopping-power ranges across all materials.");
 
+  // CSDA needs the particle types of a material, when it has them, for exactly the simulated
+  // groups.
+  const bool particle_types_mismatch =
+    std::any_of(xs_map.begin(),
+                xs_map.end(),
+                [this](const auto& block_xs)
+                {
+                  const auto& types = block_xs.second->GetParticleTypes();
+                  return not types.empty() and types.size() != num_groups_;
+                });
+  if (particle_types_mismatch)
+    errors.emplace_back(
+      "CSDA particle metadata is incompatible with the configured number of groups.");
+
   // The problem's particle-species map. LBSProblem::CheckConfigurationErrors reports a map that
   // cannot be resolved.
   std::vector<ParticleType> particle_types;
-  try
+  if (not particle_types_mismatch)
   {
-    particle_types = ResolveParticleTypes(xs_map, num_groups_);
-  }
-  catch (const std::invalid_argument&)
-  {
-    particle_types.clear();
+    try
+    {
+      particle_types = ResolveParticleTypes(xs_map, num_groups_);
+    }
+    catch (const std::invalid_argument&)
+    {
+      particle_types.clear();
+    }
   }
   if (not particle_types.empty())
     for (const auto& [g_begin, g_end] : charged_ranges)
