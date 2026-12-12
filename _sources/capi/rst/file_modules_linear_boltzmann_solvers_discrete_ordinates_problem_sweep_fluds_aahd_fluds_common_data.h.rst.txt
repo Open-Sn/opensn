@@ -38,6 +38,8 @@ Includes
 
 - ``map`` (:ref:`file_framework_math_spatial_discretization_cell_mappings_cell_mapping.h`)
 
+- ``memory`` (:ref:`file_framework_utils_memory.h`)
+
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/aahd_structs.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_aahd_structs.h`)
 
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/fluds_common_data.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_fluds_common_data.h`)
@@ -46,7 +48,7 @@ Includes
 
 - ``stdexcept``
 
-- ``unordered_map``
+- ``vector`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`)
 
 
 
@@ -74,7 +76,7 @@ Classes
 
 - :ref:`exhale_struct_structopensn_1_1_a_a_h_d___delayed_incoming_node`
 
-- :ref:`exhale_struct_structopensn_1_1_face_node_hash`
+- :ref:`exhale_class_classopensn_1_1_a_a_h_d___face_node_layout`
 
 - :ref:`exhale_class_classopensn_1_1_a_a_h_d___f_l_u_d_s_common_data`
 

@@ -128,6 +128,20 @@
 <span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">SweepChunk</span><span class="o">::</span><span class="n">Sweep</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Sweep</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">cell_local_ids</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">angle_set_id</span><span class="p">);</span>
 
+<span class="w">  </span><span class="c1">/// Point the kernel arguments at the current angular-flux storage.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">BeginSweep</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Leaves the angular flux unchanged. A sweep runs every task, and the kernel saves every node of</span>
+<span class="cm">   * each (cell, direction, group) it solves when it saves the angular flux, so the sweep overwrites</span>
+<span class="cm">   * every stored value. The kernels do not read the stored values, and CopyDestinationPsiToHost</span>
+<span class="cm">   * then overwrites the host copy.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ZeroDestinationPsi</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{}</span>
+
+<span class="w">  </span><span class="c1">/// Copy the groupset's angular flux from the device to the host.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyDestinationPsiToHost</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+
 <span class="k">private</span><span class="o">:</span>
 <span class="w">  </span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">problem_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CBCD_AngleSet</span><span class="o">*&gt;</span><span class="w"> </span><span class="n">angle_sets_</span><span class="p">;</span>

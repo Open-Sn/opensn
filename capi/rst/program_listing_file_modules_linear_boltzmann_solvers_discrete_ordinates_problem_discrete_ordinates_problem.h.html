@@ -94,6 +94,7 @@
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/boundary_definition.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/boundary_bank.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/psi_local_storage.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/mesh/mesh/mesh.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/parameters/parameter_block.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;map&gt;</span>
@@ -235,17 +236,22 @@
 <span class="cm">   * restart I/O, and angular-flux I/O. User-facing Python APIs expose copies or field</span>
 <span class="cm">   * functions rather than mutable access to this storage.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="c1">/// Read/write access to newest updated angular flux vector.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">GetPsiNewLocal</span><span class="p">();</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Read/write access to the angular flux. See PsiLocalStorage for the layout.</span>
+<span class="cm">   *</span>
+<span class="cm">   * In time-dependent mode this is the only stored angular flux. It holds psi^n, which every sweep</span>
+<span class="cm">   * of a time step reads, until the last sweep of the step overwrites it with psi^{n+1}.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">PsiLocalStorage</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetPsiNewLocal</span><span class="p">();</span>
 
-<span class="w">  </span><span class="c1">/// Read access to newest updated angular flux vector.</span>
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">GetPsiNewLocal</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Read access to the angular flux.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">PsiLocalStorage</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetPsiNewLocal</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
-<span class="w">  </span><span class="c1">/// Read/write access to newest updated angular flux vector.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">GetPsiOldLocal</span><span class="p">();</span>
-
-<span class="w">  </span><span class="c1">/// Read access to previous angular flux vector.</span>
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">GetPsiOldLocal</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Create angular-flux storage with the layout of GetPsiNewLocal(), with only groupset</span>
+<span class="cm">   * `groupset_id` allocated (zeroed). Time-dependent sweep chunks use it as scratch storage.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">PsiLocalStorage</span><span class="o">&gt;</span><span class="w"> </span><span class="n">CreateAngularFluxStorage</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="c1">/// Read/write access to cellwise scalar CSDA slope moments \phi_{E,g}.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetPhiENewLocal</span><span class="p">();</span>
@@ -253,8 +259,33 @@
 <span class="w">  </span><span class="c1">/// Read access to cellwise scalar CSDA slope moments \phi_{E,g}.</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetPhiENewLocal</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
+<span class="w">  </span><span class="c1">/// Sets the stored angular flux to zero. This replaces it, so it ends a mixed angular flux.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ZeroPsi</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Sets the incoming lagged angular flux of every groupset to zero: the values that a sweep reads</span>
+<span class="cm">   * across cycles and opposing reflecting boundaries, such as a classic Richardson AAH sweep.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ZeroIncomingDelayedPsi</span><span class="p">();</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ZeroPhiE</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Whether the stored angular flux mixes two time levels. A time step marks it when it fails</span>
+<span class="cm">   * after its final sweeps began to overwrite psi^n with psi^{n+1}: some groupsets may then hold</span>
+<span class="cm">   * psi^{n+1} and others psi^n. Every transient solver refuses to step, and WriteRestartData()</span>
+<span class="cm">   * refuses to write, until the angular flux is replaced: by ZeroPsi(), by a restart read that</span>
+<span class="cm">   * sets the angular flux of every groupset on every rank, by a solve that completes</span>
+<span class="cm">   * (RecordBoundaryInflow()), or by releasing the storage.</span>
+<span class="cm">   * Local: a step can fail on some ranks only. The refusals use IsAngularFluxMixedOnAnyRank(), so</span>
+<span class="cm">   * that every rank takes the same decision.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsAngularFluxMixed</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">angular_flux_mixed_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Whether the stored angular flux is mixed (IsAngularFluxMixed()) on any rank. Collective.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsAngularFluxMixedOnAnyRank</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Marks the stored angular flux as mixing two time levels. See IsAngularFluxMixed().</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">MarkAngularFluxMixed</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">angular_flux_mixed_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">SaveAngularFluxEnabled</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">options_</span><span class="p">.</span><span class="n">save_angular_flux</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
@@ -263,9 +294,6 @@
 <span class="w">  </span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetMaxGroupsetSize</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetMaxAngleSetSize</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
-
-<span class="w">  </span><span class="c1">/// Copy psi_new to psi_old</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">UpdatePsiOld</span><span class="p">();</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * @name Balance and output helpers</span>
@@ -309,6 +337,9 @@
 <span class="cm">   * boundary. Solvers call it when a solve completes, before an adjoint solution is reoriented, so</span>
 <span class="cm">   * the record is indexed by sweep direction and holds the values of that solve whatever the</span>
 <span class="cm">   * boundaries are changed to afterward. Does nothing without a stored angular flux. Local.</span>
+<span class="cm">   *</span>
+<span class="cm">   * The completed solve wrote the whole stored angular flux, so this also ends a mixed angular</span>
+<span class="cm">   * flux (IsAngularFluxMixed()).</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">RecordBoundaryInflow</span><span class="p">();</span>
 
@@ -317,6 +348,21 @@
 
 <span class="w">  </span><span class="c1">/// Whether the stored angular flux has the boundary inflow record of the solve that produced it.</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">HasBoundaryInflow</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">boundary_inflow_</span><span class="p">.</span><span class="n">empty</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Whether the boundary inflow record is at the time of the stored angular flux. A time step with</span>
+<span class="cm">   * theta &lt; 1 records it at t^{n+theta}, where its sweeps evaluated the boundaries, while the</span>
+<span class="cm">   * stored angular flux is at t^{n+1}: boundary sources then hold their value at t^{n+theta}, and</span>
+<span class="cm">   * reflecting boundaries the reflection of psi^{n+1}, which is not what the sweeps used. True for</span>
+<span class="cm">   * steady-state solves and for time steps with theta = 1.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsBoundaryInflowAtSolutionTime</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">boundary_inflow_at_solution_time_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Returns the type that boundary `boundary_id` had in the solve that recorded the boundary</span>
+<span class="cm">   * inflow. Boundary options set after that solve do not change it. Requires HasBoundaryInflow().</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">LBSBoundaryType</span><span class="w"> </span><span class="nf">GetBoundaryInflowType</span><span class="p">(</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">boundary_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Returns the recorded incoming angular flux at face node `fi` of boundary face `face` of local</span>
@@ -512,6 +558,11 @@
 <span class="w">                              </span><span class="kt">bool</span><span class="w"> </span><span class="n">allow_transient_initialization_from_steady</span><span class="p">,</span>
 <span class="w">                              </span><span class="kt">bool</span><span class="w"> </span><span class="n">repartitioned</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">WriteProblemRestartData</span><span class="p">(</span><span class="n">hid_t</span><span class="w"> </span><span class="n">file_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Ends a mixed angular flux if the restart that was read replaced the angular flux.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">RestartDataRead</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Throws std::logic_error on every rank if the stored angular flux mixes two time levels on</span>
+<span class="w">  </span><span class="c1">/// any rank. Collective.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckRestartWritable</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ResetDerivedSolutionVectors</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Parses one boundary-condition block into `definitions`.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ParseBoundaryDefinition</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">InputParameters</span><span class="o">&amp;</span><span class="w"> </span><span class="n">params</span><span class="p">,</span>
@@ -564,8 +615,8 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">max_angleset_size_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Max group-set size.</span>
 <span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">max_groupset_size_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">psi_new_local_</span><span class="p">;</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">psi_old_local_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Angular flux. Created in BuildRuntimeData; CPU or GPU storage by use_gpus_.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">PsiLocalStorage</span><span class="o">&gt;</span><span class="w"> </span><span class="n">psi_new_local_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">phi_e_new_local_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">SweepChunkMode</span><span class="o">&gt;</span><span class="w"> </span><span class="n">sweep_chunk_mode_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">uncollided_flux_file_</span><span class="p">;</span>
@@ -579,10 +630,21 @@
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">uncollided_outflow_rate_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">uncollided_flux_applied_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">adjoint_solution_reoriented_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Whether the stored angular flux mixes two time levels. See IsAngularFluxMixed().</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">angular_flux_mixed_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Whether the restart being read set the angular flux of every groupset on every rank. The</span>
+<span class="cm">   * marker of a mixed angular flux is cleared only once the whole read succeeded.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">restart_replaced_angular_flux_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// First face-node slot of each boundary face, keyed by (cell local id, face index).</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">boundary_inflow_slots_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Per groupset, the boundary inflow at each face-node slot, direction, and group.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">boundary_inflow_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// The type of every boundary in the solve that recorded boundary_inflow_, keyed by boundary ID.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="kt">uint64_t</span><span class="p">,</span><span class="w"> </span><span class="n">LBSBoundaryType</span><span class="o">&gt;</span><span class="w"> </span><span class="n">boundary_inflow_types_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Whether boundary_inflow_ is at the time of the stored angular flux.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">boundary_inflow_at_solution_time_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">AGSLinearSolver</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ags_solver_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">WGSContext</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">wgs_contexts_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">LinearSolver</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">wgs_solvers_</span><span class="p">;</span>
@@ -621,15 +683,15 @@
 <span class="w">                      </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="kt">uint64_t</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">SweepBoundary</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">boundaries</span><span class="p">,</span>
 <span class="w">                      </span><span class="kt">int</span><span class="w"> </span><span class="n">maximum_message_size</span><span class="p">,</span>
 <span class="w">                      </span><span class="k">const</span><span class="w"> </span><span class="n">SweepCommunicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_communicator</span><span class="p">);</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">SweepChunk</span><span class="o">&gt;</span><span class="w"> </span><span class="n">CreateAAHD_SweepChunk</span><span class="p">(</span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">);</span>
+<span class="w">  </span><span class="c1">/// Creates the device AAH sweep chunk, the time-dependent one if `time_dependent`.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">SweepChunk</span><span class="o">&gt;</span><span class="w"> </span><span class="n">CreateAAHD_SweepChunk</span><span class="p">(</span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="p">);</span>
 
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">FLUDS</span><span class="o">&gt;</span><span class="w"> </span><span class="n">CreateCBCD_FLUDS</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_groups</span><span class="p">,</span>
 <span class="w">                                          </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_angles</span><span class="p">,</span>
 <span class="w">                                          </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_local_cells</span><span class="p">,</span>
 <span class="w">                                          </span><span class="k">const</span><span class="w"> </span><span class="n">FLUDSCommonData</span><span class="o">&amp;</span><span class="w"> </span><span class="n">common_data</span><span class="p">,</span>
 <span class="w">                                          </span><span class="k">const</span><span class="w"> </span><span class="n">UnknownManager</span><span class="o">&amp;</span><span class="w"> </span><span class="n">psi_uk_man</span><span class="p">,</span>
-<span class="w">                                          </span><span class="k">const</span><span class="w"> </span><span class="n">SpatialDiscretization</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sdm</span><span class="p">,</span>
-<span class="w">                                          </span><span class="kt">bool</span><span class="w"> </span><span class="n">save_angular_flux</span><span class="p">);</span>
+<span class="w">                                          </span><span class="k">const</span><span class="w"> </span><span class="n">SpatialDiscretization</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sdm</span><span class="p">);</span>
 
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">AngleSet</span><span class="o">&gt;</span>
 <span class="w">  </span><span class="n">CreateCBCD_AngleSet</span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">id</span><span class="p">,</span>
@@ -641,6 +703,11 @@
 <span class="w">                      </span><span class="k">const</span><span class="w"> </span><span class="n">SweepCommunicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_communicator</span><span class="p">);</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">SweepChunk</span><span class="o">&gt;</span><span class="w"> </span><span class="n">CreateCBCDSweepChunk</span><span class="p">(</span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">);</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Configures the angular-flux storage for the current angle sets and allocates or releases each</span>
+<span class="cm">   * groupset's angular flux for the current mode and options. Runs after the angle sets</span>
+<span class="cm">   * exist and, on GPUs, after SortAngleSetsAngleIndices has ordered them.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">UpdateAngularFluxStorage</span><span class="p">();</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">TransformAdjointSolutionOrientation</span><span class="p">();</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">UpdateAngularFluxFieldFunction</span><span class="p">(</span><span class="n">FieldFunctionGridBased</span><span class="o">&amp;</span><span class="w"> </span><span class="n">ff</span><span class="p">,</span>

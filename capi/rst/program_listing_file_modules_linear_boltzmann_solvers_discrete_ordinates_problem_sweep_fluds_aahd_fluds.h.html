@@ -237,8 +237,6 @@
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AllocateDelayedPrelocIOutgoingPsi</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Allocate non-local outgoing psi storage.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AllocateOutgoingPsi</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{}</span>
-<span class="w">  </span><span class="c1">/// Allocate memory for save angular flux if needed.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AllocateSaveAngularFlux</span><span class="p">(</span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">problem</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">);</span>
 <span class="w">  </span><span class="c1">/// \}</span>
 
 <span class="w">  </span><span class="c1">/// \name Size getters</span>
@@ -291,22 +289,12 @@
 <span class="w">  </span><span class="n">AAHD_FLUDSPointerSet</span><span class="w"> </span><span class="nf">GetDevicePointerSet</span><span class="p">();</span>
 <span class="w">  </span><span class="c1">/// Copy non-local outgoing and delayed local psi from device to host.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyPsiFromDevice</span><span class="p">();</span>
-<span class="w">  </span><span class="c1">/// Copy save angular flux from device to host.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopySaveAngularFluxFromDevice</span><span class="p">();</span>
-<span class="w">  </span><span class="c1">/// Copy save angular flux from host contiguous buffer to destination psi.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopySaveAngularFluxToDestinationPsi</span><span class="p">(</span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">problem</span><span class="p">,</span>
-<span class="w">                                           </span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span>
-<span class="w">                                           </span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">);</span>
 <span class="w">  </span><span class="c1">/// \}</span>
 
 <span class="w">  </span><span class="c1">/// Get reference to the common data</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">AAHD_FLUDSCommonData</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetCommonData</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">common_data_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 <span class="w">  </span><span class="c1">/// Get reference to stream.</span>
 <span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">Stream</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetStream</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">stream_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
-<span class="w">  </span><span class="c1">/// Get saved angular flux device pointer.</span>
-<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">GetSavedAngularFluxDevicePointer</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">save_angular_flux_</span><span class="p">.</span><span class="n">device_storage</span><span class="p">.</span><span class="n">get</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
-<span class="w">  </span><span class="c1">/// Check if the FLUDS has save angular flux storage.</span>
-<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">HasSaveAngularFlux</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">save_angular_flux_</span><span class="p">.</span><span class="n">host_storage</span><span class="p">.</span><span class="n">empty</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 
 <span class="k">protected</span><span class="o">:</span>
 <span class="w">  </span><span class="cm">/**</span>
@@ -333,9 +321,6 @@
 <span class="w">  </span><span class="n">AAHD_NonLocalDelayedBank</span><span class="w"> </span><span class="n">nonlocal_delayed_incoming_psi_bank_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Non-local bank for outgoing angular fluxes.</span>
 <span class="w">  </span><span class="n">AAHD_NonLocalBank</span><span class="w"> </span><span class="n">nonlocal_outgoing_psi_bank_</span><span class="p">;</span>
-
-<span class="w">  </span><span class="c1">/// Storage for saved angular fluxes.</span>
-<span class="w">  </span><span class="n">AAHD_Bank</span><span class="w"> </span><span class="n">save_angular_flux_</span><span class="p">;</span>
 
 <span class="w">  </span><span class="c1">/// Stream for asynchronous operations.</span>
 <span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">Stream</span><span class="w"> </span><span class="n">stream_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">crb</span><span class="o">::</span><span class="n">Stream</span><span class="o">::</span><span class="n">get_null_stream</span><span class="p">();</span>

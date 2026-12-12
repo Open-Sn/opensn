@@ -131,12 +131,43 @@
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">PostSolveCallback</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">RebuildAngularFluxFromConvergedPhi</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">include_rhs_time_term</span><span class="p">,</span>
 <span class="w">                                          </span><span class="kt">bool</span><span class="w"> </span><span class="n">zero_incoming_delayed_psi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Sweeps once with the converged flux moments of a time step and overwrites the stored angular</span>
+<span class="cm">   * flux psi^n of the groupset with psi^{n+1}. The flux moments become those of the sweep. Its</span>
+<span class="cm">   * sources go to scratch, so the source moments are left unchanged. The sweeps of the step read</span>
+<span class="cm">   * psi^n, so this must be the last sweep of the step.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AdvanceAngularFlux</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Makes PostSolveCallback skip the final sweep of a Krylov solve, and RebuildsFluxAfterSolve()</span>
+<span class="cm">   * return false so that the solver copies its solution to phi_new. A time step sets it while it</span>
+<span class="cm">   * solves because AdvanceAngularFlux() does that sweep once, after the groupsets have converged.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">DeferFinalSweep</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="k">defer</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">defer_final_sweep_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">defer</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 <span class="w">  </span><span class="n">SweepStats</span><span class="w"> </span><span class="nf">GetAccumulatedSweepStats</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">sweep_stats_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ResetAccumulatedSweepStats</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">sweep_stats_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{};</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">SweepChunk</span><span class="o">&gt;</span><span class="w"> </span><span class="n">sweep_chunk</span><span class="p">;</span>
 <span class="w">  </span><span class="n">SweepScheduler</span><span class="w"> </span><span class="n">sweep_scheduler</span><span class="p">;</span>
 <span class="w">  </span><span class="n">SweepStats</span><span class="w"> </span><span class="n">sweep_stats_</span><span class="p">;</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Sets the sources of a sweep that rebuilds the angular flux from the converged flux moments and</span>
+<span class="cm">   * returns their scope. Rank-local.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">SetRebuildSources</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">zero_incoming_delayed_psi</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// The rank-local part of ApplyInverseTransportOperator: zeroes the outflow tallies and the sweep</span>
+<span class="w">  </span><span class="c1">/// destinations.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">PrepareSweep</span><span class="p">(</span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">scope</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// The communicating part of ApplyInverseTransportOperator: the sweep that PrepareSweep prepared.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">RunPreparedSweep</span><span class="p">();</span>
+
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">defer_final_sweep_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="p">};</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>

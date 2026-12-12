@@ -221,14 +221,8 @@
 
 <dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem14psi_new_local_E">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1acf4571a0928f4bbba222b6ac754294c6"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">psi_new_local_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem14psi_new_local_E" title="Link to this definition"></a><br /></dt>
-<dd><p>Max level size. </p>
-</dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem14psi_old_local_E">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a358cc0a67b8f2e15bb31c29b032fa9f7"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">psi_old_local_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem14psi_old_local_E" title="Link to this definition"></a><br /></dt>
-<dd><p>Max level size. </p>
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1aa318d0e1d910fdc9c9e88b7020490fac"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">unique_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_psi_local_storage.html#_CPPv4N6opensn15PsiLocalStorageE" title="opensn::PsiLocalStorage"><span class="n"><span class="pre">PsiLocalStorage</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">psi_new_local_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem14psi_new_local_E" title="Link to this definition"></a><br /></dt>
+<dd><p>Angular flux. Created in BuildRuntimeData; CPU or GPU storage by use_gpus_. </p>
 </dd></dl>
 
 <dl class="cpp var">
@@ -298,6 +292,19 @@
 </dd></dl>
 
 <dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem19angular_flux_mixed_E">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a1cf7c855c0bf030f7271a86863315580"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">angular_flux_mixed_</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">false</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem19angular_flux_mixed_E" title="Link to this definition"></a><br /></dt>
+<dd><p>Whether the stored angular flux mixes two time levels. See <a class="reference internal" href="#classopensn_1_1_discrete_ordinates_problem_1aab587ba92cc89863286f61ed4ec7ffdb"><span class="std std-ref">IsAngularFluxMixed()</span></a>. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem30restart_replaced_angular_flux_E">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a9c93762230717206c05ae0aced0f024d"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">restart_replaced_angular_flux_</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">false</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem30restart_replaced_angular_flux_E" title="Link to this definition"></a><br /></dt>
+<dd><p>Whether the restart being read set the angular flux of every groupset on every rank. </p>
+<p>The marker of a mixed angular flux is cleared only once the whole read succeeded. </p>
+</dd></dl>
+
+<dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem22boundary_inflow_slots_E">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1afb320a3ecbc24fd43d4369a0f87e7a04"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">map</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">pair</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">boundary_inflow_slots_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem22boundary_inflow_slots_E" title="Link to this definition"></a><br /></dt>
 <dd><p>First face-node slot of each boundary face, keyed by (cell local id, face index). </p>
@@ -307,6 +314,18 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem16boundary_inflow_E">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a39df6a54f132cfb0b05b8caacec1be6c"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">boundary_inflow_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem16boundary_inflow_E" title="Link to this definition"></a><br /></dt>
 <dd><p>Per groupset, the boundary inflow at each face-node slot, direction, and group. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem22boundary_inflow_types_E">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1ab9859eb82b8b952357c7e214df2a2928"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">map</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="enum_namespaceopensn_1adbca6961a12788281ba4908a5ede2aa2.html#_CPPv4N6opensn15LBSBoundaryTypeE" title="opensn::LBSBoundaryType"><span class="n"><span class="pre">LBSBoundaryType</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">boundary_inflow_types_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem22boundary_inflow_types_E" title="Link to this definition"></a><br /></dt>
+<dd><p>The type of every boundary in the solve that recorded boundary_inflow_, keyed by boundary ID. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem33boundary_inflow_at_solution_time_E">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a6338a00d7a81e8ffd01c8686db01b6d0"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">boundary_inflow_at_solution_time_</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">true</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem33boundary_inflow_at_solution_time_E" title="Link to this definition"></a><br /></dt>
+<dd><p>Whether boundary_inflow_ is at the time of the stored angular flux. </p>
 </dd></dl>
 
 <dl class="cpp var">
@@ -517,7 +536,8 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem20RecordBoundaryInflowEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1abfae2796544acfda38f5f7c4665f965f"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">RecordBoundaryInflow</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem20RecordBoundaryInflowEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Records the incoming angular flux of the stored solution on every boundary face node of the local cells, for each direction that enters the domain in the sweeps: 0 for a vacuum boundary, the boundary-source value, and the reflected angular flux of the final iterate for a reflecting boundary. </p>
-<p>Solvers call it when a solve completes, before an adjoint solution is reoriented, so the record is indexed by sweep direction and holds the values of that solve whatever the boundaries are changed to afterward. Does nothing without a stored angular flux. Local. </p>
+<p>Solvers call it when a solve completes, before an adjoint solution is reoriented, so the record is indexed by sweep direction and holds the values of that solve whatever the boundaries are changed to afterward. Does nothing without a stored angular flux. Local.</p>
+<p>The completed solve wrote the whole stored angular flux, so this also ends a mixed angular flux (<a class="reference internal" href="#classopensn_1_1_discrete_ordinates_problem_1aab587ba92cc89863286f61ed4ec7ffdb"><span class="std std-ref">IsAngularFluxMixed()</span></a>). </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -530,6 +550,20 @@
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem17HasBoundaryInflowEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1acd9db081bf8c8f64a2ea4691a2c96bd2"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">HasBoundaryInflow</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem17HasBoundaryInflowEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Whether the stored angular flux has the boundary inflow record of the solve that produced it. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem30IsBoundaryInflowAtSolutionTimeEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1ae345cb61ed497e21641ac992a585eefa"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IsBoundaryInflowAtSolutionTime</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem30IsBoundaryInflowAtSolutionTimeEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Whether the boundary inflow record is at the time of the stored angular flux. </p>
+<p>A time step with theta &lt; 1 records it at t^{n+theta}, where its sweeps evaluated the boundaries, while the stored angular flux is at t^{n+1}: boundary sources then hold their value at t^{n+theta}, and reflecting boundaries the reflection of psi^{n+1}, which is not what the sweeps used. True for steady-state solves and for time steps with theta = 1. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem21GetBoundaryInflowTypeE8uint64_t">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a46bb34869f2c5f4f4b5bc3b1954faa53"></span><a class="reference internal" href="enum_namespaceopensn_1adbca6961a12788281ba4908a5ede2aa2.html#_CPPv4N6opensn15LBSBoundaryTypeE" title="opensn::LBSBoundaryType"><span class="n"><span class="pre">LBSBoundaryType</span></span></a><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetBoundaryInflowType</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">uint64_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">boundary_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem21GetBoundaryInflowTypeE8uint64_t" title="Link to this definition"></a><br /></dt>
+<dd><p>Returns the type that boundary <code class="docutils literal notranslate"><span class="pre">boundary_id</span></code> had in the solve that recorded the boundary inflow. </p>
+<p>Boundary options set after that solve do not change it. Requires <a class="reference internal" href="#classopensn_1_1_discrete_ordinates_problem_1acd9db081bf8c8f64a2ea4691a2c96bd2"><span class="std std-ref">HasBoundaryInflow()</span></a>. </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -724,19 +758,32 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem22ReadProblemRestartDataE5hid_tbb">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a2b872284c0cca20281ea1a67772454d0"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ReadProblemRestartData</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">hid_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">file_id</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">allow_transient_initialization_from_steady</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">repartitioned</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem22ReadProblemRestartDataE5hid_tbb" title="Link to this definition"></a><br /></dt>
-<dd><p>Parses one boundary-condition block into <code class="docutils literal notranslate"><span class="pre">definitions</span></code>. </p>
+<dd><p>Ends a mixed angular flux if the restart that was read replaced the angular flux. </p>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem23WriteProblemRestartDataE5hid_t">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a578dbc160c461ebc43acbfc6425ddbb5"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">WriteProblemRestartData</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">hid_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">file_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem23WriteProblemRestartDataE5hid_t" title="Link to this definition"></a><br /></dt>
-<dd><p>Parses one boundary-condition block into <code class="docutils literal notranslate"><span class="pre">definitions</span></code>. </p>
+<dd><p>Ends a mixed angular flux if the restart that was read replaced the angular flux. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem15RestartDataReadEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1aff8f715e0e9f68099e98df634b83e583"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">RestartDataRead</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem15RestartDataReadEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Ends a mixed angular flux if the restart that was read replaced the angular flux. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem20CheckRestartWritableEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1afd311eaddebf551a441c127ce56fddfb"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CheckRestartWritable</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem20CheckRestartWritableEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Throws std::logic_error on every rank if the stored angular flux mixes two time levels on any rank. </p>
+<p>Collective. </p>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem27ResetDerivedSolutionVectorsEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1af8d6f321af4b821fc657cc41c9e05a2a"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ResetDerivedSolutionVectors</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem27ResetDerivedSolutionVectorsEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Parses one boundary-condition block into <code class="docutils literal notranslate"><span class="pre">definitions</span></code>. </p>
+<dd><p>Ends a mixed angular flux if the restart that was read replaced the angular flux. </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -748,13 +795,13 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem26RebuildBoundaryRuntimeDataEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a197357e87044011d25f4f450022d239b"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">RebuildBoundaryRuntimeData</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem26RebuildBoundaryRuntimeDataEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Parses one boundary-condition block into <code class="docutils literal notranslate"><span class="pre">definitions</span></code>. </p>
+<dd><p>Ends a mixed angular flux if the restart that was read replaced the angular flux. </p>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem31ComputeDerivedFieldFunctionDataERKNSt6stringE">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1af80850e1c45babc827a76eb34bc6656b"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">optional</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ComputeDerivedFieldFunctionData</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">string</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">xs_name</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem31ComputeDerivedFieldFunctionDataERKNSt6stringE" title="Link to this definition"></a><br /></dt>
-<dd><p>Parses one boundary-condition block into <code class="docutils literal notranslate"><span class="pre">definitions</span></code>. </p>
+<dd><p>Ends a mixed angular flux if the restart that was read replaced the angular flux. </p>
 </dd></dl>
 
 </div>
@@ -809,27 +856,23 @@
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem14GetPsiNewLocalEv">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a6bd12bca24da36b52fb2c5ee2f4c282f"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetPsiNewLocal</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem14GetPsiNewLocalEv" title="Link to this definition"></a><br /></dt>
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1ab37f32c2699c322749e144f6207eb0cf"></span><a class="reference internal" href="classopensn_1_1_psi_local_storage.html#_CPPv4N6opensn15PsiLocalStorageE" title="opensn::PsiLocalStorage"><span class="n"><span class="pre">PsiLocalStorage</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetPsiNewLocal</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem14GetPsiNewLocalEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Internal angular-flux state access. </p>
-<p>These mutable references are used by sweep chunks, transient solvers, acceleration, restart I/O, and angular-flux I/O. User-facing Python APIs expose copies or field functions rather than mutable access to this storage. Read/write access to newest updated angular flux vector. </p>
+<p>These mutable references are used by sweep chunks, transient solvers, acceleration, restart I/O, and angular-flux I/O. User-facing Python APIs expose copies or field functions rather than mutable access to this storage. Read/write access to the angular flux. See <a class="reference internal" href="classopensn_1_1_psi_local_storage.html#classopensn_1_1_psi_local_storage"><span class="std std-ref">PsiLocalStorage</span></a> for the layout.</p>
+<p>In time-dependent mode this is the only stored angular flux. It holds psi^n, which every sweep of a time step reads, until the last sweep of the step overwrites it with psi^{n+1}. </p>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem14GetPsiNewLocalEv">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1aaf705d95a9df8de36cefe858ffef8c07"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetPsiNewLocal</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem14GetPsiNewLocalEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Read access to newest updated angular flux vector. </p>
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1aa873c3616dfb47d17e0ed59929e3f3ad"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_psi_local_storage.html#_CPPv4N6opensn15PsiLocalStorageE" title="opensn::PsiLocalStorage"><span class="n"><span class="pre">PsiLocalStorage</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetPsiNewLocal</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem14GetPsiNewLocalEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Read access to the angular flux. </p>
 </dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem14GetPsiOldLocalEv">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a5ae5dcb11ed90926e74c3151d999e421"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetPsiOldLocal</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem14GetPsiOldLocalEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Read/write access to newest updated angular flux vector. </p>
-</dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem14GetPsiOldLocalEv">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a0335caf7e796ece1003186797ad1df75"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetPsiOldLocal</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem14GetPsiOldLocalEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Read access to previous angular flux vector. </p>
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem24CreateAngularFluxStorageENSt6size_tE">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1aa1da67c809595fc46d4350270e079041"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">unique_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_psi_local_storage.html#_CPPv4N6opensn15PsiLocalStorageE" title="opensn::PsiLocalStorage"><span class="n"><span class="pre">PsiLocalStorage</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CreateAngularFluxStorage</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem24CreateAngularFluxStorageENSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Create angular-flux storage with the layout of <a class="reference internal" href="#classopensn_1_1_discrete_ordinates_problem_1ab37f32c2699c322749e144f6207eb0cf"><span class="std std-ref">GetPsiNewLocal()</span></a>, with only groupset <code class="docutils literal notranslate"><span class="pre">groupset_id</span></code> allocated (zeroed). </p>
+<p>Time-dependent sweep chunks use it as scratch storage. </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -847,12 +890,38 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem7ZeroPsiEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a49e0a763fb9cce921be0f7511900f256"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ZeroPsi</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem7ZeroPsiEv" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<dd><p>Sets the stored angular flux to zero. This replaces it, so it ends a mixed angular flux. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem22ZeroIncomingDelayedPsiEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a6364a19d2c6a151570fa155177895f70"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ZeroIncomingDelayedPsi</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem22ZeroIncomingDelayedPsiEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Sets the incoming lagged angular flux of every groupset to zero: the values that a sweep reads across cycles and opposing reflecting boundaries, such as a classic Richardson AAH sweep. </p>
+</dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem8ZeroPhiEEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a6f4fb2d169765e706b5865a5b8fb70e8"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ZeroPhiE</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem8ZeroPhiEEv" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem18IsAngularFluxMixedEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1aab587ba92cc89863286f61ed4ec7ffdb"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IsAngularFluxMixed</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem18IsAngularFluxMixedEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Whether the stored angular flux mixes two time levels. </p>
+<p>A time step marks it when it fails after its final sweeps began to overwrite psi^n with psi^{n+1}: some groupsets may then hold psi^{n+1} and others psi^n. Every transient solver refuses to step, and <a class="reference internal" href="classopensn_1_1_l_b_s_problem.html#classopensn_1_1_l_b_s_problem_1a41f9033499bc73c9d1d243c4aa094072"><span class="std std-ref">WriteRestartData()</span></a> refuses to write, until the angular flux is replaced: by <a class="reference internal" href="#classopensn_1_1_discrete_ordinates_problem_1a49e0a763fb9cce921be0f7511900f256"><span class="std std-ref">ZeroPsi()</span></a>, by a restart read that sets the angular flux of every groupset on every rank, by a solve that completes (<a class="reference internal" href="#classopensn_1_1_discrete_ordinates_problem_1abfae2796544acfda38f5f7c4665f965f"><span class="std std-ref">RecordBoundaryInflow()</span></a>), or by releasing the storage. Local: a step can fail on some ranks only. The refusals use <a class="reference internal" href="#classopensn_1_1_discrete_ordinates_problem_1a252da2cbae9cda88453971fb44eba435"><span class="std std-ref">IsAngularFluxMixedOnAnyRank()</span></a>, so that every rank takes the same decision. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem27IsAngularFluxMixedOnAnyRankEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a252da2cbae9cda88453971fb44eba435"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IsAngularFluxMixedOnAnyRank</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem27IsAngularFluxMixedOnAnyRankEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Whether the stored angular flux is mixed (<a class="reference internal" href="#classopensn_1_1_discrete_ordinates_problem_1aab587ba92cc89863286f61ed4ec7ffdb"><span class="std std-ref">IsAngularFluxMixed()</span></a>) on any rank. Collective. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem20MarkAngularFluxMixedEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a28085aa5bd88ec75843d404c5148eaab"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">MarkAngularFluxMixed</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem20MarkAngularFluxMixedEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Marks the stored angular flux as mixing two time levels. See <a class="reference internal" href="#classopensn_1_1_discrete_ordinates_problem_1aab587ba92cc89863286f61ed4ec7ffdb"><span class="std std-ref">IsAngularFluxMixed()</span></a>. </p>
+</dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem22SaveAngularFluxEnabledEv">
@@ -873,12 +942,6 @@
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem18GetMaxAngleSetSizeEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a5308a1f5f678a1b6ee09ae752c5bb77f"></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetMaxAngleSetSize</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem18GetMaxAngleSetSizeEv" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem12UpdatePsiOldEv">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1afd2696f2384f91e80b09a89bc2d4d91b"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">UpdatePsiOld</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem12UpdatePsiOldEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Copy psi_new to psi_old. </p>
-</dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem18SetSaveAngularFluxEb">

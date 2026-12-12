@@ -1,0 +1,26 @@
+.. _exhale_class_classopensn_1_1_gpu_psi_local_storage:
+
+Class GpuPsiLocalStorage
+========================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_psi_storage_gpu_psi_local_storage.h`
+
+
+Inheritance Relationships
+-------------------------
+
+Base Type
+*********
+
+- ``public opensn::PsiLocalStorage`` (:ref:`exhale_class_classopensn_1_1_psi_local_storage`)
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::GpuPsiLocalStorage
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

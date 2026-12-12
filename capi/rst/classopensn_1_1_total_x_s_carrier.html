@@ -102,7 +102,7 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn14TotalXSCarrierE">
 <span class="target" id="classopensn_1_1_total_x_s_carrier"></span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">TotalXSCarrier</span></span></span><span class="w"> </span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="k"><span class="pre">public</span></span><span class="w"> </span><span class="n"><span class="pre">opensn</span></span><span class="p"><span class="pre">::</span></span><a class="reference internal" href="classopensn_1_1_carrier.html#_CPPv4N6opensn7CarrierE" title="opensn::Carrier"><span class="n"><span class="pre">Carrier</span></span></a><a class="headerlink" href="#_CPPv4N6opensn14TotalXSCarrierE" title="Link to this definition"></a><br /></dt>
 <dd><p>Object managing the total cross section map on GPU. </p>
-<p>For each block ID, group-wise total cross sections are stored side-by-side in device memory. The constructor initializes a map to record the stride associated with each block ID. </p>
+<p>For each block ID, the <code class="docutils literal notranslate"><a class="reference internal" href="#classopensn_1_1_total_x_s_carrier_1a15847505f29d2f0be90bbab2f2c56c13"><span class="std std-ref"><span class="pre">num_groups</span></span></a></code> total cross sections are followed by the <code class="docutils literal notranslate"><a class="reference internal" href="#classopensn_1_1_total_x_s_carrier_1a15847505f29d2f0be90bbab2f2c56c13"><span class="std std-ref"><span class="pre">num_groups</span></span></a></code> inverse velocities (zeros when the cross sections have none), and the blocks are stored side by side in device memory. The constructor initializes a map from each block ID to its position. </p>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
 <dl class="cpp function">
@@ -114,7 +114,7 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn14TotalXSCarrier12GetXSGPUDataEi">
 <span class="target" id="classopensn_1_1_total_x_s_carrier_1aa2694eac178598411213cdd1f6ef4e4e"></span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetXSGPUData</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">block_id</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14TotalXSCarrier12GetXSGPUDataEi" title="Link to this definition"></a><br /></dt>
-<dd><p>Retrive the pointer to the total cross section data on GPU for a given block ID. </p>
+<dd><p>Retrieve the pointer to the data of a block ID on GPU: group g’s total cross section is entry g and its inverse velocity entry num_groups + g. </p>
 </dd></dl>
 
 </div>

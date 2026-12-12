@@ -1,16 +1,16 @@
-.. _exhale_struct_structopensn_1_1_face_node_hash:
+.. _exhale_class_classopensn_1_1_a_a_h_d___face_node_layout:
 
-Struct FaceNodeHash
-===================
+Class AAHD_FaceNodeLayout
+=========================
 
 - Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_aahd_fluds_common_data.h`
 
 
-Struct Documentation
---------------------
+Class Documentation
+-------------------
 
 
-.. doxygenstruct:: opensn::FaceNodeHash
+.. doxygenclass:: opensn::AAHD_FaceNodeLayout
    :project: opensn
    :members:
    :protected-members:

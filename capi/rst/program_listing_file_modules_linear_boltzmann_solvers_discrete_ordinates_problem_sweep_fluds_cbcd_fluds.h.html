@@ -121,8 +121,7 @@
 <span class="w">             </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_local_cells</span><span class="p">,</span>
 <span class="w">             </span><span class="k">const</span><span class="w"> </span><span class="n">CBCD_FLUDSCommonData</span><span class="o">&amp;</span><span class="w"> </span><span class="n">common_data</span><span class="p">,</span>
 <span class="w">             </span><span class="k">const</span><span class="w"> </span><span class="n">UnknownManager</span><span class="o">&amp;</span><span class="w"> </span><span class="n">psi_uk_man</span><span class="p">,</span>
-<span class="w">             </span><span class="k">const</span><span class="w"> </span><span class="n">SpatialDiscretization</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sdm</span><span class="p">,</span>
-<span class="w">             </span><span class="kt">bool</span><span class="w"> </span><span class="n">save_angular_flux</span><span class="p">);</span>
+<span class="w">             </span><span class="k">const</span><span class="w"> </span><span class="n">SpatialDiscretization</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sdm</span><span class="p">);</span>
 
 <span class="w">  </span><span class="o">~</span><span class="n">CBCD_FLUDS</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
@@ -132,7 +131,7 @@
 <span class="w">  </span><span class="c1">/// Get reference to the associated device stream.</span>
 <span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">Stream</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetStream</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">stream_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">/// Allocate local and saved angular-flux buffers.</span>
+<span class="w">  </span><span class="c1">/// Allocate local angular-flux buffers.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AllocateLocalAndSavedPsi</span><span class="p">();</span>
 
 <span class="w">  </span><span class="c1">/// Get the face-node angular-flux stride.</span>
@@ -140,15 +139,6 @@
 
 <span class="w">  </span><span class="c1">/// Get the local cells ready for device sweep.</span>
 <span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">MappedHostVector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetLocalCellIDs</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">local_cell_ids_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
-
-<span class="w">  </span><span class="c1">/// Get the saved angular-flux device pointer.</span>
-<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">GetSavedAngularFluxDevicePointer</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">device_saved_psi_</span><span class="p">.</span><span class="n">get</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
-
-<span class="w">  </span><span class="c1">/// Copy saved angular flux from device to host.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopySavedPsiFromDevice</span><span class="p">();</span>
-
-<span class="w">  </span><span class="c1">/// Copy saved angular flux into the destination host vector.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopySavedPsiToDestinationPsi</span><span class="p">(</span><span class="n">CBCDSweepChunk</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_chunk</span><span class="p">,</span><span class="w"> </span><span class="n">CBCD_AngleSet</span><span class="o">*</span><span class="w"> </span><span class="n">angle_set</span><span class="p">);</span>
 
 <span class="w">  </span><span class="c1">/// Get pointer set to device angular flux data.</span>
 <span class="w">  </span><span class="n">CBCD_FLUDSPointerSet</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetDevicePointerSet</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">pointer_set_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
@@ -231,12 +221,8 @@
 <span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">Stream</span><span class="w"> </span><span class="n">stream_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">crb</span><span class="o">::</span><span class="n">Stream</span><span class="o">::</span><span class="n">get_null_stream</span><span class="p">();</span>
 <span class="w">  </span><span class="c1">/// Local cell IDs scheduled for device sweep.</span>
 <span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">MappedHostVector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">local_cell_ids_</span><span class="p">;</span>
-<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">save_angular_flux_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Device storage for local psi.</span>
 <span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">local_psi_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Device and host storage for saved psi.</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">device_saved_psi_</span><span class="p">;</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">HostVector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">host_saved_psi_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Pointer set to device angular flux data.</span>
 <span class="w">  </span><span class="n">CBCD_FLUDSPointerSet</span><span class="w"> </span><span class="n">pointer_set_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Received nonlocal face psi by upstream face.</span>

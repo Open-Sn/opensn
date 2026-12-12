@@ -126,6 +126,19 @@
 <p class="rubric">Notes</p>
 <p>You must call <a class="reference internal" href="#pyopensn.solver.TransientSolver.Initialize" title="pyopensn.solver.TransientSolver.Initialize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code></a> before calling <a class="reference internal" href="#pyopensn.solver.TransientSolver.Advance" title="pyopensn.solver.TransientSolver.Advance"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Advance()</span></code></a> or
 <a class="reference internal" href="#pyopensn.solver.TransientSolver.Execute" title="pyopensn.solver.TransientSolver.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a>.</p>
+<p>An error raised before the step completes restores the time, the scalar flux, and
+the precursors. If the error comes from one of the sweeps that end the step, which
+overwrite the stored angular flux one groupset at a time, or from the work after
+them, the angular flux cannot be restored and the problem marks it as mixed. Every
+transient solver on the problem then raises <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> from <a class="reference internal" href="#pyopensn.solver.TransientSolver.Advance" title="pyopensn.solver.TransientSolver.Advance"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Advance()</span></code></a>
+and <a class="reference internal" href="#pyopensn.solver.TransientSolver.Execute" title="pyopensn.solver.TransientSolver.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a>, and the problem writes no restart data, until the angular
+flux is replaced: by <a class="reference internal" href="#pyopensn.solver.TransientSolver.Initialize" title="pyopensn.solver.TransientSolver.Initialize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code></a> with <code class="docutils literal notranslate"><span class="pre">initial_state=&quot;zero&quot;</span></code> or restart
+data, or by a completed solve. The ranks agree, so a step that failed on some ranks
+only makes every rank raise.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">compute_balance=True</span></code>, the balance table is computed after the step
+completes, when the time and the step count have advanced. An error from it does
+not undo the step, and calling <a class="reference internal" href="#pyopensn.solver.TransientSolver.Advance" title="pyopensn.solver.TransientSolver.Advance"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Advance()</span></code></a> again takes the next step.</p>
+<p>This is a collective operation and must be called on all ranks.</p>
 </dd></dl>
 
 <dl class="py method">

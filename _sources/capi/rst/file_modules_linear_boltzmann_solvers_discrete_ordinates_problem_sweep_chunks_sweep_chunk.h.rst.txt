@@ -36,6 +36,8 @@ Includes
 
 - ``functional``
 
+- ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/psi_local_storage.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_psi_storage_psi_local_storage.h`)
+
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/angle_aggregation.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_angle_aggregation_angle_aggregation.h`)
 
 - ``modules/linear_boltzmann_solvers/lbs_problem/flux_moment_layout.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_flux_moment_layout.h`)

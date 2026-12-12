@@ -38,6 +38,8 @@ Includes
 
 - ``memory`` (:ref:`file_framework_utils_memory.h`)
 
+- ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/psi_local_storage.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_psi_storage_psi_local_storage.h`)
+
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/boundary_bank.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_boundary_boundary_bank.h`)
 
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/boundary_definition.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_boundary_boundary_definition.h`)

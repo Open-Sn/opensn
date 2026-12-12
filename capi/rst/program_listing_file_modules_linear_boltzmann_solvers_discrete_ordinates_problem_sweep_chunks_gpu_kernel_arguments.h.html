@@ -91,6 +91,7 @@
 <span class="cp">#pragma once</span>
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/gpu_psi_local_storage.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/aahd_structs.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/aahd_fluds_common_data.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/aahd_fluds.h"</span>
@@ -102,10 +103,13 @@
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/boundary_carrier.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/device/carrier/mesh_carrier.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/device/carrier/total_xs_carrier.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/device/carrier/quadrature_carrier.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/device/device_vector_mirror.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/utils/error.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"caribou/main.hpp"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;type_traits&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">crb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nn">caribou</span><span class="p">;</span>
@@ -146,6 +150,11 @@
 <span class="w">      </span><span class="n">groupset_size</span><span class="p">(</span><span class="n">groupset</span><span class="p">.</span><span class="n">GetNumGroups</span><span class="p">()),</span>
 <span class="w">      </span><span class="n">is_surface_source_active</span><span class="p">(</span><span class="n">is_active</span><span class="p">)</span>
 <span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">// The inverse velocities of a block follow its total cross sections, so they are offset by the</span>
+<span class="w">    </span><span class="c1">// group count of the carrier, not that of the problem.</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">*</span><span class="w"> </span><span class="n">total_xs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">problem</span><span class="p">.</span><span class="n">GetTotalXSCarrier</span><span class="p">();</span>
+<span class="w">    </span><span class="n">OpenSnLogicalErrorIf</span><span class="p">(</span><span class="n">total_xs</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">,</span><span class="w"> </span><span class="s">"Device sweeps require the total cross sections."</span><span class="p">);</span>
+<span class="w">    </span><span class="n">xs_num_groups</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">total_xs</span><span class="o">-&gt;</span><span class="n">num_groups</span><span class="p">;</span>
 <span class="w">    </span><span class="c1">// Get mesh and quadrature data</span>
 <span class="w">    </span><span class="k">auto</span><span class="o">*</span><span class="w"> </span><span class="n">mesh</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">problem</span><span class="p">.</span><span class="n">GetMeshCarrier</span><span class="p">();</span>
 <span class="w">    </span><span class="n">mesh_data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mesh</span><span class="o">-&gt;</span><span class="n">GetDevicePtr</span><span class="p">();</span>
@@ -184,12 +193,120 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">phi_moment_stride</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">groupset_start</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">groupset_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Groups of each block in a cell's total cross sections (TotalXSCarrier::num_groups). The</span>
+<span class="cm">   * inverse velocity of group g is at xs_num_groups + g. Not for source or moment indexing.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">xs_num_groups</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">// FLUDS</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">*</span><span class="w"> </span><span class="n">__restrict__</span><span class="w"> </span><span class="n">flud_index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
 <span class="w">  </span><span class="n">FLUDSPointerSetType</span><span class="w"> </span><span class="n">flud_data</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">// Source active</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">is_surface_source_active</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * \name Angular-flux storage</span>
+<span class="cm">   * Device copy of the groupset's angular flux (GpuPsiLocalStorage), laid out cell &gt; angle set &gt;</span>
+<span class="cm">   * node &gt; direction &gt; group. Group g of the angle set's direction k at node i of a cell with</span>
+<span class="cm">   * O_c preceding nodes is at O_c * psi_stride + psi_angleset_offset * N_c + i * n * G + k * G + g,</span>
+<span class="cm">   * where n * G is the FLUDS stride. Set by the sweep chunk, not by the constructor.</span>
+<span class="cm">   * \{</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Angular flux to write, or nullptr when the sweep writes none. The last sweep of a time step</span>
+<span class="cm">   * writes psi^{n+1} over psi_old, so the two pointers can be equal and are not restrict.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">saved_psi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Angular flux psi^n at the start of the time step (time-dependent sweeps only).</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">psi_old</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Values per node of the groupset: directions times groups.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">psi_stride</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Directions of the angle sets before this one, times the groups of the groupset.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">psi_angleset_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/** \} */</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * \name Time-dependent sweeps</span>
+<span class="cm">   * \{</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="c1">/// Theta of the theta scheme.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">theta</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// 1 / (theta * dt). Group g's time absorption is tau = inv_velocity[g] / (theta * dt).</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">inv_theta_dt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Whether the source includes tau * psi_old.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">include_rhs_time_term</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/** \} */</span>
 <span class="p">};</span>
+
+<span class="c1">/// Return `psi` as GPU storage, which every device sweep chunk writes. Throws std::logic_error if</span>
+<span class="c1">/// not.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="n">GpuPsiLocalStorage</span><span class="o">&amp;</span>
+<span class="nf">AsGpuPsiLocalStorage</span><span class="p">(</span><span class="n">PsiLocalStorage</span><span class="o">&amp;</span><span class="w"> </span><span class="n">psi</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">auto</span><span class="o">*</span><span class="w"> </span><span class="n">gpu_psi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">dynamic_cast</span><span class="o">&lt;</span><span class="n">GpuPsiLocalStorage</span><span class="o">*&gt;</span><span class="p">(</span><span class="o">&amp;</span><span class="n">psi</span><span class="p">);</span>
+<span class="w">  </span><span class="n">OpenSnLogicalErrorIf</span><span class="p">(</span><span class="n">gpu_psi</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">,</span><span class="w"> </span><span class="s">"Device sweep chunks require GPU angular-flux storage."</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="o">*</span><span class="n">gpu_psi</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Check that the angular-flux storage numbers the nodes of the local cells as the mesh carrier</span>
+<span class="cm"> * does, since the kernels address the storage with MeshCarrier::saved_psi_offset.</span>
+<span class="cm"> */</span>
+<span class="kr">inline</span><span class="w"> </span><span class="kt">void</span>
+<span class="nf">CheckAngularFluxCellOffsets</span><span class="p">(</span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">problem</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">PsiLocalStorage</span><span class="o">&amp;</span><span class="w"> </span><span class="n">psi</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">saved_psi_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">problem</span><span class="p">.</span><span class="n">GetMeshCarrier</span><span class="p">()</span><span class="o">-&gt;</span><span class="n">saved_psi_offset</span><span class="p">;</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">position</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">cell</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">problem</span><span class="p">.</span><span class="n">GetGrid</span><span class="p">()</span><span class="o">-&gt;</span><span class="n">GetLocalCells</span><span class="p">())</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">OpenSnLogicalErrorIf</span><span class="p">(</span><span class="n">position</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">saved_psi_offset</span><span class="p">.</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="k">or</span>
+<span class="w">                           </span><span class="n">saved_psi_offset</span><span class="p">[</span><span class="n">position</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">psi</span><span class="p">.</span><span class="n">GetCellNodeOffset</span><span class="p">(</span><span class="n">cell</span><span class="o">-&gt;</span><span class="n">local_id</span><span class="p">),</span>
+<span class="w">                         </span><span class="s">"The angular-flux storage and the device mesh number the nodes of cell "</span><span class="w"> </span><span class="o">+</span>
+<span class="w">                           </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">cell</span><span class="o">-&gt;</span><span class="n">local_id</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">" differently."</span><span class="p">);</span>
+<span class="w">    </span><span class="o">++</span><span class="n">position</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Set the angular-flux fields of a sweep's arguments, and for a time-dependent sweep its</span>
+<span class="cm"> * theta-scheme fields.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param args Arguments to update.</span>
+<span class="cm"> * \param problem Problem that owns the angular-flux storage. In a time-dependent sweep it holds</span>
+<span class="cm"> *        psi^n.</span>
+<span class="cm"> * \param store Storage that the sweep writes, with the layout of the problem's, or nullptr.</span>
+<span class="cm"> * \param groupset_id Groupset of the sweep.</span>
+<span class="cm"> * \param first_direction First direction of the angle set, which gives its storage offset.</span>
+<span class="cm"> * \param time_dependent Whether the sweep solves a step of the theta scheme.</span>
+<span class="cm"> * \param include_rhs_time_term Whether the source includes tau * psi_old.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">SweepKind</span><span class="w"> </span><span class="n">k</span><span class="o">&gt;</span>
+<span class="kt">void</span>
+<span class="n">SetAngularFluxArguments</span><span class="p">(</span><span class="n">Arguments</span><span class="o">&lt;</span><span class="n">k</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">args</span><span class="p">,</span>
+<span class="w">                        </span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">problem</span><span class="p">,</span>
+<span class="w">                        </span><span class="n">PsiLocalStorage</span><span class="o">*</span><span class="w"> </span><span class="n">store</span><span class="p">,</span>
+<span class="w">                        </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span>
+<span class="w">                        </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">first_direction</span><span class="p">,</span>
+<span class="w">                        </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="p">,</span>
+<span class="w">                        </span><span class="kt">bool</span><span class="w"> </span><span class="n">include_rhs_time_term</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">psi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">AsGpuPsiLocalStorage</span><span class="p">(</span><span class="n">problem</span><span class="p">.</span><span class="n">GetPsiNewLocal</span><span class="p">());</span>
+<span class="w">  </span><span class="n">args</span><span class="p">.</span><span class="n">saved_psi</span><span class="w"> </span><span class="o">=</span>
+<span class="w">    </span><span class="n">store</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nb">nullptr</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">AsGpuPsiLocalStorage</span><span class="p">(</span><span class="o">*</span><span class="n">store</span><span class="p">).</span><span class="n">GetDeviceData</span><span class="p">(</span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="n">args</span><span class="p">.</span><span class="n">psi_stride</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">psi</span><span class="p">.</span><span class="n">GetGroupsetStride</span><span class="p">(</span><span class="n">groupset_id</span><span class="p">);</span>
+<span class="w">  </span><span class="n">args</span><span class="p">.</span><span class="n">psi_angleset_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">psi</span><span class="p">.</span><span class="n">GetAngleSetOffset</span><span class="p">(</span><span class="n">groupset_id</span><span class="p">,</span><span class="w"> </span><span class="n">first_direction</span><span class="p">);</span>
+<span class="w">  </span><span class="n">args</span><span class="p">.</span><span class="n">psi_old</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="n">args</span><span class="p">.</span><span class="n">theta</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0</span><span class="p">;</span>
+<span class="w">  </span><span class="n">args</span><span class="p">.</span><span class="n">inv_theta_dt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">  </span><span class="n">args</span><span class="p">.</span><span class="n">include_rhs_time_term</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">time_dependent</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">OpenSnLogicalErrorIf</span><span class="p">(</span><span class="n">psi</span><span class="p">.</span><span class="n">GetDeviceData</span><span class="p">(</span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">nullptr</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">psi</span><span class="p">.</span><span class="n">Size</span><span class="p">(</span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<span class="w">                         </span><span class="s">"A time-dependent device sweep requires the angular-flux storage."</span><span class="p">);</span>
+<span class="w">    </span><span class="n">args</span><span class="p">.</span><span class="n">psi_old</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">psi</span><span class="p">.</span><span class="n">GetDeviceData</span><span class="p">(</span><span class="n">groupset_id</span><span class="p">);</span>
+<span class="w">    </span><span class="n">args</span><span class="p">.</span><span class="n">theta</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">problem</span><span class="p">.</span><span class="n">GetTheta</span><span class="p">();</span>
+<span class="w">    </span><span class="n">args</span><span class="p">.</span><span class="n">inv_theta_dt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="n">problem</span><span class="p">.</span><span class="n">GetTheta</span><span class="p">()</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">problem</span><span class="p">.</span><span class="n">GetTimeStep</span><span class="p">());</span>
+<span class="w">    </span><span class="n">args</span><span class="p">.</span><span class="n">include_rhs_time_term</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">include_rhs_time_term</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn::gpu_kernel</span>
 </pre></div>

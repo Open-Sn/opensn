@@ -120,6 +120,17 @@
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Sweep</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Leaves the angular flux unchanged. A sweep launches every level of every angle set, and the</span>
+<span class="cm">   * kernel saves every node of each (cell, direction, group) it solves when it saves the angular</span>
+<span class="cm">   * flux, so the sweep overwrites every stored value. Steady-state kernels do not read the stored</span>
+<span class="cm">   * values, and CopyDestinationPsiToHost then overwrites the host copy.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ZeroDestinationPsi</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{}</span>
+
+<span class="w">  </span><span class="c1">/// Copy the groupset's angular flux from the device to the host.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyDestinationPsiToHost</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * \name Fused all-at-once batch runs</span>
 <span class="cm">   * Used only by SweepScheduler::ScheduleAlgoAAOFused. A batch run sweeps every level of every</span>
 <span class="cm">   * member angle set as one uninterrupted sequence of fused kernel launches on a lane's stream.</span>
@@ -149,7 +160,7 @@
 <span class="cm">   * \param lane Index of an idle lane.</span>
 <span class="cm">   * \param batch Angle sets of the run.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SubmitBatchRun</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">lane</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">AAHD_AngleSet</span><span class="o">*&gt;&amp;</span><span class="w"> </span><span class="n">batch</span><span class="p">);</span>
+<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">SubmitBatchRun</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">lane</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">AAHD_AngleSet</span><span class="o">*&gt;&amp;</span><span class="w"> </span><span class="n">batch</span><span class="p">);</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Check whether a lane is idle.</span>
@@ -161,6 +172,22 @@
 <span class="w">  </span><span class="cm">/** \} */</span>
 
 <span class="k">protected</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Sweep an angle set on its stream, level by level.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \tparam time_dependent Whether the sweep solves a step of the theta scheme.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">SweepAngleSet</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Enqueue a fused batch run (see SubmitBatchRun).</span>
+<span class="cm">   *</span>
+<span class="cm">   * \tparam time_dependent Whether the sweep solves a step of the theta scheme.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">SubmitFusedBatchRun</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">lane</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">AAHD_AngleSet</span><span class="o">*&gt;&amp;</span><span class="w"> </span><span class="n">batch</span><span class="p">);</span>
+
 <span class="w">  </span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">problem_</span><span class="p">;</span>
 
 <span class="k">private</span><span class="o">:</span>

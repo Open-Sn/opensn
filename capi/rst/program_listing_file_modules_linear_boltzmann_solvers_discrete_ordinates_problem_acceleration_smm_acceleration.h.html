@@ -89,6 +89,7 @@
 <span class="c1">// SPDX-License-Identifier: MIT</span>
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/discrete_ordinates_keigen_acceleration.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/psi_local_storage.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/data_types/ndarray.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/math/unknown_manager/unknown_manager.h"</span>
 
@@ -113,7 +114,7 @@
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ComputeBoundaryFactors</span><span class="p">();</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AssembleDiffusionBCs</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ComputeClosures</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">psi</span><span class="p">);</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ComputeClosures</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">PsiLocalStorage</span><span class="o">&amp;</span><span class="w"> </span><span class="n">psi</span><span class="p">);</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ComputeSourceCorrection</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetNodalDiffusionFissionSource</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">phi0</span><span class="p">,</span>
@@ -133,7 +134,7 @@
 <span class="w">  </span><span class="c1">/// k-eigenvalue tolerance for inner power iterations, from parameters</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">pi_k_tol_</span><span class="p">;</span>
 
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">psi_new_local_</span><span class="p">;</span>
+<span class="w">  </span><span class="n">PsiLocalStorage</span><span class="o">&amp;</span><span class="w"> </span><span class="n">psi_new_local_</span><span class="p">;</span>
 
 <span class="w">  </span><span class="c1">/// Grid dimension, set in Initialize()</span>
 <span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">dimension_</span><span class="p">;</span>

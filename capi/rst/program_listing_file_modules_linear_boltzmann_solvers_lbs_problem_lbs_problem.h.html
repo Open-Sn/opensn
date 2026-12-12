@@ -632,6 +632,18 @@
 <span class="w">                                      </span><span class="kt">bool</span><span class="w"> </span><span class="n">allow_transient_initialization_from_steady</span><span class="p">,</span>
 <span class="w">                                      </span><span class="kt">bool</span><span class="w"> </span><span class="n">repartitioned</span><span class="p">);</span>
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">WriteProblemRestartData</span><span class="p">(</span><span class="n">hid_t</span><span class="w"> </span><span class="n">file_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Called by ReadRestartData() on every rank once the whole restart, the solver's restart data</span>
+<span class="cm">   * included, has been read on every rank. A problem commits here what depends on the success of</span>
+<span class="cm">   * the whole read. It makes no MPI calls.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">RestartDataRead</span><span class="p">()</span><span class="w"> </span><span class="p">{}</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Throws if the solution state is not one a restart may hold. WriteRestartData() calls it before</span>
+<span class="cm">   * it creates the file, so a refused write leaves an existing file unchanged. Collective: an</span>
+<span class="cm">   * override may agree across ranks, so every rank calls WriteRestartData().</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckRestartWritable</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{}</span>
 
 <span class="w">  </span><span class="n">LBSOptions</span><span class="w"> </span><span class="n">options_</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">time_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>

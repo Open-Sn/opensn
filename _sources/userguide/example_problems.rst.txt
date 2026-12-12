@@ -709,7 +709,8 @@ This timed path is relevant to solver types that execute over multiple outer
 iterations or time steps, including:
 :py:class:`pyopensn.solver.PowerIterationKEigenSolver` and
 :py:class:`pyopensn.solver.TransientSolver`. They check the elapsed wall-clock
-time against ``write_restart_time_interval`` during execution and still write a
+time of rank 0 against ``write_restart_time_interval`` during execution, so
+that every rank writes at the same iteration or time step, and still write a
 final restart dump at the end when restart output is enabled.
 
 Then a later run can read that restart state:

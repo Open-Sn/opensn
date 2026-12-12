@@ -98,6 +98,7 @@
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;functional&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;optional&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;petscksp.h&gt;</span>
 
@@ -184,6 +185,13 @@
 <span class="w">  </span><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="n">GroupsetBlockedVector</span><span class="o">::</span><span class="n">ScopedBlockOverride</span><span class="w"> </span><span class="n">RedirectSourceMoments</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">zero</span><span class="p">);</span>
 
 <span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Installs in `guard` the redirect that RedirectSourceMoments(zero) returns, for a caller that</span>
+<span class="cm">   * installs it in a scope that ends before the guard's.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">RedirectSourceMoments</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">zero</span><span class="p">,</span>
+<span class="w">                             </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">GroupsetBlockedVector</span><span class="o">::</span><span class="n">ScopedBlockOverride</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">guard</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * The first `size` entries of the scratch buffer of RedirectSourceMoments, which a caller may use</span>
 <span class="cm">   * as work space while no guard is active. The buffer grows to `size` entries if it is shorter,</span>
 <span class="cm">   * which moves it, and keeps its address otherwise. A caller that keeps the address must therefore</span>
@@ -216,6 +224,9 @@
 <span class="w">  </span><span class="n">IterationSummary</span><span class="w"> </span><span class="n">last_solve</span><span class="p">;</span>
 
 <span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// The scratch block of a source redirect: a copy of the owned block `block`, or zero.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">SourceRedirectTarget</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">block</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">zero</span><span class="p">);</span>
+
 <span class="w">  </span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">lhs_src_scope_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">rhs_src_scope_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">source_scratch_</span><span class="p">;</span>

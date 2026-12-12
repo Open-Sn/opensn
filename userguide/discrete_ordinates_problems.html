@@ -502,7 +502,8 @@ on the host from the stored angular flux, in a fixed order: angle sets in
 aggregation order, then their directions. The option applies to every solver and
 to AAH and CBC sweeps. On CPUs this includes time-dependent, CSDA, and
 curvilinear problems. On GPUs it covers the configurations that GPU sweeps
-support, which exclude those three. It is meant for debugging and for
+support: time-dependent problems with <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code>, and neither CSDA nor
+curvilinear problems. It is meant for debugging and for
 comparisons that need identical iteration histories, not as a production
 setting.</p>
 <p>The option stores the angular flux in host memory, as <code class="docutils literal notranslate"><span class="pre">save_angular_flux</span></code>
@@ -514,11 +515,15 @@ is set. <code class="docutils literal notranslate"><span class="pre">WriteAngula
 also writes the angular flux stored by this option.
 Each sweep makes one extra pass over the stored flux on the host. GPU sweeps
 also copy the angular flux from the device to the host after every sweep, so
-deterministic GPU sweeps are roughly 2-5 times slower than default ones.
+deterministic GPU sweeps are roughly 1.5-4.5 times slower than default ones;
+the fused all-at-once scheduler, being the fastest default, shows the largest
+ratio.
 Time-dependent sweeps keep one more angular-flux-sized buffer for the
-time-centered flux, and CSDA sweeps keep the energy-slope angular flux. Without
-the option, these two buffers are not allocated, and the angular flux is stored
-only when <code class="docutils literal notranslate"><span class="pre">save_angular_flux</span></code> is set, as time-dependent problems require.</p>
+end-of-step flux of each sweep, because the stored angular flux holds the state
+at the start of the step until the step converges. CSDA sweeps keep the
+energy-slope angular flux. Without the option, these buffers are not allocated,
+and the angular flux is stored only when <code class="docutils literal notranslate"><span class="pre">save_angular_flux</span></code> is set, as
+time-dependent problems require.</p>
 <p>Results still depend on the MPI rank count and partition, and they differ from
 those of the default mode by round-off.</p>
 </section>
@@ -613,7 +618,7 @@ later.</p>
 <ul class="simple">
 <li><p>both <code class="docutils literal notranslate"><span class="pre">&quot;AAH&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;CBC&quot;</span></code> sweep types support GPU acceleration,</p></li>
 <li><p>curvilinear problems do not support GPU acceleration,</p></li>
-<li><p>time-dependent problems do not support GPU acceleration,</p></li>
+<li><p>time-dependent problems support GPU acceleration only with <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code>,</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">options.fused_aao_sweep=True</span></code> requires <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code>.</p></li>
 </ul>
 <p>Most users should treat this as a deployment choice after the base problem is

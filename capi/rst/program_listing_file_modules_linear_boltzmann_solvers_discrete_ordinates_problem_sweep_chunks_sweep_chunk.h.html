@@ -98,6 +98,7 @@
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/flux_moment_layout.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/lbs_view.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/groupset_blocked_vector.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/psi_local_storage.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;algorithm&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;functional&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span>
@@ -120,7 +121,7 @@
 <span class="cm">   * fetches it with FetchFluxBlocks at the start of each sweep, because a solver may redirect it.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">SweepChunk</span><span class="p">(</span><span class="n">GroupsetBlockedVector</span><span class="o">&amp;</span><span class="w"> </span><span class="n">destination_phi</span><span class="p">,</span>
-<span class="w">             </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">destination_psi</span><span class="p">,</span>
+<span class="w">             </span><span class="n">PsiLocalStorage</span><span class="o">&amp;</span><span class="w"> </span><span class="n">destination_psi</span><span class="p">,</span>
 <span class="w">             </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">Mesh</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">grid</span><span class="p">,</span>
 <span class="w">             </span><span class="k">const</span><span class="w"> </span><span class="n">SpatialDiscretization</span><span class="o">&amp;</span><span class="w"> </span><span class="n">discretization</span><span class="p">,</span>
 <span class="w">             </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">UnitCellMatrices</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">unit_cell_matrices</span><span class="p">,</span>
@@ -144,9 +145,6 @@
 <span class="w">      </span><span class="n">num_moments_</span><span class="p">(</span><span class="n">num_moments</span><span class="p">),</span>
 <span class="w">      </span><span class="n">max_num_cell_dofs_</span><span class="p">(</span><span class="n">max_num_cell_dofs</span><span class="p">),</span>
 <span class="w">      </span><span class="n">min_num_cell_dofs_</span><span class="p">(</span><span class="n">min_num_cell_dofs</span><span class="p">),</span>
-<span class="w">      </span><span class="n">groupset_angle_group_stride_</span><span class="p">(</span><span class="n">groupset_</span><span class="p">.</span><span class="n">psi_uk_man_</span><span class="p">.</span><span class="n">GetNumberOfUnknowns</span><span class="p">()</span><span class="w"> </span><span class="o">*</span>
-<span class="w">                                   </span><span class="n">groupset_</span><span class="p">.</span><span class="n">GetNumGroups</span><span class="p">()),</span>
-<span class="w">      </span><span class="n">groupset_group_stride_</span><span class="p">(</span><span class="n">groupset_</span><span class="p">.</span><span class="n">GetNumGroups</span><span class="p">()),</span>
 <span class="w">      </span><span class="n">destination_phi_owner_</span><span class="p">(</span><span class="n">destination_phi</span><span class="p">),</span>
 <span class="w">      </span><span class="n">flux_block_</span><span class="p">(</span><span class="n">flux_block</span><span class="p">),</span>
 <span class="w">      </span><span class="n">destination_psi_</span><span class="p">(</span><span class="n">destination_psi</span><span class="p">),</span>
@@ -183,11 +181,36 @@
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">ZeroDestinationPhi</span><span class="p">();</span>
 
-<span class="w">  </span><span class="c1">/// Sets all elements of the output angular flux vector to zero.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ZeroDestinationPsi</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="p">(</span><span class="n">destination_psi_</span><span class="p">).</span><span class="n">assign</span><span class="p">((</span><span class="n">destination_psi_</span><span class="p">).</span><span class="n">size</span><span class="p">(),</span><span class="w"> </span><span class="mf">0.0</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Sets the groupset's output angular flux to zero before a sweep. A time-dependent chunk keeps</span>
+<span class="cm">   * psi^n there, which every sweep of a time step reads, so it is left unchanged. A chunk whose</span>
+<span class="cm">   * sweeps overwrite every value they store may skip the clear.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">ZeroDestinationPsi</span><span class="p">()</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">IsTimeDependent</span><span class="p">())</span>
+<span class="w">      </span><span class="n">destination_psi_</span><span class="p">.</span><span class="n">Zero</span><span class="p">(</span><span class="n">groupset_</span><span class="p">.</span><span class="n">id</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">/// Returns true if angular flux storage is allocated.</span>
-<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">SaveAngularFluxEnabled</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">destination_psi_</span><span class="p">.</span><span class="n">empty</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="c1">/// Returns true if the groupset's angular flux storage is allocated.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">SaveAngularFluxEnabled</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">destination_psi_</span><span class="p">.</span><span class="n">IsAllocated</span><span class="p">(</span><span class="n">groupset_</span><span class="p">.</span><span class="n">id</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Returns the angular-flux storage that the current sweep writes, with the layout of</span>
+<span class="cm">   * destination_psi_, or nullptr if the sweep writes none. A steady-state sweep writes</span>
+<span class="cm">   * destination_psi_ when it is allocated.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="n">PsiLocalStorage</span><span class="o">*</span><span class="w"> </span><span class="nf">GetAngularFluxStore</span><span class="p">()</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">SaveAngularFluxEnabled</span><span class="p">()</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="o">&amp;</span><span class="n">destination_psi_</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Copies the groupset's angular flux from the device to the host.</span>
+<span class="cm">   * The sweep scheduler calls this after EndSweep, when every stream of the sweep has completed.</span>
+<span class="cm">   * Device sweep chunks override it; host chunks write the host values directly.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyDestinationPsiToHost</span><span class="p">()</span><span class="w"> </span><span class="p">{}</span>
 
 <span class="w">  </span><span class="c1">/// Activates or deactivates the surface src flag.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetBoundarySourceActiveFlag</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">flag_value</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">surface_source_active_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">flag_value</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
@@ -198,6 +221,14 @@
 <span class="w">  </span><span class="c1">/// Include contribution from previous psi_n in RHS source term</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">IncludeRHSTimeTerm</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">status</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">include_rhs_time_term_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">status</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Makes the sweeps of a time-dependent chunk overwrite the stored angular flux psi^n with</span>
+<span class="cm">   * psi^{n+1}. Otherwise they read psi^n and leave it unchanged, so that every sweep of a time step</span>
+<span class="cm">   * reads the same psi^n. Only the last sweep of a step sets it. Steady-state chunks ignore it.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AdvanceAngularFlux</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">status</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">advance_angular_flux_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">status</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Returns whether the chunk sweeps a step of the time-dependent theta scheme.</span>
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsTimeDependent</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="cm">/**</span>
@@ -273,26 +304,26 @@
 <span class="w">  </span><span class="n">GroupsetMoments</span><span class="w"> </span><span class="nf">GetGroupsetMoments</span><span class="p">();</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Overwrite the scalar flux moments and outflows with fixed-order sums over an angular flux.</span>
+<span class="cm">   * Overwrite the scalar flux moments and outflows with fixed-order sums over destination_psi_.</span>
 <span class="cm">   *</span>
 <span class="cm">   * \param angle_agg Angle aggregation of the groupset; its order fixes the summation order.</span>
-<span class="cm">   * \param psi Angular flux laid out like destination_psi_.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ComputeDestinationsFromAngularFlux</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">AngleAggregation</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_agg</span><span class="p">,</span>
-<span class="w">                                          </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">psi</span><span class="p">);</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ComputeDestinationsFromAngularFlux</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">AngleAggregation</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_agg</span><span class="p">);</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Overwrite the scalar flux moments and outflows of a time-dependent sweep.</span>
 <span class="cm">   *</span>
-<span class="cm">   * The moments are those of psi^{n+theta} = theta psi^{n+1} + (1 - theta) psi^n, while</span>
-<span class="cm">   * destination_psi_ holds psi^{n+1}.</span>
+<span class="cm">   * The moments are those of psi^{n+theta} = theta psi^{n+1} + (1 - theta) psi^n. The</span>
+<span class="cm">   * combination is evaluated value by value.</span>
 <span class="cm">   *</span>
 <span class="cm">   * \param angle_agg Angle aggregation of the groupset; its order fixes the summation order.</span>
+<span class="cm">   * \param psi_new Angular flux psi^{n+1} of the sweep, with the layout of destination_psi_.</span>
 <span class="cm">   * \param psi_old Angular flux psi^n at the start of the time step.</span>
 <span class="cm">   * \param theta Time-integration parameter of the theta scheme.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ComputeTimeDependentDestinationsFromAngularFlux</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">AngleAggregation</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_agg</span><span class="p">,</span>
-<span class="w">                                                       </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">psi_old</span><span class="p">,</span>
+<span class="w">                                                       </span><span class="k">const</span><span class="w"> </span><span class="n">PsiLocalStorage</span><span class="o">&amp;</span><span class="w"> </span><span class="n">psi_new</span><span class="p">,</span>
+<span class="w">                                                       </span><span class="k">const</span><span class="w"> </span><span class="n">PsiLocalStorage</span><span class="o">&amp;</span><span class="w"> </span><span class="n">psi_old</span><span class="p">,</span>
 <span class="w">                                                       </span><span class="kt">double</span><span class="w"> </span><span class="n">theta</span><span class="p">);</span>
 
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">Mesh</span><span class="o">&gt;</span><span class="w"> </span><span class="n">grid_</span><span class="p">;</span>
@@ -308,17 +339,15 @@
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_moments_</span><span class="p">;</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">max_num_cell_dofs_</span><span class="p">;</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">min_num_cell_dofs_</span><span class="p">;</span>
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_angle_group_stride_</span><span class="p">;</span>
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_group_stride_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">GroupsetBlockedVector</span><span class="o">&amp;</span><span class="w"> </span><span class="n">destination_phi_owner_</span><span class="p">;</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">flux_block_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Groupset block of the scalar flux moments, set by FetchFluxBlocks.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">destination_phi_</span><span class="p">;</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">destination_psi_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Angular flux at time n + theta, used by ComputeTimeDependentDestinationsFromAngularFlux.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">psi_theta_</span><span class="p">;</span>
+<span class="w">  </span><span class="n">PsiLocalStorage</span><span class="o">&amp;</span><span class="w"> </span><span class="n">destination_psi_</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">surface_source_active_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">include_rhs_time_term_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// See AdvanceAngularFlux().</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">advance_angular_flux_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">Cell</span><span class="o">*</span><span class="w"> </span><span class="n">cell_</span><span class="p">;</span>
 
 <span class="k">private</span><span class="o">:</span>

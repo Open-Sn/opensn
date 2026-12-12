@@ -230,7 +230,7 @@ still run with the normal OpenSn executable, either in serial or under MPI:</p>
 <ul class="simple">
 <li><p>OpenSn must be built with GPU support.</p></li>
 <li><p>Curvilinear discrete ordinates problems do not support GPU acceleration.</p></li>
-<li><p>Time-dependent problems do not support GPU acceleration.</p></li>
+<li><p>Time-dependent problems support GPU acceleration only with <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code>.</p></li>
 <li><p>OpenSn uses one GPU per MPI rank.</p></li>
 </ul>
 <p>Practical guidance:</p>

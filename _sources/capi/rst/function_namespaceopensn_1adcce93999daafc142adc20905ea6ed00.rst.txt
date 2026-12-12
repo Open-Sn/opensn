@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1adcce93999daafc142adc20905ea6ed00:
+
+Function opensn::MakePsiLocalStorage
+====================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_psi_storage_psi_local_storage.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::MakePsiLocalStorage(bool)
+   :project: opensn

@@ -676,9 +676,12 @@ update</p></li>
 </ul>
 <section id="supported-problems">
 <h2><span class="section-number">22.1. </span>Supported problems<a class="headerlink" href="#supported-problems" title="Link to this heading"></a></h2>
-<p>Transient solves do not currently support GPU acceleration, curvilinear (RZ or
-1D spherical) geometry, or adjoint mode. A problem with any of these is rejected when it is
-created with <code class="docutils literal notranslate"><span class="pre">time_dependent=True</span></code> or switched with <code class="docutils literal notranslate"><span class="pre">SetTimeDependentMode()</span></code>.</p>
+<p>Transient solves do not currently support curvilinear (RZ or 1D spherical) geometry, adjoint
+mode, or GPU acceleration with <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;CBC&quot;</span></code>. A problem with any of these is rejected when
+it is created with <code class="docutils literal notranslate"><span class="pre">time_dependent=True</span></code> or switched with <code class="docutils literal notranslate"><span class="pre">SetTimeDependentMode()</span></code>.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">use_gpus=True</span></code> and <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code>, the transient sweeps run on the GPU with either
+the all-at-once scheduler or <code class="docutils literal notranslate"><span class="pre">options.fused_aao_sweep=True</span></code>. They solve the same theta-scheme
+equations as the CPU sweeps, so the two agree to floating-point rounding and iteration tolerance.</p>
 </section>
 <section id="id1">
 <h2><span class="section-number">22.2. </span>Constructor<a class="headerlink" href="#id1" title="Link to this heading"></a></h2>
@@ -703,6 +706,35 @@ options. Set this on the
 <a class="reference internal" href="../pyapi/generated/pyopensn.solver.DiscreteOrdinatesProblem.html#pyopensn.solver.DiscreteOrdinatesProblem" title="pyopensn.solver.DiscreteOrdinatesProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.DiscreteOrdinatesProblem</span></code></a> before constructing the
 <a class="reference internal" href="../pyapi/generated/pyopensn.solver.TransientSolver.html#pyopensn.solver.TransientSolver" title="pyopensn.solver.TransientSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.TransientSolver</span></code></a>.</p>
 </div>
+<p>The problem stores one copy of the angular flux. Every sweep of a step reads it
+as the state at the start of the step. After the groupsets converge, one more
+sweep per groupset replaces it with the state at the end of the step. With a
+Krylov inner method (GMRES, FGMRES, BiCGSTAB, or multi-iteration PETSc
+Richardson), this sweep replaces the final sweep that the method needs anyway.
+With <code class="docutils literal notranslate"><span class="pre">classic_richardson</span></code>, and with <code class="docutils literal notranslate"><span class="pre">petsc_richardson</span></code> limited to one
+iteration (<code class="docutils literal notranslate"><span class="pre">l_max_its</span> <span class="pre">=</span> <span class="pre">1</span></code>), it is one sweep per groupset per step more than
+the iterations themselves. On a GPU, the angular flux stays on the device
+between steps and is copied to the host once per step, after that sweep.</p>
+<p>An error raised before a step completes leaves the problem at the start of the
+step: the time, the scalar flux, and the precursors are restored. If the error
+comes from one of the final sweeps, or from the work that follows them before
+the step completes, the groupsets already swept hold the angular flux at the
+end of the step, and the solver cannot restore it. The problem then marks its
+angular flux as mixed. Until the angular flux is replaced, <code class="xref py py-meth docutils literal notranslate"><span class="pre">Advance()</span></code>
+and <code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code> of every transient solver on the problem raise an error,
+and the problem writes no restart data. The ranks agree on this, so a step that
+fails on some ranks only makes every rank raise the error at the next
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">Advance()</span></code>, <code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code>, or restart write.
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code> with <code class="docutils literal notranslate"><span class="pre">initial_state=&quot;zero&quot;</span></code> or with restart data
+replaces the angular flux, and so does any solve that completes, such as a
+steady-state solve after <code class="docutils literal notranslate"><span class="pre">SetSteadyStateMode()</span></code>. <code class="docutils literal notranslate"><span class="pre">initial_state=&quot;existing&quot;</span></code>
+keeps the angular flux and does not.</p>
+<p>When a step completes, the time and the step count advance. Errors raised after
+that do not undo the step: an error from the balance table that
+<code class="docutils literal notranslate"><span class="pre">compute_balance=True</span></code> prints at the end of <code class="xref py py-meth docutils literal notranslate"><span class="pre">Advance()</span></code>, from a
+post-advance callback, or from a restart write. The problem then holds the state
+at the end of the step, and calling <code class="xref py py-meth docutils literal notranslate"><span class="pre">Advance()</span></code> again takes the next step
+instead of repeating this one.</p>
 <p>The module also exposes:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">pyopensn.solver.BackwardEuler</span> <span class="pre">=</span> <span class="pre">1.0</span></code></p></li>

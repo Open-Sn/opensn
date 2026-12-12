@@ -127,10 +127,19 @@
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">UncollidedFluxData</span><span class="w"> </span><span class="n">ReadUncollidedFlux</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">do_problem</span><span class="p">,</span>
 <span class="w">                                               </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">file_name</span><span class="p">);</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Reads the discrete-ordinates part of a restart. Sets `angular_flux_replaced` to whether the</span>
+<span class="cm">   * stored angular flux of every groupset was set from the file on every rank.</span>
+<span class="cm">   *</span>
+<span class="cm">   * The angular flux and the lagged angular flux are set only after every rank has read and</span>
+<span class="cm">   * checked all of them. A failure on any rank throws std::invalid_argument on every rank, and a</span>
+<span class="cm">   * failure before they are set leaves them unchanged. Returns true. Collective.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">ReadRestartData</span><span class="p">(</span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">do_problem</span><span class="p">,</span>
 <span class="w">                              </span><span class="n">hid_t</span><span class="w"> </span><span class="n">file_id</span><span class="p">,</span>
 <span class="w">                              </span><span class="kt">bool</span><span class="w"> </span><span class="n">allow_transient_initialization_from_steady</span><span class="p">,</span>
-<span class="w">                              </span><span class="kt">bool</span><span class="w"> </span><span class="n">repartitioned</span><span class="p">);</span>
+<span class="w">                              </span><span class="kt">bool</span><span class="w"> </span><span class="n">repartitioned</span><span class="p">,</span>
+<span class="w">                              </span><span class="kt">bool</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angular_flux_replaced</span><span class="p">);</span>
 
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">WriteRestartData</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">do_problem</span><span class="p">,</span><span class="w"> </span><span class="n">hid_t</span><span class="w"> </span><span class="n">file_id</span><span class="p">);</span>
 
@@ -251,7 +260,8 @@
 <span class="cm">   * and the boundary-condition value the solve used for one that enters it (0 for vacuum, the</span>
 <span class="cm">   * incoming flux for isotropic and arbitrary boundaries, the reflected final-iterate angular flux</span>
 <span class="cm">   * for reflecting boundaries), as recorded by DiscreteOrdinatesProblem::RecordBoundaryInflow. It</span>
-<span class="cm">   * is empty for interior tags.</span>
+<span class="cm">   * is empty for interior tags. After a time step with theta &lt; 1 that record is not at the time of</span>
+<span class="cm">   * the stored angular flux, so the writer accepts only vacuum boundary tags then.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">SurfaceData</span>
 <span class="w">  </span><span class="p">{</span>

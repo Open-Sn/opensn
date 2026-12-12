@@ -22,22 +22,53 @@ Program Listing for File aahd_fluds_common_data.h
    #include <ostream>
    #include <limits>
    #include <map>
-   #include <unordered_map>
+   #include <memory>
    #include <stdexcept>
+   #include <vector>
    
    namespace opensn
    {
    
    class AAHD_AngleSet;
+   class Mesh;
    class SpatialDiscretization;
    class SweepBoundary;
    
-   struct FaceNodeHash
+   /**
+    * Flat numbering of the face nodes of the local cells: cell by local index, then face, then face
+    * node, with the face node counts of the spatial discretization. It is the order of the node
+    * indexes that AAHD_FLUDSCommonData copies to the device. It depends only on the mesh and the
+    * discretization, so the common data of every sweep ordering share one.
+    */
+   class AAHD_FaceNodeLayout
    {
-     std::size_t operator()(const FaceNode& fn) const noexcept
+   public:
+     AAHD_FaceNodeLayout(const Mesh& grid, const SpatialDiscretization& sdm);
+   
+     /// Number of face nodes of all local cells.
+     std::size_t GetNumFaceNodes() const { return face_node_offsets_.back(); }
+     /// Position of the first face node of a local cell.
+     std::uint64_t GetCellOffset(std::uint32_t cell_local_id) const
      {
-       return std::hash<std::uint64_t>{}(fn.GetValue());
+       return face_node_offsets_[cell_face_offsets_[cell_local_id]];
      }
+     /// Number of face nodes of a local cell, over all its faces.
+     std::uint64_t GetNumCellFaceNodes(std::uint32_t cell_local_id) const
+     {
+       return face_node_offsets_[cell_face_offsets_[cell_local_id + 1]] - GetCellOffset(cell_local_id);
+     }
+     /// Position of a face node.
+     std::size_t GetIndex(const FaceNode& node) const
+     {
+       return face_node_offsets_[cell_face_offsets_[node.GetCellIndex()] + node.GetFaceIndex()] +
+              node.GetFaceNodeIndex();
+     }
+   
+   private:
+     /// Position in face_node_offsets_ of the first face of each local cell, and the face count last.
+     std::vector<std::uint64_t> cell_face_offsets_;
+     /// Position of the first node of each face, and the face node count last.
+     std::vector<std::uint64_t> face_node_offsets_;
    };
    
    /// An incoming face node of a local cell that reads delayed angular fluxes.
@@ -63,17 +94,22 @@ Program Listing for File aahd_fluds_common_data.h
    public:
      /**
       * Constructor from SPDS and grid nodal mappings.
-      * Initialize the index tracker for all face nodes of the grid. Once created, the indexes
+      * Initialize the index of every face node of the grid. Once created, the indexes
       * are utilized by the AAHD_FLUDS to access the correct location in the flux storage arrays.
+      * The layout numbers the face nodes; it must be built from the same mesh and discretization.
       */
      AAHD_FLUDSCommonData(const SPDS& spds,
                           const std::vector<CellFaceNodalMapping>& grid_nodal_mappings,
-                          const SpatialDiscretization& sdm);
+                          const SpatialDiscretization& sdm,
+                          std::shared_ptr<const AAHD_FaceNodeLayout> layout);
    
-     /// Get constant reference to the face node tracker map.
-     const std::unordered_map<FaceNode, AAHD_NodeIndex, FaceNodeHash>& GetNodeTracker() const
+     /**
+      * Get the index of a face node. A node that has none, such as a node of a face parallel to the
+      * sweep direction, gets an undefined index.
+      */
+     AAHD_NodeIndex GetNodeIndex(const FaceNode& node) const
      {
-       return node_tracker_;
+       return node_indexes_[layout_->GetIndex(node)];
      }
    
      /// \name Size getters
@@ -128,7 +164,7 @@ Program Listing for File aahd_fluds_common_data.h
      /// Append an associated angle set pointer.
      void AddAssociatedAngleSet(AAHD_AngleSet* as) const { associated_anglesets_.push_back(as); }
    
-     /// Update node tarcker with boundary data and transfer all data to device.
+     /// Update the node indexes with boundary data and transfer all data to device.
      void UpdateBoundaryAndSyncWithDevice(
        const SpatialDiscretization& sdm,
        const std::map<uint64_t, std::shared_ptr<SweepBoundary>>& boundaries);
@@ -137,8 +173,23 @@ Program Listing for File aahd_fluds_common_data.h
      ~AAHD_FLUDSCommonData() override;
    
    protected:
-     /// Map face node to its associated index in the corresponding bank.
-     std::unordered_map<FaceNode, AAHD_NodeIndex, FaceNodeHash> node_tracker_;
+     /// Set the index of a face node unless it already has one.
+     void SetNodeIndexIfUndefined(const FaceNode& node, const AAHD_NodeIndex& index)
+     {
+       auto& slot = node_indexes_[layout_->GetIndex(node)];
+       if (slot.IsUndefined())
+         slot = index;
+     }
+     /// Set the index of a face node.
+     void SetNodeIndex(const FaceNode& node, const AAHD_NodeIndex& index)
+     {
+       node_indexes_[layout_->GetIndex(node)] = index;
+     }
+   
+     /// Numbering of the face nodes, shared with the common data of the other sweep orderings.
+     std::shared_ptr<const AAHD_FaceNodeLayout> layout_;
+     /// Index of each face node in its bank, in the order of the layout.
+     std::vector<AAHD_NodeIndex> node_indexes_;
      /// List of anglesets associated to this sweep ordering.
      mutable std::vector<AAHD_AngleSet*> associated_anglesets_;
    
@@ -169,8 +220,8 @@ Program Listing for File aahd_fluds_common_data.h
      /// \{
      /// Device storage for node indexes.
      std::uint64_t* device_node_indexes_ = nullptr;
-     /// Construct flatten node index structure and copy it to device.
-     void CopyFlattenNodeIndexToDevice(const SpatialDiscretization& sdm);
+     /// Copy the node indexes, with the offset and face node count of each cell, to device.
+     void CopyFlattenNodeIndexToDevice();
      /// \}
    
      /// \name Index construction methods for each type of face nodes

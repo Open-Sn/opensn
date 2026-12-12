@@ -105,13 +105,20 @@
 <li><p><code class="docutils literal notranslate"><span class="pre">public</span> <span class="pre">opensn::SweepChunk</span></code> (<a class="reference internal" href="classopensn_1_1_sweep_chunk.html#exhale-class-classopensn-1-1-sweep-chunk"><span class="std std-ref">Class SweepChunk</span></a>)</p></li>
 </ul>
 </section>
+<section id="derived-type">
+<h3>Derived Type<a class="headerlink" href="#derived-type" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">public</span> <span class="pre">opensn::AAHDSweepChunkTD</span></code> (<a class="reference internal" href="classopensn_1_1_a_a_h_d_sweep_chunk_t_d.html#exhale-class-classopensn-1-1-a-a-h-d-sweep-chunk-t-d"><span class="std std-ref">Class AAHDSweepChunkTD</span></a>)</p></li>
+</ul>
+</section>
 </section>
 <section id="class-documentation">
 <h2>Class Documentation<a class="headerlink" href="#class-documentation" title="Link to this heading"></a></h2>
 <dl class="cpp class">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn14AAHDSweepChunkE">
 <span class="target" id="classopensn_1_1_a_a_h_d_sweep_chunk"></span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">AAHDSweepChunk</span></span></span><span class="w"> </span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="k"><span class="pre">public</span></span><span class="w"> </span><span class="n"><span class="pre">opensn</span></span><span class="p"><span class="pre">::</span></span><a class="reference internal" href="classopensn_1_1_sweep_chunk.html#_CPPv4N6opensn10SweepChunkE" title="opensn::SweepChunk"><span class="n"><span class="pre">SweepChunk</span></span></a><a class="headerlink" href="#_CPPv4N6opensn14AAHDSweepChunkE" title="Link to this definition"></a><br /></dt>
-<dd><div class="breathe-sectiondef docutils container">
+<dd><p>Subclassed by <a class="reference internal" href="classopensn_1_1_a_a_h_d_sweep_chunk_t_d.html#classopensn_1_1_a_a_h_d_sweep_chunk_t_d"><span class="std std-ref">opensn::AAHDSweepChunkTD</span></a></p>
+<div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-fused-all-at-once-batch-runs">Fused all-at-once batch runs</p>
 <p>Used only by SweepScheduler::ScheduleAlgoAAOFused.</p>
 <p>A batch run sweeps every level of every member angle set as one uninterrupted sequence of fused kernel launches on a lane’s stream. Several lanes run at once. Angle sets that become ready later, for example when upstream angular fluxes arrive from another rank, start on a free lane. They do not wait for the runs already in flight. </p>
@@ -138,7 +145,7 @@
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn14AAHDSweepChunk14SubmitBatchRunENSt6size_tERKNSt6vectorIP13AAHD_AngleSetEE">
-<span class="target" id="classopensn_1_1_a_a_h_d_sweep_chunk_1aa6ce8ed6269b05b21befeef74ea25ec2"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SubmitBatchRun</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">lane</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_a_a_h_d___angle_set.html#_CPPv4N6opensn13AAHD_AngleSetE" title="opensn::AAHD_AngleSet"><span class="n"><span class="pre">AAHD_AngleSet</span></span></a><span class="p"><span class="pre">*</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">batch</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14AAHDSweepChunk14SubmitBatchRunENSt6size_tERKNSt6vectorIP13AAHD_AngleSetEE" title="Link to this definition"></a><br /></dt>
+<span class="target" id="classopensn_1_1_a_a_h_d_sweep_chunk_1a2db4143d16c2bb69f4cc9058b709ecaa"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SubmitBatchRun</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">lane</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_a_a_h_d___angle_set.html#_CPPv4N6opensn13AAHD_AngleSetE" title="opensn::AAHD_AngleSet"><span class="n"><span class="pre">AAHD_AngleSet</span></span></a><span class="p"><span class="pre">*</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">batch</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14AAHDSweepChunk14SubmitBatchRunENSt6size_tERKNSt6vectorIP13AAHD_AngleSetEE" title="Link to this definition"></a><br /></dt>
 <dd><p>Enqueue a batch run on an idle lane and return without waiting. </p>
 <p>The run sweeps every level of every angle set in the batch, followed by their completion copies (<a class="reference internal" href="classopensn_1_1_a_a_h_d___angle_set.html#classopensn_1_1_a_a_h_d___angle_set_1a75a5f6628b1bddca4e3d9eab02b99ba3"><span class="std std-ref">AAHD_AngleSet::SubmitCompletionCopies</span></a>). Every member must have been prepared for this lane with <a class="reference internal" href="classopensn_1_1_a_a_h_d___angle_set.html#classopensn_1_1_a_a_h_d___angle_set_1a73c7550aded1e7223b9966de1ab70d62"><span class="std std-ref">AAHD_AngleSet::PrepareForBatch</span></a>.</p>
 <dl class="field-list simple">
@@ -192,6 +199,44 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn14AAHDSweepChunk5SweepER8AngleSet">
 <span class="target" id="classopensn_1_1_a_a_h_d_sweep_chunk_1ab4342a87ecd78b2fab1af0febca8dc41"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Sweep</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="classopensn_1_1_angle_set.html#_CPPv4N6opensn8AngleSetE" title="opensn::AngleSet"><span class="n"><span class="pre">AngleSet</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">angle_set</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn14AAHDSweepChunk5SweepER8AngleSet" title="Link to this definition"></a><br /></dt>
 <dd><p>Sweep chunks should override this. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14AAHDSweepChunk18ZeroDestinationPsiEv">
+<span class="target" id="classopensn_1_1_a_a_h_d_sweep_chunk_1a8c1f78c3d4e292825882bcb0b4a2cce9"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ZeroDestinationPsi</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn14AAHDSweepChunk18ZeroDestinationPsiEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Leaves the angular flux unchanged. </p>
+<p>A sweep launches every level of every angle set, and the kernel saves every node of each (cell, direction, group) it solves when it saves the angular flux, so the sweep overwrites every stored value. Steady-state kernels do not read the stored values, and CopyDestinationPsiToHost then overwrites the host copy. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14AAHDSweepChunk24CopyDestinationPsiToHostEv">
+<span class="target" id="classopensn_1_1_a_a_h_d_sweep_chunk_1a60a6e67790a83e9eed161c239bfc5323"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CopyDestinationPsiToHost</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn14AAHDSweepChunk24CopyDestinationPsiToHostEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Copy the groupset’s angular flux from the device to the host. </p>
+</dd></dl>
+
+</div>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-protected-functions">Protected Functions</p>
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4I_bEN6opensn14AAHDSweepChunk13SweepAngleSetEvR8AngleSet">
+<span class="k"><span class="pre">template</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">time_dependent</span></span></span><span class="p"><span class="pre">&gt;</span></span><br /><span class="target" id="classopensn_1_1_a_a_h_d_sweep_chunk_1a9592a8803627ae04a47f68329bb81e01"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SweepAngleSet</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="classopensn_1_1_angle_set.html#_CPPv4N6opensn8AngleSetE" title="opensn::AngleSet"><span class="n"><span class="pre">AngleSet</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">angle_set</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4I_bEN6opensn14AAHDSweepChunk13SweepAngleSetEvR8AngleSet" title="Link to this definition"></a><br /></dt>
+<dd><p>Sweep an angle set on its stream, level by level. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Template Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>time_dependent</strong> – Whether the sweep solves a step of the theta scheme. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4I_bEN6opensn14AAHDSweepChunk19SubmitFusedBatchRunEvNSt6size_tERKNSt6vectorIP13AAHD_AngleSetEE">
+<span class="k"><span class="pre">template</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">time_dependent</span></span></span><span class="p"><span class="pre">&gt;</span></span><br /><span class="target" id="classopensn_1_1_a_a_h_d_sweep_chunk_1a5bba461bd00d87a9ee53536e6f6d26ef"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SubmitFusedBatchRun</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">lane</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_a_a_h_d___angle_set.html#_CPPv4N6opensn13AAHD_AngleSetE" title="opensn::AAHD_AngleSet"><span class="n"><span class="pre">AAHD_AngleSet</span></span></a><span class="p"><span class="pre">*</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">batch</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4I_bEN6opensn14AAHDSweepChunk19SubmitFusedBatchRunEvNSt6size_tERKNSt6vectorIP13AAHD_AngleSetEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Enqueue a fused batch run (see SubmitBatchRun). </p>
+<dl class="field-list simple">
+<dt class="field-odd">Template Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>time_dependent</strong> – Whether the sweep solves a step of the theta scheme. </p>
+</dd>
+</dl>
 </dd></dl>
 
 </div>

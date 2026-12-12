@@ -150,6 +150,25 @@
 <dd></dd></dl>
 
 <dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk10BeginSweepEv">
+<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1a010eda086f075db45a4e5a3c05706d69"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">BeginSweep</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk10BeginSweepEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Point the kernel arguments at the current angular-flux storage. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk18ZeroDestinationPsiEv">
+<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1aba7746308f57c9a186a0a437781b770e"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ZeroDestinationPsi</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk18ZeroDestinationPsiEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Leaves the angular flux unchanged. </p>
+<p>A sweep runs every task, and the kernel saves every node of each (cell, direction, group) it solves when it saves the angular flux, so the sweep overwrites every stored value. The kernels do not read the stored values, and CopyDestinationPsiToHost then overwrites the host copy. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk24CopyDestinationPsiToHostEv">
+<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1a369cb702de0f4be28341b0a55189b3f4"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CopyDestinationPsiToHost</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk24CopyDestinationPsiToHostEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Copy the groupset’s angular flux from the device to the host. </p>
+</dd></dl>
+
+<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk5SweepER8AngleSet">
 <span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1a8be4164518a7d3acac8af621f5cb0d94"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Sweep</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="classopensn_1_1_angle_set.html#_CPPv4N6opensn8AngleSetE" title="opensn::AngleSet"><span class="n"><span class="pre">AngleSet</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">angle_set</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk5SweepER8AngleSet" title="Link to this definition"></a><br /></dt>
 <dd><p>Sweep chunks should override this. </p>

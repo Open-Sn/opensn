@@ -155,6 +155,20 @@
 <dd></dd></dl>
 
 <dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15SweepWGSContext18AdvanceAngularFluxEv">
+<span class="target" id="structopensn_1_1_sweep_w_g_s_context_1a1b4b996d681d3234d8d276e5af282cd7"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">AdvanceAngularFlux</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15SweepWGSContext18AdvanceAngularFluxEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Sweeps once with the converged flux moments of a time step and overwrites the stored angular flux psi^n of the groupset with psi^{n+1}. </p>
+<p>The flux moments become those of the sweep. Its sources go to scratch, so the source moments are left unchanged. The sweeps of the step read psi^n, so this must be the last sweep of the step. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15SweepWGSContext15DeferFinalSweepEb">
+<span class="target" id="structopensn_1_1_sweep_w_g_s_context_1ab752578464c040479b4698f4a337a02e"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">DeferFinalSweep</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">defer</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15SweepWGSContext15DeferFinalSweepEb" title="Link to this definition"></a><br /></dt>
+<dd><p>Makes PostSolveCallback skip the final sweep of a Krylov solve, and <a class="reference internal" href="#structopensn_1_1_sweep_w_g_s_context_1a18a0432f04dbb8b0ef639d505117b61f"><span class="std std-ref">RebuildsFluxAfterSolve()</span></a> return false so that the solver copies its solution to phi_new. </p>
+<p>A time step sets it while it solves because <a class="reference internal" href="#structopensn_1_1_sweep_w_g_s_context_1a1b4b996d681d3234d8d276e5af282cd7"><span class="std std-ref">AdvanceAngularFlux()</span></a> does that sweep once, after the groupsets have converged. </p>
+</dd></dl>
+
+<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn15SweepWGSContext24GetAccumulatedSweepStatsEv">
 <span class="target" id="structopensn_1_1_sweep_w_g_s_context_1a68acf69b5c0f2fa10962af2b46855291"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><a class="reference internal" href="#_CPPv4N6opensn15SweepWGSContext10SweepStatsE" title="opensn::SweepWGSContext::SweepStats"><span class="n"><span class="pre">SweepStats</span></span></a><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetAccumulatedSweepStats</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn15SweepWGSContext24GetAccumulatedSweepStatsEv" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>

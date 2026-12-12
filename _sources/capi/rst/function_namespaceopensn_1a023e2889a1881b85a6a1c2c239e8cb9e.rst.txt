@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a023e2889a1881b85a6a1c2c239e8cb9e:
+
+Function opensn::AsCpuPsiLocalStorage(PsiLocalStorage&)
+=======================================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_psi_storage_cpu_psi_local_storage.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::AsCpuPsiLocalStorage(PsiLocalStorage&)
+   :project: opensn

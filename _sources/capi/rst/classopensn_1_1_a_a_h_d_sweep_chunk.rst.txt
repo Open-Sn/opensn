@@ -26,6 +26,12 @@ Base Type
 - ``public opensn::SweepChunk`` (:ref:`exhale_class_classopensn_1_1_sweep_chunk`)
 
 
+Derived Type
+************
+
+- ``public opensn::AAHDSweepChunkTD`` (:ref:`exhale_class_classopensn_1_1_a_a_h_d_sweep_chunk_t_d`)
+
+
 Class Documentation
 -------------------
 

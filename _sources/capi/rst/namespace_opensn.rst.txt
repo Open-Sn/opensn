@@ -169,8 +169,6 @@ Classes
 
 - :ref:`exhale_struct_structopensn_1_1_face_nodal_mapping`
 
-- :ref:`exhale_struct_structopensn_1_1_face_node_hash`
-
 - :ref:`exhale_struct_structopensn_1_1_face_view`
 
 - :ref:`exhale_struct_structopensn_1_1_f_l_u_d_s_pointer_set`
@@ -288,6 +286,8 @@ Classes
 - :ref:`exhale_struct_structopensn_1_1_piece_wise_linear_polyhedron_mapping_1_1_f_eside__data3d`
 
 - :ref:`exhale_struct_structopensn_1_1_point_source_1_1_subscriber`
+
+- :ref:`exhale_struct_structopensn_1_1_psi_local_storage_1_1_groupset_layout`
 
 - :ref:`exhale_struct_structopensn_1_1_quadrature_point_phi_theta`
 
@@ -427,6 +427,8 @@ Classes
 
 - :ref:`exhale_class_classopensn_1_1_a_a_h_d___a_synchronous_communicator`
 
+- :ref:`exhale_class_classopensn_1_1_a_a_h_d___face_node_layout`
+
 - :ref:`exhale_class_classopensn_1_1_a_a_h_d___f_l_u_d_s`
 
 - :ref:`exhale_class_classopensn_1_1_a_a_h_d___f_l_u_d_s_common_data`
@@ -436,6 +438,8 @@ Classes
 - :ref:`exhale_class_classopensn_1_1_a_a_h_d___non_local_face_node`
 
 - :ref:`exhale_class_classopensn_1_1_a_a_h_d_sweep_chunk`
+
+- :ref:`exhale_class_classopensn_1_1_a_a_h_d_sweep_chunk_t_d`
 
 - :ref:`exhale_class_classopensn_1_1_a_a_h_sweep_chunk`
 
@@ -541,6 +545,8 @@ Classes
 
 - :ref:`exhale_class_classopensn_1_1_convergence_rate_estimator`
 
+- :ref:`exhale_class_classopensn_1_1_cpu_psi_local_storage`
+
 - :ref:`exhale_class_classopensn_1_1_cross_section_sensitivity_postprocessor`
 
 - :ref:`exhale_class_classopensn_1_1_curvilinear_product_quadrature`
@@ -618,6 +624,8 @@ Classes
 - :ref:`exhale_class_classopensn_1_1_g_l_product_quadrature1_d_slab`
 
 - :ref:`exhale_class_classopensn_1_1_g_l_product_quadrature1_d_spherical`
+
+- :ref:`exhale_class_classopensn_1_1_gpu_psi_local_storage`
 
 - :ref:`exhale_class_classopensn_1_1_graph_partitioner`
 
@@ -758,6 +766,8 @@ Classes
 - :ref:`exhale_class_classopensn_1_1_problem`
 
 - :ref:`exhale_class_classopensn_1_1_product_quadrature`
+
+- :ref:`exhale_class_classopensn_1_1_psi_local_storage`
 
 - :ref:`exhale_class_classopensn_1_1_quadrature_carrier`
 
@@ -996,6 +1006,10 @@ Functions
 - :ref:`exhale_function_namespaceopensn_1a342b161d6ffcc3980ca41dc5d5a38659`
 
 - :ref:`exhale_function_namespaceopensn_1a4cbc202f4ec4c3088f0b6514f7c56fde`
+
+- :ref:`exhale_function_namespaceopensn_1a023e2889a1881b85a6a1c2c239e8cb9e`
+
+- :ref:`exhale_function_namespaceopensn_1a70c23e87fc86f465410a127d1571094a`
 
 - :ref:`exhale_function_namespaceopensn_1a4b34773f7d28fd41bb4f55c0549eca18`
 
@@ -1369,6 +1383,8 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1aa2d5e4d08f7f01abffd4bdf18675a721`
 
+- :ref:`exhale_function_namespaceopensn_1adcce93999daafc142adc20905ea6ed00`
+
 - :ref:`exhale_function_namespaceopensn_1acb70f37bd02323306b8c93c8420cd98c`
 
 - :ref:`exhale_function_namespaceopensn_1a14b018e0050601b757da8cdccf607f08`
@@ -1411,17 +1427,17 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1af0816584bd9b03fe6f0e916b2596fedd`
 
-- :ref:`exhale_function_namespaceopensn_1a8bb8f334777c882e76f015a2ad58d724`
-
 - :ref:`exhale_function_namespaceopensn_1acf4b378e3097666d393186de01d8ca8a`
 
-- :ref:`exhale_function_namespaceopensn_1a247b90c3d1b82fb25cb4b619bee575e7`
+- :ref:`exhale_function_namespaceopensn_1a8bb8f334777c882e76f015a2ad58d724`
 
 - :ref:`exhale_function_namespaceopensn_1a6bd2666bac9065dd9be419de32751538`
 
-- :ref:`exhale_function_namespaceopensn_1a6b00057bd80fc6c712a5109f2a4d60c0`
+- :ref:`exhale_function_namespaceopensn_1a247b90c3d1b82fb25cb4b619bee575e7`
 
 - :ref:`exhale_function_namespaceopensn_1a82d9ea81b6e836be4901504d07e88ee0`
+
+- :ref:`exhale_function_namespaceopensn_1a6b00057bd80fc6c712a5109f2a4d60c0`
 
 - :ref:`exhale_function_namespaceopensn_1a448e15b32bb0aa765c436a901a52ac8c`
 
@@ -1431,9 +1447,9 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a59761a469b5f0b9286bc8bfd1db5d745`
 
-- :ref:`exhale_function_namespaceopensn_1ae7b499513b903d1588322ea3e6fbfcca`
-
 - :ref:`exhale_function_namespaceopensn_1a9c06eab1eaeb4f37a44d6a2165710292`
+
+- :ref:`exhale_function_namespaceopensn_1ae7b499513b903d1588322ea3e6fbfcca`
 
 - :ref:`exhale_function_namespaceopensn_1aa7b2c65e8ab48d341e4d92ad48559d30`
 
@@ -1547,11 +1563,11 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a8a5a0b764bafcabf550979995200d07b`
 
+- :ref:`exhale_function_namespaceopensn_1a7b4142ead4ff28d43f260fb0b0766837`
+
 - :ref:`exhale_function_namespaceopensn_1af5d0740a6b08cd24f6f67db3c5eeb06c`
 
 - :ref:`exhale_function_namespaceopensn_1a77bc5fc58922a59f226a9636395bf610`
-
-- :ref:`exhale_function_namespaceopensn_1a7b4142ead4ff28d43f260fb0b0766837`
 
 - :ref:`exhale_function_namespaceopensn_1ae62f4dc1681fb76a73f286898a82c55b`
 

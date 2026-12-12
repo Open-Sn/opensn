@@ -140,6 +140,7 @@
 <span class="w">  </span><span class="c1">/// Sets this solver's time step and theta on the problem.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">ApplyTimeParameters</span><span class="p">();</span>
 
+<span class="w">  </span><span class="c1">/// Reads the restart data. Throws on every rank if the read failed on any rank. Collective.</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">ReadRestartData</span><span class="p">();</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">ReadInitialConditionData</span><span class="p">();</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">WriteRestartData</span><span class="p">();</span>
@@ -152,6 +153,13 @@
 <span class="cm">   * Problem.SetXSMap), rather than reflecting only a one-time check made at Initialize().</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckPrecursorStatus</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Throws on every rank if a failed step, of this or another solver, left the problem's stored</span>
+<span class="cm">   * angular flux mixing two time levels (DiscreteOrdinatesProblem::IsAngularFluxMixed()) on any</span>
+<span class="cm">   * rank, and then marks it on every rank. Collective.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckAngularFluxValid</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="c1">/// Unset until a step is taken after Initialize(), then whether every step converged.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">converged_</span><span class="p">;</span>

@@ -101,8 +101,10 @@
 
 <span class="cm">/**</span>
 <span class="cm"> * \brief Object managing the total cross section map on GPU.</span>
-<span class="cm"> * \details For each block ID, group-wise total cross sections are stored side-by-side in device</span>
-<span class="cm"> * memory. The constructor initializes a map to record the stride associated with each block ID.</span>
+<span class="cm"> * \details For each block ID, the `num_groups` total cross sections are followed by the</span>
+<span class="cm"> * `num_groups` inverse velocities (zeros when the cross sections have none), and the blocks are</span>
+<span class="cm"> * stored side by side in device memory. The constructor initializes a map from each block ID to</span>
+<span class="cm"> * its position.</span>
 <span class="cm"> */</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">TotalXSCarrier</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">Carrier</span>
 <span class="p">{</span>
@@ -110,7 +112,10 @@
 <span class="w">  </span><span class="c1">/// Constructor from a fully constructed LBS problem.</span>
 <span class="w">  </span><span class="n">TotalXSCarrier</span><span class="p">(</span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">);</span>
 
-<span class="w">  </span><span class="c1">/// Retrive the pointer to the total cross section data on GPU for a given block ID.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Retrieve the pointer to the data of a block ID on GPU: group g's total cross section is entry</span>
+<span class="cm">   * g and its inverse velocity entry num_groups + g.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">GetXSGPUData</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">block_id</span><span class="p">);</span>
 
 <span class="w">  </span><span class="c1">/// Number of groups.</span>

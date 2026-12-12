@@ -36,6 +36,8 @@ Includes
 
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/discrete_ordinates_keigen_acceleration.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_discrete_ordinates_keigen_acceleration.h`)
 
+- ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/psi_local_storage.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_psi_storage_psi_local_storage.h`)
+
 
 
 

@@ -23,6 +23,7 @@ Program Listing for File cbc_sweep_kernels.h
    #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/cbc_async_comm.h"
    #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbc_fluds.h"
    #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h"
+   #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/cpu_psi_local_storage.h"
    #include <algorithm>
    #include <span>
    
@@ -166,11 +167,11 @@ Program Listing for File cbc_sweep_kernels.h
          tau_gsg[gsg] = inv_velg[gs_gi + gsg] * inv_theta * inv_dt;
      }
    
-     const double* psi_old = nullptr;
-     if constexpr (time_dependent)
-       psi_old =
-         &sweep_chunk
-            .psi_old_[sweep_chunk.discretization_.MapDOFLocal(cell, 0, groupset.psi_uk_man_, 0, 0)];
+     // Angular flux the sweep writes, or nullptr. A time-dependent sweep writes it only on the last
+     // sweep of a step, in place over psi_old, unless it uses deterministic sweeps.
+     PsiLocalStorage* psi_store = sweep_chunk.GetAngularFluxStore();
+     CpuPsiLocalStorage* destination_psi =
+       psi_store != nullptr ? &AsCpuPsiLocalStorage(*psi_store) : nullptr;
    
      const auto& as_angle_indices = angle_set.GetAngleIndices();
      PrepareNonlocalOutgoingPsi(sweep_chunk.workspace_,
@@ -187,6 +188,11 @@ Program Listing for File cbc_sweep_kernels.h
        const auto direction_num = as_angle_indices[as_ss_idx];
        const auto& omega = groupset.quadrature->GetOmega(direction_num);
        const auto wt = groupset.quadrature->GetWeight(direction_num);
+   
+       // psi_old of this cell and direction, group-major: group g at node i is g * N + i.
+       const double* psi_old = nullptr;
+       if constexpr (time_dependent)
+         psi_old = sweep_chunk.psi_old_.GetCellAngleData(cell_local_id, direction_num, groupset.id);
    
        for (std::size_t gsg = 0; gsg < gs_size; ++gsg)
          for (std::size_t i = 0; i < cell_num_nodes; ++i)
@@ -280,10 +286,8 @@ Program Listing for File cbc_sweep_kernels.h
    
            if constexpr (time_dependent)
            {
-             const std::size_t imap = i * sweep_chunk.groupset_angle_group_stride_ +
-                                      direction_num * sweep_chunk.groupset_group_stride_;
              if (sweep_chunk.include_rhs_time_term_ and psi_old)
-               temp_src += tau_gsg[gsg] * psi_old[imap + gsg];
+               temp_src += tau_gsg[gsg] * psi_old[gsg * cell_num_nodes + i];
            }
    
            source[i] = temp_src;
@@ -315,10 +319,11 @@ Program Listing for File cbc_sweep_kernels.h
          }
        }
    
-       if (sweep_chunk.SaveAngularFluxEnabled())
+       if (destination_psi != nullptr)
        {
-         double* psi_new = &sweep_chunk.destination_psi_[sweep_chunk.discretization_.MapDOFLocal(
-           cell, 0, groupset.psi_uk_man_, 0, 0)];
+         // Group-major like psi_old: group g at node i is g * N + i.
+         double* psi_new =
+           destination_psi->GetCellAngleData(cell_local_id, direction_num, groupset.id);
    
          double theta = 1.0;
          double inv_theta = 1.0;
@@ -328,21 +333,19 @@ Program Listing for File cbc_sweep_kernels.h
            inv_theta = 1.0 / theta;
          }
    
-         for (std::size_t i = 0; i < cell_num_nodes; ++i)
+         for (std::size_t gsg = 0; gsg < gs_size; ++gsg)
          {
-           const std::size_t imap = i * sweep_chunk.groupset_angle_group_stride_ +
-                                    direction_num * sweep_chunk.groupset_group_stride_;
-   
-           for (std::size_t gsg = 0; gsg < gs_size; ++gsg)
+           for (std::size_t i = 0; i < cell_num_nodes; ++i)
            {
+             const std::size_t k = gsg * cell_num_nodes + i;
              const double psi_sol = b[gsg](i);
              if constexpr (time_dependent)
              {
-               const double psi_old_val = psi_old ? psi_old[imap + gsg] : 0.0;
-               psi_new[imap + gsg] = inv_theta * (psi_sol + (theta - 1.0) * psi_old_val);
+               const double psi_old_val = psi_old ? psi_old[k] : 0.0;
+               psi_new[k] = inv_theta * (psi_sol + (theta - 1.0) * psi_old_val);
              }
              else
-               psi_new[imap + gsg] = psi_sol;
+               psi_new[k] = psi_sol;
            }
          }
        }

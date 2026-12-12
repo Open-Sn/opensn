@@ -52,10 +52,19 @@ Program Listing for File discrete_ordinates_problem_io.h
      static UncollidedFluxData ReadUncollidedFlux(const DiscreteOrdinatesProblem& do_problem,
                                                   const std::string& file_name);
    
+     /**
+      * Reads the discrete-ordinates part of a restart. Sets `angular_flux_replaced` to whether the
+      * stored angular flux of every groupset was set from the file on every rank.
+      *
+      * The angular flux and the lagged angular flux are set only after every rank has read and
+      * checked all of them. A failure on any rank throws std::invalid_argument on every rank, and a
+      * failure before they are set leaves them unchanged. Returns true. Collective.
+      */
      static bool ReadRestartData(DiscreteOrdinatesProblem& do_problem,
                                  hid_t file_id,
                                  bool allow_transient_initialization_from_steady,
-                                 bool repartitioned);
+                                 bool repartitioned,
+                                 bool& angular_flux_replaced);
    
      static bool WriteRestartData(const DiscreteOrdinatesProblem& do_problem, hid_t file_id);
    
@@ -176,7 +185,8 @@ Program Listing for File discrete_ordinates_problem_io.h
       * and the boundary-condition value the solve used for one that enters it (0 for vacuum, the
       * incoming flux for isotropic and arbitrary boundaries, the reflected final-iterate angular flux
       * for reflecting boundaries), as recorded by DiscreteOrdinatesProblem::RecordBoundaryInflow. It
-      * is empty for interior tags.
+      * is empty for interior tags. After a time step with theta < 1 that record is not at the time of
+      * the stored angular flux, so the writer accepts only vacuum boundary tags then.
       */
      struct SurfaceData
      {

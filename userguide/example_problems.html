@@ -807,7 +807,8 @@ the transport solve has completed. It is not written mid-iteration.</p>
 iterations or time steps, including:
 <a class="reference internal" href="../pyapi/generated/pyopensn.solver.PowerIterationKEigenSolver.html#pyopensn.solver.PowerIterationKEigenSolver" title="pyopensn.solver.PowerIterationKEigenSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.PowerIterationKEigenSolver</span></code></a> and
 <a class="reference internal" href="../pyapi/generated/pyopensn.solver.TransientSolver.html#pyopensn.solver.TransientSolver" title="pyopensn.solver.TransientSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.TransientSolver</span></code></a>. They check the elapsed wall-clock
-time against <code class="docutils literal notranslate"><span class="pre">write_restart_time_interval</span></code> during execution and still write a
+time of rank 0 against <code class="docutils literal notranslate"><span class="pre">write_restart_time_interval</span></code> during execution, so
+that every rank writes at the same iteration or time step, and still write a
 final restart dump at the end when restart output is enabled.</p>
 <p>Then a later run can read that restart state:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">phys</span> <span class="o">=</span> <span class="n">DiscreteOrdinatesProblem</span><span class="p">(</span>

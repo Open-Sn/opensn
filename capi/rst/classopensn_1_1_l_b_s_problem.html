@@ -934,6 +934,20 @@
 <span class="target" id="classopensn_1_1_l_b_s_problem_1ac1983225907f0a15fb5b7938afa5b5b6"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">WriteProblemRestartData</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">hid_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">file_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn10LBSProblem23WriteProblemRestartDataE5hid_t" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
 
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10LBSProblem15RestartDataReadEv">
+<span class="target" id="classopensn_1_1_l_b_s_problem_1a6c2f534a053a4d4f05857bac5d0b13c3"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">RestartDataRead</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10LBSProblem15RestartDataReadEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Called by <a class="reference internal" href="#classopensn_1_1_l_b_s_problem_1acd144da9d86fec10997cd7af5b0092fa"><span class="std std-ref">ReadRestartData()</span></a> on every rank once the whole restart, the solver’s restart data included, has been read on every rank. </p>
+<p>A problem commits here what depends on the success of the whole read. It makes no MPI calls. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn10LBSProblem20CheckRestartWritableEv">
+<span class="target" id="classopensn_1_1_l_b_s_problem_1a6bbd86a46900d360596a7eec941e430b"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CheckRestartWritable</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn10LBSProblem20CheckRestartWritableEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Throws if the solution state is not one a restart may hold. </p>
+<p><a class="reference internal" href="#classopensn_1_1_l_b_s_problem_1a41f9033499bc73c9d1d243c4aa094072"><span class="std std-ref">WriteRestartData()</span></a> calls it before it creates the file, so a refused write leaves an existing file unchanged. Collective: an override may agree across ranks, so every rank calls <a class="reference internal" href="#classopensn_1_1_l_b_s_problem_1a41f9033499bc73c9d1d243c4aa094072"><span class="std std-ref">WriteRestartData()</span></a>. </p>
+</dd></dl>
+
 </div>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-protected-attributes">Protected Attributes</p>

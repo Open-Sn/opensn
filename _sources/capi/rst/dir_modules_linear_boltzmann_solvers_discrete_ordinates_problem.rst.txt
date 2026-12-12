@@ -20,6 +20,7 @@ Subdirectories
 - :ref:`dir_modules_linear_boltzmann_solvers_discrete_ordinates_problem_io`
 - :ref:`dir_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods`
 - :ref:`dir_modules_linear_boltzmann_solvers_discrete_ordinates_problem_preconditioning`
+- :ref:`dir_modules_linear_boltzmann_solvers_discrete_ordinates_problem_psi_storage`
 - :ref:`dir_modules_linear_boltzmann_solvers_discrete_ordinates_problem_solvers`
 - :ref:`dir_modules_linear_boltzmann_solvers_discrete_ordinates_problem_source_functions`
 - :ref:`dir_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep`

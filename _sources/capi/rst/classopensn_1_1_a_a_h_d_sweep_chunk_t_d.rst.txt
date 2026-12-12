@@ -1,0 +1,26 @@
+.. _exhale_class_classopensn_1_1_a_a_h_d_sweep_chunk_t_d:
+
+Class AAHDSweepChunkTD
+======================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_aahd_sweep_chunk_td.h`
+
+
+Inheritance Relationships
+-------------------------
+
+Base Type
+*********
+
+- ``public opensn::AAHDSweepChunk`` (:ref:`exhale_class_classopensn_1_1_a_a_h_d_sweep_chunk`)
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::AAHDSweepChunkTD
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

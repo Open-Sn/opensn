@@ -124,7 +124,15 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn15CBCSweepChunkTD15IsTimeDependentEv">
 <span class="target" id="classopensn_1_1_c_b_c_sweep_chunk_t_d_1a2f75661ca748cf556784c3adc3a20707"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IsTimeDependent</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4NK6opensn15CBCSweepChunkTD15IsTimeDependentEv" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<dd><p>Returns whether the chunk sweeps a step of the time-dependent theta scheme. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15CBCSweepChunkTD19GetAngularFluxStoreEv">
+<span class="target" id="classopensn_1_1_c_b_c_sweep_chunk_t_d_1a590aa2ddb8eed27dd28314f8bb0bd73d"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_psi_local_storage.html#_CPPv4N6opensn15PsiLocalStorageE" title="opensn::PsiLocalStorage"><span class="n"><span class="pre">PsiLocalStorage</span></span></a><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetAngularFluxStore</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn15CBCSweepChunkTD19GetAngularFluxStoreEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Returns the angular-flux storage that the current sweep writes, with the layout of destination_psi_, or nullptr if the sweep writes none. </p>
+<p>A steady-state sweep writes destination_psi_ when it is allocated. </p>
+</dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn15CBCSweepChunkTD30SetDestinationsFromAngularFluxERK16AngleAggregation">
@@ -168,8 +176,17 @@
 
 <dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn15CBCSweepChunkTD8psi_old_E">
-<span class="target" id="classopensn_1_1_c_b_c_sweep_chunk_t_d_1ac8ca22bed31a707c6f7faf37341eec89"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">psi_old_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn15CBCSweepChunkTD8psi_old_E" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<span class="target" id="classopensn_1_1_c_b_c_sweep_chunk_t_d_1a97bf76d64ddd8a2c59d5d303942cc2e6"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_cpu_psi_local_storage.html#_CPPv4N6opensn18CpuPsiLocalStorageE" title="opensn::CpuPsiLocalStorage"><span class="n"><span class="pre">CpuPsiLocalStorage</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">psi_old_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn15CBCSweepChunkTD8psi_old_E" title="Link to this definition"></a><br /></dt>
+<dd><p>Angular flux psi^n of the time step, which is destination_psi_. </p>
+<p>The last sweep of the step overwrites it with psi^{n+1}. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15CBCSweepChunkTD18deterministic_psi_E">
+<span class="target" id="classopensn_1_1_c_b_c_sweep_chunk_t_d_1a199925b51c7b8b86610b928c2000d524"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">unique_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_psi_local_storage.html#_CPPv4N6opensn15PsiLocalStorageE" title="opensn::PsiLocalStorage"><span class="n"><span class="pre">PsiLocalStorage</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">deterministic_psi_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn15CBCSweepChunkTD18deterministic_psi_E" title="Link to this definition"></a><br /></dt>
+<dd><p>With deterministic sweeps, the angular flux psi^{n+1} of each sweep, from which the flux moments are rebuilt. </p>
+<p>The last sweep of a step copies it to destination_psi_. Otherwise null. </p>
+</dd></dl>
 
 <dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn15CBCSweepChunkTD6fluds_E">

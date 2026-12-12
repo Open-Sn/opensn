@@ -34,7 +34,11 @@ Includes
 
 - ``cstdint``
 
+- ``framework/utils/error.h`` (:ref:`file_framework_utils_error.h`)
+
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_discrete_ordinates_problem.h`)
+
+- ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/gpu_psi_local_storage.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_psi_storage_gpu_psi_local_storage.h`)
 
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/aahd_angle_set.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_angle_set_aahd_angle_set.h`)
 
@@ -58,9 +62,13 @@ Includes
 
 - ``modules/linear_boltzmann_solvers/lbs_problem/device/carrier/quadrature_carrier.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_device_carrier_quadrature_carrier.h`)
 
+- ``modules/linear_boltzmann_solvers/lbs_problem/device/carrier/total_xs_carrier.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_device_carrier_total_xs_carrier.h`)
+
 - ``modules/linear_boltzmann_solvers/lbs_problem/device/device_vector_mirror.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_device_device_vector_mirror.h`)
 
 - ``modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_groupset_lbs_groupset.h`)
+
+- ``string`` (:ref:`file_framework_logging_stringstream_color.h`)
 
 - ``type_traits``
 

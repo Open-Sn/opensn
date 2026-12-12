@@ -749,14 +749,20 @@ values of the directions entering the domain. They are those the solve that prod
 angular flux used, which the solver records when it finishes, so boundary conditions changed
 after the solve do not affect the file. An angular flux that has not come from a completed
 solve, because it was zeroed, read from a file, loaded from restart data, or reset by a mode
-change, has no such record and cannot be written.</p>
+change, has no such record and cannot be written. After a time step with <code class="docutils literal notranslate"><span class="pre">theta</span> <span class="pre">&lt;</span> <span class="pre">1</span></code> the
+angular flux is at the end of the step, but the sweeps used the boundary values at
+<code class="docutils literal notranslate"><span class="pre">t</span> <span class="pre">+</span> <span class="pre">theta</span> <span class="pre">*</span> <span class="pre">dt</span></code>, so a boundary tag is accepted only for a boundary that was a vacuum
+boundary in that step, whose entering values are zero at every time. Boundary options changed
+after the step do not change this. Steady-state solves and steps with <code class="docutils literal notranslate"><span class="pre">theta</span> <span class="pre">=</span> <span class="pre">1</span></code> have no
+such restriction.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Raises<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>ValueError</strong> – If <code class="docutils literal notranslate"><span class="pre">options.save_angular_flux</span></code> is false; if the stored angular flux has not come from a
     completed solve; if the problem is in adjoint mode and its solution is not in the physical
     orientation left by an adjoint solve; if a boundary name is
-    unknown or not on the mesh; or if an interior surface has an invalid axis, lies outside the
+    unknown or not on the mesh; if the angular flux comes from a time step with <code class="docutils literal notranslate"><span class="pre">theta</span> <span class="pre">&lt;</span> <span class="pre">1</span></code>
+    and a requested boundary was not a vacuum boundary in that step; or if an interior surface has an invalid axis, lies outside the
     mesh, cuts through a cell, shares a plane with another interior surface, coincides with an
     exterior boundary, matches no mesh faces, or has a name or generated tag equal to a requested boundary
     name.
