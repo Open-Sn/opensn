@@ -84,8 +84,7 @@ Solver::GetInfoWithPreCheck(const ParameterBlock& params) const
 {
   if (not params.Has("name"))
   {
-    log.LogAllWarning() << "Solver::GetInfo called without "
-                           "\"name\" in the parameter list";
+    log.LogAllWarning() << "A solver info query requires \"name\" in the parameters";
     return ParameterBlock{};
   }
   return GetInfo(params);

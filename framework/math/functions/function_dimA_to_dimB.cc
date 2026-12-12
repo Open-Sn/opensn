@@ -30,17 +30,17 @@ FunctionDimAToDimB::FunctionDimAToDimB(const InputParameters& params)
 double
 FunctionDimAToDimB::GetScalarFunction1Parameter(double /* unused */) const
 {
-  OpenSnLogicalError("No available function");
+  OpenSnLogicalError("This function does not provide a value of one parameter.");
 }
 double
 FunctionDimAToDimB::GetScalarFunctionSlope1Parameter(double /* unused */) const
 {
-  OpenSnLogicalError("No available function");
+  OpenSnLogicalError("This function does not provide a slope with respect to one parameter.");
 }
 double
 FunctionDimAToDimB::GetScalarFunctionCurvature1Parameter(double /* unused */) const
 {
-  OpenSnLogicalError("No available function");
+  OpenSnLogicalError("This function does not provide a curvature with respect to one parameter.");
 }
 
 double
@@ -49,7 +49,7 @@ FunctionDimAToDimB::GetScalarFunction4Parameters(double /* unused */,
                                                  double /* unused */,
                                                  double /* unused */) const
 {
-  OpenSnLogicalError("No available function");
+  OpenSnLogicalError("This function does not provide a value of four parameters.");
 }
 
 double
@@ -58,7 +58,7 @@ FunctionDimAToDimB::GetScalarFunctionSlope4Parameters(double /* unused */,
                                                       double /* unused */,
                                                       double /* unused */) const
 {
-  OpenSnLogicalError("No available function");
+  OpenSnLogicalError("This function does not provide a slope with respect to four parameters.");
 }
 double
 FunctionDimAToDimB::GetScalarFunctionCurvature4Parameters(double /* unused */,
@@ -66,6 +66,6 @@ FunctionDimAToDimB::GetScalarFunctionCurvature4Parameters(double /* unused */,
                                                           double /* unused */,
                                                           double /* unused */) const
 {
-  OpenSnLogicalError("No available function");
+  OpenSnLogicalError("This function does not provide a curvature with respect to four parameters.");
 }
 } // namespace opensn

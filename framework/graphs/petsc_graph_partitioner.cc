@@ -24,7 +24,7 @@ PETScGraphPartitioner::GetInputParameters()
 std::shared_ptr<PETScGraphPartitioner>
 PETScGraphPartitioner::Create(const ParameterBlock& params)
 {
-  return CreateObject<PETScGraphPartitioner>("mesh::PETScGraphPartitioner", params);
+  return CreateObject<PETScGraphPartitioner>("PETScGraphPartitioner", params);
 }
 
 PETScGraphPartitioner::PETScGraphPartitioner(const InputParameters& params)

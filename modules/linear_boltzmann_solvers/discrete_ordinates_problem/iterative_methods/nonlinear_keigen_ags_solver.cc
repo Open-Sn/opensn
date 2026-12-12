@@ -24,11 +24,13 @@ namespace
 
 std::shared_ptr<NLKEigenAGSContext>
 GetNLKAGSContextPtr(const std::shared_ptr<NonLinearSolverContext>& context,
-                    const std::string& func_name)
+                    const std::string& operation)
 {
   auto nlk_ags_context = std::dynamic_pointer_cast<NLKEigenAGSContext>(context);
   if (not nlk_ags_context)
-    throw std::runtime_error(func_name + ": context casting failure");
+    throw std::runtime_error("Cannot " + operation +
+                             ": the nonlinear k-eigenvalue AGS solver does not have a "
+                             "k-eigenvalue AGS context.");
   return nlk_ags_context;
 }
 
@@ -44,7 +46,8 @@ NLKEigenvalueAGSSolver::Solve()
 void
 NLKEigenvalueAGSSolver::PreSetupCallback()
 {
-  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_, __PRETTY_FUNCTION__);
+  auto nl_context_ptr =
+    GetNLKAGSContextPtr(context_ptr_, "set up the nonlinear k-eigenvalue solve");
 
   auto& lbs_problem = nl_context_ptr->lbs_problem;
   nl_context_ptr->groupset_ids.clear();
@@ -53,7 +56,8 @@ NLKEigenvalueAGSSolver::PreSetupCallback()
     // NonLinearKEigenSolver::CheckRequirements rejects this before the solve.
     OpenSnLogicalErrorIf((groupset.apply_wgdsa or groupset.apply_tgdsa) and
                            lbs_problem->GetNumGroupsets() > 1,
-                         "DSA preconditioning of a multi-groupset nonlinear k-eigenvalue solve.");
+                         "A multi-groupset nonlinear k-eigenvalue solve does not support DSA "
+                         "preconditioning.");
     nl_context_ptr->groupset_ids.push_back(groupset.id);
   }
 }
@@ -61,7 +65,7 @@ NLKEigenvalueAGSSolver::PreSetupCallback()
 void
 NLKEigenvalueAGSSolver::SetMonitor()
 {
-  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_, __PRETTY_FUNCTION__);
+  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_, "set the nonlinear k-eigenvalue monitor");
 
   auto& lbs_problem = nl_context_ptr->lbs_problem;
   if (lbs_problem->GetOptions().verbose_outer_iterations)
@@ -80,7 +84,7 @@ NLKEigenvalueAGSSolver::SetMonitor()
 void
 NLKEigenvalueAGSSolver::SetSystemSize()
 {
-  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_, __PRETTY_FUNCTION__);
+  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_, "size the nonlinear k-eigenvalue system");
 
   auto& lbs_problem = nl_context_ptr->lbs_problem;
   std::tie(num_local_dofs_, num_global_dofs_) = lbs_problem->GetNumPhiIterativeUnknowns();
@@ -97,7 +101,8 @@ NLKEigenvalueAGSSolver::SetSystem()
 void
 NLKEigenvalueAGSSolver::SetFunction()
 {
-  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_, __PRETTY_FUNCTION__);
+  auto nl_context_ptr =
+    GetNLKAGSContextPtr(context_ptr_, "set the nonlinear k-eigenvalue residual");
 
   OpenSnPETScCall(SNESSetFunction(
     nl_solver_, r_, NLKEigenResidualFunction, &nl_context_ptr->kresid_func_context));
@@ -113,7 +118,8 @@ NLKEigenvalueAGSSolver::SetJacobian()
 void
 NLKEigenvalueAGSSolver::SetInitialGuess()
 {
-  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_, __PRETTY_FUNCTION__);
+  auto nl_context_ptr =
+    GetNLKAGSContextPtr(context_ptr_, "set the nonlinear k-eigenvalue initial guess");
 
   auto& lbs_problem = nl_context_ptr->lbs_problem;
   const auto& groupset_ids = nl_context_ptr->groupset_ids;
@@ -125,7 +131,8 @@ NLKEigenvalueAGSSolver::SetInitialGuess()
 void
 NLKEigenvalueAGSSolver::PostSolveCallback()
 {
-  auto nl_context_ptr = GetNLKAGSContextPtr(context_ptr_, __PRETTY_FUNCTION__);
+  auto nl_context_ptr =
+    GetNLKAGSContextPtr(context_ptr_, "finish the nonlinear k-eigenvalue solve");
 
   auto& lbs_problem = nl_context_ptr->lbs_problem;
   const auto& groupset_ids = nl_context_ptr->groupset_ids;

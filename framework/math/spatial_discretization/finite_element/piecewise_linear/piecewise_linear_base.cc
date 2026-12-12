@@ -23,9 +23,7 @@ PieceWiseLinearBase::PieceWiseLinearBase(const std::shared_ptr<Mesh>& grid,
 void
 PieceWiseLinearBase::CreateCellMappings()
 {
-  constexpr std::string_view fname = __PRETTY_FUNCTION__;
-
-  auto MakeCellMapping = [this, fname](const Cell& cell)
+  auto MakeCellMapping = [this](const Cell& cell)
   {
     using namespace std;
     using namespace opensn;
@@ -57,9 +55,9 @@ PieceWiseLinearBase::CreateCellMappings()
         break;
       }
       default:
-        throw std::invalid_argument(std::string(fname) +
-                                    ": Unsupported cell type encountered. type_id=" +
-                                    std::to_string(static_cast<int>(cell.GetType())));
+        throw std::invalid_argument("The piecewise-linear discretization does not support cell " +
+                                    std::to_string(cell.global_id) + ", of type " +
+                                    std::to_string(static_cast<int>(cell.GetType())) + ".");
     }
     return mapping;
   };

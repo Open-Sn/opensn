@@ -30,7 +30,7 @@ SteadyStateSourceSolver::GetInputParameters()
 std::shared_ptr<SteadyStateSourceSolver>
 SteadyStateSourceSolver::Create(const ParameterBlock& params)
 {
-  return CreateObject<SteadyStateSourceSolver>("lbs::SteadyStateSourceSolver", params);
+  return CreateObject<SteadyStateSourceSolver>("SteadyStateSourceSolver", params);
 }
 
 SteadyStateSourceSolver::SteadyStateSourceSolver(const InputParameters& params)

@@ -26,8 +26,8 @@ std::uint32_t
 ToFaceIndex(std::size_t value, const char* what)
 {
   if (value > std::numeric_limits<std::uint32_t>::max())
-    throw std::runtime_error(std::string("AAH_FLUDSCommonData: ") + what + " " +
-                             std::to_string(value) + " exceeds the 32-bit face index range.");
+    throw std::runtime_error(std::string("AAH sweep data: ") + what + " " + std::to_string(value) +
+                             " exceeds the 32-bit face index range.");
   return static_cast<std::uint32_t>(value);
 }
 
@@ -221,7 +221,7 @@ AAH_FLUDSCommonData::InitializeAlphaElements(const SPDS& spds,
 
   // The incident mapping visits the same incoming faces as the slot dynamics.
   if (inco_face_slots_.size() != inco_face_categories_.size())
-    throw std::logic_error("AAH_FLUDSCommonData: incoming-face slots and categories differ in "
+    throw std::logic_error("AAH sweep data: incoming-face slots and categories differ in "
                            "number.");
 
   // Clean up
@@ -317,7 +317,7 @@ AAH_FLUDSCommonData::SlotDynamics(const Cell& cell,
     if (not found)
     {
       std::ostringstream oss;
-      oss << "AAH_FLUDSCommonData::SlotDynamics: Lock-box location not found.\n"
+      oss << "AAH sweep data: The lock-box location was not found.\n"
           << "Local cell: " << std::to_string(cell.local_id) << ", "
           << "Face: " << std::to_string(f) << ", "
           << "Looking for cell: " << std::to_string(nbr_cell_id) << ", "
@@ -740,6 +740,12 @@ AAH_FLUDSCommonData::NonLocalIncidentMapping(
         auto locJ = face.GetNeighborPartitionID(grid.get());
         auto prelocI = spds.MapLocJToPrelocI(locJ);
 
+        const auto face_context = [&]
+        {
+          return "cell " + std::to_string(cell.global_id) + " face " + std::to_string(f) +
+                 " (neighbor partition " + std::to_string(locJ) + ")";
+        };
+
         // Build vertex set once per face. It is reused in both the prelocI and delayed branches.
         const std::unordered_set<uint64_t> cfvid_set(face.vertex_ids.begin(),
                                                      face.vertex_ids.end());
@@ -750,12 +756,9 @@ AAH_FLUDSCommonData::NonLocalIncidentMapping(
           const auto cell_it = preloc_i_idx[prelocI].find(face.neighbor_id);
           if (cell_it == preloc_i_idx[prelocI].end())
           {
-            std::ostringstream oss;
-            oss << "AAH_FLUDSCommonData: Required predecessor cell not found in call to "
-                   "InitializeBetaElements ("
-                << "locJ = " << locJ << ", prelocI = " << prelocI << ", cell = " << face.neighbor_id
-                << ")";
-            throw std::runtime_error(oss.str());
+            throw std::runtime_error("AAH sweep data: the predecessor cell " +
+                                     std::to_string(face.neighbor_id) + " of " + face_context() +
+                                     " was not found.");
           }
           const size_t adj_cell = cell_it->second;
 
@@ -782,8 +785,9 @@ AAH_FLUDSCommonData::NonLocalIncidentMapping(
             }
           }
           if (adj_face_idx < 0)
-            throw std::runtime_error(
-              "AAH_FLUDSCommonData: Associated face not found in call to InitializeBetaElements");
+            throw std::runtime_error("AAH sweep data: the face of predecessor cell " +
+                                     std::to_string(face.neighbor_id) + " that matches " +
+                                     face_context() + " was not found.");
 
           // Map dofs
           std::pair<int64_t, std::vector<int64_t>> dof_mapping;
@@ -803,8 +807,9 @@ AAH_FLUDSCommonData::NonLocalIncidentMapping(
             }
 
             if (not match_found)
-              throw std::runtime_error("AAH_FLUDSCommonData: Associated vertex not found in call "
-                                       "to InitializeBetaElements");
+              throw std::runtime_error(
+                "AAH sweep data: vertex " + std::to_string(face.vertex_ids[fv]) + " of " +
+                face_context() + " is not on the matching face of the predecessor cell.");
           }
 
           // Push back final face info
@@ -826,12 +831,9 @@ AAH_FLUDSCommonData::NonLocalIncidentMapping(
           const auto dcell_it = dpreloc_i_idx[delayed_preLocI].find(face.neighbor_id);
           if (dcell_it == dpreloc_i_idx[delayed_preLocI].end())
           {
-            std::ostringstream oss;
-            oss << "AAH_FLUDSCommonData: Required predecessor cell not located in call to "
-                   "InitializeBetaElements ("
-                << "locJ = " << locJ << ", delayed prelocI = " << delayed_preLocI
-                << ", cell = " << face.neighbor_id << ")";
-            throw std::runtime_error(oss.str());
+            throw std::runtime_error("AAH sweep data: the delayed predecessor cell " +
+                                     std::to_string(face.neighbor_id) + " of " + face_context() +
+                                     " was not found.");
           }
           const size_t ass_cell = dcell_it->second;
 
@@ -857,8 +859,9 @@ AAH_FLUDSCommonData::NonLocalIncidentMapping(
             }
           }
           if (adj_face_idx < 0)
-            throw std::runtime_error(
-              "AAH_FLUDSCommonData: Associated face not found in call to InitializeBetaElements");
+            throw std::runtime_error("AAH sweep data: the face of predecessor cell " +
+                                     std::to_string(face.neighbor_id) + " that matches " +
+                                     face_context() + " was not found.");
 
           // Map dofs
           std::pair<int64_t, std::vector<int64_t>> dof_mapping;
@@ -878,8 +881,9 @@ AAH_FLUDSCommonData::NonLocalIncidentMapping(
             }
 
             if (not match_found)
-              throw std::runtime_error("AAH_FLUDSCommonData: Associated vertex not found in call "
-                                       "to InitializeBetaElements");
+              throw std::runtime_error(
+                "AAH sweep data: vertex " + std::to_string(face.vertex_ids[fv]) + " of " +
+                face_context() + " is not on the matching face of the predecessor cell.");
           }
 
           // Push back final face info

@@ -238,7 +238,8 @@ struct Vector3
   Vector3 Inverse() const
   {
     if (x == 0.0 || y == 0.0 || z == 0.0)
-      throw std::runtime_error("Division by zero in Vector3::Inverse.");
+      throw std::runtime_error(
+        "The component-wise inverse of a vector with a zero component is undefined.");
     return Vector3{1.0 / x, 1.0 / y, 1.0 / z};
   }
 

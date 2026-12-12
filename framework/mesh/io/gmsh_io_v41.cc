@@ -53,7 +53,8 @@ ReadReal(std::ifstream& file, int data_size)
   {
     return ReadBinary<double>(file);
   }
-  throw std::logic_error("Unsupported Gmsh data size.");
+  throw std::logic_error("Gmsh binary files with " + std::to_string(data_size) +
+                         "-byte real numbers are not supported.");
 }
 
 void
@@ -139,7 +140,7 @@ WarnMultiTagEntities(const std::string& file_name, size_t num_entities)
 std::shared_ptr<UnpartitionedMesh>
 MeshIO::FromGmshV41(const UnpartitionedMesh::Options& options)
 {
-  const std::string fname = "MeshIO::FromGmshV41";
+  const std::string fname = "Gmsh 4.1 mesh reader";
   const std::string format_section_name = "$MeshFormat";
 
   std::ifstream file(options.file_name);
@@ -174,7 +175,7 @@ MeshIO::FromGmshV41(const UnpartitionedMesh::Options& options)
 std::shared_ptr<UnpartitionedMesh>
 MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
 {
-  const std::string fname = "MeshIO::FromGmshV41ASCII";
+  const std::string fname = "Gmsh 4.1 ASCII mesh reader";
   const std::string node_section_name = "$Nodes";
   const std::string element_section_name = "$Elements";
   const std::string entities_section_name = "$Entities";
@@ -410,7 +411,8 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
     }
 
     if (not IsElementSupported(element_type))
-      throw std::logic_error(fname + ": Found unsupported element type.");
+      throw std::logic_error(fname + ": Found unsupported element type " +
+                             std::to_string(element_type) + ".");
 
     for (size_t i = 0; i < num_elems_in_block; ++i)
       std::getline(file, file_line);
@@ -602,7 +604,8 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
     else if (element_type == 6 or element_type == 7) // prism or pyramid
       AddGmshPrismOrPyramidFaces(element_type, cell);
     else
-      throw std::runtime_error(fname + ": Unsupported cell type.");
+      throw std::runtime_error(fname + ": Gmsh element type " + std::to_string(element_type) +
+                               " is not supported.");
 
   } // for elements
 
@@ -653,7 +656,7 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
 std::shared_ptr<UnpartitionedMesh>
 MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_size)
 {
-  const std::string fname = "MeshIO::FromGmshV41Binary";
+  const std::string fname = "Gmsh 4.1 binary mesh reader";
   const std::string node_section_name = "$Nodes";
   const std::string element_section_name = "$Elements";
   const std::string entities_section_name = "$Entities";
@@ -957,7 +960,8 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
         }
 
         if (not IsElementSupported(element_type))
-          throw std::logic_error(fname + ": Found unsupported element type.");
+          throw std::logic_error(fname + ": Found unsupported element type " +
+                                 std::to_string(element_type) + ".");
 
         int physical_reg = -1;
         if (entity_dim == 1)

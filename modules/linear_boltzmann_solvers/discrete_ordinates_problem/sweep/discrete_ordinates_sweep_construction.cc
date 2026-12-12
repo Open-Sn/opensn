@@ -55,7 +55,8 @@ DiscreteOrdinatesProblem::CreateAAHD_FLUDS(unsigned int num_groups,
                                            const FLUDSCommonData& common_data)
 {
   throw std::runtime_error(
-    "DiscreteOrdinatesProblem::CreateAAHD_FLUDS : OPENSN_WITH_CUDA not enabled.");
+    "GPU sweeps require OpenSn built with a GPU backend (OPENSN_WITH_CUDA, OPENSN_WITH_HIP, or "
+    "OPENSN_WITH_SYCL).");
   return {};
 }
 
@@ -71,7 +72,8 @@ DiscreteOrdinatesProblem::CreateAAHD_AngleSet(
   const SweepCommunicator& sweep_communicator)
 {
   throw std::runtime_error(
-    "DiscreteOrdinatesProblem::CreateAAHD_AngleSet : OPENSN_WITH_CUDA not enabled.");
+    "GPU sweeps require OpenSn built with a GPU backend (OPENSN_WITH_CUDA, OPENSN_WITH_HIP, or "
+    "OPENSN_WITH_SYCL).");
   return {};
 }
 
@@ -79,7 +81,8 @@ std::shared_ptr<SweepChunk>
 DiscreteOrdinatesProblem::CreateAAHD_SweepChunk(LBSGroupset& groupset, bool time_dependent)
 {
   throw std::runtime_error(
-    "DiscreteOrdinatesProblem::CreateAAHD_SweepChunk : OPENSN_WITH_CUDA not enabled.");
+    "GPU sweeps require OpenSn built with a GPU backend (OPENSN_WITH_CUDA, OPENSN_WITH_HIP, or "
+    "OPENSN_WITH_SYCL).");
   return {};
 }
 
@@ -92,7 +95,8 @@ DiscreteOrdinatesProblem::CreateCBCD_FLUDS(std::size_t num_groups,
                                            const SpatialDiscretization& sdm)
 {
   throw std::runtime_error(
-    "DiscreteOrdinatesProblem::CreateCBCD_FLUDS : OPENSN_WITH_CUDA not enabled.");
+    "GPU sweeps require OpenSn built with a GPU backend (OPENSN_WITH_CUDA, OPENSN_WITH_HIP, or "
+    "OPENSN_WITH_SYCL).");
   return {};
 }
 
@@ -107,7 +111,8 @@ DiscreteOrdinatesProblem::CreateCBCD_AngleSet(
   const SweepCommunicator& sweep_communicator)
 {
   throw std::runtime_error(
-    "DiscreteOrdinatesProblem::CreateCBCD_AngleSet : OPENSN_WITH_CUDA not enabled.");
+    "GPU sweeps require OpenSn built with a GPU backend (OPENSN_WITH_CUDA, OPENSN_WITH_HIP, or "
+    "OPENSN_WITH_SYCL).");
   return {};
 }
 
@@ -115,7 +120,8 @@ std::shared_ptr<SweepChunk>
 DiscreteOrdinatesProblem::CreateCBCDSweepChunk(LBSGroupset& groupset)
 {
   throw std::runtime_error(
-    "DiscreteOrdinatesProblem::CreateCBCDSweepChunk : OPENSN_WITH_CUDA not enabled.");
+    "GPU sweeps require OpenSn built with a GPU backend (OPENSN_WITH_CUDA, OPENSN_WITH_HIP, or "
+    "OPENSN_WITH_SYCL).");
   return {};
 }
 #endif

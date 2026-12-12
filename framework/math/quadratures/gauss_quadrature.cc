@@ -27,8 +27,9 @@ GaussQuadrature::SetRange(const std::pair<double, double>& range)
   const double h_new = new_range.second - new_range.first;
   const double h_old = old_range.second - old_range.first;
 
-  OpenSnInvalidArgumentIf(h_new <= 0.0 or h_old <= 0.0, "Called with negative or zero ranges.");
-  OpenSnInvalidArgumentIf(qpoints.empty(), "Called with no abscissae initialized.");
+  OpenSnInvalidArgumentIf(h_new <= 0.0 or h_old <= 0.0,
+                          "Quadrature range scaling requires ranges of positive length.");
+  OpenSnInvalidArgumentIf(qpoints.empty(), "Quadrature range scaling requires quadrature points.");
 
   const double scale_factor = h_new / h_old;
   for (unsigned int i = 0; i < qpoints.size(); ++i)

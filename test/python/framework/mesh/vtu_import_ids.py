@@ -8,8 +8,7 @@ The two triangles have areas 1.0 and 1.5. Each material must keep the area of it
 global IDs are stored once as Int64 and once as Int32, which VTK reads into different array types.
 """
 
-if "opensn_console" not in globals():
-    from pyopensn.mesh import FromFileMeshGenerator
+from pyopensn.mesh import FromFileMeshGenerator
 
 fixture_template = """<?xml version="1.0"?>
 <VTKFile type="UnstructuredGrid" version="0.1" byte_order="LittleEndian">

@@ -162,7 +162,7 @@ FieldFunctionInterpolationVolume::Execute()
     double global_volume = global_data[0];
     double global_sum = global_data[1];
     OpenSnLogicalErrorIf(global_volume <= 0.0,
-                         "FieldFunctionInterpolationVolume::Execute: Logical volume contains "
+                         "FieldFunctionInterpolationVolume: Logical volume contains "
                          "no cells or has zero integrated volume.");
     op_value_ = global_sum / global_volume;
     OpenSnLogicalErrorIf(not std::isfinite(op_value_), "Volume average is nonfinite.");
@@ -176,7 +176,7 @@ FieldFunctionInterpolationVolume::Execute()
     throw_if_any_failed(global_data[1]);
     op_value_ = global_data[0];
     OpenSnLogicalErrorIf(not std::isfinite(op_value_),
-                         "FieldFunctionInterpolationVolume::Execute: Logical volume contains "
+                         "FieldFunctionInterpolationVolume: Logical volume contains "
                          "no cells.");
   }
   else if (op_type_ == FieldFunctionInterpolationOperation::OP_MIN or
@@ -189,7 +189,7 @@ FieldFunctionInterpolationVolume::Execute()
     throw_if_any_failed(-global_data[1]);
     op_value_ = global_data[0];
     OpenSnLogicalErrorIf(not std::isfinite(op_value_),
-                         "FieldFunctionInterpolationVolume::Execute: Logical volume contains "
+                         "FieldFunctionInterpolationVolume: Logical volume contains "
                          "no cells.");
   }
   has_result_ = true;

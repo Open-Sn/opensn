@@ -29,9 +29,15 @@
 namespace opensn
 {
 
-// Convert a Python object into a ParameterBlock
+namespace
+{
+
+/**
+ * Converts a Python object into a ParameterBlock named key. path locates the object in the input
+ * for error messages: a dictionary entry adds ".key" and a list element adds "[index]".
+ */
 ParameterBlock
-pyobj_to_param_block(const std::string& key, const py::object& obj)
+ToParameterBlock(const std::string& key, const py::object& obj, const std::string& path)
 {
   // basic types
   if (py::isinstance<py::bool_>(obj))
@@ -58,7 +64,12 @@ pyobj_to_param_block(const std::string& key, const py::object& obj)
     auto dict_obj = obj.cast<py::dict>();
     for (auto [key, value] : dict_obj)
     {
-      main.AddParameter(pyobj_to_param_block(key.cast<std::string>(), value.cast<py::object>()));
+      const auto name = key.cast<std::string>();
+      std::string entry_path = path;
+      if (not entry_path.empty())
+        entry_path += '.';
+      entry_path += name;
+      main.AddParameter(ToParameterBlock(name, value.cast<py::object>(), entry_path));
     }
     return main;
   }
@@ -71,7 +82,11 @@ pyobj_to_param_block(const std::string& key, const py::object& obj)
     for (py::handle element : obj)
     {
       std::string index_string = std::to_string(list.GetNumParameters());
-      list.AddParameter(pyobj_to_param_block(index_string, element.cast<py::object>()));
+      std::string element_path = path;
+      element_path += '[';
+      element_path += index_string;
+      element_path += ']';
+      list.AddParameter(ToParameterBlock(index_string, element.cast<py::object>(), element_path));
     }
     return list;
   }
@@ -96,8 +111,19 @@ pyobj_to_param_block(const std::string& key, const py::object& obj)
   TO_PARAMBLOCK(AngularFluxFunction);
   TO_PARAMBLOCK(AngularFluxTimeFunction);
 
-  // throw and return
-  throw std::invalid_argument("Unsupported argument type.");
+  throw std::invalid_argument("Parameter \"" + path + "\" has the unsupported Python type " +
+                              py::str(py::type::of(obj).attr("__name__")).cast<std::string>() +
+                              ".");
+}
+
+} // namespace
+
+ParameterBlock
+pyobj_to_param_block(const std::string& key,
+                     const py::object& obj,
+                     const std::optional<std::string>& path)
+{
+  return ToParameterBlock(key, obj, path.value_or(key));
 }
 
 // Translate a Python dictionary into a ParameterBlock

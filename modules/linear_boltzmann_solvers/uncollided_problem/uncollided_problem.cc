@@ -610,8 +610,8 @@ UncollidedProblem::GetInputParameters()
 std::shared_ptr<UncollidedProblem>
 UncollidedProblem::Create(const ParameterBlock& params)
 {
-  return Build(std::shared_ptr<UncollidedProblem>(new UncollidedProblem(
-    MakeInputParameters<UncollidedProblem>("lbs::UncollidedProblem", params))));
+  return Build(std::shared_ptr<UncollidedProblem>(
+    new UncollidedProblem(MakeInputParameters<UncollidedProblem>("UncollidedProblem", params))));
 }
 
 void

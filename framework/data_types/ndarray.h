@@ -282,7 +282,9 @@ public:
     for (int i = 0; i < D; ++i)
     {
       if (indices[i] >= dimensions_[i])
-        throw std::out_of_range("Index out of bounds.");
+        throw std::out_of_range("Array index " + std::to_string(indices[i]) + " in dimension " +
+                                std::to_string(i) + " is out of bounds. The dimension has size " +
+                                std::to_string(dimensions_[i]) + ".");
     }
     return storage_[ComputeIndex(args...)];
   }
@@ -324,7 +326,9 @@ public:
     for (int i = 0; i < D; ++i)
     {
       if (indices[i] >= dimensions_[i])
-        throw std::out_of_range("Index out of bounds.");
+        throw std::out_of_range("Array index " + std::to_string(indices[i]) + " in dimension " +
+                                std::to_string(i) + " is out of bounds. The dimension has size " +
+                                std::to_string(dimensions_[i]) + ".");
     }
     return storage_[ComputeIndex(args...)];
   }

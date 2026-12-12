@@ -39,14 +39,13 @@ DiffusionMIPSolver::DiffusionMIPSolver(std::string name,
                     verbose)
 {
   if (sdm_.GetType() != SpatialDiscretizationType::PIECEWISE_LINEAR_DISCONTINUOUS)
-    throw std::logic_error("acceleration::DiffusionMIPSolver can only be used with PWLD.");
+    throw std::logic_error("MIP diffusion requires a PWLD discretization.");
 }
 
 void
 DiffusionMIPSolver::AssembleAand_b_wQpoints(const std::vector<double>& q_vector)
 {
-  const std::string fname = "acceleration::DiffusionMIPSolver::"
-                            "AssembleAand_b_wQpoints";
+  const std::string fname = "MIP diffusion assembly";
   if (A_ == nullptr or rhs_ == nullptr or ksp_ == nullptr)
     throw std::logic_error(fname + ": Some or all PETSc elements are null. "
                                    "Check that Initialize has been called.");
@@ -417,7 +416,7 @@ DiffusionMIPSolver::AssembleAand_b_wQpoints(const std::vector<double>& q_vector)
     PetscBool symmetry = PETSC_FALSE;
     OpenSnPETScCall(MatIsSymmetric(A_, 1.0e-6, &symmetry));
     if (symmetry == PETSC_FALSE)
-      throw std::logic_error(fname + ":Symmetry check failed");
+      throw std::logic_error(fname + ": The matrix symmetry check failed.");
   }
 
   OpenSnPETScCall(KSPSetOperators(ksp_, A_, A_));
@@ -435,8 +434,7 @@ DiffusionMIPSolver::AssembleAand_b_wQpoints(const std::vector<double>& q_vector)
 void
 DiffusionMIPSolver::Assemble_b_wQpoints(const std::vector<double>& q_vector)
 {
-  const std::string fname = "acceleration::DiffusionMIPSolver::"
-                            "AssembleAand_b_wQpoints";
+  const std::string fname = "MIP diffusion assembly";
   if (A_ == nullptr or rhs_ == nullptr or ksp_ == nullptr)
     throw std::logic_error(fname + ": Some or all PETSc elements are null. "
                                    "Check that Initialize has been called.");
@@ -635,8 +633,7 @@ DiffusionMIPSolver::Assemble_b_wQpoints(const std::vector<double>& q_vector)
 void
 DiffusionMIPSolver::AssembleAand_b(const std::vector<double>& q_vector)
 {
-  const std::string fname = "acceleration::DiffusionMIPSolver::"
-                            "AssembleAand_b";
+  const std::string fname = "MIP diffusion assembly";
   if (A_ == nullptr or rhs_ == nullptr or ksp_ == nullptr)
     throw std::logic_error(fname + ": Some or all PETSc elements are null. "
                                    "Check that Initialize has been called.");
@@ -950,7 +947,7 @@ DiffusionMIPSolver::AssembleAand_b(const std::vector<double>& q_vector)
     PetscBool symmetry = PETSC_FALSE;
     OpenSnPETScCall(MatIsSymmetric(A_, 1.0e-6, &symmetry));
     if (symmetry == PETSC_FALSE)
-      throw std::logic_error(fname + ":Symmetry check failed");
+      throw std::logic_error(fname + ": The matrix symmetry check failed.");
   }
 
   OpenSnPETScCall(KSPSetOperators(ksp_, A_, A_));
@@ -968,8 +965,7 @@ DiffusionMIPSolver::AssembleAand_b(const std::vector<double>& q_vector)
 void
 DiffusionMIPSolver::Assemble_b(const std::vector<double>& q_vector)
 {
-  const std::string fname = "acceleration::DiffusionMIPSolver::"
-                            "Assemble_b";
+  const std::string fname = "MIP diffusion source assembly";
   if (A_ == nullptr or rhs_ == nullptr or ksp_ == nullptr)
     throw std::logic_error(fname + ": Some or all PETSc elements are null. "
                                    "Check that Initialize has been called.");
@@ -1119,8 +1115,7 @@ DiffusionMIPSolver::Assemble_b(const std::vector<double>& q_vector)
 void
 DiffusionMIPSolver::Assemble_b(Vec petsc_q_vector)
 {
-  const std::string fname = "acceleration::DiffusionMIPSolver::"
-                            "Assemble_b";
+  const std::string fname = "MIP diffusion source assembly";
   if (A_ == nullptr or rhs_ == nullptr or ksp_ == nullptr)
     throw std::logic_error(fname + ": Some or all PETSc elements are null. "
                                    "Check that Initialize has been called.");
@@ -1294,8 +1289,7 @@ DiffusionMIPSolver::HPerpendicular(const Cell& cell, unsigned int f)
   };
 
   if (options.h_perp_convention != "cell" and options.h_perp_convention != "face_side")
-    throw std::invalid_argument("acceleration::DiffusionMIPSolver::HPerpendicular: unknown "
-                                "h_perp_convention '" +
+    throw std::invalid_argument("MIP diffusion: unknown h_perp_convention '" +
                                 options.h_perp_convention + "' (expected 'cell' or 'face_side')");
 
   // "face_side": the face-dependent orthogonal length (3V/A_f tet, V/A_f hex, ...), capped by
@@ -1342,8 +1336,8 @@ DiffusionMIPSolver::HPerpendicular(const Cell& cell, unsigned int f)
       hp = 6 * volume / surface_area;
   } // Polyhedron
   else
-    throw std::logic_error("acceleration::DiffusionMIPSolver::HPerpendicular: "
-                           "Unsupported cell type in call to HPerpendicular");
+    throw std::logic_error(
+      "MIP diffusion: the perpendicular cell length is not defined for this cell type.");
 
   return hp;
 }
@@ -1423,7 +1417,7 @@ DiffusionMIPSolver::MapFaceNodeDisc(const Cell& cur_cell,
       return j;
   }
 
-  throw std::logic_error("acceleration::DiffusionMIPSolver::MapFaceNodeDisc: Mapping failure.");
+  throw std::logic_error("MIP diffusion: a face node could not be mapped to the neighbor cell.");
 }
 
 } // namespace opensn

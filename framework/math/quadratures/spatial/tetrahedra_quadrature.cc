@@ -73,8 +73,8 @@ TetrahedraQuadrature::TetrahedraQuadrature(QuadratureOrder order) : SpatialQuadr
     }
     default:
     {
-      throw std::invalid_argument(std::string(__FUNCTION__) +
-                                  " Invalid tetrahedral quadrature order");
+      throw std::invalid_argument("Tetrahedral quadrature order " +
+                                  std::to_string(static_cast<int>(order)) + " is not supported.");
     }
   } // switch order
 }

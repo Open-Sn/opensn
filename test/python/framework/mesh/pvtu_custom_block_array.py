@@ -8,8 +8,7 @@ from pathlib import Path
 
 from mpi4py import MPI
 
-if "opensn_console" not in globals():
-    from pyopensn.mesh import OrthogonalMeshGenerator, FromFileMeshGenerator
+from pyopensn.mesh import OrthogonalMeshGenerator, FromFileMeshGenerator
 
 comm = MPI.COMM_WORLD
 mesh = OrthogonalMeshGenerator(node_sets=[[0, 0.3, 0.8, 1.5], [0, 1.1, 2]]).Execute()

@@ -95,8 +95,7 @@ SparseMatrix::SetDiagonal(const std::vector<double>& diag)
   size_t num_rows = rowI_values.size();
   // Check size
   if (diag.size() != rowI_values.size())
-    throw std::runtime_error(
-      "SparseMatrix: Incompatible matrix-vector size encountered in call to SetDiagonal");
+    throw std::runtime_error("SparseMatrix: The diagonal vector size does not match the matrix.");
 
   // Assign values
   for (size_t i = 0; i < num_rows; ++i)
@@ -124,7 +123,7 @@ SparseMatrix::GetValueIJ(size_t i, size_t j) const
   if ((i < 0) or (i >= rowI_indices.size()))
   {
     std::ostringstream oss;
-    oss << "SparseMatrix: Index i out of bounds in call to ValueIJ (i = " << i << ")";
+    oss << "SparseMatrix: Row index out of bounds (i = " << i << ")";
     throw std::runtime_error(oss.str());
   }
 
@@ -215,7 +214,7 @@ void
 SparseMatrix::CheckInitialized() const
 {
   if (rowI_values.empty())
-    throw std::runtime_error("SparseMatrix: Illegal call to uninitialized matrix");
+    throw std::runtime_error("SparseMatrix: The matrix is not initialized.");
 }
 
 //  Iterator routines

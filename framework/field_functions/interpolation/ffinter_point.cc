@@ -42,7 +42,7 @@ FieldFunctionInterpolationPoint::RebuildPointLocationData()
 
   if (recvbuf.empty())
   {
-    throw std::logic_error("FieldFunctionInterpolationPoint::Initialize: No cell identified "
+    throw std::logic_error("FieldFunctionInterpolationPoint: No cell identified "
                            "containing the specified point.");
   }
 
