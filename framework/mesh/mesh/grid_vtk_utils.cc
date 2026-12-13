@@ -5,6 +5,7 @@
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/runtime.h"
 #include "framework/utils/collective_error.h"
+#include "framework/utils/error.h"
 #include "framework/logging/log.h"
 #include <vtkErrorCode.h>
 #include <vtkObjectFactory.h>
@@ -284,7 +285,7 @@ FindHighestDimension(std::vector<vtkUGridPtrAndName>& ugrid_blocks)
     for (int64_t c = 0; c < num_cells; ++c)
     {
       auto* cell = ugrid.first->GetCell(c);
-      OpenSnLogicalErrorIf(not cell, "Failed to obtain VTK cell " + std::to_string(c) + ".");
+      OpenSnInternalErrorIf(not cell, "Failed to obtain VTK cell " + std::to_string(c) + ".");
       max_dim = std::max(max_dim, cell->GetCellDimension());
     }
   } // for ugrid in block
@@ -313,9 +314,9 @@ ConsolidateGridBlocks(std::vector<vtkUGridPtrAndName>& ugrid_blocks,
     if (not has_block_ids)
     {
       std::ostringstream err;
-      err << fname << ": Grid block " << ugrid_name.second << " does not have \""
-          << block_id_array_name << "\" array.";
-      throw std::logic_error(err.str());
+      err << fname << ": Grid block \"" << ugrid_name.second << "\" does not have a \""
+          << block_id_array_name << "\" cell array.";
+      OpenSnLogicalError(err.str());
     }
   } // for grid_name pairs
 
@@ -360,7 +361,7 @@ ConsolidateGridBlocks(std::vector<vtkUGridPtrAndName>& ugrid_blocks,
   for (int64_t c = 0; c < num_cells; ++c)
   {
     auto* cell = consolidated_ugrid->GetCell(c);
-    OpenSnLogicalErrorIf(not cell, "Failed to obtain VTK cell " + std::to_string(c) + ".");
+    OpenSnInternalErrorIf(not cell, "Failed to obtain VTK cell " + std::to_string(c) + ".");
 
     const auto* cell_type_name = cell->GetClassName();
     cell_type_count_map[cell_type_name] += 1;
@@ -526,9 +527,9 @@ WriteVTKFile(vtkXMLWriter& writer, const std::string& filename)
   writer.SetFileName(filename.c_str());
   // Write() can report success after a pipeline error. An existing file may be stale.
   const bool written = writer.Write();
-  if (not written or writer.GetErrorCode() != vtkErrorCode::NoError or
-      not std::filesystem::is_regular_file(filename))
-    throw std::runtime_error("PVTU export: Failed to write \"" + filename + "\".");
+  OpenSnRuntimeErrorIf(not written or writer.GetErrorCode() != vtkErrorCode::NoError or
+                         not std::filesystem::is_regular_file(filename),
+                       "PVTU export: Failed to write \"" + filename + "\".");
 }
 
 } // namespace

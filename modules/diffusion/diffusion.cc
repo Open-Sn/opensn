@@ -129,10 +129,10 @@ void
 DiffusionSolver::AddToRHS(const std::vector<double>& values)
 {
   const auto num_local_dofs = sdm_.GetNumLocalDOFs(uk_man_);
-  if (num_local_dofs != values.size())
-    throw std::invalid_argument("The diffusion source vector has " + std::to_string(values.size()) +
-                                " values, but the solver has " + std::to_string(num_local_dofs) +
-                                " local unknowns.");
+  OpenSnInvalidArgumentIf(num_local_dofs != values.size(),
+                          GetName() + ": The diffusion source vector has " +
+                            std::to_string(values.size()) + " values, but the solver has " +
+                            std::to_string(num_local_dofs) + " local unknowns.");
 
   PetscScalar* rhs_ptr = nullptr;
   OpenSnPETScCall(VecGetArray(rhs_, &rhs_ptr));
@@ -146,9 +146,11 @@ DiffusionSolver::AddToMatrix(const std::vector<PetscInt>& rows,
                              const std::vector<PetscInt>& cols,
                              const std::vector<double>& vals)
 {
-  if (rows.size() != cols.size() or rows.size() != vals.size())
-    throw std::invalid_argument("The number of row entries, column entries, and value "
-                                "entries do not agree.");
+  OpenSnInvalidArgumentIf(rows.size() != cols.size() or rows.size() != vals.size(),
+                          GetName() + ": The numbers of row entries (" +
+                            std::to_string(rows.size()) + "), column entries (" +
+                            std::to_string(cols.size()) + "), and value entries (" +
+                            std::to_string(vals.size()) + ") do not agree.");
   for (int i = 0; i < vals.size(); ++i)
     OpenSnPETScCall(MatSetValue(A_, rows[i], cols[i], vals[i], ADD_VALUES));
   OpenSnPETScCall(MatAssemblyBegin(A_, MAT_FLUSH_ASSEMBLY));
@@ -219,7 +221,8 @@ DiffusionSolver::Initialize()
                               num_global_dofs_ <= options.direct_solve_threshold);
   OpenSnInvalidArgumentIf(options.solver_policy != "auto" and options.solver_policy != "direct" and
                             options.solver_policy != "iterative" and not petsc_options_policy,
-                          "Unsupported diffusion solver policy \"" + options.solver_policy +
+                          GetName() + ": Unsupported diffusion solver policy \"" +
+                            options.solver_policy +
                             "\". Valid values are auto, direct, iterative, and petsc_options.");
 
   if (not petsc_options_policy and direct_policy)
@@ -282,8 +285,7 @@ DiffusionSolver::Solve(std::vector<double>& solution, bool use_initial_guess)
   {
     PetscBool symmetry = PETSC_FALSE;
     OpenSnPETScCall(MatIsSymmetric(A_, 1.0e-6, &symmetry));
-    if (symmetry == PETSC_FALSE)
-      throw std::logic_error(fname + ": The matrix symmetry check failed.");
+    OpenSnLogicalErrorIf(symmetry == PETSC_FALSE, fname + ": The matrix symmetry check failed.");
   }
 
   if (options.verbose)
@@ -337,8 +339,7 @@ DiffusionSolver::Solve(Vec petsc_solution, bool use_initial_guess)
   {
     PetscBool symmetry = PETSC_FALSE;
     OpenSnPETScCall(MatIsSymmetric(A_, 1.0e-6, &symmetry));
-    if (symmetry == PETSC_FALSE)
-      throw std::logic_error(fname + ": The matrix symmetry check failed.");
+    OpenSnLogicalErrorIf(symmetry == PETSC_FALSE, fname + ": The matrix symmetry check failed.");
   }
 
   if (options.verbose)

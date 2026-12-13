@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/data_types/parallel_vector/ghosted_parallel_stl_vector.h"
+#include "framework/utils/error.h"
 #include "framework/logging/log.h"
 #include <algorithm>
 
@@ -32,8 +33,8 @@ GhostedParallelSTLVector::GetGlobalValue(const uint64_t global_id) const
 
   auto local_id = ghost_comm_.MapGhostToLocal(global_id);
   OpenSnInvalidArgumentIf(not local_id.has_value(),
-                          "Invalid global id specified. Specified global ids must be "
-                          "locally owned or ghosts.");
+                          "Ghosted parallel vector: Global index " + std::to_string(global_id) +
+                            " is neither locally owned nor a ghost.");
   return values_[local_id.value()];
 }
 

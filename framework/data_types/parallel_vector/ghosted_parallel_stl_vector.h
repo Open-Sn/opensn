@@ -4,6 +4,7 @@
 #pragma once
 
 #include "framework/data_types/parallel_vector/parallel_stl_vector.h"
+#include "framework/utils/error.h"
 #include "framework/data_types/vector_ghost_communicator/vector_ghost_communicator.h"
 #include "mpicpp-lite/mpicpp-lite.h"
 #include <stdexcept>
@@ -65,7 +66,8 @@ public:
     if (local_id)
       return local_id.value();
     else
-      throw std::runtime_error("Mapping from ghost ID to local ID failed");
+      OpenSnRuntimeError("Ghosted parallel vector: Global index " + std::to_string(ghost_id) +
+                         " is not a ghost.");
   }
 
   /// Return a vector containing the locally owned data and ghost data.

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/gpu/device_binding.h"
+#include "framework/utils/error.h"
 #include "mpicpp-lite/mpicpp-lite.h"
 #include "petscsys.h"
 #include <algorithm>
@@ -144,7 +145,7 @@ BindDevice([[maybe_unused]] MPI_Comm comm)
 #endif
           if (PetscOptionsSetValue(nullptr, option.c_str(), std::to_string(device).c_str()) !=
               PETSC_SUCCESS)
-            throw std::runtime_error("failed to set PETSc option " + option);
+            OpenSnRuntimeError("Failed to set the PETSc option \"" + option + "\".");
         }
 #endif
         bound_device = device;
@@ -160,10 +161,9 @@ BindDevice([[maybe_unused]] MPI_Comm comm)
   const int failed = error.empty() ? 0 : 1;
   int any_failed = 0;
   world.all_reduce(failed, any_failed, mpicpp_lite::op::max<int>());
-  if (failed != 0)
-    throw std::runtime_error("GPU selection failed on rank " + std::to_string(rank) + ": " + error);
-  if (any_failed != 0)
-    throw std::runtime_error("GPU selection failed on another rank");
+  OpenSnRuntimeErrorIf(failed != 0,
+                       "GPU selection failed on rank " + std::to_string(rank) + ": " + error);
+  OpenSnRuntimeErrorIf(any_failed != 0, "GPU selection failed on another rank.");
 #endif
 }
 

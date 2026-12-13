@@ -142,8 +142,10 @@ ComputeFissionProduction(const LBSProblem& lbs_problem,
 double
 ComputeParticleInventory(const LBSProblem& lbs_problem, std::span<const double> phi)
 {
-  OpenSnLogicalErrorIf(phi.size() != lbs_problem.GetPhiNewLocal().Size(),
-                       "ComputeParticleInventory size mismatch.");
+  OpenSnInternalErrorIf(phi.size() != lbs_problem.GetPhiNewLocal().Size(),
+                        lbs_problem.GetName() + ": The particle-inventory flux vector has " +
+                          std::to_string(phi.size()) + " local values. Expected " +
+                          std::to_string(lbs_problem.GetPhiNewLocal().Size()) + ".");
   const auto& grid = lbs_problem.GetGrid();
   const auto& cell_transport_views = lbs_problem.GetCellTransportViews();
   const auto& unit_cell_matrices = lbs_problem.GetUnitCellMatrices();
@@ -188,8 +190,10 @@ ComputeNormalizedCellFissionSources(const LBSProblem& lbs_problem,
   double global_sum = 0.0;
   mpi_comm.all_reduce(local_sum, global_sum, mpi::op::sum<double>());
   OpenSnLogicalErrorIf(not std::isfinite(global_sum) or global_sum <= 0.0,
-                       "Normalized cell fission sources require a positive, finite global fission "
-                       "production.");
+                       lbs_problem.GetName() +
+                         ": Normalized cell fission sources require a positive, finite global "
+                         "fission production. It is " +
+                         ValueStr(global_sum) + ".");
   for (auto& value : sources)
     value /= global_sum;
   return sources;
@@ -199,7 +203,9 @@ std::vector<double>
 ComputeNormalizedCellFissionSources(const LBSProblem& lbs_problem, std::span<const double> phi)
 {
   OpenSnLogicalErrorIf(phi.size() != lbs_problem.GetFluxMomentLayout().GetNumLocalDOFs(),
-                       "Fission-source flux vector size does not match the problem.");
+                       lbs_problem.GetName() + ": The fission-source flux vector has " +
+                         std::to_string(phi.size()) + " local values. Expected " +
+                         std::to_string(lbs_problem.GetFluxMomentLayout().GetNumLocalDOFs()) + ".");
   return ComputeNormalizedCellFissionSources(
     lbs_problem, GroupsetBlockedSpan<const double>(phi, lbs_problem.GetFluxMomentLayout()));
 }
@@ -208,8 +214,10 @@ double
 ComputeFissionSourceRMSChange(const std::vector<double>& previous,
                               const std::vector<double>& current)
 {
-  OpenSnLogicalErrorIf(previous.size() != current.size(),
-                       "Fission-source vectors of successive iterations differ in size.");
+  OpenSnInternalErrorIf(previous.size() != current.size(),
+                        "Fission-source change: The vectors of successive iterations have " +
+                          std::to_string(previous.size()) + " and " +
+                          std::to_string(current.size()) + " values.");
   double local_squared = 0.0;
   for (std::size_t i = 0; i < previous.size(); ++i)
     if (previous[i] > 0.0)

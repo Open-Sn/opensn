@@ -6,6 +6,7 @@
 #include "framework/logging/log.h"
 #include "framework/utils/timer.h"
 #include "framework/runtime.h"
+#include "framework/utils/error.h"
 #include <boost/graph/topological_sort.hpp>
 #include <algorithm>
 #include <map>
@@ -97,12 +98,12 @@ AAH_SPDS::AAH_SPDS(int id,
   }
   catch (const boost::not_a_dag&)
   {
-    throw std::logic_error("AAH_SPDS: Cyclic dependencies found in the local cell graph.\n"
-                           "Cycles need to be allowed by the calling application.");
+    OpenSnLogicalError("AAH SPDS: The local cell graph has cyclic dependencies. Cycles must be "
+                       "allowed by the calling application.");
   }
   std::reverse(spls_.begin(), spls_.end());
-  if (spls_.empty())
-    throw std::logic_error("AAH_SPDS: Cannot build a sweep ordering without local cells.");
+  OpenSnLogicalErrorIf(spls_.empty(),
+                       "AAH SPDS: Cannot build a sweep ordering without local cells.");
 
   // Generate levelized spls
   const auto [levels, max_level] =
@@ -125,10 +126,10 @@ AAH_SPDS::AAH_SPDS(int id,
 AAH_SPDS::GlobalSweepMetadata
 AAH_SPDS::BuildGlobalSweepMetadata()
 {
-  if (global_sweep_metadata_built_)
-    throw std::logic_error("AAH_SPDS: Global sweep metadata has already been built.");
-  if (not global_edges_initialized_)
-    throw std::logic_error("AAH_SPDS: Global sweep edges are not initialized.");
+  OpenSnInternalErrorIf(global_sweep_metadata_built_,
+                        "AAH SPDS: The global sweep metadata has already been built.");
+  OpenSnInternalErrorIf(not global_edges_initialized_,
+                        "AAH SPDS: The global sweep edges are not initialized.");
 
   const int comm_size = opensn::mpi_comm.size();
   Graph global_tdg(comm_size);
@@ -136,8 +137,10 @@ AAH_SPDS::BuildGlobalSweepMetadata()
   {
     const auto dep = edge.dependency;
     const auto loc = edge.location;
-    if (dep < 0 or dep >= comm_size or loc < 0 or loc >= comm_size)
-      throw std::logic_error("AAH_SPDS: Invalid edge in the global sweep graph.");
+    OpenSnInternalErrorIf(dep < 0 or dep >= comm_size or loc < 0 or loc >= comm_size,
+                          "AAH SPDS: The global sweep graph has an edge from rank " +
+                            std::to_string(dep) + " to rank " + std::to_string(loc) + " with " +
+                            std::to_string(comm_size) + " ranks.");
     boost::add_edge(dep, loc, edge.weight, global_tdg);
   }
   std::vector<GlobalSweepEdge>().swap(global_edges_);
@@ -153,8 +156,8 @@ AAH_SPDS::BuildGlobalSweepMetadata()
   }
   catch (const boost::not_a_dag&)
   {
-    throw std::logic_error("AAH_SPDS: Cyclic dependencies found in the global sweep graph.\n"
-                           "Cycles need to be allowed by the calling application.");
+    OpenSnLogicalError("AAH_SPDS: Cyclic dependencies found in the global sweep graph.\n"
+                       "Cycles need to be allowed by the calling application.");
   }
   std::reverse(global_linear_sweep_order.begin(), global_linear_sweep_order.end());
 
@@ -165,9 +168,11 @@ AAH_SPDS::BuildGlobalSweepMetadata()
   metadata.delayed_successors.resize(comm_size);
   for (const auto& [dep_vertex, loc_vertex] : edges_to_remove)
   {
-    if (std::cmp_greater_equal(dep_vertex, comm_size) or
-        std::cmp_greater_equal(loc_vertex, comm_size))
-      throw std::logic_error("AAH_SPDS: Invalid feedback edge in the global sweep graph.");
+    OpenSnInternalErrorIf(std::cmp_greater_equal(dep_vertex, comm_size) or
+                            std::cmp_greater_equal(loc_vertex, comm_size),
+                          "AAH SPDS: The global sweep graph has a feedback edge from rank " +
+                            std::to_string(dep_vertex) + " to rank " + std::to_string(loc_vertex) +
+                            " with " + std::to_string(comm_size) + " ranks.");
     const auto dep = static_cast<int>(dep_vertex);
     const auto loc = static_cast<int>(loc_vertex);
     metadata.delayed_dependencies[loc].push_back(dep);
@@ -183,22 +188,26 @@ AAH_SPDS::SetGlobalSweepMetadata(int location_depth,
                                  std::vector<int> delayed_dependencies,
                                  std::vector<int> delayed_successors)
 {
-  if (global_sweep_metadata_set_)
-    throw std::logic_error("AAH_SPDS: Global sweep metadata has already been set.");
-  if (location_depth < 1)
-    throw std::logic_error("AAH_SPDS: Invalid location depth.");
+  OpenSnInternalErrorIf(global_sweep_metadata_set_,
+                        "AAH SPDS: The global sweep metadata has already been set.");
+  OpenSnInternalErrorIf(location_depth < 1,
+                        "AAH SPDS: The location depth (" + std::to_string(location_depth) +
+                          ") must be at least 1.");
 
   for (const int dep : delayed_dependencies)
   {
     const auto it = std::find(location_dependencies_.begin(), location_dependencies_.end(), dep);
-    if (it == location_dependencies_.end())
-      throw std::logic_error("AAH_SPDS: Feedback edge is not a local dependency.");
+    OpenSnInternalErrorIf(it == location_dependencies_.end(),
+                          "AAH SPDS: The feedback edge from rank " + std::to_string(dep) +
+                            " is not a dependency of this rank.");
     location_dependencies_.erase(it);
   }
   for (const int successor : delayed_successors)
-    if (std::find(location_successors_.begin(), location_successors_.end(), successor) ==
-        location_successors_.end())
-      throw std::logic_error("AAH_SPDS: Feedback edge is not a local successor.");
+    OpenSnInternalErrorIf(std::find(location_successors_.begin(),
+                                    location_successors_.end(),
+                                    successor) == location_successors_.end(),
+                          "AAH SPDS: The feedback edge to rank " + std::to_string(successor) +
+                            " is not a successor of this rank.");
 
   location_depth_ = location_depth;
   delayed_location_dependencies_ = std::move(delayed_dependencies);

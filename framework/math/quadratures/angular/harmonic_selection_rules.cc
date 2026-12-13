@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/math/quadratures/angular/harmonic_selection_rules.h"
+#include "framework/utils/error.h"
 #include "framework/math/quadratures/angular/harmonic_selection_rules_emperical.h"
 #include "framework/math/quadratures/angular/angular_quadrature.h"
 #include "framework/logging/log.h"
@@ -51,7 +52,7 @@ HarmonicSelectionRules::SelectHarmonics(const SelectionParameters& params)
       return SelectSLDFESQ(params);
 
     default:
-      throw std::logic_error("`quadrature_type` was not set in SelectionParameters");
+      OpenSnInternalError("The harmonic selection rules received no quadrature type.");
       break;
   }
 
@@ -506,8 +507,9 @@ HarmonicSelectionRules::DetermineLebedevOrder(size_t num_angles, unsigned int di
   if (order_num != angle_to_order.end())
     return order_num->second;
   else
-    throw std::runtime_error("Unknown " + std::to_string(dimension) + "D Lebedev quadrature with " +
-                             std::to_string(num_angles) + " angles");
+    OpenSnRuntimeError("AngularQuadrature: No harmonic selection rule matches a " +
+                       std::to_string(dimension) + "D Lebedev quadrature with " +
+                       std::to_string(num_angles) + " directions.");
 }
 
 // SLDFESQ Quadrature Rules
@@ -606,8 +608,9 @@ HarmonicSelectionRules::DetermineSLDFELevel(size_t num_angles, unsigned int dime
   if (refinement_level != angle_to_level.end())
     return refinement_level->second;
   else
-    throw std::runtime_error("Unknown " + std::to_string(dimension) + "D SLDFESQ quadrature with " +
-                             std::to_string(num_angles) + " angles");
+    OpenSnRuntimeError("AngularQuadrature: No harmonic selection rule matches a " +
+                       std::to_string(dimension) + "D SLDFE square quadrature with " +
+                       std::to_string(num_angles) + " directions.");
 }
 
 // 1D Quadrature Rules (all quadrature types)
@@ -639,12 +642,13 @@ HarmonicSelectionRules::SelectStandard(const SelectionParameters& params)
 {
   // Every Galerkin fallback ends here. GALERKIN_ONE passes the largest unsigned int as the
   // scattering order (AngularQuadrature::MakeHarmonicIndices), so the loops below would never end.
-  if (params.construction_method == OperatorConstructionMethod::GALERKIN_ONE)
-    throw std::invalid_argument(
-      "GALERKIN_ONE requires a harmonic selection rule for this quadrature (" +
+  OpenSnInvalidArgumentIf(
+    params.construction_method == OperatorConstructionMethod::GALERKIN_ONE,
+    "AngularQuadrature: operator_method \"galerkin_one\" requires a harmonic selection rule for "
+    "this quadrature (" +
       std::to_string(params.dimension) + "D, " + std::to_string(params.num_angles) +
-      " directions), and none is available. Use a quadrature with a rule or another operator "
-      "construction method.");
+      " directions), and none is available. Use a quadrature with a rule or another "
+      "operator_method.");
 
   std::vector<AngularQuadrature::HarmonicIndices> harmonics;
 

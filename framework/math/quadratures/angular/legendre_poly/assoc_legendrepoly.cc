@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/math/quadratures/angular/legendre_poly/legendrepoly.h"
+#include "framework/utils/error.h"
 #include <cmath>
 #include <stdexcept>
 
@@ -11,8 +12,9 @@ namespace opensn
 double
 AssocLegendre(unsigned int ell, int m, double x)
 {
-  if (m < 0)
-    throw std::invalid_argument("AssocLegendre: m must be non-negative.");
+  OpenSnInvalidArgumentIf(m < 0,
+                          "Associated Legendre polynomial: The order m (" + std::to_string(m) +
+                            ") must be non-negative.");
 
   const auto um = static_cast<unsigned int>(m);
   if (um > ell)

@@ -42,7 +42,8 @@ GetSchedulingAlgorithm(const std::string& sweep_type, bool use_gpu, bool fused_a
       return SchedulingAlgorithm::FIRST_IN_FIRST_OUT;
   }
   else
-    throw std::runtime_error("Unsupported sweep scheduling algorithm: " + sweep_type + "\n");
+    OpenSnRuntimeError("Sweep scheduling: Unsupported sweep_type \"" + sweep_type +
+                       "\". Expected \"AAH\" or \"CBC\".");
 }
 
 } // namespace
@@ -94,8 +95,10 @@ SweepWGSContext::SetRebuildSources(bool zero_incoming_delayed_psi)
 void
 SweepWGSContext::AdvanceAngularFlux()
 {
-  OpenSnLogicalErrorIf(not sweep_chunk->IsTimeDependent(),
-                       "AdvanceAngularFlux requires a time-dependent sweep chunk.");
+  OpenSnInternalErrorIf(not sweep_chunk->IsTimeDependent(),
+                        do_problem.GetName() + ": The sweep of groupset " +
+                          std::to_string(groupset.id) +
+                          " is not time-dependent, so it cannot advance the angular flux in time.");
   CALI_CXX_MARK_SCOPE("AngularFluxReconstruction");
 
   sweep_chunk->AdvanceAngularFlux(true);

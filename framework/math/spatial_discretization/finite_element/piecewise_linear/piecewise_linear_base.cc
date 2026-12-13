@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_base.h"
+#include "framework/utils/error.h"
 #include "framework/math/spatial_discretization/cell_mappings/finite_element/piecewise_linear/piecewise_linear_slab_mapping.h"
 #include "framework/math/spatial_discretization/cell_mappings/finite_element/piecewise_linear/piecewise_linear_polygon_mapping.h"
 #include "framework/math/spatial_discretization/cell_mappings/finite_element/piecewise_linear/piecewise_linear_polyhedron_mapping.h"
@@ -55,9 +56,9 @@ PieceWiseLinearBase::CreateCellMappings()
         break;
       }
       default:
-        throw std::invalid_argument("The piecewise-linear discretization does not support cell " +
-                                    std::to_string(cell.global_id) + ", of type " +
-                                    std::to_string(static_cast<int>(cell.GetType())) + ".");
+        OpenSnInvalidArgument("Piecewise-linear discretization: Cell " +
+                              std::to_string(cell.global_id) + " has the unsupported type \"" +
+                              CellTypeName(cell.GetType()) + "\".");
     }
     return mapping;
   };

@@ -61,7 +61,8 @@ public:
 
   virtual AsynchronousCommunicator* GetCommunicator()
   {
-    OpenSnLogicalError("This angle set has no asynchronous communicator.");
+    OpenSnInternalError("Sweep: Angle set " + std::to_string(GetID()) +
+                        " has no asynchronous communicator.");
   }
 
   /**

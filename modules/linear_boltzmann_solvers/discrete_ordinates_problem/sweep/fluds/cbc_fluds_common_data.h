@@ -4,6 +4,7 @@
 #pragma once
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/fluds_common_data.h"
+#include "framework/utils/error.h"
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -76,8 +77,8 @@ private:
 
   void CheckFinalized() const
   {
-    if (not finalized_)
-      throw std::logic_error("CBC FLUDS common data must be finalized before use");
+    OpenSnInternalErrorIf(not finalized_,
+                          "CBC FLUDS: The common data must be finalized before use.");
   }
 
   std::size_t num_incoming_faces_;

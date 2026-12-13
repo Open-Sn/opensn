@@ -49,8 +49,9 @@ NLKEigenResidualFunction(SNES snes, Vec phi, Vec r, void* ctx)
 
   auto& lbs_problem = nl_context_ptr->lbs_problem;
   auto* do_problem = dynamic_cast<DiscreteOrdinatesProblem*>(lbs_problem.get());
-  OpenSnLogicalErrorIf(not do_problem,
-                       "NLKEigenResidualFunction: requires a DiscreteOrdinatesProblem.");
+  OpenSnInternalErrorIf(not do_problem,
+                        lbs_problem->GetName() + ": The nonlinear k-eigenvalue residual requires a "
+                                                 "DiscreteOrdinatesProblem.");
 
   auto active_set_source_function = lbs_problem->GetActiveSetSourceFunction();
 

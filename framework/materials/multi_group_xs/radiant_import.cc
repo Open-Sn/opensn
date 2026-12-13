@@ -76,27 +76,27 @@ public:
 
   [[noreturn]] void Fail(const std::string& message) const
   {
-    throw std::runtime_error("Radiant FMAC-M file \"" + filename_ + "\", line " +
-                             std::to_string(line_number_) + ": " + message);
+    OpenSnRuntimeError("Radiant FMAC-M file \"" + filename_ + "\", line " +
+                       std::to_string(line_number_) + ": " + message);
   }
 
   [[noreturn]] void
   FailField(const std::string& kind, const std::string& field, const std::string& what) const
   {
-    Fail("invalid " + kind + " \"" + field + "\" in " + what + ".");
+    Fail("Invalid " + kind + " \"" + field + "\" in " + what + ".");
   }
 
   /// Reports a defect of the library as a whole, which has no single line.
   [[noreturn]] void FailLibrary(const std::string& message) const
   {
-    throw std::runtime_error("Radiant FMAC-M file \"" + filename_ + "\": " + message);
+    OpenSnRuntimeError("Radiant FMAC-M file \"" + filename_ + "\": " + message);
   }
 
   /// Reports a defect in the data of the requested material.
   [[noreturn]] void FailMaterial(const int material_id, const std::string& message) const
   {
-    throw std::runtime_error("Radiant FMAC-M file \"" + filename_ + "\", material " +
-                             std::to_string(material_id) + ": " + message);
+    OpenSnRuntimeError("Radiant FMAC-M file \"" + filename_ + "\", material " +
+                       std::to_string(material_id) + ": " + message);
   }
 
   /// Reads the next line. Returns false at the end of the file.
@@ -114,7 +114,7 @@ public:
   {
     std::string line;
     if (not NextLine(line))
-      Fail("unexpected end of file while reading " + what + ".");
+      Fail("Unexpected end of file while reading " + what + ".");
     return line;
   }
 
@@ -199,7 +199,7 @@ private:
   SplitFields(const std::string& line, const std::size_t num_fields, const std::size_t width) const
   {
     if (line.size() < num_fields * width or not IsBlank(line.substr(num_fields * width)))
-      Fail("expected " + std::to_string(num_fields) + " fields of " + std::to_string(width) +
+      Fail("Expected " + std::to_string(num_fields) + " fields of " + std::to_string(width) +
            " characters.");
     std::vector<std::string> fields;
     fields.reserve(num_fields);
@@ -223,7 +223,7 @@ ParseFMACMParticle(const std::string& name, const FMACMReader& reader)
     return ParticleType::ELECTRON;
   if (name == "POSITR")
     return ParticleType::POSITRON;
-  reader.Fail("unsupported particle \"" + name + "\". Expected GAMA, BETA, or POSITR.");
+  reader.Fail("Unsupported particle \"" + name + "\". Expected GAMA, BETA, or POSITR.");
 }
 
 /// Converts a nonnegative header value to a size, rejecting values above the given limit.
@@ -246,12 +246,12 @@ MultiGroupXS::LoadFromRadiant(const std::string& filename, const int material_id
 {
   FMACMReader reader(filename);
   if (not reader.IsOpen())
-    throw std::runtime_error("Unable to open Radiant FMAC-M file \"" + filename + "\".");
+    OpenSnRuntimeError("Unable to open Radiant FMAC-M file \"" + filename + "\".");
   log.Log() << "Reading Radiant FMAC-M cross-section file \"" << filename << "\"\n";
 
   // Lines 1-6: file identification, label, integer parameters, and character parameters.
   if (not reader.RequireLine("the file identification").starts_with("FMAC-M"))
-    reader.Fail("the file does not start with \"FMAC-M\".");
+    reader.Fail("The file does not start with \"FMAC-M\".");
   for (int i = 0; i < 5; ++i)
     reader.RequireLine("the file header");
 
@@ -265,21 +265,22 @@ MultiGroupXS::LoadFromRadiant(const std::string& filename, const int material_id
   const auto num_moments = ToSize(params[19], 128, "The number of Legendre moments", reader);
   const auto real_width = ToSize(params[39], 1000, "The real field width", reader);
   if (real_width != 0 and real_width != WIDE_REAL_WIDTH)
-    reader.Fail("unsupported real field width " + std::to_string(real_width) + ".");
+    reader.Fail("Unsupported real field width " + std::to_string(real_width) + ".");
   reader.SetRealWidth(real_width == 0 ? STANDARD_REAL_WIDTH : WIDE_REAL_WIDTH);
   if (num_groups == 0 or num_particles == 0 or num_materials == 0 or num_moments == 0)
-    reader.Fail("the numbers of groups, particles, materials, and Legendre moments must be "
+    reader.Fail("The numbers of groups, particles, materials, and Legendre moments must be "
                 "positive.");
   if (num_record_lengths < REC_CHARGE_DEPOSITION)
     reader.Fail("Record II+2 must contain at least " + std::to_string(REC_CHARGE_DEPOSITION) +
                 " lengths.");
-  OpenSnInvalidArgumentIf(
-    material_id < 0, "Radiant FMAC-M material_id " + std::to_string(material_id) + " is negative.");
+  OpenSnInvalidArgumentIf(material_id < 0,
+                          "Radiant FMAC-M file \"" + filename + "\": material_id (" +
+                            std::to_string(material_id) + ") must not be negative.");
   const auto mat = static_cast<std::size_t>(material_id);
   OpenSnInvalidArgumentIf(mat >= num_materials,
-                          "Radiant FMAC-M material_id " + std::to_string(material_id) +
-                            " is out of range for a library with " + std::to_string(num_materials) +
-                            " materials.");
+                          "Radiant FMAC-M file \"" + filename + "\": material_id (" +
+                            std::to_string(material_id) + ") is out of range for a library with " +
+                            std::to_string(num_materials) + " materials.");
 
   // Record II+2: lengths of the Record III data blocks.
   constexpr long long max_record_length = 1LL << 40;
@@ -319,7 +320,7 @@ MultiGroupXS::LoadFromRadiant(const std::string& filename, const int material_id
   }
   for (const int record : {REC_NUM_GROUPS, REC_PARTICLE_NAMES, REC_ENERGY_BOUNDS, REC_TOTAL})
     if (length_of(record) == 0)
-      reader.Fail("required Record III+" + std::to_string(record) + " is missing.");
+      reader.Fail("Required Record III+" + std::to_string(record) + " is missing.");
 
   // Record III data blocks.
   std::vector<std::size_t> particle_num_groups;
@@ -346,7 +347,7 @@ MultiGroupXS::LoadFromRadiant(const std::string& filename, const int material_id
       while (names >> name)
         particles.push_back(ParseFMACMParticle(name, reader));
       if (particles.size() != num_particles)
-        reader.Fail("expected " + std::to_string(num_particles) + " particle names.");
+        reader.Fail("Expected " + std::to_string(num_particles) + " particle names.");
     }
     else
       real_records[record] = reader.ReadReals(length, what);
@@ -356,15 +357,15 @@ MultiGroupXS::LoadFromRadiant(const std::string& filename, const int material_id
   for (const auto n : particle_num_groups)
   {
     if (n == 0)
-      reader.FailLibrary("each particle must have at least one group.");
+      reader.FailLibrary("Each particle must have at least one group.");
     group_sum += n;
   }
   if (group_sum != num_groups)
-    reader.FailLibrary("the particle group counts do not sum to the number of groups.");
+    reader.FailLibrary("The particle group counts do not sum to the number of groups.");
   for (std::size_t i = 0; i < particles.size(); ++i)
     for (std::size_t j = i + 1; j < particles.size(); ++j)
       if (particles[i] == particles[j])
-        reader.FailLibrary("each particle may appear only once.");
+        reader.FailLibrary("Each particle may appear only once.");
 
   MultiGroupXS mgxs;
   mgxs.num_groups_ = static_cast<unsigned int>(num_groups);
@@ -388,7 +389,7 @@ MultiGroupXS::LoadFromRadiant(const std::string& filename, const int material_id
       const double upper = bounds[offset + g];
       const double lower = g + 1 < ng ? bounds[offset + g + 1] : cutoff;
       if (lower < 0.0 or upper <= lower)
-        reader.FailLibrary("the energy bounds of particle group " + std::to_string(offset + g) +
+        reader.FailLibrary("The energy bounds of particle group " + std::to_string(offset + g) +
                            " are not strictly decreasing and nonnegative.");
       mgxs.e_upper_bounds_[offset + g] = upper;
       mgxs.e_bounds_[offset + g + 1] = lower;
@@ -416,10 +417,10 @@ MultiGroupXS::LoadFromRadiant(const std::string& filename, const int material_id
 
   mgxs.sigma_t_ = material_values(REC_TOTAL);
   if (not IsNonNegative(mgxs.sigma_t_))
-    reader.FailMaterial(material_id, "the total cross section contains negative values.");
+    reader.FailMaterial(material_id, "The total cross section contains negative values.");
 
   if (has_nonzero(REC_MOMENTUM_TRANSFER))
-    reader.FailLibrary("the library contains restricted momentum transfer, which OpenSn does not "
+    reader.FailLibrary("The library contains restricted momentum transfer, which OpenSn does not "
                        "support. Generate it with Radiant's Cross_Sections.set_opensn_csda(true).");
 
   if (real_records.count(REC_GROUP_STOPPING_POWER) != 0)
@@ -430,15 +431,15 @@ MultiGroupXS::LoadFromRadiant(const std::string& filename, const int material_id
       const double s = mgxs.stopping_power_[g];
       if (s < 0.0)
         reader.FailMaterial(material_id,
-                            "the stopping power of group " + std::to_string(g) + " is negative.");
+                            "The stopping power of group " + std::to_string(g) + " is negative.");
       if (mgxs.particle_types_[g] == ParticleType::PHOTON and s > STOPPING_POWER_TOLERANCE)
         reader.FailMaterial(material_id,
-                            "photon group " + std::to_string(g) + " has a nonzero stopping power.");
+                            "Photon group " + std::to_string(g) + " has a nonzero stopping power.");
     }
   }
   else if (has_nonzero(REC_BOUNDARY_STOPPING_POWER))
     reader.FailLibrary(
-      "the library has stopping powers but no group-averaged stopping powers "
+      "The library has stopping powers but no group-averaged stopping powers "
       "(Record III+39), and its deposition data include continuous slowing-down "
       "contributions. Generate it with Radiant's Cross_Sections.set_opensn_csda(true).");
 
@@ -459,11 +460,11 @@ MultiGroupXS::LoadFromRadiant(const std::string& filename, const int material_id
     const auto from = ToSize(header[0], max_groups, "A transfer source group", reader);
     const auto to = ToSize(header[1], max_groups, "A transfer destination group", reader);
     if (from == 0 or to == 0 or from > num_groups or to > num_groups)
-      reader.Fail("transfer group indices are out of range.");
+      reader.Fail("Transfer group indices are out of range.");
     const auto g_from = from - 1;
     const auto g_to = to - 1;
     if (not seen_transfers.emplace(g_from, g_to).second)
-      reader.Fail("duplicate transfer record from group " + std::to_string(g_from) + " to group " +
+      reader.Fail("Duplicate transfer record from group " + std::to_string(g_from) + " to group " +
                   std::to_string(g_to) + ".");
 
     std::size_t total = 0;
@@ -477,7 +478,7 @@ MultiGroupXS::LoadFromRadiant(const std::string& filename, const int material_id
       {
         // Check the range before negating so that the most negative value cannot overflow.
         if (code > 0 or code < -static_cast<long long>(num_moments))
-          reader.Fail("transfer moment count " + std::to_string(code) + " is outside [-" +
+          reader.Fail("Transfer moment count " + std::to_string(code) + " is outside [-" +
                       std::to_string(num_moments) + ", 0].");
         count = static_cast<std::size_t>(-code);
       }
@@ -489,7 +490,7 @@ MultiGroupXS::LoadFromRadiant(const std::string& filename, const int material_id
       total += count;
     }
     if (total != ToSize(header[2 + num_materials], max_record_length, "A transfer length", reader))
-      reader.Fail("the transfer record length does not match its material entries.");
+      reader.Fail("The transfer record length does not match its material entries.");
 
     const auto moments = reader.ReadReals(total, "transfer moments");
     for (std::size_t ell = 0; ell < mat_count; ++ell)

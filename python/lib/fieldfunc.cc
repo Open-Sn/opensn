@@ -403,9 +403,9 @@ WrapFieldFunctionInterpolation(py::module& ffunc)
     [](FieldFunctionInterpolationVolume& self, const std::string& op_type)
     {
       const auto it = ff_op_type_map.find(op_type);
-      if (it == ff_op_type_map.end())
-        throw std::runtime_error("Unknown field-function operation '" + op_type +
-                                 "'. Valid options are: " + OpToString());
+      OpenSnRuntimeErrorIf(it == ff_op_type_map.end(),
+                           "FieldFunctionInterpolationVolume: Unknown operation type \"" +
+                             op_type + "\". Valid options are: " + OpToString() + ".");
       self.SetOperationType(it->second);
     },
     R"(

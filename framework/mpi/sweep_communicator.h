@@ -4,6 +4,7 @@
 #pragma once
 
 #include "framework/runtime.h"
+#include "framework/utils/error.h"
 #include "mpicpp-lite/mpicpp-lite.h"
 #include <cstddef>
 #include <limits>
@@ -24,7 +25,7 @@ public:
     if (num_groupsets_ == 0)
     {
       communicator_.free();
-      throw std::invalid_argument("SweepCommunicator: Number of groupsets must be positive.");
+      OpenSnInvalidArgument("SweepCommunicator: The number of groupsets must be positive.");
     }
 
     // MPI guarantees MPI_TAG_UB only on MPI_COMM_WORLD; communicators made by splitting it need not
@@ -33,7 +34,7 @@ public:
     if (not tag_upper_bound or *tag_upper_bound < 0)
     {
       communicator_.free();
-      throw std::runtime_error("SweepCommunicator: Failed to query MPI_TAG_UB.");
+      OpenSnRuntimeError("SweepCommunicator: Failed to query MPI_TAG_UB.");
     }
     tag_upper_bound_ = *tag_upper_bound;
   }
@@ -57,8 +58,10 @@ public:
 
   int GetPeerRank(int global_rank) const
   {
-    if (global_rank < 0 or global_rank >= communicator_.size())
-      throw std::out_of_range("SweepCommunicator: Peer rank is out of range.");
+    OpenSnOutOfRangeIf(global_rank < 0 or global_rank >= communicator_.size(),
+                       "SweepCommunicator: Peer rank " + std::to_string(global_rank) +
+                         " is out of range. The communicator has " +
+                         std::to_string(communicator_.size()) + " ranks.");
     return global_rank;
   }
 
@@ -69,15 +72,20 @@ public:
                            std::size_t stride = 1,
                            std::size_t offset = 0) const
   {
-    if (groupset_id >= num_groupsets_)
-      throw std::out_of_range("SweepCommunicator: Groupset ID is out of range.");
-    if (stride == 0 or offset >= stride)
-      throw std::invalid_argument("SweepCommunicator: Invalid message-tag stride or offset.");
+    OpenSnOutOfRangeIf(groupset_id >= num_groupsets_,
+                       "SweepCommunicator: Groupset " + std::to_string(groupset_id) +
+                         " is out of range. There are " + std::to_string(num_groupsets_) +
+                         " groupsets.");
+    OpenSnInvalidArgumentIf(stride == 0 or offset >= stride,
+                            "SweepCommunicator: Message-tag offset " + std::to_string(offset) +
+                              " is not valid for stride " + std::to_string(stride) + ".");
 
     const auto num_tags = static_cast<std::size_t>(tag_upper_bound_) + 1;
     const auto tags_per_groupset = num_tags / num_groupsets_;
-    if (offset >= tags_per_groupset or angle_set_id > (tags_per_groupset - offset - 1) / stride)
-      throw std::out_of_range("SweepCommunicator: Message tag exceeds the groupset tag range.");
+    OpenSnOutOfRangeIf(
+      offset >= tags_per_groupset or angle_set_id > (tags_per_groupset - offset - 1) / stride,
+      "SweepCommunicator: The message tag for angle set " + std::to_string(angle_set_id) +
+        " exceeds the range of " + std::to_string(tags_per_groupset) + " tags per groupset.");
 
     return mpi::Tag{
       static_cast<int>(groupset_id * tags_per_groupset + angle_set_id * stride + offset)};

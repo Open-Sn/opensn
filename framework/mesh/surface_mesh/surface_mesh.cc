@@ -5,6 +5,7 @@
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
 #include "framework/utils/timer.h"
+#include "framework/utils/error.h"
 #include "framework/parameters/input_parameters.h"
 #include <algorithm>
 #include <cctype>
@@ -121,8 +122,8 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
   if (not file.is_open())
   {
     std::ostringstream oss;
-    oss << "SurfaceMesh: Failed to open file " << fileName;
-    throw std::runtime_error(oss.str());
+    oss << "SurfaceMesh: Failed to open \"" << fileName << "\".";
+    OpenSnRuntimeError(oss.str());
   }
   log.Log() << "Loading surface mesh with transform " << transform.PrintStr();
 
@@ -136,13 +137,13 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
     const auto* begin = text.data();
     const auto* end = begin + text.size();
     const auto [ptr, error] = std::from_chars(begin, end, value);
-    if (error != std::errc{} or ptr != end or value == 0)
-      throw std::invalid_argument("Invalid OBJ face index '" + std::string(text) + "' in " +
-                                  fileName + ".");
+    OpenSnInvalidArgumentIf(error != std::errc{} or ptr != end or value == 0,
+                            "SurfaceMesh: Invalid OBJ face index \"" + std::string(text) +
+                              "\" in \"" + fileName + "\".");
     const int64_t index = value > 0 ? value - 1 : static_cast<int64_t>(count) + value;
-    if (index < 0 or index > std::numeric_limits<int>::max())
-      throw std::invalid_argument("OBJ face index '" + std::string(text) + "' is out of range in " +
-                                  fileName + ".");
+    OpenSnInvalidArgumentIf(index < 0 or index > std::numeric_limits<int>::max(),
+                            "SurfaceMesh: OBJ face index \"" + std::string(text) + "\" in \"" +
+                              fileName + "\" is out of range.");
     return static_cast<int>(index);
   };
 
@@ -316,9 +317,9 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
         corners.push_back(indices);
       }
 
-      if (corners.size() < 3)
-        throw std::invalid_argument("OBJ face in " + fileName +
-                                    " must have at least three vertices.");
+      OpenSnInvalidArgumentIf(corners.size() < 3,
+                              "SurfaceMesh: An OBJ face in \"" + fileName + "\" has " +
+                                std::to_string(corners.size()) + " vertices. Expected at least 3.");
 
       if (corners.size() == 3 and not as_poly)
       {
@@ -394,9 +395,10 @@ SurfaceMesh::ImportFromOBJFile(const std::string& fileName, bool as_poly, const 
   // stored, so they are checked here. Forward references are allowed.
   for (const auto& face : faces_)
     for (const int index : face.vt_index)
-      if (index >= 0 and static_cast<size_t>(index) >= tex_vertices_.size())
-        throw std::invalid_argument("OBJ face texture index " + std::to_string(index + 1) +
-                                    " is out of range in " + fileName + ".");
+      OpenSnInvalidArgumentIf(index >= 0 and static_cast<size_t>(index) >= tex_vertices_.size(),
+                              "SurfaceMesh: OBJ face texture index " + std::to_string(index + 1) +
+                                " in \"" + fileName + "\" is out of range. The file has " +
+                                std::to_string(tex_vertices_.size()) + " texture vertices.");
 
   // Calculate face properties
   std::vector<Face>::iterator curFace;
@@ -466,8 +468,8 @@ SurfaceMesh::ImportFromTriangleFiles(const char* fileName, bool as_poly = false)
   if (not file.is_open())
   {
     std::ostringstream oss;
-    oss << "SurfaceMesh: Failed to open file " << node_filename;
-    throw std::runtime_error(oss.str());
+    oss << "SurfaceMesh: Failed to open \"" << node_filename << "\".";
+    OpenSnRuntimeError(oss.str());
   }
 
   int num_verts = 0;
@@ -491,8 +493,8 @@ SurfaceMesh::ImportFromTriangleFiles(const char* fileName, bool as_poly = false)
   if (not file.is_open())
   {
     std::ostringstream oss;
-    oss << "SurfaceMesh: Failed to open file " << tria_filename;
-    throw std::runtime_error(oss.str());
+    oss << "SurfaceMesh: Failed to open \"" << tria_filename << "\".";
+    OpenSnRuntimeError(oss.str());
   }
 
   int num_tris = 0;
@@ -609,8 +611,8 @@ SurfaceMesh::ImportFromMshFiles(const char* fileName, bool as_poly = false)
   if (not file.is_open())
   {
     std::ostringstream oss;
-    oss << "SurfaceMesh: Failed to open file " << fileName;
-    throw std::runtime_error(oss.str());
+    oss << "SurfaceMesh: Failed to open \"" << fileName << "\".";
+    OpenSnRuntimeError(oss.str());
   }
 
   // Find section with node information and then read information
@@ -626,8 +628,8 @@ SurfaceMesh::ImportFromMshFiles(const char* fileName, bool as_poly = false)
   if (not(iss >> num_nodes))
   {
     std::ostringstream oss;
-    oss << "SurfaceMesh: Error reading number of nodes from " << fileName;
-    throw std::runtime_error(oss.str());
+    oss << "SurfaceMesh: Failed to read the number of nodes from \"" << fileName << "\".";
+    OpenSnRuntimeError(oss.str());
   }
 
   vertices_.resize(num_nodes);
@@ -642,15 +644,17 @@ SurfaceMesh::ImportFromMshFiles(const char* fileName, bool as_poly = false)
     if (not(iss >> vert_index))
     {
       std::ostringstream oss;
-      oss << "SurfaceMesh: Error reading vertex index from " << fileName;
-      throw std::runtime_error(oss.str());
+      oss << "SurfaceMesh: Failed to read the index of node " << n + 1 << " from \"" << fileName
+          << "\".";
+      OpenSnRuntimeError(oss.str());
     }
 
     if (not(iss >> vertex.x >> vertex.y >> vertex.z))
     {
       std::ostringstream oss;
-      oss << "SurfaceMesh: Error reading vertex coordinates from " << fileName;
-      throw std::runtime_error(oss.str());
+      oss << "SurfaceMesh: Failed to read the coordinates of node " << vert_index << " from \""
+          << fileName << "\".";
+      OpenSnRuntimeError(oss.str());
     }
 
     vertices_[vert_index - 1] = vertex;
@@ -670,8 +674,8 @@ SurfaceMesh::ImportFromMshFiles(const char* fileName, bool as_poly = false)
   if (not(iss >> num_elems))
   {
     std::ostringstream oss;
-    oss << "SurfaceMesh: Error reading number of elements from " << fileName;
-    throw std::runtime_error(oss.str());
+    oss << "SurfaceMesh: Failed to read the number of elements from \"" << fileName << "\".";
+    OpenSnRuntimeError(oss.str());
   }
 
   for (int n = 0; n < num_elems; ++n)
@@ -684,15 +688,17 @@ SurfaceMesh::ImportFromMshFiles(const char* fileName, bool as_poly = false)
     if (not(iss >> element_index >> elem_type >> num_tags))
     {
       std::ostringstream oss;
-      oss << "SurfaceMesh: Error reading element index, type, and tags from " << fileName;
-      throw std::runtime_error(oss.str());
+      oss << "SurfaceMesh: Failed to read the index, type, and number of tags of element " << n + 1
+          << " from \"" << fileName << "\".";
+      OpenSnRuntimeError(oss.str());
     }
 
     if (not(iss >> physical_reg))
     {
       std::ostringstream oss;
-      oss << "SurfaceMesh: Error reading physical regions from " << fileName;
-      throw std::runtime_error(oss.str());
+      oss << "SurfaceMesh: Failed to read the physical tag of element " << element_index
+          << " from \"" << fileName << "\".";
+      OpenSnRuntimeError(oss.str());
     }
 
     for (int i = 1; i < num_tags; ++i)
@@ -700,8 +706,9 @@ SurfaceMesh::ImportFromMshFiles(const char* fileName, bool as_poly = false)
       if (not(iss >> tag))
       {
         std::ostringstream oss;
-        oss << "SurfaceMesh: Error reading tag from " << fileName;
-        throw std::runtime_error(oss.str());
+        oss << "SurfaceMesh: Failed to read the tags of element " << element_index << " from \""
+            << fileName << "\".";
+        OpenSnRuntimeError(oss.str());
       }
     }
 
@@ -715,8 +722,9 @@ SurfaceMesh::ImportFromMshFiles(const char* fileName, bool as_poly = false)
         if (not(iss >> nodes[i]))
         {
           std::stringstream oss;
-          oss << "SurfaceMesh: Error reading element node indices from " << fileName;
-          throw std::runtime_error(oss.str());
+          oss << "SurfaceMesh: Failed to read the nodes of element " << element_index << " from \""
+              << fileName << "\".";
+          OpenSnRuntimeError(oss.str());
         }
       }
 
@@ -734,8 +742,9 @@ SurfaceMesh::ImportFromMshFiles(const char* fileName, bool as_poly = false)
         if (not(iss >> node))
         {
           std::stringstream oss;
-          oss << "SurfaceMesh: Error reading element node indices from " << fileName;
-          throw std::runtime_error(oss.str());
+          oss << "SurfaceMesh: Failed to read the nodes of element " << element_index << " from \""
+              << fileName << "\".";
+          OpenSnRuntimeError(oss.str());
         }
       }
 

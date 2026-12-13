@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
+#include "framework/utils/error.h"
 #include "framework/math/quadratures/angular/angular_quadrature.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
 #include "framework/logging/log.h"
@@ -226,12 +227,17 @@ LBSGroupset::LBSGroupset( // NOLINT(cppcoreguidelines-pro-type-member-init)
   // Add groups
   const auto groups_from_to = params.GetParamVectorValue<unsigned int>("groups_from_to");
   OpenSnInvalidArgumentIf(groups_from_to.size() != 2,
-                          "Parameter \"groups_from_to\" can only have 2 entries");
+                          lbs_problem.GetName() + ": groups_from_to of groupset " +
+                            std::to_string(id) + " has " + std::to_string(groups_from_to.size()) +
+                            " entries. Expected 2.");
 
   first_group = groups_from_to[0];
   last_group = groups_from_to[1];
   OpenSnInvalidArgumentIf(last_group < first_group,
-                          "\"to\" field is less than the \"from\" field.");
+                          lbs_problem.GetName() + ": groups_from_to of groupset " +
+                            std::to_string(id) + " is [" + std::to_string(first_group) + ", " +
+                            std::to_string(last_group) +
+                            "]. The last group must not be less than the first.");
   size = last_group - first_group + 1;
 
   // Add quadrature

@@ -6,6 +6,7 @@
 #include "framework/logging/log.h"
 #include "framework/utils/timer.h"
 #include "framework/runtime.h"
+#include "framework/utils/error.h"
 #include <boost/graph/topological_sort.hpp>
 #include <algorithm>
 
@@ -51,11 +52,8 @@ CBC_SPDS::CBC_SPDS(const Vector3& omega,
   spls_.clear();
   boost::topological_sort(local_DG, std::back_inserter(spls_)); // NOLINT
   std::reverse(spls_.begin(), spls_.end());
-  if (spls_.empty())
-  {
-    throw std::logic_error("CBC_SPDS: Cyclic dependencies found in the local cell graph.\n"
-                           "Cycles need to be allowed by the calling application.");
-  }
+  OpenSnLogicalErrorIf(spls_.empty(),
+                       "CBC SPDS: Cannot build a sweep ordering without local cells.");
 
   // Create task list
   constexpr auto INCOMING = FaceOrientation::INCOMING;

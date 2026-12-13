@@ -5,6 +5,7 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/fluds_structs.h"
 #include "framework/mesh/mesh/cell.h"
+#include "framework/utils/error.h"
 #include <set>
 #include <tuple>
 
@@ -46,8 +47,9 @@ public:
                  bool is_local_or_reflecting,
                  bool is_delayed_or_angle_dependent)
   {
-    if (index >= (std::uint64_t{1} << 60) - 1)
-      throw std::runtime_error("Cannot hold an index greater than 2^60.");
+    OpenSnRuntimeErrorIf(index >= (std::uint64_t{1} << 60) - 1,
+                         "AAH GPU sweep: Face node index " + std::to_string(index) +
+                           " exceeds the limit of 2^60 - 2.");
     SetInOut(is_outgoing);
     SetBoundary(is_boundary);
     SetLocalOrReflecting(is_local_or_reflecting);
@@ -163,7 +165,8 @@ public:
                         (std::uint64_t{packed_neighbor_idx} << 32) | packed_cell_idx);
     }
     else
-      throw std::runtime_error("Non local face node requires cell with different global index.\n");
+      OpenSnRuntimeError("AAH GPU sweep: A non-local face node of cell " +
+                         std::to_string(cell_global_idx) + " has the same cell as its neighbor.");
   }
 
   /// Comparison operator for ordering.

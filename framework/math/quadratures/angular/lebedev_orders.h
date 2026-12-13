@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "framework/utils/error.h"
 #include <vector>
 #include <map>
 #include <array>
@@ -41,10 +42,9 @@ public:
   {
     static const auto all_points = InitializePoints();
     auto it = all_points.find(order);
-    if (it == all_points.end())
-    {
-      throw std::invalid_argument("Lebedev order " + std::to_string(order) + " not available");
-    }
+    OpenSnInvalidArgumentIf(it == all_points.end(),
+                            "Lebedev quadrature: quadrature_order " + std::to_string(order) +
+                              " is not available.");
     return it->second;
   }
 

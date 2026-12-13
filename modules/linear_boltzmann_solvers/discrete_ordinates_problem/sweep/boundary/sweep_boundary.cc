@@ -5,6 +5,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
+#include "framework/utils/error.h"
 
 namespace opensn
 {
@@ -17,8 +18,7 @@ SweepBoundary::PsiIncoming(std::uint32_t cell_local_id,
                            int groupset_id,
                            unsigned int group_idx)
 {
-  throw std::runtime_error(
-    "SweepBoundary: PsiIncoming call made to boundary that has no such information.");
+  OpenSnRuntimeError("Sweep boundary: This boundary type stores no incoming angular flux.");
   return nullptr;
 }
 
@@ -29,8 +29,7 @@ SweepBoundary::PsiOutgoing(uint64_t cell_local_id,
                            unsigned int angle_num,
                            int groupset_id)
 {
-  throw std::runtime_error(
-    "SweepBoundary: PsiOutgoing call made to boundary that has no such information.");
+  OpenSnRuntimeError("Sweep boundary: This boundary type stores no outgoing angular flux.");
   return nullptr;
 }
 

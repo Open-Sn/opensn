@@ -106,7 +106,9 @@ CMFDCountSignChangingRatios(const std::vector<double>& coarse_phi_old,
                             const std::vector<double>& coarse_phi_new)
 {
   OpenSnInvalidArgumentIf(coarse_phi_old.size() != coarse_phi_new.size(),
-                          "Old and new coarse scalar flux vector size mismatch.");
+                          "CMFD: The old and new coarse fluxes have " +
+                            std::to_string(coarse_phi_old.size()) + " and " +
+                            std::to_string(coarse_phi_new.size()) + " values.");
   std::size_t count = 0;
   for (std::size_t i = 0; i < coarse_phi_old.size(); ++i)
     if (CMFDRatioChangesSign(coarse_phi_old[i], coarse_phi_new[i]))
@@ -136,10 +138,13 @@ CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem& do_problem,
   const auto& unit_cell_matrices = do_problem.GetUnitCellMatrices();
 
   OpenSnInvalidArgumentIf(phi.size() != do_problem.GetFluxMomentLayout().GetNumLocalDOFs(),
-                          "Input scalar flux vector size does not match the transport problem.");
+                          "CMFD restriction: The scalar flux has " + std::to_string(phi.size()) +
+                            " local values. Expected " +
+                            std::to_string(do_problem.GetFluxMomentLayout().GetNumLocalDOFs()) +
+                            ".");
 
   OpenSnInvalidArgumentIf(group_aggregation_size == 0,
-                          "CMFD group aggregation size must be greater than zero.");
+                          "CMFD: The group aggregation size must be greater than zero.");
 
   const unsigned int num_coarse_groups = NumCoarseGroups(num_groups, group_aggregation_size);
   std::vector<double> coarse_phi(coarse_mesh.NumLocalCells() * num_coarse_groups, 0.0);
@@ -152,7 +157,9 @@ CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem& do_problem,
     std::vector<double> group_integrals(num_coarse_groups, 0.0);
     const auto& fine_cell = do_problem.GetGrid()->GetGlobalCell(membership.fine_cell_id);
     OpenSnInvalidArgumentIf(fine_cell.partition_id != opensn::mpi_comm.rank(),
-                            "CMFD restriction fine-cell membership is not locally owned.");
+                            "CMFD restriction: Cell " + std::to_string(membership.fine_cell_id) +
+                              " is not owned by rank " + std::to_string(opensn::mpi_comm.rank()) +
+                              ".");
 
     const auto& transport_view = transport_views[fine_cell.local_id];
     const auto& cell_matrices = unit_cell_matrices[fine_cell.local_id];
@@ -181,12 +188,16 @@ CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem& do_problem,
   for (const auto& [pid, keys] : received_keys)
   {
     const auto values_it = received_values.find(pid);
-    OpenSnLogicalErrorIf(values_it == received_values.end(),
-                         "Missing CMFD restriction contribution values.");
+    OpenSnInternalErrorIf(values_it == received_values.end(),
+                          "CMFD restriction: Rank " + std::to_string(pid) +
+                            " sent contribution keys without values.");
     const auto& values = values_it->second;
     const auto record_size = static_cast<std::size_t>(num_coarse_groups) + 1;
-    OpenSnLogicalErrorIf(values.size() != keys.size() * record_size,
-                         "Invalid CMFD restriction contribution size.");
+    OpenSnInternalErrorIf(values.size() != keys.size() * record_size,
+                          "CMFD restriction: Rank " + std::to_string(pid) + " sent " +
+                            std::to_string(values.size()) + " values for " +
+                            std::to_string(keys.size()) + " keys. Expected " +
+                            std::to_string(keys.size() * record_size) + ".");
 
     for (std::size_t i = 0; i < keys.size(); ++i)
     {
@@ -201,7 +212,9 @@ CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem& do_problem,
   for (const auto& coarse_cell : coarse_mesh.LocalCells())
   {
     const auto volume = volumes[coarse_cell.local_id];
-    OpenSnLogicalErrorIf(volume <= 0.0, "CMFD coarse cell has non-positive volume.");
+    OpenSnLogicalErrorIf(volume <= 0.0,
+                         "CMFD restriction: Coarse cell " + std::to_string(coarse_cell.global_id) +
+                           " has non-positive volume (" + ValueStr(volume) + ").");
     const auto coarse_offset = coarse_cell.local_id * num_coarse_groups;
     for (unsigned int cg = 0; cg < num_coarse_groups; ++cg)
       coarse_phi[coarse_offset + cg] /= volume;
@@ -219,12 +232,16 @@ CMFDComputeFineCellRatios(const DiscreteOrdinatesProblem& do_problem,
                           const std::vector<double>& coarse_phi_new)
 {
   OpenSnInvalidArgumentIf(group_aggregation_size == 0,
-                          "CMFD group aggregation size must be greater than zero.");
+                          "CMFD: The group aggregation size must be greater than zero.");
   const unsigned int num_coarse_groups = NumCoarseGroups(num_groups, group_aggregation_size);
   OpenSnInvalidArgumentIf(coarse_phi_old.size() != coarse_mesh.NumLocalCells() * num_coarse_groups,
-                          "Old coarse scalar flux vector size mismatch.");
+                          "CMFD prolongation: The old coarse flux has " +
+                            std::to_string(coarse_phi_old.size()) + " local values. Expected " +
+                            std::to_string(coarse_mesh.NumLocalCells() * num_coarse_groups) + ".");
   OpenSnInvalidArgumentIf(coarse_phi_new.size() != coarse_mesh.NumLocalCells() * num_coarse_groups,
-                          "New coarse scalar flux vector size mismatch.");
+                          "CMFD prolongation: The new coarse flux has " +
+                            std::to_string(coarse_phi_new.size()) + " local values. Expected " +
+                            std::to_string(coarse_mesh.NumLocalCells() * num_coarse_groups) + ".");
 
   std::map<int, std::set<uint64_t>> pid_request_sets;
   for (const auto& membership : coarse_mesh.LocalFineCellMemberships())
@@ -264,11 +281,15 @@ CMFDComputeFineCellRatios(const DiscreteOrdinatesProblem& do_problem,
   for (const auto& [pid, keys] : received_response_keys)
   {
     const auto values_it = received_response_values.find(pid);
-    OpenSnLogicalErrorIf(values_it == received_response_values.end(),
-                         "Missing CMFD prolongation ratio values.");
+    OpenSnInternalErrorIf(values_it == received_response_values.end(),
+                          "CMFD prolongation: Rank " + std::to_string(pid) +
+                            " sent ratio keys without values.");
     const auto& values = values_it->second;
-    OpenSnLogicalErrorIf(values.size() != keys.size() * num_coarse_groups,
-                         "Invalid CMFD prolongation ratio size.");
+    OpenSnInternalErrorIf(values.size() != keys.size() * num_coarse_groups,
+                          "CMFD prolongation: Rank " + std::to_string(pid) + " sent " +
+                            std::to_string(values.size()) + " ratios for " +
+                            std::to_string(keys.size()) + " coarse cells. Expected " +
+                            std::to_string(keys.size() * num_coarse_groups) + ".");
 
     for (std::size_t i = 0; i < keys.size(); ++i)
     {
@@ -285,18 +306,21 @@ CMFDComputeFineCellRatios(const DiscreteOrdinatesProblem& do_problem,
   for (const auto& membership : coarse_mesh.LocalFineCellMemberships())
   {
     const auto ratios_it = coarse_cell_ratios.find(membership.coarse_cell_id);
-    OpenSnLogicalErrorIf(ratios_it == coarse_cell_ratios.end(),
-                         "Missing CMFD prolongation ratios for local fine-cell membership.");
+    OpenSnInternalErrorIf(ratios_it == coarse_cell_ratios.end(),
+                          "CMFD prolongation: No ratios for coarse cell " +
+                            std::to_string(membership.coarse_cell_id) + ".");
     const auto& fine_cell = grid.GetGlobalCell(membership.fine_cell_id);
     OpenSnInvalidArgumentIf(fine_cell.partition_id != opensn::mpi_comm.rank(),
-                            "CMFD prolongation fine-cell membership is not locally owned.");
+                            "CMFD prolongation: Cell " + std::to_string(membership.fine_cell_id) +
+                              " is not owned by rank " + std::to_string(opensn::mpi_comm.rank()) +
+                              ".");
     for (unsigned int cg = 0; cg < num_coarse_groups; ++cg)
       fine_cell_ratios[static_cast<std::size_t>(fine_cell.local_id) * num_coarse_groups + cg] =
         ratios_it->second[cg];
     has_ratio[fine_cell.local_id] = 1;
   }
   OpenSnLogicalErrorIf(std::find(has_ratio.begin(), has_ratio.end(), 0) != has_ratio.end(),
-                       "A local fine cell has no CMFD coarse cell.");
+                       "CMFD prolongation: A local cell has no coarse cell.");
   return fine_cell_ratios;
 }
 
@@ -310,14 +334,19 @@ CMFDApplyFineCellRatios(const DiscreteOrdinatesProblem& do_problem,
                         std::span<double> phi)
 {
   OpenSnInvalidArgumentIf(group_aggregation_size == 0,
-                          "CMFD group aggregation size must be greater than zero.");
+                          "CMFD: The group aggregation size must be greater than zero.");
   const unsigned int num_coarse_groups = NumCoarseGroups(num_groups, group_aggregation_size);
   const auto& grid = *do_problem.GetGrid();
   const auto& transport_views = do_problem.GetCellTransportViews();
   OpenSnInvalidArgumentIf(fine_cell_ratios.size() != grid.GetLocalCellCount() * num_coarse_groups,
-                          "CMFD fine-cell ratio vector size mismatch.");
+                          "CMFD prolongation: The fine-cell ratios have " +
+                            std::to_string(fine_cell_ratios.size()) + " values. Expected " +
+                            std::to_string(grid.GetLocalCellCount() * num_coarse_groups) + ".");
   OpenSnInvalidArgumentIf(phi.size() != do_problem.GetFluxMomentLayout().GetNumLocalDOFs(),
-                          "Output scalar flux vector size does not match the transport problem.");
+                          "CMFD prolongation: The scalar flux has " + std::to_string(phi.size()) +
+                            " local values. Expected " +
+                            std::to_string(do_problem.GetFluxMomentLayout().GetNumLocalDOFs()) +
+                            ".");
   const unsigned int num_moments = all_moments ? do_problem.GetNumMoments() : 1;
 
   for (const auto& cell : grid.GetLocalCells())

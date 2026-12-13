@@ -4,6 +4,7 @@
 #pragma once
 
 #include "framework/mpi/sweep_communicator.h"
+#include "framework/utils/error.h"
 #include <vector>
 #include <cstddef>
 #include <cstdint>
@@ -34,8 +35,9 @@ protected:
 
   void SetMaxNumMessages(int count)
   {
-    if (count < 0)
-      throw std::invalid_argument("AsynchronousCommunicator: Negative message count.");
+    OpenSnInvalidArgumentIf(count < 0,
+                            "Sweep communicator: The message count (" + std::to_string(count) +
+                              ") must not be negative.");
 
     if (count == 0)
     {
@@ -53,10 +55,14 @@ protected:
 
   mpi::Tag GetMessageTag(int offset = 0, int block = 0) const
   {
-    if (offset < 0 or offset >= max_num_messages_)
-      throw std::out_of_range("AsynchronousCommunicator: Message offset is out of range.");
-    if (block < 0 or block >= num_message_tag_blocks_)
-      throw std::out_of_range("AsynchronousCommunicator: Message tag block is out of range.");
+    OpenSnOutOfRangeIf(offset < 0 or offset >= max_num_messages_,
+                       "Sweep communicator: Message offset " + std::to_string(offset) +
+                         " is out of range. The angle set has " +
+                         std::to_string(max_num_messages_) + " messages.");
+    OpenSnOutOfRangeIf(block < 0 or block >= num_message_tag_blocks_,
+                       "Sweep communicator: Message tag block " + std::to_string(block) +
+                         " is out of range. The angle set has " +
+                         std::to_string(num_message_tag_blocks_) + " blocks.");
     return mpi::Tag{message_tag_base_ + block * max_num_messages_ + offset};
   }
 

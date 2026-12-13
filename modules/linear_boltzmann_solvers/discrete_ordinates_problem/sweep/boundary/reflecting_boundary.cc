@@ -204,15 +204,12 @@ ReflectingBoundary::MapReflectedDirections(const AngularQuadrature& quadrature,
       }
     }
 
-    if (not found)
-    {
-      throw std::logic_error("ReflectingBoundary: Reflected angle not found for angle " +
-                             std::to_string(n) + " with direction " + omega_n.PrintStr() +
-                             ".\nThis can happen for two reasons:\n1) A quadrature is used "
-                             "that is not symmetric about the axis associated with the "
-                             "reflected boundary.\n2) The reflecting boundary is not "
-                             "aligned with a reflecting axis of the quadrature.");
-    }
+    OpenSnLogicalErrorIf(not found,
+                         "ReflectingBoundary: Angle " + std::to_string(n) + " with direction " +
+                           omega_n.PrintStr() +
+                           " has no reflected angle in the quadrature. The quadrature must be "
+                           "symmetric about the boundary, and the boundary must be aligned with "
+                           "a reflecting axis of the quadrature.");
 
     // The reflected flux carries the incident current back only if a direction and its mirror
     // have the same weight. Otherwise the boundary creates or destroys particles.
@@ -220,12 +217,12 @@ ReflectingBoundary::MapReflectedDirections(const AngularQuadrature& quadrature,
     const double reflected_weight = quadrature.GetWeight(reflected_anglenum[n]);
     const double weight_tolerance = 64.0 * std::numeric_limits<double>::epsilon() *
                                     std::max({1.0, std::fabs(weight), std::fabs(reflected_weight)});
-    if (std::fabs(weight - reflected_weight) > weight_tolerance)
-      throw std::logic_error("ReflectingBoundary: Angle " + std::to_string(n) + " with direction " +
-                             omega_n.PrintStr() + " and its reflected angle " +
-                             std::to_string(reflected_anglenum[n]) +
-                             " have different quadrature weights. A reflecting boundary requires "
-                             "a quadrature whose weights are symmetric about the boundary.");
+    OpenSnLogicalErrorIf(std::fabs(weight - reflected_weight) > weight_tolerance,
+                         "ReflectingBoundary: Angle " + std::to_string(n) + " with direction " +
+                           omega_n.PrintStr() + " and its reflected angle " +
+                           std::to_string(reflected_anglenum[n]) +
+                           " have different quadrature weights. A reflecting boundary requires "
+                           "a quadrature whose weights are symmetric about the boundary.");
   }
 
   return reflected_anglenum;
@@ -268,9 +265,11 @@ ReflectingBoundary::InitializeAngleDependent(const std::vector<LBSGroupset>& gro
         orthogonal_counter += (dot == 0);
         inout_counter += (dot > 0) - (dot < 0);
       }
-      if (std::abs(inout_counter) + orthogonal_counter != angleset->GetAngleIndices().size())
-        throw std::logic_error("ReflectingBoundary: Expect all angles in angle set to be all in or "
-                               "all out.\n");
+      OpenSnLogicalErrorIf(
+        std::abs(inout_counter) + orthogonal_counter != angleset->GetAngleIndices().size(),
+        "ReflectingBoundary: The directions of angle set " + std::to_string(angleset->GetID()) +
+          " of groupset " + std::to_string(groupset.id) +
+          " are not all incoming or all outgoing on the boundary.");
 
       bool is_outgoing = (inout_counter > 0);
       if (not is_outgoing)
@@ -536,9 +535,9 @@ ReflectingBoundary::TallyDelayedIncomingCurrent(int groupset_id,
     if (mu >= 0.0)
       continue;
     const auto slot = extra_data.map_dirnum[n];
-    OpenSnLogicalErrorIf(slot >= node_stride,
-                         "ReflectingBoundary: incoming direction " + std::to_string(n) +
-                           " has no delayed angular flux slot.");
+    OpenSnInternalErrorIf(slot >= node_stride,
+                          "ReflectingBoundary: Incoming direction " + std::to_string(n) +
+                            " has no delayed angular flux slot.");
     incoming.emplace_back(slot, -mu * weights[n]);
   }
 

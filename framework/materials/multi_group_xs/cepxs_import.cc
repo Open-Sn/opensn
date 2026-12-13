@@ -23,6 +23,7 @@
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
 #include "framework/utils/utils.h"
+#include "framework/utils/error.h"
 #include <fstream>
 #include <array>
 #include <algorithm>
@@ -42,10 +43,20 @@ namespace
 
 constexpr std::size_t MAX_CEPXS_RECORD_BYTES = std::size_t{256} * 1024U * 1024U;
 
+/// Returns the context that starts an error message about the given CEPXS file.
+std::string
+CEPXSContext(const std::string& filename)
+{
+  return "CEPXS file \"" + filename + "\": ";
+}
+
 class FortranRecordReader
 {
 public:
-  explicit FortranRecordReader(const std::string& filename) : in_(filename, std::ios::binary) {}
+  explicit FortranRecordReader(const std::string& filename)
+    : in_(filename, std::ios::binary), context_(CEPXSContext(filename))
+  {
+  }
 
   bool IsOpen() const { return in_.is_open(); }
 
@@ -56,37 +67,42 @@ public:
     if (not ReadU32(in_, len, true))
       return false;
 
-    if (static_cast<std::size_t>(len) > max_payload_bytes)
-      throw std::runtime_error("CEPXS Fortran record exceeds the permitted size.");
+    OpenSnRuntimeErrorIf(static_cast<std::size_t>(len) > max_payload_bytes,
+                         context_ + "A Fortran record of " + std::to_string(len) +
+                           " bytes exceeds the limit of " + std::to_string(max_payload_bytes) +
+                           " bytes.");
 
     payload.resize(len);
-    if (len > 0 and not in_.read(payload.data(), static_cast<std::streamsize>(len)))
-      throw std::runtime_error("Failed reading Fortran record payload.");
+    OpenSnRuntimeErrorIf(
+      len > 0 and not in_.read(payload.data(), static_cast<std::streamsize>(len)),
+      context_ + "Failed to read a Fortran record of " + std::to_string(len) + " bytes.");
 
     std::uint32_t tail = 0;
     ReadU32(in_, tail, false);
-    if (tail != len)
-      throw std::runtime_error("Fortran record marker mismatch.");
+    OpenSnRuntimeErrorIf(tail != len,
+                         context_ + "A Fortran record trailer (" + std::to_string(tail) +
+                           ") does not match its header (" + std::to_string(len) + ").");
 
     return true;
   }
 
 private:
-  static bool ReadU32(std::istream& in, std::uint32_t& value, const bool allow_clean_eof)
+  bool ReadU32(std::istream& in, std::uint32_t& value, const bool allow_clean_eof) const
   {
     std::array<char, sizeof(std::uint32_t)> bytes{};
     if (not in.read(bytes.data(), static_cast<std::streamsize>(bytes.size())))
     {
       if (allow_clean_eof and in.eof() and in.gcount() == 0)
         return false;
-      throw std::runtime_error(allow_clean_eof ? "Failed reading Fortran record header."
-                                               : "Failed reading Fortran record trailer.");
+      OpenSnRuntimeError(context_ + (allow_clean_eof ? "Failed to read a Fortran record header."
+                                                     : "Failed to read a Fortran record trailer."));
     }
     std::memcpy(&value, bytes.data(), sizeof(value));
     return true;
   }
 
   std::ifstream in_;
+  std::string context_;
 };
 
 struct ParsedCEPXSData
@@ -110,7 +126,9 @@ using GroupRange = std::pair<std::size_t, std::size_t>;
 std::vector<GroupRange>
 FindParticleGroupRanges(const std::vector<double>& bounds)
 {
-  OpenSnLogicalErrorIf(bounds.size() < 2, "CEPXS energy group structure is incomplete.");
+  OpenSnInternalErrorIf(bounds.size() < 2,
+                        "The CEPXS energy group structure has " + std::to_string(bounds.size()) +
+                          " bounds. Expected at least 2.");
 
   std::vector<GroupRange> ranges;
   std::size_t begin = 0;
@@ -126,7 +144,7 @@ FindParticleGroupRanges(const std::vector<double>& bounds)
 }
 
 ParticleType
-ParseParticleType(std::string name)
+ParseParticleType(std::string name, const std::string& context)
 {
   std::transform(name.begin(),
                  name.end(),
@@ -138,14 +156,15 @@ ParseParticleType(std::string name)
     return ParticleType::ELECTRON;
   if (name == "positron")
     return ParticleType::POSITRON;
-  throw std::invalid_argument("Invalid CEPXS particle type \"" + name +
-                              "\". Expected photon, electron, or positron.");
+  OpenSnInvalidArgument(context + "particle_order entry \"" + name +
+                        "\" is not valid. Expected photon, electron, or positron.");
 }
 
 std::vector<ParticleType>
 ResolveParticleTypes(const std::vector<GroupRange>& ranges,
                      const std::vector<double>& stopping_power,
-                     const std::vector<std::string>& particle_order)
+                     const std::vector<std::string>& particle_order,
+                     const std::string& context)
 {
   std::vector<ParticleType> block_types(ranges.size(), ParticleType::UNKNOWN);
   const bool has_stopping_power = not stopping_power.empty();
@@ -160,16 +179,20 @@ ResolveParticleTypes(const std::vector<GroupRange>& ranges,
   if (not particle_order.empty())
   {
     OpenSnInvalidArgumentIf(particle_order.size() != ranges.size(),
-                            "CEPXS particle_order must contain one entry for each of the " +
-                              std::to_string(ranges.size()) +
-                              " particle blocks found in the BXSLIB energy structure.");
-    std::transform(
-      particle_order.begin(), particle_order.end(), block_types.begin(), ParseParticleType);
+                            context + "particle_order has " +
+                              std::to_string(particle_order.size()) +
+                              " entries, but the energy structure has " +
+                              std::to_string(ranges.size()) + " particle blocks.");
+    std::transform(particle_order.begin(),
+                   particle_order.end(),
+                   block_types.begin(),
+                   [&context](const std::string& name)
+                   { return ParseParticleType(name, context); });
     for (std::size_t i = 0; i < block_types.size(); ++i)
       for (std::size_t j = i + 1; j < block_types.size(); ++j)
         OpenSnInvalidArgumentIf(block_types[i] == block_types[j],
-                                "CEPXS particle_order supports at most one block of each particle "
-                                "type.");
+                                context + "particle_order entries " + std::to_string(i) + " and " +
+                                  std::to_string(j) + " name the same particle type.");
   }
   else if (has_stopping_power and ranges.size() == 1)
   {
@@ -178,7 +201,7 @@ ResolveParticleTypes(const std::vector<GroupRange>& ranges,
   }
 
   OpenSnInvalidArgumentIf(has_stopping_power and ranges.size() > 1 and particle_order.empty(),
-                          "A multi-block CEPXS CSDA library requires particle_order.");
+                          context + "A multi-block CEPXS CSDA library requires particle_order.");
 
   std::vector<ParticleType> particle_types(ranges.back().second, ParticleType::UNKNOWN);
   for (std::size_t b = 0; b < ranges.size(); ++b)
@@ -188,8 +211,8 @@ ResolveParticleTypes(const std::vector<GroupRange>& ranges,
     {
       OpenSnInvalidArgumentIf(block_types[b] == ParticleType::PHOTON and
                                 has_nonzero_stopping(ranges[b]),
-                              "CEPXS particle_order labels a block with nonzero stopping power as "
-                              "photon.");
+                              context + "particle_order entry " + std::to_string(b) +
+                                " is photon, but its block has nonzero stopping power.");
     }
     for (std::size_t g = begin; g < end; ++g)
       particle_types[g] = block_types[b];
@@ -198,20 +221,22 @@ ResolveParticleTypes(const std::vector<GroupRange>& ranges,
 }
 
 std::vector<std::int32_t>
-BytesToInt32(const std::vector<char>& bytes)
+BytesToInt32(const std::vector<char>& bytes, const std::string& context)
 {
   OpenSnLogicalErrorIf(bytes.size() % sizeof(std::int32_t) != 0,
-                       "Invalid record size for int32 conversion.");
+                       context + "A record of " + std::to_string(bytes.size()) +
+                         " bytes does not hold a whole number of 4-byte integers.");
   std::vector<std::int32_t> vals(bytes.size() / sizeof(std::int32_t), 0);
   std::memcpy(vals.data(), bytes.data(), bytes.size());
   return vals;
 }
 
 std::vector<double>
-BytesToDouble(const std::vector<char>& bytes)
+BytesToDouble(const std::vector<char>& bytes, const std::string& context)
 {
   OpenSnLogicalErrorIf(bytes.size() % sizeof(double) != 0,
-                       "Invalid record size for double conversion.");
+                       context + "A record of " + std::to_string(bytes.size()) +
+                         " bytes does not hold a whole number of 8-byte values.");
   std::vector<double> vals(bytes.size() / sizeof(double), 0.0);
   std::memcpy(vals.data(), bytes.data(), bytes.size());
   return vals;
@@ -220,16 +245,21 @@ BytesToDouble(const std::vector<char>& bytes)
 std::vector<double>
 ExtractEnergyGroupStructure(const std::vector<char>& group_structure_record,
                             const int n_groups,
-                            const bool require_energy_bounds)
+                            const bool require_energy_bounds,
+                            const std::string& context)
 {
-  OpenSnLogicalErrorIf(n_groups <= 0, "Invalid group count for CEPXS group-structure parsing.");
+  OpenSnInternalErrorIf(
+    n_groups <= 0, "The CEPXS group count (" + std::to_string(n_groups) + ") must be positive.");
   OpenSnLogicalErrorIf(group_structure_record.size() % sizeof(double) != 0,
-                       "CEPXS group-structure record is not an integer multiple of 8 bytes.");
+                       context + "The group-structure record of " +
+                         std::to_string(group_structure_record.size()) +
+                         " bytes is not a multiple of 8 bytes.");
 
-  const auto vals = BytesToDouble(group_structure_record);
+  const auto vals = BytesToDouble(group_structure_record, context);
   const auto n_bounds = static_cast<size_t>(n_groups) + 1U;
   OpenSnLogicalErrorIf(vals.size() < n_bounds,
-                       "CEPXS group-structure record is too short to contain group boundaries.");
+                       context + "The group-structure record has " + std::to_string(vals.size()) +
+                         " values, fewer than the " + std::to_string(n_bounds) + " group bounds.");
 
   const auto is_valid_bounds = [&](const size_t start_idx)
   {
@@ -288,8 +318,9 @@ ExtractEnergyGroupStructure(const std::vector<char>& group_structure_record,
               vals.begin() + static_cast<std::ptrdiff_t>(start + n_bounds)};
 
   OpenSnLogicalErrorIf(require_energy_bounds,
-                       "CEPXS energy group structure was not found in the group-structure record. "
-                       "CSDA requires physical energy group bounds.");
+                       context +
+                         "No energy group bounds were found in the group-structure record. CSDA "
+                         "requires physical energy group bounds.");
 
   // Last resort
   std::vector<double> synthetic(n_bounds, 0.0);
@@ -328,18 +359,21 @@ enum class CEPXSRowFormat
 ParsedCEPXSData
 ParseCEPXSBFPBinary(const std::string& filename, int material_id, CEPXSRowFormat row_format)
 {
+  const auto context = CEPXSContext(filename);
   FortranRecordReader rdr(filename);
-  OpenSnLogicalErrorIf(not rdr.IsOpen(), "Unable to open CEPXS binary file \"" + filename + "\".");
+  OpenSnLogicalErrorIf(not rdr.IsOpen(), context + "Failed to open the file.");
   log.Log() << "Reading CEPXS-BFP binary cross-section file \"" << filename << "\"\n";
 
   ParsedCEPXSData xs;
 
   std::vector<char> rec;
-  OpenSnLogicalErrorIf(not rdr.ReadRecord(rec), "Failed reading CEPXS binary title record.");
+  OpenSnLogicalErrorIf(not rdr.ReadRecord(rec), context + "Failed to read the title record.");
 
-  OpenSnLogicalErrorIf(not rdr.ReadRecord(rec), "Failed reading CEPXS binary metadata record.");
-  const auto meta = BytesToInt32(rec);
-  OpenSnLogicalErrorIf(meta.size() < 8, "CEPXS binary metadata record is too short.");
+  OpenSnLogicalErrorIf(not rdr.ReadRecord(rec), context + "Failed to read the metadata record.");
+  const auto meta = BytesToInt32(rec, context);
+  OpenSnLogicalErrorIf(meta.size() < 8,
+                       context + "The metadata record has " + std::to_string(meta.size()) +
+                         " values. Expected at least 8.");
 
   const int n_groups = meta[0];
   const int n_materials = meta[1];
@@ -349,41 +383,59 @@ ParseCEPXSBFPBinary(const std::string& filename, int material_id, CEPXSRowFormat
   const int n_moments = meta[5];
   const int n_tables_from_header = meta[7];
 
-  OpenSnLogicalErrorIf(n_materials <= 0, "CEPXS binary has invalid number of materials.");
-  OpenSnLogicalErrorIf(n_groups <= 0, "CEPXS binary has invalid number of groups.");
-  OpenSnLogicalErrorIf(n_entries <= 8, "CEPXS binary has invalid number of entries.");
+  OpenSnLogicalErrorIf(n_materials <= 0,
+                       context + "The number of materials (" + std::to_string(n_materials) +
+                         ") must be positive.");
+  OpenSnLogicalErrorIf(n_groups <= 0,
+                       context + "The number of groups (" + std::to_string(n_groups) +
+                         ") must be positive.");
+  OpenSnLogicalErrorIf(n_entries <= 8,
+                       context + "The number of entries (" + std::to_string(n_entries) +
+                         ") must be greater than 8.");
   if (row_format == CEPXSRowFormat::LEGACY)
   {
     OpenSnLogicalErrorIf(total_xs_row < 0 or total_xs_row >= n_entries,
-                         "CEPXS binary has invalid total-xs row index.");
+                         context + "The total cross-section row (" +
+                           std::to_string(total_xs_row + 1) + ") is outside rows 1 to " +
+                           std::to_string(n_entries) + ".");
     OpenSnLogicalErrorIf(self_scatter_row < 0 or self_scatter_row >= n_entries,
-                         "CEPXS binary has invalid self-scatter row index.");
+                         context + "The self-scatter row (" + std::to_string(self_scatter_row + 1) +
+                           ") is outside rows 1 to " + std::to_string(n_entries) + ".");
   }
-  OpenSnLogicalErrorIf(n_moments <= 0, "CEPXS binary has invalid number of moments.");
+  OpenSnLogicalErrorIf(n_moments <= 0,
+                       context + "The number of moments (" + std::to_string(n_moments) +
+                         ") must be positive.");
   OpenSnLogicalErrorIf(material_id < 0 || material_id >= n_materials,
-                       "CEPXS binary material_id out of range.");
+                       context + "material_id (" + std::to_string(material_id) +
+                         ") is out of range. The file has " + std::to_string(n_materials) +
+                         " materials.");
 
   const auto num_groups_size = static_cast<std::size_t>(n_groups);
   const auto num_entries_size = static_cast<std::size_t>(n_entries);
   OpenSnLogicalErrorIf(num_groups_size > std::numeric_limits<std::size_t>::max() /
                                            num_entries_size / sizeof(double),
-                       "CEPXS binary moment-record size overflows size_t.");
+                       context + "The moment record of " + std::to_string(n_groups) +
+                         " groups and " + std::to_string(n_entries) + " entries is too large.");
   const auto expected_record_size = num_groups_size * num_entries_size * sizeof(double);
   OpenSnLogicalErrorIf(expected_record_size > MAX_CEPXS_RECORD_BYTES,
-                       "CEPXS binary moment record exceeds the supported size limit.");
+                       context + "The moment record of " + std::to_string(expected_record_size) +
+                         " bytes exceeds the limit of " + std::to_string(MAX_CEPXS_RECORD_BYTES) +
+                         " bytes.");
 
   const auto num_materials_size = static_cast<std::size_t>(n_materials);
   const auto num_moments_size = static_cast<std::size_t>(n_moments);
   OpenSnLogicalErrorIf(num_materials_size >
                          std::numeric_limits<std::size_t>::max() / num_moments_size,
-                       "CEPXS binary table count overflows size_t.");
+                       context + "The table count of " + std::to_string(n_materials) +
+                         " materials and " + std::to_string(n_moments) + " moments is too large.");
   const auto expected_num_tables = num_materials_size * num_moments_size;
 
   OpenSnLogicalErrorIf(not rdr.ReadRecord(rec),
-                       "Failed reading CEPXS binary group-structure record.");
+                       context + "Failed to read the group-structure record.");
 
   xs.num_groups = static_cast<unsigned int>(n_groups);
-  xs.e_bounds = ExtractEnergyGroupStructure(rec, n_groups, row_format == CEPXSRowFormat::CSDA);
+  xs.e_bounds =
+    ExtractEnergyGroupStructure(rec, n_groups, row_format == CEPXSRowFormat::CSDA, context);
   const auto particle_ranges = FindParticleGroupRanges(xs.e_bounds);
 
   xs.sigma_t.assign(xs.num_groups, 0.0);
@@ -398,21 +450,28 @@ ParseCEPXSBFPBinary(const std::string& filename, int material_id, CEPXSRowFormat
   for (std::size_t table = 0; table < expected_num_tables; ++table)
   {
     OpenSnLogicalErrorIf(not rdr.ReadRecord(rec, expected_record_size),
-                         "CEPXS binary contains fewer moment records than declared.");
+                         context + "The file has fewer moment records than the " +
+                           std::to_string(expected_num_tables) + " declared.");
     OpenSnLogicalErrorIf(rec.size() != expected_record_size,
-                         "Unexpected CEPXS binary moment-record size.");
-    moment_tables.push_back(BytesToDouble(rec));
+                         context + "Moment record " + std::to_string(table) + " has " +
+                           std::to_string(rec.size()) + " bytes. Expected " +
+                           std::to_string(expected_record_size) + ".");
+    moment_tables.push_back(BytesToDouble(rec, context));
   }
   OpenSnLogicalErrorIf(rdr.ReadRecord(rec),
-                       "CEPXS binary contains more moment records than declared.");
+                       context + "The file has more moment records than the " +
+                         std::to_string(expected_num_tables) + " declared.");
 
-  OpenSnLogicalErrorIf(moment_tables.empty(), "CEPXS binary contains no moment records.");
+  OpenSnInternalErrorIf(moment_tables.empty(), "The CEPXS file has no moment records.");
   if (n_tables_from_header > 0)
     OpenSnLogicalErrorIf(moment_tables.size() != static_cast<size_t>(n_tables_from_header),
-                         "CEPXS binary table count mismatch with header.");
+                         context + "The header declares " + std::to_string(n_tables_from_header) +
+                           " tables, but the file has " + std::to_string(moment_tables.size()) +
+                           " moment records.");
 
-  OpenSnLogicalErrorIf(moment_tables.size() != expected_num_tables,
-                       "CEPXS binary table count does not match materials*moments.");
+  OpenSnInternalErrorIf(moment_tables.size() != expected_num_tables,
+                        "The CEPXS file has " + std::to_string(moment_tables.size()) +
+                          " moment records. Expected " + std::to_string(expected_num_tables) + ".");
 
   xs.scattering_order = static_cast<unsigned int>(n_moments - 1);
   xs.transfer_matrices.assign(xs.scattering_order + 1, SparseMatrix(xs.num_groups, xs.num_groups));
@@ -430,13 +489,18 @@ ParseCEPXSBFPBinary(const std::string& filename, int material_id, CEPXSRowFormat
   }
 
   OpenSnLogicalErrorIf(total_xs_row < 0 or total_xs_row >= n_entries,
-                       "CEPXS binary has invalid total-xs row index.");
+                       context + "The total cross-section row (" +
+                         std::to_string(total_xs_row + 1) + ") is outside rows 1 to " +
+                         std::to_string(n_entries) + ".");
   OpenSnLogicalErrorIf(self_scatter_row < 0 or self_scatter_row >= n_entries,
-                       "CEPXS binary has invalid self-scatter row index.");
+                       context + "The self-scatter row (" + std::to_string(self_scatter_row + 1) +
+                         ") is outside rows 1 to " + std::to_string(n_entries) + ".");
   if (stopping_power_row >= 0)
   {
-    OpenSnLogicalErrorIf(stopping_power_row >= n_entries,
-                         "CEPXS binary has invalid stopping-power row index.");
+    OpenSnInternalErrorIf(stopping_power_row >= n_entries,
+                          "The CEPXS stopping-power row (" +
+                            std::to_string(stopping_power_row + 1) + ") is outside rows 1 to " +
+                            std::to_string(n_entries) + ".");
   }
 
   const int first_transfer_row = std::min(self_scatter_row, total_xs_row + 1);
@@ -444,8 +508,10 @@ ParseCEPXSBFPBinary(const std::string& filename, int material_id, CEPXSRowFormat
   for (int mom = 0; mom < n_moments; ++mom)
   {
     const int table_idx = material_id * n_moments + mom;
-    OpenSnLogicalErrorIf(table_idx < 0 || static_cast<size_t>(table_idx) >= moment_tables.size(),
-                         "Computed CEPXS binary table index out of range.");
+    OpenSnInternalErrorIf(table_idx < 0 || static_cast<size_t>(table_idx) >= moment_tables.size(),
+                          "The CEPXS table index " + std::to_string(table_idx) +
+                            " is out of range. There are " + std::to_string(moment_tables.size()) +
+                            " tables.");
 
     const auto& table = moment_tables[table_idx];
     auto& Sm = xs.transfer_matrices[static_cast<size_t>(mom)];
@@ -493,30 +559,31 @@ ParseCEPXSBFPBinary(const std::string& filename, int material_id, CEPXSRowFormat
   { return std::all_of(vec.begin(), vec.end(), [](const double v) { return std::isfinite(v); }); };
 
   OpenSnLogicalErrorIf(not IsNonNegative(xs.sigma_t),
-                       "CEPXS binary total cross section contains negative values.");
+                       context + "The total cross section has negative values.");
   OpenSnLogicalErrorIf(not is_finite_vec(xs.sigma_t),
-                       "CEPXS binary total cross section contains non-finite values.");
+                       context + "The total cross section has non-finite values.");
   OpenSnLogicalErrorIf(not is_finite_vec(xs.energy_deposition),
-                       "CEPXS binary energy deposition contains non-finite values.");
+                       context + "The energy deposition has non-finite values.");
   OpenSnLogicalErrorIf(not xs.stopping_power.empty() and not is_finite_vec(xs.stopping_power),
-                       "CEPXS binary stopping power contains non-finite values.");
+                       context + "The stopping power has non-finite values.");
   OpenSnLogicalErrorIf(not xs.stopping_power.empty() and not IsNonNegative(xs.stopping_power),
-                       "CEPXS binary stopping power contains negative values.");
+                       context + "The stopping power has negative values.");
 
   for (const auto& [g_begin, g_end] : particle_ranges)
   {
-    OpenSnLogicalErrorIf(g_begin >= g_end or g_end >= xs.e_bounds.size(),
-                         "CEPXS particle group range exceeds energy-bound storage.");
+    OpenSnInternalErrorIf(g_begin >= g_end or g_end >= xs.e_bounds.size(),
+                          "The CEPXS particle group range [" + std::to_string(g_begin) + ", " +
+                            std::to_string(g_end) + ") does not fit " +
+                            std::to_string(xs.e_bounds.size()) + " energy bounds.");
     for (size_t g = g_begin; g < g_end; ++g)
     {
       const double upper = g == g_begin ? xs.e_bounds.front() : xs.e_bounds[g];
       const double lower = xs.e_bounds[g + 1];
       const double pair_tol = 1.0e-12 * std::max(1.0, std::abs(upper));
       OpenSnLogicalErrorIf(upper <= lower + pair_tol,
-                           "CEPXS particle groups must be strictly decreasing in energy. First "
-                           "invalid pair in particle block at global index " +
-                             std::to_string(g) + " -> " + std::to_string(g + 1) + " : " +
-                             std::to_string(upper) + " <= " + std::to_string(lower) + ".");
+                           context + "Group " + std::to_string(g) + " has upper bound " +
+                             ValueStr(upper) + " and lower bound " + ValueStr(lower) +
+                             ". Groups of a particle must be strictly decreasing in energy.");
     }
   }
 
@@ -533,8 +600,8 @@ MultiGroupXS::LoadFromCEPXS(const std::string& filename,
 {
   MultiGroupXS mgxs;
   OpenSnLogicalErrorIf(not LooksLikeFortranBinary(filename),
-                       "LoadFromCEPXS supports Fortran-record binary CEPXS only. File: \"" +
-                         filename + "\".");
+                       CEPXSContext(filename) +
+                         "The file cannot be read or is not a Fortran-record binary CEPXS file.");
   const auto parsed = ParseCEPXSBFPBinary(
     filename, material_id, csda_format ? CEPXSRowFormat::CSDA : CEPXSRowFormat::LEGACY);
 
@@ -551,8 +618,10 @@ MultiGroupXS::LoadFromCEPXS(const std::string& filename,
   for (unsigned int g = 0; g < mgxs.num_groups_; ++g)
     mgxs.e_upper_bounds_.push_back(
       parsed.e_bounds[g] <= parsed.e_bounds[g + 1] ? parsed.e_bounds.front() : parsed.e_bounds[g]);
-  mgxs.particle_types_ = ResolveParticleTypes(
-    FindParticleGroupRanges(parsed.e_bounds), parsed.stopping_power, particle_order);
+  mgxs.particle_types_ = ResolveParticleTypes(FindParticleGroupRanges(parsed.e_bounds),
+                                              parsed.stopping_power,
+                                              particle_order,
+                                              CEPXSContext(filename));
   mgxs.sigma_t_ = parsed.sigma_t;
   // Derive absorption from total and transfer matrices
   mgxs.sigma_a_.clear();

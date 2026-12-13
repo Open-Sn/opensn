@@ -166,7 +166,7 @@ IntersectSegmentTriangle(const HullSegmentFrame& frame,
 HullSegmentTracer::HullSegmentTracer(std::shared_ptr<const MaterialHull> hull)
   : hull_(std::move(hull))
 {
-  OpenSnInvalidArgumentIf(not hull_, "A segment tracer requires a material hull.");
+  OpenSnInvalidArgumentIf(not hull_, "Hull segment tracer: The material hull must not be null.");
 }
 
 void
@@ -177,8 +177,9 @@ HullSegmentTracer::TestTriangle(const HullSegmentFrame& frame,
 {
   const auto& triangles = hull_->GetTriangles();
   OpenSnInvalidArgumentIf(triangle >= triangles.size(),
-                          "Triangle " + std::to_string(triangle) +
-                            " is not a triangle of the material hull.");
+                          "Hull segment tracer: Triangle " + std::to_string(triangle) +
+                            " is not a triangle of the material hull. Expected an index below " +
+                            std::to_string(triangles.size()) + ".");
   const auto& hull_triangle = triangles[triangle];
   double fraction = 0.0;
   bool forward = false;
@@ -198,7 +199,7 @@ void
 HullSegmentTracer::CheckExcludedTriangles(const std::vector<std::uint32_t>& excluded_triangles)
 {
   OpenSnInvalidArgumentIf(not std::is_sorted(excluded_triangles.begin(), excluded_triangles.end()),
-                          "The excluded triangles must be sorted.");
+                          "Hull segment tracer: The excluded triangles must be sorted.");
 }
 
 void
@@ -207,9 +208,10 @@ HullSegmentTracer::CheckCandidateBox(const Vector3& lower, const Vector3& upper)
   const bool has_nan = std::isnan(lower.x) or std::isnan(lower.y) or std::isnan(lower.z) or
                        std::isnan(upper.x) or std::isnan(upper.y) or std::isnan(upper.z);
   const bool inverted = lower.x > upper.x or lower.y > upper.y or lower.z > upper.z;
-  OpenSnInvalidArgumentIf(
-    has_nan or inverted,
-    "The lower corner of the box of the start points must not exceed its upper corner.");
+  OpenSnInvalidArgumentIf(has_nan or inverted,
+                          "Hull segment tracer: The lower corner " + lower.PrintStr() +
+                            " of the box of the start points must not exceed its upper corner " +
+                            upper.PrintStr() + ".");
 }
 
 void
@@ -275,7 +277,9 @@ HullSegmentTracer::TraceLengths(const std::vector<HullSegment>& segments,
 {
   const std::uint32_t num_materials = hull_->GetNumMaterials() + 1;
   OpenSnInvalidArgumentIf(end_material >= num_materials,
-                          "The end material is not a material of the hull.");
+                          "Hull segment tracer: End material " + std::to_string(end_material) +
+                            " is not a material of the hull. Expected an index below " +
+                            std::to_string(num_materials) + ".");
 
   Trace(segments, excluded_triangles, scratch);
   lengths.resize(segments.size() * num_materials);
@@ -299,7 +303,7 @@ HullSegmentTracer::Create(const std::string& backend,
       std::move(hull), bvh_leaf_size > 0 ? bvh_leaf_size : BVHSegmentTracer::DEFAULT_MAX_LEAF_SIZE);
   if (backend == "brute_force")
     return std::make_unique<BruteForceSegmentTracer>(std::move(hull));
-  OpenSnInvalidArgument("Unknown segment tracer backend \"" + backend +
+  OpenSnInvalidArgument("Hull segment tracer: Unknown backend \"" + backend +
                         "\". Supported backends are \"bvh\" and \"brute_force\".");
 }
 

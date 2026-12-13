@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/math/linear_solver/petsc_linear_system_solver.h"
+#include "framework/utils/error.h"
 #include "framework/math/petsc_utils/petsc_utils.h"
 #include "framework/runtime.h"
 
@@ -159,7 +160,7 @@ PETScLinearSolver::PETScIterativeMethodName()
     case IterativeMethod::PETSC_BICGSTAB:
       return "bcgs";
     default:
-      throw std::runtime_error("Unsupported PETSc iterative method.");
+      OpenSnRuntimeError("PETSc linear solver: The iterative method is not a PETSc method.");
   }
 }
 

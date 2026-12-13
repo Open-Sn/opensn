@@ -275,7 +275,7 @@ DiscreteOrdinatesProblem::GetPsiNewLocal()
 {
   OpenSnLogicalErrorIf(not psi_new_local_,
                        GetName() +
-                         ": angular-flux storage requested before the problem was built.");
+                         ": The angular flux was requested before the problem was built.");
   return *psi_new_local_;
 }
 
@@ -284,7 +284,7 @@ DiscreteOrdinatesProblem::GetPsiNewLocal() const
 {
   OpenSnLogicalErrorIf(not psi_new_local_,
                        GetName() +
-                         ": angular-flux storage requested before the problem was built.");
+                         ": The angular flux was requested before the problem was built.");
   return *psi_new_local_;
 }
 
@@ -369,13 +369,13 @@ DiscreteOrdinatesProblem::CheckNoExternalSources(const std::string& reason,
                                                  std::vector<std::string>& errors) const
 {
   if (not GetVolumetricSources().empty())
-    errors.emplace_back("the problem has volumetric sources. " + reason);
+    errors.emplace_back("The problem has volumetric sources. " + reason);
   if (not GetPointSources().empty())
-    errors.emplace_back("the problem has point sources. " + reason);
+    errors.emplace_back("The problem has point sources. " + reason);
   // Source moments are a fixed source too, except the first-collision source this problem builds
   // from its own uncollided flux file.
   if (options_.use_src_moments and not HasUncollidedFlux())
-    errors.emplace_back("the problem uses external source moments (`use_source_moments=True`). " +
+    errors.emplace_back("The problem uses external source moments (`use_source_moments=True`). " +
                         reason);
   for (const auto& [boundary_id, definition] : boundary_definitions_)
   {
@@ -385,7 +385,7 @@ DiscreteOrdinatesProblem::CheckNoExternalSources(const std::string& reason,
                                             definition.group_strength.end(),
                                             [](double strength) { return strength != 0.0; }));
     if (incoming_flux)
-      errors.emplace_back("boundary " + std::to_string(boundary_id) +
+      errors.emplace_back("Boundary " + std::to_string(boundary_id) +
                           " has an incoming-flux (isotropic or arbitrary) condition. " + reason);
   }
 }
@@ -399,7 +399,7 @@ DiscreteOrdinatesProblem::CheckConfigurationErrors(std::vector<std::string>& err
   {
     if (UseGPUs() and sweep_type_ != "AAH")
       errors.emplace_back(
-        "Time-dependent problems on GPUs require sweep_type=\"AAH\"; CBC sweeps are not "
+        "Time-dependent problems on GPUs require sweep_type=\"AAH\". CBC sweeps are not "
         "supported.");
     if (not SupportsTimeDependentMode())
       errors.emplace_back(
@@ -421,16 +421,16 @@ DiscreteOrdinatesProblem::CheckConfigurationErrors(std::vector<std::string>& err
   {
     if (IsTimeDependent())
       errors.emplace_back(
-        "uncollided flux is only supported for steady-state fixed-source calculations.");
+        "The uncollided flux is only supported for steady-state fixed-source calculations.");
     // The file holds the uncollided flux of forward sources or of adjoint (detector) sources, and
     // its mode is checked against the problem's when it is read.
     if (options_.adjoint != uncollided_adjoint_)
-      errors.emplace_back("the transport mode cannot be changed after loading an uncollided flux "
+      errors.emplace_back("The transport mode cannot be changed after loading an uncollided flux "
                           "file.");
     // The first-collision source was computed from the cross sections the problem was built with.
     if (block_id_to_xs_map_ != uncollided_xs_map_)
       errors.emplace_back(
-        "cross sections cannot be replaced after loading an uncollided flux file.");
+        "The cross sections cannot be replaced after loading an uncollided flux file.");
     // The first-collision source replaces the fixed sources, which would be silently ignored. This
     // includes incoming-flux boundaries: the sweep disables boundary sources when source moments
     // are used (see SweepWGSContext::ApplyInverseTransportOperator).
@@ -446,8 +446,8 @@ DiscreteOrdinatesProblem::CheckConfigurationErrors(std::vector<std::string>& err
       for (const auto& [name, id] : grid_->GetBoundaryNameMap())
         if (id == boundary_id)
           boundary_name = "\"" + name + "\"";
-      errors.emplace_back("reflecting boundary " + boundary_name +
-                          " is not planar; all of its faces must have the same outward normal.");
+      errors.emplace_back("The reflecting boundary " + boundary_name +
+                          " is not planar. All of its faces must have the same outward normal.");
     }
 
   // Cylindrical and spherical meshes need the angular-derivative terms of the curvilinear problem;
@@ -593,7 +593,7 @@ DiscreteOrdinatesProblem::CheckNonStreamingDirections(std::vector<std::string>& 
     unsigned int global_invalid_block = 0;
     mpi_comm.all_reduce(invalid_block, global_invalid_block, mpi::op::min<unsigned int>());
     if (global_invalid_block != std::numeric_limits<unsigned int>::max())
-      errors.emplace_back("block " + std::to_string(global_invalid_block) +
+      errors.emplace_back("Block " + std::to_string(global_invalid_block) +
                           " has sigma_t <= 0, but the XY quadrature of groupset " +
                           std::to_string(groupset.id) +
                           " has a direction with no in-plane component, which requires a "
@@ -917,8 +917,11 @@ DiscreteOrdinatesProblem::RemoveUncollidedFlux()
     return false;
 
   const auto phi_new = phi_new_local_.Data();
-  OpenSnLogicalErrorIf(phi_new.size() != uncollided_flux_moments_local_.size(),
-                       GetName() + ": uncollided flux-moment size mismatch.");
+  OpenSnInternalErrorIf(phi_new.size() != uncollided_flux_moments_local_.size(),
+                        GetName() + ": The uncollided flux moments have " +
+                          std::to_string(uncollided_flux_moments_local_.size()) +
+                          " local values, but the scalar flux has " +
+                          std::to_string(phi_new.size()) + ".");
   for (size_t i = 0; i < phi_new.size(); ++i)
     phi_new[i] -= uncollided_flux_moments_local_[i];
   uncollided_flux_applied_ = false;
@@ -941,8 +944,11 @@ DiscreteOrdinatesProblem::ComputeFluxFromUncollided()
     return;
 
   const auto phi_new = phi_new_local_.Data();
-  OpenSnLogicalErrorIf(phi_new.size() != uncollided_flux_moments_local_.size(),
-                       GetName() + ": uncollided flux-moment size mismatch.");
+  OpenSnInternalErrorIf(phi_new.size() != uncollided_flux_moments_local_.size(),
+                        GetName() + ": The uncollided flux moments have " +
+                          std::to_string(uncollided_flux_moments_local_.size()) +
+                          " local values, but the scalar flux has " +
+                          std::to_string(phi_new.size()) + ".");
   for (size_t i = 0; i < phi_new.size(); ++i)
     phi_new[i] += uncollided_flux_moments_local_[i];
   uncollided_flux_applied_ = true;
@@ -1035,7 +1041,8 @@ void
 DiscreteOrdinatesProblem::SetTimeDependentMode(double reconstruction_keff)
 {
   OpenSnInvalidArgumentIf(not std::isfinite(reconstruction_keff) or reconstruction_keff <= 0.0,
-                          GetName() + ": reconstruction keff must be finite and positive.");
+                          GetName() + ": The reconstruction k-eigenvalue (" +
+                            ValueStr(reconstruction_keff) + ") must be finite and positive.");
   ResetMode(SweepChunkMode::TIME_DEPENDENT, reconstruction_keff);
 }
 
@@ -1110,13 +1117,13 @@ DiscreteOrdinatesProblem::ReconstructAngularFluxFromSteadyState(double reconstru
     for (size_t gsid = 0; gsid < GetNumWGSSolvers(); ++gsid)
     {
       auto wgs_solver = GetWGSSolver(gsid);
-      OpenSnLogicalErrorIf(not wgs_solver,
-                           GetName() +
-                             ": Null WGS solver while reconstructing angular flux solution.");
+      OpenSnInternalErrorIf(not wgs_solver,
+                            GetName() + ": Groupset " + std::to_string(gsid) +
+                              " has no groupset solver while reconstructing the angular flux.");
       auto wgs_context = std::dynamic_pointer_cast<SweepWGSContext>(wgs_solver->GetContext());
-      OpenSnLogicalErrorIf(
-        not wgs_context,
-        GetName() + ": Cast to SweepWGSContext failed while reconstructing angular flux solution.");
+      OpenSnInternalErrorIf(not wgs_context,
+                            GetName() + ": The solver of groupset " + std::to_string(gsid) +
+                              " has no sweep context while reconstructing the angular flux.");
 
       const auto delayed_psi_old =
         wgs_context->groupset.angle_agg->GetOldDelayedAngularDOFsAsSTLVector();
@@ -1161,8 +1168,11 @@ DiscreteOrdinatesProblem::ReconstructAngularFluxFromSteadyState(double reconstru
 
       const auto delayed_psi_new =
         wgs_context->groupset.angle_agg->GetNewDelayedAngularDOFsAsSTLVector();
-      OpenSnLogicalErrorIf(delayed_psi_new.size() != delayed_psi_old.size(),
-                           GetName() + ": Lagged angular DOF size mismatch during reconstruction.");
+      OpenSnInternalErrorIf(delayed_psi_new.size() != delayed_psi_old.size(),
+                            GetName() + ": The new and old lagged angular fluxes of groupset " +
+                              std::to_string(gsid) + " have different sizes (" +
+                              std::to_string(delayed_psi_new.size()) + " and " +
+                              std::to_string(delayed_psi_old.size()) + ").");
 
       for (size_t i = 0; i < delayed_psi_new.size(); ++i)
       {
@@ -1445,10 +1455,10 @@ DiscreteOrdinatesProblem::BuildDSAVoidDiffusionCoefficients()
   }
   int any_missing_ghost = 0;
   mpi_comm.all_reduce(missing_ghost, any_missing_ghost, mpi::op::max<int>());
-  OpenSnLogicalErrorIf(any_missing_ghost != 0,
-                       GetName() +
-                         ": DSA void diffusion: a partition received no label for a ghost cell of "
-                         "a void region. The face neighbors of the mesh are not symmetric.");
+  OpenSnInternalErrorIf(any_missing_ghost != 0,
+                        GetName() +
+                          ": DSA void diffusion: A partition received no label for a ghost cell of "
+                          "a void region. The face neighbors of the mesh are not symmetric.");
 
   const mpi::Tag label_tag(0);
   std::vector<uint64_t> ghost_labels(num_received);
@@ -1815,10 +1825,10 @@ DiscreteOrdinatesProblem::RecordBoundaryInflow()
           {
             std::vector<std::vector<std::uint32_t>> maps;
             boundary.GetReflectedMap(static_cast<int>(gs), maps);
-            OpenSnLogicalErrorIf(maps.size() != 1 or maps.front().size() != num_dirs,
-                                 "Reflecting boundary " + std::to_string(bid) +
-                                   " has no reflection map for groupset " + std::to_string(gs) +
-                                   ".");
+            OpenSnInternalErrorIf(maps.size() != 1 or maps.front().size() != num_dirs,
+                                  GetName() + ": Reflecting boundary " + std::to_string(bid) +
+                                    " has no reflection map for groupset " + std::to_string(gs) +
+                                    ".");
             it->second = std::move(maps.front());
           }
           reflected = &it->second;
@@ -1865,10 +1875,11 @@ DiscreteOrdinatesProblem::ClearBoundaryInflow()
 LBSBoundaryType
 DiscreteOrdinatesProblem::GetBoundaryInflowType(const uint64_t boundary_id) const
 {
-  OpenSnLogicalErrorIf(not HasBoundaryInflow(), "No boundary inflow has been recorded.");
+  OpenSnLogicalErrorIf(not HasBoundaryInflow(),
+                       GetName() + ": No boundary inflow has been recorded.");
   const auto it = boundary_inflow_types_.find(boundary_id);
   OpenSnLogicalErrorIf(it == boundary_inflow_types_.end(),
-                       "No boundary inflow has been recorded for boundary " +
+                       GetName() + ": No boundary inflow has been recorded for boundary " +
                          std::to_string(boundary_id) + ".");
   return it->second;
 }
@@ -1881,7 +1892,8 @@ DiscreteOrdinatesProblem::GetBoundaryInflow(const unsigned int groupset_id,
                                             const unsigned int direction,
                                             const unsigned int gsg) const
 {
-  OpenSnLogicalErrorIf(not HasBoundaryInflow(), "No boundary inflow has been recorded.");
+  OpenSnLogicalErrorIf(not HasBoundaryInflow(),
+                       GetName() + ": No boundary inflow has been recorded.");
   const auto& groupset = groupsets_.at(groupset_id);
   const auto num_dirs = groupset.quadrature->GetNumAngles();
   const auto num_gs_groups = groupset.GetNumGroups();
@@ -1987,12 +1999,10 @@ DiscreteOrdinatesProblem::CheckRestartWritable() const
 {
   // Collective, so that every rank refuses the write when a failed step marked any of them.
   OpenSnLogicalErrorIf(IsAngularFluxMixedOnAnyRank(),
-                       GetName() + ": a time step failed while it overwrote the stored angular "
-                                   "flux with the state at the end of the step, so the angular "
-                                   "flux mixes two time levels and is not written to a restart. "
-                                   "Replace the state first, for example with "
-                                   "TransientSolver.Initialize() and initial_state=\"zero\" or "
-                                   "restart data.");
+                       GetName() + ": The stored angular flux mixes two time levels after a "
+                                   "failed time step, so it is not written to a restart. Replace "
+                                   "it first, for example with TransientSolver.Initialize() and "
+                                   "initial_state=\"zero\" or restart data.");
 }
 
 BalanceTable

@@ -5,6 +5,7 @@
 
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h"
+#include "framework/utils/error.h"
 #include <algorithm>
 #include <cstddef>
 #include <stdexcept>
@@ -58,17 +59,18 @@ ResolveCSDAProblemParticleTypes(const BlockID2XSMap& xs_map, const unsigned int 
     const auto& types = xs->GetParticleTypes();
     if (types.empty())
       continue;
-    if (types.size() != num_groups)
-      throw std::invalid_argument("CSDA particle metadata is incompatible with the configured "
-                                  "number of groups.");
+    OpenSnInvalidArgumentIf(types.size() != num_groups,
+                            "CSDA: The particle types of a material cover " +
+                              std::to_string(types.size()) + " groups, but the problem has " +
+                              std::to_string(num_groups) + ".");
 
     for (unsigned int g = 0; g < num_groups; ++g)
     {
       if (types[g] == ParticleType::UNKNOWN)
         continue;
-      if (resolved[g] != ParticleType::UNKNOWN and resolved[g] != types[g])
-        throw std::invalid_argument("CSDA materials assign conflicting particle species to group " +
-                                    std::to_string(g) + ".");
+      OpenSnInvalidArgumentIf(resolved[g] != ParticleType::UNKNOWN and resolved[g] != types[g],
+                              "CSDA: Materials assign conflicting particle species to group " +
+                                std::to_string(g) + ".");
       resolved[g] = types[g];
     }
   }
@@ -79,15 +81,15 @@ ResolveCSDAProblemParticleTypes(const BlockID2XSMap& xs_map, const unsigned int 
 inline double
 CSDAChargeSign(const std::vector<ParticleType>& particle_types, const unsigned int g)
 {
-  if (g >= particle_types.size() or particle_types[g] == ParticleType::UNKNOWN)
-    throw std::invalid_argument("CSDA charged-particle species is unknown for group " +
-                                std::to_string(g) +
-                                "; supply particle_order when loading the CEPXS library.");
+  OpenSnInvalidArgumentIf(g >= particle_types.size() or particle_types[g] == ParticleType::UNKNOWN,
+                          "CSDA: The charged-particle species of group " + std::to_string(g) +
+                            " is unknown. Supply particle_order when loading the CEPXS library.");
   if (particle_types[g] == ParticleType::ELECTRON)
     return 1.0;
   if (particle_types[g] == ParticleType::POSITRON)
     return -1.0;
-  throw std::invalid_argument("CSDA stopping power is assigned to a photon group.");
+  OpenSnInvalidArgument("CSDA: Stopping power is assigned to photon group " + std::to_string(g) +
+                        ".");
 }
 
 } // namespace opensn

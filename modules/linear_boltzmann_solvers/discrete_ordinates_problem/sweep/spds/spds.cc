@@ -6,6 +6,7 @@
 #include "framework/logging/log.h"
 #include "framework/utils/timer.h"
 #include "framework/runtime.h"
+#include "framework/utils/error.h"
 #include <algorithm>
 #include <limits>
 #include <vector>
@@ -23,9 +24,9 @@ CellFaceOrientations::CellFaceOrientations(const Mesh& grid, const FaceOrientati
   for (std::size_t c = 0; c < num_cells; ++c)
   {
     num_faces += grid.GetLocalCell(c).faces.size();
-    if (num_faces > std::numeric_limits<std::uint32_t>::max())
-      throw std::runtime_error("CellFaceOrientations: the local cells have more than 2^32 - 1 "
-                               "faces.");
+    OpenSnRuntimeErrorIf(num_faces > std::numeric_limits<std::uint32_t>::max(),
+                         "Sweep face orientations: The local cells have more than 2^32 - 1 "
+                         "faces.");
     offsets_[c + 1] = static_cast<std::uint32_t>(num_faces);
   }
   orientations_.assign(num_faces, value);
@@ -88,7 +89,8 @@ SPDS::MapLocJToPrelocI(int locJ) const
     }
   }
 
-  throw std::runtime_error("SPDS: Invalid mapping encountered in MapLocJToPrelocI");
+  OpenSnRuntimeError("SPDS: Rank " + std::to_string(locJ) +
+                     " is not a predecessor location of this rank.");
   return 0;
 }
 
@@ -104,7 +106,8 @@ SPDS::MapLocJToDeplocI(int locJ) const
     }
   }
 
-  throw std::runtime_error("SPDS: Invalid mapping encountered in MapLocJToDeplocI");
+  OpenSnRuntimeError("SPDS: Rank " + std::to_string(locJ) +
+                     " is not a successor location of this rank.");
   return 0;
 }
 

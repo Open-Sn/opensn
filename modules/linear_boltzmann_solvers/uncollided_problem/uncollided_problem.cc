@@ -19,6 +19,7 @@
 #include "framework/parameters/input_parameters.h"
 #include "framework/runtime.h"
 #include "caliper/cali.h"
+#include <format>
 #include <boost/graph/topological_sort.hpp>
 #include <cctype>
 #include <chrono>
@@ -130,7 +131,8 @@ GatherOnRoot(const std::vector<T>& local_values)
     total_size += static_cast<size_t>(sizes[rank]);
   }
   OpenSnLogicalErrorIf(too_large or total_size > max_count,
-                       "The uncollided data of all ranks is too large to gather on one rank.");
+                       "UncollidedProblem: The uncollided data of all ranks is too large to "
+                       "gather on one rank.");
   if (opensn::mpi_comm.rank() == 0)
     counts = sizes;
 
@@ -178,7 +180,8 @@ RunOnRoot(const Work& work)
   opensn::mpi_comm.broadcast(failed, 0);
   if (failure)
     std::rethrow_exception(failure);
-  OpenSnLogicalErrorIf(failed != 0, "Uncollided generation failed on rank 0.");
+  OpenSnLogicalErrorIf(failed != 0,
+                       "UncollidedProblem: Uncollided flux generation failed on rank 0.");
 }
 
 /**
@@ -622,18 +625,20 @@ UncollidedProblem::CheckConfigurationErrors(std::vector<std::string>& errors) co
   const bool supports_several_ranks =
     ray_trace_all_cells_ and ray_tracer_type_ == RayTracerType::MATERIAL_HULL;
   if (opensn::mpi_comm.size() != 1 and not supports_several_ranks)
-    errors.emplace_back("uncollided flux generation must run with exactly one MPI rank, unless "
-                        "every cell is ray traced with the material-hull ray tracer (method = "
-                        "\"ray_trace\" and ray_tracer = \"material_hull\").");
+    errors.emplace_back("Uncollided flux generation must run with exactly one MPI rank, not " +
+                        std::to_string(opensn::mpi_comm.size()) +
+                        ", unless every cell is ray traced with the material-hull ray tracer "
+                        "(method = \"ray_trace\" and ray_tracer = \"material_hull\").");
   if (grid_->GetDimension() != 3)
-    errors.emplace_back("only three-dimensional meshes are supported.");
+    errors.emplace_back("The mesh is " + std::to_string(grid_->GetDimension()) +
+                        "-dimensional, but only three-dimensional meshes are supported.");
   if (grid_->GetCoordinateSystem() != CoordinateSystemType::CARTESIAN)
-    errors.emplace_back("only Cartesian meshes are supported.");
+    errors.emplace_back("Only Cartesian meshes are supported.");
   // A volumetric source is ray traced from every quadrature point, through the hull, so that its
   // emission changes only where a ray crosses a hull triangle: it must be given by blocks.
   if (not GetVolumetricSources().empty() and
       (not ray_trace_all_cells_ or ray_tracer_type_ != RayTracerType::MATERIAL_HULL))
-    errors.emplace_back("volumetric sources require method = \"ray_trace\" and ray_tracer = "
+    errors.emplace_back("The volumetric sources require method = \"ray_trace\" and ray_tracer = "
                         "\"material_hull\".");
   for (size_t i = 0; i < GetVolumetricSources().size(); ++i)
   {
@@ -642,7 +647,7 @@ UncollidedProblem::CheckConfigurationErrors(std::vector<std::string>& errors) co
     // single emission to ray trace.
     if (source->GetLogicalVolume() or source->GetBlockIDs().empty() or source->HasFunction() or
         source->GetStrength().empty() or source->HasTimeWindow())
-      errors.emplace_back("volumetric source " + std::to_string(i) +
+      errors.emplace_back("Volumetric source " + std::to_string(i) +
                           " must be given by block_ids and group_strength only, without a "
                           "logical volume, a function, or a start or end time.");
   }
@@ -652,12 +657,13 @@ UncollidedProblem::CheckConfigurationErrors(std::vector<std::string>& errors) co
   {
     const auto& source = GetPointSources()[i];
     if (source->GetStrength().empty() or source->HasTimeWindow())
-      errors.emplace_back("point source " + std::to_string(i) +
+      errors.emplace_back("Point source " + std::to_string(i) +
                           " must be given by strength only, without a strength_function or a "
-                          "start or end time: uncollided generation is steady.");
+                          "start or end time. Uncollided generation is steady.");
   }
   if (GetPointSources().empty() and GetVolumetricSources().empty())
-    errors.emplace_back("at least one point source or volumetric source is required.");
+    errors.emplace_back(
+      "No source is given, but at least one point source or volumetric source is required.");
   // The near-source list is indexed one-to-one with the point-source list.
   const auto planes = ComputeReflectionPlanes(errors);
   // A source on a reflecting plane coincides with its image across that plane: it has no image
@@ -674,35 +680,36 @@ UncollidedProblem::CheckConfigurationErrors(std::vector<std::string>& errors) co
       const double distance = std::abs(PlaneDistance(plane, location));
       if (not IsOnPlane(plane, location) and distance <= point_in_face_tolerance)
       {
-        std::ostringstream message;
-        message << "point source " << i << " lies " << std::scientific << std::setprecision(3)
-                << distance << " from the reflecting boundary with id " << plane.boundary_id
-                << ": place it on the plane, or farther than " << point_in_face_tolerance
-                << " from it.";
-        errors.emplace_back(message.str());
+        errors.emplace_back("Point source " + std::to_string(i) + " lies " + ValueStr(distance) +
+                            " from the reflecting boundary with id " +
+                            std::to_string(plane.boundary_id) +
+                            ". Place it on the plane, or farther than " +
+                            ValueStr(point_in_face_tolerance) + " from it.");
       }
     }
   // The bulk sweep takes the corrected leakage of the near-source cells as its inflow and
   // balances every swept cell against it; it has no uncorrected counterpart.
   if (not conservation_correction_ and not ray_trace_all_cells_)
-    errors.emplace_back("conservation_correction = false requires method = \"ray_trace\": with "
-                        "method = \"sweep\" the corrected leakage of the near-source cells is "
-                        "the inflow of the swept cells.");
+    errors.emplace_back("The option conservation_correction = false requires method = "
+                        "\"ray_trace\". With method = \"sweep\" the corrected leakage of the "
+                        "near-source cells is the inflow of the swept cells.");
   if (ray_trace_all_cells_)
   {
     // Every cell is ray traced, so no region is needed.
     if (not near_source_logvols_.empty())
-      errors.emplace_back("near-source logical volumes are not used with method = "
+      errors.emplace_back("The near-source logical volumes are not used with method = "
                           "\"ray_trace\", which ray traces every cell.");
   }
   else if (near_source_logvols_.size() != GetPointSources().size())
     errors.emplace_back(
-      "the number of near-source logical volumes must match the number of point sources.");
+      "The number of near-source logical volumes must match the number of point sources (" +
+      std::to_string(near_source_logvols_.size()) + " volumes for " +
+      std::to_string(GetPointSources().size()) + " sources).");
   else
     for (size_t i = 0; i < near_source_logvols_.size(); ++i)
       if (near_source_logvols_[i] and
           not near_source_logvols_[i]->Inside(GetPointSources()[i]->GetLocation()))
-        errors.emplace_back("point source " + std::to_string(i) +
+        errors.emplace_back("Point source " + std::to_string(i) +
                             " lies outside its near-source logical volume.");
 
   // Point sources are located in the mesh when the problem is built. A source that belongs to
@@ -712,7 +719,7 @@ UncollidedProblem::CheckConfigurationErrors(std::vector<std::string>& errors) co
     for (const auto& point_source : GetPointSources())
       if (point_source->GetNumGlobalSubscribers() != 1 and not IsOnDomainBoundary(*point_source))
       {
-        errors.emplace_back("point sources on a face, edge, or vertex shared by more than one "
+        errors.emplace_back("Point sources on a face, edge, or vertex shared by more than one "
                             "cell are not currently supported for uncollided generation, "
                             "except on the domain boundary.");
         break;
@@ -790,10 +797,10 @@ UncollidedProblem::UncollidedProblem(const InputParameters& params)
   OpenSnInvalidArgumentIf(directions.size() != 4 or directions[0] == 0 or directions[0] > 1024 or
                             directions[1] == 0 or directions[1] > 4096 or directions[2] == 0 or
                             directions[2] > 1024 or directions[3] == 0 or directions[3] > 4096,
-                          GetName() + ": volumetric_source_directions must hold four numbers, "
-                                      "[polar, azimuthal, polar, azimuthal], with polar numbers "
-                                      "between 1 and 1024 and azimuthal numbers between 1 and "
-                                      "4096.");
+                          GetName() + ": The parameter volumetric_source_directions must hold "
+                                      "four numbers, [polar, azimuthal, polar, azimuthal], with "
+                                      "polar numbers between 1 and 1024 and azimuthal numbers "
+                                      "between 1 and 4096.");
   volumetric_near_directions_ = {directions[0], directions[1]};
   volumetric_far_directions_ = {directions[2], directions[3]};
 
@@ -866,8 +873,10 @@ UncollidedProblem::ComputeReflectionPlanes(std::vector<std::string>& errors) con
   {
     if (type != "vacuum" and type != "reflecting")
     {
-      errors.emplace_back("uncollided transport supports only vacuum and reflecting boundary "
-                          "conditions.");
+      errors.emplace_back(std::format("Boundary \"{}\" has type \"{}\", but uncollided transport "
+                                      "supports only vacuum and reflecting boundary conditions.",
+                                      name,
+                                      type));
       continue;
     }
     if (type == "vacuum")
@@ -876,7 +885,7 @@ UncollidedProblem::ComputeReflectionPlanes(std::vector<std::string>& errors) con
     const auto boundary_it = grid_->GetBoundaryNameMap().find(name);
     if (boundary_it == grid_->GetBoundaryNameMap().end())
     {
-      errors.emplace_back("boundary name \"" + name + "\" was not found.");
+      errors.emplace_back("Boundary \"" + name + "\" was not found in the mesh.");
       continue;
     }
     const auto boundary_id = boundary_it->second;
@@ -947,12 +956,12 @@ UncollidedProblem::ComputeReflectionPlanes(std::vector<std::string>& errors) con
 
     if (not found_face)
     {
-      errors.emplace_back("reflecting boundary \"" + name + "\" has no faces.");
+      errors.emplace_back("The reflecting boundary \"" + name + "\" has no faces.");
       continue;
     }
     if (not planar)
     {
-      errors.emplace_back("reflecting boundary \"" + name + "\" is not planar.");
+      errors.emplace_back("The reflecting boundary \"" + name + "\" is not planar.");
       continue;
     }
 
@@ -987,11 +996,10 @@ UncollidedProblem::ComputeReflectionPlanes(std::vector<std::string>& errors) con
     const double beyond = extremes[1] - extremes[0];
     if (beyond > extent_tolerance)
     {
-      std::ostringstream message;
-      message << "reflecting boundary \"" << name << "\" is not a symmetry plane: the mesh "
-              << "extends " << std::scientific << std::setprecision(3) << beyond
-              << " beyond its plane. A reflecting boundary must bound the whole mesh.";
-      errors.emplace_back(message.str());
+      errors.emplace_back("The reflecting boundary \"" + name +
+                          "\" is not a symmetry plane. The mesh extends " + ValueStr(beyond) +
+                          " beyond its plane, but a reflecting boundary must bound the whole "
+                          "mesh.");
       continue;
     }
 
@@ -1014,10 +1022,10 @@ UncollidedProblem::ComputeReflectionPlanes(std::vector<std::string>& errors) con
       opensn::mpi_comm.all_reduce(other_faces_in_plane, mpi::op::max<int>());
     if (other_faces_in_plane != 0)
     {
-      errors.emplace_back("reflecting boundary \"" + name +
-                          "\" does not cover its plane: boundary faces of another boundary lie "
-                          "in it. The image across a reflecting plane requires the whole plane "
-                          "to be reflecting.");
+      errors.emplace_back("The reflecting boundary \"" + name +
+                          "\" does not cover its plane because faces of another boundary lie in "
+                          "it. The image across a reflecting plane requires the whole plane to "
+                          "be reflecting.");
       continue;
     }
     planes.push_back({boundary_id, normal, extremes[0], min_edge});
@@ -1026,9 +1034,11 @@ UncollidedProblem::ComputeReflectionPlanes(std::vector<std::string>& errors) con
   for (size_t i = 0; i < planes.size(); ++i)
     for (size_t j = i + 1; j < planes.size(); ++j)
       if (std::abs(planes[i].normal.Dot(planes[j].normal)) > tolerance)
-        errors.emplace_back(
-          "reflecting boundaries must be mutually orthogonal symmetry planes. Opposing or oblique "
-          "reflecting planes require an unbounded image-source series and are not supported.");
+        errors.emplace_back("The reflecting boundaries with ids " +
+                            std::to_string(planes[i].boundary_id) + " and " +
+                            std::to_string(planes[j].boundary_id) +
+                            " are not orthogonal. Opposing or oblique reflecting planes require "
+                            "an unbounded image-source series and are not supported.");
   return planes;
 }
 
@@ -1311,7 +1321,7 @@ UncollidedProblem::BuildSweepOrdering(const SourcePoint& source_point)
     // needed, so the cells are taken in the order of their local ids.
     OpenSnLogicalErrorIf(not ray_trace_all_cells_,
                          GetName() +
-                           ": the cells cannot be ordered outward from the point source "
+                           ": The cells cannot be ordered outward from the point source "
                            "at " +
                            source_point.location.PrintStr() +
                            " because their face orientations form a cycle.");
@@ -1451,12 +1461,12 @@ UncollidedProblem::Execute(const std::string& file_name,
           (fs::exists(file_name, error) and fs::exists(diagnostics_file_name, error) and
            fs::equivalent(file_name, diagnostics_file_name, error));
         OpenSnInvalidArgumentIf(same_file,
-                                GetName() + ": the diagnostics file \"" + diagnostics_file_name +
+                                GetName() + ": The diagnostics file \"" + diagnostics_file_name +
                                   "\" is the uncollided flux file \"" + file_name + "\".");
       }
     });
   auto file_handle = CreateUncollidedFile(
-    file_name, GetName() + ": failed to create uncollided flux file \"" + file_name + "\".");
+    file_name, GetName() + ": Failed to create uncollided flux file \"" + file_name + "\".");
   const hid_t file = file_handle ? file_handle->Id() : H5I_INVALID_HID;
 
   const auto& sdm = *discretization_;
@@ -1465,7 +1475,7 @@ UncollidedProblem::Execute(const std::string& file_name,
   const size_t num_loc_nodes = sdm.GetNumLocalNodes();
   OpenSnLogicalErrorIf(
     opensn::mpi_comm.size() == 1 and (num_loc_cells == 0 or num_loc_nodes == 0),
-    GetName() + ": uncollided flux generation requires a nonempty local mesh on the serial rank.");
+    GetName() + ": Uncollided flux generation requires a nonempty local mesh on the serial rank.");
   const size_t num_loc_unknowns = num_loc_nodes * num_groups_;
   moments_.clear();
   moment_names_.clear();
@@ -1496,7 +1506,7 @@ UncollidedProblem::Execute(const std::string& file_name,
       local_values.data(), 2, num_values.data(), mpi::op::sum<std::uint64_t>());
     constexpr auto max_count = static_cast<std::uint64_t>(std::numeric_limits<int>::max());
     OpenSnLogicalErrorIf(num_values[0] > max_count or num_values[1] > max_count,
-                         GetName() + ": the uncollided flux of all ranks, " +
+                         GetName() + ": The uncollided flux of all ranks, " +
                            std::to_string(num_values[0]) +
                            " values per moment, is too large for rank 0 to gather and write "
                            "with an HDF5 built without MPI-IO. Use an HDF5 with parallel I/O.");
@@ -1531,41 +1541,41 @@ UncollidedProblem::Execute(const std::string& file_name,
       cell_sigma_t[static_cast<size_t>(cell->local_id) * num_groups_ + g] = sigma_t[g];
   }
   // The file stores the cells of all ranks, rank after rank.
-  WriteRankData(file, "cell ids", std::move(global_ids), GetName() + ": failed to write cell ids.");
+  WriteRankData(file, "cell ids", std::move(global_ids), GetName() + ": Failed to write cell ids.");
   WriteRankData(file,
                 "cell node counts",
                 std::move(cell_node_counts),
-                GetName() + ": failed to write cell node counts.");
+                GetName() + ": Failed to write cell node counts.");
   WriteRankData(
-    file, "nodes x", std::move(nodes_x), GetName() + ": failed to write node x coordinates.");
+    file, "nodes x", std::move(nodes_x), GetName() + ": Failed to write node x coordinates.");
   WriteRankData(
-    file, "nodes y", std::move(nodes_y), GetName() + ": failed to write node y coordinates.");
+    file, "nodes y", std::move(nodes_y), GetName() + ": Failed to write node y coordinates.");
   WriteRankData(
-    file, "nodes z", std::move(nodes_z), GetName() + ": failed to write node z coordinates.");
+    file, "nodes z", std::move(nodes_z), GetName() + ": Failed to write node z coordinates.");
   WriteRankData(file,
                 "cell sigma_t",
                 std::move(cell_sigma_t),
-                GetName() + ": failed to write total cross sections.");
+                GetName() + ": Failed to write total cross sections.");
   const uint64_t global_cell_count = grid_->GetGlobalNumberOfCells();
   WriteFileAttribute<unsigned int>(
-    file, "num groups", num_groups_, GetName() + ": failed to write group count.");
+    file, "num groups", num_groups_, GetName() + ": Failed to write group count.");
   WriteFileAttribute<unsigned int>(
-    file, "max moment order", ell_max_, GetName() + ": failed to write maximum moment order.");
+    file, "max moment order", ell_max_, GetName() + ": Failed to write maximum moment order.");
   // The uncollided flux of a point source depends only on sigma_t, which is the same in both
   // modes. The mode is recorded so a collided problem pairs a forward source with a forward
   // solve and an adjoint (detector) source with an adjoint solve.
   WriteFileAttribute<unsigned int>(file,
                                    "adjoint",
                                    options_.adjoint ? 1U : 0U,
-                                   GetName() + ": failed to write the transport mode.");
+                                   GetName() + ": Failed to write the transport mode.");
   WriteFileAttribute<uint64_t>(file,
                                "global cell count",
                                global_cell_count,
-                               GetName() + ": failed to write global cell count.");
+                               GetName() + ": Failed to write global cell count.");
   WriteFileAttribute<uint64_t>(file,
                                "reflecting boundary count",
                                static_cast<uint64_t>(reflecting_boundary_ids_.size()),
-                               GetName() + ": failed to write reflecting boundary count.");
+                               GetName() + ": Failed to write reflecting boundary count.");
   if (not reflecting_boundary_ids_.empty())
   {
     const std::vector<uint64_t> reflecting_boundary_ids(reflecting_boundary_ids_.begin(),
@@ -1573,7 +1583,7 @@ UncollidedProblem::Execute(const std::string& file_name,
     WriteFileDataset(file,
                      "reflecting boundary ids",
                      reflecting_boundary_ids,
-                     GetName() + ": failed to write reflecting boundary ids.");
+                     GetName() + ": Failed to write reflecting boundary ids.");
   }
 
   const size_t num_source_points = source_points_.size();
@@ -1759,7 +1769,7 @@ UncollidedProblem::RaytraceLineInto(const Cell& cell,
 
   const double total_length = (pt_loc - qp_xyz).Norm();
   OpenSnLogicalErrorIf(total_length < 1.0e-15,
-                       GetName() + ": point source lies at cell quadrature point.");
+                       GetName() + ": A point source lies at a cell quadrature point.");
 
   scratch_bp.clear();
   scratch_bp.push_back(0.0);
@@ -1769,10 +1779,11 @@ UncollidedProblem::RaytraceLineInto(const Cell& cell,
   {
     const double denominator = plane.normal.Dot(unfolded_direction);
     OpenSnLogicalErrorIf(std::abs(denominator) <= tolerance,
-                         GetName() + ": image-source ray is parallel to its reflecting plane.");
+                         GetName() + ": An image-source ray is parallel to its reflecting plane.");
     const double t = (plane.offset - plane.normal.Dot(qp_xyz)) / denominator;
     OpenSnLogicalErrorIf(t < -tolerance or t > 1.0 + tolerance,
-                         GetName() + ": image-source ray does not intersect its reflecting plane.");
+                         GetName() +
+                           ": An image-source ray does not intersect its reflecting plane.");
     if (t > tolerance and t < 1.0 - tolerance)
       scratch_bp.push_back(t);
   }
@@ -1972,7 +1983,7 @@ UncollidedProblem::BuildMaterialHull()
     }
     catch (const std::invalid_argument&)
     {
-      OpenSnInvalidArgument(GetName() + ": point source " + std::to_string(i) + " at " +
+      OpenSnInvalidArgument(GetName() + ": Point source " + std::to_string(i) + " at " +
                             source_point.location.PrintStr() +
                             " lies on an interface between two materials, which the "
                             "material-hull ray tracer does not support.");
@@ -1991,12 +2002,12 @@ UncollidedProblem::BuildMaterialHull()
       opensn::mpi_comm.all_reduce(lowest_material, mpi::op::min<unsigned int>());
       opensn::mpi_comm.all_reduce(highest_material, mpi::op::max<unsigned int>());
     }
-    OpenSnLogicalErrorIf(lowest_material > highest_material,
-                         GetName() + ": point source " + std::to_string(i) + " has no cell.");
+    OpenSnInternalErrorIf(lowest_material > highest_material,
+                          GetName() + ": Point source " + std::to_string(i) + " has no cell.");
     // The mesh places a source within 1e-6 of a face on that face (Mesh::CheckPointInsideCellFace),
     // so a source that close to an interface belongs to cells of both materials.
     OpenSnInvalidArgumentIf(lowest_material != highest_material,
-                            GetName() + ": point source " + std::to_string(i) + " at " +
+                            GetName() + ": Point source " + std::to_string(i) + " at " +
                               source_point.location.PrintStr() +
                               " lies on, or within 1e-6 of, an interface between two materials, "
                               "which the material-hull ray tracer does not support.");
@@ -2052,8 +2063,8 @@ UncollidedProblem::ComputeHullOpticalDepth(const Cell& cell,
   const Vector3 to_centroid = cell.centroid - qp_xyz;
   // The path to an image source ends at its physical source in the unfolded hull.
   const bool unfolded = not source_point.reflection_planes.empty();
-  OpenSnLogicalErrorIf(unfolded and unfolded_tracer_ == nullptr,
-                       GetName() + ": an image source has no unfolded material hull.");
+  OpenSnInternalErrorIf(unfolded and unfolded_tracer_ == nullptr,
+                        GetName() + ": An image source has no unfolded material hull.");
   const Vector3& apex =
     unfolded ? source_points_[source_point.physical_source_index].location : source_point.location;
   HullStatistics& statistics = ThreadHullStatistics();
@@ -2183,7 +2194,7 @@ UncollidedProblem::ComputeHullOpticalDepth(const Cell& cell,
   }
   OpenSnLogicalErrorIf(not consistent,
                        GetName() +
-                         ": the material-hull ray tracer found inconsistent material "
+                         ": The material-hull ray tracer found inconsistent material "
                          "crossings between the point " +
                          qp_xyz.PrintStr() + " of cell " + std::to_string(cell.global_id) +
                          " and the source at " + source_point.location.PrintStr() + ".");
@@ -2495,7 +2506,7 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
             const auto omega = ComputeOmega(source_point.location, qp_xyz);
             OpenSnLogicalErrorIf(
               omega.Norm() == 0.0,
-              GetName() + ": reflected image source coincides with a volume quadrature point.");
+              GetName() + ": A reflected image source coincides with a volume quadrature point.");
             const double theta = std::acos(std::clamp(omega.z, -1.0, 1.0));
             const double varphi = std::atan2(omega.y, omega.x);
             std::fill(phi_qp.begin(), phi_qp.end(), 0.0);
@@ -2648,7 +2659,7 @@ UncollidedProblem::BuildVolumetricSources()
     {
       const auto& block_ids = hull_->GetBlockIDs();
       OpenSnInvalidArgumentIf(not std::binary_search(block_ids.begin(), block_ids.end(), block_id),
-                              GetName() + ": volumetric source block " + std::to_string(block_id) +
+                              GetName() + ": Volumetric source block " + std::to_string(block_id) +
                                 " is not a block of the mesh.");
       const std::uint32_t material = hull_->GetMaterialIndex(block_id);
       const auto& strength = source->GetStrength();
@@ -2686,7 +2697,7 @@ UncollidedProblem::BuildVolumetricSources()
   // Every block of a source is a block of the mesh, so no cell emits only when the strengths
   // are zero in every group.
   OpenSnInvalidArgumentIf(lower[0] > upper[0],
-                          GetName() + ": the volumetric sources have zero strength in every "
+                          GetName() + ": The volumetric sources have zero strength in every "
                                       "group of every block they name.");
 
   // The images of the box across every combination of the reflecting planes: the rays are
@@ -3212,7 +3223,7 @@ UncollidedProblem::CorrectCellBalance(const std::uint64_t cell_global_id,
     const double removal_tolerance = 1.0e-12 * std::abs(source[g]);
     OpenSnLogicalErrorIf(not std::isfinite(raw_removal) or raw_removal < -removal_tolerance,
                          GetName() +
-                           ": near-source ray tracing produced an invalid removal for "
+                           ": Near-source ray tracing produced an invalid removal for "
                            "cell " +
                            std::to_string(cell_global_id) + ", group " +
                            std::to_string(first_group + g) + ".");
@@ -3222,7 +3233,7 @@ UncollidedProblem::CorrectCellBalance(const std::uint64_t cell_global_id,
     leakage_fallback[g] = use_leakage_fallback ? 1 : 0;
     OpenSnLogicalErrorIf(not std::isfinite(alpha[g]) or alpha[g] < 0.0,
                          GetName() +
-                           ": near-source conservation produced an invalid scale "
+                           ": Near-source conservation produced an invalid scale "
                            "factor for cell " +
                            std::to_string(cell_global_id) + ", group " +
                            std::to_string(first_group + g) + ".");
@@ -3248,7 +3259,7 @@ UncollidedProblem::CorrectCellBalance(const std::uint64_t cell_global_id,
         if (orientations[f] == FOOUTGOING)
           ++outgoing_face_count;
       OpenSnLogicalErrorIf(outgoing_face_count == 0,
-                           GetName() + ": near-source cell " + std::to_string(cell_global_id) +
+                           GetName() + ": Near-source cell " + std::to_string(cell_global_id) +
                              " has a positive source but no outgoing face.");
 
       const double face_share = source[g] / static_cast<double>(outgoing_face_count);
@@ -3483,8 +3494,8 @@ UncollidedProblem::CorrectRayTracedCells(const SourcePoint& source_point,
     for (size_t owner = 1; owner < num_correction_ranks; ++owner)
       fits = fits and all_cells * OwnedGroupCount(owner) <= max_count;
   OpenSnLogicalErrorIf(not fits,
-                       GetName() + ": too much ray-traced data on one rank for the conservation "
-                                   "correction; use more ranks.");
+                       GetName() + ": The ray-traced data of one rank is too large for the "
+                                   "conservation correction to exchange. Use more ranks.");
   // First cell of each rank in the order of the correcting ranks: rank after rank.
   std::vector<size_t> rank_first_cell(num_ranks + 1, 0);
   for (size_t r = 0; r < num_ranks; ++r)
@@ -3581,8 +3592,9 @@ UncollidedProblem::CorrectRayTracedCells(const SourcePoint& source_point,
           global_ids.push_back(keys[key++]);
           const size_t cell_num_faces = keys[key++];
           flags.push_back(static_cast<std::uint8_t>(keys[key++]));
-          OpenSnLogicalErrorIf(key + 4 * cell_num_faces > keys.size(),
-                               GetName() + ": the ray-traced cells received are inconsistent.");
+          OpenSnInternalErrorIf(key + 4 * cell_num_faces > keys.size(),
+                                GetName() + ": The ray-traced cells of rank " + std::to_string(r) +
+                                  " are inconsistent.");
           for (size_t f = 0; f < cell_num_faces; ++f)
           {
             const auto orientation = keys[key++];
@@ -3596,9 +3608,10 @@ UncollidedProblem::CorrectRayTracedCells(const SourcePoint& source_point,
           cell_values.push_back(values.data() + value);
           value += (cell_num_faces + 3) * num_owned_groups + 1;
         }
-        OpenSnLogicalErrorIf(key != keys.size() or value != values.size() or
-                               global_ids.size() != rank_first_cell[r + 1],
-                             GetName() + ": the ray-traced cells received are inconsistent.");
+        OpenSnInternalErrorIf(key != keys.size() or value != values.size() or
+                                global_ids.size() != rank_first_cell[r + 1],
+                              GetName() + ": The ray-traced cells of rank " + std::to_string(r) +
+                                " are inconsistent.");
         std::vector<std::uint64_t>().swap(rank_keys[r]);
       }
 
@@ -3615,9 +3628,9 @@ UncollidedProblem::CorrectRayTracedCells(const SourcePoint& source_point,
             std::lower_bound(by_global_id.begin(),
                              by_global_id.end(),
                              std::pair<std::uint64_t, size_t>{face_neighbors[k], 0});
-          OpenSnLogicalErrorIf(found == by_global_id.end() or found->first != face_neighbors[k],
-                               GetName() + ": cell " + std::to_string(face_neighbors[k]) +
-                                 " is next to a ray-traced cell but was not ray traced.");
+          OpenSnInternalErrorIf(found == by_global_id.end() or found->first != face_neighbors[k],
+                                GetName() + ": Cell " + std::to_string(face_neighbors[k]) +
+                                  " is next to a ray-traced cell but was not ray traced.");
           face_neighbor_cells[k] = found->second;
         }
       std::vector<std::pair<std::uint64_t, size_t>>().swap(by_global_id);
@@ -3673,12 +3686,12 @@ UncollidedProblem::CorrectRayTracedCells(const SourcePoint& source_point,
           {
             const size_t upwind = face_neighbor_cells[k];
             const size_t upwind_face = face_begin[upwind] + face_neighbor_faces[k];
-            OpenSnLogicalErrorIf(face_neighbor_faces[k] >=
-                                     face_begin[upwind + 1] - face_begin[upwind] or
-                                   face_orientations[upwind_face] != FOOUTGOING,
-                                 GetName() + ": cells " + std::to_string(global_ids[n]) + " and " +
-                                   std::to_string(global_ids[upwind]) +
-                                   " disagree on the orientation of their common face.");
+            OpenSnInternalErrorIf(face_neighbor_faces[k] >=
+                                      face_begin[upwind + 1] - face_begin[upwind] or
+                                    face_orientations[upwind_face] != FOOUTGOING,
+                                  GetName() + ": Cells " + std::to_string(global_ids[n]) + " and " +
+                                    std::to_string(global_ids[upwind]) +
+                                    " disagree on the orientation of their common face.");
             face_leakage = cell_values[upwind] + face_neighbor_faces[k] * num_groups;
           }
           leakage[f].assign(face_leakage, face_leakage + num_groups);
@@ -3743,7 +3756,7 @@ UncollidedProblem::CorrectRayTracedCells(const SourcePoint& source_point,
       }
       OpenSnLogicalErrorIf(num_corrected != total_cells,
                            GetName() +
-                             ": the cells cannot be ordered outward from the point "
+                             ": The cells cannot be ordered outward from the point "
                              "source at " +
                              source_point.location.PrintStr() +
                              " because their face orientations form a cycle.");
@@ -4110,7 +4123,7 @@ UncollidedProblem::TraceNearSourceCell(const SourcePoint& source_point,
           for (const auto& qp : fe_srf_data.GetQuadraturePointIndices())
             face_measure += (*swf)(fe_srf_data.QPointXYZ(qp)) * fe_srf_data.JxW(qp);
           OpenSnLogicalErrorIf(face_measure <= 0.0,
-                               "Invalid surface measure on near-source cell " +
+                               GetName() + ": Invalid surface measure on near-source cell " +
                                  std::to_string(cell.global_id) + " face " + std::to_string(f) +
                                  ".");
 
@@ -4128,11 +4141,12 @@ UncollidedProblem::TraceNearSourceCell(const SourcePoint& source_point,
                 break;
               }
             }
-            OpenSnLogicalErrorIf(j < 0,
-                                 "Failed to map outgoing uncollided sweep face node from cell " +
-                                   std::to_string(cell.global_id) + " face " + std::to_string(f) +
-                                   " to neighbor cell " + std::to_string(neighbor.global_id) +
-                                   " face " + std::to_string(f_) + ".");
+            OpenSnLogicalErrorIf(
+              j < 0,
+              GetName() + ": Failed to map outgoing uncollided sweep face node from cell " +
+                std::to_string(cell.global_id) + " face " + std::to_string(f) +
+                " to neighbor cell " + std::to_string(neighbor.global_id) + " face " +
+                std::to_string(f_) + ".");
 
             // Compute rhs for bulk region sweep
             const auto jr = sdm.MapDOFLocal(neighbor, j);
@@ -4424,12 +4438,12 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
         if (cell_face_orientations_[c][f] == FOINCOMING and cell.faces[f].has_neighbor)
         {
           const size_t upwind = near_index[cell.faces[f].GetNeighborLocalID(grid_.get())];
-          OpenSnLogicalErrorIf(upwind == not_near_source,
-                               GetName() + ": near-source cell " + std::to_string(cell.global_id) +
-                                 " has an upwind cell outside the near-source region.");
-          OpenSnLogicalErrorIf(upwind >= n,
-                               GetName() + ": near-source cell " + std::to_string(cell.global_id) +
-                                 " comes before an upwind cell in the sweep order.");
+          OpenSnInternalErrorIf(upwind == not_near_source,
+                                GetName() + ": Near-source cell " + std::to_string(cell.global_id) +
+                                  " has an upwind cell outside the near-source region.");
+          OpenSnInternalErrorIf(upwind >= n,
+                                GetName() + ": Near-source cell " + std::to_string(cell.global_id) +
+                                  " comes before an upwind cell in the sweep order.");
           ++pending_readers[upwind];
         }
     }
@@ -4587,8 +4601,8 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
     opensn::mpi_comm.broadcast(source_angle_fraction, 0);
   OpenSnLogicalErrorIf(
     source_angle_fraction > source_point.domain_fraction + 1.0e-9,
-    GetName() + ": the source cells subtend a fraction " + std::to_string(source_angle_fraction) +
-      " of the directions, more than the fraction " + std::to_string(source_point.domain_fraction) +
+    GetName() + ": The source cells subtend a fraction " + ValueStr(source_angle_fraction) +
+      " of the directions, more than the fraction " + ValueStr(source_point.domain_fraction) +
       " on the domain side of the reflecting planes through the source.");
   const double escaped_fraction =
     std::max(0.0, source_point.domain_fraction - source_angle_fraction);
@@ -5131,7 +5145,7 @@ UncollidedProblem::SweepBulkRegion(const SourcePoint& source_point)
                   }
                   OpenSnLogicalErrorIf(
                     k < 0,
-                    "Failed to map incoming uncollided sweep face node from cell " +
+                    GetName() + ": Failed to map incoming uncollided sweep face node from cell " +
                       std::to_string(cell.global_id) + " face " + std::to_string(f) +
                       " to neighbor cell " + std::to_string(neighbor.global_id) + " face " +
                       std::to_string(f_) + ".");
@@ -5241,7 +5255,7 @@ UncollidedProblem::WriteDiagnostics(const std::string& file_name) const
     {
       const auto raw_file = H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
       OpenSnInvalidArgumentIf(raw_file < 0,
-                              GetName() + ": failed to create uncollided diagnostics file \"" +
+                              GetName() + ": Failed to create uncollided diagnostics file \"" +
                                 file_name + "\".");
       const H5FileHandle file_handle(raw_file);
       const auto file = file_handle.Id();
@@ -5303,7 +5317,8 @@ UncollidedProblem::WriteDiagnostics(const std::string& file_name) const
         }
       }
       OpenSnLogicalErrorIf(not written,
-                           GetName() + ": failed to write the uncollided diagnostics file.");
+                           GetName() + ": Failed to write uncollided diagnostics file \"" +
+                             file_name + "\".");
     });
 }
 
@@ -5488,7 +5503,7 @@ UncollidedProblem::AccumulateMoments(const Vector3& pt_loc)
           const auto omega = ComputeOmega(pt_loc, qp_xyz);
           OpenSnLogicalErrorIf(omega.Norm() == 0.0,
                                GetName() +
-                                 ": point source coincides with a volume quadrature point.");
+                                 ": A point source coincides with a volume quadrature point.");
           const double theta = std::acos(std::clamp(omega.z, -1.0, 1.0));
           const double varphi = std::atan2(omega.y, omega.x);
           // The coordinate systems are Cartesian, whose spatial weight is one.
@@ -5596,7 +5611,7 @@ UncollidedProblem::WriteFluxMoments(hid_t file)
   // one moment); with one groupset that is the order of phi_new_local_, which is then written as
   // it is.
   const auto& layout = GetFluxMomentLayout();
-  const std::string scalar_flux_message = GetName() + ": failed to write uncollided scalar flux.";
+  const std::string scalar_flux_message = GetName() + ": Failed to write uncollided scalar flux.";
   if (layout.IsNodeMomentGroupOrder())
     WriteRankData<double>(file, "0,0", phi_new_local_.Data(), scalar_flux_message);
   else
@@ -5606,7 +5621,7 @@ UncollidedProblem::WriteFluxMoments(hid_t file)
     WriteRankData(file,
                   moment_names_[i],
                   accumulated_moments_[i],
-                  GetName() + ": failed to write uncollided moment \"" + moment_names_[i] + "\".");
+                  GetName() + ": Failed to write uncollided moment \"" + moment_names_[i] + "\".");
 }
 
 void
@@ -5666,15 +5681,15 @@ UncollidedProblem::FinalizeBalance(hid_t file)
 
   // Write balance parameters to h5. The rates are the totals of all ranks on every rank.
   WriteFileAttribute<double>(
-    file, "production", production_, GetName() + ": failed to write uncollided production rate.");
+    file, "production", production_, GetName() + ": Failed to write uncollided production rate.");
   WriteFileAttribute<double>(
-    file, "removal", total_removal, GetName() + ": failed to write uncollided removal rate.");
+    file, "removal", total_removal, GetName() + ": Failed to write uncollided removal rate.");
   WriteFileAttribute<double>(
-    file, "out-flow", out_flow_, GetName() + ": failed to write uncollided outflow rate.");
+    file, "out-flow", out_flow_, GetName() + ": Failed to write uncollided outflow rate.");
   WriteFileAttribute<double>(file,
                              "source strength",
                              source_strength_,
-                             GetName() + ": failed to write uncollided source strength.");
+                             GetName() + ": Failed to write uncollided source strength.");
 }
 
 } // namespace opensn
