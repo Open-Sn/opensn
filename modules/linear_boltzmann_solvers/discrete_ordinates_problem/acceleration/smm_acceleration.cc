@@ -183,8 +183,6 @@ SMMAcceleration::Initialize()
 void
 SMMAcceleration::PreExecute()
 {
-  const auto phi_old = std::as_const(phi_old_local_).Data();
-  phi_ell_.assign(phi_old.begin(), phi_old.end());
 }
 
 void
@@ -277,11 +275,6 @@ SMMAcceleration::PostPowerIteration()
 
   LBSVecOps::GSScopedCopyPrimarySTLvectors(
     do_problem_, front_gs_, phi_new_local_.ConstBlocks(), phi_old_local_.Blocks());
-  LBSVecOps::GSScopedCopyPrimarySTLvectors(
-    do_problem_,
-    front_gs_,
-    phi_new_local_.ConstBlocks(),
-    GroupsetBlockedSpan<double>(phi_ell_, do_problem_.GetFluxMomentLayout()));
 
   return lambda;
 }
