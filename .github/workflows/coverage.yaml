@@ -1,8 +1,8 @@
-name: Coverage
+name: Nightly Coverage
 
+# The CI machine starts the nightly run from cron with `gh workflow run`, not with GitHub's
+# scheduler.
 on:
-  schedule:
-    - cron: "0 3 * * *"
   workflow_dispatch:
 
 jobs:

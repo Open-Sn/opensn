@@ -1,11 +1,17 @@
 name: Regression Tests
 
+# Pull requests and pushes to main start this workflow. The CI machine also starts a nightly run
+# from cron with `gh workflow run regression.yaml -f test_weights=2`, not with GitHub's scheduler.
 on:
-  schedule:
-    - cron: "0 0 * * *"
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      test_weights:
+        description: "run_tests weight classes for the CPU tests: 1 short, 2 intermediate, 3 both"
+        type: choice
+        options: ["1", "2", "3"]
+        default: "1"
   pull_request:
     branches:
       - main
@@ -16,9 +22,9 @@ jobs:
     timeout-minutes: 120
     env:
       # Pull requests, pushes to main, and manual runs run the short CPU tests. The nightly run
-      # runs the intermediate tests. Nightly builds run the short and intermediate tests on every
-      # compiler, and the weekly workflow runs the long tests.
-      TEST_WEIGHTS: ${{ github.event_name == 'schedule' && '2' || '1' }}
+      # passes test_weights=2 to run the intermediate tests. Nightly builds run the short and
+      # intermediate tests on every compiler, and the weekly workflow runs the long tests.
+      TEST_WEIGHTS: ${{ inputs.test_weights || '1' }}
     steps:
       - uses: actions/checkout@v7
       - name: build
