@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a57e7b2fa89ec9b9a623172e372c9ec02:
+
+Function opensn::ComputeParticleInventory
+=========================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_compute_lbs_compute.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ComputeParticleInventory(const LBSProblem&, std::span<const double>)
+   :project: opensn

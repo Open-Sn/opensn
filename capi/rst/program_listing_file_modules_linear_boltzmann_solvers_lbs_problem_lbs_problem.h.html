@@ -465,6 +465,10 @@
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">ComputeFieldFunctionPowerScaleFactor</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">power_normalization_target</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Reads restart data. `extra_reader` receives this rank's restart file, or rank 0's file when</span>
+<span class="cm">   * this rank has no file of its own.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">ReadRestartData</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">RestartDataHook</span><span class="o">&amp;</span><span class="w"> </span><span class="n">extra_reader</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{},</span>
 <span class="w">                       </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">filesystem</span><span class="o">::</span><span class="n">path</span><span class="o">&amp;</span><span class="w"> </span><span class="n">read_path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{},</span>
 <span class="w">                       </span><span class="kt">bool</span><span class="w"> </span><span class="n">allow_transient_initialization_from_steady</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">);</span>

@@ -61,7 +61,8 @@
 <li class="toctree-l3"><a class="reference internal" href="#theta-scheme">3.1. Theta scheme</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#delayed-neutron-precursors">3.2. Delayed-neutron precursors</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#particle-balance">3.3. Particle balance</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#initial-state">3.4. Initial state</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#bdf2">3.4. BDF2</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#initial-state">3.5. Initial state</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="cross_sections.html">4. Multigroup Cross-Section Data</a></li>
@@ -209,8 +210,64 @@ leakage rates. The transient balance table reports these rates at
 statement holds for the last step; it is at the level of the iterative
 tolerances for any <span class="math notranslate nohighlight">\(\theta\)</span>.</p>
 </section>
+<section id="bdf2">
+<h2><span class="section-number">3.4. </span>BDF2<a class="headerlink" href="#bdf2" title="Link to this heading"></a></h2>
+<p>With <code class="docutils literal notranslate"><span class="pre">time_scheme=&quot;bdf2&quot;</span></code> the transient solver uses the second-order backward
+differentiation formula with variable steps. For the step
+<span class="math notranslate nohighlight">\(\Delta t = \Delta t_n\)</span> that follows a step <span class="math notranslate nohighlight">\(\Delta t_{n-1}\)</span>, with
+the step ratio <span class="math notranslate nohighlight">\(\omega = \Delta t_n/\Delta t_{n-1}\)</span>, the formula</p>
+<div class="math notranslate nohighlight">
+\[\frac{1}{v\Delta t}\left[\frac{1+2\omega}{1+\omega}\psi^{n+1}
+- (1+\omega)\psi^n + \frac{\omega^2}{1+\omega}\psi^{n-1}\right]
++ \vec{\Omega}\cdot\vec{\nabla}\psi^{n+1} + \sigma_t\psi^{n+1}
+= S\bigl(\psi^{n+1}\bigr) + Q\bigl(t^{n+1}\bigr)\]</div>
+<p>is solved as a backward-Euler step of size <span class="math notranslate nohighlight">\(\theta_n\Delta t\)</span> from a
+starting state <span class="math notranslate nohighlight">\(\hat\psi\)</span>,</p>
+<div class="math notranslate nohighlight">
+\[\frac{\psi^{n+1} - \hat\psi}{v\,\theta_n\Delta t}
++ \vec{\Omega}\cdot\vec{\nabla}\psi^{n+1} + \sigma_t\psi^{n+1}
+= S\bigl(\psi^{n+1}\bigr) + Q\bigl(t^{n+1}\bigr),\]</div>
+<div class="math notranslate nohighlight">
+\[\theta_n = \frac{1+\omega}{1+2\omega}, \qquad
+w = \frac{\omega^2}{1+2\omega}, \qquad
+\hat\psi = (1+w)\,\psi^n - w\,\psi^{n-1} .\]</div>
+<p>For constant steps, <span class="math notranslate nohighlight">\(\theta_n = 2/3\)</span> and
+<span class="math notranslate nohighlight">\(\hat\psi = (4\psi^n - \psi^{n-1})/3\)</span>. The sweep adds
+<span class="math notranslate nohighlight">\(1/(v\theta_n\Delta t)\)</span> to the total cross section and
+<span class="math notranslate nohighlight">\(\hat\psi/(v\theta_n\Delta t)\)</span> to the source, and the WGDSA and TGDSA
+operators use the time absorption <span class="math notranslate nohighlight">\(\tau_g = 1/(v_g\theta_n\Delta t)\)</span>.
+The solution is <span class="math notranslate nohighlight">\(\psi^{n+1}\)</span> itself, with no extrapolation. Sources and
+boundary conditions are evaluated at <span class="math notranslate nohighlight">\(t^{n+1}\)</span>.</p>
+<p>The precursors use the same formula,</p>
+<div class="math notranslate nohighlight">
+\[C_j^{n+1} = \frac{\hat C_j + \theta_n\Delta t\,\gamma_j F_d\phi^{n+1}}
+{1 + \theta_n\Delta t\,\lambda_j}, \qquad
+\hat C_j = (1+w)\,C_j^n - w\,C_j^{n-1},\]</div>
+<p>and the delayed source of the step is its implicit part proportional to
+<span class="math notranslate nohighlight">\(\phi^{n+1}\)</span> plus
+<span class="math notranslate nohighlight">\(\chi_{d,j}\lambda_j \hat C_j/(1+\theta_n\Delta t\lambda_j)\)</span>.</p>
+<p>The first step after the solver is initialized has no previous level and uses
+<span class="math notranslate nohighlight">\(\omega = 0\)</span>, which is backward Euler. Its local error is
+<span class="math notranslate nohighlight">\(O(\Delta t^2)\)</span>, so the transient remains second-order accurate. The
+method is zero-stable for <span class="math notranslate nohighlight">\(\omega &lt; 1 + \sqrt{2}\)</span>, and the solver
+rejects a step with <span class="math notranslate nohighlight">\(\omega \ge 1 + \sqrt{2}\)</span>. BDF2 is L-stable: it damps modes much faster
+than the time step, which Crank-Nicolson does not. For smooth solutions and
+constant steps, its error is about four times that of Crank-Nicolson: the
+leading local errors per unit time are
+<span class="math notranslate nohighlight">\(\tfrac{1}{3}\Delta t^2\,\partial_t^3\psi\)</span> and
+<span class="math notranslate nohighlight">\(\tfrac{1}{12}\Delta t^2\,\partial_t^3\psi\)</span> in magnitude.</p>
+<p>With the rates <span class="math notranslate nohighlight">\(R = P + I - A - L\)</span> evaluated at <span class="math notranslate nohighlight">\(t^{n+1}\)</span>, the
+step satisfies
+<span class="math notranslate nohighlight">\(N^{n+1} - \hat N = \theta_n\Delta t\,R\bigl(t^{n+1}\bigr)\)</span> with
+<span class="math notranslate nohighlight">\(\hat N = (1+w)N^n - w N^{n-1}\)</span>, so</p>
+<div class="math notranslate nohighlight">
+\[N^{n+1} - N^n = \theta_n\Delta t\,R\bigl(t^{n+1}\bigr)
++ w\bigl(N^n - N^{n-1}\bigr).\]</div>
+<p>The transient balance table reports the rates at <span class="math notranslate nohighlight">\(t^{n+1}\)</span> and this
+predicted inventory change.</p>
+</section>
 <section id="initial-state">
-<h2><span class="section-number">3.4. </span>Initial state<a class="headerlink" href="#initial-state" title="Link to this heading"></a></h2>
+<h2><span class="section-number">3.5. </span>Initial state<a class="headerlink" href="#initial-state" title="Link to this heading"></a></h2>
 <p>A transient starts from the problem’s current state. When the problem stores
 the angular flux of a preceding solve, that angular flux is used as
 <span class="math notranslate nohighlight">\(\psi^0\)</span>, together with the converged boundary angular fluxes for

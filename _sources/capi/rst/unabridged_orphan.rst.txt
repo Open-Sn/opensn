@@ -135,6 +135,11 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   structopensn_1_1_b_d_f2_step_coefficients.rst
+
+.. toctree::
+   :maxdepth: 1
+
    structopensn_1_1_boundary_common_data.rst
 
 .. toctree::

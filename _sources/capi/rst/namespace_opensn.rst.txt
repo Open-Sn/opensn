@@ -79,6 +79,8 @@ Classes
 
 - :ref:`exhale_struct_structopensn_1_1_balance_table`
 
+- :ref:`exhale_struct_structopensn_1_1_b_d_f2_step_coefficients`
+
 - :ref:`exhale_struct_structopensn_1_1_boundary_common_data`
 
 - :ref:`exhale_struct_structopensn_1_1_boundary_condition`
@@ -1133,13 +1135,15 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a97d808c24531d22343e840533a950f11`
 
-- :ref:`exhale_function_namespaceopensn_1ad65f15ecacd41288f16a3865f5257fb2`
-
 - :ref:`exhale_function_namespaceopensn_1ab0d087da54d00a5eda5a44f10aa0e792`
+
+- :ref:`exhale_function_namespaceopensn_1ad65f15ecacd41288f16a3865f5257fb2`
 
 - :ref:`exhale_function_namespaceopensn_1a34bfa5e3ac31f79a84eb9e4fdce91166`
 
 - :ref:`exhale_function_namespaceopensn_1a2c8745b535a9a21dc512fc3e3cc02e60`
+
+- :ref:`exhale_function_namespaceopensn_1a5d6b8934f91d699be10ab3d39131979c`
 
 - :ref:`exhale_function_namespaceopensn_1a7f30277627d8374f844363c3ec7fd990`
 
@@ -1168,6 +1172,8 @@ Functions
 - :ref:`exhale_function_namespaceopensn_1ac6be39ebdf54360b710724749746fd9b`
 
 - :ref:`exhale_function_namespaceopensn_1ad380d918ab688d20225c3dda20555a39`
+
+- :ref:`exhale_function_namespaceopensn_1a57e7b2fa89ec9b9a623172e372c9ec02`
 
 - :ref:`exhale_function_namespaceopensn_1a5fa684488ae4b880d74974a25dbc7f8e`
 

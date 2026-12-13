@@ -1,0 +1,541 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>5.5.1. Time Discretization: Backward Euler, Crank-Nicolson, and BDF2 &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/nbsphinx-code-cells.css?v=2aa19091" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+      <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" />
+    <link rel="next" title="6. Applications" href="../../applications/index.html" />
+    <link rel="prev" title="5.5. Time Discretization" href="index.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../userguide/index.html">OpenSn User Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../theory/index.html">Theory Manual</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../index.html">Tutorials</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="../../foundations/index.html">1. Foundations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../modeling/index.html">2. Modeling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../problems/index.html">3. Problems</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../workflows/index.html">4. Workflows</a></li>
+<li class="toctree-l2 current"><a class="reference internal" href="../index.html">5. Numerical Methods</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="../angular_discretization/index.html">5.1. Angular Discretization</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../iterative_methods/index.html">5.2. Iterative Methods</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../acceleration/index.html">5.3. Acceleration</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../cmfd/index.html">5.4. CMFD Acceleration</a></li>
+<li class="toctree-l3 current"><a class="reference internal" href="index.html">5.5. Time Discretization</a><ul class="current">
+<li class="toctree-l4 current"><a class="current reference internal" href="#">5.5.1. Time Discretization: Backward Euler, Crank-Nicolson, and BDF2</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="../../applications/index.html">6. Applications</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../capi/rst/index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../devguide/index.html">Developer’s Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Tutorials</a></li>
+          <li class="breadcrumb-item"><a href="../index.html"><span class="section-number">5. </span>Numerical Methods</a></li>
+          <li class="breadcrumb-item"><a href="index.html"><span class="section-number">5.5. </span>Time Discretization</a></li>
+      <li class="breadcrumb-item active"><span class="section-number">5.5.1. </span>Time Discretization: Backward Euler, Crank-Nicolson, and BDF2</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="Time-Discretization:-Backward-Euler,-Crank-Nicolson,-and-BDF2">
+<h1><span class="section-number">5.5.1. </span>Time Discretization: Backward Euler, Crank-Nicolson, and BDF2<a class="headerlink" href="#Time-Discretization:-Backward-Euler,-Crank-Nicolson,-and-BDF2" title="Link to this heading"></a></h1>
+<p>The transient solver offers three time discretizations: backward Euler and Crank-Nicolson, which are the theta scheme with <span class="math notranslate nohighlight">\(\theta = 1\)</span> and <span class="math notranslate nohighlight">\(\theta = 1/2\)</span>, and the second-order backward differentiation formula, BDF2. This tutorial compares them on an infinite medium. There, the transport equation reduces to ordinary differential equations with exact solutions, so the error of the time discretization can be measured on its own.</p>
+<p>The first part measures the order of accuracy of each scheme on a smooth transient. The second part takes steps much longer than the fastest time scale of the problem, which is common in transients with delayed neutrons, and shows how each scheme treats the fast mode.</p>
+<p><strong>Audience:</strong> users who choose a time discretization for transient calculations.</p>
+<p><strong>Prerequisites:</strong> the <a class="reference internal" href="../../problems/transient/source_step_steady_to_transient_to_steady.html"><span class="doc">source-step transient tutorial</span></a> and the time discretization section of the transient solver documentation.</p>
+<section id="Learning-objectives">
+<h2><span class="section-number">5.5.1.1. </span>Learning objectives<a class="headerlink" href="#Learning-objectives" title="Link to this heading"></a></h2>
+<p>By the end of this tutorial, you will be able to:</p>
+<ul class="simple">
+<li><p>select backward Euler, Crank-Nicolson, or BDF2 for a <code class="docutils literal notranslate"><span class="pre">TransientSolver</span></code>;</p></li>
+<li><p>measure the observed order of accuracy of a scheme against an exact solution;</p></li>
+<li><p>recognize the step-to-step oscillation of Crank-Nicolson when the step is much longer than the fastest time scale, and explain why backward Euler and BDF2 damp it.</p></li>
+</ul>
+</section>
+<section id="Using-this-notebook">
+<h2><span class="section-number">5.5.1.2. </span>Using this notebook<a class="headerlink" href="#Using-this-notebook" title="Link to this heading"></a></h2>
+<p>Run this notebook in an environment where the <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> module is importable. To run it from the terminal, use</p>
+<p><code class="docutils literal notranslate"><span class="pre">jupyter</span> <span class="pre">nbconvert</span> <span class="pre">--to</span> <span class="pre">python</span> <span class="pre">--execute</span> <span class="pre">time_schemes.ipynb</span></code></p>
+<p>It runs in a few seconds on one rank.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">mpi4py</span><span class="w"> </span><span class="kn">import</span> <span class="n">MPI</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.aquad</span><span class="w"> </span><span class="kn">import</span> <span class="n">GLProductQuadrature1DSlab</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">OrthogonalMeshGenerator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.post</span><span class="w"> </span><span class="kn">import</span> <span class="n">VolumePostprocessor</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.solver</span><span class="w"> </span><span class="kn">import</span> <span class="n">DiscreteOrdinatesProblem</span><span class="p">,</span> <span class="n">TransientSolver</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.source</span><span class="w"> </span><span class="kn">import</span> <span class="n">VolumetricSource</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.xs</span><span class="w"> </span><span class="kn">import</span> <span class="n">MultiGroupXS</span>
+
+<span class="n">rank</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">COMM_WORLD</span><span class="o">.</span><span class="n">rank</span>
+<span class="n">tutorial_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span><span class="o">.</span><span class="n">parent</span> <span class="k">if</span> <span class="s2">"__file__"</span> <span class="ow">in</span> <span class="nb">globals</span><span class="p">()</span> <span class="k">else</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+</section>
+<section id="An-infinite-medium">
+<h2><span class="section-number">5.5.1.3. </span>An infinite medium<a class="headerlink" href="#An-infinite-medium" title="Link to this heading"></a></h2>
+<p>A slab with reflecting boundaries on both faces and a uniform source is an infinite medium. The angular flux is uniform in space and isotropic, so the streaming term vanishes and the transport equation becomes an ordinary differential equation for the scalar flux. This holds exactly for any mesh and angular quadrature, so a two-cell mesh and an <span class="math notranslate nohighlight">\(S_2\)</span> quadrature suffice, and the only error left is that of the time discretization.</p>
+<p>The helper <code class="docutils literal notranslate"><span class="pre">build_problem</span></code> creates this problem for a given cross section. The helper <code class="docutils literal notranslate"><span class="pre">run</span></code> advances it from a zero initial state to <code class="docutils literal notranslate"><span class="pre">t_end</span></code> with one of the three schemes and records the average scalar flux after every step with a post-advance callback. The schemes are selected with <code class="docutils literal notranslate"><span class="pre">theta</span></code> for the theta scheme and with <code class="docutils literal notranslate"><span class="pre">time_scheme=&quot;bdf2&quot;</span></code> for BDF2.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">SCHEMES</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"Backward Euler"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"theta"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">},</span>
+    <span class="s2">"Crank-Nicolson"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"theta"</span><span class="p">:</span> <span class="mf">0.5</span><span class="p">},</span>
+    <span class="s2">"BDF2"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"time_scheme"</span><span class="p">:</span> <span class="s2">"bdf2"</span><span class="p">},</span>
+<span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build_problem</span><span class="p">(</span><span class="n">xs</span><span class="p">,</span> <span class="n">use_precursors</span><span class="p">,</span> <span class="n">source_strength</span><span class="p">):</span>
+    <span class="n">mesh</span> <span class="o">=</span> <span class="n">OrthogonalMeshGenerator</span><span class="p">(</span><span class="n">node_sets</span><span class="o">=</span><span class="p">[[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]])</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+    <span class="n">mesh</span><span class="o">.</span><span class="n">SetUniformBlockID</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">DiscreteOrdinatesProblem</span><span class="p">(</span>
+        <span class="n">mesh</span><span class="o">=</span><span class="n">mesh</span><span class="p">,</span>
+        <span class="n">num_groups</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+        <span class="n">time_dependent</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">groupsets</span><span class="o">=</span><span class="p">[</span>
+            <span class="p">{</span>
+                <span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span>
+                <span class="s2">"angular_quadrature"</span><span class="p">:</span> <span class="n">GLProductQuadrature1DSlab</span><span class="p">(</span><span class="n">n_polar</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">scattering_order</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span>
+                <span class="s2">"inner_linear_method"</span><span class="p">:</span> <span class="s2">"petsc_gmres"</span><span class="p">,</span>
+                <span class="s2">"l_abs_tol"</span><span class="p">:</span> <span class="mf">1.0e-13</span><span class="p">,</span>
+                <span class="s2">"l_max_its"</span><span class="p">:</span> <span class="mi">100</span><span class="p">,</span>
+            <span class="p">}</span>
+        <span class="p">],</span>
+        <span class="n">xs_map</span><span class="o">=</span><span class="p">[{</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">xs</span><span class="p">}],</span>
+        <span class="n">volumetric_sources</span><span class="o">=</span><span class="p">[</span><span class="n">VolumetricSource</span><span class="p">(</span><span class="n">block_ids</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">group_strength</span><span class="o">=</span><span class="p">[</span><span class="n">source_strength</span><span class="p">])],</span>
+        <span class="n">boundary_conditions</span><span class="o">=</span><span class="p">[</span>
+            <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"zmin"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"reflecting"</span><span class="p">},</span>
+            <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"zmax"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"reflecting"</span><span class="p">},</span>
+        <span class="p">],</span>
+        <span class="n">options</span><span class="o">=</span><span class="p">{</span>
+            <span class="s2">"save_angular_flux"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+            <span class="s2">"use_precursors"</span><span class="p">:</span> <span class="n">use_precursors</span><span class="p">,</span>
+            <span class="s2">"verbose_inner_iterations"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+            <span class="s2">"verbose_outer_iterations"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="p">},</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">average_flux</span><span class="p">(</span><span class="n">problem</span><span class="p">):</span>
+    <span class="n">average</span> <span class="o">=</span> <span class="n">VolumePostprocessor</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">,</span> <span class="n">value_type</span><span class="o">=</span><span class="s2">"avg"</span><span class="p">)</span>
+    <span class="n">average</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">average</span><span class="o">.</span><span class="n">GetValue</span><span class="p">()[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">])</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">scheme</span><span class="p">,</span> <span class="n">dt</span><span class="p">,</span> <span class="n">t_end</span><span class="p">):</span>
+    <span class="c1"># initial_state="zero" starts every run from a zero flux at t = 0 on the same problem.</span>
+    <span class="n">solver</span> <span class="o">=</span> <span class="n">TransientSolver</span><span class="p">(</span>
+        <span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">,</span> <span class="n">dt</span><span class="o">=</span><span class="n">dt</span><span class="p">,</span> <span class="n">stop_time</span><span class="o">=</span><span class="n">t_end</span><span class="p">,</span> <span class="n">initial_state</span><span class="o">=</span><span class="s2">"zero"</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">SCHEMES</span><span class="p">[</span><span class="n">scheme</span><span class="p">],</span>
+    <span class="p">)</span>
+    <span class="n">solver</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>
+    <span class="n">times</span><span class="p">,</span> <span class="n">fluxes</span> <span class="o">=</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">record</span><span class="p">():</span>
+        <span class="n">times</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">GetTime</span><span class="p">())</span>
+        <span class="n">fluxes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">average_flux</span><span class="p">(</span><span class="n">problem</span><span class="p">))</span>
+
+    <span class="n">solver</span><span class="o">.</span><span class="n">SetPostAdvanceCallback</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+    <span class="n">solver</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">times</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">fluxes</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</section>
+<section id="Part-1:-order-of-accuracy">
+<h2><span class="section-number">5.5.1.4. </span>Part 1: order of accuracy<a class="headerlink" href="#Part-1:-order-of-accuracy" title="Link to this heading"></a></h2>
+<p>A pure absorber with <span class="math notranslate nohighlight">\(\sigma_t = 1\ \mathrm{cm^{-1}}\)</span>, scattering ratio <span class="math notranslate nohighlight">\(c = 0.5\)</span>, speed <span class="math notranslate nohighlight">\(v = 1\ \mathrm{cm/s}\)</span>, and a source <span class="math notranslate nohighlight">\(q = 1\)</span> switched on at <span class="math notranslate nohighlight">\(t = 0\)</span> obeys</p>
+<div class="math notranslate nohighlight">
+\[\frac{1}{v}\frac{d\phi}{dt} = -\sigma_a\phi + q, \qquad \phi(0) = 0, \qquad
+\sigma_a = (1 - c)\,\sigma_t,\]</div>
+<p>with the exact solution <span class="math notranslate nohighlight">\(\phi(t) = \frac{q}{\sigma_a}\left(1 - e^{-v\sigma_a t}\right)\)</span>. The cell below runs each scheme to <span class="math notranslate nohighlight">\(T = 2\ \mathrm{s}\)</span> with 5 to 80 steps and computes the relative error at <span class="math notranslate nohighlight">\(T\)</span> and the observed order <span class="math notranslate nohighlight">\(p = \log_2(e_{\Delta t}/e_{\Delta t/2})\)</span>.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">sigma_t</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">speed</span><span class="p">,</span> <span class="n">q</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span>
+<span class="n">sigma_a</span> <span class="o">=</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">c</span><span class="p">)</span> <span class="o">*</span> <span class="n">sigma_t</span>
+<span class="n">t_end</span> <span class="o">=</span> <span class="mf">2.0</span>
+<span class="n">exact_end</span> <span class="o">=</span> <span class="n">q</span> <span class="o">/</span> <span class="n">sigma_a</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">speed</span> <span class="o">*</span> <span class="n">sigma_a</span> <span class="o">*</span> <span class="n">t_end</span><span class="p">))</span>
+
+<span class="n">absorber_xs</span> <span class="o">=</span> <span class="n">MultiGroupXS</span><span class="p">()</span>
+<span class="n">absorber_xs</span><span class="o">.</span><span class="n">CreateSimpleOneGroup</span><span class="p">(</span><span class="n">sigma_t</span><span class="o">=</span><span class="n">sigma_t</span><span class="p">,</span> <span class="n">c</span><span class="o">=</span><span class="n">c</span><span class="p">,</span> <span class="n">velocity</span><span class="o">=</span><span class="n">speed</span><span class="p">)</span>
+<span class="n">absorber</span> <span class="o">=</span> <span class="n">build_problem</span><span class="p">(</span><span class="n">absorber_xs</span><span class="p">,</span> <span class="n">use_precursors</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">source_strength</span><span class="o">=</span><span class="n">q</span><span class="p">)</span>
+
+<span class="n">step_counts</span> <span class="o">=</span> <span class="p">[</span><span class="mi">5</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">80</span><span class="p">]</span>
+<span class="n">step_sizes</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">t_end</span> <span class="o">/</span> <span class="n">n</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">step_counts</span><span class="p">])</span>
+<span class="n">errors</span> <span class="o">=</span> <span class="p">{}</span>
+<span class="k">for</span> <span class="n">scheme</span> <span class="ow">in</span> <span class="n">SCHEMES</span><span class="p">:</span>
+    <span class="n">errors</span><span class="p">[</span><span class="n">scheme</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
+        <span class="p">[</span><span class="nb">abs</span><span class="p">(</span><span class="n">run</span><span class="p">(</span><span class="n">absorber</span><span class="p">,</span> <span class="n">scheme</span><span class="p">,</span> <span class="n">dt</span><span class="p">,</span> <span class="n">t_end</span><span class="p">)[</span><span class="mi">1</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">exact_end</span><span class="p">)</span> <span class="o">/</span> <span class="n">exact_end</span> <span class="k">for</span> <span class="n">dt</span> <span class="ow">in</span> <span class="n">step_sizes</span><span class="p">]</span>
+    <span class="p">)</span>
+<span class="n">orders</span> <span class="o">=</span> <span class="p">{</span><span class="n">scheme</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">log2</span><span class="p">(</span><span class="n">e</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">/</span> <span class="n">e</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span> <span class="k">for</span> <span class="n">scheme</span><span class="p">,</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">errors</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+
+<span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'dt'</span><span class="si">:</span><span class="s2">&gt;8</span><span class="si">}</span><span class="s2">"</span> <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">scheme</span><span class="si">:</span><span class="s2">&gt;17</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">scheme</span> <span class="ow">in</span> <span class="n">SCHEMES</span><span class="p">))</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">dt</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">step_sizes</span><span class="p">):</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">dt</span><span class="si">:</span><span class="s2">8.4f</span><span class="si">}</span><span class="s2">"</span> <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">errors</span><span class="p">[</span><span class="n">s</span><span class="p">][</span><span class="n">i</span><span class="p">]</span><span class="si">:</span><span class="s2">17.3e</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">SCHEMES</span><span class="p">))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'order'</span><span class="si">:</span><span class="s2">&gt;8</span><span class="si">}</span><span class="s2">"</span> <span class="o">+</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">orders</span><span class="p">[</span><span class="n">s</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">:</span><span class="s2">17.3f</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">SCHEMES</span><span class="p">))</span>
+</pre></div>
+</div>
+</div>
+<p>Backward Euler converges at first order, and Crank-Nicolson and BDF2 at second order. At the same step, the BDF2 error is about five times the Crank-Nicolson error. For constant steps, the leading error terms per unit time are <span class="math notranslate nohighlight">\(\frac{1}{3}\Delta t^2\,\phi'''\)</span> for BDF2 and <span class="math notranslate nohighlight">\(\frac{1}{12}\Delta t^2\,\phi'''\)</span> for Crank-Nicolson, a factor of four. The rest comes from the first step. BDF2 needs two previous time levels, so its first step is a backward-Euler step. The error of that one step
+is <span class="math notranslate nohighlight">\(O(\Delta t^2)\)</span>, so the transient stays second order, but it adds to the error constant. Started from the exact value at <span class="math notranslate nohighlight">\(t = \Delta t\)</span> instead, BDF2 would approach four times the Crank-Nicolson error. Crank-Nicolson is therefore the most accurate of the three for a smooth transient that the steps resolve.</p>
+<p>The figure below plots these errors. To regenerate it, uncomment the <code class="docutils literal notranslate"><span class="pre">savefig</span></code> line.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mf">6.5</span><span class="p">,</span> <span class="mf">4.5</span><span class="p">))</span>
+    <span class="k">for</span> <span class="n">scheme</span><span class="p">,</span> <span class="n">marker</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">SCHEMES</span><span class="p">,</span> <span class="p">[</span><span class="s2">"o"</span><span class="p">,</span> <span class="s2">"s"</span><span class="p">,</span> <span class="s2">"^"</span><span class="p">]):</span>
+        <span class="n">ax</span><span class="o">.</span><span class="n">loglog</span><span class="p">(</span><span class="n">step_sizes</span><span class="p">,</span> <span class="n">errors</span><span class="p">[</span><span class="n">scheme</span><span class="p">],</span> <span class="n">marker</span> <span class="o">+</span> <span class="s2">"-"</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">scheme</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">order</span><span class="p">,</span> <span class="n">scale</span><span class="p">,</span> <span class="n">style</span> <span class="ow">in</span> <span class="p">[(</span><span class="mi">1</span><span class="p">,</span> <span class="n">errors</span><span class="p">[</span><span class="s2">"Backward Euler"</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="s2">":"</span><span class="p">),</span>
+                                <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">errors</span><span class="p">[</span><span class="s2">"Crank-Nicolson"</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"--"</span><span class="p">)]:</span>
+        <span class="n">ax</span><span class="o">.</span><span class="n">loglog</span><span class="p">(</span><span class="n">step_sizes</span><span class="p">,</span> <span class="n">scale</span> <span class="o">*</span> <span class="p">(</span><span class="n">step_sizes</span> <span class="o">/</span> <span class="n">step_sizes</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">**</span> <span class="n">order</span><span class="p">,</span> <span class="s2">"k"</span> <span class="o">+</span> <span class="n">style</span><span class="p">,</span>
+                  <span class="n">linewidth</span><span class="o">=</span><span class="mf">0.8</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="sa">f</span><span class="s2">"slope </span><span class="si">{</span><span class="n">order</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set_xticks</span><span class="p">(</span><span class="n">step_sizes</span><span class="p">,</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">dt</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">dt</span> <span class="ow">in</span> <span class="n">step_sizes</span><span class="p">])</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">minorticks_off</span><span class="p">()</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="sa">r</span><span class="s2">"Time step, $\Delta t$ (s)"</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="sa">r</span><span class="s2">"Relative error at $t = 2$ s"</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"Convergence on a smooth transient"</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="n">alpha</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span> <span class="n">which</span><span class="o">=</span><span class="s2">"both"</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">()</span>
+    <span class="n">fig</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+    <span class="c1"># fig.savefig(tutorial_dir / "images/time_schemes_convergence.png", dpi=150)</span>
+    <span class="n">plt</span><span class="o">.</span><span class="n">close</span><span class="p">(</span><span class="n">fig</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<p><img alt="Relative error at t = 2 s against the time step for the three schemes" src="../../../_images/time_schemes_convergence.png" /></p>
+</section>
+<section id="Part-2:-fast-and-slow-time-scales">
+<h2><span class="section-number">5.5.1.5. </span>Part 2: fast and slow time scales<a class="headerlink" href="#Part-2:-fast-and-slow-time-scales" title="Link to this heading"></a></h2>
+<p>Delayed neutrons give transients two very different time scales: the prompt neutron lifetime and the precursor decay time. The file <code class="docutils literal notranslate"><span class="pre">xs1g_delayed.cxs</span></code> describes a subcritical one-group medium (<span class="math notranslate nohighlight">\(k_\infty = 0.9\)</span>) with one precursor family and fast neutrons:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>quantity</p></th>
+<th class="head"><p>value</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><span class="math notranslate nohighlight">\(\sigma_t\)</span>, <span class="math notranslate nohighlight">\(\sigma_s\)</span>, <span class="math notranslate nohighlight">\(\sigma_a\)</span></p></td>
+<td><p><span class="math notranslate nohighlight">\(1\)</span>, <span class="math notranslate nohighlight">\(0.5\)</span>, <span class="math notranslate nohighlight">\(0.5\ \mathrm{cm^{-1}}\)</span></p></td>
+</tr>
+<tr class="row-odd"><td><p><span class="math notranslate nohighlight">\(\sigma_f\)</span></p></td>
+<td><p><span class="math notranslate nohighlight">\(0.18\ \mathrm{cm^{-1}}\)</span></p></td>
+</tr>
+<tr class="row-even"><td><p><span class="math notranslate nohighlight">\(\nu_p\)</span>, <span class="math notranslate nohighlight">\(\nu_d\)</span></p></td>
+<td><p><span class="math notranslate nohighlight">\(2.375\)</span>, <span class="math notranslate nohighlight">\(0.125\)</span></p></td>
+</tr>
+<tr class="row-odd"><td><p><span class="math notranslate nohighlight">\(\lambda\)</span></p></td>
+<td><p><span class="math notranslate nohighlight">\(1\ \mathrm{s^{-1}}\)</span></p></td>
+</tr>
+<tr class="row-even"><td><p><span class="math notranslate nohighlight">\(1/v\)</span></p></td>
+<td><p><span class="math notranslate nohighlight">\(10^{-4}\ \mathrm{s/cm}\)</span></p></td>
+</tr>
+</tbody>
+</table>
+<p>The flux and the precursor concentration obey</p>
+<div class="math notranslate nohighlight">
+\[\frac{1}{v}\frac{d\phi}{dt} = -(\sigma_a - \nu_p\sigma_f)\,\phi + \lambda C + q, \qquad
+\frac{dC}{dt} = \nu_d\sigma_f\,\phi - \lambda C .\]</div>
+<p>This linear system has two modes. The exact solution below comes from the eigenvalues and eigenvectors of its matrix, computed with NumPy, independently of OpenSn.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">delayed_xs</span> <span class="o">=</span> <span class="n">MultiGroupXS</span><span class="p">()</span>
+<span class="n">delayed_xs</span><span class="o">.</span><span class="n">LoadFromOpenSn</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">tutorial_dir</span> <span class="o">/</span> <span class="s2">"xs1g_delayed.cxs"</span><span class="p">))</span>
+<span class="n">delayed</span> <span class="o">=</span> <span class="n">build_problem</span><span class="p">(</span><span class="n">delayed_xs</span><span class="p">,</span> <span class="n">use_precursors</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">source_strength</span><span class="o">=</span><span class="n">q</span><span class="p">)</span>
+
+<span class="n">sigma_a2</span><span class="p">,</span> <span class="n">sigma_f</span><span class="p">,</span> <span class="n">nu_p</span><span class="p">,</span> <span class="n">nu_d</span><span class="p">,</span> <span class="n">decay</span><span class="p">,</span> <span class="n">inv_speed</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.18</span><span class="p">,</span> <span class="mf">2.375</span><span class="p">,</span> <span class="mf">0.125</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0e-4</span>
+<span class="c1"># The system M dx/dt = A x + b for x = (phi, C).</span>
+<span class="n">M</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">([</span><span class="n">inv_speed</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">])</span>
+<span class="n">A</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="o">-</span><span class="p">(</span><span class="n">sigma_a2</span> <span class="o">-</span> <span class="n">nu_p</span> <span class="o">*</span> <span class="n">sigma_f</span><span class="p">),</span> <span class="n">decay</span><span class="p">],</span> <span class="p">[</span><span class="n">nu_d</span> <span class="o">*</span> <span class="n">sigma_f</span><span class="p">,</span> <span class="o">-</span><span class="n">decay</span><span class="p">]])</span>
+<span class="n">b</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">q</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">])</span>
+<span class="c1"># Both off-diagonal terms are positive, so the eigenvalues are real.</span>
+<span class="n">rates</span><span class="p">,</span> <span class="n">modes</span> <span class="o">=</span> <span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">real</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">eig</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">M</span><span class="p">,</span> <span class="n">A</span><span class="p">)))</span>
+<span class="n">x_steady</span> <span class="o">=</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">A</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span>
+<span class="n">mode_amplitudes</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">modes</span><span class="p">,</span> <span class="o">-</span><span class="n">x_steady</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">exact_flux</span><span class="p">(</span><span class="n">times</span><span class="p">):</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([(</span><span class="n">x_steady</span> <span class="o">+</span> <span class="n">modes</span> <span class="o">@</span> <span class="p">(</span><span class="n">mode_amplitudes</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">rates</span> <span class="o">*</span> <span class="n">t</span><span class="p">)))[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">times</span><span class="p">])</span>
+
+
+<span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">rate</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">rates</span><span class="p">):</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Mode with rate </span><span class="si">{</span><span class="n">rate</span><span class="si">:</span><span class="s2">10.4f</span><span class="si">}</span><span class="s2"> 1/s, time constant </span><span class="si">{</span><span class="o">-</span><span class="mf">1.0</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">rate</span><span class="si">:</span><span class="s2">.3e</span><span class="si">}</span><span class="s2"> s"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Steady flux </span><span class="si">{</span><span class="n">x_steady</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<p>The prompt mode decays with a time constant of about 1.4 ms and the delayed mode with one of about 1.45 s. After the source is switched on, the flux jumps to about 70% of its steady value within a few milliseconds and then rises slowly as the precursors build up.</p>
+<p>A step of <span class="math notranslate nohighlight">\(\Delta t = 0.1\ \mathrm{s}\)</span> follows the slow rise well but is 70 times the prompt time constant. For a mode with rate <span class="math notranslate nohighlight">\(s\)</span>, define <span class="math notranslate nohighlight">\(z = |s|\,\Delta t\)</span>. One step multiplies the mode by</p>
+<ul class="simple">
+<li><p><span class="math notranslate nohighlight">\(1/(1 + z)\)</span> for backward Euler,</p></li>
+<li><p><span class="math notranslate nohighlight">\((1 - z/2)/(1 + z/2)\)</span> for Crank-Nicolson,</p></li>
+<li><p>the larger root <span class="math notranslate nohighlight">\(r\)</span> of <span class="math notranslate nohighlight">\((3/2 + z)\,r^2 - 2r + 1/2 = 0\)</span> in magnitude for BDF2 with constant steps.</p></li>
+</ul>
+<p>For large <span class="math notranslate nohighlight">\(z\)</span>, the backward-Euler and BDF2 factors go to zero, so the schemes damp the fast mode in one or two steps. The Crank-Nicolson factor goes to <span class="math notranslate nohighlight">\(-1\)</span>, so the fast mode changes sign every step and barely decays.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">dt_large</span><span class="p">,</span> <span class="n">t_end_large</span> <span class="o">=</span> <span class="mf">0.1</span><span class="p">,</span> <span class="mf">3.0</span>
+<span class="n">z</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="n">rates</span><span class="p">))</span> <span class="o">*</span> <span class="n">dt_large</span>
+<span class="n">bdf2_factor</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">roots</span><span class="p">([</span><span class="mf">1.5</span> <span class="o">+</span> <span class="n">z</span><span class="p">,</span> <span class="o">-</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">])))</span>
+<span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"z = </span><span class="si">{</span><span class="n">z</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Backward Euler factor </span><span class="si">{</span><span class="mf">1.0</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="mf">1.0</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">z</span><span class="p">)</span><span class="si">:</span><span class="s2">8.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Crank-Nicolson factor </span><span class="si">{</span><span class="p">(</span><span class="mf">1.0</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">z</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2.0</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="mf">1.0</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">z</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">2.0</span><span class="p">)</span><span class="si">:</span><span class="s2">8.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"BDF2 factor           </span><span class="si">{</span><span class="n">bdf2_factor</span><span class="si">:</span><span class="s2">8.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<p>The next cell runs the three schemes with <span class="math notranslate nohighlight">\(\Delta t = 0.1\ \mathrm{s}\)</span> to <span class="math notranslate nohighlight">\(t = 3\ \mathrm{s}\)</span> and compares them with the exact solution. It also marches each scheme’s recurrence for the same system with NumPy: the theta scheme <span class="math notranslate nohighlight">\(M(x^{n+1} - x^n)/\Delta t = A\,(\theta x^{n+1} + (1-\theta)\,x^n) + b\)</span>, and BDF2 with a backward-Euler first step. OpenSn must reproduce these recurrences to round-off. The differences between the schemes are then properties of the schemes, not of the
+implementation.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">recurrence</span><span class="p">(</span><span class="n">scheme</span><span class="p">,</span> <span class="n">dt</span><span class="p">,</span> <span class="n">num_steps</span><span class="p">):</span>
+    <span class="n">history</span> <span class="o">=</span> <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">2</span><span class="p">)]</span>
+    <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">num_steps</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">scheme</span> <span class="o">==</span> <span class="s2">"BDF2"</span> <span class="ow">and</span> <span class="n">step</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="c1"># Constant steps: theta_n = 2/3 and the starting state (4 x^n - x^{n-1}) / 3.</span>
+            <span class="n">start</span> <span class="o">=</span> <span class="p">(</span><span class="mf">4.0</span> <span class="o">*</span> <span class="n">history</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">history</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">])</span> <span class="o">/</span> <span class="mf">3.0</span>
+            <span class="n">h</span> <span class="o">=</span> <span class="mf">2.0</span> <span class="o">/</span> <span class="mf">3.0</span> <span class="o">*</span> <span class="n">dt</span>
+            <span class="n">history</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">M</span> <span class="o">/</span> <span class="n">h</span> <span class="o">-</span> <span class="n">A</span><span class="p">,</span> <span class="n">M</span> <span class="o">@</span> <span class="n">start</span> <span class="o">/</span> <span class="n">h</span> <span class="o">+</span> <span class="n">b</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">theta</span> <span class="o">=</span> <span class="n">SCHEMES</span><span class="p">[</span><span class="n">scheme</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"theta"</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
+            <span class="n">x</span> <span class="o">=</span> <span class="n">history</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+            <span class="n">history</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">M</span> <span class="o">/</span> <span class="n">dt</span> <span class="o">-</span> <span class="n">theta</span> <span class="o">*</span> <span class="n">A</span><span class="p">,</span> <span class="n">M</span> <span class="o">@</span> <span class="n">x</span> <span class="o">/</span> <span class="n">dt</span> <span class="o">+</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">theta</span><span class="p">)</span> <span class="o">*</span> <span class="n">A</span> <span class="o">@</span> <span class="n">x</span> <span class="o">+</span> <span class="n">b</span><span class="p">)</span>
+            <span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">history</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span>
+
+
+<span class="n">histories</span> <span class="o">=</span> <span class="p">{}</span>
+<span class="n">late_errors</span> <span class="o">=</span> <span class="p">{}</span>
+<span class="n">recurrence_differences</span> <span class="o">=</span> <span class="p">{}</span>
+<span class="k">for</span> <span class="n">scheme</span> <span class="ow">in</span> <span class="n">SCHEMES</span><span class="p">:</span>
+    <span class="n">times</span><span class="p">,</span> <span class="n">fluxes</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span><span class="n">delayed</span><span class="p">,</span> <span class="n">scheme</span><span class="p">,</span> <span class="n">dt_large</span><span class="p">,</span> <span class="n">t_end_large</span><span class="p">)</span>
+    <span class="n">histories</span><span class="p">[</span><span class="n">scheme</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">times</span><span class="p">,</span> <span class="n">fluxes</span><span class="p">)</span>
+    <span class="n">exact</span> <span class="o">=</span> <span class="n">exact_flux</span><span class="p">(</span><span class="n">times</span><span class="p">)</span>
+    <span class="n">late</span> <span class="o">=</span> <span class="n">times</span> <span class="o">&gt;=</span> <span class="mf">0.5</span>
+    <span class="n">late_errors</span><span class="p">[</span><span class="n">scheme</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">fluxes</span><span class="p">[</span><span class="n">late</span><span class="p">]</span> <span class="o">-</span> <span class="n">exact</span><span class="p">[</span><span class="n">late</span><span class="p">]))</span> <span class="o">/</span> <span class="n">x_steady</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">recurrence_differences</span><span class="p">[</span><span class="n">scheme</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">fluxes</span> <span class="o">-</span> <span class="n">recurrence</span><span class="p">(</span><span class="n">scheme</span><span class="p">,</span> <span class="n">dt_large</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">times</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)))</span> <span class="o">/</span> <span class="n">x_steady</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="p">)</span>
+
+<span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'scheme'</span><span class="si">:</span><span class="s2">&gt;16</span><span class="si">}{</span><span class="s1">'max error, t &gt;= 0.5 s'</span><span class="si">:</span><span class="s2">&gt;24</span><span class="si">}{</span><span class="s1">'difference from recurrence'</span><span class="si">:</span><span class="s2">&gt;29</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">scheme</span> <span class="ow">in</span> <span class="n">SCHEMES</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">scheme</span><span class="si">:</span><span class="s2">&gt;16</span><span class="si">}{</span><span class="n">late_errors</span><span class="p">[</span><span class="n">scheme</span><span class="p">]</span><span class="si">:</span><span class="s2">24.3e</span><span class="si">}{</span><span class="n">recurrence_differences</span><span class="p">[</span><span class="n">scheme</span><span class="p">]</span><span class="si">:</span><span class="s2">29.3e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<p>Crank-Nicolson alternates between values far above and far below the exact flux. Its first step overshoots to 1.36 times the steady value, its error after half a second reaches 52% of the steady flux, and the oscillation is still large at 3 s. Backward Euler and BDF2 damp the prompt mode in the first step and then follow the slow rise. BDF2 is second order on that slow mode, so its largest error after half a second is about five times smaller than that of backward Euler, and its error keeps
+decreasing. The Crank-Nicolson factor is negative for <span class="math notranslate nohighlight">\(z &gt; 2\)</span>, so Crank-Nicolson avoids the oscillation only with steps shorter than twice the prompt time constant, 2.8 ms here, which takes more than 35 times as many steps.</p>
+<p>The same reasoning explains why a BDF2 transient starts with a backward-Euler step: the first step often follows a sudden change, such as this source switched on, and a Crank-Nicolson first step would leave the oscillating fast mode in the history that BDF2 uses for its later steps.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="n">fine_times</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.02</span><span class="p">,</span> <span class="mi">201</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.02</span><span class="p">,</span> <span class="n">t_end_large</span><span class="p">,</span> <span class="mi">600</span><span class="p">)])</span>
+    <span class="n">fig</span><span class="p">,</span> <span class="p">(</span><span class="n">ax</span><span class="p">,</span> <span class="n">ax_err</span><span class="p">)</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mf">7.0</span><span class="p">,</span> <span class="mf">7.0</span><span class="p">),</span> <span class="n">sharex</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                                     <span class="n">gridspec_kw</span><span class="o">=</span><span class="p">{</span><span class="s2">"height_ratios"</span><span class="p">:</span> <span class="p">[</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">]})</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">fine_times</span><span class="p">,</span> <span class="n">exact_flux</span><span class="p">(</span><span class="n">fine_times</span><span class="p">)</span> <span class="o">/</span> <span class="n">x_steady</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"k-"</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"Exact"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">scheme</span><span class="p">,</span> <span class="n">marker</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">SCHEMES</span><span class="p">,</span> <span class="p">[</span><span class="s2">"o"</span><span class="p">,</span> <span class="s2">"s"</span><span class="p">,</span> <span class="s2">"^"</span><span class="p">]):</span>
+        <span class="n">times</span><span class="p">,</span> <span class="n">fluxes</span> <span class="o">=</span> <span class="n">histories</span><span class="p">[</span><span class="n">scheme</span><span class="p">]</span>
+        <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">times</span><span class="p">,</span> <span class="n">fluxes</span> <span class="o">/</span> <span class="n">x_steady</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">marker</span> <span class="o">+</span> <span class="s2">"--"</span><span class="p">,</span> <span class="n">markersize</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">0.8</span><span class="p">,</span>
+                <span class="n">label</span><span class="o">=</span><span class="n">scheme</span><span class="p">)</span>
+        <span class="n">error</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">fluxes</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span> <span class="o">-</span> <span class="n">exact_flux</span><span class="p">(</span><span class="n">times</span><span class="p">[</span><span class="mi">1</span><span class="p">:]))</span> <span class="o">/</span> <span class="n">x_steady</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">ax_err</span><span class="o">.</span><span class="n">semilogy</span><span class="p">(</span><span class="n">times</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">error</span><span class="p">,</span> <span class="n">marker</span> <span class="o">+</span> <span class="s2">"--"</span><span class="p">,</span> <span class="n">markersize</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">0.8</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="sa">r</span><span class="s2">"$\phi(t)/\phi_\infty$"</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="sa">r</span><span class="s2">"Source switched on, $\Delta t = 0.1$ s, prompt time constant 1.4 ms"</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="n">alpha</span><span class="o">=</span><span class="mf">0.3</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">loc</span><span class="o">=</span><span class="s2">"lower right"</span><span class="p">)</span>
+    <span class="n">ax_err</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="sa">r</span><span class="s2">"Time, $t$ (s)"</span><span class="p">)</span>
+    <span class="n">ax_err</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="sa">r</span><span class="s2">"$|\phi - \phi_\mathrm</span><span class="si">{exact}</span><span class="s2">|/\phi_\infty$"</span><span class="p">)</span>
+    <span class="n">ax_err</span><span class="o">.</span><span class="n">grid</span><span class="p">(</span><span class="n">alpha</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span> <span class="n">which</span><span class="o">=</span><span class="s2">"both"</span><span class="p">)</span>
+    <span class="n">fig</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+    <span class="c1"># fig.savefig(tutorial_dir / "images/time_schemes_fast_slow.png", dpi=150)</span>
+    <span class="n">plt</span><span class="o">.</span><span class="n">close</span><span class="p">(</span><span class="n">fig</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<p><img alt="Flux after a source is switched on, computed with steps much longer than the prompt time constant" src="../../../_images/time_schemes_fast_slow.png" /></p>
+</section>
+<section id="Verify-and-interpret-the-result">
+<h2><span class="section-number">5.5.1.6. </span>Verify and interpret the result<a class="headerlink" href="#Verify-and-interpret-the-result" title="Link to this heading"></a></h2>
+<p>The checks below confirm the observations: the observed orders are 1, 2, and 2; with long steps, Crank-Nicolson is more than a hundred times less accurate than BDF2, and BDF2 is more accurate than backward Euler; and OpenSn reproduces each scheme’s recurrence to round-off.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
+</pre></div>
+</div>
+<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">orders</span><span class="p">[</span><span class="s2">"Backward Euler"</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">0.05</span>
+<span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">orders</span><span class="p">[</span><span class="s2">"Crank-Nicolson"</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="mf">2.0</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">0.05</span>
+<span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">orders</span><span class="p">[</span><span class="s2">"BDF2"</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="mf">2.0</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">0.05</span>
+<span class="k">assert</span> <span class="n">late_errors</span><span class="p">[</span><span class="s2">"Crank-Nicolson"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">100.0</span> <span class="o">*</span> <span class="n">late_errors</span><span class="p">[</span><span class="s2">"BDF2"</span><span class="p">]</span>
+<span class="k">assert</span> <span class="n">late_errors</span><span class="p">[</span><span class="s2">"BDF2"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">late_errors</span><span class="p">[</span><span class="s2">"Backward Euler"</span><span class="p">]</span>
+<span class="k">assert</span> <span class="nb">max</span><span class="p">(</span><span class="n">recurrence_differences</span><span class="o">.</span><span class="n">values</span><span class="p">())</span> <span class="o">&lt;</span> <span class="mf">1.0e-10</span>
+
+<span class="n">labels</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"Backward Euler"</span><span class="p">:</span> <span class="s2">"BE"</span><span class="p">,</span> <span class="s2">"Crank-Nicolson"</span><span class="p">:</span> <span class="s2">"CN"</span><span class="p">,</span> <span class="s2">"BDF2"</span><span class="p">:</span> <span class="s2">"BDF2"</span><span class="p">}</span>
+<span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="k">for</span> <span class="n">scheme</span><span class="p">,</span> <span class="n">label</span> <span class="ow">in</span> <span class="n">labels</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"TIME_SCHEMES_ORDER_</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2">=</span><span class="si">{</span><span class="n">orders</span><span class="p">[</span><span class="n">scheme</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">:</span><span class="s2">.6f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"TIME_SCHEMES_FINEST_ERROR_</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2">=</span><span class="si">{</span><span class="n">errors</span><span class="p">[</span><span class="n">scheme</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="si">:</span><span class="s2">.6e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"TIME_SCHEMES_LONG_STEP_ERROR_</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2">=</span><span class="si">{</span><span class="n">late_errors</span><span class="p">[</span><span class="n">scheme</span><span class="p">]</span><span class="si">:</span><span class="s2">.6e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"TIME_SCHEMES_MAX_RECURRENCE_DIFF=</span><span class="si">{</span><span class="nb">max</span><span class="p">(</span><span class="n">recurrence_differences</span><span class="o">.</span><span class="n">values</span><span class="p">())</span><span class="si">:</span><span class="s2">.6e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</section>
+<section id="Choosing-a-scheme">
+<h2><span class="section-number">5.5.1.7. </span>Choosing a scheme<a class="headerlink" href="#Choosing-a-scheme" title="Link to this heading"></a></h2>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>scheme</p></th>
+<th class="head"><p>order</p></th>
+<th class="head"><p>fast modes with long steps</p></th>
+<th class="head"><p>use it for</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Backward Euler</p></td>
+<td><p>1</p></td>
+<td><p>damped</p></td>
+<td><p>robust runs where accuracy in time matters less</p></td>
+</tr>
+<tr class="row-odd"><td><p>Crank-Nicolson</p></td>
+<td><p>2</p></td>
+<td><p>oscillate</p></td>
+<td><p>smooth transients with steps that resolve every time scale</p></td>
+</tr>
+<tr class="row-even"><td><p>BDF2</p></td>
+<td><p>2</p></td>
+<td><p>damped</p></td>
+<td><p>second-order accuracy with steps longer than the fastest time scale</p></td>
+</tr>
+</tbody>
+</table>
+<p>BDF2 stores one more time level of the angular flux, scalar flux, and precursors than the theta scheme, and each step may grow by less than a factor of <span class="math notranslate nohighlight">\(1 + \sqrt{2}\)</span> over the previous one. See the transient solver documentation for these limits and for restarts.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="index.html" class="btn btn-neutral float-left" title="5.5. Time Discretization" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../../applications/index.html" class="btn btn-neutral float-right" title="6. Applications" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

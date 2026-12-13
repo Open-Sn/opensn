@@ -1,0 +1,17 @@
+.. _exhale_struct_structopensn_1_1_b_d_f2_step_coefficients:
+
+Struct BDF2StepCoefficients
+===========================
+
+- Defined in :ref:`file_framework_math_math_time_stepping.h`
+
+
+Struct Documentation
+--------------------
+
+
+.. doxygenstruct:: opensn::BDF2StepCoefficients
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

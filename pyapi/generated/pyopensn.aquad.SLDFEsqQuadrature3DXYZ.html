@@ -216,7 +216,9 @@ waiting for them.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>level</strong> (<em>int</em>) – Number of subdivisions of the inscribed cube.</p></li>
+<li><p><strong>level</strong> (<em>int</em>) – Refinement level, from 0 to 100. The inscribed cube gives 24 spherical quadrilaterals, four
+on each face. The level divides each of them into (level + 1)^2 quadrilaterals with four
+directions each, so the quadrature has 96 (level + 1)^2 directions.</p></li>
 <li><p><strong>scattering_order</strong> (<em>int</em>) – Maximum scattering order supported by the angular quadrature.
 Optional when <code class="docutils literal notranslate"><span class="pre">operator_method='galerkin_one'</span></code>, in which case the scattering order
 is automatically determined so that the number of moments equals the number of angles.</p></li>

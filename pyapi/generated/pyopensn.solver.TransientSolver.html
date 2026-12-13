@@ -23,6 +23,8 @@
       <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
       <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
       <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+      <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
     <script src="../../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../../genindex.html" />
     <link rel="search" title="Search" href="../../search.html" />
@@ -179,7 +181,10 @@ Total particle inventory at the end of the timestep, computed as
 <code class="docutils literal notranslate"><span class="pre">integral</span> <span class="pre">(1</span> <span class="pre">/</span> <span class="pre">v_g)</span> <span class="pre">*</span> <span class="pre">phi_new</span> <span class="pre">dV</span></code> summed over groups and the full domain.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">predicted_inventory_change</span></code>:
 Inventory change predicted by the current timestep balance, computed as
-<code class="docutils literal notranslate"><span class="pre">dt</span> <span class="pre">*</span> <span class="pre">balance</span></code>.</p></li>
+<code class="docutils literal notranslate"><span class="pre">dt</span> <span class="pre">*</span> <span class="pre">balance</span></code>. For <code class="docutils literal notranslate"><span class="pre">time_scheme=&quot;bdf2&quot;</span></code> it is
+<span class="math notranslate nohighlight">\(\theta_n \Delta t\,\)</span> <code class="docutils literal notranslate"><span class="pre">balance</span></code> <span class="math notranslate nohighlight">\(+ w (N^n - N^{n-1})\)</span>, with
+<span class="math notranslate nohighlight">\(\theta_n\)</span> and <span class="math notranslate nohighlight">\(w\)</span> the BDF2 coefficients of the step and <span class="math notranslate nohighlight">\(N^n\)</span>
+and <span class="math notranslate nohighlight">\(N^{n-1}\)</span> the inventories at the start of this step and of the previous one.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">actual_inventory_change</span></code>:
 Measured change in total particle inventory over the timestep, computed as
 <code class="docutils literal notranslate"><span class="pre">final_inventory</span> <span class="pre">-</span> <span class="pre">initial_inventory</span></code>.</p></li>
@@ -196,10 +201,15 @@ changes, computed as
 </dl>
 <p class="rubric">Notes</p>
 <p>This solver applies no extra normalization to the balance table.</p>
-<p>For a completed timestep, the rates use the theta-stage flux and the
-sources and boundaries at the start time plus theta times the timestep.
-The predicted inventory change is the timestep multiplied by this
-stage rate balance. The actual change uses the start and end states.</p>
+<p>For a completed timestep with <code class="docutils literal notranslate"><span class="pre">time_scheme=&quot;theta&quot;</span></code>, the rates use the
+theta-stage flux and the sources and boundaries at the start time plus
+theta times the timestep. The predicted inventory change is the timestep
+multiplied by this stage rate balance.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">time_scheme=&quot;bdf2&quot;</span></code>, the rates use the flux, sources, and
+boundaries at the end of the step. The predicted inventory change is
+<span class="math notranslate nohighlight">\(\theta_n \Delta t\)</span> times this rate balance plus the history term
+<span class="math notranslate nohighlight">\(w (N^n - N^{n-1})\)</span>, as described for <code class="docutils literal notranslate"><span class="pre">predicted_inventory_change</span></code>.</p>
+<p>In both schemes, the actual change uses the start and end states.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -290,6 +300,9 @@ upcoming step.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>theta</strong> (<em>float</em>) – Finite theta value greater than zero and at most one.</p>
 </dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>ValueError</strong> – If the solver uses <code class="docutils literal notranslate"><span class="pre">time_scheme=&quot;bdf2&quot;</span></code>.</p>
+</dd>
 </dl>
 </dd></dl>
 
@@ -315,7 +328,22 @@ upcoming step.</p>
 <li><p><strong>dt</strong> (<em>float</em><em>, </em><em>optional</em><em>, </em><em>default=2.0e-3</em>) – Finite time step size used during the simulation.</p></li>
 <li><p><strong>stop_time</strong> (<em>float</em><em>, </em><em>optional</em><em>, </em><em>default=0.1</em>) – Finite absolute end time of the transient, not a duration. A solver that starts after
 another one on the same problem continues from that problem’s time.</p></li>
-<li><p><strong>theta</strong> (<em>float</em><em>, </em><em>optional</em><em>, </em><em>default=0.5</em>) – Time differencing scheme parameter.</p></li>
+<li><p><strong>theta</strong> (<em>float</em><em>, </em><em>optional</em><em>, </em><em>default=0.5</em>) – Theta of the theta scheme: 1 for backward Euler, 0.5 for Crank-Nicolson. Only for
+<code class="docutils literal notranslate"><span class="pre">time_scheme=&quot;theta&quot;</span></code>.</p></li>
+<li><p><strong>time_scheme</strong> (<em>str</em><em>, </em><em>optional</em><em>, </em><em>default=&quot;theta&quot;</em>) – Time discretization. Allowed values: theta, bdf2. “theta” is the theta scheme.
+“bdf2” is the second-order backward differentiation formula with variable steps. It
+is L-stable, so it damps the fast modes that Crank-Nicolson leaves oscillating at
+large time steps. Its first step after <a class="reference internal" href="#pyopensn.solver.TransientSolver.Initialize" title="pyopensn.solver.TransientSolver.Initialize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code></a> is a backward-Euler step,
+except after reading BDF2 restart data, which holds the previous time level.
+Each later step must grow by less than a factor of <span class="math notranslate nohighlight">\(1 + \sqrt{2}\)</span>, the limit of
+stability. In <a class="reference internal" href="#pyopensn.solver.TransientSolver.Advance" title="pyopensn.solver.TransientSolver.Advance"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Advance()</span></code></a>, a step that grows by this factor or more raises an
+error. <a class="reference internal" href="#pyopensn.solver.TransientSolver.Execute" title="pyopensn.solver.TransientSolver.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a> limits each step to twice the previous one, so after a shorter
+step the steps double until they reach <code class="docutils literal notranslate"><span class="pre">dt</span></code>. A step that raises an error during or
+after its transport solve drops the history, so the next step is a backward-Euler
+step. If the error marked the angular flux as mixed, the problem first needs the
+recovery that <a class="reference internal" href="#pyopensn.solver.TransientSolver.Advance" title="pyopensn.solver.TransientSolver.Advance"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Advance()</span></code></a> describes. A step rejected before its solve, such as a
+step that grows too much, keeps the history. BDF2 stores one more
+level of the angular flux, scalar flux, and precursors than the theta scheme.</p></li>
 <li><p><strong>initial_state</strong> (<em>str</em><em>, </em><em>optional</em><em>, </em><em>default=&quot;existing&quot;</em>) – Initial state for the transient solve. Allowed values: existing, zero.
 “existing” continues from the problem’s current solution and time. “zero”
 resets the scalar flux, precursors, and stored angular fluxes to zero and starts
@@ -342,6 +370,14 @@ problems cannot be adjoint, so <code class="docutils literal notranslate"><span 
 <p class="rubric">Notes</p>
 <p>The associated problem must have <code class="docutils literal notranslate"><span class="pre">save_angular_flux=True</span></code> enabled. This
 is required for transient problems.</p>
+<p>A BDF2 solver keeps the state of the previous step. Between <a class="reference internal" href="#pyopensn.solver.TransientSolver.Initialize" title="pyopensn.solver.TransientSolver.Initialize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code></a> and its
+steps, only this solver may change the problem’s state. After another solver or the user
+changes it, the transient must start again from the changed state with a backward-Euler
+step. <a class="reference internal" href="#pyopensn.solver.TransientSolver.Initialize" title="pyopensn.solver.TransientSolver.Initialize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code></a> does this only with <code class="docutils literal notranslate"><span class="pre">initial_state=&quot;existing&quot;</span></code> and without
+<code class="docutils literal notranslate"><span class="pre">read_restart_path</span></code>. With <code class="docutils literal notranslate"><span class="pre">initial_state=&quot;zero&quot;</span></code>, construct a new solver with
+<code class="docutils literal notranslate"><span class="pre">initial_state=&quot;existing&quot;</span></code> instead. With <code class="docutils literal notranslate"><span class="pre">read_restart_path</span></code>, every <a class="reference internal" href="#pyopensn.solver.TransientSolver.Initialize" title="pyopensn.solver.TransientSolver.Initialize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code></a>
+reads the restart data again, so do not change the state of such a problem between BDF2
+steps.</p>
 <p>If the problem was constructed with <code class="docutils literal notranslate"><span class="pre">options={'read_restart_path':</span> <span class="pre">...}</span></code>,
 restart data is read during <a class="reference internal" href="#pyopensn.solver.TransientSolver.Initialize" title="pyopensn.solver.TransientSolver.Initialize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code></a>. If it was constructed with
 <code class="docutils literal notranslate"><span class="pre">options={'read_initial_condition_path':</span> <span class="pre">...}</span></code>, restart data is read as a
@@ -363,6 +399,9 @@ cyclic-sweep cases, continuation also requires delayed sweep angular-flux
 buffers in the restart. Restart files are rank-layout specific: use the same MPI rank
 count and compatible problem definition when reading files written by a
 previous run.</p>
+<p>Restart data written by a BDF2 solver includes the state of the previous step, so the
+resumed transient continues with BDF2 steps. A solver whose <code class="docutils literal notranslate"><span class="pre">time_scheme</span></code> differs from
+the one that wrote the restart data rejects it.</p>
 </dd></dl>
 
 </dd></dl>

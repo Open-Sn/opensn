@@ -551,8 +551,8 @@ Transient Solver
 Use it when:
 
 * the problem is in time-dependent mode, and
-* you want backward Euler, Crank-Nicolson, or another theta-scheme transient
-  update
+* you want a backward Euler, Crank-Nicolson, other theta-scheme, or BDF2
+  transient update
 
 Supported problems
 ------------------
@@ -574,7 +574,8 @@ The transient solver constructor takes:
   :py:class:`pyopensn.solver.DiscreteOrdinatesProblem`
 * ``dt``: timestep size, default ``2.0e-3``
 * ``stop_time``: final execution time, default ``0.1``
-* ``theta``: time differencing parameter, default ``0.5``
+* ``theta``: time differencing parameter of the theta scheme, default ``0.5``
+* ``time_scheme``: ``"theta"`` (default) or ``"bdf2"``
 * ``initial_state``: ``"existing"`` or ``"zero"``
 * ``verbose``: enable or disable transient log output
 * ``max_ags_iterations``, ``ags_tolerance``, ``ags_convergence_check`` and
@@ -626,6 +627,63 @@ The module also exposes:
 * ``pyopensn.solver.BackwardEuler = 1.0``
 * ``pyopensn.solver.CrankNicolson = 0.5``
 
+Choosing the time scheme
+------------------------
+
+All schemes cost one transport solve per step.
+
+* Backward Euler (``theta=BackwardEuler``) is first order and L-stable: it
+  damps every mode, including the fast ones, without oscillation, but it needs
+  small steps for accuracy.
+* Crank-Nicolson (``theta=CrankNicolson``) is second order and has the smallest
+  error of the three for smooth solutions. It is not L-stable: modes much
+  faster than the time step are not damped and can oscillate from step to step,
+  for example after a sudden change of a source or a material.
+* BDF2 (``time_scheme="bdf2"``) is second order and L-stable. Use it when steps
+  much larger than the fastest time scales are wanted with second-order
+  accuracy. For smooth solutions and constant steps, the leading term of its
+  error is about four times that of Crank-Nicolson. With varying steps, the
+  ratio depends on the step ratios.
+
+The :doc:`time discretization tutorial
+<../tutorials/numerical_methods/time_discretization/time_schemes>` compares the
+three schemes on problems with exact solutions.
+
+BDF2 uses the two previous time levels, so it stores one more copy of the
+angular flux, the scalar flux, and the precursors than the theta scheme. Its
+first step after :py:meth:`Initialize` is a backward-Euler step, which keeps
+the transient second-order accurate. The exception is a solver that resumes
+from BDF2 restart data, which continues with BDF2 steps (see below). Each later
+step must be less than :math:`1 + \sqrt{2} \approx 2.414` times the previous
+one, the stability limit of variable-step BDF2. In :py:meth:`Advance`, a step
+of :math:`1 + \sqrt{2}` times the previous one or more raises an error.
+:py:meth:`Execute` instead limits each step to twice the previous one, so after
+a shorter step, such as the shortened last step of an earlier
+:py:meth:`Execute` or of the run that wrote the restart data, the steps double
+until they reach ``dt``. Shrinking the step is always allowed.
+
+If the transport solve of a BDF2 step raises an error, the solver keeps the
+state at the start of the step. The previous time level is lost, so the next
+step is a backward-Euler step. A step rejected before its solve, such as a step
+that grows too much, keeps the previous time level, so the next step is still a
+BDF2 step.
+
+The previous time level belongs to the BDF2 solver. If another solver or Python
+code changes the problem's state between its steps, the transient must start
+again from the changed state with a backward-Euler step. :py:meth:`Initialize`
+does this only with ``initial_state="existing"`` and without
+``read_restart_path``. With ``initial_state="zero"``, it zeroes the state and
+starts at time 0 instead. To continue from the changed state, construct a new
+solver with ``initial_state="existing"`` and initialize it. With
+``read_restart_path``, every :py:meth:`Initialize` reads the restart data again
+and discards the changed state, so do not change the state of such a problem
+between BDF2 steps.
+
+Restart data written by a BDF2 solver holds the previous level, and a BDF2
+solver resumes from it with BDF2 steps. Restart data holds the solver's ``dt``,
+also when it is written after a shortened step, so the resumed steps grow back
+to ``dt``.
+
 Meaning of ``initial_state``:
 
 * ``"existing"``: start from the current problem state and the problem's current
@@ -675,10 +733,11 @@ Important behavior:
 
 * the last timestep is shortened automatically if needed so the solver lands
   exactly on ``stop_time``
-* each step solves for the state at :math:`t^n + \theta\Delta t`, so
-  time-dependent sources and boundary conditions (including on/off windows) are
-  evaluated there: at the end of the step for backward Euler and at the
-  midpoint for Crank-Nicolson (see :doc:`../theory/time_discretization`)
+* a theta-scheme step solves for the state at :math:`t^n + \theta\Delta t` and
+  a BDF2 step for the state at :math:`t^{n+1}`. Time-dependent sources and
+  boundary conditions (including on/off windows) are evaluated there: at the
+  end of the step for backward Euler and BDF2 and at the midpoint for
+  Crank-Nicolson (see :doc:`../theory/time_discretization`)
 * pre- and post-advance callbacks, if registered, are called around each
   internal timestep
 
@@ -764,7 +823,9 @@ Important points:
 
 * :py:meth:`Initialize` must be called before the first :py:meth:`Advance`
 * :py:meth:`SetTimeStep` and :py:meth:`SetTheta` act on subsequent calls to
-  :py:meth:`Advance`
+  :py:meth:`Advance`. A BDF2 solver rejects :py:meth:`SetTheta` and a step
+  that grows by a factor of :math:`1 + \sqrt{2}` or more, so the jump from
+  ``1.0e-4`` to ``5.0e-4`` in the example above needs intermediate steps
 * in a manual loop, *you* decide when to stop
 * in a manual loop, ``stop_time`` is not the main control variable unless you
   choose to use it in your own Python logic
@@ -800,7 +861,10 @@ summary that includes:
 
 The rates are evaluated at :math:`t^n + \theta\Delta t`, where the theta scheme
 satisfies the discrete balance exactly, so the inventory residual is at the level
-of the iterative tolerances for any ``theta``. This is often the most direct way
+of the iterative tolerances for any ``theta``. For BDF2 the rates are evaluated
+at the end of the step, and the predicted inventory change includes the change
+carried over from the previous step (see :doc:`../theory/time_discretization`).
+The inventory residual is again at the level of the iterative tolerances. This is often the most direct way
 to check that a transient step is behaving sensibly. Pass
 ``compute_balance=True`` to print this table after every timestep, as the
 steady-state and k-eigenvalue solvers print theirs after :meth:`Execute`.

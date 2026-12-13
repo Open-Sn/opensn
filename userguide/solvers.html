@@ -89,9 +89,10 @@
 <li class="toctree-l2"><a class="reference internal" href="#transient-solver">22. Transient Solver</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#supported-problems">22.1. Supported problems</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#id1">22.2. Constructor</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#using-execute">22.3. Using Execute</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#using-an-explicit-python-timestep-loop">22.4. Using an Explicit Python Timestep Loop</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#balance-reporting">22.5. Balance Reporting</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#choosing-the-time-scheme">22.3. Choosing the time scheme</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#using-execute">22.4. Using Execute</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#using-an-explicit-python-timestep-loop">22.5. Using an Explicit Python Timestep Loop</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#balance-reporting">22.6. Balance Reporting</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#power-iteration-k-eigen-solver">23. Power Iteration k-Eigen Solver</a><ul>
@@ -671,8 +672,8 @@ the adjoint form.</p>
 <p>Use it when:</p>
 <ul class="simple">
 <li><p>the problem is in time-dependent mode, and</p></li>
-<li><p>you want backward Euler, Crank-Nicolson, or another theta-scheme transient
-update</p></li>
+<li><p>you want a backward Euler, Crank-Nicolson, other theta-scheme, or BDF2
+transient update</p></li>
 </ul>
 <section id="supported-problems">
 <h2><span class="section-number">22.1. </span>Supported problems<a class="headerlink" href="#supported-problems" title="Link to this heading"></a></h2>
@@ -691,7 +692,8 @@ equations as the CPU sweeps, so the two agree to floating-point rounding and ite
 <a class="reference internal" href="../pyapi/generated/pyopensn.solver.DiscreteOrdinatesProblem.html#pyopensn.solver.DiscreteOrdinatesProblem" title="pyopensn.solver.DiscreteOrdinatesProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.DiscreteOrdinatesProblem</span></code></a></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">dt</span></code>: timestep size, default <code class="docutils literal notranslate"><span class="pre">2.0e-3</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">stop_time</span></code>: final execution time, default <code class="docutils literal notranslate"><span class="pre">0.1</span></code></p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">theta</span></code>: time differencing parameter, default <code class="docutils literal notranslate"><span class="pre">0.5</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">theta</span></code>: time differencing parameter of the theta scheme, default <code class="docutils literal notranslate"><span class="pre">0.5</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">time_scheme</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;theta&quot;</span></code> (default) or <code class="docutils literal notranslate"><span class="pre">&quot;bdf2&quot;</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">initial_state</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;existing&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;zero&quot;</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">verbose</span></code>: enable or disable transient log output</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code>, <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code>, <code class="docutils literal notranslate"><span class="pre">ags_convergence_check</span></code> and
@@ -740,6 +742,57 @@ instead of repeating this one.</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">pyopensn.solver.BackwardEuler</span> <span class="pre">=</span> <span class="pre">1.0</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">pyopensn.solver.CrankNicolson</span> <span class="pre">=</span> <span class="pre">0.5</span></code></p></li>
 </ul>
+</section>
+<section id="choosing-the-time-scheme">
+<h2><span class="section-number">22.3. </span>Choosing the time scheme<a class="headerlink" href="#choosing-the-time-scheme" title="Link to this heading"></a></h2>
+<p>All schemes cost one transport solve per step.</p>
+<ul class="simple">
+<li><p>Backward Euler (<code class="docutils literal notranslate"><span class="pre">theta=BackwardEuler</span></code>) is first order and L-stable: it
+damps every mode, including the fast ones, without oscillation, but it needs
+small steps for accuracy.</p></li>
+<li><p>Crank-Nicolson (<code class="docutils literal notranslate"><span class="pre">theta=CrankNicolson</span></code>) is second order and has the smallest
+error of the three for smooth solutions. It is not L-stable: modes much
+faster than the time step are not damped and can oscillate from step to step,
+for example after a sudden change of a source or a material.</p></li>
+<li><p>BDF2 (<code class="docutils literal notranslate"><span class="pre">time_scheme=&quot;bdf2&quot;</span></code>) is second order and L-stable. Use it when steps
+much larger than the fastest time scales are wanted with second-order
+accuracy. For smooth solutions and constant steps, the leading term of its
+error is about four times that of Crank-Nicolson. With varying steps, the
+ratio depends on the step ratios.</p></li>
+</ul>
+<p>The <a class="reference internal" href="../tutorials/numerical_methods/time_discretization/time_schemes.html"><span class="doc">time discretization tutorial</span></a> compares the
+three schemes on problems with exact solutions.</p>
+<p>BDF2 uses the two previous time levels, so it stores one more copy of the
+angular flux, the scalar flux, and the precursors than the theta scheme. Its
+first step after <code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code> is a backward-Euler step, which keeps
+the transient second-order accurate. The exception is a solver that resumes
+from BDF2 restart data, which continues with BDF2 steps (see below). Each later
+step must be less than <span class="math notranslate nohighlight">\(1 + \sqrt{2} \approx 2.414\)</span> times the previous
+one, the stability limit of variable-step BDF2. In <code class="xref py py-meth docutils literal notranslate"><span class="pre">Advance()</span></code>, a step
+of <span class="math notranslate nohighlight">\(1 + \sqrt{2}\)</span> times the previous one or more raises an error.
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code> instead limits each step to twice the previous one, so after
+a shorter step, such as the shortened last step of an earlier
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code> or of the run that wrote the restart data, the steps double
+until they reach <code class="docutils literal notranslate"><span class="pre">dt</span></code>. Shrinking the step is always allowed.</p>
+<p>If the transport solve of a BDF2 step raises an error, the solver keeps the
+state at the start of the step. The previous time level is lost, so the next
+step is a backward-Euler step. A step rejected before its solve, such as a step
+that grows too much, keeps the previous time level, so the next step is still a
+BDF2 step.</p>
+<p>The previous time level belongs to the BDF2 solver. If another solver or Python
+code changes the problem’s state between its steps, the transient must start
+again from the changed state with a backward-Euler step. <code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code>
+does this only with <code class="docutils literal notranslate"><span class="pre">initial_state=&quot;existing&quot;</span></code> and without
+<code class="docutils literal notranslate"><span class="pre">read_restart_path</span></code>. With <code class="docutils literal notranslate"><span class="pre">initial_state=&quot;zero&quot;</span></code>, it zeroes the state and
+starts at time 0 instead. To continue from the changed state, construct a new
+solver with <code class="docutils literal notranslate"><span class="pre">initial_state=&quot;existing&quot;</span></code> and initialize it. With
+<code class="docutils literal notranslate"><span class="pre">read_restart_path</span></code>, every <code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code> reads the restart data again
+and discards the changed state, so do not change the state of such a problem
+between BDF2 steps.</p>
+<p>Restart data written by a BDF2 solver holds the previous level, and a BDF2
+solver resumes from it with BDF2 steps. Restart data holds the solver’s <code class="docutils literal notranslate"><span class="pre">dt</span></code>,
+also when it is written after a shortened step, so the resumed steps grow back
+to <code class="docutils literal notranslate"><span class="pre">dt</span></code>.</p>
 <p>Meaning of <code class="docutils literal notranslate"><span class="pre">initial_state</span></code>:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">&quot;existing&quot;</span></code>: start from the current problem state and the problem’s current
@@ -763,7 +816,7 @@ state the problem currently holds.</p>
 </div>
 </section>
 <section id="using-execute">
-<h2><span class="section-number">22.3. </span>Using Execute<a class="headerlink" href="#using-execute" title="Link to this heading"></a></h2>
+<h2><span class="section-number">22.4. </span>Using Execute<a class="headerlink" href="#using-execute" title="Link to this heading"></a></h2>
 <p>The simplest transient pattern is:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">phys</span><span class="o">.</span><span class="n">SetTimeDependentMode</span><span class="p">()</span>
 
@@ -785,10 +838,11 @@ logged, and a <code class="docutils literal notranslate"><span class="pre">stop_
 <ul class="simple">
 <li><p>the last timestep is shortened automatically if needed so the solver lands
 exactly on <code class="docutils literal notranslate"><span class="pre">stop_time</span></code></p></li>
-<li><p>each step solves for the state at <span class="math notranslate nohighlight">\(t^n + \theta\Delta t\)</span>, so
-time-dependent sources and boundary conditions (including on/off windows) are
-evaluated there: at the end of the step for backward Euler and at the
-midpoint for Crank-Nicolson (see <a class="reference internal" href="../theory/time_discretization.html"><span class="doc">Time Discretization</span></a>)</p></li>
+<li><p>a theta-scheme step solves for the state at <span class="math notranslate nohighlight">\(t^n + \theta\Delta t\)</span> and
+a BDF2 step for the state at <span class="math notranslate nohighlight">\(t^{n+1}\)</span>. Time-dependent sources and
+boundary conditions (including on/off windows) are evaluated there: at the
+end of the step for backward Euler and BDF2 and at the midpoint for
+Crank-Nicolson (see <a class="reference internal" href="../theory/time_discretization.html"><span class="doc">Time Discretization</span></a>)</p></li>
 <li><p>pre- and post-advance callbacks, if registered, are called around each
 internal timestep</p></li>
 </ul>
@@ -833,7 +887,7 @@ manual loop.</p>
 </div>
 </section>
 <section id="using-an-explicit-python-timestep-loop">
-<h2><span class="section-number">22.4. </span>Using an Explicit Python Timestep Loop<a class="headerlink" href="#using-an-explicit-python-timestep-loop" title="Link to this heading"></a></h2>
+<h2><span class="section-number">22.5. </span>Using an Explicit Python Timestep Loop<a class="headerlink" href="#using-an-explicit-python-timestep-loop" title="Link to this heading"></a></h2>
 <p>You can also drive the transient manually with <code class="xref py py-meth docutils literal notranslate"><span class="pre">Advance()</span></code>.</p>
 <p>This is useful when:</p>
 <ul class="simple">
@@ -868,7 +922,9 @@ manual loop.</p>
 <ul class="simple">
 <li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code> must be called before the first <code class="xref py py-meth docutils literal notranslate"><span class="pre">Advance()</span></code></p></li>
 <li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">SetTimeStep()</span></code> and <code class="xref py py-meth docutils literal notranslate"><span class="pre">SetTheta()</span></code> act on subsequent calls to
-<code class="xref py py-meth docutils literal notranslate"><span class="pre">Advance()</span></code></p></li>
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">Advance()</span></code>. A BDF2 solver rejects <code class="xref py py-meth docutils literal notranslate"><span class="pre">SetTheta()</span></code> and a step
+that grows by a factor of <span class="math notranslate nohighlight">\(1 + \sqrt{2}\)</span> or more, so the jump from
+<code class="docutils literal notranslate"><span class="pre">1.0e-4</span></code> to <code class="docutils literal notranslate"><span class="pre">5.0e-4</span></code> in the example above needs intermediate steps</p></li>
 <li><p>in a manual loop, <em>you</em> decide when to stop</p></li>
 <li><p>in a manual loop, <code class="docutils literal notranslate"><span class="pre">stop_time</span></code> is not the main control variable unless you
 choose to use it in your own Python logic</p></li>
@@ -893,7 +949,7 @@ time march is conceptually fixed and Python only needs hooks. A manual
 </div>
 </section>
 <section id="balance-reporting">
-<h2><span class="section-number">22.5. </span>Balance Reporting<a class="headerlink" href="#balance-reporting" title="Link to this heading"></a></h2>
+<h2><span class="section-number">22.6. </span>Balance Reporting<a class="headerlink" href="#balance-reporting" title="Link to this heading"></a></h2>
 <p><code class="xref py py-meth docutils literal notranslate"><span class="pre">TransientSolver.ComputeBalanceTable()</span></code> returns a global timestep balance
 summary that includes:</p>
 <ul class="simple">
@@ -904,7 +960,10 @@ summary that includes:</p>
 </ul>
 <p>The rates are evaluated at <span class="math notranslate nohighlight">\(t^n + \theta\Delta t\)</span>, where the theta scheme
 satisfies the discrete balance exactly, so the inventory residual is at the level
-of the iterative tolerances for any <code class="docutils literal notranslate"><span class="pre">theta</span></code>. This is often the most direct way
+of the iterative tolerances for any <code class="docutils literal notranslate"><span class="pre">theta</span></code>. For BDF2 the rates are evaluated
+at the end of the step, and the predicted inventory change includes the change
+carried over from the previous step (see <a class="reference internal" href="../theory/time_discretization.html"><span class="doc">Time Discretization</span></a>).
+The inventory residual is again at the level of the iterative tolerances. This is often the most direct way
 to check that a transient step is behaving sensibly. Pass
 <code class="docutils literal notranslate"><span class="pre">compute_balance=True</span></code> to print this table after every timestep, as the
 steady-state and k-eigenvalue solvers print theirs after <code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code>.</p>

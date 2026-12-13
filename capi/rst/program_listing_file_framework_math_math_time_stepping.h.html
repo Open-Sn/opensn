@@ -119,6 +119,25 @@
 <span class="cm"> */</span>
 <span class="kt">bool</span><span class="w"> </span><span class="nf">IsTimeInWindow</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">time</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">start_time</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">end_time</span><span class="p">);</span>
 
+<span class="cm">/**</span>
+<span class="cm"> * Coefficients of a variable-step BDF2 step written as a backward-Euler solve.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The step from t^n to t^n + dt solves (y^{n+1} - y_hat) / (theta dt) = f(y^{n+1}, t^{n+1}) with</span>
+<span class="cm"> * y_hat = (1 + history_weight) y^n - history_weight y^{n-1}.</span>
+<span class="cm"> */</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">BDF2StepCoefficients</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">theta</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0</span><span class="p">;</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">history_weight</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Returns the BDF2 coefficients of a step of size dt that follows a step of size dt_prev. With</span>
+<span class="cm"> * dt_prev = 0 there is no previous step, and the coefficients give backward Euler. The method is</span>
+<span class="cm"> * zero-stable for dt / dt_prev &lt; 1 + sqrt(2).</span>
+<span class="cm"> */</span>
+<span class="n">BDF2StepCoefficients</span><span class="w"> </span><span class="nf">ComputeBDF2StepCoefficients</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">dt</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">dt_prev</span><span class="p">);</span>
+
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>
 </pre></div>
 </div>

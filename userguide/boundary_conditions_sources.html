@@ -340,8 +340,8 @@ time interval with <code class="docutils literal notranslate"><span class="pre">
 <li><p><code class="docutils literal notranslate"><span class="pre">time</span> <span class="pre">&gt;=</span> <span class="pre">start_time</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">time</span> <span class="pre">&lt;=</span> <span class="pre">end_time</span></code></p></li>
 </ul>
-<p>where <code class="docutils literal notranslate"><span class="pre">time</span></code> is the evaluation time of the step, <span class="math notranslate nohighlight">\(t^{n+\theta}\)</span> (see
-<a class="reference internal" href="../theory/time_discretization.html"><span class="doc">Time Discretization</span></a>). Both ends of the window are inclusive,
+<p>where <code class="docutils literal notranslate"><span class="pre">time</span></code> is the evaluation time of the step, <span class="math notranslate nohighlight">\(t^{n+\theta}\)</span> for the
+theta scheme and <span class="math notranslate nohighlight">\(t^{n+1}\)</span> for BDF2 (see <a class="reference internal" href="../theory/time_discretization.html"><span class="doc">Time Discretization</span></a>). Both ends of the window are inclusive,
 and the comparisons allow a relative round-off tolerance of <span class="math notranslate nohighlight">\(10^{-12}\)</span>, so
 a time accumulated from repeated steps (for example twenty steps of 0.05) is
 treated the same as the exact time.</p>
@@ -545,8 +545,8 @@ clearer model.</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">time</span> <span class="pre">&gt;=</span> <span class="pre">start_time</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">time</span> <span class="pre">&lt;=</span> <span class="pre">end_time</span></code></p></li>
 </ul>
-<p>where <code class="docutils literal notranslate"><span class="pre">time</span></code> is the evaluation time of the step, <span class="math notranslate nohighlight">\(t^{n+\theta}\)</span> (see
-<a class="reference internal" href="../theory/time_discretization.html"><span class="doc">Time Discretization</span></a>). Both ends of the window are inclusive,
+<p>where <code class="docutils literal notranslate"><span class="pre">time</span></code> is the evaluation time of the step, <span class="math notranslate nohighlight">\(t^{n+\theta}\)</span> for the
+theta scheme and <span class="math notranslate nohighlight">\(t^{n+1}\)</span> for BDF2 (see <a class="reference internal" href="../theory/time_discretization.html"><span class="doc">Time Discretization</span></a>). Both ends of the window are inclusive,
 and the comparisons allow a relative round-off tolerance of <span class="math notranslate nohighlight">\(10^{-12}\)</span>, so
 a time accumulated from repeated steps (for example twenty steps of 0.05) is
 treated the same as the exact time.</p>

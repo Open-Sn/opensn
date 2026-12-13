@@ -122,6 +122,9 @@
 <span class="c1">/// ComputeFissionProduction of a whole flux-moment vector `phi` in the problem's layout.</span>
 <span class="kt">double</span><span class="w"> </span><span class="nf">ComputeFissionProduction</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">phi</span><span class="p">);</span>
 
+<span class="c1">/// Global particle inventory, the integral of sum_g phi_g / v_g, of a scalar flux. Collective.</span>
+<span class="kt">double</span><span class="w"> </span><span class="nf">ComputeParticleInventory</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">phi</span><span class="p">);</span>
+
 <span class="cm">/**</span>
 <span class="cm"> * Fission production of each fissionable local cell divided by the sum of these productions over</span>
 <span class="cm"> * all ranks, in local cell order. The sources of all ranks sum to one in every coordinate system.</span>

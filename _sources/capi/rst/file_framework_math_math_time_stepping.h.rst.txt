@@ -44,6 +44,13 @@ Namespaces
 - :ref:`namespace_opensn`
 
 
+Classes
+-------
+
+
+- :ref:`exhale_struct_structopensn_1_1_b_d_f2_step_coefficients`
+
+
 Enums
 -----
 
@@ -54,6 +61,8 @@ Enums
 Functions
 ---------
 
+
+- :ref:`exhale_function_namespaceopensn_1a5d6b8934f91d699be10ab3d39131979c`
 
 - :ref:`exhale_function_namespaceopensn_1a31d583831768c76836e411c0bdb158a5`
 
