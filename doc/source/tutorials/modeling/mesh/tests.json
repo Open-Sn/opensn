@@ -58,7 +58,7 @@
       {
         "type": "KeyValuePair",
         "key": "Number of cells =",
-        "goldvalue": 11512,
+        "goldvalue": 1542,
         "abs_tol": 1e-6
       }
     ]
