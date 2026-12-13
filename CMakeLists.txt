@@ -173,7 +173,7 @@ if((OPENSN_USE_GPU_AWARE_MPI AND OPENSN_WITH_GPU) OR (OPENSN_WITH_PYTHON AND OPE
   set(MPI_DETERMINE_LIBRARY_VERSION TRUE)
 endif()
 find_package(MPI REQUIRED)
-find_package(mpicpp-lite 3.1 REQUIRED)
+find_package(mpicpp-lite 3.1.3 REQUIRED)
 if(OPENSN_USE_GPU_AWARE_MPI)
   if(OPENSN_WITH_GPU)
     include(OpenSnGPUAwareMPI)
