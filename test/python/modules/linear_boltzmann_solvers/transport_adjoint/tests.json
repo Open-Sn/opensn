@@ -1886,6 +1886,18 @@
       },
       {
         "type": "KeyValuePair",
+        "key": "ORIENT_LAST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_FIRST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
         "key": "ORIENT_ODD_MOMENTS_SIGNIFICANT=",
         "goldvalue": 1.0,
         "abs_tol": 0.0
@@ -1981,6 +1993,18 @@
       },
       {
         "type": "KeyValuePair",
+        "key": "ORIENT_LAST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_FIRST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
         "key": "ORIENT_ODD_MOMENTS_SIGNIFICANT=",
         "goldvalue": 1.0,
         "abs_tol": 0.0
@@ -2071,6 +2095,18 @@
       {
         "type": "KeyValuePair",
         "key": "ORIENT_UNCOLLIDED_PLANE_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_LAST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_FIRST_COLLISION_REL_DIFF=",
         "goldvalue": 0.0,
         "abs_tol": 1e-09
       },
@@ -2228,6 +2264,96 @@
         "key": "BNDRY_SRC_REL_DIFF=",
         "goldvalue": 0.0,
         "abs_tol": 1e-09
+      }
+    ]
+  },
+  {
+    "file": "adjoint_point_detector_split.py",
+    "comment": "Point detector on the two-dimensional test case of Turcksin et al. (2010), point of interest r1 = (19.1, 19.1) cm behind the absorber: duality of the point value, the uncollided (last-collided) and collided split of the adjoint flux of a point source, and the collided response written with the last and with the first collision. All are identities, checked to the solver tolerance.",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "PT_DUALITY_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT_SPLIT_ADJ_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT_UNCOLLIDED_DUALITY_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT_LAST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT_FIRST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT_COLLISION_FORMS_SIGNIFICANT=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      }
+    ]
+  },
+  {
+    "file": "adjoint_point_detector_split.py",
+    "comment": "Point detector on the two-dimensional test case of Turcksin et al. (2010), point of interest r2 = (7.1, 10.1) cm inside the absorber: duality of the point value, the uncollided (last-collided) and collided split of the adjoint flux of a point source, and the collided response written with the last and with the first collision. All are identities, checked to the solver tolerance.",
+    "outfileprefix": "adjoint_point_detector_split_2",
+    "args": [
+      "point=2"
+    ],
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "PT_DUALITY_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT_SPLIT_ADJ_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT_UNCOLLIDED_DUALITY_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT_LAST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT_FIRST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT_COLLISION_FORMS_SIGNIFICANT=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
       }
     ]
   }

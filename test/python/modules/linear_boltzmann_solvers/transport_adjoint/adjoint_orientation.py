@@ -58,13 +58,23 @@ g. Collided-uncollided split.
      ORIENT_UNCOLLIDED_DUALITY_REL_DIFF: |R_u,adj / R_u,fwd - 1| for the uncollided response.
      ORIENT_UNCOLLIDED_PLANE_MAX_ERR: psi_u psi_adj_u is also conserved (the collision terms
        cancel), so its flow through the three planes equals R_u.
+     ORIENT_LAST_COLLISION_REL_DIFF: the collided response written with the last collision,
+       R - R_u = <psi, S^T psi_adj_u> = sum over materials and degrees of
+       sigma_s,ell (2 ell + 1) sum_m int phi_lm phi_adj_u,lm dV,
+       evaluated by CrossSectionSensitivityPostprocessor from the forward moments and the moments
+       of the uncollided adjoint. The odd degrees contribute, so this is another check of the
+       sign of the odd adjoint moments against a reference made of scalar fluxes only.
+     ORIENT_FIRST_COLLISION_REL_DIFF: the same response written with the first collision,
+       R - R_u = <psi_adj, S psi_u>, from the moments of the uncollided forward flux and of the
+       adjoint.
      ORIENT_COLLIDED_FRACTION: (R - R_u) / R, which shows that both parts matter (not checked).
 ORIENT_ODD_MOMENTS_SIGNIFICANT is 1 if the largest odd adjoint moment is at least 5% of the largest
 adjoint moment, so the odd checks are not vacuous.
 
 Sensitivity to defects: without the odd-ell sign change of the moments, ORIENT_RECIP_ODD_ERR and
-ORIENT_D2M_ODD_ERR are 2 and the sign anchor fails. Without the exchange of opposite angular
-fluxes, ORIENT_RECIP_PSI_ERR, ORIENT_D2M_ODD_ERR, and the plane flows are of order 1.
+ORIENT_D2M_ODD_ERR are 2, the sign anchor fails, and the two collision forms are wrong. Without the
+exchange of opposite angular fluxes, ORIENT_RECIP_PSI_ERR, ORIENT_D2M_ODD_ERR, and the plane flows
+are of order 1.
 """
 
 import os
@@ -85,6 +95,7 @@ from pyopensn.aquad import (
 from pyopensn.fieldfunc import FieldFunctionInterpolationVolume
 from pyopensn.logvol import RPPLogicalVolume
 from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.post import CrossSectionSensitivityPostprocessor
 from pyopensn.response import ResponseEvaluator
 from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
 from pyopensn.source import VolumetricSource
@@ -239,6 +250,7 @@ if __name__ == "__main__":
     surfaces = list(interior)
 
     forward = solve(False, volume_a)
+    forward.WriteFluxMoments(PREFIX + "F_phi_")
     forward.WriteSurfaceAngularFluxes(PREFIX + "F_", interior_surfaces=interior)
     tilde = solve(False, volume_b)
     adjoint = solve(True, volume_b)
@@ -341,6 +353,26 @@ if __name__ == "__main__":
     r_u_adj = integral(scalar_flux(adjoint_u), volume_a)
     plane_u_err = max(abs(flows_u[name]["total"] / r_u_fwd - 1.0) for name in between)
 
+    def collision_integral(adjoint_problem, forward_moments):
+        """sum over materials and degrees of sigma_s,ell (2 ell + 1) sum_m int phi_lm phi_adj_lm."""
+        total = 0.0
+        for blocks, (_, sigma_s) in (([0, 1, 2], BACKGROUND), ([3], BLOCK)):
+            postprocessor = CrossSectionSensitivityPostprocessor(
+                problem=adjoint_problem,
+                sensitivity_type="scatter",
+                block_ids=blocks,
+                from_group=0,
+                to_group=0,
+                forward_flux_moments=forward_moments,
+            )
+            postprocessor.Execute()
+            total += float(np.dot(sigma_s, postprocessor.GetValue()[0]))
+        return total
+
+    r_collided = r_fwd - r_u_fwd
+    last_collision = collision_integral(adjoint_u, PREFIX + "F_phi_")
+    first_collision = collision_integral(adjoint, PREFIX + "Fu_phi_")
+
     odd_significant = int(scale["odd"] >= 0.05 * max(scale["even"], scale["odd"]))
 
     if rank == 0:
@@ -360,6 +392,8 @@ if __name__ == "__main__":
         print(f"ORIENT_SPLIT_ADJ_ERR={split_adj:.6e}")
         print(f"ORIENT_UNCOLLIDED_DUALITY_REL_DIFF={abs(r_u_adj / r_u_fwd - 1.0):.6e}")
         print(f"ORIENT_UNCOLLIDED_PLANE_MAX_ERR={plane_u_err:.6e}")
+        print(f"ORIENT_LAST_COLLISION_REL_DIFF={abs(last_collision / r_collided - 1.0):.6e}")
+        print(f"ORIENT_FIRST_COLLISION_REL_DIFF={abs(first_collision / r_collided - 1.0):.6e}")
         print(f"ORIENT_COLLIDED_FRACTION={1.0 - r_u_fwd / r_fwd:.6e}")
         print(f"ORIENT_ODD_MOMENTS_SIGNIFICANT={odd_significant}")
 
