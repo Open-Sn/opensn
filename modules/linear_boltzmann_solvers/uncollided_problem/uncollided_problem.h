@@ -941,9 +941,11 @@ protected:
   /// True when every vertex of the cell lies on the inner side of the plane of every face.
   bool IsConvex(const Cell& cell) const;
 
+  /// Sweeps the bulk region of a source point, in chunks of cells in sweep order.
   void SweepBulkRegion(const SourcePoint& source_point);
 
-  UncollidedMatrices ComputeUncollidedIntegrals(const Cell& cell, const Vector3& pt_loc);
+  /// Volume and surface integrals of the uncollided operator of a cell for a source point.
+  UncollidedMatrices ComputeUncollidedIntegrals(const Cell& cell, const Vector3& pt_loc) const;
 
   void UpdateBalance(const SourcePoint& source_point);
 
