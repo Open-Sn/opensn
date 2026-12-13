@@ -124,6 +124,43 @@
     ]
   },
   {
+    "file": "fixed_source_2d_current_state_fd.py",
+    "comment": "2D three-group fixed-source sigma_t and P0/P1 downscatter sensitivities with two groupsets (one group and two groups) on different quadratures. Both terms from files match central differences of the response; the adjoint term from the current adjoint solution and the forward term from the current forward solution match the file results over all groups, moments, and two logical volumes. A current-state angular-flux term without save_angular_flux is rejected.",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_CURRENT_STATE_2D_SIGMA_T_FD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_CURRENT_STATE_2D_SCATTER_FD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_CURRENT_STATE_2D_ADJOINT_CURRENT_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_CURRENT_STATE_2D_FORWARD_CURRENT_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_CURRENT_STATE_2D_UNSAVED_PSI_REJECTED=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
     "file": "scatter_relative_adjoint_mode.py",
     "comment": "1D reflective infinite-medium absolute and relative scatter sensitivities with asymmetric scattering, computed in adjoint and in forward mode",
     "num_procs": 1,
@@ -352,6 +389,48 @@
         "key": "XS_SENS_FISSION_OP_SCATTER_REL_ERR=",
         "goldvalue": 0.0,
         "abs_tol": 1e-08
+      }
+    ]
+  },
+  {
+    "file": "fixed_source_2d_current_state_fd.py",
+    "comment": "GPU variant of fixed_source_2d_current_state_fd.py.",
+    "outfileprefix": "fixed_source_2d_current_state_fd_gpu",
+    "num_procs": 2,
+    "requires_gpu": true,
+    "args": [
+      "use_gpus=True"
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_CURRENT_STATE_2D_SIGMA_T_FD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_CURRENT_STATE_2D_SCATTER_FD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_CURRENT_STATE_2D_ADJOINT_CURRENT_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_CURRENT_STATE_2D_FORWARD_CURRENT_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_CURRENT_STATE_2D_UNSAVED_PSI_REJECTED=",
+        "goldvalue": 1,
+        "abs_tol": 0
       }
     ]
   }
