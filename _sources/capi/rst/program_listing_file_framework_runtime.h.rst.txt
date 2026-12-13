@@ -41,6 +41,15 @@ Program Listing for File runtime.h
    extern std::filesystem::path input_path;
    extern unsigned int opensn_num_threads;
    
+   /**
+    * Parses a value of the ``OPENSN_NUM_THREADS`` environment variable.
+    *
+    * The value must be a positive decimal integer that fits in ``unsigned int``, with no sign,
+    * whitespace, or other characters. A null pointer (the variable is unset) or any other value gives
+    * one thread.
+    */
+   unsigned int ParseOpenSnNumThreads(const char* value);
+   
    /// Initializes all necessary items
    int Initialize();
    

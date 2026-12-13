@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a55750edb9dfa00c7da9c7790dcae1680:
+
+Function opensn::ParseOpenSnNumThreads
+======================================
+
+- Defined in :ref:`file_framework_runtime.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ParseOpenSnNumThreads(const char *)
+   :project: opensn

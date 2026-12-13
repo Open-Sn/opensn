@@ -82,6 +82,8 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a2603b50ede73cc62a97d092346a976af`
 
+- :ref:`exhale_function_namespaceopensn_1a55750edb9dfa00c7da9c7790dcae1680`
+
 
 Variables
 ---------

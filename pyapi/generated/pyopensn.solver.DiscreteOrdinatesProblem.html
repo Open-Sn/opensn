@@ -1456,7 +1456,10 @@ or point sources or incoming-flux (isotropic or arbitrary) boundaries,
 and its cross sections cannot be replaced.</p></li>
 <li><p><strong>use_gpus</strong> (<em>bool</em><em>, </em><em>default=False</em>) – A flag specifying whether GPU acceleration is used for the sweep. Both
 <code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> sweep types support GPU acceleration. Time-dependent
-mode on GPUs requires <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code>.</p></li>
+mode on GPUs requires <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code>. With <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code> and
+<code class="docutils literal notranslate"><span class="pre">fused_aao_sweep=False</span></code>, each rank launches angle sets on a pool of host
+threads. <code class="docutils literal notranslate"><span class="pre">OPENSN_NUM_THREADS</span></code>, if set, caps its size. Otherwise the pool
+has one thread per angle set.</p></li>
 </ul>
 </dd>
 </dl>

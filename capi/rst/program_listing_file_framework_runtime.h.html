@@ -116,6 +116,15 @@
 <span class="k">extern</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">filesystem</span><span class="o">::</span><span class="n">path</span><span class="w"> </span><span class="n">input_path</span><span class="p">;</span>
 <span class="k">extern</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">opensn_num_threads</span><span class="p">;</span>
 
+<span class="cm">/**</span>
+<span class="cm"> * Parses a value of the ``OPENSN_NUM_THREADS`` environment variable.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The value must be a positive decimal integer that fits in ``unsigned int``, with no sign,</span>
+<span class="cm"> * whitespace, or other characters. A null pointer (the variable is unset) or any other value gives</span>
+<span class="cm"> * one thread.</span>
+<span class="cm"> */</span>
+<span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">ParseOpenSnNumThreads</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">value</span><span class="p">);</span>
+
 <span class="c1">/// Initializes all necessary items</span>
 <span class="kt">int</span><span class="w"> </span><span class="nf">Initialize</span><span class="p">();</span>
 

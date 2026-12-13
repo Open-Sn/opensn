@@ -64,7 +64,7 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a7663509cae88ed8876c4c9b9ecd4f7f8`
 
-- :ref:`exhale_function_namespaceopensn_1a2307869f87dea8878f5517e606304114`
-
 - :ref:`exhale_function_namespaceopensn_1ac9af54cadc5e292322119e5fa1e2bb90`
+
+- :ref:`exhale_function_namespaceopensn_1a2307869f87dea8878f5517e606304114`
 
