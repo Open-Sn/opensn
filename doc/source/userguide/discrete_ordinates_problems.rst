@@ -1233,9 +1233,8 @@ uncollided source in a species' groups is added to that species'
 ``outflow_rate``, which is also reported on its own as the species'
 ``uncollided_outflow_rate``, in the table of
 :py:meth:`ComputeBalanceTable` and in its Python dictionary. The species'
-``uncollided_outflow_rate`` values add up to the total's. As in the total, the
-production is scaled by the integral measure of the call and the outflow is
-not.
+``uncollided_outflow_rate`` values add up to the total's. As in the total,
+neither uncollided rate is scaled by the integral measure of the call.
 
 A file that holds neither dataset, as one written before they existed does, is
 refused when the collided problem loads it if the problem's groups have
