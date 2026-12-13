@@ -117,6 +117,53 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  slepc:
+    name: "slepc ${{ matrix.compiler }}"
+    runs-on: [self-hosted]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - compiler: gcc/16.2.0
+            tag: gcc-16
+    steps:
+      - uses: actions/checkout@v7
+      - name: build
+        shell: bash
+        run: |
+          # The stack module sets SLEPC_DIR, where CMake finds SLEPc.
+          module load opensn/${{ matrix.compiler }}
+          mkdir build && cd build && cmake -DOPENSN_WITH_SLEPC=ON -DOPENSN_WITH_PYTHON_MODULE=ON .. && make -j && cd ..
+      - name: test
+        shell: bash
+        run: |
+          module load opensn/${{ matrix.compiler }}
+          mkdir -p "$RUNNER_TEMP/logs"
+          test/run_tests -d test/python -j 32 -v 1 -w 3 --slepc \
+            --run-log "$RUNNER_TEMP/logs/nightly_slepc_${{ matrix.tag }}_log.txt"
+      - name: test unit
+        shell: bash
+        run: |
+          module load opensn/${{ matrix.compiler }}
+          build/test/opensn-unit
+      - name: upload test logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nightly-logs-slepc-${{ matrix.tag }}
+          path: ${{ runner.temp }}/logs/*_log.txt
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: upload failed test files
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: nightly-failed-test-files-slepc-${{ matrix.tag }}
+          path: |
+            test/**/out/*.files
+          if-no-files-found: ignore
+          retention-days: 7
+
   cuda:
     name: "${{ matrix.compiler }}"
     runs-on: [self-hosted, cuda]
