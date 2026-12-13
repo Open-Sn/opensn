@@ -25,7 +25,9 @@ around each source unless named):
       through that face and the half of the strength that leaves directly are part of the
       outflow.
   FR  forward, A (1, 0.35), xmin reflecting, so the outflow includes the projected reflected
-      image (generated with OPENSN_NUM_THREADS from tests.json); no one-group files.
+      image (generated with OPENSN_NUM_THREADS from tests.json). The image of each group is
+      projected with that group's cross section, so the one-group files also check that the
+      image's outflow is booked to its own group.
   AN  adjoint, A (1, 0): an adjoint source in the neutron group only.
   AB  adjoint, A (0.4, 1).
   FO  forward, A (1, 2^-53) and B (0.5, 2^-53); no one-group files.
@@ -122,7 +124,7 @@ CASES = {
     "FN": (False, [(A, (1.0, 0.0))], False, False, True),
     "FB": (False, [(A, (1.0, 0.35)), (B, (0.5, 0.75))], False, False, True),
     "FS": (False, [(T, (1.0, 0.35))], True, False, True),
-    "FR": (False, [(A, (1.0, 0.35))], False, True, False),
+    "FR": (False, [(A, (1.0, 0.35))], False, True, True),
     "AN": (True, [(A, (1.0, 0.0))], False, False, True),
     "AB": (True, [(A, (0.4, 1.0))], False, False, True),
     "FO": (False, [(A, (1.0, TINY)), (B, (0.5, TINY))], False, False, False),
