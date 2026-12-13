@@ -491,21 +491,22 @@ GetPETScConvergedReasonstring(KSPConvergedReason reason)
   std::stringstream ostr;
   switch (reason)
   {
+    // PETSc 3.24 renamed these reasons. The strings keep the old names, so the output does not
+    // depend on the PETSc version.
 #if PETSC_VERSION_LT(3, 24, 0)
     case KSP_CONVERGED_RTOL_NORMAL:
-      ostr << "KSP_CONVERGED_RTOL_NORMAL";
-      break;
-    case KSP_CONVERGED_ATOL_NORMAL:
-      ostr << "KSP_CONVERGED_ATOL_NORMAL";
-      break;
 #else
     case KSP_CONVERGED_RTOL_NORMAL_EQUATIONS:
-      ostr << "KSP_CONVERGED_RTOL_NORMAL_EQUATIONS";
-      break;
-    case KSP_CONVERGED_ATOL_NORMAL_EQUATIONS:
-      ostr << "KSP_CONVERGED_ATOL_NORMAL_EQUATIONS";
-      break;
 #endif
+      ostr << "KSP_CONVERGED_RTOL_NORMAL";
+      break;
+#if PETSC_VERSION_LT(3, 24, 0)
+    case KSP_CONVERGED_ATOL_NORMAL:
+#else
+    case KSP_CONVERGED_ATOL_NORMAL_EQUATIONS:
+#endif
+      ostr << "KSP_CONVERGED_ATOL_NORMAL";
+      break;
     case KSP_CONVERGED_RTOL:
       ostr << "KSP_CONVERGED_RTOL";
       break;
@@ -601,13 +602,13 @@ GetPETScConvergedReasonstring(SNESConvergedReason reason)
       break;
 #if PETSC_VERSION_LT(3, 25, 0)
     case SNES_DIVERGED_FNORM_NAN:
-      ostr << "SNES_DIVERGED_FNORM_NAN";
-      break;
 #else
     case SNES_DIVERGED_FUNCTION_NANORINF:
-      ostr << "SNES_DIVERGED_FUNCTION_NANORINF";
-      break;
 #endif
+      // PETSc 3.25 renamed this reason. The string keeps the old name, so the output does not
+      // depend on the PETSc version.
+      ostr << "SNES_DIVERGED_FNORM_NAN";
+      break;
     case SNES_DIVERGED_MAX_IT:
       ostr << "SNES_DIVERGED_MAX_IT";
       break;
