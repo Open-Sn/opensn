@@ -1214,13 +1214,35 @@ recombined total:
    \Phi = \Phi^u + \Phi^c.
 
 The uncollided HDF5 file also stores its production, removal, and outflow
-rates. The steady-state solver incorporates the uncollided production and
-outflow when reporting the combined problem balance. Reflected image sources
-are projected directly from ray traces evaluated at every finite-element
-volume quadrature point and are not near-source corrected. The generator
-stores the integrated vacuum outflow for combined balance accounting. The
-near-source correction rescales the physical source's uncollided flux moments
-and outgoing currents together, as specified by the published algorithm.
+rates as scalar attributes. The steady-state solver incorporates the uncollided
+production and outflow when reporting the combined problem balance. Reflected
+image sources are projected directly from ray traces evaluated at every
+finite-element volume quadrature point and are not near-source corrected. The
+generator stores the integrated vacuum outflow for combined balance accounting.
+The near-source correction rescales the physical source's uncollided flux
+moments and outgoing currents together, as specified by the published
+algorithm.
+
+The generator also writes the production and outflow rates in each group, as
+the datasets ``production by group`` and ``out-flow by group``, one entry per
+group. They sum to the scalar attributes up to the order of summation, which are
+computed as before. A problem whose groups have particle types (see
+:doc:`materials_xs`) uses them to split the uncollided rates by species: the
+uncollided source in a species' groups is added to that species'
+``production_rate``, and the uncollided outflow in those groups to its
+``outflow_rate``, which is also reported on its own as the species'
+``uncollided_outflow_rate``, in the table of
+:py:meth:`ComputeBalanceTable` and in its Python dictionary. The species'
+``uncollided_outflow_rate`` values add up to the total's. As in the total, the
+production is scaled by the integral measure of the call and the outflow is
+not.
+
+A file that holds neither dataset, as one written before they existed does, is
+refused when the collided problem loads it if the problem's groups have
+particle types; regenerate the file. A problem without particle types accepts
+such a file and ignores the datasets of one that has them. A file that holds
+only one of the two datasets, or a dataset whose length differs from the number
+of groups, is refused for every problem.
 
 The PWLD flux can be negative on the outgoing faces of optically thick cells at
 a vacuum boundary, far from the source where the uncollided flux is small. The
