@@ -2694,9 +2694,11 @@ WrapTransient(py::module& slv)
         Each later step must grow by less than a factor of :math:`1 + \sqrt{2}`, the limit of
         stability. In :meth:`Advance`, a step that grows by this factor or more raises an
         error. :meth:`Execute` limits each step to twice the previous one, so after a shorter
-        step the steps double until they reach ``dt``. After a step whose transport solve
-        raises an error, the next step is a backward-Euler step. A step rejected before its
-        solve, such as a step that grows too much, keeps the history. BDF2 stores one more
+        step the steps double until they reach ``dt``. A step that raises an error during or
+        after its transport solve drops the history, so the next step is a backward-Euler
+        step. If the error marked the angular flux as mixed, the problem first needs the
+        recovery that :meth:`Advance` describes. A step rejected before its solve, such as a
+        step that grows too much, keeps the history. BDF2 stores one more
         level of the angular flux, scalar flux, and precursors than the theta scheme.
     initial_state : str, optional, default="existing"
         Initial state for the transient solve. Allowed values: existing, zero.

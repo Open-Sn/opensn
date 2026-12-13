@@ -358,6 +358,8 @@ TransientSolver::InitializeSolver()
   std::vector<double>().swap(precursor_history_local_);
   history_dt_ = 0.0;
   last_history_weight_ = 0.0;
+  // phi_prev_local_ is set to the initial state below, so the last step can no longer be balanced.
+  last_dt_ = 0.0;
 
   // A failed restart read throws rather than continuing from a partly read state.
   if (not options.restart.read_path.empty())
@@ -859,7 +861,8 @@ TransientSolver::ReadRestartData()
       if (history_dt_ <= 0.0)
         return read;
       // The size of each dataset is checked before it is read, so that a malformed file cannot make
-      // the reader allocate an arbitrary amount of memory.
+      // the reader allocate an arbitrary amount of memory. Only the dataset is read, never an
+      // attribute of the same name.
       const auto read_history =
         [&](const std::string& name, std::vector<double>& history, size_t expected_size)
       {
@@ -873,7 +876,7 @@ TransientSolver::ReadRestartData()
                                 GetName() + ": restart dataset `" + name + "` has size " +
                                   std::to_string(size) + " but expected " +
                                   std::to_string(expected_size) + ".");
-        read &= H5ReadDataset1D<double>(file_id, name, history);
+        read &= H5ReadDataset1DRanges<double>(file_id, name, {{0, size}}, history);
       };
       // The angular flux history is stored in nodal order (PsiLocalStorage::GetNodalVector). The
       // problem reads its own angular flux after this, so the expected size comes from the layout.
@@ -886,10 +889,18 @@ TransientSolver::ReadRestartData()
       read_history("bdf2_phi_history", phi_history_local_, do_problem_->GetPhiNewLocal().Size());
       phi_history_local_ =
         do_problem_->GetFluxMomentLayout().FromNodeMomentGroupOrder(phi_history_local_);
+      // Each rank reads its own file, so a rank-local fallback to backward Euler would make the
+      // ranks take different steps. The writer stores the precursor history whenever the problem
+      // has precursors and uses them, so here it is required, and its absence fails on every rank.
+      const size_t precursor_size = do_problem_->GetPrecursorsNewLocal().size();
+      if (do_problem_->GetOptions().use_precursors and precursor_size > 0)
+        OpenSnInvalidArgumentIf(not H5Has(file_id, "bdf2_precursor_history"),
+                                GetName() +
+                                  ": the BDF2 restart data has no precursor history, but the "
+                                  "problem uses precursors. Set use_precursors to the value it had "
+                                  "when the restart data was written.");
       if (H5Has(file_id, "bdf2_precursor_history"))
-        read_history("bdf2_precursor_history",
-                     precursor_history_local_,
-                     do_problem_->GetPrecursorsNewLocal().size());
+        read_history("bdf2_precursor_history", precursor_history_local_, precursor_size);
       return read;
     });
 
