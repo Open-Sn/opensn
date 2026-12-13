@@ -173,13 +173,6 @@ Contains(const std::string& text, const std::string& part)
   return text.find(part) != std::string::npos;
 }
 
-/// True when the message ends with `tail`; OpenSn's error macros put the function name before it.
-bool
-EndsWith(const std::string& message, const std::string& tail)
-{
-  return message.ends_with(tail);
-}
-
 /// The message of the exception of type T that `f` throws; fails the test when it throws none.
 template <typename T, typename F>
 std::string
@@ -479,10 +472,9 @@ TEST(ParticleSpeciesAbsorptionTest, OpenMCParticleTypesAreChecked)
   {
     const auto message =
       MessageOf<std::invalid_argument>([&] { LoadOpenMC(kOpenMCH2, types, &path); });
-    EXPECT_TRUE(EndsWith(message,
-                         "particle_types has " + std::to_string(types.size()) + " entries, but " +
-                           path + " has 2 groups. Give one particle type per group."))
-      << message;
+    EXPECT_EQ(message,
+              "particle_types has " + std::to_string(types.size()) + " entries, but " + path +
+                " has 2 groups. Give one particle type per group.");
   }
 
   // Exact lower-case names of the four species; "unknown" is not a name to give.
@@ -490,11 +482,9 @@ TEST(ParticleSpeciesAbsorptionTest, OpenMCParticleTypesAreChecked)
   {
     const auto message =
       MessageOf<std::invalid_argument>([&] { LoadOpenMC(kOpenMCH2, {"neutron", name}, &path); });
-    EXPECT_TRUE(
-      EndsWith(message,
-               ": Unknown particle type \"" + name +
-                 "\" in particle_types. Expected neutron, photon, electron, or positron."))
-      << message;
+    EXPECT_EQ(message,
+              "Unknown particle type \"" + name +
+                "\" in particle_types. Expected neutron, photon, electron, or positron.");
   }
 
   // Fission data must vanish outside the neutron groups, as for native files.
@@ -713,16 +703,14 @@ TEST(ParticleSpeciesAbsorptionTest, CombineRefusesUntypedCrossingTransfers)
 
   // An untyped input whose transfer 0 -> 1 crosses the combined species is refused, in either
   // order.
-  EXPECT_TRUE(EndsWith(
+  EXPECT_EQ(
     MessageOf<std::logic_error>([&] { MultiGroupXS::Combine({{typed, 0.5}, {untyped, 0.5}}); }),
-    ": Cross section 1 of the combination has no particle types but transfers from group 0 to "
-    "group "
-    "1, between neutron and photon groups of the combined cross section; label it."));
-  EXPECT_TRUE(EndsWith(
+    "Cross section 1 of the combination has no particle types but transfers from group 0 to group "
+    "1, between neutron and photon groups of the combined cross section; label it.");
+  EXPECT_EQ(
     MessageOf<std::logic_error>([&] { MultiGroupXS::Combine({{untyped, 0.5}, {typed, 0.5}}); }),
-    ": Cross section 0 of the combination has no particle types but transfers from group 0 to "
-    "group "
-    "1, between neutron and photon groups of the combined cross section; label it."));
+    "Cross section 0 of the combination has no particle types but transfers from group 0 to group "
+    "1, between neutron and photon groups of the combined cross section; label it.");
 
   // An untyped input with same-species transfers only, or with the crossing written as an
   // explicit 0.0, combines; the result has the species of the typed input and the absorption
