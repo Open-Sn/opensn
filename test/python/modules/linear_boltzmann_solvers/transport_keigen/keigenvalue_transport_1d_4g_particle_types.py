@@ -156,16 +156,14 @@ def solve(variant, max_iters, with_particle_types=True):
         boundary_conditions=[{"name": "zmin", "type": "reflecting"}],
         options={
             "use_precursors": False,
-            "ags_convergence_check": "l2",
-            "ags_tolerance": 1.0e-12,
-            "max_ags_iterations": 100,
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
             "deterministic_sweeps": DETERMINISTIC_SWEEPS,
         },
     )
     solver = PowerIterationKEigenSolver(problem=problem, k_tol=1.0e-12, max_iters=max_iters,
-                                        reset_phi0=True)
+                                        reset_phi0=True, ags_convergence_check="l2",
+                                        ags_tolerance=1.0e-12, max_ags_iterations=100)
     solver.Initialize()
     solver.Execute()
     return {

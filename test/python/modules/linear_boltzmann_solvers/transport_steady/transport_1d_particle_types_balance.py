@@ -188,8 +188,8 @@ def slab_problem(xs, source, faces="reflecting", adjoint=False):
     )
 
 
-def solve(problem, log_balance=False):
-    solver = SteadyStateSourceSolver(problem=problem, compute_balance=log_balance)
+def solve(problem, log_balance=False, **ags):
+    solver = SteadyStateSourceSolver(problem=problem, compute_balance=log_balance, **ags)
     solver.Initialize()
     solver.Execute()
     return solver.ComputeBalanceTable()
@@ -412,13 +412,11 @@ def groupsets_case():
             {"name": "zmax", "type": "isotropic", "group_strength": G4_INFLOW},
         ],
         options={
-            "ags_tolerance": 1.0e-12,
-            "max_ags_iterations": 100,
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
     )
-    table = solve(problem)
+    table = solve(problem, ags_tolerance=1.0e-12, max_ags_iterations=100)
     phi_int = flux_integrals(problem, num_groups=4)
     leakage = problem.ComputeLeakage(["zmin", "zmax"])
     net = [float(leakage["zmin"][g] + leakage["zmax"][g]) for g in range(4)]

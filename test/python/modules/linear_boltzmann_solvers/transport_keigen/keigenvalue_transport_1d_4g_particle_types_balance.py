@@ -145,9 +145,6 @@ def make_problem(groups, xs_map):
         boundary_conditions=[{"name": "zmin", "type": "reflecting"}],
         options={
             "use_precursors": False,
-            "ags_convergence_check": "l2",
-            "ags_tolerance": 1.0e-12,
-            "max_ags_iterations": 100,
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
@@ -181,6 +178,10 @@ def finite_max(values):
     return max(v if math.isfinite(v) else math.inf for v in values)
 
 
+# Across-groupset settings of both solvers
+AGS = {"ags_convergence_check": "l2", "ags_tolerance": 1.0e-12, "max_ags_iterations": 100}
+
+
 def run(solver_name, with_sigma_a):
     xs_map = [
         {"block_ids": [0], "xs": load_xs("fuel", with_sigma_a)},
@@ -189,11 +190,12 @@ def run(solver_name, with_sigma_a):
     if solver_name == "PI":
         problem = make_problem([(0, 1), (2, 3)], xs_map)
         solver = PowerIterationKEigenSolver(problem=problem, k_tol=1.0e-12, max_iters=1000,
-                                            reset_phi0=True)
+                                            reset_phi0=True, **AGS)
     else:
         problem = make_problem([(0, 3)], xs_map)
         solver = NonLinearKEigenSolver(problem=problem, nl_abs_tol=1.0e-12, nl_rel_tol=1.0e-12,
-                                       nl_max_its=100, l_abs_tol=1.0e-12, l_max_its=100)
+                                       nl_max_its=100, l_abs_tol=1.0e-12, l_max_its=100,
+                                       **AGS)
     solver.Initialize()
     solver.Execute()
     k = solver.GetEigenvalue()
