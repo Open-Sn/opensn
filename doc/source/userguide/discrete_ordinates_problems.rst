@@ -489,6 +489,15 @@ Current restrictions:
 * time-dependent problems support GPU acceleration only with ``sweep_type="AAH"``,
 * ``options.fused_aao_sweep=True`` requires ``sweep_type="AAH"``.
 
+With ``sweep_type="AAH"`` and the default all-at-once GPU scheduler
+(``fused_aao_sweep=False``), each rank sweeps its ready angle sets on a pool of
+host threads. Each thread launches one angle set on the GPU at a time and waits
+for it to finish. If ``OPENSN_NUM_THREADS`` is unset, the pool has one thread
+per angle set. If it is set, the pool has at most that many threads. A value
+that is not a positive decimal integer, such as ``0``, ``-1``, or ``8abc``,
+counts as ``1``. A pool smaller than the number of angle sets limits how many
+angle sets run on the GPU at once. The fused scheduler does not use this pool.
+
 Most users should treat this as a deployment choice after the base problem is
 already running correctly on the CPU.
 
