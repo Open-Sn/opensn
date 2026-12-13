@@ -123,6 +123,8 @@ BalanceTableToDict(const BalanceTable& table)
         rates["actual_inventory_change"] = species_table.actual_inventory_change.value();
       if (species_table.inventory_residual.has_value())
         rates["inventory_residual"] = species_table.inventory_residual.value();
+      if (species_table.uncollided_outflow_rate.has_value())
+        rates["uncollided_outflow_rate"] = species_table.uncollided_outflow_rate.value();
       species[py::str(ParticleTypeName(species_table.particle_type))] = rates;
     }
     values["species"] = species;
@@ -2123,7 +2125,8 @@ WrapLBS(py::module& slv)
         For a problem with an uncollided flux the arrays hold the leakage of the collided part
         alone, since the angular flux holds only that part. The uncollided outflow is the
         ``uncollided_outflow_rate`` of :py:meth:`ComputeBalanceTable`, in total over all
-        boundaries and groups.
+        boundaries and groups (and per species in its ``species`` entry for a problem whose
+        groups have particle types).
 
     Raises
     ------
@@ -2470,7 +2473,8 @@ WrapUncollidedSolver(py::module& slv)
         Existing uncollided problem instance.
     file_name : str
         Output HDF5 file containing uncollided flux moments, mesh and total
-        cross-section metadata, and production/removal/outflow balance terms.
+        cross-section metadata, and production/removal/outflow balance terms,
+        with the production and outflow rates also per group.
     progress_interval : int, default=5
         Percentage interval for source-point progress reports. Reports include
         completed source points, elapsed time, and estimated remaining time.
@@ -2666,16 +2670,19 @@ WrapSteadyState(py::module& slv)
           Omitted when CSDA is enabled, because it does not include CSDA
           particle deposition; use ``csda_particle_balance`` instead.
         - ``species``:
-          Present only for a problem whose groups have particle types, without an
-          uncollided flux. A dictionary from species name (``"neutron"``,
-          ``"photon"``, ``"electron"``, ``"positron"``), in the group order of first
-          appearance, to a dictionary with the species' ``absorption_rate`` (with the
-          absorption cross section of the species' own groups), ``production_rate``,
+          Present only for a problem whose groups have particle types. A dictionary from
+          species name (``"neutron"``, ``"photon"``, ``"electron"``, ``"positron"``), in
+          the group order of first appearance, to a dictionary with the species'
+          ``absorption_rate`` (with the absorption cross section of the species' own
+          groups), ``production_rate``,
           ``inflow_rate``, ``outflow_rate``, ``cross_species_transfer_rate`` (the P0
           transfers from groups of other species into the species' groups, a gain of the
           species; in adjoint mode with the transposed transfer matrices), and
           ``balance``, ``production_rate + inflow_rate + cross_species_transfer_rate -
-          absorption_rate - outflow_rate``. With CSDA each species' dictionary omits
+          absorption_rate - outflow_rate``. With an uncollided flux, each species'
+          ``production_rate`` and ``outflow_rate`` include the uncollided source and
+          outflow of the species' groups, and ``uncollided_outflow_rate`` holds that
+          outflow. With CSDA each species' dictionary omits
           ``balance`` and holds the CSDA entries below over the species' own groups, with
           the species' cross-species transfers as a gain: ``csda_particle_deposition_rate``
           of its charged-particle blocks; ``csda_particle_balance``, ``balance -
@@ -2986,11 +2993,11 @@ WrapTransient(py::module& slv)
           Rate balance,
           ``production_rate + inflow_rate - absorption_rate - outflow_rate``.
         - ``species``:
-          Present only for a problem whose groups have particle types, without an
-          uncollided flux. A dictionary from species name (``"neutron"``,
-          ``"photon"``, ``"electron"``, ``"positron"``), in the group order of first
-          appearance, to a dictionary with the species' ``absorption_rate`` (with the
-          absorption cross section of the species' own groups), ``production_rate``,
+          Present only for a problem whose groups have particle types. A dictionary from
+          species name (``"neutron"``, ``"photon"``, ``"electron"``, ``"positron"``), in
+          the group order of first appearance, to a dictionary with the species'
+          ``absorption_rate`` (with the absorption cross section of the species' own
+          groups), ``production_rate``,
           ``inflow_rate``, ``outflow_rate``, ``cross_species_transfer_rate`` (the P0
           transfers from groups of other species into the species' groups, a gain of the
           species; in adjoint mode with the transposed transfer matrices), and
@@ -3204,11 +3211,11 @@ WrapNLKEigen(py::module& slv)
           Rate balance,
           ``production_rate + inflow_rate - absorption_rate - outflow_rate``.
         - ``species``:
-          Present only for a problem whose groups have particle types, without an
-          uncollided flux. A dictionary from species name (``"neutron"``,
-          ``"photon"``, ``"electron"``, ``"positron"``), in the group order of first
-          appearance, to a dictionary with the species' ``absorption_rate`` (with the
-          absorption cross section of the species' own groups), ``production_rate``,
+          Present only for a problem whose groups have particle types. A dictionary from
+          species name (``"neutron"``, ``"photon"``, ``"electron"``, ``"positron"``), in
+          the group order of first appearance, to a dictionary with the species'
+          ``absorption_rate`` (with the absorption cross section of the species' own
+          groups), ``production_rate``,
           ``inflow_rate``, ``outflow_rate``, ``cross_species_transfer_rate`` (the P0
           transfers from groups of other species into the species' groups, a gain of the
           species; in adjoint mode with the transposed transfer matrices), and
@@ -3406,11 +3413,11 @@ WrapPIteration(py::module& slv)
           Rate balance,
           ``production_rate + inflow_rate - absorption_rate - outflow_rate``.
         - ``species``:
-          Present only for a problem whose groups have particle types, without an
-          uncollided flux. A dictionary from species name (``"neutron"``,
-          ``"photon"``, ``"electron"``, ``"positron"``), in the group order of first
-          appearance, to a dictionary with the species' ``absorption_rate`` (with the
-          absorption cross section of the species' own groups), ``production_rate``,
+          Present only for a problem whose groups have particle types. A dictionary from
+          species name (``"neutron"``, ``"photon"``, ``"electron"``, ``"positron"``), in
+          the group order of first appearance, to a dictionary with the species'
+          ``absorption_rate`` (with the absorption cross section of the species' own
+          groups), ``production_rate``,
           ``inflow_rate``, ``outflow_rate``, ``cross_species_transfer_rate`` (the P0
           transfers from groups of other species into the species' groups, a gain of the
           species; in adjoint mode with the transposed transfer matrices), and

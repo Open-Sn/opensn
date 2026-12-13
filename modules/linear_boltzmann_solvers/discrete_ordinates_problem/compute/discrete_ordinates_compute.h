@@ -58,6 +58,9 @@ struct SpeciesBalanceTable
   std::optional<double> predicted_inventory_change;
   std::optional<double> actual_inventory_change;
   std::optional<double> inventory_residual;
+  /// Outflow of the uncollided flux in the species' own groups, which outflow_rate includes, for a
+  /// problem with an uncollided flux; the uncollided source in those groups is in production_rate.
+  std::optional<double> uncollided_outflow_rate;
 };
 
 struct BalanceTable
@@ -91,10 +94,9 @@ struct BalanceTable
   std::optional<double> uncollided_outflow_rate;
   /**
    * One table per particle species, in the group order of first appearance, for a problem whose
-   * groups have particle types, without an uncollided flux; empty otherwise. In a problem with
-   * particle types, absorption_rate above is absorption net of the cross-species transfers, the sum
-   * of the species absorption rates minus the sum of their cross-species transfer rates, so the
-   * totals keep their meaning.
+   * groups have particle types; empty otherwise. In a problem with particle types, absorption_rate
+   * above is absorption net of the cross-species transfers, the sum of the species absorption rates
+   * minus the sum of their cross-species transfer rates, so the totals keep their meaning.
    */
   std::vector<SpeciesBalanceTable> species;
 };

@@ -634,7 +634,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
   global_production *= scaling_factor;
 
   // Species rates. The total absorption is net of the cross-species transfers, so the totals keep
-  // their meaning. The species tables are reported without an uncollided flux.
+  // their meaning.
   constexpr size_t num_species_rates = 16;
   std::vector<SpeciesBalanceTable> species_tables;
   if (typed)
@@ -669,6 +669,25 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
                         global_species_table.data(),
                         mpi::op::sum<double>());
 
+    // The uncollided source and outflow of each species, from the file's rates by group. They
+    // are global and, as in the totals, not scaled by the integral measure.
+    std::vector<double> uncollided_source(species_types.size(), 0.0);
+    std::vector<double> uncollided_outflow(species_types.size(), 0.0);
+    if (do_problem.HasUncollidedFlux())
+    {
+      const auto& source_by_group = do_problem.GetUncollidedSourceRateByGroup();
+      const auto& outflow_by_group = do_problem.GetUncollidedOutflowRateByGroup();
+      OpenSnLogicalErrorIf(source_by_group.size() != num_groups or
+                             outflow_by_group.size() != num_groups,
+                           "ComputeBalanceTable: the uncollided rates by group must have one "
+                           "entry per group in a problem with particle types.");
+      for (unsigned int g = 0; g < num_groups; ++g)
+      {
+        uncollided_source[group_species[g]] += source_by_group[g];
+        uncollided_outflow[group_species[g]] += outflow_by_group[g];
+      }
+    }
+
     double global_transfer = 0.0;
     for (size_t s = 0; s < species_types.size(); ++s)
     {
@@ -676,13 +695,23 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
       SpeciesBalanceTable species_table;
       species_table.particle_type = species_types[s];
       species_table.absorption_rate = global_species_table[offset];
-      species_table.production_rate = global_species_table[offset + 1] * scaling_factor;
+      double production = global_species_table[offset + 1];
+      double outflow = global_species_table[offset + 3];
+      double net_in_flow = global_species_table[offset + 4];
+      if (do_problem.HasUncollidedFlux())
+      {
+        // As in the totals: the uncollided source is production and its outflow leaves.
+        production += uncollided_source[s];
+        outflow += uncollided_outflow[s];
+        net_in_flow -= uncollided_outflow[s];
+        species_table.uncollided_outflow_rate = uncollided_outflow[s];
+      }
+      species_table.production_rate = production * scaling_factor;
       species_table.inflow_rate = global_species_table[offset + 2];
-      species_table.outflow_rate = global_species_table[offset + 3];
+      species_table.outflow_rate = outflow;
       species_table.cross_species_transfer_rate = global_species_table[offset + 5];
       species_table.balance = (species_table.production_rate - species_table.absorption_rate) +
-                              global_species_table[offset + 4] +
-                              species_table.cross_species_transfer_rate;
+                              net_in_flow + species_table.cross_species_transfer_rate;
       if (time_dependent)
       {
         // The same inventory terms as the total, from the species' own groups.
@@ -729,8 +758,6 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
       species_tables.push_back(species_table);
     }
     global_absorption -= global_transfer;
-    if (do_problem.HasUncollidedFlux())
-      species_tables.clear();
   }
 
   const double global_balance = (global_production - global_absorption) + global_net_in_flow;
@@ -892,7 +919,13 @@ LogBalanceTable(const BalanceTable& table, const double dt)
               << " Absorption rate             = " << species.absorption_rate << "\n"
               << " Production rate             = " << species.production_rate << "\n"
               << " In-flow rate                = " << species.inflow_rate << "\n"
-              << " Out-flow rate               = " << species.outflow_rate << "\n"
+              << " Out-flow rate               = " << species.outflow_rate << "\n";
+    // As in the total, the uncollided part of the out-flow follows it.
+    if (species.uncollided_outflow_rate.has_value())
+      log.Log() << std::setprecision(6) << std::scientific
+                << "  of which uncollided        = " << species.uncollided_outflow_rate.value()
+                << "\n";
+    log.Log() << std::setprecision(6) << std::scientific
               << " Cross-species transfer rate = " << species.cross_species_transfer_rate << "\n";
     // As in the total, the balance without CSDA deposition is not reported with CSDA.
     if (not species.csda_particle_balance.has_value())
