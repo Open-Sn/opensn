@@ -789,7 +789,9 @@ its own group structure, so photons and electrons may have different maximum and
 cutoff energies. The values are macroscopic at the material density used by
 Radiant. The import adds energy deposition and the named custom cross section
 ``charge_deposition`` when the library contains them. Absorption is derived
-from the total and transfer cross sections. Libraries produced in Radiant's OpenSn CSDA mode store reals with 17
+from the total cross section minus the P0 transfers out of the group into groups of
+the same species; a transfer to a group of another species is a production of
+that species and is not subtracted. Libraries produced in Radiant's OpenSn CSDA mode store reals with 17
 significant digits. Standard Radiant libraries store six significant digits, which can
 shift the absorption derived from large total cross sections by about 1 cm\ :sup:`-1`.
 

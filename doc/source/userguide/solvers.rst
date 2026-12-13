@@ -1013,7 +1013,8 @@ species' own groups: ``initial_inventory``, ``final_inventory``,
 multiplied by its ``balance``, which includes its
 ``cross_species_transfer_rate``; the actual change is ``final_inventory -
 initial_inventory``, and the residual is the actual minus the predicted change.
-The theta scheme balances each group, and the same-species absorption together
+Under BDF2 each species table carries the history term from its own groups'
+inventory, as the total does, so the species entries sum to the total. The theta scheme balances each group, and the same-species absorption together
 with the cross-species transfer makes the balance of each species exact in the
 same way, so every species closes at the level of the iterative tolerances, as
 the total does. The logged species blocks list the same entries. A problem
