@@ -67,7 +67,7 @@ Functions
 ---------
 
 
-- :ref:`exhale_function_namespaceopensn_1a023e2889a1881b85a6a1c2c239e8cb9e`
-
 - :ref:`exhale_function_namespaceopensn_1a70c23e87fc86f465410a127d1571094a`
+
+- :ref:`exhale_function_namespaceopensn_1a023e2889a1881b85a6a1c2c239e8cb9e`
 
