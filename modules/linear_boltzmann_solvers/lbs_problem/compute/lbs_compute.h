@@ -35,6 +35,9 @@ double ComputeFissionProduction(const LBSProblem& lbs_problem,
 /// ComputeFissionProduction of a whole flux-moment vector `phi` in the problem's layout.
 double ComputeFissionProduction(const LBSProblem& lbs_problem, std::span<const double> phi);
 
+/// Global particle inventory, the integral of sum_g phi_g / v_g, of a scalar flux. Collective.
+double ComputeParticleInventory(const LBSProblem& lbs_problem, std::span<const double> phi);
+
 /**
  * Fission production of each fissionable local cell divided by the sum of these productions over
  * all ranks, in local cell order. The sources of all ranks sum to one in every coordinate system.
