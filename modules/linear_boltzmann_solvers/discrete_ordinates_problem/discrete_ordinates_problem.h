@@ -341,6 +341,16 @@ public:
 
   double GetUncollidedSourceRate() const { return uncollided_source_rate_; }
   double GetUncollidedOutflowRate() const { return uncollided_outflow_rate_; }
+  /// The uncollided source and outflow rates per group; empty for a file that holds only the
+  /// totals, which a problem whose groups have particle types refuses.
+  const std::vector<double>& GetUncollidedSourceRateByGroup() const
+  {
+    return uncollided_source_rate_by_group_;
+  }
+  const std::vector<double>& GetUncollidedOutflowRateByGroup() const
+  {
+    return uncollided_outflow_rate_by_group_;
+  }
 
   /// Removes a previously applied uncollided scalar flux from the iterative state.
   /// Returns true when flux was removed.
@@ -541,6 +551,8 @@ protected:
   std::vector<double> first_collision_source_moments_local_;
   double uncollided_source_rate_ = 0.0;
   double uncollided_outflow_rate_ = 0.0;
+  std::vector<double> uncollided_source_rate_by_group_;
+  std::vector<double> uncollided_outflow_rate_by_group_;
   bool uncollided_flux_applied_ = false;
   bool adjoint_solution_reoriented_ = false;
   /// Whether the stored angular flux mixes two time levels. See IsAngularFluxMixed().

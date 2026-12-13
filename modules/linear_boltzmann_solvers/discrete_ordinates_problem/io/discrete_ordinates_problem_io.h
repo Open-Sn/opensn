@@ -29,6 +29,9 @@ struct UncollidedFluxData
   std::uint64_t global_cell_count = 0;
   double source_rate = 0.0;
   double outflow_rate = 0.0;
+  /// The source and outflow rates per group; empty for a file written before they were recorded.
+  std::vector<double> source_rate_by_group;
+  std::vector<double> outflow_rate_by_group;
   /// True when the file holds the uncollided flux of adjoint (detector) point sources.
   bool adjoint = false;
   std::vector<double> local_flux_moments;

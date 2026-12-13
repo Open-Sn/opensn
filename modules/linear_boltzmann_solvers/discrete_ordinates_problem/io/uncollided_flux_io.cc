@@ -64,6 +64,20 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
   OpenSnInvalidArgumentIf(not H5ReadAttribute<double>(file.Id(), "out-flow", data.outflow_rate),
                           problem_name + ": failed to read the uncollided outflow rate from \"" +
                             file_name + "\".");
+  // Files written before the rates were recorded per group hold only the totals.
+  const bool has_source_by_group = H5Has(file.Id(), "production by group");
+  const bool has_outflow_by_group = H5Has(file.Id(), "out-flow by group");
+  if (has_source_by_group or has_outflow_by_group)
+  {
+    OpenSnInvalidArgumentIf(
+      not has_source_by_group or not has_outflow_by_group or
+        not H5ReadDataset1D<double>(file.Id(), "production by group", data.source_rate_by_group) or
+        not H5ReadDataset1D<double>(file.Id(), "out-flow by group", data.outflow_rate_by_group) or
+        data.source_rate_by_group.size() != num_groups or
+        data.outflow_rate_by_group.size() != num_groups,
+      problem_name + ": invalid uncollided source and outflow rates by group in \"" + file_name +
+        "\".");
+  }
 
   std::set<uint64_t> collided_reflecting_boundary_ids;
   for (const auto& [boundary_id, definition] : do_problem.GetBoundaryDefinitions())

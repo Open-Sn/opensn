@@ -870,8 +870,22 @@ DiscreteOrdinatesProblem::InitializeFCS()
   log.Log0() << "Reading uncollided flux from \"" << file_name << "\"";
 
   auto data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*this, file_name);
+  // A problem whose groups have particle types splits the uncollided rates by species, which
+  // needs them per group.
+  const bool typed =
+    std::any_of(particle_types_.begin(),
+                particle_types_.end(),
+                [](const ParticleType type) { return type != ParticleType::UNKNOWN; });
+  OpenSnInvalidArgumentIf(
+    typed and (data.source_rate_by_group.empty() or data.outflow_rate_by_group.empty()),
+    GetName() + ": the uncollided flux file \"" + file_name +
+      "\" holds no source and outflow rates by group, which a problem "
+      "whose groups have particle types needs to split them by species. "
+      "Regenerate the file.");
   uncollided_source_rate_ = data.source_rate;
   uncollided_outflow_rate_ = data.outflow_rate;
+  uncollided_source_rate_by_group_ = std::move(data.source_rate_by_group);
+  uncollided_outflow_rate_by_group_ = std::move(data.outflow_rate_by_group);
   uncollided_flux_moments_local_ = std::move(data.local_flux_moments);
 
   const auto local_unknown_count = uncollided_flux_moments_local_.size();
