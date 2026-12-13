@@ -401,8 +401,7 @@ Both balances follow the zero-gain rule above. Summed over the species, the
 collision and continuous losses less the energy transfers equal the total
 collision and continuous loss, and ``csda_particle_deposition_rate`` adds up to
 the total. The logged species block prints the two balances and, as the
-total does, not ``balance``. A problem with an uncollided flux still reports no
-species tables.
+total does, not ``balance``.
 
 The console balance summary prints only ``csda_particle_balance`` and
 ``csda_energy_balance``. The other entries are available only from
