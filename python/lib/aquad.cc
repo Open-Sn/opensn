@@ -633,7 +633,9 @@ WrapSLDFEsqQuadrature(py::module& aquad)
     Parameters
     ----------
     level: int
-        Number of subdivisions of the inscribed cube.
+        Refinement level, from 0 to 100. The inscribed cube gives 24 spherical quadrilaterals, four
+        on each face. The level divides each of them into (level + 1)^2 quadrilaterals with four
+        directions each, so the quadrature has 96 (level + 1)^2 directions.
     scattering_order: int
         Maximum scattering order supported by the angular quadrature.
         Optional when ``operator_method='galerkin_one'``, in which case the scattering order
@@ -713,7 +715,8 @@ WrapSLDFEsqQuadrature(py::module& aquad)
     Parameters
     ----------
     level: int
-        Number of subdivisions of the inscribed cube.
+        Refinement level, from 0 to 100, as for :py:class:`pyopensn.aquad.SLDFEsqQuadrature3DXYZ`.
+        The 2D quadrature keeps half of its directions, 48 (level + 1)^2.
     scattering_order: int
         Maximum scattering order supported by the angular quadrature.
         Optional when ``operator_method='galerkin_one'``, in which case the scattering order
