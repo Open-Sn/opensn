@@ -837,7 +837,10 @@
       {"type": "KeyValuePair", "key": "CSS_NEG_DEFICIT_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
       {"type": "FloatCompare", "key": "Cross-species transfer rate", "wordnum": 7, "gold": -0.6657878434415, "rel_tol": 1e-06, "skip_lines_until": "Balance table, photon:"},
       {"type": "FloatCompare", "key": "CSDA particle balance", "wordnum": 7, "gold": 0.0, "abs_tol": 1e-09, "skip_lines_until": "Balance table, photon:"},
-      {"type": "FloatCompare", "key": "CSDA energy balance", "wordnum": 7, "gold": 0.0, "abs_tol": 1e-09, "skip_lines_until": "Balance table, positron:"}
+      {"type": "FloatCompare", "key": "CSDA energy balance", "wordnum": 7, "gold": 0.0, "abs_tol": 1e-09, "skip_lines_until": "Balance table, positron:"},
+      {"type": "KeyValuePair", "key": "CSS_ONE_DISTINCT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "FloatCompare", "key": "CSDA particle balance", "wordnum": 7, "gold": 0.2802843, "rel_tol": 1e-06, "skip_lines_until": "Balance table, electron:"},
+      {"type": "FloatCompare", "key": "CSDA energy balance", "wordnum": 7, "gold": 0.204655, "rel_tol": 1e-06, "skip_lines_until": "Balance table, electron:"}
     ]
   },
   {
@@ -867,7 +870,10 @@
       {"type": "KeyValuePair", "key": "CSS_NEG_DEFICIT_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
       {"type": "FloatCompare", "key": "Cross-species transfer rate", "wordnum": 7, "gold": -0.6657878434415, "rel_tol": 1e-06, "skip_lines_until": "Balance table, photon:"},
       {"type": "FloatCompare", "key": "CSDA particle balance", "wordnum": 7, "gold": 0.0, "abs_tol": 1e-09, "skip_lines_until": "Balance table, photon:"},
-      {"type": "FloatCompare", "key": "CSDA energy balance", "wordnum": 7, "gold": 0.0, "abs_tol": 1e-09, "skip_lines_until": "Balance table, positron:"}
+      {"type": "FloatCompare", "key": "CSDA energy balance", "wordnum": 7, "gold": 0.0, "abs_tol": 1e-09, "skip_lines_until": "Balance table, positron:"},
+      {"type": "KeyValuePair", "key": "CSS_ONE_DISTINCT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "FloatCompare", "key": "CSDA particle balance", "wordnum": 7, "gold": 0.2802843, "rel_tol": 1e-06, "skip_lines_until": "Balance table, electron:"},
+      {"type": "FloatCompare", "key": "CSDA energy balance", "wordnum": 7, "gold": 0.204655, "rel_tol": 1e-06, "skip_lines_until": "Balance table, electron:"}
     ]
   }
 ]

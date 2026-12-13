@@ -6,7 +6,7 @@
 """
 CSDA balance entries per particle species.
 
-Cases (the argument case="CU", "SIGN" or "NEG" selects one; without it all run):
+Cases (the argument case="CU", "SIGN", "NEG" or "ONE" selects one; without it all run):
   CU: the CSDA form of the copper library of transport_1d_cepxs_ii3d (40 electron and 40 photon
     groups, P15) labeled ["electron", "photon"], on its 0.07 cm slab with 50 cells, a normally
     incident unit-current electron beam in group 0 on zmin and vacuum on zmax.
@@ -22,6 +22,9 @@ Cases (the argument case="CU", "SIGN" or "NEG" selects one; without it all run):
     libraries, and photon -> positron (2 -> 3) of 0.1. A 4 cm slab with 16 cells and reflecting
     faces (an infinite medium) and sources (1, 0, 2, 2, 0) in the groups. The photon's net
     cross-species transfer 0.05 Phi_1 - 0.2 Phi_3 is negative.
+  ONE: the NEG problem stopped after a single transport sweep (petsc_richardson with
+    l_max_its = 1), a state whose species balances are not zero and whose particle and energy
+    balances differ. It logs its tables (compute_balance=True).
 
 Checks (<case> as above):
   CSS_<case>_PARTICLE_BALANCE_RATIO, CSS_<case>_ENERGY_BALANCE_RATIO: the largest |balance_s| over
@@ -50,8 +53,17 @@ Checks (<case> as above):
     and energy balances against -Q_s / 2 / (Q_s / 2 + inflow_s + |transfer_s|) and
     -E_s / 2 / (E_s / 2 + energy inflow_s + |energy transfer_s|), Q_s and E_s the species' full
     source and its energy (absolute error).
-The NEG solve also logs its tables (compute_balance=True); the log checks read the CSDA lines
-and the photon's transfer of the species blocks.
+  CSS_ONE_ELECTRON_PARTICLE_BALANCE, CSS_ONE_ELECTRON_ENERGY_BALANCE: the electron's CSDA particle
+    and energy balances after the single sweep, as returned in the table. (The photon has one
+    group, so its two balances are equal: every energy term is its particle term times the group's
+    energy.)
+  CSS_ONE_DISTINCT: 1 when the electron's energy balance exceeds 1e-6 in magnitude and differs, by
+    more than 1e-3 of its magnitude, from the particle balance of every species and from the total
+    energy balance, so that the logged electron energy line cannot be confused with any other
+    logged balance.
+The NEG and ONE solves also log their tables (compute_balance=True); the log checks read the CSDA
+lines and the photon's transfer of the species blocks, and the electron's balances of the ONE
+table, whose values the checks hold as the CSS_ONE_ELECTRON_* values above.
 """
 
 import math
@@ -167,15 +179,17 @@ def make_normal_beam(quadrature):
     return AngularFluxFunction(boundary_flux)
 
 
-def groupset(num_groups, quadrature, tol):
+def groupset(num_groups, quadrature, tol, single_sweep=False):
+    if single_sweep:
+        method = {"inner_linear_method": "petsc_richardson", "l_max_its": 1}
+    else:
+        method = {"inner_linear_method": "petsc_gmres", "l_abs_tol": tol, "l_max_its": 5000,
+                  "gmres_restart_interval": 300}
     return {
         "groups_from_to": (0, num_groups - 1),
         "angular_quadrature": quadrature,
         "angle_aggregation_type": "single",
-        "inner_linear_method": "petsc_gmres",
-        "l_abs_tol": tol,
-        "l_max_its": 5000,
-        "gmres_restart_interval": 300,
+        **method,
     }
 
 
@@ -369,7 +383,7 @@ def neg_hand(species, phi, quadrature):
     return finite_max(errors)
 
 
-def neg_case(out):
+def neg_problem(single_sweep=False):
     grid = OrthogonalMeshGenerator(
         node_sets=[[NEG_LENGTH * i / 16 for i in range(17)]]).Execute()
     grid.SetUniformBlockID(0)
@@ -377,12 +391,17 @@ def neg_case(out):
     problem = DiscreteOrdinatesProblem(
         mesh=grid,
         num_groups=5,
-        groupsets=[groupset(5, quadrature, 1e-13)],
+        groupsets=[groupset(5, quadrature, 1e-13, single_sweep)],
         xs_map=[{"block_ids": [0], "xs": neg_xs()}],
         volumetric_sources=[VolumetricSource(block_ids=[0], group_strength=list(NEG_SOURCE))],
         boundary_conditions=[{"name": name, "type": "reflecting"} for name in ("zmin", "zmax")],
         options=options(),
     )
+    return problem, quadrature
+
+
+def neg_case(out):
+    problem, quadrature = neg_problem()
     solver, table = solve(problem, log_balance=True)
     species = judge("NEG", table, ORDER, out, reflecting=True)
     if not species:
@@ -412,9 +431,28 @@ def neg_case(out):
     return table, deficit
 
 
+def one_case(out):
+    problem, _ = neg_problem(single_sweep=True)
+    _, table = solve(problem, log_balance=True)
+    species = table.get("species", {})
+    if list(species) != ORDER:
+        out.append("CSS_ONE_DISTINCT=0")
+        return table
+    electron = species["electron"]["csda_energy_balance"]
+    others = [t["csda_particle_balance"] for t in species.values()]
+    others.append(table["csda_energy_balance"])
+    distinct = abs(electron) > 1.0e-6 and all(abs(electron - v) > 1.0e-3 * abs(electron)
+                                              for v in others)
+    particle = species["electron"]["csda_particle_balance"]
+    out.append(f"CSS_ONE_ELECTRON_PARTICLE_BALANCE={particle:.12e}")
+    out.append(f"CSS_ONE_ELECTRON_ENERGY_BALANCE={electron:.12e}")
+    out.append(f"CSS_ONE_DISTINCT={int(distinct)}")
+    return table
+
+
 CASE = globals().get("case")
-if CASE not in (None, "CU", "SIGN", "NEG"):
-    raise ValueError('case must be "CU", "SIGN", "NEG" or absent')
+if CASE not in (None, "CU", "SIGN", "NEG", "ONE"):
+    raise ValueError('case must be "CU", "SIGN", "NEG", "ONE" or absent')
 
 if __name__ == "__main__":
     out = []
@@ -426,6 +464,8 @@ if __name__ == "__main__":
     if CASE in (None, "NEG"):
         table, deficit = neg_case(out)
         tables += [("NEG", table), ("NEG_DEFICIT", deficit)]
+    if CASE in (None, "ONE"):
+        tables.append(("ONE", one_case(out)))
     if rank == 0:
         for name, table in tables:
             print(f"CSS_TABLE {name} {table!r}")
