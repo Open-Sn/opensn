@@ -398,3 +398,33 @@ TEST(UncollidedRatesByGroupTest, BalanceTableSplitsTheRatesBySpecies)
     }
   }
 }
+
+/// The scaling factor of the balance table multiplies the production, the uncollided source
+/// included, and not the outflow, in the total and in each species alike: with a factor of 2 each
+/// species' production is twice the source rates of its groups, its outflow the outflow rates of
+/// its groups, and its balance their difference.
+TEST(UncollidedRatesByGroupTest, BalanceTableScalesTheUncollidedSource)
+{
+  const auto cells = GatherCells(*MakeProblem(false));
+  const auto file_name = SharedFileName("rates_by_group_scaled");
+  const SharedFileRemover remover(file_name);
+  ASSERT_TRUE(WriteFile(file_name, cells, kBothRates));
+
+  constexpr double scale = 2.0;
+  const auto problem = MakeProblem(true, file_name);
+  const auto table = ComputeBalanceTable(*problem, scale);
+  EXPECT_EQ(table.production_rate, scale * kSourceRate);
+  EXPECT_EQ(table.outflow_rate, kOutflowRate);
+  EXPECT_EQ(table.uncollided_outflow_rate, std::optional<double>(kOutflowRate));
+  EXPECT_EQ(table.balance, scale * kSourceRate - kOutflowRate);
+  ASSERT_EQ(table.species.size(), 2U);
+  for (size_t s = 0; s < 2; ++s)
+  {
+    const auto& species = table.species[s];
+    EXPECT_EQ(species.production_rate, scale * kSourceByGroup[s]) << "species " << s;
+    EXPECT_EQ(species.outflow_rate, kOutflowByGroup[s]) << "species " << s;
+    EXPECT_EQ(species.uncollided_outflow_rate, std::optional<double>(kOutflowByGroup[s]))
+      << "species " << s;
+    EXPECT_EQ(species.balance, scale * kSourceByGroup[s] - kOutflowByGroup[s]) << "species " << s;
+  }
+}
