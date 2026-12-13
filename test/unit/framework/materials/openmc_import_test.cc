@@ -174,7 +174,9 @@ WriteOpenMCFile(const Datasets& set1,
       H5Acreate2(file.Id(), "group structure", H5T_NATIVE_DOUBLE, space, H5P_DEFAULT, H5P_DEFAULT);
     EXPECT_GE(attribute, 0);
     if (not bounds->empty())
+    {
       EXPECT_GE(H5Awrite(attribute, H5T_NATIVE_DOUBLE, bounds->data()), 0);
+    }
     H5Aclose(attribute);
     H5Sclose(space);
   }

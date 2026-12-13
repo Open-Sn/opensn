@@ -207,12 +207,12 @@ RequireOnEveryRank(const bool ok, const std::string& error_message)
 
 /**
  * Creates the uncollided flux file: on every rank, with MPI-IO, when WritesFileInParallel, and
- * otherwise on rank 0 only, the other ranks getting no handle. Collective.
+ * otherwise on rank 0 only, the other ranks getting a handle that holds no file. Collective.
  */
-std::optional<H5FileHandle>
+H5FileHandle
 CreateUncollidedFile(const std::string& file_name, const std::string& error_message)
 {
-  std::optional<H5FileHandle> file_handle;
+  H5FileHandle file_handle;
 #ifdef H5_HAVE_PARALLEL
   if (WritesFileInParallel())
   {
@@ -224,7 +224,7 @@ CreateUncollidedFile(const std::string& file_name, const std::string& error_mess
                        error_message);
     const hid_t raw_file = H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, access.Id());
     if (raw_file >= 0)
-      file_handle.emplace(raw_file);
+      file_handle = H5FileHandle(raw_file);
     int all_created = raw_file >= 0 ? 1 : 0;
     opensn::mpi_comm.all_reduce(all_created, mpi::op::min<int>());
     OpenSnInvalidArgumentIf(all_created == 0, error_message);
@@ -236,7 +236,7 @@ CreateUncollidedFile(const std::string& file_name, const std::string& error_mess
     {
       const auto raw_file = H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT);
       OpenSnInvalidArgumentIf(raw_file < 0, error_message);
-      file_handle.emplace(raw_file);
+      file_handle = H5FileHandle(raw_file);
     });
   return file_handle;
 }
@@ -1457,7 +1457,7 @@ UncollidedProblem::Execute(const std::string& file_name,
     });
   auto file_handle = CreateUncollidedFile(
     file_name, GetName() + ": failed to create uncollided flux file \"" + file_name + "\".");
-  const hid_t file = file_handle ? file_handle->Id() : H5I_INVALID_HID;
+  const hid_t file = file_handle.Id();
 
   const auto& sdm = *discretization_;
 
@@ -1725,7 +1725,7 @@ UncollidedProblem::Execute(const std::string& file_name,
   if (write_diagnostics_)
     WriteDiagnostics(diagnostics_file_name);
   // Closing the file writes what HDF5 still holds, which is part of the output.
-  file_handle.reset();
+  file_handle.Close();
   timings_.output = phase_timer.GetTime() / 1000.0;
 
   // Wall time of rank 0 in each phase. The phases are collective, so the other ranks spend

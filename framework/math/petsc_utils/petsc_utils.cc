@@ -491,12 +491,21 @@ GetPETScConvergedReasonstring(KSPConvergedReason reason)
   std::stringstream ostr;
   switch (reason)
   {
+#if PETSC_VERSION_LT(3, 24, 0)
     case KSP_CONVERGED_RTOL_NORMAL:
       ostr << "KSP_CONVERGED_RTOL_NORMAL";
       break;
     case KSP_CONVERGED_ATOL_NORMAL:
       ostr << "KSP_CONVERGED_ATOL_NORMAL";
       break;
+#else
+    case KSP_CONVERGED_RTOL_NORMAL_EQUATIONS:
+      ostr << "KSP_CONVERGED_RTOL_NORMAL_EQUATIONS";
+      break;
+    case KSP_CONVERGED_ATOL_NORMAL_EQUATIONS:
+      ostr << "KSP_CONVERGED_ATOL_NORMAL_EQUATIONS";
+      break;
+#endif
     case KSP_CONVERGED_RTOL:
       ostr << "KSP_CONVERGED_RTOL";
       break;
@@ -590,9 +599,15 @@ GetPETScConvergedReasonstring(SNESConvergedReason reason)
     case SNES_DIVERGED_LINEAR_SOLVE:
       ostr << "SNES_DIVERGED_LINEAR_SOLVE";
       break;
+#if PETSC_VERSION_LT(3, 25, 0)
     case SNES_DIVERGED_FNORM_NAN:
       ostr << "SNES_DIVERGED_FNORM_NAN";
       break;
+#else
+    case SNES_DIVERGED_FUNCTION_NANORINF:
+      ostr << "SNES_DIVERGED_FUNCTION_NANORINF";
+      break;
+#endif
     case SNES_DIVERGED_MAX_IT:
       ostr << "SNES_DIVERGED_MAX_IT";
       break;
