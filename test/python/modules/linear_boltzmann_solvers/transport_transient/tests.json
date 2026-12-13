@@ -2595,5 +2595,64 @@
       {"type": "FloatCompare", "key": "Final inventory", "wordnum": 6, "gold": 1.4705882352941178, "rel_tol": 1e-06, "skip_lines_until": "Balance table, photon:"},
       {"type": "FloatCompare", "key": "Inventory residual", "wordnum": 6, "gold": 0.0, "abs_tol": 1e-09, "skip_lines_until": "Balance table, photon:"}
     ]
+  },
+  {
+    "file": "transient_1d_particle_types_bdf2_balance.py",
+    "comment": "BDF2 timestep inventories per particle species: a neutron and a photon group in an infinite medium against the hand BDF2 recurrence with constant and variable steps, and a decaying three-group slab with vacuum faces whose neutron species spans two groupsets against flux integrals; each species' predicted change carries the history term w (N^n - N^{n-1}) of its own groups, the species' inventories, changes and residuals sum to the total's, and the first (backward-Euler) step of BDF2 equals the theta = 1 step bit for bit",
+    "num_procs": 1,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "TPBDF_INF_CONST_RESIDUAL_MAX=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_INF_CONST_TOTAL_RESIDUAL_MAX=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_INF_CONST_TERMS_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPBDF_INF_CONST_HISTORY_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_INF_CONST_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPBDF_INF_CONST_HAND_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_INF_VAR_RESIDUAL_MAX=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_INF_VAR_TOTAL_RESIDUAL_MAX=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_INF_VAR_TERMS_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPBDF_INF_VAR_HISTORY_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_INF_VAR_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPBDF_INF_VAR_HAND_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_VAC_VAR_RESIDUAL_MAX=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_VAC_VAR_TOTAL_RESIDUAL_MAX=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_VAC_VAR_TERMS_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPBDF_VAC_VAR_HISTORY_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_VAC_VAR_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPBDF_VAC_VAR_INTEGRAL_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_NONTRIVIAL=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "TPBDF_BE_EQUAL=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "TPBDF_DICT_LAYOUT=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "transient_1d_particle_types_bdf2_balance.py",
+    "comment": "Same as transient_1d_particle_types_bdf2_balance on two ranks",
+    "num_procs": 2,
+    "outfileprefix": "transient_1d_particle_types_bdf2_balance_np2",
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "TPBDF_INF_CONST_RESIDUAL_MAX=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_INF_CONST_TOTAL_RESIDUAL_MAX=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_INF_CONST_TERMS_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPBDF_INF_CONST_HISTORY_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_INF_CONST_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPBDF_INF_CONST_HAND_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_INF_VAR_RESIDUAL_MAX=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_INF_VAR_TOTAL_RESIDUAL_MAX=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_INF_VAR_TERMS_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPBDF_INF_VAR_HISTORY_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_INF_VAR_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPBDF_INF_VAR_HAND_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_VAC_VAR_RESIDUAL_MAX=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_VAC_VAR_TOTAL_RESIDUAL_MAX=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_VAC_VAR_TERMS_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPBDF_VAC_VAR_HISTORY_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_VAC_VAR_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPBDF_VAC_VAR_INTEGRAL_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "TPBDF_NONTRIVIAL=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "TPBDF_BE_EQUAL=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "TPBDF_DICT_LAYOUT=", "goldvalue": 1, "abs_tol": 0}
+    ]
   }
 ]
