@@ -17,6 +17,7 @@
 #include "caliper/cali.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <format>
 #include <iomanip>
 #include <limits>
@@ -857,14 +858,22 @@ TransientSolver::ReadRestartData()
       read &= H5ReadOptionalAttribute<double>(file_id, "bdf2_history_dt", history_dt_);
       if (history_dt_ <= 0.0)
         return read;
+      // The size of each dataset is checked before it is read, so that a malformed file cannot make
+      // the reader allocate an arbitrary amount of memory.
       const auto read_history =
         [&](const std::string& name, std::vector<double>& history, size_t expected_size)
       {
-        read &= H5ReadDataset1D<double>(file_id, name, history);
-        OpenSnInvalidArgumentIf(history.size() != expected_size,
+        std::uint64_t size = 0;
+        if (not H5GetDataset1DSize(file_id, name, size))
+        {
+          read = false;
+          return;
+        }
+        OpenSnInvalidArgumentIf(size != expected_size,
                                 GetName() + ": restart dataset `" + name + "` has size " +
-                                  std::to_string(history.size()) + " but expected " +
+                                  std::to_string(size) + " but expected " +
                                   std::to_string(expected_size) + ".");
+        read &= H5ReadDataset1D<double>(file_id, name, history);
       };
       // The angular flux history is stored in nodal order (PsiLocalStorage::GetNodalVector). The
       // problem reads its own angular flux after this, so the expected size comes from the layout.

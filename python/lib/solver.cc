@@ -2925,10 +2925,17 @@ WrapTransient(py::module& slv)
     -----
     This solver applies no extra normalization to the balance table.
 
-    For a completed timestep, the rates use the theta-stage flux and the
-    sources and boundaries at the start time plus theta times the timestep.
-    The predicted inventory change is the timestep multiplied by this
-    stage rate balance. The actual change uses the start and end states.
+    For a completed timestep with ``time_scheme="theta"``, the rates use the
+    theta-stage flux and the sources and boundaries at the start time plus
+    theta times the timestep. The predicted inventory change is the timestep
+    multiplied by this stage rate balance.
+
+    With ``time_scheme="bdf2"``, the rates use the flux, sources, and
+    boundaries at the end of the step. The predicted inventory change is
+    :math:`\theta_n \Delta t` times this rate balance plus the history term
+    :math:`w (N^n - N^{n-1})`, as described for ``predicted_inventory_change``.
+
+    In both schemes, the actual change uses the start and end states.
     )"
   );
   slv.attr("BackwardEuler") = 1.0;
