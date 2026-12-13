@@ -739,7 +739,8 @@ Discrete Formulas
 -----------------
 
 The sensitivities are exact derivatives of the discrete response for the
-supported Cartesian geometries (see :doc:`../theory/adjoint`). Products of
+supported Cartesian geometries (see :ref:`theory_xs_sensitivity` for the
+derivation). Products of
 forward and adjoint fields are integrated with the consistent finite-element
 mass matrix :math:`M_{ij}=\int b_i b_j\,dV`, which is how the collision,
 scattering, and fission terms enter the discrete transport equations. For a
