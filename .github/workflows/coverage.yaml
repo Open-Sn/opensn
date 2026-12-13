@@ -7,7 +7,7 @@ on:
 
 jobs:
   coverage:
-    runs-on: [self-hosted]
+    runs-on: [self-hosted, cuda]
     steps:
       - uses: actions/checkout@v7
       - name: build
