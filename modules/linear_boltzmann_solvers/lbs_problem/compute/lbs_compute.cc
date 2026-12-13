@@ -166,6 +166,38 @@ ComputeParticleInventory(const LBSProblem& lbs_problem, std::span<const double> 
   return global_inventory;
 }
 
+std::vector<double>
+ComputeParticleInventoryByGroup(const LBSProblem& lbs_problem, std::span<const double> phi)
+{
+  OpenSnLogicalErrorIf(phi.size() != lbs_problem.GetPhiNewLocal().Size(),
+                       "ComputeParticleInventoryByGroup size mismatch.");
+  const auto& grid = lbs_problem.GetGrid();
+  const auto& cell_transport_views = lbs_problem.GetCellTransportViews();
+  const auto& unit_cell_matrices = lbs_problem.GetUnitCellMatrices();
+  const auto num_groups = lbs_problem.GetNumGroups();
+
+  std::vector<double> local_inventory(num_groups, 0.0);
+  for (const auto& cell : grid->GetLocalCells())
+  {
+    const auto& transport_view = cell_transport_views[cell->local_id];
+    const auto& intV_shapeI = unit_cell_matrices[cell->local_id].intV_shapeI;
+    const auto& inv_vel = transport_view.GetXS().GetInverseVelocity();
+    for (int i = 0; i < transport_view.GetNumNodes(); ++i)
+      for (unsigned int g = 0; g < num_groups; ++g)
+        local_inventory[g] += inv_vel[g] * intV_shapeI(i) * phi[transport_view.MapDOF(i, 0, g)];
+  }
+  const double scale = IntegralMeasureScale(grid->GetCoordinateSystem());
+  for (auto& inventory : local_inventory)
+    inventory *= scale;
+
+  std::vector<double> global_inventory(num_groups, 0.0);
+  mpi_comm.all_reduce(local_inventory.data(),
+                      static_cast<int>(num_groups),
+                      global_inventory.data(),
+                      mpi::op::sum<double>());
+  return global_inventory;
+}
+
 double
 ComputeFissionProduction(const LBSProblem& lbs_problem, std::span<const double> phi)
 {

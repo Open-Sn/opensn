@@ -231,6 +231,32 @@ TransientSolver::ComputeBalanceTable() const
         *table.predicted_inventory_change + *table.initial_inventory - initial_inventory;
       table.initial_inventory = initial_inventory;
       table.actual_inventory_change = *table.final_inventory - initial_inventory;
+
+      // Each species table moves to N^n the same way, from the inventory of its own groups, so the
+      // species inventories and changes still sum to the total's.
+      if (not table.species.empty())
+      {
+        const auto& particle_types = do_problem_->GetParticleTypes();
+        const auto group_inventory =
+          ComputeParticleInventoryByGroup(*do_problem_, phi_history_local_);
+        for (auto& species : table.species)
+        {
+          double species_initial_inventory = 0.0;
+          for (size_t g = 0; g < group_inventory.size(); ++g)
+            if (particle_types[g] == species.particle_type)
+              species_initial_inventory += group_inventory[g];
+          const auto predicted_change = species.predicted_inventory_change;
+          const auto starting_inventory = species.initial_inventory;
+          const auto final_inventory = species.final_inventory;
+          if (predicted_change and starting_inventory and final_inventory)
+          {
+            species.predicted_inventory_change =
+              *predicted_change + *starting_inventory - species_initial_inventory;
+            species.initial_inventory = species_initial_inventory;
+            species.actual_inventory_change = *final_inventory - species_initial_inventory;
+          }
+        }
+      }
     }
   }
   catch (...)
