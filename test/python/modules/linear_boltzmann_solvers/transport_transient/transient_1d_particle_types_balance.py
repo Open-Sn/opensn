@@ -23,6 +23,8 @@ Cases:
     (initial_state "existing"): the table before the first step, which takes its inventories from
     the stored angular fluxes, has initial and final inventories (5, 150) per unit area; one step
     of theta = 1 follows, which stays stationary.
+  STEP0_GS2: STEP0 with each group in its own groupset, (0, 0) and (1, 1), so that the photon
+    group is group 0 of the second groupset.
   PREC_T1, PREC_T05: H2 with fission in the neutron group (SIGMA_F 0.08, NU_PROMPT 2.0,
     NU_DELAYED 0.5, CHI_PROMPT and the delayed spectrum (1, 0), one precursor family with decay
     constant 0.5), the H2_T* source and steps. No closed form is used: the inventories and rates
@@ -34,10 +36,10 @@ Checks (each the largest over the steps of the case):
   TPB_<case>_TOTAL_RESIDUAL_MAX: the same for the total table (without the transfer).
   TPB_<case>_TERMS_MAX: per species |predicted_s - dt balance_s| and |actual_s - (final_s -
     initial_s)|, over the scale of RESIDUAL_MAX.
-  TPB_<case>_HAND_MAX_ERR (H2_*, STEP0): the largest relative error (absolute where the value is 0)
+  TPB_<case>_HAND_MAX_ERR (H2_*, STEP0*): the largest relative error (absolute where the value is 0)
     of the species' initial and final inventories, absorption, production and cross-species
     transfer against the hand values.
-  TPB_<case>_INTEGRAL_MAX_ERR (PREC_*, STEP0): the same quantities against the run's flux
+  TPB_<case>_INTEGRAL_MAX_ERR (PREC_*, STEP0*): the same quantities against the run's flux
     integrals: the inventories sum_g INV_VELOCITY_g Phi_g at the step's start and end, the
     absorption sum_g SIGMA_A_g Phi_g and the photon transfer 0.3 Phi_0 at phi^{n+theta}.
   TPB_<case>_IDENTITY_MAX: the sums over species of the initial and final inventories against
@@ -129,7 +131,7 @@ def load_xs(tag, fission):
     return xs
 
 
-def slab_problem(xs, fission, time_dependent):
+def slab_problem(xs, fission, time_dependent, split_groupsets=False):
     nodes = [LENGTH * i / 10 for i in range(11)]
     grid = OrthogonalMeshGenerator(node_sets=[nodes]).Execute()
     grid.SetUniformBlockID(0)
@@ -146,13 +148,14 @@ def slab_problem(xs, fission, time_dependent):
         time_dependent=time_dependent,
         groupsets=[
             {
-                "groups_from_to": (0, 1),
+                "groups_from_to": groups,
                 "angular_quadrature": GLProductQuadrature1DSlab(n_polar=8, scattering_order=0),
                 "inner_linear_method": "petsc_gmres",
                 "l_abs_tol": 1.0e-13,
                 "l_max_its": 1000,
                 "gmres_restart_interval": 30,
             }
+            for groups in ([(0, 0), (1, 1)] if split_groupsets else [(0, 1)])
         ],
         xs_map=[{"block_ids": [0], "xs": xs}],
         volumetric_sources=[VolumetricSource(block_ids=[0], group_strength=list(SOURCE))],
@@ -306,8 +309,9 @@ def h2_case(theta, log_balance):
     return tables, finite_max(errors)
 
 
-def step0_case():
-    problem = slab_problem(load_xs("step0", False), False, False)
+def step0_case(split_groupsets):
+    problem = slab_problem(load_xs(f"step0_{int(split_groupsets)}", False), False, False,
+                           split_groupsets)
     steady = SteadyStateSourceSolver(problem=problem)
     steady.Initialize()
     steady.Execute()
@@ -360,9 +364,10 @@ if __name__ == "__main__":
         tables, hand = h2_case(theta, log_balance=(case == "H2_T1"))
         every += tables
         judge(case, tables, out, hand=hand)
-    tables, hand, integral = step0_case()
-    every += tables
-    judge("STEP0", tables, out, hand=hand, integral=integral)
+    for case, split in (("STEP0", False), ("STEP0_GS2", True)):
+        tables, hand, integral = step0_case(split)
+        every += tables
+        judge(case, tables, out, hand=hand, integral=integral)
     for case, theta in (("PREC_T1", 1.0), ("PREC_T05", 0.5)):
         tables, integral = prec_case(theta)
         every += tables
