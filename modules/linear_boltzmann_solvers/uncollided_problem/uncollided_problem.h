@@ -514,6 +514,8 @@ protected:
    * \param summary Totals to which this cell is added.
    * \param out_flow Total to which the corrected leakage through the vacuum boundary faces is
    *        added.
+   * \param out_flow_by_group The same total by group, over all groups: the leakage of group g
+   *        is added to entry first_group + g.
    * \param first_group Group of the first entry of the vectors by group, which numbers the
    *        groups in messages and in summary.
    */
@@ -528,6 +530,7 @@ protected:
                           std::vector<char>& leakage_fallback,
                           ConservationSummary& summary,
                           double& out_flow,
+                          std::vector<double>& out_flow_by_group,
                           size_t first_group = 0) const;
 
   /**
@@ -1118,6 +1121,10 @@ protected:
   double physical_removal_ = 0.;
   double reflected_removal_ = 0.;
   double out_flow_ = 0.;
+  /// The production and outflow rates per group, written beside the totals so a collided problem
+  /// whose groups have particle types can split them by species.
+  std::vector<double> production_by_group_;
+  std::vector<double> out_flow_by_group_;
 
 public:
   static InputParameters GetInputParameters();
