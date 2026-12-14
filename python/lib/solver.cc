@@ -3325,10 +3325,10 @@ WrapPIteration(py::module& slv)
     ``1 - rate``, which :meth:`Execute` reports. Without acceleration, and with inner solves that
     converge in every power iteration, the rate estimates the dominance ratio ``k_2 / k_1``.
     With fewer inner iterations it also includes the convergence of the scattering source, and
-    with acceleration it is the rate of the accelerated iteration. Returns NaN, and the log
-    reports the rate as unavailable, when the last :meth:`Execute` measured no rate: a rate needs
-    two changes of the same iteration map, which an update that broke down first or a failed check
-    in the last iteration leaves out.
+    with acceleration it is the rate of the accelerated iteration. Returns NaN before the first
+    :meth:`Execute`, after one that raised, and when the last :meth:`Execute` measured no rate,
+    which the log reports as unavailable: a rate needs two changes of the same iteration map,
+    which an update that broke down first or a failed check in the last iteration leaves out.
     )"
   );
   pi_k_eigen_solver.def(

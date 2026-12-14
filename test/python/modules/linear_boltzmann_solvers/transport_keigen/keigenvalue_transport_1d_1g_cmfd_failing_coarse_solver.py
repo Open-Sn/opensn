@@ -20,13 +20,12 @@ from mpi4py import MPI
 
 rank = MPI.COMM_WORLD.rank
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.aquad import GLProductQuadrature1DSlab
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.solver import CMFDAcceleration, DiscreteOrdinatesProblem
-    from pyopensn.solver import PowerIterationKEigenSolver
-    from pyopensn.xs import MultiGroupXS
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.aquad import GLProductQuadrature1DSlab
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.solver import CMFDAcceleration, DiscreteOrdinatesProblem
+from pyopensn.solver import PowerIterationKEigenSolver
+from pyopensn.xs import MultiGroupXS
 
 ASSETS = "../../../../assets/xs/"
 NAME = "failing_coarse_"

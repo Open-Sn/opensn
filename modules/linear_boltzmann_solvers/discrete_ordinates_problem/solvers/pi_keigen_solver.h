@@ -6,6 +6,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/discrete_ordinates_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/compute/discrete_ordinates_compute.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h"
+#include <limits>
 #include <span>
 #include <utility>
 #include <vector>
@@ -40,9 +41,10 @@ public:
   /**
    * Return the convergence rate estimated in the last power iteration of Execute(), from the change
    * of the production-normalized flux. Without acceleration and with inner solves that converge in
-   * every power iteration, it estimates the dominance ratio. NaN when the last Execute() measured
-   * no rate: it needs two changes of the same iteration map, which an update that broke down first
-   * or a failed check in the last iteration leaves out.
+   * every power iteration, it estimates the dominance ratio. NaN before the first Execute(), after
+   * one that threw, and when the last Execute() measured no rate: it needs two changes of the same
+   * iteration map, which an update that broke down first or a failed check in the last iteration
+   * leaves out.
    */
   double GetConvergenceRate() const { return convergence_rate_; }
   /**
@@ -83,7 +85,8 @@ protected:
   bool reset_phi0_;
   unsigned int num_power_iterations_ = 0;
   bool converged_ = false;
-  double convergence_rate_ = 0.0;
+  /// NaN until an Execute() measures a rate.
+  double convergence_rate_ = std::numeric_limits<double>::quiet_NaN();
 
   GroupsetBlockedVector& q_moments_local_;
   GroupsetBlockedVector& phi_old_local_;

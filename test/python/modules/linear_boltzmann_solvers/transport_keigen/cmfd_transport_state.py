@@ -23,13 +23,12 @@ from pathlib import Path
 
 import numpy as np
 
-if "opensn_console" not in globals():
-    from pyopensn.aquad import GLProductQuadrature1DSlab
-    from pyopensn.context import Log
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.solver import CMFDAcceleration, DiscreteOrdinatesProblem
-    from pyopensn.solver import PowerIterationKEigenSolver
-    from pyopensn.xs import MultiGroupXS
+from pyopensn.aquad import GLProductQuadrature1DSlab
+from pyopensn.context import Log
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.solver import CMFDAcceleration, DiscreteOrdinatesProblem
+from pyopensn.solver import PowerIterationKEigenSolver
+from pyopensn.xs import MultiGroupXS
 
 GPU = globals().get("use_gpus", False)
 SWEEP = globals().get("sweep_type", "AAH")

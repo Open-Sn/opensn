@@ -8,9 +8,10 @@ finite fission production, 1e300 times the slab length, but the first transport 
 flux of order 1e300 and an infinite production, so its k is not finite. Without and with CMFD
 the power iteration must stop at that update and return normally. It reports that it did not
 converge, keeps the starting iterate and its k = 1 after no completed power iteration, and
-reports no convergence rate, because no change was measured. The update overwrote the saved
-angular flux, so the solver must set it to zero, which means that none is stored, and the
-surface angular flux writer, which needs the angular flux of a completed solve, must refuse it.
+reports no convergence rate, because no change was measured, as it does before the first
+Execute. The update overwrote the saved angular flux, so the solver must set it to zero, which
+means that none is stored, and the surface angular flux writer, which needs the angular flux of
+a completed solve, must refuse it.
 
 With flux_overflow the first sweep itself overflows. The single cell has
 unit volume and finite initial production 1e308. The failed sweep must
@@ -26,14 +27,13 @@ from mpi4py import MPI
 
 rank = MPI.COMM_WORLD.rank
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.aquad import GLProductQuadrature1DSlab
-    from pyopensn.context import Log
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.solver import CMFDAcceleration, DiscreteOrdinatesProblem
-    from pyopensn.solver import PowerIterationKEigenSolver
-    from pyopensn.xs import MultiGroupXS
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.aquad import GLProductQuadrature1DSlab
+from pyopensn.context import Log
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.solver import CMFDAcceleration, DiscreteOrdinatesProblem
+from pyopensn.solver import PowerIterationKEigenSolver
+from pyopensn.xs import MultiGroupXS
 
 FLUX_OVERFLOW = globals().get("flux_overflow", False)
 XS_FILE = "pi_breakdown_overflow.xs"
@@ -85,6 +85,7 @@ def solve(cmfd):
         options["acceleration"] = CMFDAcceleration(problem=problem)
     solver = PowerIterationKEigenSolver(**options)
     solver.Initialize()
+    rate_unavailable_before = math.isnan(solver.GetConvergenceRate())
     solver.Execute()
 
     if not all(value == 1.0 for flux in (problem.GetPhiNewLocal(), problem.GetPhiOldLocal())
@@ -102,6 +103,7 @@ def solve(cmfd):
         "CONVERGED": int(solver.IsConverged()),
         "K": solver.GetEigenvalue(),
         "ITERATIONS": solver.GetNumPowerIterations(),
+        "NO_RATE_BEFORE_EXECUTE": int(rate_unavailable_before),
         "RATE_UNAVAILABLE": int(math.isnan(solver.GetConvergenceRate())),
         "PSI_DISCARDED": int(psi_max == 0.0),
         "SURFACE_WRITE_REFUSED": refused,

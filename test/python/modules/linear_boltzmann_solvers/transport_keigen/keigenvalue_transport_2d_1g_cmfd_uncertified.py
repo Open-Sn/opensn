@@ -24,13 +24,12 @@ from mpi4py import MPI
 
 rank = MPI.COMM_WORLD.rank
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.aquad import GLCProductQuadrature2DXY
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.solver import (CMFDAcceleration, DiscreteOrdinatesProblem,
-                                 PowerIterationKEigenSolver)
-    from pyopensn.xs import MultiGroupXS
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.aquad import GLCProductQuadrature2DXY
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.solver import (CMFDAcceleration, DiscreteOrdinatesProblem,
+                             PowerIterationKEigenSolver)
+from pyopensn.xs import MultiGroupXS
 
 
 if __name__ == "__main__":

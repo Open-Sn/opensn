@@ -193,6 +193,8 @@ PowerIterationKEigenSolver::InitializeSolver()
 void
 PowerIterationKEigenSolver::ExecuteSolver()
 {
+  // An Execute() that throws before measuring a rate must not leave the previous one.
+  convergence_rate_ = std::numeric_limits<double>::quiet_NaN();
   do_problem_->RestoreAdjointSolutionOrientation();
 
   CaliperPhaseScope cali_solve_phase("Solve", CaliperSolvePhaseDepth());
