@@ -525,6 +525,9 @@ RunOnThreads(const size_t count, const Work& work)
 /// Bulk cells per chunk of the bulk sweep, which bounds the stored integrals (see SweepBulkRegion).
 constexpr size_t bulk_sweep_chunk_cells = 16384;
 
+/// Outflow faces per chunk of the balance outflow sum, which bounds the stored surface data.
+constexpr size_t outflow_chunk_faces = 16384;
+
 } // namespace
 
 InputParameters
@@ -5445,7 +5448,8 @@ UncollidedProblem::UpdateBalance(const SourcePoint& source_point)
   }
 
   // The outgoing boundary faces of the bulk cells, in the order of the outflow sum. Their surface
-  // finite-element data is built over all threads, and the sum then runs in this order.
+  // finite-element data is built over all threads one chunk of faces at a time, which bounds the
+  // stored data, and the sum then runs over the chunk in this order.
   std::vector<std::pair<size_t, size_t>> outflow_faces;
   for (const size_t c : bulk_spls_)
   {
@@ -5459,45 +5463,52 @@ UncollidedProblem::UpdateBalance(const SourcePoint& source_point)
       outflow_faces.emplace_back(c, f);
     }
   }
-  std::vector<std::optional<SurfaceFiniteElementData>> outflow_fe_data(outflow_faces.size());
-  const size_t num_threads =
-    std::min<size_t>(std::max(1U, opensn_num_threads), std::max<size_t>(1, outflow_faces.size()));
-  RunOnThreads(num_threads,
-               [&](const size_t thread_id)
-               {
-                 for (size_t k = thread_id; k < outflow_faces.size(); k += num_threads)
-                 {
-                   const auto& [c, f] = outflow_faces[k];
-                   outflow_fe_data[k].emplace(
-                     sdm.GetCellMapping(grid_->GetLocalCell(c)).MakeSurfaceFiniteElementData(f));
-                 }
-               });
-
+  const size_t num_outflow_faces = outflow_faces.size();
+  const size_t chunk_faces = std::min(outflow_chunk_faces, std::max<size_t>(1, num_outflow_faces));
+  const size_t num_threads = std::min<size_t>(std::max(1U, opensn_num_threads), chunk_faces);
+  std::vector<std::optional<SurfaceFiniteElementData>> outflow_fe_data(chunk_faces);
   const auto swf = SpatialWeightFunction::FromCoordinateType(grid_->GetCoordinateSystem());
-  for (size_t k = 0; k < outflow_faces.size(); ++k)
+  for (size_t chunk_begin = 0; chunk_begin < num_outflow_faces; chunk_begin += chunk_faces)
   {
-    const auto& [c, f] = outflow_faces[k];
-    const auto& cell = grid_->GetLocalCell(c);
-    const auto& cell_mapping = sdm.GetCellMapping(cell);
-    const size_t cell_num_nodes = cell_mapping.GetNumNodes();
-    const auto& face = cell.faces[f];
-    const auto& outflow_data = outflow_fe_data[k];
-    OpenSnLogicalErrorIf(not outflow_data.has_value(),
-                         GetName() + ": missing surface data of an outflow face.");
-    const auto& fe_srf_data = *outflow_data;
-    for (const auto& qp : fe_srf_data.GetQuadraturePointIndices())
-    {
-      const auto& qp_xyz = fe_srf_data.QPointXYZ(qp);
-      const auto omega = ComputeOmega(pt_loc, qp_xyz);
-      const double integrand = (*swf)(qp_xyz)*omega.Dot(face.normal) * fe_srf_data.JxW(qp);
+    const size_t chunk_size = std::min(chunk_faces, num_outflow_faces - chunk_begin);
+    for (auto& outflow_data : outflow_fe_data)
+      outflow_data.reset();
+    RunOnThreads(num_threads,
+                 [&](const size_t thread_id)
+                 {
+                   for (size_t k = thread_id; k < chunk_size; k += num_threads)
+                   {
+                     const auto& [c, f] = outflow_faces[chunk_begin + k];
+                     outflow_fe_data[k].emplace(
+                       sdm.GetCellMapping(grid_->GetLocalCell(c)).MakeSurfaceFiniteElementData(f));
+                   }
+                 });
 
-      for (size_t g = 0; g < num_groups_; ++g)
-        for (size_t i = 0; i < cell_num_nodes; ++i)
-        {
-          const auto ir = sdm.MapDOFLocal(cell, i);
-          out_flow_ +=
-            destination_phi_[ir * num_groups_ + g] * integrand * fe_srf_data.ShapeValue(i, qp);
-        }
+    for (size_t k = 0; k < chunk_size; ++k)
+    {
+      const auto& [c, f] = outflow_faces[chunk_begin + k];
+      const auto& cell = grid_->GetLocalCell(c);
+      const auto& cell_mapping = sdm.GetCellMapping(cell);
+      const size_t cell_num_nodes = cell_mapping.GetNumNodes();
+      const auto& face = cell.faces[f];
+      const auto& outflow_data = outflow_fe_data[k];
+      OpenSnLogicalErrorIf(not outflow_data.has_value(),
+                           GetName() + ": missing surface data of an outflow face.");
+      const auto& fe_srf_data = *outflow_data;
+      for (const auto& qp : fe_srf_data.GetQuadraturePointIndices())
+      {
+        const auto& qp_xyz = fe_srf_data.QPointXYZ(qp);
+        const auto omega = ComputeOmega(pt_loc, qp_xyz);
+        const double integrand = (*swf)(qp_xyz)*omega.Dot(face.normal) * fe_srf_data.JxW(qp);
+
+        for (size_t g = 0; g < num_groups_; ++g)
+          for (size_t i = 0; i < cell_num_nodes; ++i)
+          {
+            const auto ir = sdm.MapDOFLocal(cell, i);
+            out_flow_ +=
+              destination_phi_[ir * num_groups_ + g] * integrand * fe_srf_data.ShapeValue(i, qp);
+          }
+      }
     }
   }
 }
