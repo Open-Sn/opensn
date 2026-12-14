@@ -288,6 +288,30 @@ FaceWithNormal(const Cell& cell, const Vector3& normal)
 
 } // namespace
 
+TEST(MeshTest, PointInsideCellEdgeTolerance)
+{
+  // The 1e-6 tolerance is a distance to the segment, independent of the edge length.
+  const auto grid = BuildOrthogonalMesh({{0.0, 1.0, 101.0}, {0.0, 1.0, 2.0}});
+  for (const auto& cell : grid->GetLocalCells())
+  {
+    const auto face_i = FaceWithNormal(*cell, Vector3(0.0, 1.0, 0.0));
+    const auto& face = cell->faces[face_i];
+    const auto at_distance = [&](double distance)
+    {
+      return grid->CheckPointInsideCellFace(*cell, face_i, face.centroid + distance * face.normal);
+    };
+    EXPECT_TRUE(at_distance(0.5e-6));
+    EXPECT_TRUE(at_distance(-0.5e-6));
+    EXPECT_FALSE(at_distance(2.0e-6));
+    EXPECT_FALSE(at_distance(-2.0e-6));
+
+    const auto& a = grid->GlobalVertex(face.vertex_ids[0]);
+    const auto beyond = (a - face.centroid).Normalized();
+    EXPECT_TRUE(grid->CheckPointInsideCellFace(*cell, face_i, a + 0.8e-6 * beyond));
+    EXPECT_FALSE(grid->CheckPointInsideCellFace(*cell, face_i, a + 1.2e-6 * beyond));
+  }
+}
+
 TEST(MeshTest, PointInsideCellFaceTolerance)
 {
   // Four cells of size 2 x 1 x 1, so that every rank has one on up to four ranks. On the face

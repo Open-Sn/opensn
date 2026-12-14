@@ -215,7 +215,7 @@ LBSProblem::ComputeXSFieldFunctionData(const std::string& xs_name) const
     if (coeffs == nullptr)
       continue;
 
-    OpenSnLogicalErrorIf(coeffs->size() != num_groups_,
+    OpenSnLogicalErrorIf(coeffs->size() != xs->GetNumGroups() or coeffs->size() < num_groups_,
                          GetName() + ": 1D cross section \"" + xs_name +
                            "\" has incompatible group size for field function generation.");
 

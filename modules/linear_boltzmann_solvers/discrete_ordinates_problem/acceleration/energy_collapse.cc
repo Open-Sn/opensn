@@ -16,35 +16,37 @@ namespace
 {
 
 /**
- * Returns whether the directed graph of the nonzero entries of the n x n matrix C has a cycle (a
- * nonzero diagonal entry is a cycle). A non-negative matrix has a positive spectral radius exactly
- * when this graph has a cycle; otherwise it is nilpotent.
+ * Returns groups unreachable from any cycle of C or, with transpose, groups
+ * that cannot reach a cycle. A nonzero diagonal counts as a cycle.
+ * A non-negative matrix has positive spectral radius exactly when a cycle exists,
+ * i.e. when this list contains fewer than n groups.
  */
-bool
-HasCouplingCycle(const DenseMatrix<double>& C, const unsigned int n)
+std::vector<unsigned int>
+GroupsWithoutCyclicInput(const DenseMatrix<double>& C,
+                         const unsigned int n,
+                         const bool transpose = false)
 {
+  const auto coupled = [&](unsigned int g, unsigned int gp)
+  { return (transpose ? C(gp, g) : C(g, gp)) != 0.0; };
   // Kahn's algorithm: repeatedly remove groups that no remaining group couples into. A cycle
   // remains exactly when some group is never removed.
   std::vector<unsigned int> in_degree(n, 0);
   for (unsigned int g = 0; g < n; ++g)
     for (unsigned int gp = 0; gp < n; ++gp)
-      if (C(g, gp) != 0.0)
+      if (coupled(g, gp))
         ++in_degree[g];
   std::vector<unsigned int> removable;
   for (unsigned int g = 0; g < n; ++g)
     if (in_degree[g] == 0)
       removable.push_back(g);
-  unsigned int num_removed = 0;
-  while (not removable.empty())
+  for (std::size_t i = 0; i < removable.size(); ++i)
   {
-    const auto gp = removable.back();
-    removable.pop_back();
-    ++num_removed;
+    const auto gp = removable[i];
     for (unsigned int g = 0; g < n; ++g)
-      if (g != gp and C(g, gp) != 0.0 and --in_degree[g] == 0)
+      if (g != gp and coupled(g, gp) and --in_degree[g] == 0)
         removable.push_back(g);
   }
-  return num_removed < n;
+  return removable;
 }
 
 } // namespace
@@ -111,41 +113,28 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
       if (gprime >= first_group and gprime <= last_group)
         S(i, gprime - first_group) = sigma;
 
-  // Compiling the A and B matrices for different methods
-  DenseMatrix<double> A(n, n, 0.0);
-  DenseMatrix<double> B(n, n, 0.0);
+  // Form A^{-1} B by rows. A conservative group may have positive total cross section
+  // but zero removal. If its row of B also vanishes, the group is not driven by the
+  // energy iteration. Leave it out of the initial spectrum and keep its row zero.
+  // With nonzero input, a zero diagonal makes Jacobi undefined, and a negative one
+  // (possible with multiplication) would violate non-negativity of the iteration matrix.
+  DenseMatrix<double> C(n, n, 0.0);
+  Vector<double> E(n, 0.0);
+  unsigned int undefined_row = n;
+  const bool full = scheme == EnergyCollapseScheme::JFULL;
   for (unsigned int g = 0; g < n; ++g)
   {
-    if (scheme == EnergyCollapseScheme::JFULL)
+    const double diagonal = full ? sigma_t[g] - S(g, g) : sigma_t[g];
+    for (unsigned int gp = 0; gp < n; ++gp)
     {
-      A(g, g) = sigma_t[g] - S(g, g);
-      for (unsigned int gp = 0; gp < g; ++gp)
-        B(g, gp) = S(g, gp);
-
-      for (unsigned int gp = g + 1; gp < n; ++gp)
-        B(g, gp) = S(g, gp);
+      if ((full and gp == g) or S(g, gp) == 0.0)
+        continue;
+      if (diagonal > 0.0)
+        C(g, gp) = S(g, gp) / diagonal;
+      else
+        undefined_row = std::min(undefined_row, g);
     }
-    else if (scheme == EnergyCollapseScheme::JPARTIAL)
-    {
-      A(g, g) = sigma_t[g];
-      for (unsigned int gp = 0; gp < n; ++gp)
-        B(g, gp) = S(g, gp);
-    }
-  } // for g
-
-  // Correction for zero xs groups
-  // Some cross sections developed from monte-carlo
-  // methods can result in some of the groups
-  // having zero cross sections. In that case
-  // it will screw up the power iteration
-  // initial guess of 1.0. Here we reset them
-  for (unsigned int g = 0; g < n; ++g)
-    if (sigma_t[g] < 1.0e-16)
-      A(g, g) = 1.0;
-
-  auto Ainv = Inverse(A);
-  auto C = Mult(Ainv, B);
-  Vector<double> E(n, 1.0);
+  }
 
   double collapsed_D = 0.0;
   double collapsed_sig_a = 0.0;
@@ -161,7 +150,8 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
     for (unsigned int gp = 0; gp < n; ++gp)
       if (g != gp)
         has_group_coupling = has_group_coupling or C(g, gp) != 0.0;
-  const bool has_dominant_mode = has_group_coupling and HasCouplingCycle(C, n);
+  const auto unforced = GroupsWithoutCyclicInput(C, n);
+  const bool has_dominant_mode = undefined_row == n and has_group_coupling and unforced.size() < n;
 
   // The spectral shape is the eigenvector of the largest real (Perron) eigenvalue rho > 0 of the
   // non-negative iteration matrix C. Plain power iteration finds the eigenvalue of largest
@@ -171,43 +161,61 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
   // eigenvalue lambda + s with lambda != rho smaller in magnitude than rho + s. rho itself can be a
   // multiple eigenvalue (mutually uncoupled sets of groups with the same spectral radius); the
   // iteration then returns a non-negative vector of its eigenspace determined by the flat start.
-  // The Gershgorin bound s = max_g sum_g' |C(g,g')| satisfies s >= rho.
+  // The Gershgorin bound s = max_g sum_g' |C(g,g')| on the retained groups satisfies s >= rho.
   double rho = 0.0;
   double sum = 0.0;
   if (has_dominant_mode)
   {
-    double shift = 0.0;
+    // For rho > 0, rho E(g) = sum_gp C(g,gp) E(gp) sets the unforced
+    // entries to zero in removal order. The shift can otherwise leave a
+    // residual that defeats the relative flux test in zero-flux groups.
+    // Rows that cannot feed any cycle can be recovered by substitution.
+    // Omit both sets from the shift bound and power iteration: a weakly
+    // absorbing terminal group can have a huge row sum without affecting rho.
+    const auto downstream = GroupsWithoutCyclicInput(C, n, /*transpose=*/true);
+    std::vector<bool> keep(n, true);
+    for (const auto g : unforced)
+      keep[g] = false;
+    for (const auto g : downstream)
+      keep[g] = false;
+    std::vector<unsigned int> active;
     for (unsigned int g = 0; g < n; ++g)
+      if (keep[g])
+        active.push_back(g);
+    double shift = 0.0;
+    for (const auto g : active)
     {
       double row_sum = 0.0;
-      for (unsigned int gp = 0; gp < n; ++gp)
+      for (const auto gp : active)
         row_sum += std::fabs(C(g, gp));
       shift = std::max(shift, row_sum);
+      E(g) = 1.0 / static_cast<double>(active.size());
     }
 
     constexpr int max_iterations = 100000;
     constexpr double tolerance = 1.0e-13;
-    for (unsigned int g = 0; g < n; ++g)
-      E(g) = 1.0 / n;
     bool converged = false;
     for (int it = 0; it < max_iterations and not converged; ++it)
     {
-      Vector<double> E_new = Mult(C, E);
+      Vector<double> E_new(n, 0.0);
       double norm = 0.0;
-      for (unsigned int g = 0; g < n; ++g)
+      rho = 0.0;
+      for (const auto g : active)
       {
+        for (const auto gp : active)
+          E_new(g) += C(g, gp) * E(gp);
+        rho += E_new(g); // E has unit L1 norm and is non-negative.
         E_new(g) += shift * E(g);
         norm += std::fabs(E_new(g));
       }
       if (not(norm > 0.0) or not std::isfinite(norm))
         break;
       double change = 0.0;
-      for (unsigned int g = 0; g < n; ++g)
+      for (const auto g : active)
       {
         E_new(g) /= norm;
         change = std::max(change, std::fabs(E_new(g) - E(g)));
       }
-      rho = norm - shift; // E has unit L1 norm and is non-negative
       E = E_new;
       converged = change <= tolerance;
     }
@@ -215,6 +223,16 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
       log.Log0Warning() << fname
                         << ": two-grid spectrum did not converge; the TGDSA correction may be "
                            "less effective";
+    // Substitute in topological order so the absolute power-iteration
+    // tolerance cannot swamp weakly fed groups.
+    if (rho > 0.0 and std::isfinite(rho))
+      for (auto it = downstream.rbegin(); it != downstream.rend(); ++it)
+      {
+        double input = 0.0;
+        for (unsigned int gp = 0; gp < n; ++gp)
+          input += C(*it, gp) * E(gp);
+        E(*it) = input / rho;
+      }
     for (unsigned int g = 0; g < n; ++g)
       sum += std::fabs(E(g));
   }
@@ -225,10 +243,17 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
       block_spectrum[g] = std::fabs(E(g)) / sum;
   else
   {
-    log.Log0Warning() << fname
-                      << ": material has no lagged group-to-group scattering mode in groups ["
-                      << first_group << ", " << last_group
-                      << "]; using a flat two-grid spectrum for it";
+    if (undefined_row < n)
+      log.Log0Warning()
+        << fname << ": cannot form a nonnegative Jacobi iteration for "
+        << (adjoint ? "adjoint " : "") << "group " << first_group + undefined_row
+        << " with a nonpositive diagonal and nonzero incoming transfer. Using a flat "
+           "two-grid spectrum.";
+    else
+      log.Log0Warning() << fname
+                        << ": material has no lagged group-to-group scattering mode in groups ["
+                        << first_group << ", " << last_group
+                        << "]; using a flat two-grid spectrum for it";
     std::fill(block_spectrum.begin(), block_spectrum.end(), 1.0 / n);
   }
 

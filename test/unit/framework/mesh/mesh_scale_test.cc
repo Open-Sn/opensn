@@ -174,6 +174,29 @@ TEST(MeshScaleTest, FromFileScalesPartitionedMesh)
   }
 }
 
+// Vertices 3 and 9 touch at a point but have different OBJ IDs. The strip's north and
+// south edges share IDs with the face. West uses duplicate coordinates, east slightly
+// offset duplicates. The strip height falls inside the boundary matching tolerance.
+TEST(MeshScaleTest, ObjBoundaryLinesKeepDistinctFaceVertices)
+{
+  const auto file = fs::path(OPENSN_TEST_ROOT) / "assets" / "mesh" / "thin_strip.obj";
+  const auto mesh = ReadUnpartitioned(file, 1.0e5);
+  ASSERT_EQ(mesh->GetRawCells().size(), 2U);
+  const auto& strip = *mesh->GetRawCells()[0];
+  const auto& triangle = *mesh->GetRawCells()[1];
+  EXPECT_EQ(strip.vertex_ids, (std::vector<uint64_t>{0, 1, 2, 3}));
+  EXPECT_EQ(triangle.vertex_ids, (std::vector<uint64_t>{4, 5, 6}));
+
+  const auto& names = mesh->GetBoundaryNameMap();
+  ASSERT_EQ(strip.faces.size(), 4U);
+  EXPECT_EQ(strip.faces[0].neighbor, names.at("south"));
+  EXPECT_EQ(strip.faces[1].neighbor, names.at("east"));
+  EXPECT_EQ(strip.faces[2].neighbor, names.at("north"));
+  EXPECT_EQ(strip.faces[3].neighbor, names.at("west"));
+  for (const auto& face : triangle.faces)
+    EXPECT_EQ(face.neighbor, names.at("outer"));
+}
+
 TEST(MeshScaleTest, FromFileRejectsInvalidScale)
 {
   const auto file = fs::path(OPENSN_TEST_ROOT) / "assets" / "mesh" / "square_mesh2x2_quads.obj";

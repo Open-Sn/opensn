@@ -3,14 +3,18 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/io/discrete_ordinates_problem_io.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
+#include "framework/math/quadratures/angular/angular_quadrature.h"
 #include "framework/utils/error.h"
 #include "framework/utils/collective_error.h"
 #include "framework/utils/hdf_utils.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
+#include <cmath>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace opensn
 {
@@ -48,6 +52,58 @@ ThrowInvalidArgumentIf(bool condition, const std::string& message)
     throw std::invalid_argument(message);
 }
 
+// A nodal vector of the expected length may still index different directions or groups.
+// Store (omega_x, omega_y, omega_z, weight) in the order of the angular flux.
+bool
+WriteAngularLayout(hid_t file_id, const LBSGroupset& gs)
+{
+  const auto suffix = "_gs" + std::to_string(gs.id);
+  const auto& quad = *gs.quadrature;
+  std::vector<double> directions;
+  directions.reserve(4 * quad.GetNumAngles());
+  for (size_t n = 0; n < quad.GetNumAngles(); ++n)
+  {
+    const auto& omega = quad.GetOmega(n);
+    directions.insert(directions.end(), {omega.x, omega.y, omega.z, quad.GetWeight(n)});
+  }
+  return H5CreateAttribute(file_id, "psi_first_group" + suffix, gs.first_group) and
+         H5CreateAttribute(file_id, "psi_last_group" + suffix, gs.last_group) and
+         H5WriteDataset1D(file_id, "psi_quadrature" + suffix, directions);
+}
+
+bool
+AngularLayoutMatches(hid_t file_id, const LBSGroupset& gs)
+{
+  const auto suffix = "_gs" + std::to_string(gs.id);
+  const auto name = "psi_quadrature" + suffix;
+  const auto& quad = *gs.quadrature;
+  unsigned int first = 0, last = 0;
+  std::uint64_t size = 0;
+  std::vector<double> directions;
+  ThrowInvalidArgumentIf(
+    not H5Has(file_id, name) or not H5ReadAttribute(file_id, "psi_first_group" + suffix, first) or
+      not H5ReadAttribute(file_id, "psi_last_group" + suffix, last) or
+      not H5GetDataset1DSize(file_id, name, size),
+    "Incomplete angular quadrature in restart for groupset " + std::to_string(gs.id) + ".");
+  if (first != gs.first_group or last != gs.last_group or size != 4 * quad.GetNumAngles())
+    return false;
+  ThrowInvalidArgumentIf(not H5ReadDataset1D(file_id, name, directions) or
+                           directions.size() != size,
+                         "Failed to read the restart dataset " + name + ".");
+  // Match the direction and weight tolerances of ReadAngularFluxes.
+  for (size_t n = 0; n < quad.GetNumAngles(); ++n)
+  {
+    const auto i = 4 * n;
+    const Vector3 omega(directions[i], directions[i + 1], directions[i + 2]);
+    const double delta = (omega - quad.GetOmega(n)).NormSquare();
+    const double dw = std::abs(directions[i + 3] - quad.GetWeight(n));
+    if (not std::isfinite(delta) or delta > 1.0e-20 or not std::isfinite(dw) or
+        dw > 1.0e-10 * std::abs(quad.GetWeight(n)))
+      return false;
+  }
+  return true;
+}
+
 } // namespace
 
 bool
@@ -65,6 +121,7 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
   // and checked all of them, so that a failed read leaves them as they were.
   std::vector<std::optional<std::vector<double>>> staged_psi(groupsets.size());
   std::vector<std::optional<std::vector<double>>> staged_delayed_psi(groupsets.size());
+  std::vector<bool> angular_layout_matches(groupsets.size(), true);
 
   // Each rank reads its own file. Its checks and its angular-flux reads run first, without
   // communication, and their failure is carried in the reduction that agrees on the time-dependent
@@ -104,6 +161,33 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
 
       if (not repartitioned)
       {
+        std::uint64_t stored_groupsets = 0;
+        const bool has_layout = H5Aexists(file_id, "psi_num_groupsets") > 0;
+        if (has_layout)
+          success &= H5ReadAttribute(file_id, "psi_num_groupsets", stored_groupsets);
+        for (size_t gsid = 0; gsid < groupsets.size(); ++gsid)
+        {
+          const auto id = std::to_string(gsid);
+          const bool use_psi = full_time_dependent_restart or
+                               (do_problem.GetOptions().save_angular_flux and
+                                psi_local.IsAllocated(gsid) and H5Has(file_id, "psi_new_gs" + id));
+          if (not use_psi and not H5Has(file_id, "delayed_psi_old_gs" + id))
+            continue;
+          if (not has_layout)
+          {
+            log.Log0Warning() << do_problem.GetName() << ": restart has no angular quadrature for "
+                              << "groupset " << gsid
+                              << ". Verify that directions and groups match.";
+            continue;
+          }
+          angular_layout_matches[gsid] =
+            stored_groupsets == groupsets.size() and AngularLayoutMatches(file_id, groupsets[gsid]);
+          ThrowInvalidArgumentIf(use_psi and not angular_layout_matches[gsid],
+                                 do_problem.GetName() +
+                                   ": restart angular quadrature or energy "
+                                   "range does not match groupset " +
+                                   id + ".");
+        }
         if (full_time_dependent_restart)
         {
           // The files hold the nodal order; the storage converts it to its own layout. Between
@@ -192,12 +276,13 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
       // dataset or attribute that cannot be read is an error, carried in the same reduction.
       std::optional<std::string> read_error;
       std::vector<double> psi;
-      bool layout_matches = true;
+      bool layout_matches = angular_layout_matches[gs_id];
       if (H5Aexists(file_id, layout_name.c_str()) > 0)
       {
         std::uint64_t file_layout = 0;
         if (H5ReadAttribute<std::uint64_t>(file_id, layout_name, file_layout))
-          layout_matches = file_layout == gs.angle_agg->GetDelayedAngularDOFLayoutFingerprint();
+          layout_matches =
+            layout_matches and file_layout == gs.angle_agg->GetDelayedAngularDOFLayoutFingerprint();
         else
           read_error =
             do_problem.GetName() + ": failed to read the restart attribute `" + layout_name + "`.";
@@ -293,6 +378,10 @@ DiscreteOrdinatesProblemIO::WriteRestartData(const DiscreteOrdinatesProblem& do_
   const bool write_angular_flux = time_dependent or (do_problem.GetOptions().save_angular_flux and
                                                      restart_options.write_angular_flux);
 
+  if (write_angular_flux or write_delayed_psi)
+    success &= H5CreateAttribute<std::uint64_t>(
+      file_id, "psi_num_groupsets", do_problem.GetGroupsets().size());
+
   if (write_delayed_psi)
   {
     int gs_id = 0;
@@ -303,6 +392,8 @@ DiscreteOrdinatesProblemIO::WriteRestartData(const DiscreteOrdinatesProblem& do_
         const auto psi = gs.angle_agg->GetOldDelayedAngularDOFsAsSTLVector();
         if (not psi.empty())
         {
+          if (not write_angular_flux)
+            success &= WriteAngularLayout(file_id, gs);
           const auto delayed_name = "delayed_psi_old_gs" + std::to_string(gs_id);
           success &= H5WriteDataset1D<double>(file_id, delayed_name, psi);
         }
@@ -322,8 +413,11 @@ DiscreteOrdinatesProblemIO::WriteRestartData(const DiscreteOrdinatesProblem& do_
     // The files hold the nodal order, whatever the storage layout. The problem stores one angular
     // flux. Older OpenSn versions read psi_new_gs when a file has no psi_old_gs.
     for (size_t gsid = 0; gsid < psi_new_local.GetNumGroupsets(); ++gsid)
+    {
+      success &= WriteAngularLayout(file_id, do_problem.GetGroupsets()[gsid]);
       success &= H5WriteDataset1D<double>(
         file_id, "psi_new_gs" + std::to_string(gsid), psi_new_local.GetNodalVector(gsid));
+    }
   }
 
   return success;

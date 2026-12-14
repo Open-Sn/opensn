@@ -6,6 +6,7 @@
 #include "framework/data_types/vector_ghost_communicator/vector_ghost_communicator.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/field_functions/field_function_grid_based.h"
+#include "framework/field_functions/interpolation/point_support.h"
 #include "framework/mesh/mesh/cell.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
@@ -73,6 +74,7 @@ FieldFunctionInterpolationLine::RebuildLineLocationData()
   // Point k is at line parameter t = k * delta_d. Only points where the line crosses a cell's
   // bounding box can be inside the cell, so each cell tests just that range of points. The box
   // uses the coordinates the point-in-cell test uses: z in 1D, x and y in 2D, all in 3D.
+  Vector<double> shape_values;
   const auto dim = grid->GetDimension();
   const unsigned int first_axis = dim == 1 ? 2 : 0;
   const unsigned int last_axis = dim == 2 ? 1 : 2;
@@ -123,7 +125,9 @@ FieldFunctionInterpolationLine::RebuildLineLocationData()
     for (int p = p_first; p <= p_last; ++p)
     {
       auto& point = tmp_points[p];
-      if (cell->global_id < local_owner_cell_gids[p] and grid->CheckPointInsideCell(*cell, point))
+      if (cell->global_id < local_owner_cell_gids[p] and
+          grid->CheckPointInsideCell(*cell, point) and
+          EvaluatePointShapeValues(sdm.GetCellMapping(*cell), point, shape_values))
       {
         local_owner_cell_gids[p] = cell->global_id;
         local_owner_cell_lids[p] = cell->local_id;

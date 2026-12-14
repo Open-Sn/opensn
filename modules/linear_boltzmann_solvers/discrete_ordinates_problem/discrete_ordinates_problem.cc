@@ -496,8 +496,11 @@ DiscreteOrdinatesProblem::CheckConfigurationErrors(std::vector<std::string>& err
       errors.emplace_back("Groupset " + std::to_string(groupset.id) +
                           ": wgdsa_energy_coupling requires apply_wgdsa.");
 
-  // Quadratures: every groupset needs one, with a common scattering order and the mesh dimension.
+  // Quadratures: every groupset needs one, with the mesh dimension and the moment layout of the
+  // first quadrature. Scattering couples groups by moment index, so every groupset must list the
+  // same spherical harmonics in the same order.
   const auto grid_dim = grid_->GetDimension();
+  const AngularQuadrature* reference = nullptr;
   for (const auto& groupset : groupsets_)
   {
     if (not groupset.quadrature)
@@ -506,9 +509,17 @@ DiscreteOrdinatesProblem::CheckConfigurationErrors(std::vector<std::string>& err
                           " does not have an associated quadrature set.");
       continue;
     }
+    if (not reference)
+      reference = groupset.quadrature.get();
+    const auto quad_dim = groupset.quadrature->GetDimension();
     if (groupset.quadrature->GetScatteringOrder() != scattering_order_)
       errors.emplace_back("Number of scattering moments differs between groupsets.");
-    const auto quad_dim = groupset.quadrature->GetDimension();
+    else if (quad_dim == reference->GetDimension() and
+             groupset.quadrature->GetMomentToHarmonicsIndexMap() !=
+               reference->GetMomentToHarmonicsIndexMap())
+      errors.emplace_back("Groupset " + std::to_string(groupset.id) +
+                          ": its quadrature selects different spherical harmonics, or orders "
+                          "them differently, than the quadrature of the first groupset.");
     if (grid_dim != quad_dim)
       errors.emplace_back("Dimensionality of quadrature set (" + std::to_string(quad_dim) +
                           ") for groupset #" + std::to_string(groupset.id) +
@@ -879,6 +890,7 @@ DiscreteOrdinatesProblem::InitializeFCS()
         for (size_t g = 0; g < num_groups_; ++g)
         {
           double rhs = 0.0;
+          // A material can have more groups than the problem. Omitted groups have no flux.
           if (ell < transfer_matrices.size())
             for (const auto& [_, gp, sigma_sm] : transfer_matrices[ell].Row(g))
               if (gp < num_groups_)

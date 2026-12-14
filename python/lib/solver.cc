@@ -47,6 +47,8 @@ BalanceTableToDict(const BalanceTable& table)
 {
   py::dict values;
   values["absorption_rate"] = table.absorption_rate;
+  if (table.inactive_transfer_rate.has_value())
+    values["inactive_transfer_rate"] = table.inactive_transfer_rate.value();
   values["production_rate"] = table.production_rate;
   values["inflow_rate"] = table.inflow_rate;
   values["outflow_rate"] = table.outflow_rate;
@@ -492,7 +494,7 @@ WrapLBS(py::module& slv)
       LBSSolverIO::WriteFluxMoments(self, file_base);
     },
     R"(
-    Write flux moments to file.
+    Write the current flux-moment iterate (:py:meth:`LBSProblem.GetPhiNewLocal`) to file.
 
     Parameters
     ----------
@@ -605,7 +607,12 @@ WrapLBS(py::module& slv)
       LBSSolverIO::ReadFluxMoments(self, file_base, single_file_flag);
     },
     R"(
-    Read flux moment data.
+    Read flux moments into the previous iterate (:py:meth:`LBSProblem.GetPhiOldLocal`).
+
+    In a forward problem, the current iterate used by
+    :py:meth:`LBSProblem.GetScalarFluxFieldFunction` and :py:meth:`LBSProblem.WriteFluxMoments`
+    stays unchanged. Use :py:meth:`LBSProblem.ReadFluxMomentsAndMakeSourceMoments` to build
+    source moments from the file.
 
     Parameters
     ----------
@@ -685,9 +692,9 @@ WrapLBS(py::module& slv)
         aligns with the positive axis and '<name>_d' for faces with the opposite orientation.
         An interior surface must lie inside the mesh, on cell faces (it may not cut through a
         cell), must match at least one cell face, and may not share a plane with another interior
-        surface. Neither its name nor its
-        generated tags may equal a requested boundary name. It may not coincide with an exterior
-        boundary; export that boundary by name using boundary_surfaces instead.
+        surface. Use a nonempty name. Neither the name nor its generated tags may equal a
+        requested boundary name. An interior surface may not coincide with an exterior boundary.
+        Export that boundary by name using boundary_surfaces instead.
 
     Notes
     -----
@@ -720,10 +727,11 @@ WrapLBS(py::module& slv)
         completed solve; if the problem is in adjoint mode and its solution is not in the physical
         orientation left by an adjoint solve; if a boundary name is
         unknown or not on the mesh; if the angular flux comes from a time step with ``theta < 1``
-        and a requested boundary was not a vacuum boundary in that step; or if an interior surface has an invalid axis, lies outside the
-        mesh, cuts through a cell, shares a plane with another interior surface, coincides with an
-        exterior boundary, matches no mesh faces, or has a name or generated tag equal to a requested boundary
-        name.
+        and a requested boundary was not a vacuum boundary in that step.
+        An interior surface is also rejected if it has an empty name or an invalid axis, lies
+        outside the mesh, cuts through a cell, shares a plane with another interior surface,
+        coincides with an exterior boundary, matches no mesh faces, or has a name or generated
+        tag equal to a requested boundary name.
         A problem with an uncollided flux is also rejected, because its stored angular flux holds
         only the collided part.
     RuntimeError
@@ -1150,9 +1158,10 @@ WrapLBS(py::module& slv)
       R"(
     Define an uncollided transport problem for a first-collision calculation.
 
-    The problem stores the mesh, materials, point sources, boundaries, and
-    near-source regions used by :class:`UncollidedSolver`. Its near-source
-    ray-tracing and conservation treatment follow C. Woodsford, J. C. Ragusa,
+    The problem stores the mesh, materials, point and volumetric sources,
+    boundaries, and near-source regions used by :class:`UncollidedSolver`.
+    Its near-source ray-tracing and conservation treatment follow
+    C. Woodsford, J. C. Ragusa,
     and J. E. Morel, "Sweep-based uncollided-flux treatment on unstructured
     grids," Progress in Nuclear Energy, vol. 200, 106524, 2026,
     https://doi.org/10.1016/j.pnucene.2026.106524.
@@ -1175,8 +1184,11 @@ WrapLBS(py::module& slv)
     num_groups : int
         Number of energy groups.
     groupsets : List[Dict], default=[]
-        Groupset definitions required by the common LBS problem interface. The
-        uncollided calculation itself does not use an angular quadrature.
+        Groupset definitions required by the common LBS problem interface.
+        The uncollided calculation does not require a groupset angular
+        quadrature. For volumetric sources, ``volumetric_source_directions``
+        sets the angular quadrature for the rays independently of the
+        groupset quadrature used in the collided solve.
     xs_map : List[Dict], default=[]
         Block-to-cross-section mappings. Total cross sections are used for
         attenuation and are recorded in the output file for compatibility
@@ -1219,8 +1231,8 @@ WrapLBS(py::module& slv)
         flux inside a source is then as accurate as outside, unlike point
         sources placed at quadrature points of the source. The flux of the
         volumetric sources is not corrected for conservation, whatever
-        ``conservation_correction``: the balance table includes it as
-        projected and does not close to round-off.
+        ``conservation_correction``. The balance table includes this flux as
+        projected, so closure to round-off is not guaranteed.
     volumetric_source_directions : List[int], default=[32, 64, 16, 32]
         Angular quadrature of the volumetric sources: the numbers of polar
         (Gauss-Legendre) and azimuthal (uniform) directions over the whole
@@ -1640,11 +1652,11 @@ WrapLBS(py::module& slv)
           - delayed_neutrons: bool, default=True
             Alias of ``use_precursors``. Give at most one of the two names.
           - use_source_moments: bool, default=False
-            Use the problem's source moments as the fixed source instead of its
-            volumetric and point sources. Provide them (e.g. with ``ReadSourceMoments``)
-            after creating the problem and before solving; a solve without them raises
-            ``ValueError``. They are an external source, so the k-eigenvalue solvers
-            reject a problem with this option.
+            Use the problem's source moments in place of volumetric, point and prescribed
+            incident sources. Reflecting boundaries remain active. Provide the moments
+            (e.g. with ``ReadSourceMoments``) after creating the problem and before solving.
+            A solve without them raises ``ValueError``. They are an external source, so the
+            k-eigenvalue solvers reject a problem with this option.
           - save_angular_flux: bool, default=False
             Store angular flux state (`psi`) for transient mode, angular-flux
             field functions, and angular-flux I/O.
@@ -1930,10 +1942,10 @@ WrapLBS(py::module& slv)
     R"(
     Create field functions for selected angular flux components.
 
-    Note: You must enable angular flux storage (``save_angular_flux=True``) in
-    the problem options. For transient problems this is required. The angular
-    flux is also stored when ``deterministic_sweeps=True``. If neither option
-    is set, the returned field functions will remain zero.
+    For steady-state problems, either ``save_angular_flux=True`` or
+    ``deterministic_sweeps=True`` stores the angular flux. With both options
+    off, the returned field functions contain zeros. Transient problems
+    require ``save_angular_flux=True`` even with deterministic sweeps.
 
     Example
     -------
@@ -2074,6 +2086,8 @@ WrapLBS(py::module& slv)
         vacuum boundary this equals the outgoing current; on a boundary with an incident flux it
         is reduced by the inflow and can be negative; on a reflecting boundary it vanishes at
         convergence. In RZ geometry the surface integral covers the full revolution.
+        After a transient step both partial currents are evaluated at the time of the transport
+        solve. This is the midpoint for Crank-Nicolson and the endpoint for backward Euler and BDF2.
         In adjoint mode the sweep runs along the opposite directions, so the value is the net
         adjoint current entering the domain: the adjoint flux in the directions that enter the
         domain minus that in the directions that leave it, each weighted by
@@ -2362,11 +2376,11 @@ WrapLBS(py::module& slv)
           - delayed_neutrons: bool, default=True
             Alias of ``use_precursors``. Give at most one of the two names.
           - use_source_moments: bool, default=False
-            Use the problem's source moments as the fixed source instead of its
-            volumetric and point sources. Provide them (e.g. with ``ReadSourceMoments``)
-            after creating the problem and before solving; a solve without them raises
-            ``ValueError``. They are an external source, so the k-eigenvalue solvers
-            reject a problem with this option.
+            Use the problem's source moments in place of volumetric, point and prescribed
+            incident sources. Reflecting boundaries remain active. Provide the moments
+            (e.g. with ``ReadSourceMoments``) after creating the problem and before solving.
+            A solve without them raises ``ValueError``. They are an external source, so the
+            k-eigenvalue solvers reject a problem with this option.
           - save_angular_flux: bool, default=False
             Store angular flux state (`psi`) for transient mode, angular-flux
             field functions, and angular-flux I/O.
@@ -2458,10 +2472,11 @@ WrapUncollidedSolver(py::module& slv)
         Output HDF5 file containing uncollided flux moments, mesh and total
         cross-section metadata, and production/removal/outflow balance terms.
     progress_interval : int, default=5
-        Percentage interval for source-point progress reports. Reports include
-        completed source points, elapsed time, and estimated remaining time.
-        Set to zero to disable progress reporting. Valid values are integers in
-        ``[0, 100]``.
+        Percentage interval for progress reports, from 0 to 100. Zero
+        disables reports. Point-source progress counts physical source
+        points. Projection progress counts cells on rank zero for volumetric
+        sources and local cell visits for reflected images. Elapsed and
+        estimated remaining times refer to the reported phase on rank zero.
     diagnostics_file : str, default=''
         Name of a second HDF5 file with per-cell results of the conservation
         correction, written when not empty. For each physical source ``s``, in
@@ -2585,9 +2600,10 @@ WrapSteadyState(py::module& slv)
     ``options={'restart_writes_enabled': True, ...}``, a restart dump is written
     after :meth:`Execute` completes.
 
-    Restart files are rank-layout specific. A restart written with ``N`` MPI
-    ranks must be read with the same rank count and a compatible problem
-    definition.
+    Current steady-state restarts can be read with a different MPI rank count or
+    mesh partition if every rank can read all the files. The mesh, discretization,
+    groups, moments, and adjoint mode must be compatible. Legacy rank-local restart
+    files require the original rank count and partition.
     )"
   );
   steady_state_solver.def(
@@ -2630,8 +2646,13 @@ WrapSteadyState(py::module& slv)
         Dictionary with the following entries:
 
         - ``absorption_rate``:
-          Global absorption rate, approximately ``integral sigma_a * phi dV`` summed over
-          groups and the full domain.
+          Global integral of ``sigma_a * phi`` summed over groups. In adjoint mode,
+          ``phi`` is the adjoint flux and the coefficient of group ``g`` is
+          ``sigma_t[g]`` minus the forward P0 scattering into ``g`` from all groups.
+        - ``inactive_transfer_rate``:
+          Present when a material has more groups than the problem transports.
+          Signed rate of P0 scattering from simulated groups to omitted groups,
+          using the transfer matrix of the solve.
         - ``production_rate``:
           Global volumetric production/source rate used by the solver,
           approximately ``integral Q dV`` summed over groups and the full domain.
@@ -2656,7 +2677,8 @@ WrapSteadyState(py::module& slv)
           :py:meth:`ComputeLeakage` does not.
         - ``balance``:
           Rate balance,
-          ``production_rate + inflow_rate - absorption_rate - outflow_rate``.
+          ``production_rate + inflow_rate - absorption_rate - outflow_rate``
+          less ``inactive_transfer_rate`` when present.
           Omitted when CSDA is enabled, because it does not include CSDA
           particle deposition; use ``csda_particle_balance`` instead.
         - ``csda_particle_deposition_rate``:
@@ -2810,13 +2832,16 @@ WrapTransient(py::module& slv)
     angular flux state in the restart file; if the problem has delayed sweep
     angular state, including partitioned parallel, reflected-boundary, or
     cyclic-sweep cases, continuation also requires delayed sweep angular-flux
-    buffers in the restart. Restart files are rank-layout specific: use the same MPI rank
-    count and compatible problem definition when reading files written by a
-    previous run.
+    buffers in the restart. Full transient restarts and legacy rank-local restarts
+    require the original MPI rank count and partition. When a current steady-state
+    restart supplies the initial condition, the rank count or partition may change
+    if every rank can read all the files and the problem definition is compatible.
 
     Restart data written by a BDF2 solver includes the state of the previous step, so the
-    resumed transient continues with BDF2 steps. A solver whose ``time_scheme`` differs from
-    the one that wrote the restart data rejects it.
+    resumed transient continues with BDF2 steps. If a final post-advance callback changed the
+    size of the precursor array, the restart omits that state and the resumed transient starts
+    with a backward-Euler step.
+    A solver whose ``time_scheme`` differs from the one that wrote the restart data rejects it.
     )"
   );
   transient_solver.def(
@@ -2934,6 +2959,10 @@ WrapTransient(py::module& slv)
         - ``absorption_rate``:
           Global absorption rate, approximately ``integral sigma_a * phi dV`` summed over
           groups and the full domain.
+        - ``inactive_transfer_rate``:
+          Present when a material has more groups than the problem transports.
+          Signed rate of P0 scattering from simulated groups to omitted groups,
+          using the transfer matrix of the solve.
         - ``production_rate``:
           Global volumetric production/source rate used by the solver,
           approximately ``integral Q dV`` summed over groups and the full domain.
@@ -2958,7 +2987,8 @@ WrapTransient(py::module& slv)
           :py:meth:`ComputeLeakage` does not.
         - ``balance``:
           Rate balance,
-          ``production_rate + inflow_rate - absorption_rate - outflow_rate``.
+          ``production_rate + inflow_rate - absorption_rate - outflow_rate``
+          less ``inactive_transfer_rate`` when present.
         - ``initial_inventory``:
           Total particle inventory at the start of the timestep, computed as
           ``integral (1 / v_g) * phi_old dV`` summed over groups and the full domain.
@@ -3015,6 +3045,11 @@ WrapNLKEigen(py::module& slv)
     Non-linear k-eigenvalue solver.
 
     Wrapper of :cpp:class:`opensn::NonLinearKEigenSolver`.
+
+    This solver does not read or write restart files, and ``Initialize`` warns when
+    ``read_restart_path`` is set. Use ``PowerIterationKEigenSolver`` for k-eigenvalue
+    restarts. The problem's restart options remain available to a subsequent
+    ``TransientSolver``.
 
     Supports one or more groupsets when the groupsets run without WGDSA/TGDSA.
     If WGDSA or TGDSA is enabled on any groupset, the nonlinear k-eigen solve
@@ -3149,8 +3184,13 @@ WrapNLKEigen(py::module& slv)
         Dictionary with the following entries:
 
         - ``absorption_rate``:
-          Global absorption rate, approximately ``integral sigma_a * phi dV`` summed over
-          groups and the full domain.
+          Global integral of ``sigma_a * phi`` summed over groups. In adjoint mode,
+          ``phi`` is the adjoint flux and the coefficient of group ``g`` is
+          ``sigma_t[g]`` minus the forward P0 scattering into ``g`` from all groups.
+        - ``inactive_transfer_rate``:
+          Present when a material has more groups than the problem transports.
+          Signed rate of P0 scattering from simulated groups to omitted groups,
+          using the transfer matrix of the solve.
         - ``production_rate``:
           Global volumetric production/source rate used by the solver,
           approximately ``integral Q dV`` summed over groups and the full domain.
@@ -3175,7 +3215,8 @@ WrapNLKEigen(py::module& slv)
           :py:meth:`ComputeLeakage` does not.
         - ``balance``:
           Rate balance,
-          ``production_rate + inflow_rate - absorption_rate - outflow_rate``.
+          ``production_rate + inflow_rate - absorption_rate - outflow_rate``
+          less ``inactive_transfer_rate`` when present.
 
     Notes
     -----
@@ -3410,8 +3451,13 @@ WrapPIteration(py::module& slv)
         Dictionary with the following entries:
 
         - ``absorption_rate``:
-          Global absorption rate, approximately ``integral sigma_a * phi dV`` summed over
-          groups and the full domain.
+          Global integral of ``sigma_a * phi`` summed over groups. In adjoint mode,
+          ``phi`` is the adjoint flux and the coefficient of group ``g`` is
+          ``sigma_t[g]`` minus the forward P0 scattering into ``g`` from all groups.
+        - ``inactive_transfer_rate``:
+          Present when a material has more groups than the problem transports.
+          Signed rate of P0 scattering from simulated groups to omitted groups,
+          using the transfer matrix of the solve.
         - ``production_rate``:
           Global volumetric production/source rate used by the solver,
           approximately ``integral Q dV`` summed over groups and the full domain.
@@ -3436,7 +3482,8 @@ WrapPIteration(py::module& slv)
           :py:meth:`ComputeLeakage` does not.
         - ``balance``:
           Rate balance,
-          ``production_rate + inflow_rate - absorption_rate - outflow_rate``.
+          ``production_rate + inflow_rate - absorption_rate - outflow_rate``
+          less ``inactive_transfer_rate`` when present.
 
     Notes
     -----

@@ -107,6 +107,12 @@ NonLinearKEigenSolver::InitializeSolver()
   CALI_CXX_MARK_SCOPE("Initialize");
 
   log.Log() << "Initializing solver " << GetName();
+
+  // Restart options belong to the problem. A subsequent transient solver can still use them.
+  if (not do_problem_->GetOptions().restart.read_path.empty())
+    log.Log0Warning() << GetName()
+                      << ": read_restart_path is ignored in a nonlinear k-eigenvalue solve. "
+                         "Use PowerIterationKEigenSolver to resume a k-eigenvalue solve.";
 }
 
 void

@@ -700,21 +700,19 @@ LBSProblem::GetOptionsBlock()
     "1/(3 sigma_tr). CMFD compares the homogenized transport cross section of each coarse cell "
     "with the threshold instead. SMM rejects a void group, and a zero transport cross section "
     "even with 0. With 0, no group is void.");
-  params.AddOptionalParameter("field_function_prefix_option",
-                              "prefix",
-                              "Prefix option on field function names. Default: `\"prefix\"`. Can "
-                              "be `\"prefix\"` or `\"solver_name\"`. By default this option uses "
-                              "the value of the `field_function_prefix` parameter. If this "
-                              "parameter is not set, flux field functions will be exported as "
-                              "`phi_gXXX_mYYY` where `XXX` is the zero padded 3 digit group number "
-                              "and `YYY` is the zero padded 3 digit moment.");
-  params.AddOptionalParameter("field_function_prefix",
-                              "",
-                              "Prefix to use on all field functions. Default: `\"\"`. By default "
-                              "this option is empty. Ff specified, flux moments will be exported "
-                              "as `prefix_phi_gXXX_mYYY` where `XXX` is the zero padded 3 digit "
-                              "group number and `YYY` is the zero padded 3 digit moment. The "
-                              "underscore after \"prefix\" is added automatically.");
+  params.AddOptionalParameter(
+    "field_function_prefix_option",
+    "prefix",
+    "Select the field function prefix. The default `prefix` uses `field_function_prefix`. "
+    "`solver_name` uses the problem name and requires an empty `field_function_prefix`. "
+    "Without a prefix, flux fields are named `phi_gXXX_mYY`. The group and moment indices "
+    "are zero-padded to at least three and two digits, respectively.");
+  params.AddOptionalParameter(
+    "field_function_prefix",
+    "",
+    "Prefix for field function names, empty by default. OpenSn adds an underscore after a "
+    "nonempty prefix. For example, the prefix `run` gives `run_phi_g000_m00` for the scalar "
+    "flux of group zero.");
   params.ConstrainParameterRange("field_function_prefix_option",
                                  AllowableRangeList::New({"prefix", "solver_name"}));
   params.AddOptionalParameter(

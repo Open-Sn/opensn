@@ -685,15 +685,16 @@ Mesh::CheckPointInsideCellFace(const Cell& cell,
   if (face.vertex_ids.size() == 1)
     return GlobalVertex(face.vertex_ids[0]).AbsoluteEquals(point, tol);
 
-  // 2D, face is a line; equal if len(ap) + len(bp) == len(ap) where a=v0, b=v1
+  // In 2D measure the distance to the segment. The excess of the two distances
+  // to its ends over its length is quadratic in the distance from the edge.
   if (face.vertex_ids.size() == 2)
   {
     const auto& a = GlobalVertex(face.vertex_ids[0]);
-    const auto& b = GlobalVertex(face.vertex_ids[1]);
-    const auto ap = (a - point).Norm();
-    const auto bp = (b - point).Norm();
-    const auto ab = (a - b).Norm();
-    return std::abs(ab - ap - bp) < tol;
+    const auto edge = GlobalVertex(face.vertex_ids[1]) - a;
+    const auto offset = point - a;
+    const double length_2 = edge.NormSquare();
+    const double s = length_2 > 0.0 ? std::clamp(offset.Dot(edge) / length_2, 0.0, 1.0) : 0.0;
+    return (offset - s * edge).NormSquare() <= tol * tol;
   }
 
   // 3D, point is not within the plane of the face

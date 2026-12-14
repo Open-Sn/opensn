@@ -2,9 +2,12 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/mesh/io/mesh_io.h"
+#include "framework/mesh/io/gmsh_section_line.h"
+#include "framework/mesh/io/gmsh_node_map.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
 #include <fstream>
+#include <iomanip>
 #include <cstdint>
 #include <limits>
 #include <cctype>
@@ -62,7 +65,7 @@ ExpectEndSection(std::ifstream& file, const std::string& end_name)
 {
   file.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
   std::string line;
-  std::getline(file, line);
+  ReadGmshSectionLine(file, line);
   if (line != end_name)
     throw std::logic_error("Missing expected section terminator " + end_name);
 }
@@ -150,7 +153,7 @@ MeshIO::FromGmshV41(const UnpartitionedMesh::Options& options)
   // Check file format version
   std::string file_line;
   std::istringstream iss;
-  while (std::getline(file, file_line))
+  while (ReadGmshSectionLine(file, file_line))
     if (format_section_name == file_line)
       break;
 
@@ -191,7 +194,7 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
   std::istringstream iss;
 
   // Check for unsupported $PartitionedEntities section
-  while (std::getline(file, file_line))
+  while (ReadGmshSectionLine(file, file_line))
   {
     if (partitioned_entities_section_name == file_line)
     {
@@ -208,7 +211,7 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
   // Read physical section name
   file.seekg(0);
   bool has_physical_names_section = false;
-  while (std::getline(file, file_line))
+  while (ReadGmshSectionLine(file, file_line))
     if (physical_names_section_name == file_line)
     {
       has_physical_names_section = true;
@@ -240,9 +243,8 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
         throw std::logic_error(fname + ": Failed to read physical name ID.");
 
       std::string name;
-      if (not(iss >> name))
+      if (not(iss >> std::quoted(name)))
         throw std::logic_error(fname + ": Failed to read physical name.");
-      name = name.substr(1, name.length() - 2);
 
       physical_names[{dim, phys_name_id}] = name;
     }
@@ -251,7 +253,7 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
   // Read $Entities section
   file.clear();
   file.seekg(0);
-  while (std::getline(file, file_line))
+  while (ReadGmshSectionLine(file, file_line))
     if (entities_section_name == file_line)
       break;
 
@@ -296,7 +298,7 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
 
   // Read node data
   file.seekg(0);
-  while (std::getline(file, file_line))
+  while (ReadGmshSectionLine(file, file_line))
     if (node_section_name == file_line)
       break;
 
@@ -312,6 +314,7 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
   auto& vertices = mesh->GetVertices();
   vertices.clear();
   vertices.resize(num_nodes);
+  GmshNodeMap node_map(fname, vertices.size());
 
   for (size_t n = 0; n < num_entity_blocks; ++n)
   {
@@ -330,7 +333,8 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
     {
       std::getline(file, file_line);
       iss = std::istringstream(file_line);
-      iss >> node_tags[i];
+      if (not(iss >> node_tags[i]))
+        throw std::logic_error(fname + ": Failed reading node tag.");
     }
 
     for (size_t i = 0; i < num_nodes_in_block; ++i)
@@ -338,10 +342,13 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
       std::getline(file, file_line);
       iss = std::istringstream(file_line);
       double x = 0.0, y = 0.0, z = 0.0;
-      iss >> x >> y >> z;
-      vertices[node_tags[i] - 1] = {x, y, z};
+      if (not(iss >> x >> y >> z))
+        throw std::logic_error(fname + ": Failed reading node coordinates.");
+      vertices[node_map.Insert(node_tags[i])] = {x, y, z};
     }
   }
+
+  node_map.CheckCount();
 
   auto IsElementType1D = [](int type) { return type == 1; };
   auto IsElementType2D = [](int type) { return type == 2 or type == 3; };
@@ -374,7 +381,7 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
   // elements will be read.
   bool mesh_is_2D = true;
   file.seekg(0);
-  while (std::getline(file, file_line))
+  while (ReadGmshSectionLine(file, file_line))
     if (element_section_name == file_line)
       break;
 
@@ -420,7 +427,7 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
 
   // Read element data
   file.seekg(0);
-  while (std::getline(file, file_line))
+  while (ReadGmshSectionLine(file, file_line))
     if (element_section_name == file_line)
       break;
 
@@ -539,16 +546,9 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
 
     auto& cell = *raw_cell;
     cell.block_id = physical_reg;
-    std::vector<uint64_t> nodes(node_tags.size());
-    for (size_t i = 0; i < node_tags.size(); ++i)
-      nodes[i] = node_tags[i] - 1;
-    for (const auto vid : nodes)
-      if (vid >= vertices.size())
-        throw std::logic_error(fname + ": An element references vertex index " +
-                               std::to_string(vid + 1) + ", but only " +
-                               std::to_string(vertices.size()) +
-                               " vertices were read from the $Nodes section.");
-    cell.vertex_ids = nodes;
+    cell.vertex_ids.reserve(node_tags.size());
+    for (const auto tag : node_tags)
+      cell.vertex_ids.push_back(node_map.VertexID(tag));
 
     // Populate faces
     if (element_type == 1) // 2-node edge
@@ -679,10 +679,12 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
   bool have_entities = false;
   bool mesh_is_2D = true;
 
+  GmshNodeMap node_map(fname, 0);
+
   // Scan sections
   file.clear();
   file.seekg(0);
-  while (std::getline(file, line))
+  while (ReadGmshSectionLine(file, line))
   {
     if (physical_names_section_name == line)
     {
@@ -700,9 +702,8 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
           int dim = 0;
           int phys_name_id = 0;
           std::string name;
-          if (not(iss >> dim >> phys_name_id >> name))
+          if (not(iss >> dim >> phys_name_id >> std::quoted(name)))
             throw std::logic_error(fname + ": Failed to read physical name.");
-          name = name.substr(1, name.length() - 2);
           physical_names[{dim, phys_name_id}] = name;
         }
       }
@@ -834,6 +835,7 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
       auto& vertices = mesh->GetVertices();
       vertices.clear();
       vertices.resize(num_nodes);
+      node_map = GmshNodeMap(fname, vertices.size());
       for (uint64_t n = 0; n < num_entity_blocks; ++n)
       {
         const uint64_t entity_dim = ReadUInt32(file);
@@ -850,13 +852,14 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
           const double x = ReadReal(file, data_size);
           const double y = ReadReal(file, data_size);
           const double z = ReadReal(file, data_size);
-          vertices[node_tags[i] - 1] = {x, y, z};
+          vertices[node_map.Insert(node_tags[i])] = {x, y, z};
           if (parametric != 0)
             for (uint64_t p = 0; p < entity_dim; ++p)
               ReadReal(file, data_size);
         }
       }
 
+      node_map.CheckCount();
       ExpectEndSection(file, "$EndNodes");
     }
     else if (element_section_name == line)
@@ -1038,16 +1041,9 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
 
           auto& cell = *raw_cell;
           cell.block_id = physical_reg;
-          std::vector<uint64_t> nodes(node_tags.size());
-          for (size_t k = 0; k < node_tags.size(); ++k)
-            nodes[k] = node_tags[k] - 1;
-          for (const auto vid : nodes)
-            if (vid >= mesh->GetVertices().size())
-              throw std::logic_error(fname + ": An element references vertex index " +
-                                     std::to_string(vid + 1) + ", but only " +
-                                     std::to_string(mesh->GetVertices().size()) +
-                                     " vertices were read from the $Nodes section.");
-          cell.vertex_ids = nodes;
+          cell.vertex_ids.reserve(node_tags.size());
+          for (const auto tag : node_tags)
+            cell.vertex_ids.push_back(node_map.VertexID(tag));
 
           if (element_type == 1)
           {

@@ -5,6 +5,7 @@
 #include "framework/math/spatial_discretization/finite_element/finite_element_data.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/logging/log.h"
+#include <array>
 
 namespace opensn
 {
@@ -20,8 +21,14 @@ PieceWiseLinearPolyhedronMapping::PieceWiseLinearPolyhedronMapping(
     volume_quadrature_(volume_quadrature),
     surface_quadrature_(surface_quadrature)
 {
-  // Assign cell centre
-  const Vector3& vcc = polyh_cell.centroid;
+  // Compute centroid offsets in cell-local coordinates. Subtracting a vertex from a
+  // rounded world-space centroid can move a tilted face off its plane and reject
+  // a point on that face when mapping it to a thin sub-tetrahedron.
+  const auto& origin = node_locations_.front();
+  Vector3 cell_offset;
+  for (const auto& vertex : node_locations_)
+    cell_offset += vertex - origin;
+  cell_offset /= static_cast<double>(node_locations_.size());
 
   // For each face
   size_t num_faces = polyh_cell.faces.size();
@@ -36,7 +43,11 @@ PieceWiseLinearPolyhedronMapping::PieceWiseLinearPolyhedronMapping(
 
     face_betaf_.push_back(1.0 / static_cast<double>(face.vertex_ids.size()));
 
-    const Vector3& vfc = face.centroid;
+    const auto& face_nodes = face_node_mappings_[f];
+    Vector3 face_offset;
+    for (const auto node : face_nodes)
+      face_offset += node_locations_[node] - origin;
+    face_offset /= static_cast<double>(face_nodes.size());
 
     // For each edge
     const size_t num_edges = face.vertex_ids.size();
@@ -53,17 +64,16 @@ PieceWiseLinearPolyhedronMapping::PieceWiseLinearPolyhedronMapping(
       side_data.v_index[0] = v0index;
       side_data.v_index[1] = v1index;
 
-      const auto& v0 = grid_->GlobalVertex(v0index);
-      const auto& v1 = vfc;
-      const auto& v2 = grid_->GlobalVertex(v1index);
-      const auto& v3 = vcc;
+      const auto& v0 = node_locations_[face_nodes[e]];
+      const auto& v2 = node_locations_[face_nodes[ep1]];
 
       side_data.v0 = v0;
 
       // Compute vectors
-      Vector3 v01 = v1 - v0;
-      Vector3 v02 = v2 - v0;
-      Vector3 v03 = v3 - v0;
+      const auto vertex_offset = v0 - origin;
+      const auto v01 = face_offset - vertex_offset;
+      const auto v02 = v2 - v0;
+      const auto v03 = cell_offset - vertex_offset;
 
       // Compute determinant of surface jacobian
       // First we compute the rotation matrix which will rotate
@@ -404,9 +414,47 @@ PieceWiseLinearPolyhedronMapping::FaceSideGradShape_z(size_t face_index,
   return value;
 }
 
+namespace
+{
+// On a tetrahedron the piecewise linear basis is affine throughout the cell.
+// Compute its barycentric coordinates on the original vertices. Mapping through
+// rounded face and cell centers can lose a trace on a thin, oblique face.
+std::array<double, 4>
+TetrahedronValues(const std::vector<Vector3>& nodes,
+                  const Vector3& point,
+                  Vector3* gradient = nullptr,
+                  size_t node = 0)
+{
+  const Vector3 a = nodes[1] - nodes[0];
+  const Vector3 b = nodes[2] - nodes[0];
+  const Vector3 c = nodes[3] - nodes[0];
+  const Vector3 p = point - nodes[0];
+  const std::array<Vector3, 3> normals{b.Cross(c), c.Cross(a), a.Cross(b)};
+  const double det = a.Dot(normals[0]);
+  if (det == 0.)
+    return {};
+  const double x = p.Dot(normals[0]) / det;
+  const double y = p.Dot(normals[1]) / det;
+  const double z = p.Dot(normals[2]) / det;
+  const double w = 1.0 - x - y - z;
+  constexpr double tol = 1.e-12;
+  if (x < -tol or y < -tol or z < -tol or w < -tol)
+    return {};
+
+  if (gradient)
+    *gradient =
+      (node == 0 ? -1.0 * (normals[0] + normals[1] + normals[2]) : normals[node - 1]) / det;
+  return {w, x, y, z};
+}
+
+} // namespace
+
 double
 PieceWiseLinearPolyhedronMapping::ShapeValue(size_t i, const Vector3& xyz) const
 {
+  if (num_nodes_ == 4)
+    return TetrahedronValues(node_locations_, xyz)[i];
+
   for (size_t f = 0; f < face_data_.size(); ++f)
   {
     for (size_t s = 0; s < face_data_[f].sides.size(); ++s)
@@ -454,7 +502,15 @@ void
 PieceWiseLinearPolyhedronMapping::ShapeValues(const Vector3& xyz,
                                               Vector<double>& shape_values) const
 {
-  shape_values.Resize(num_nodes_, 0.0);
+  shape_values.Resize(num_nodes_);
+  if (num_nodes_ == 4)
+  {
+    const auto values = TetrahedronValues(node_locations_, xyz);
+    for (size_t i = 0; i < 4; ++i)
+      shape_values(i) = values[i];
+    return;
+  }
+
   for (size_t f = 0; f < face_data_.size(); ++f)
   {
     for (size_t s = 0; s < face_data_[f].sides.size(); ++s)
@@ -496,12 +552,20 @@ PieceWiseLinearPolyhedronMapping::ShapeValues(const Vector3& xyz,
       } // if in tet
     } // for side
   } // for face
+  shape_values.Set(0.0);
 }
 
 Vector3
 PieceWiseLinearPolyhedronMapping::GradShapeValue(size_t i, const Vector3& xyz) const
 {
   Vector3 grad, gradr;
+  if (num_nodes_ == 4)
+  {
+    Vector3 gradient;
+    TetrahedronValues(node_locations_, xyz, &gradient, i);
+    return gradient;
+  }
+
   for (size_t f = 0; f < face_data_.size(); ++f)
   {
     for (size_t s = 0; s < face_data_[f].sides.size(); ++s)

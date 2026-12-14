@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/mesh/surface_mesh/surface_mesh.h"
+#include "framework/mesh/io/gmsh_node_map.h"
+#include "framework/mesh/io/gmsh_section_line.h"
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
 #include "framework/utils/timer.h"
@@ -470,17 +472,37 @@ SurfaceMesh::ImportFromTriangleFiles(const char* fileName, bool as_poly = false)
     throw std::runtime_error(oss.str());
   }
 
-  int num_verts = 0;
-  char line[250];
-  file >> num_verts;
-  file.getline(line, 250);
-  for (int v = 1; v <= num_verts; ++v)
+  // Triangle permits blank lines and '#' comments anywhere, including before
+  // either header. Read one record at a time so optional attributes stay local.
+  const auto record = [&file](const std::string& name)
   {
-    int vert_index = 0;
-    Vector3 vertex;
-    file >> vert_index >> vertex.x >> vertex.y;
-    file.getline(line, 250);
+    std::string text;
+    while (std::getline(file, text))
+    {
+      const auto first = text.find_first_not_of(" \t\r");
+      if (first != std::string::npos and text[first] != '#')
+        return std::istringstream(text);
+    }
+    throw std::runtime_error("SurfaceMesh: Missing Triangle record in " + name);
+  };
 
+  int num_verts = 0;
+  if (not(record(node_filename) >> num_verts) or num_verts < 0)
+    throw std::runtime_error("SurfaceMesh: Invalid vertex count in " + node_filename);
+
+  // The first node sets the numbering convention for both files.
+  int first = 0;
+  for (int v = 0; v < num_verts; ++v)
+  {
+    int index = 0;
+    Vector3 vertex;
+    if (not(record(node_filename) >> index >> vertex.x >> vertex.y))
+      throw std::runtime_error("SurfaceMesh: Invalid vertex in " + node_filename);
+    if (v == 0)
+      first = index;
+    if ((first != 0 and first != 1) or index != first + v)
+      throw std::runtime_error(
+        "SurfaceMesh: Expected consecutive vertex numbers starting at 0 or 1 in " + node_filename);
     vertices_.push_back(vertex);
   }
 
@@ -496,22 +518,22 @@ SurfaceMesh::ImportFromTriangleFiles(const char* fileName, bool as_poly = false)
   }
 
   int num_tris = 0;
-
-  file >> num_tris;
-  file.getline(line, 250);
-  for (int v = 1; v <= num_tris; ++v)
+  if (not(record(tria_filename) >> num_tris) or num_tris < 0)
+    throw std::runtime_error("SurfaceMesh: Invalid triangle count in " + tria_filename);
+  for (int v = 0; v < num_tris; ++v)
   {
     int tri_index = 0;
     auto newFace = std::make_shared<PolyFace>();
-
-    int v0 = 0, v1 = 0, v2 = 0;
-    file >> tri_index >> v0 >> v1 >> v2;
-    file.getline(line, 250);
-
-    newFace->v_indices.resize(3);
-    newFace->v_indices[0] = v0 - 1;
-    newFace->v_indices[1] = v1 - 1;
-    newFace->v_indices[2] = v2 - 1;
+    auto row = record(tria_filename);
+    if (not(row >> tri_index))
+      throw std::runtime_error("SurfaceMesh: Invalid triangle in " + tria_filename);
+    for (int i = 0; i < 3; ++i)
+    {
+      int node = 0;
+      if (not(row >> node) or node < first or node - first >= num_verts)
+        throw std::runtime_error("SurfaceMesh: Invalid triangle vertex in " + tria_filename);
+      newFace->v_indices.push_back(node - first);
+    }
 
     for (int e = 0; e < 3; ++e)
     {
@@ -614,7 +636,7 @@ SurfaceMesh::ImportFromMshFiles(const char* fileName, bool as_poly = false)
   }
 
   // Find section with node information and then read information
-  while (std::getline(file, line))
+  while (ReadGmshSectionLine(file, line))
   {
     if (node_section_name == line)
       break;
@@ -623,7 +645,7 @@ SurfaceMesh::ImportFromMshFiles(const char* fileName, bool as_poly = false)
   std::getline(file, line);
   iss = std::istringstream(line);
   int num_nodes = 0;
-  if (not(iss >> num_nodes))
+  if (not(iss >> num_nodes) or num_nodes <= 0)
   {
     std::ostringstream oss;
     oss << "SurfaceMesh: Error reading number of nodes from " << fileName;
@@ -631,6 +653,7 @@ SurfaceMesh::ImportFromMshFiles(const char* fileName, bool as_poly = false)
   }
 
   vertices_.resize(num_nodes);
+  GmshNodeMap node_map("Gmsh surface mesh reader", vertices_.size());
 
   for (int n = 0; n < num_nodes; ++n)
   {
@@ -639,7 +662,7 @@ SurfaceMesh::ImportFromMshFiles(const char* fileName, bool as_poly = false)
 
     Vector3 vertex;
     int vert_index = 0;
-    if (not(iss >> vert_index))
+    if (not(iss >> vert_index) or vert_index <= 0)
     {
       std::ostringstream oss;
       oss << "SurfaceMesh: Error reading vertex index from " << fileName;
@@ -653,12 +676,13 @@ SurfaceMesh::ImportFromMshFiles(const char* fileName, bool as_poly = false)
       throw std::runtime_error(oss.str());
     }
 
-    vertices_[vert_index - 1] = vertex;
+    vertices_[node_map.Insert(vert_index)] = vertex;
   }
+  node_map.CheckCount();
 
   // Find the element listing section and first read the boundary data
   file.seekg(0);
-  while (std::getline(file, line))
+  while (ReadGmshSectionLine(file, line))
   {
     if (elements_section_name == line)
       break;
@@ -688,7 +712,7 @@ SurfaceMesh::ImportFromMshFiles(const char* fileName, bool as_poly = false)
       throw std::runtime_error(oss.str());
     }
 
-    if (not(iss >> physical_reg))
+    if (num_tags > 0 and not(iss >> physical_reg))
     {
       std::ostringstream oss;
       oss << "SurfaceMesh: Error reading physical regions from " << fileName;
@@ -722,7 +746,7 @@ SurfaceMesh::ImportFromMshFiles(const char* fileName, bool as_poly = false)
 
       newFace->v_indices.resize(num_nodes);
       for (int i = 0; i < num_nodes; ++i)
-        newFace->v_indices[i] = nodes[i] - 1;
+        newFace->v_indices[i] = static_cast<int>(node_map.VertexID(nodes[i]));
     }
     else if (elem_type == 3)
     {
@@ -741,7 +765,7 @@ SurfaceMesh::ImportFromMshFiles(const char* fileName, bool as_poly = false)
 
       newFace->v_indices.resize(num_nodes);
       for (int i = 0; i < num_nodes; ++i)
-        newFace->v_indices[i] = nodes[i] - 1;
+        newFace->v_indices[i] = static_cast<int>(node_map.VertexID(nodes[i]));
     }
     else
     {

@@ -222,7 +222,7 @@ PieceWiseLinearPolygonMapping::ShapeValue(size_t i, const Vector3& xyz) const
 void
 PieceWiseLinearPolygonMapping::ShapeValues(const Vector3& xyz, Vector<double>& shape_values) const
 {
-  shape_values.Resize(num_nodes_, 0.0);
+  shape_values.Resize(num_nodes_);
   for (std::size_t s = 0; s < num_of_subtris_; ++s)
   {
     const auto& p0 = grid_->GlobalVertex(sides_[s].v_index[0]);
@@ -255,6 +255,7 @@ PieceWiseLinearPolygonMapping::ShapeValues(const Vector3& xyz, Vector<double>& s
       return;
     } // if in triangle
   } // for side
+  shape_values.Set(0.0);
 }
 
 Vector3

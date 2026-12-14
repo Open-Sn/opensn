@@ -998,6 +998,40 @@
     ]
   },
   {
+    "file": "keigenvalue_transport_1d_1g_smm_mirror.py",
+    "comment": "One S2 element with a mirror at either endpoint satisfies both SMM diffusion equations",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "SMMMirrorResidual=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      }
+    ]
+  },
+  {
+    "file": "keigenvalue_transport_1d_1g_smm_current.py",
+    "comment": "S4 discontinuous SMM conserves the physical diffusion and tensor currents in each cell",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "SMMCellResidual=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      }
+    ]
+  },
+  {
+    "file": "keigenvalue_transport_1d_1g_smm_units.py",
+    "comment": "SMM per-layer production and k are invariant when a slab is expressed in cm or km, including a cell shorter than 1e-6 km",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "SMMUnitError=", "goldvalue": 0, "abs_tol": 1e-09}
+    ]
+  },
+  {
     "file": "keigenvalue_transport_1d_1g_smm_vacuum_s2.py",
     "comment": "1D 1G vacuum slab, S2: power iteration with SMM (pwld, pwlc) matches unaccelerated power iteration",
     "num_procs": 2,

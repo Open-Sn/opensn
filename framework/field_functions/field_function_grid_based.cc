@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/field_functions/field_function_grid_based.h"
+#include "framework/field_functions/interpolation/point_support.h"
 #include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_continuous.h"
 #include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_discontinuous.h"
 #include "framework/math/spatial_discretization/spatial_discretization.h"
@@ -333,7 +334,8 @@ FieldFunctionGridBased::GetPointValue(const Vector3& point) const
       {
         const auto& cell_mapping = discretization_->GetCellMapping(*cell);
         Vector<double> shape_values;
-        cell_mapping.ShapeValues(point, shape_values);
+        if (not EvaluatePointShapeValues(cell_mapping, point, shape_values))
+          continue;
 
         local_num_point_hits += 1;
 
@@ -389,6 +391,19 @@ FieldFunctionGridBased::GetPointValues(const FFList& field_functions,
                             fname + ": Field functions use different meshes.");
   }
 
+  // Compute the shape values only once for fields sharing a discretization.
+  std::vector<const SpatialDiscretization*> spaces;
+  std::vector<size_t> space_ids;
+  for (const auto& field : field_functions)
+  {
+    const auto* space = field->discretization_.get();
+    const auto it = std::find(spaces.begin(), spaces.end(), space);
+    space_ids.push_back(static_cast<size_t>(it - spaces.begin()));
+    if (it == spaces.end())
+      spaces.push_back(space);
+  }
+  std::vector<Vector<double>> shapes(spaces.size());
+
   std::vector<size_t> component_offsets(field_functions.size() + 1, 0);
   for (size_t f = 0; f < field_functions.size(); ++f)
     component_offsets[f + 1] =
@@ -422,10 +437,17 @@ FieldFunctionGridBased::GetPointValues(const FFList& field_functions,
       if (not master_grid->CheckPointInsideCell(*cell, point))
         continue;
 
+      bool supported = true;
+      for (size_t d = 0; d < spaces.size(); ++d)
+        if (not EvaluatePointShapeValues(spaces[d]->GetCellMapping(*cell), point, shapes[d]))
+        {
+          supported = false;
+          break;
+        }
+      if (not supported)
+        continue;
+
       ++local_num_point_hits[p];
-      const auto& master_mapping = master.discretization_->GetCellMapping(*cell);
-      Vector<double> master_shape_values;
-      master_mapping.ShapeValues(point, master_shape_values);
       for (size_t f = 0; f < field_functions.size(); ++f)
       {
         const auto& field_function = *field_functions[f];
@@ -433,14 +455,7 @@ FieldFunctionGridBased::GetPointValues(const FFList& field_functions,
         const auto& unknown_manager = field_function.GetUnknownManager();
         const auto& cell_mapping = discretization.GetCellMapping(*cell);
         const auto& field_vector = *field_function.ghosted_field_vector_;
-        Vector<double> alternate_shape_values;
-        const Vector<double>* shape_values = &master_shape_values;
-        if (field_function.discretization_ != master.discretization_)
-        {
-          cell_mapping.ShapeValues(point, alternate_shape_values);
-          shape_values = &alternate_shape_values;
-        }
-
+        const auto& shape_values = shapes[space_ids[f]];
         const size_t num_nodes = cell_mapping.GetNumNodes();
         const size_t field_num_components = unknown_manager.GetTotalUnknownStructureSize();
         for (size_t c = 0; c < field_num_components; ++c)
@@ -448,7 +463,7 @@ FieldFunctionGridBased::GetPointValues(const FFList& field_functions,
           {
             const auto dof_map = discretization.MapDOFLocal(*cell, j, unknown_manager, 0, c);
             const size_t value_index = p * num_components + component_offsets[f] + c;
-            local_values[value_index] += field_vector[dof_map] * (*shape_values)(j);
+            local_values[value_index] += field_vector[dof_map] * shape_values(j);
           }
       }
     }

@@ -1,5 +1,19 @@
 [
   {
+    "file": "block_id_modified_count.py",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "Number of cells modified = 12."
+      },
+      {
+        "type": "StrCompare",
+        "key": "Number of cells modified = 0."
+      }
+    ]
+  },
+  {
     "file": "pvtu_mesh_shared_vertices.py",
     "num_procs": 1,
     "checks": [

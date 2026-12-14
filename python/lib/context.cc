@@ -27,7 +27,14 @@ WrapSettings(py::module& context)
     {
       log.SetVerbosity(level);
     },
-    "Set verbosity level (0 to 3). Default is 0.",
+    R"(
+    Set the logging verbosity threshold.
+
+    Parameters
+    ----------
+    level: int
+        Verbosity level, 0 (default), 1, or 2. Higher values are clamped to 2.
+    )",
     py::arg("level")
   );
   context.def(

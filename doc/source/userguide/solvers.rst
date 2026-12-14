@@ -211,6 +211,10 @@ model, so a steady state is an equilibrium of the transient that follows it.
 names.
 
 ``read_restart_path`` reads a full restart for continuing a compatible solve.
+For k-eigenvalue restarts use :py:class:`pyopensn.solver.PowerIterationKEigenSolver`.
+:py:class:`pyopensn.solver.NonLinearKEigenSolver` ignores full restart reads and
+writes. See :ref:`nlke-restart-options`.
+
 ``read_initial_condition_path`` reads restart data as an initial condition (the
 two options are alternatives; setting both is rejected); this
 is the option to use when a :py:class:`pyopensn.solver.TransientSolver` should
@@ -231,10 +235,35 @@ MPI rank count or mesh partition, provided the mesh, discretization, groups,
 moments, and adjoint mode are compatible. This also applies when a steady-state
 restart supplies a transient initial condition.
 
+The ``moment_harmonics`` dataset lists the degree and order of each moment.
+The reader matches harmonics by these labels, including the previous time
+level of a BDF2 restart. The same set of harmonics can appear in a different
+order. Older files without labels require the original moment order.
+
 Full transient restarts also contain local and delayed angular-flux state
 whose layout depends on the sweep decomposition. Read such a restart with
 the same MPI rank count and partition used to write it. Restart files in
 the legacy rank-local format have the same restriction.
+
+When reusing saved angular flux, use the same groupset energy ranges,
+ordered directions and quadrature weights. Two rules with the same number
+of angles can assign different directions to the stored values. This also
+applies to a steady restart that supplies angular flux to a transient.
+For a new quadrature, write a steady initial condition with both
+``write_angular_flux_to_restart`` and ``write_delayed_psi_to_restart``
+disabled so the transient reconstructs its angular state from moments.
+Reconstruction preserves the saved scalar flux. The angular distribution
+and its higher moments are approximate and can change with the rule.
+
+Restart files with angular data record the groupset count in
+``psi_num_groupsets``. For each stored groupset, the
+``psi_first_group_gsN`` and ``psi_last_group_gsN`` attributes give the
+inclusive group range, where ``N`` is the zero-based groupset index.
+The rank-local ``psi_quadrature_gsN`` dataset contains four doubles per
+direction in angular-flux order, the three unit-vector components followed
+by the normalized weight. The reader warns when an older file lacks this
+information. For such files, check the quadrature against the original
+input before continuing.
 
 The ``use_precursors`` setting is treated as user intent and persists across later
 :py:meth:`SetXSMap` calls, even if the current cross-section map temporarily has
@@ -335,9 +364,9 @@ Important requirement:
 
 .. note::
 
-   ``save_angular_flux=True`` is primarily a capability switch. It enables
-   workflows such as transient solves, angular-field output, and leakage
-   postprocessing, but it also increases memory use.
+   ``save_angular_flux=True`` stores the angular flux, which workflows such as
+   transient solves need, and increases memory use. ``ComputeLeakage`` does not
+   need it. It uses the face outflow tallies and the incident boundary fluxes.
 
 DiscreteOrdinatesCurvilinearProblem
 -----------------------------------
@@ -652,8 +681,8 @@ three schemes on problems with exact solutions.
 BDF2 uses the two previous time levels, so it stores one more copy of the
 angular flux, the scalar flux, and the precursors than the theta scheme. Its
 first step after :py:meth:`Initialize` is a backward-Euler step, which keeps
-the transient second-order accurate. The exception is a solver that resumes
-from BDF2 restart data, which continues with BDF2 steps (see below). Each later
+the transient second-order accurate. A solver that resumes from a checkpoint
+with compatible BDF2 history continues with BDF2 steps (see below). Each later
 step must be less than :math:`1 + \sqrt{2} \approx 2.414` times the previous
 one, the stability limit of variable-step BDF2. In :py:meth:`Advance`, a step
 of :math:`1 + \sqrt{2}` times the previous one or more raises an error.
@@ -679,10 +708,14 @@ solver with ``initial_state="existing"`` and initialize it. With
 and discards the changed state, so do not change the state of such a problem
 between BDF2 steps.
 
-Restart data written by a BDF2 solver holds the previous level, and a BDF2
-solver resumes from it with BDF2 steps. Restart data holds the solver's ``dt``,
-also when it is written after a shortened step, so the resumed steps grow back
-to ``dt``.
+A BDF2 restart includes the previous time level, so the resumed solver
+continues with BDF2 steps. If a final post-advance callback changes the size of
+the precursor array with :py:meth:`~pyopensn.solver.LBSProblem.SetXSMap`, the
+restart omits the previous level and the resumed solver starts with a
+backward-Euler step.
+
+The restart stores the solver's nominal ``dt`` even after a shortened step,
+so the resumed steps can grow back to ``dt``.
 
 Meaning of ``initial_state``:
 
@@ -753,6 +786,13 @@ Use:
 * :py:meth:`SetPostAdvanceCallback`
 
 for work such as adaptive timestep changes, output, or diagnostics.
+A call to :py:meth:`SetTimeStep` updates the solver's nominal ``dt``
+until the next such call or a restart read, including when called from a
+callback. A pre-advance callback changes the step about to be taken. A
+post-advance callback changes the next step. The latest nominal value
+remains in effect after :py:meth:`Execute` and is stored in a restart.
+Shortening a step at ``stop_time`` or for the BDF2 growth limit leaves
+the nominal value unchanged.
 
 Example:
 
@@ -855,6 +895,8 @@ Balance Reporting
 summary that includes:
 
 * absorption, production, inflow, and outflow rates
+* transfer to omitted energy groups when a material includes more groups
+  than the problem transports
 * initial and final inventory
 * predicted and actual inventory change
 * inventory residual
@@ -1172,6 +1214,20 @@ As with power iteration, the flux scale is arbitrary; see
 Newton's method converges to an eigenpair near its starting flux, which need
 not be the fundamental mode. A converged solve is checked for a higher mode as
 described in :ref:`keigen-solution-checks`.
+
+.. _nlke-restart-options:
+
+Restart options
+---------------
+
+:py:class:`pyopensn.solver.NonLinearKEigenSolver` neither reads nor writes
+restart files, even with ``num_initial_power_iterations`` enabled. It warns
+during ``Initialize()`` if ``read_restart_path`` is set. Files under
+``write_restart_path`` keep their earlier state.
+
+For an initial guess in a forward nonlinear solve, load compatible flux
+moments with ``ReadFluxMoments`` and set ``reset_phi0=False``. This supplies
+the previous flux iterate only.
 
 Groupsets and DSA
 -----------------

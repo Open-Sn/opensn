@@ -145,7 +145,8 @@ SourceFunction::operator()(const LBSGroupset& groupset,
           if (ell < S.size())
           {
             const auto& S_ell = S[ell];
-            // Add Across GroupSet Scattering (AGS)
+            // A material can have more groups than the problem. Only another simulated
+            // groupset can supply an across-groupset scattering source.
             if (apply_ags_scatter_src_)
               for (const auto& [_, gp, sigma_sm] : S_ell.Row(g))
                 if (gp <= last_grp_ and (gp < gs_i_ or gp > gs_f_))

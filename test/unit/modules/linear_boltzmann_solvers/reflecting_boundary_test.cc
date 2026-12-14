@@ -4,6 +4,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/reflecting_boundary.h"
 #include "framework/math/quadratures/angular/curvilinear_product_quadrature.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
+#include "framework/math/quadratures/angular/sldfe_sq_quadrature.h"
 #include "gtest/gtest.h"
 #include <algorithm>
 #include <cmath>
@@ -65,6 +66,73 @@ TEST(ReflectingBoundaryTest, MapsDirectionsToTheirMirrorImages)
                   WeightTolerance(quadrature.GetWeight(n), quadrature.GetWeight(reflected[n])));
     }
   }
+}
+
+TEST(ReflectingBoundaryTest, MapsLocallyRefinedMirrorPairs)
+{
+  SLDFEsqQuadrature2DXY quadrature(0, 0);
+  const Vector3 normal(1.0, 0.0, 0.0);
+  // Concentrate directions about both normals. At depth 12, several
+  // distinct candidates have dot products within 1e-8 of unity.
+  for (int depth = 0; depth < 12; ++depth)
+  {
+    const double width = std::ldexp(0.8, -depth);
+    quadrature.LocallyRefine(normal, width);
+    quadrature.LocallyRefine(-1.0 * normal, width);
+  }
+  const auto reflected =
+    ReflectingBoundary::MapReflectedDirections(quadrature, normal, CoordinateSystemType::CARTESIAN);
+  ASSERT_EQ(reflected.size(), quadrature.GetNumAngles());
+  for (size_t n = 0; n < reflected.size(); ++n)
+  {
+    const auto& omega = quadrature.GetOmega(n);
+    const auto& mirror = quadrature.GetOmega(reflected[n]);
+    EXPECT_EQ(mirror.x, -omega.x);
+    EXPECT_EQ(mirror.y, omega.y);
+    EXPECT_EQ(mirror.z, omega.z);
+    EXPECT_EQ(reflected[reflected[n]], n);
+    EXPECT_EQ(quadrature.GetWeight(reflected[n]), quadrature.GetWeight(n));
+  }
+
+  // A further cut on only one side no longer gives a symmetric grid.
+  quadrature.LocallyRefine(normal, std::ldexp(0.8, -12));
+  EXPECT_THROW(
+    ReflectingBoundary::MapReflectedDirections(quadrature, normal, CoordinateSystemType::CARTESIAN),
+    std::logic_error);
+}
+
+TEST(ReflectingBoundaryTest, RejectsNonReciprocalMirrorPair)
+{
+  // The third direction is close to the first and has no distinct partner.
+  class UnpairedRay : public MirrorPairQuadrature
+  {
+  public:
+    UnpairedRay() : MirrorPairQuadrature(1.0 / 3.0, 1.0 / 3.0)
+    {
+      omegas_.push_back(Vector3(0.6, 1.e-5, 0.8).Normalized());
+      weights_.push_back(1.0 / 3.0);
+    }
+  };
+  EXPECT_THROW(ReflectingBoundary::MapReflectedDirections(
+                 UnpairedRay(), Vector3(1.0, 0.0, 0.0), CoordinateSystemType::CARTESIAN),
+               std::logic_error);
+}
+
+TEST(ReflectingBoundaryTest, PreservesAngularTolerance)
+{
+  // Tilting the normal by alpha separates the mirror from the supplied
+  // direction by 2 * 0.6 * sin(alpha). Test either side of sqrt(2e-8).
+  const MirrorPairQuadrature pair(0.5, 0.5);
+  const auto inside = Vector3(1.0, 1.e-4, 0.0).Normalized();
+  const auto outside = Vector3(1.0, 1.3e-4, 0.0).Normalized();
+  const auto reflected =
+    ReflectingBoundary::MapReflectedDirections(pair, inside, CoordinateSystemType::CARTESIAN);
+  ASSERT_EQ(reflected.size(), 2U);
+  EXPECT_EQ(reflected[0], 1U);
+  EXPECT_EQ(reflected[1], 0U);
+  EXPECT_THROW(
+    ReflectingBoundary::MapReflectedDirections(pair, outside, CoordinateSystemType::CARTESIAN),
+    std::logic_error);
 }
 
 TEST(ReflectingBoundaryTest, MapsRZDirectionsOnTheAxisAndConstantZPlanes)

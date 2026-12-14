@@ -92,6 +92,101 @@ TEST(TwoGridSpectrumTest, TwoGroupPerronVector)
   ExpectSpectrum(info.spectrum, {1.0 / 6.0, 5.0 / 6.0});
 }
 
+// An isolated, purely elastic group has zero removal. The regular pair still
+// determines the spectrum, including in the transposed problem.
+TEST(TwoGridSpectrumTest, ElasticSpectator)
+{
+  for (const double sigma : {0.0, 0.7})
+  {
+    auto xs = MakeXS({1.0, 2.0, sigma}, {{0.5, 0.09, 0.0}, {0.45, 1.9, 0.0}, {0.0, 0.0, sigma}});
+    const auto forward =
+      MakeTwoGridCollapsedInfo(xs, {2.0, 8.0, 9.0}, EnergyCollapseScheme::JFULL, 0, 2);
+    xs.SetAdjointMode(true);
+    const auto adjoint =
+      MakeTwoGridCollapsedInfo(xs, {2.0, 8.0, 9.0}, EnergyCollapseScheme::JFULL, 0, 2, 0.0, true);
+    ExpectSpectrum(forward.spectrum, {1.0 / 6.0, 5.0 / 6.0, 0.0});
+    ExpectSpectrum(adjoint.spectrum, {0.5, 0.5, 0.0});
+    EXPECT_DOUBLE_EQ(forward.spectrum[2], 0.0);
+    EXPECT_DOUBLE_EQ(adjoint.spectrum[2], 0.0);
+    EXPECT_NEAR(forward.collapsed_D, 7.0, 1.0e-10);
+    EXPECT_NEAR(adjoint.collapsed_D, 5.0, 1.0e-10);
+  }
+}
+
+// Transfer into a zero-removal group makes the forward Jacobi solve
+// undefined. After transposition the zero-removal row has no input.
+TEST(TwoGridSpectrumTest, ElasticReceiver)
+{
+  auto xs = MakeXS({1.0, 2.0, 0.7}, {{0.5, 0.09, 0.0}, {0.45, 1.9, 0.0}, {0.01, 0.0, 0.7}});
+  const auto forward =
+    MakeTwoGridCollapsedInfo(xs, {2.0, 8.0, 9.0}, EnergyCollapseScheme::JFULL, 0, 2);
+  xs.SetAdjointMode(true);
+  const auto adjoint =
+    MakeTwoGridCollapsedInfo(xs, {2.0, 8.0, 9.0}, EnergyCollapseScheme::JFULL, 0, 2, 0.0, true);
+  ExpectSpectrum(forward.spectrum, {1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0});
+  ExpectSpectrum(adjoint.spectrum, {0.5, 0.5, 0.0});
+}
+
+// Production of secondaries can give a negative Jacobi diagonal. Both
+// orientations here have nonzero input, violating the nonnegative-mode assumption.
+TEST(TwoGridSpectrumTest, MultiplyingReceiver)
+{
+  auto xs = MakeXS({1.0, 2.0, 0.7}, {{0.5, 0.09, 0.02}, {0.45, 1.9, 0.0}, {0.01, 0.0, 0.71}});
+  const auto forward =
+    MakeTwoGridCollapsedInfo(xs, {2.0, 8.0, 9.0}, EnergyCollapseScheme::JFULL, 0, 2);
+  xs.SetAdjointMode(true);
+  const auto adjoint =
+    MakeTwoGridCollapsedInfo(xs, {2.0, 8.0, 9.0}, EnergyCollapseScheme::JFULL, 0, 2, 0.0, true);
+  ExpectSpectrum(forward.spectrum, {1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0});
+  ExpectSpectrum(adjoint.spectrum, {1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0});
+}
+
+// Groups outside the reach of every cycle have exactly zero weight. Even
+// weak input from the cycle must survive, including through a chain of groups.
+TEST(TwoGridSpectrumTest, AcyclicBranches)
+{
+  for (const double feed : {0.0, 1.e-8, 1.e-24})
+  {
+    auto xs = MakeXS({1., 1., 1., 1., 1.},
+                     {{0.5, 0.25, 0., 0., 0.},
+                      {0.25, 0.5, 0., 0., 0.},
+                      {feed, 0., 0.5, 0., 0.},
+                      {0., 0., 0.1, 0.5, 0.},
+                      {0., 0., 0., 0.05, 0.5}});
+    const std::vector<double> diffusion(5, 1.0);
+    const auto forward = MakeTwoGridCollapsedInfo(xs, diffusion, EnergyCollapseScheme::JFULL, 0, 4);
+    // rho = 1/2. Each downstream component equals its driving transfer
+    // times the preceding component divided by removal * rho = 1/4.
+    const double x = 4.0 * feed;
+    const double z = 2.0 + x * (1.0 + 0.4 + 0.08);
+    ExpectSpectrum(forward.spectrum, {1.0 / z, 1.0 / z, x / z, 0.4 * x / z, 0.08 * x / z});
+    EXPECT_NEAR(forward.spectrum[2], x / z, 1.e-10 * x);
+    EXPECT_NEAR(forward.spectrum[3], 0.4 * x / z, 1.e-10 * x);
+    EXPECT_NEAR(forward.spectrum[4], 0.08 * x / z, 1.e-10 * x);
+
+    xs.SetAdjointMode(true);
+    const auto adjoint =
+      MakeTwoGridCollapsedInfo(xs, diffusion, EnergyCollapseScheme::JFULL, 0, 4, 0.0, true);
+    ExpectSpectrum(adjoint.spectrum, {0.5, 0.5, 0.0, 0.0, 0.0});
+    for (unsigned int g = 2; g < 5; ++g)
+      EXPECT_DOUBLE_EQ(adjoint.spectrum[g], 0.0);
+  }
+}
+
+// The terminal row has a large norm, but no path back to the regular
+// pair. Its removal must not dictate the shift in the power iteration.
+TEST(TwoGridSpectrumTest, WeaklyAbsorbingTerminalGroup)
+{
+  constexpr double removal = 1.e-11;
+  auto xs = MakeXS({1.0, 1.0, removal}, {{0.5, 0.25, 0.0}, {0.25, 0.5, 0.0}, {0.1, 0.0, 0.0}});
+  const auto forward =
+    MakeTwoGridCollapsedInfo(xs, {1.0, 1.0, 1.0}, EnergyCollapseScheme::JFULL, 0, 2);
+  // rho=1/2; the third weight equals the first times 0.2/removal.
+  const double norm = 2.0 * removal + 0.2;
+  ExpectSpectrum(forward.spectrum, {removal / norm, removal / norm, 0.2 / norm});
+  EXPECT_NEAR(forward.spectrum[0], removal / norm, 1.e-10 * removal);
+}
+
 // The collapsed diffusion coefficient weights the supplied coefficients, not those of the cross
 // section, by the spectrum. For the two-group case above, xi = (1/6, 5/6), so D = (2, 8) collapses
 // to 2/6 + 40/6 = 7.

@@ -178,14 +178,29 @@ and the delayed source of the step is its implicit part proportional to
 :math:`\phi^{n+1}` plus
 :math:`\chi_{d,j}\lambda_j \hat C_j/(1+\theta_n\Delta t\lambda_j)`.
 
-The first step after the solver is initialized has no previous level and uses
-:math:`\omega = 0`, which is backward Euler. Its local error is
-:math:`O(\Delta t^2)`, so the transient remains second-order accurate. The
-method is zero-stable for :math:`\omega < 1 + \sqrt{2}`, and the solver
-rejects a step with :math:`\omega \ge 1 + \sqrt{2}`. BDF2 is L-stable: it damps modes much faster
-than the time step, which Crank-Nicolson does not. For smooth solutions and
-constant steps, its error is about four times that of Crank-Nicolson: the
-leading local errors per unit time are
+A fresh solve has no previous level. Its first step uses :math:`\omega = 0`,
+which gives backward Euler. A restart with compatible BDF2 history uses both
+saved levels on the first resumed step. Without that history, the first
+resumed step uses backward Euler.
+
+For a smooth solution, the :math:`O(\Delta t^2)` local error of one
+backward-Euler startup step preserves second-order accuracy. A jump in a
+source or material coefficient can make the time derivative discontinuous.
+Using a level from before the jump in the first BDF2 step after it can
+reduce the observed order to one, even when a step ends exactly at the jump.
+To start a new history there, initialize a fresh solver on the current
+problem with ``initial_state="existing"`` and no ``read_restart_path``.
+
+When using BDF2 history, OpenSn enforces the zero-stability bound
+:math:`\omega < 1 + \sqrt{2}`.
+:py:meth:`~pyopensn.solver.TransientSolver.Advance` rejects a step at or above
+this limit. :py:meth:`~pyopensn.solver.TransientSolver.Execute` limits the
+step to twice the previous step without changing the nominal ``dt``.
+
+BDF2 is L-stable and damps modes much faster than the time step.
+Crank-Nicolson lacks this damping. For smooth solutions and constant steps,
+the BDF2 error is about four times the Crank-Nicolson error. The leading
+local errors per unit time are
 :math:`\tfrac{1}{3}\Delta t^2\,\partial_t^3\psi` and
 :math:`\tfrac{1}{12}\Delta t^2\,\partial_t^3\psi` in magnitude.
 

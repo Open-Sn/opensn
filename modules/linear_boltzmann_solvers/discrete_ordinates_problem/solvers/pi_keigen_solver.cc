@@ -246,6 +246,19 @@ PowerIterationKEigenSolver::ExecuteSolver()
   }
 
   const auto& options = do_problem_->GetOptions();
+
+  // A checkpoint used as a transient initial condition must have the same precursor
+  // concentrations as the live solution. Recompute from this iterate before scaling by 1/k,
+  // since a previous checkpoint or solve may already have populated the array.
+  const auto update_precursors = [this, &options]()
+  {
+    if (options.use_precursors)
+    {
+      ComputePrecursors(*do_problem_);
+      do_problem_->ScalePrecursors(1.0 / k_eff_);
+    }
+  };
+
   // The first change is measured from the current eigenvalue: 1.0 for a new solver, otherwise the
   // result of the previous solve or the restart value.
   double k_eff_prev = k_eff_;
@@ -508,7 +521,10 @@ PowerIterationKEigenSolver::ExecuteSolver()
     }
 
     if (options.restart.writes_enabled and do_problem_->TriggerRestartDump())
+    {
+      update_precursors();
       WriteRestartData();
+    }
 
     if (converged or verification_exhausted)
       break;
@@ -523,6 +539,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
 
   // Restore here so that a failure propagates; the guard only logs one during unwinding.
   transport_settings.Restore();
+  update_precursors();
 
   if (not converged and num_failed_verifications > 0)
     log.Log0Warning() << GetName() << ": the accelerated iteration met the convergence criteria "
@@ -596,12 +613,6 @@ PowerIterationKEigenSolver::ExecuteSolver()
                   << fission_source_change_ / (1.0 - convergence_rate);
     }
     log.Log() << no_wrap << rate_info.str();
-  }
-
-  if (options.use_precursors)
-  {
-    ComputePrecursors(*do_problem_);
-    do_problem_->ScalePrecursors(1.0 / k_eff_);
   }
 
   if (IsBalanceEnabled())

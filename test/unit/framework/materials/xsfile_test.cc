@@ -177,6 +177,16 @@ ExpectEntryRefused(const std::string& keyword, const std::string& line, const st
 
 } // namespace
 
+TEST(XSFileTest, RejectsMissingTotalEvenWithAbsorption)
+{
+  const auto path = MakeTempPath("opensn_missing_total", ".xs");
+  std::ofstream(path)
+    << "NUM_GROUPS 1\nNUM_MOMENTS 1\n"
+    << "SIGMA_A_BEGIN\n0 0.25\nSIGMA_A_END\n"
+    << "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.5\nTRANSFER_MOMENTS_END\n";
+  EXPECT_THROW(LoadAndRemove(path.string()), std::logic_error);
+}
+
 TEST(XSFileTest, ReadMinimalFile)
 {
   const std::string fname = MakeTempXSFile();
@@ -852,6 +862,19 @@ TEST(XSFileTest, SimpleOneGroupRejectsInvalidInputs)
   EXPECT_DOUBLE_EQ(multiplying.GetSigmaAbsorption().at(0), 0.7 * (1.0 - 1.15));
 }
 
+TEST(XSFileTest, RejectsMissingDelayedSpectrum)
+{
+  const std::string delayed =
+    "NUM_PRECURSORS 1\n"
+    "SIGMA_F_BEGIN\n0 0.125\n1 0.25\nSIGMA_F_END\n"
+    "NU_PROMPT_BEGIN\n0 2.375\n1 2.5\nNU_PROMPT_END\n"
+    "NU_DELAYED_BEGIN\n0 0.015625\n1 0.015625\nNU_DELAYED_END\n"
+    "CHI_PROMPT_BEGIN\n0 0.875\n1 0.125\nCHI_PROMPT_END\n"
+    "PRECURSOR_DECAY_CONSTANTS_BEGIN\n0 0.5\nPRECURSOR_DECAY_CONSTANTS_END\n"
+    "PRECURSOR_FRACTIONAL_YIELDS_BEGIN\n0 1\nPRECURSOR_FRACTIONAL_YIELDS_END\n";
+  EXPECT_THROW(LoadAndRemove(MakeTempXSFile({}, delayed)), std::logic_error);
+}
+
 TEST(XSFileTest, RejectsConflictingVelocitySections)
 {
   const std::string velocity = "VELOCITY_BEGIN\n0 1.0\n1 2.0\n2 4.0\nVELOCITY_END\n";
@@ -880,6 +903,34 @@ TEST(XSFileTest, RejectedScalingPreservesCrossSections)
   EXPECT_DOUBLE_EQ(xs.GetSigmaTotal().at(0), 0.0);
   xs.Scale(0.17);
   EXPECT_DOUBLE_EQ(xs.GetSigmaTotal().at(0), 0.17 * 2.2);
+}
+
+TEST(MultiGroupXSTest, CombinePreservesMissingFissionSpectrum)
+{
+  const std::string fission = "SIGMA_F_BEGIN\n0 0.25\n1 0.5\nSIGMA_F_END\n";
+  const auto make_xs = [&](const std::string& production)
+  {
+    return std::make_shared<MultiGroupXS>(LoadAndRemove(MakeTempXSFile({}, fission + production)));
+  };
+  const auto spectrum = make_xs("NU_BEGIN\n0 2\n1 2\nNU_END\n"
+                                "CHI_BEGIN\n0 0.75\n1 0.25\nCHI_END\n");
+  // The two incident groups emit different spectra, so there is no single chi.
+  const auto matrix = make_xs("PRODUCTION_MATRIX_BEGIN\n"
+                              "GPRIME_G_VAL 0 0 0.375\nGPRIME_G_VAL 0 1 0.25\n"
+                              "GPRIME_G_VAL 1 0 0.125\nGPRIME_G_VAL 1 1 0.75\n"
+                              "PRODUCTION_MATRIX_END\n");
+  ASSERT_TRUE(matrix->GetChi().empty());
+  EXPECT_TRUE(MultiGroupXS::Combine({{matrix, 1.0}}).GetChi().empty());
+  EXPECT_EQ(MultiGroupXS::Combine({{spectrum, 1.0}, {matrix, 0.0}}).GetChi(), spectrum->GetChi());
+
+  const std::vector<std::vector<double>> expected = {{0.375, 0.375}, {0.125, 0.625}};
+  for (const auto& combined : {MultiGroupXS::Combine({{spectrum, 0.25}, {matrix, 0.75}}),
+                               MultiGroupXS::Combine({{matrix, 0.75}, {spectrum, 0.25}})})
+  {
+    EXPECT_TRUE(combined.GetChi().empty());
+    EXPECT_EQ(combined.GetByName("chi"), nullptr);
+    EXPECT_EQ(combined.GetProductionMatrix(false), expected);
+  }
 }
 
 TEST(XSFileTest, CombineWithNegligibleFissileDensity)
