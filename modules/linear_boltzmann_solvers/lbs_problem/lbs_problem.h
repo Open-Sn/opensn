@@ -248,6 +248,8 @@ public:
    * materials; a reload that keeps every species passes. Throws std::invalid_argument, naming the
    * first group whose species changed with its old and new species, when the maps differ or the
    * materials no longer resolve to a map. Every reader of the problem's map calls it first.
+   * Collective: a failure on any rank is raised on every rank with the error of the lowest failing
+   * rank (see RunWithCollectiveErrors); it costs one reduction when no rank fails.
    */
   void CheckParticleTypesCurrent() const;
 

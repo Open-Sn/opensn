@@ -24,6 +24,7 @@
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_discontinuous.h"
 #include "framework/logging/log.h"
+#include "framework/utils/collective_error.h"
 #include "framework/utils/error.h"
 #include "framework/utils/caliper_scopes.h"
 #include "framework/runtime.h"
@@ -869,19 +870,27 @@ DiscreteOrdinatesProblem::InitializeFCS()
   const auto& file_name = uncollided_flux_file_;
   log.Log0() << "Reading uncollided flux from \"" << file_name << "\"";
 
-  auto data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*this, file_name);
-  // A problem whose groups have particle types splits the uncollided rates by species, which
-  // needs them per group.
-  const bool typed =
-    std::any_of(particle_types_.begin(),
-                particle_types_.end(),
-                [](const ParticleType type) { return type != ParticleType::UNKNOWN; });
-  OpenSnInvalidArgumentIf(
-    typed and (data.source_rate_by_group.empty() or data.outflow_rate_by_group.empty()),
-    GetName() + ": the uncollided flux file \"" + file_name +
-      "\" holds no source and outflow rates by group, which a problem "
-      "whose groups have particle types needs to split them by species. "
-      "Regenerate the file.");
+  // Each rank reads and checks the file on its own. A failure on any rank is raised on every rank,
+  // so that none continues into the collective setup that follows, and the data is kept only when
+  // every rank has read it.
+  UncollidedFluxData data;
+  RunWithCollectiveErrors<std::invalid_argument>(
+    [&]
+    {
+      data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*this, file_name);
+      // A problem whose groups have particle types splits the uncollided rates by species, which
+      // needs them per group.
+      const bool typed =
+        std::any_of(particle_types_.begin(),
+                    particle_types_.end(),
+                    [](const ParticleType type) { return type != ParticleType::UNKNOWN; });
+      OpenSnInvalidArgumentIf(
+        typed and (data.source_rate_by_group.empty() or data.outflow_rate_by_group.empty()),
+        GetName() + ": the uncollided flux file \"" + file_name +
+          "\" holds no source and outflow rates by group, which a problem "
+          "whose groups have particle types needs to split them by species. "
+          "Regenerate the file.");
+    });
   uncollided_source_rate_ = data.source_rate;
   uncollided_outflow_rate_ = data.outflow_rate;
   uncollided_source_rate_by_group_ = std::move(data.source_rate_by_group);

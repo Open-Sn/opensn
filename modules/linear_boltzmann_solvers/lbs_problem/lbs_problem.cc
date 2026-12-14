@@ -12,6 +12,7 @@
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
 #include "framework/data_types/allowable_range.h"
+#include "framework/utils/collective_error.h"
 #include "framework/utils/error.h"
 #include "framework/utils/caliper_scopes.h"
 #include "caliper/cali.h"
@@ -1314,30 +1315,38 @@ LBSProblem::ResolveParticleTypes(const BlockID2XSMap& xs_map, const unsigned int
 void
 LBSProblem::CheckParticleTypesCurrent() const
 {
-  const std::string hint = " Re-initialize the problem (for example by setting its cross-section "
-                           "map again) after changing a material's particle types.";
-  std::vector<ParticleType> current;
-  try
-  {
-    current = ResolveParticleTypes(block_id_to_xs_map_, num_groups_);
-  }
-  catch (const std::invalid_argument& error)
-  {
-    throw std::invalid_argument(GetName() +
-                                ": the particle species of the materials changed after the "
-                                "problem was initialized and no longer resolve: " +
-                                error.what() + hint);
-  }
-  if (current.size() != particle_types_.size())
-    throw std::invalid_argument(GetName() + ": the particle species map has " +
-                                std::to_string(particle_types_.size()) + " entries for " +
-                                std::to_string(current.size()) + " groups." + hint);
-  for (size_t g = 0; g < current.size(); ++g)
-    if (current[g] != particle_types_[g])
-      throw std::invalid_argument(
-        GetName() + ": the particle species of group " + std::to_string(g) + " changed from " +
-        ParticleTypeName(particle_types_[g]) + " to " + ParticleTypeName(current[g]) +
-        " after the problem was initialized." + hint);
+  // The materials are rank-local objects, so a reload can change them on some ranks only. A
+  // failure on any rank is raised on every rank, so that none is left waiting in the collective
+  // that follows the check.
+  RunWithCollectiveErrors<std::invalid_argument>(
+    [&]
+    {
+      const std::string hint = " Re-initialize the problem (for example by setting its "
+                               "cross-section map again) after changing a material's particle "
+                               "types.";
+      std::vector<ParticleType> current;
+      try
+      {
+        current = ResolveParticleTypes(block_id_to_xs_map_, num_groups_);
+      }
+      catch (const std::invalid_argument& error)
+      {
+        throw std::invalid_argument(GetName() +
+                                    ": the particle species of the materials changed after the "
+                                    "problem was initialized and no longer resolve: " +
+                                    error.what() + hint);
+      }
+      if (current.size() != particle_types_.size())
+        throw std::invalid_argument(GetName() + ": the particle species map has " +
+                                    std::to_string(particle_types_.size()) + " entries for " +
+                                    std::to_string(current.size()) + " groups." + hint);
+      for (size_t g = 0; g < current.size(); ++g)
+        if (current[g] != particle_types_[g])
+          throw std::invalid_argument(
+            GetName() + ": the particle species of group " + std::to_string(g) + " changed from " +
+            ParticleTypeName(particle_types_[g]) + " to " + ParticleTypeName(current[g]) +
+            " after the problem was initialized." + hint);
+    });
 }
 
 void

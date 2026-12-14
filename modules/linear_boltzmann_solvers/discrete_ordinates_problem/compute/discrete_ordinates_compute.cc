@@ -131,7 +131,8 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
                     const std::vector<double>* final_phi)
 {
   // The species tables use the problem's particle-species map, which a material reloaded after
-  // initialization may no longer match.
+  // initialization may no longer match. The check is collective, so a failure on one rank is
+  // raised on every rank before the barrier below.
   do_problem.CheckParticleTypesCurrent();
 
   opensn::mpi_comm.barrier();
