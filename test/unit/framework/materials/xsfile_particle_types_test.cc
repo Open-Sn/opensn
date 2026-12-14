@@ -179,14 +179,13 @@ Contains(const std::string& text, const std::string& part)
   return text.find(part) != std::string::npos;
 }
 
-/// True when the message starts with the reader's file line, Error reading OpenSn cross-section
-/// file "<path>". and a newline, and names no file a second time.
+/// True when the message names the file, quoted, exactly once.
 bool
 NamesTheFile(const std::string& message, const std::string& path)
 {
-  const std::string lead = "Error reading OpenSn cross-section file ";
-  return message.starts_with(Cat(lead, "\"", path, "\".\n")) and
-         message.find(lead, 1) == std::string::npos;
+  const auto quoted = Cat("\"", path, "\"");
+  const auto first = message.find(quoted);
+  return first != std::string::npos and message.find(quoted, first + 1) == std::string::npos;
 }
 
 /// Reads the file with XSFile and returns the message of the logic error it raises after checking

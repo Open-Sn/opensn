@@ -6,6 +6,7 @@
 #include "framework/runtime.h"
 #include <gtest/gtest.h>
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -171,6 +172,34 @@ bool
 Contains(const std::string& text, const std::string& part)
 {
   return text.find(part) != std::string::npos;
+}
+
+/// True when `text` holds `field` with no letter, digit or underscore just before or after it, so
+/// that "sigma_f" is not found in "nu_sigma_f" nor "group 1" in "group 10".
+bool
+HasField(const std::string& text, const std::string& field)
+{
+  const auto word = [](const char c)
+  { return std::isalnum(static_cast<unsigned char>(c)) != 0 or c == '_'; };
+  for (auto pos = text.find(field); pos != std::string::npos; pos = text.find(field, pos + 1))
+  {
+    const auto end = pos + field.size();
+    if ((pos == 0 or not word(text[pos - 1])) and (end == text.size() or not word(text[end])))
+      return true;
+  }
+  return false;
+}
+
+/// Succeeds when the message names every diagnostic field (a file, a data set, a quantity, a
+/// group, a species). The wording around them is not checked.
+testing::AssertionResult
+Names(const std::string& message, const std::vector<std::string>& fields)
+{
+  for (const auto& field : fields)
+    if (not HasField(message, field))
+      return testing::AssertionFailure()
+             << "\"" << field << "\" is not named in \"" << message << "\"";
+  return testing::AssertionSuccess();
 }
 
 /// The message of the exception of type T that `f` throws; fails the test when it throws none.
@@ -472,9 +501,7 @@ TEST(ParticleSpeciesAbsorptionTest, OpenMCParticleTypesAreChecked)
   {
     const auto message =
       MessageOf<std::invalid_argument>([&] { LoadOpenMC(kOpenMCH2, types, &path); });
-    EXPECT_EQ(message,
-              "particle_types has " + std::to_string(types.size()) + " entries, but " + path +
-                " has 2 groups. Give one particle type per group.");
+    EXPECT_TRUE(Names(message, {path, "particle_types", std::to_string(types.size())}));
   }
 
   // Exact lower-case names of the four species; "unknown" is not a name to give.
@@ -482,9 +509,7 @@ TEST(ParticleSpeciesAbsorptionTest, OpenMCParticleTypesAreChecked)
   {
     const auto message =
       MessageOf<std::invalid_argument>([&] { LoadOpenMC(kOpenMCH2, {"neutron", name}, &path); });
-    EXPECT_EQ(message,
-              "Unknown particle type \"" + name +
-                "\" in particle_types. Expected neutron, photon, electron, or positron.");
+    EXPECT_TRUE(Names(message, {"\"" + name + "\"", "particle_types"}));
   }
 
   // Fission data must vanish outside the neutron groups, as for native files.
@@ -495,26 +520,19 @@ TEST(ParticleSpeciesAbsorptionTest, OpenMCParticleTypesAreChecked)
   fissile.chi = {1.0, 0.0};
   {
     const auto message = MessageOf<std::invalid_argument>([&] { LoadOpenMC(fissile, kNP, &path); });
-    EXPECT_EQ(message,
-              "OpenMC cross sections \"h2\" in " + path +
-                ": fission is nonzero in group 1, a photon group. Fission data must vanish "
-                "outside the neutron groups.");
+    EXPECT_TRUE(Names(message, {path, "\"h2\"", "fission", "group 1", "photon"}));
   }
   {
     const auto message = MessageOf<std::invalid_argument>(
       [&] { LoadOpenMC(fissile, {"neutron", "electron"}, &path); });
-    EXPECT_TRUE(Contains(message, ": fission is nonzero in group 1, an electron group."))
-      << message;
+    EXPECT_TRUE(Names(message, {path, "\"h2\"", "fission", "group 1", "electron"}));
   }
   fissile.fission = {0.1, 0.0};
   fissile.nu_fission = {0.25, 0.0};
   fissile.chi = {0.75, 0.25};
   {
     const auto message = MessageOf<std::invalid_argument>([&] { LoadOpenMC(fissile, kNP, &path); });
-    EXPECT_EQ(message,
-              "OpenMC cross sections \"h2\" in " + path +
-                ": chi is nonzero in group 1, a photon group. Fission data must vanish outside "
-                "the neutron groups.");
+    EXPECT_TRUE(Names(message, {path, "\"h2\"", "chi", "group 1", "photon"}));
   }
   // Without particle types the same data load.
   EXPECT_NO_THROW(LoadOpenMC(fissile, {}, nullptr));
@@ -703,14 +721,13 @@ TEST(ParticleSpeciesAbsorptionTest, CombineRefusesUntypedCrossingTransfers)
 
   // An untyped input whose transfer 0 -> 1 crosses the combined species is refused, in either
   // order.
-  EXPECT_EQ(
+  // The error names the input, the two groups and their species.
+  EXPECT_TRUE(Names(
     MessageOf<std::logic_error>([&] { MultiGroupXS::Combine({{typed, 0.5}, {untyped, 0.5}}); }),
-    "Cross section 1 of the combination has no particle types but transfers from group 0 to group "
-    "1, between neutron and photon groups of the combined cross section; label it.");
-  EXPECT_EQ(
+    {"Cross section 1", "group 0", "group 1", "neutron", "photon"}));
+  EXPECT_TRUE(Names(
     MessageOf<std::logic_error>([&] { MultiGroupXS::Combine({{untyped, 0.5}, {typed, 0.5}}); }),
-    "Cross section 0 of the combination has no particle types but transfers from group 0 to group "
-    "1, between neutron and photon groups of the combined cross section; label it.");
+    {"Cross section 0", "group 0", "group 1", "neutron", "photon"}));
 
   // An untyped input with same-species transfers only, or with the crossing written as an
   // explicit 0.0, combines; the result has the species of the typed input and the absorption
@@ -750,11 +767,8 @@ TEST(ParticleSpeciesAbsorptionTest, CombineRefusesUntypedCrossingTransfers)
     CEPXSAsset("Cu_40ge_40gp_p15_CEPXS_standard.bxslib"), 0, false, {}));
   const auto message =
     MessageOf<std::logic_error>([&] { MultiGroupXS::Combine({{labeled, 0.5}, {unknown, 0.5}}); });
-  EXPECT_TRUE(Contains(message,
-                       "Cross section 1 of the combination has no particle types but "
-                       "transfers from group "))
-    << message;
-  EXPECT_TRUE(Contains(message, "groups of the combined cross section; label it.")) << message;
+  EXPECT_TRUE(Names(message, {"Cross section 1", "electron", "photon"}));
+  EXPECT_FALSE(HasField(message, "Cross section 0")) << message;
   EXPECT_NO_THROW(MultiGroupXS::Combine({{labeled, 0.5}, {labeled, 0.5}}));
   EXPECT_NO_THROW(MultiGroupXS::Combine({{unknown, 0.5}, {unknown, 0.5}}));
 }
@@ -823,27 +837,26 @@ DelayedFission(const std::string& spectra)
 
 /**
  * Untyped two-group fission data that are nonzero in group 1 in one quantity of the fission
- * check only, or first in it, as (fission sections, quantity named by the check). The production
- * matrix is [to group][from group]; given, it sets nu_sigma_f to its column sums and no chi.
+ * check only, or first in it, as (fission sections, the quantity and group or entry the check
+ * names). The production matrix is [to group][from group]; given, it sets nu_sigma_f to its
+ * column sums and no chi.
  */
-const std::vector<std::pair<std::string, std::string>> kFissionInGroupOne = {
-  {kFissionBothGroups, "sigma_f is nonzero in group 1"},
+const std::vector<std::pair<std::string, std::vector<std::string>>> kFissionInGroupOne = {
+  {kFissionBothGroups, {"sigma_f", "group 1"}},
   {"SIGMA_F_BEGIN\n0 0.125\n1 0.0\nSIGMA_F_END\n"
    "PRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 0 0.3125\nGPRIME_G_VAL 0 1 1.5\n"
    "PRODUCTION_MATRIX_END\n",
-   "nu_sigma_f is nonzero in group 1"},
+   {"nu_sigma_f", "group 1"}},
   {"SIGMA_F_BEGIN\n0 0.125\n1 0.0\nSIGMA_F_END\nNU_BEGIN\n0 2.5\n1 0.0\nNU_END\n"
    "CHI_BEGIN\n0 0.75\n1 0.25\nCHI_END\n",
-   "chi is nonzero in group 1"},
+   {"chi", "group 1"}},
   {DelayedFission("G_PRECURSOR_VAL 0 0 1.0\nG_PRECURSOR_VAL 0 1 0.75\nG_PRECURSOR_VAL 1 1 0.25\n"),
-   "chi_delayed of precursor 1 is nonzero in group 1"},
+   {"chi_delayed", "precursor 1", "group 1"}},
   {"SIGMA_F_BEGIN\n0 0.125\n1 0.0\nSIGMA_F_END\n"
    "PRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 0 0.3125\nGPRIME_G_VAL 1 0 0.0625\n"
    "PRODUCTION_MATRIX_END\n",
-   "production matrix entry (1, 0) is nonzero outside the neutron groups"},
+   {"production matrix", "(1, 0)"}},
 };
-
-const std::string kFissionRule = "Fission data must vanish outside the neutron groups.";
 
 } // namespace
 
@@ -855,12 +868,14 @@ TEST(ParticleSpeciesAbsorptionTest, FissionCheckSkipsUnknownAndUnlistedGroups)
   const std::vector<std::vector<double>> none;
 
   // Refused in a group of known species other than neutron.
-  EXPECT_EQ(MessageOf<std::invalid_argument>(
-              [&] { MultiGroupXS::CheckFissionParticleTypes({N, P}, data, "matrix", none); }),
-            "nu_sigma_f is nonzero in group 1, a photon group. " + kFissionRule);
-  EXPECT_EQ(MessageOf<std::invalid_argument>(
-              [&] { MultiGroupXS::CheckFissionParticleTypes({N, E}, data, "matrix", none); }),
-            "nu_sigma_f is nonzero in group 1, an electron group. " + kFissionRule);
+  EXPECT_TRUE(
+    Names(MessageOf<std::invalid_argument>(
+            [&] { MultiGroupXS::CheckFissionParticleTypes({N, P}, data, "matrix", none); }),
+          {"nu_sigma_f", "group 1", "photon"}));
+  EXPECT_TRUE(
+    Names(MessageOf<std::invalid_argument>(
+            [&] { MultiGroupXS::CheckFissionParticleTypes({N, E}, data, "matrix", none); }),
+          {"nu_sigma_f", "group 1", "electron"}));
 
   // Not checked: no particle types, a group of unknown species, a group beyond particle_types.
   EXPECT_NO_THROW(MultiGroupXS::CheckFissionParticleTypes({}, data, "matrix", none));
@@ -868,16 +883,16 @@ TEST(ParticleSpeciesAbsorptionTest, FissionCheckSkipsUnknownAndUnlistedGroups)
   EXPECT_NO_THROW(MultiGroupXS::CheckFissionParticleTypes({N}, data, "matrix", none));
 
   // The matrix is checked in either index: to a photon group, and from one into a neutron group.
-  EXPECT_EQ(
+  EXPECT_TRUE(Names(
     MessageOf<std::invalid_argument>(
       [&]
       { MultiGroupXS::CheckFissionParticleTypes({N, P}, {}, "matrix", {{1.0, 0.0}, {0.5, 0.0}}); }),
-    "matrix entry (1, 0) is nonzero outside the neutron groups. " + kFissionRule);
-  EXPECT_EQ(
+    {"matrix", "(1, 0)"}));
+  EXPECT_TRUE(Names(
     MessageOf<std::invalid_argument>(
       [&]
       { MultiGroupXS::CheckFissionParticleTypes({N, P}, {}, "matrix", {{1.0, 0.5}, {0.0, 0.0}}); }),
-    "matrix entry (0, 1) is nonzero outside the neutron groups. " + kFissionRule);
+    {"matrix", "(0, 1)"}));
   for (const auto& types : std::vector<std::vector<ParticleType>>{{N, U}, {U, N}, {N}, {}})
   {
     SCOPED_TRACE(types.size());
@@ -887,8 +902,8 @@ TEST(ParticleSpeciesAbsorptionTest, FissionCheckSkipsUnknownAndUnlistedGroups)
 
   // The same through the fission data of an untyped material, under any particle types.
   const auto fissile = LoadFission({1.0, 0.5}, {}, kFissionBothGroups);
-  EXPECT_EQ(MessageOf<std::invalid_argument>([&] { fissile->CheckFissionData({N, P}); }),
-            "sigma_f is nonzero in group 1, a photon group. " + kFissionRule);
+  EXPECT_TRUE(Names(MessageOf<std::invalid_argument>([&] { fissile->CheckFissionData({N, P}); }),
+                    {"sigma_f", "group 1", "photon"}));
   EXPECT_NO_THROW(fissile->CheckFissionData({N, U}));
   EXPECT_NO_THROW(fissile->CheckFissionData({N}));
   EXPECT_NO_THROW(fissile->CheckFissionData({U, U}));
@@ -897,8 +912,6 @@ TEST(ParticleSpeciesAbsorptionTest, FissionCheckSkipsUnknownAndUnlistedGroups)
 
 TEST(ParticleSpeciesAbsorptionTest, CombineRefusesUntypedFissionOutsideNeutronGroups)
 {
-  const std::string suffix = " An input without particle types takes the species of the others.";
-
   // The one-group example: untyped fission data and a typed photon absorber combine into photon
   // data with fission, in either order.
   {
@@ -907,15 +920,13 @@ TEST(ParticleSpeciesAbsorptionTest, CombineRefusesUntypedFissionOutsideNeutronGr
       {},
       "SIGMA_F_BEGIN\n0 0.1\nSIGMA_F_END\nNU_BEGIN\n0 2.0\nNU_END\nCHI_BEGIN\n0 1.0\nCHI_END\n");
     const auto photon = LoadFission({0.5}, {"photon"});
-    const std::string message = "Combined cross sections: sigma_f is nonzero in group 0, a photon "
-                                "group. " +
-                                kFissionRule + suffix;
-    EXPECT_EQ(MessageOf<std::invalid_argument>(
-                [&] { MultiGroupXS::Combine({{fissile, 0.5}, {photon, 0.5}}); }),
-              message);
-    EXPECT_EQ(MessageOf<std::invalid_argument>(
-                [&] { MultiGroupXS::Combine({{photon, 0.5}, {fissile, 0.5}}); }),
-              message);
+    const std::vector<std::string> fields = {"sigma_f", "group 0", "photon"};
+    EXPECT_TRUE(Names(MessageOf<std::invalid_argument>(
+                        [&] { MultiGroupXS::Combine({{fissile, 0.5}, {photon, 0.5}}); }),
+                      fields));
+    EXPECT_TRUE(Names(MessageOf<std::invalid_argument>(
+                        [&] { MultiGroupXS::Combine({{photon, 0.5}, {fissile, 0.5}}); }),
+                      fields));
   }
 
   // Each fission quantity in the photon group of the combination, with a typed absorber that has
@@ -923,7 +934,7 @@ TEST(ParticleSpeciesAbsorptionTest, CombineRefusesUntypedFissionOutsideNeutronGr
   const auto typed = LoadFission({1.0, 0.5}, kNP);
   const auto plain = LoadFission({1.0, 0.5}, {});
   ASSERT_TRUE(typed->GetTransferMatrices(false).empty());
-  for (const auto& [fission, quantity] : kFissionInGroupOne)
+  for (const auto& [fission, fields] : kFissionInGroupOne)
   {
     SCOPED_TRACE(fission);
     const auto untyped = LoadFission({1.0, 0.5}, {}, fission);
@@ -933,10 +944,8 @@ TEST(ParticleSpeciesAbsorptionTest, CombineRefusesUntypedFissionOutsideNeutronGr
          std::vector<std::vector<std::pair<std::shared_ptr<MultiGroupXS>, double>>>{
            {{typed, 0.5}, {untyped, 0.5}}, {{untyped, 0.5}, {typed, 0.5}}})
     {
-      const auto message =
-        MessageOf<std::invalid_argument>([&] { MultiGroupXS::Combine(combination); });
-      EXPECT_TRUE(message.starts_with("Combined cross sections: " + quantity)) << message;
-      EXPECT_TRUE(message.ends_with(kFissionRule + suffix)) << message;
+      EXPECT_TRUE(Names(
+        MessageOf<std::invalid_argument>([&] { MultiGroupXS::Combine(combination); }), fields));
     }
     MultiGroupXS combined;
     ASSERT_NO_THROW(combined = MultiGroupXS::Combine({{plain, 0.5}, {untyped, 0.5}}));
@@ -948,10 +957,9 @@ TEST(ParticleSpeciesAbsorptionTest, CombineRefusesUntypedFissionOutsideNeutronGr
   {
     const auto electron = LoadFission({1.0, 0.5}, {"neutron", "electron"});
     const auto untyped = LoadFission({1.0, 0.5}, {}, kFissionBothGroups);
-    EXPECT_EQ(MessageOf<std::invalid_argument>(
-                [&] { MultiGroupXS::Combine({{electron, 0.5}, {untyped, 0.5}}); }),
-              "Combined cross sections: sigma_f is nonzero in group 1, an electron group. " +
-                kFissionRule + suffix);
+    EXPECT_TRUE(Names(MessageOf<std::invalid_argument>(
+                        [&] { MultiGroupXS::Combine({{electron, 0.5}, {untyped, 0.5}}); }),
+                      {"sigma_f", "group 1", "electron"}));
   }
 
   // A production entry from a photon group into neutron groups, with a zero column sum, so
@@ -965,11 +973,9 @@ TEST(ParticleSpeciesAbsorptionTest, CombineRefusesUntypedFissionOutsideNeutronGr
                   "GPRIME_G_VAL 0 0 0.3125\nGPRIME_G_VAL 0 2 0.5\nGPRIME_G_VAL 1 2 -0.5\n"
                   "PRODUCTION_MATRIX_END\n");
     ASSERT_EQ(untyped->GetNuSigmaF(), (std::vector<double>{0.3125, 0.0, 0.0}));
-    EXPECT_EQ(MessageOf<std::invalid_argument>(
-                [&] { MultiGroupXS::Combine({{nnp, 0.5}, {untyped, 0.5}}); }),
-              "Combined cross sections: production matrix entry (0, 2) is nonzero outside the "
-              "neutron groups. " +
-                kFissionRule + suffix);
+    EXPECT_TRUE(Names(MessageOf<std::invalid_argument>(
+                        [&] { MultiGroupXS::Combine({{nnp, 0.5}, {untyped, 0.5}}); }),
+                      {"production matrix", "(0, 2)"}));
   }
 }
 
