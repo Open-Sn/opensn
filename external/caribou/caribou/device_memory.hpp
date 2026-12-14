@@ -210,7 +210,7 @@ using MemoryPtr = std::unique_ptr<T, DeviceMemoryDeleter<T>>;
  * @details RAII memory on the current GPU.
  */
 template <typename T>
-class DeviceMemory : public MemoryPtr<T> {
+class DeviceMemory {
   public:
     /// @name Constructors
     /// @{
@@ -226,7 +226,7 @@ class DeviceMemory : public MemoryPtr<T> {
      * @details The memory counters do not count this memory. caribou did not allocate it, so it cannot tell if other
      * counters count it, or if @p n is the size of the allocation or of a part of it.
      */
-    DeviceMemory(T * ptr, std::size_t n = 0) : MemoryPtr<T>(ptr), size_(n) {}
+    DeviceMemory(T * ptr, std::size_t n = 0) : memory_(ptr), size_(n) {}
     /// @}
 
     /// @name Copy and move
@@ -236,13 +236,25 @@ class DeviceMemory : public MemoryPtr<T> {
     /** @brief Copy assignment.*/
     DeviceMemory & operator=(const DeviceMemory & src) = delete;
     /** @brief Move constructor.*/
-    DeviceMemory(DeviceMemory && src) = default;
+    DeviceMemory(DeviceMemory && src) noexcept : memory_(std::move(src.memory_)), size_(std::exchange(src.size_, 0)) {}
     /** @brief Move assignment.*/
-    DeviceMemory & operator=(DeviceMemory && src) = default;
+    DeviceMemory & operator=(DeviceMemory && src) noexcept {
+        if (this != &src) {
+            memory_ = std::move(src.memory_);
+            size_ = std::exchange(src.size_, 0);
+        }
+        return *this;
+    }
     /// @}
 
     /// @name Attributes
     /// @{
+    /** @brief Borrow the device pointer.*/
+    constexpr T * get() const noexcept { return memory_.get(); }
+    constexpr explicit operator bool() const noexcept { return static_cast<bool>(memory_); }
+    constexpr T & operator*() const noexcept { return *memory_; }
+    constexpr T * operator->() const noexcept { return get(); }
+
     /** @brief Get number of elements.*/
     constexpr std::size_t size(void) const noexcept { return this->size_; }
     /// @}
@@ -251,9 +263,8 @@ class DeviceMemory : public MemoryPtr<T> {
     /// @{
     /** @brief Replace the managed memory.*/
     void reset(T * ptr = nullptr, std::size_t size = 0) noexcept {
-        // The deleter frees the old memory with its own record. The new memory is not counted.
-        MemoryPtr<T>::reset(ptr);
-        this->get_deleter() = DeviceMemoryDeleter<T>();
+        memory_.reset(ptr);
+        memory_.get_deleter() = DeviceMemoryDeleter<T>();
         size_ = size;
     }
     /**
@@ -264,12 +275,25 @@ class DeviceMemory : public MemoryPtr<T> {
      */
     T * release() noexcept {
         if (this->get()) {
-            this->get_deleter().release_bytes();
+            memory_.get_deleter().release_bytes();
         }
-        this->get_deleter() = DeviceMemoryDeleter<T>();
+        memory_.get_deleter() = DeviceMemoryDeleter<T>();
         size_ = 0;
-        return MemoryPtr<T>::release();
+        return memory_.release();
     }
+    /** @brief Transfer ownership and byte accounting to a shared owner.*/
+    operator std::shared_ptr<T>() && {
+        std::shared_ptr<T> shared(std::move(memory_));
+        size_ = 0;
+        return shared;
+    }
+
+    /** @brief Exchange allocations and their sizes.*/
+    void swap(DeviceMemory & other) noexcept {
+        memory_.swap(other.memory_);
+        std::swap(size_, other.size_);
+    }
+
     /** @brief Zero-fill device memory with zeros.*/
     void zero_fill(void) {
         if (size_) {
@@ -278,14 +302,10 @@ class DeviceMemory : public MemoryPtr<T> {
     }
     /// @}
 
-  protected:
-    /** @brief Number of elements.*/
-    std::size_t size_ = 0;
-
   private:
     using Allocation = std::pair<T *, DeviceMemoryDeleter<T>>;
 
-    DeviceMemory(Allocation allocation, std::size_t n) : MemoryPtr<T>(allocation.first, allocation.second), size_(n) {}
+    DeviceMemory(Allocation allocation, std::size_t n) : memory_(allocation.first, allocation.second), size_(n) {}
 
     static Allocation allocate(std::size_t n) {
         if (n == 0) {
@@ -298,6 +318,9 @@ class DeviceMemory : public MemoryPtr<T> {
         }
         return {ptr, DeviceMemoryDeleter<T>(guard.commit())};
     }
+
+    MemoryPtr<T> memory_;
+    std::size_t size_ = 0;
 };
 
 }  // namespace caribou

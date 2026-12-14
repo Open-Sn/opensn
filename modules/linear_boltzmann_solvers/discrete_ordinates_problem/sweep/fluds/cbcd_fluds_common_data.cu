@@ -145,19 +145,10 @@ CBCD_FLUDSCommonData::CopyFlattenedNodeIndexToDevice(const SpatialDiscretization
   if (local_map.empty())
     return;
   crb::HostVector<std::uint64_t> host_mem(local_map.begin(), local_map.end());
-  crb::DeviceMemory<std::uint64_t> device_mem(local_map.size());
-  crb::copy(device_mem, host_mem, host_mem.size());
-  device_cell_face_node_map_ = device_mem.release();
+  auto device_memory = std::make_shared<crb::DeviceMemory<std::uint64_t>>(local_map.size());
+  crb::copy(*device_memory, host_mem, host_mem.size());
+  device_cell_face_node_map_ = device_memory->get();
+  device_cell_face_node_map_memory_ = std::move(device_memory);
 }
 
-void
-CBCD_FLUDSCommonData::DeallocateDeviceMemory()
-{
-  if (device_cell_face_node_map_ != nullptr)
-  {
-    crb::DeviceMemory<std::uint64_t> device_cell_face_node_map(device_cell_face_node_map_);
-    device_cell_face_node_map.reset();
-    device_cell_face_node_map_ = nullptr;
-  }
-}
 } // namespace opensn
