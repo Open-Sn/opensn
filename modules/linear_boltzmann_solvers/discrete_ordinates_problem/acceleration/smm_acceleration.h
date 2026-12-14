@@ -67,7 +67,6 @@ private:
    * Work vectors
    */
   ///@{
-  std::vector<double> phi_ell_;
   std::vector<double> phi0_;
   std::vector<double> phi0_old_;
   std::vector<double> phi0_m_;
