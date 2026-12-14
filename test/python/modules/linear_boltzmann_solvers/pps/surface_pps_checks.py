@@ -31,15 +31,14 @@ size = MPI.COMM_WORLD.size
 rank = MPI.COMM_WORLD.rank
 global_sum = MPI.COMM_WORLD.allreduce
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.aquad import GLCProductQuadrature2DXY
-    from pyopensn.logvol import RPPLogicalVolume
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.post import SurfacePostprocessor
-    from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
-    from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.aquad import GLCProductQuadrature2DXY
+from pyopensn.logvol import RPPLogicalVolume
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.post import SurfacePostprocessor
+from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
+from pyopensn.source import VolumetricSource
+from pyopensn.xs import MultiGroupXS
 
 
 def surface_value(problem, value_type, current_type, boundaries, **kwargs):
@@ -98,9 +97,8 @@ if __name__ == "__main__":
             {"name": "ymin", "type": "vacuum"},
             {"name": "ymax", "type": "vacuum"},
         ],
-        options={"max_ags_iterations": 50, "ags_tolerance": 1.0e-12},
     )
-    solver = SteadyStateSourceSolver(problem=problem)
+    solver = SteadyStateSourceSolver(problem=problem, max_ags_iterations=50, ags_tolerance=1.0e-12)
     solver.Initialize()
     solver.Execute()
 
