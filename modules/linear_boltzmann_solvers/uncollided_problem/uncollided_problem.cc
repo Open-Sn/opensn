@@ -5681,6 +5681,24 @@ UncollidedProblem::FinalizeBalance(hid_t file)
                                   mpi::op::sum<double>());
     }
 
+  // Whether part of a point source on reflecting planes is not emitted into the domain. Compared
+  // before the production is summed again by group below, which can change its last bits.
+  const bool sources_on_reflecting_planes = source_strength_ != production_;
+
+  // The production and outflow totals are the sums of their rates by group, in group order, as a
+  // reader of the file sums them to check them against the totals. The rates of each group and the
+  // totals were accumulated over the sources, cells and ranks in different orders, so they would
+  // otherwise differ by their rounding errors, which grow with the number of terms.
+  const auto sum_in_group_order = [](const std::vector<double>& rates)
+  {
+    double sum = 0.0;
+    for (const double rate : rates)
+      sum += rate;
+    return sum;
+  };
+  production_ = sum_in_group_order(production_by_group_);
+  out_flow_ = sum_in_group_order(out_flow_by_group_);
+
   // Without the correction, the removal of the projected flux can exceed the source.
   const double correction_scale = std::max(1.0, production_);
   const double total_removal = physical_removal_ + reflected_removal_;
@@ -5713,7 +5731,7 @@ UncollidedProblem::FinalizeBalance(hid_t file)
                       << ") because the PWLD flux is negative on outgoing boundary faces. Refine "
                          "optically thick cells at vacuum boundaries to reduce it.";
 
-  if (source_strength_ != production_)
+  if (sources_on_reflecting_planes)
     log.Log() << "\nPoint sources lie on reflecting boundaries: the whole sources have strength "
               << std::setprecision(6) << std::scientific << source_strength_
               << ", of which the production rate below is emitted into the domain";
@@ -5732,7 +5750,7 @@ UncollidedProblem::FinalizeBalance(hid_t file)
     file, "removal", total_removal, GetName() + ": failed to write uncollided removal rate.");
   WriteFileAttribute<double>(
     file, "out-flow", out_flow_, GetName() + ": failed to write uncollided outflow rate.");
-  // The same rates per group. They sum to the totals above up to the order of summation.
+  // The same rates per group. The totals above are their sums in group order.
   WriteFileDataset<double>(file,
                            "production by group",
                            production_by_group_,
