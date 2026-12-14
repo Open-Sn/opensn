@@ -38,7 +38,6 @@ CBCDSweepChunk::CBCDSweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& g
     streams_list_.push_back(angle_set->GetStream());
     gpu_kernel::Arguments<SweepKind::CBC> args(
       problem_, groupset_, *angle_set, *fluds, surface_source_active_);
-    kernel_args_list_.push_back(args);
     unsigned int stride_size =
       gpu_kernel::RoundUp(static_cast<unsigned int>(args.flud_data.stride_size));
     unsigned int block_size_x = std::min(stride_size, gpu_kernel::threshold);
@@ -53,15 +52,23 @@ void
 CBCDSweepChunk::BeginSweep()
 {
   SweepChunk::BeginSweep();
-  // The storage can be allocated, released, or reconfigured between sweeps.
+  // CMFD enables internal face currents after the sweep chunk has been built. That
+  // replaces the device mesh as well as the outflows. Bind all device pointers at
+  // the start of each sweep, before any of its ready-cell batches are launched.
+  kernel_args_list_.clear();
+  kernel_args_list_.reserve(angle_sets_.size());
   for (std::size_t as = 0; as < angle_sets_.size(); ++as)
-    gpu_kernel::SetAngularFluxArguments(kernel_args_list_[as],
+  {
+    auto& args = kernel_args_list_.emplace_back(
+      problem_, groupset_, *angle_sets_[as], *fluds_list_[as], surface_source_active_);
+    gpu_kernel::SetAngularFluxArguments(args,
                                         problem_,
                                         GetAngularFluxStore(),
                                         groupset_.id,
                                         angle_sets_[as]->GetAngleIndices().front(),
                                         false,
                                         false);
+  }
 }
 
 void

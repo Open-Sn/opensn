@@ -41,6 +41,45 @@ private:
 
 } // namespace
 
+TEST(CMFDCoarseMesh, ExchangeCountsCheckTheReceivingRankBeforePacking)
+{
+  // Only rank zero receives data. Each peer fits on its own with two or more ranks.
+  constexpr auto limit = static_cast<std::size_t>(std::numeric_limits<int>::max()) / 4;
+  const auto per_rank = limit / mpi_comm.size();
+  EXPECT_NO_THROW(CMFDCheckExchangeSize({{0, per_rank}}, 4, "test"));
+  EXPECT_THROW(CMFDCheckExchangeSize({{0, per_rank + 1}}, 4, "test"), std::logic_error);
+  EXPECT_THROW(CMFDCheckExchangeSize({{0, std::numeric_limits<std::size_t>::max()}}, 4, "test"),
+               std::logic_error);
+}
+
+TEST(CMFDCoarseMesh, GlobalAggregationHasReciprocalFaces)
+{
+  if (opensn::mpi_comm.size() != 1)
+    GTEST_SKIP() << "The 3 by 3 partition exercises a merge next to an unmerged cell in serial";
+
+  const auto grid = BuildSquareMesh(3.0, 3, 0.0);
+  const auto mesh = CMFDCoarseMesh::BuildGlobalAggregation(*grid, 4, true);
+  ASSERT_GT(mesh.LocalCells().size(), 1U);
+  for (const auto& cell : mesh.LocalCells())
+    for (const auto& face : cell.faces)
+    {
+      if (not face.has_neighbor)
+        continue;
+      const auto& neighbor = mesh.LocalCellFromGlobalID(face.neighbor_id);
+      const auto matches =
+        std::count_if(neighbor.faces.begin(),
+                      neighbor.faces.end(),
+                      [&](const auto& opposite)
+                      {
+                        return opposite.has_neighbor and opposite.neighbor_id == cell.global_id and
+                               (face.normal + opposite.normal).Norm() < 1.e-13 and
+                               (face.centroid - opposite.centroid).Norm() < 1.e-13 and
+                               std::abs(face.area - opposite.area) < 1.e-13;
+                      });
+      EXPECT_EQ(matches, 1);
+    }
+}
+
 TEST(CMFDCoarseMesh, IdentityPreservesLocalCellGeometry)
 {
   const unsigned int num_fine_cells =

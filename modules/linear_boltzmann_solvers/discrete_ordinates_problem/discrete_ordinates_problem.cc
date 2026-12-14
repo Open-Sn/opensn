@@ -881,7 +881,8 @@ DiscreteOrdinatesProblem::InitializeFCS()
           double rhs = 0.0;
           if (ell < transfer_matrices.size())
             for (const auto& [_, gp, sigma_sm] : transfer_matrices[ell].Row(g))
-              rhs += sigma_sm * phi_unc[transport_view.MapDOF(i, m, gp)];
+              if (gp < num_groups_)
+                rhs += sigma_sm * phi_unc[transport_view.MapDOF(i, m, gp)];
 
           if (ell == 0 and xs.IsFissionable())
           {

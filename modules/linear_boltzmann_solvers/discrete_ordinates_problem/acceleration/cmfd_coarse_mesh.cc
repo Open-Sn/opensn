@@ -1142,27 +1142,28 @@ CMFDCoarseMesh::BuildGlobalAggregation(const Mesh& grid,
   const auto fetched_losers = FetchProvisionalCoarseCells(provisional, loser_requests);
 
   const auto CombineCoarseCells = [&](const CMFDCoarseCell& keeper,
-                                      const CMFDCoarseCell& loser,
+                                      const CMFDCoarseCell* loser,
                                       const uint64_t final_id) -> CMFDCoarseCell
   {
     CMFDCoarseCell merged;
     merged.global_id = final_id;
     merged.partition_id = keeper.partition_id;
     merged.block_id = keeper.block_id;
-    merged.volume = keeper.volume + loser.volume;
-    merged.centroid =
-      (keeper.centroid * keeper.volume + loser.centroid * loser.volume) / merged.volume;
+    const auto& summary = final_summaries.at(final_id);
+    merged.volume = summary.volume;
+    merged.centroid = summary.centroid;
     merged.fine_cell_ids = keeper.fine_cell_ids;
-    merged.fine_cell_ids.insert(
-      merged.fine_cell_ids.end(), loser.fine_cell_ids.begin(), loser.fine_cell_ids.end());
+    if (loser)
+      merged.fine_cell_ids.insert(
+        merged.fine_cell_ids.end(), loser->fine_cell_ids.begin(), loser->fine_cell_ids.end());
 
-    // Combine face lists: drop faces now internal to the merged cell (the keeper<->loser shared
-    // boundary), remap surviving faces to the final numbering, and merge any that now coincide on
-    // the same final neighbor.
+    // Regroup both sides of an interface by final neighbor and normal. Even a cell that
+    // did not merge can have two neighbors that became one. Its flux coefficient must
+    // use the same area and face centroid as the opposite row.
     std::map<CoarseFaceKey, CMFDCoarseFace> face_map;
-    const auto AccumulateFace = [&](const CMFDCoarseFace& raw_face, const uint64_t exclude_original)
+    const auto AccumulateFace = [&](const CMFDCoarseFace& raw_face)
     {
-      if (raw_face.has_neighbor and raw_face.neighbor_id == exclude_original)
+      if (raw_face.has_neighbor and final_id_of.at(raw_face.neighbor_id) == final_id)
         return;
       const auto face = RemapFace(raw_face);
       const auto face_key = MakeCoarseFaceKey(face.has_neighbor, face.neighbor_id, face.normal);
@@ -1183,9 +1184,10 @@ CMFDCoarseMesh::BuildGlobalAggregation(const Mesh& grid,
     };
 
     for (const auto& face : keeper.faces)
-      AccumulateFace(face, loser.global_id);
-    for (const auto& face : loser.faces)
-      AccumulateFace(face, keeper.global_id);
+      AccumulateFace(face);
+    if (loser)
+      for (const auto& face : loser->faces)
+        AccumulateFace(face);
 
     merged.faces.reserve(face_map.size());
     for (auto& [_, face] : face_map)
@@ -1199,10 +1201,7 @@ CMFDCoarseMesh::BuildGlobalAggregation(const Mesh& grid,
     return merged;
   };
 
-  // Phase 5: assemble locally-owned final cells. Unmerged cells pass through with face-neighbor
-  // identities remapped; merge-keeper cells combine my provisional cell with the (local or
-  // fetched) loser. Merge-loser cells I own are dropped -- their fine cells were absorbed into a
-  // keeper owned by some rank.
+  // Phase 5: rebuild all surviving cells, including any local or remote merge partner.
   CMFDCoarseMesh coarse_mesh;
   coarse_mesh.num_global_cells_ = surviving_ids.size();
 
@@ -1213,25 +1212,15 @@ CMFDCoarseMesh::BuildGlobalAggregation(const Mesh& grid,
       continue;
 
     const auto final_id = final_id_of.at(original_id);
-    CMFDCoarseCell final_cell;
-    const auto loser_it = keeper_to_loser.find(original_id);
-    if (loser_it == keeper_to_loser.end())
+    const CMFDCoarseCell* loser = nullptr;
+    if (const auto it = keeper_to_loser.find(original_id); it != keeper_to_loser.end())
     {
-      final_cell = provisional_cell;
-      final_cell.global_id = final_id;
-      for (auto& face : final_cell.faces)
-        face = RemapFace(face);
+      const auto loser_id = it->second;
+      loser = node_of.at(loser_id)->partition_id == opensn::mpi_comm.rank()
+                ? &provisional.LocalCellFromGlobalID(loser_id)
+                : &fetched_losers.at(loser_id);
     }
-    else
-    {
-      const auto loser_id = loser_it->second;
-      const auto& loser_node = *node_of.at(loser_id);
-      const CMFDCoarseCell& loser_cell = loser_node.partition_id == opensn::mpi_comm.rank()
-                                           ? provisional.LocalCellFromGlobalID(loser_id)
-                                           : fetched_losers.at(loser_id);
-      final_cell = CombineCoarseCells(provisional_cell, loser_cell, final_id);
-    }
-
+    auto final_cell = CombineCoarseCells(provisional_cell, loser, final_id);
     final_cell.local_id = static_cast<uint32_t>(coarse_mesh.local_cells_.size());
     coarse_mesh.coarse_to_local_cell_[final_id] = final_cell.local_id;
     coarse_mesh.local_cells_.push_back(std::move(final_cell));

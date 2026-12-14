@@ -3306,6 +3306,27 @@
     ]
   },
   {
+    "file": "deterministic_sweeps.py",
+    "comment": "deterministic_sweeps: repeated 2-rank GPU CBC power iterations with CMFD agree bitwise, match the default mode to the k tolerance, and conserve particles",
+    "outfileprefix": "deterministic_sweeps_keigen_cmfd_cbc_gpu",
+    "num_procs": 2,
+    "requires_gpu": true,
+    "args": [
+      "case=\"keigen\"",
+      "sweep_type=\"CBC\"",
+      "use_gpus=True"
+    ],
+    "checks": [
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_PHI_REPEAT_MATCH=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_LEAKAGE_REPEAT_MATCH=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_VS_DEFAULT_PHI_REL_DIFF=", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_VS_DEFAULT_LEAKAGE_REL_DIFF=", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_RELATIVE_BALANCE=", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_K_REPEAT_MATCH=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_VS_DEFAULT_K_REL_DIFF=", "goldvalue": 0, "abs_tol": 1e-08}
+    ]
+  },
+  {
     "file": "solver_is_converged.py",
     "comment": "IsConverged() of the steady-state, transient and nonlinear k-eigenvalue solvers for converged and iteration-limited solves, and NLKE GetNumSweeps()",
     "num_procs": 2,

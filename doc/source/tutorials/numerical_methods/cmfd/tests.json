@@ -333,7 +333,7 @@
   },
   {
     "file": "cmfd_convergence_diagnostics.py",
-    "comment": "Fission-source test, verbose diagnostics, skipped corrections and the adjoint problem. The errors are against a CMFD solve converged in the same run to k_tol=1e-11 and fission_source_tol=1e-10, whose eigenvalue the script checks against the reference eigenvalue of the pin-homogenized model with this quadrature, 1.188819461, from unaccelerated power iteration with GMRES within-group solves converged to k_tol=1e-11 and fission_source_tol=1e-9 (1.1888194614), which a CMFD solve with a pin-cell coarse mesh converged to the same tolerances reproduces to 1e-11, to 1e-9. The script asserts that the eigenvalue test alone leaves pin fission rates more than twice less accurate than the default fission-source test, that fission_source_tol=1e-8 makes them ten times more accurate, that the three-iteration GMRES update, whose first corrections keep the transport flux in a few coarse values, skips no correction, and that a coarse solver forced to fail by petsc_options skips every correction.",
+    "comment": "Fission-source test, verbose diagnostics, skipped corrections and the adjoint problem. The errors are against a CMFD solve converged in the same run to k_tol=1e-11 and fission_source_tol=1e-10, whose eigenvalue the script checks against the reference eigenvalue of the pin-homogenized model with this quadrature, 1.188819461, from unaccelerated power iteration with GMRES within-group solves converged to k_tol=1e-11 and fission_source_tol=1e-9 (1.1888194614), which a CMFD solve with a pin-cell coarse mesh converged to the same tolerances reproduces to 1e-11, to 1e-9. The script asserts that disabling the cell-source test retains the flux check, that fission_source_tol=1e-5 more than doubles the maximum pin error compared with the default, that fission_source_tol=1e-8 makes them ten times more accurate, that the three-iteration GMRES update skips at most five initial corrections, and that a coarse solver forced to fail by petsc_options skips every correction.",
     "num_procs": 4,
     "checks": [
       {
@@ -342,13 +342,25 @@
       },
       {
         "type": "KeyValuePair",
-        "key": "k_only k-effective error=",
+        "key": "source_test_off k-effective error=",
         "goldvalue": 0.0,
         "abs_tol": 1e-06
       },
       {
         "type": "KeyValuePair",
-        "key": "k_only converged=",
+        "key": "source_test_off converged=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "fission_source_1e-5 k-effective error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "fission_source_1e-5 converged=",
         "goldvalue": 1,
         "abs_tol": 0
       },
