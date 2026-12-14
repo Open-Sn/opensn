@@ -5,8 +5,10 @@
  */
 #pragma once
 
-#include <cstdint>  // std::uint32_t
-#include <string>   // std::string
+#include <cstddef>   // std::size_t
+#include <cstdint>   // std::uint32_t
+#include <optional>  // std::optional
+#include <string>    // std::string
 
 #include "caribou/backend.hpp"
 #include BACKEND(device.hpp)
@@ -62,11 +64,39 @@ inline std::uint32_t get_num_compute_units(std::uint32_t device_id) { return imp
 inline std::string get_uuid(std::uint32_t device_id) { return impl::get_uuid(device_id); }
 
 /**
- * @brief Get warp/subgroup size.
- * @note For SYCL implementation, this is fixed as a compile-time constant. However, developper
- * should profile kernel by picking one of the values in caribou::impl::get_subgroup_size. There is
- * no universal optimal value.
+ * @brief Get the PCI bus ID of GPU @p device_id, or no value when the backend cannot supply it.
+ * @details CUDA and HIP always return a value. For SYCL implementation, no value is returned when the device does not
+ * support the ``sycl_ext_intel_device_info`` PCI address query. Other errors are thrown as in caribou::get_pci_bus_id.
+ * @param device_id Index of the device, in ``[0, caribou::get_num_gpus())``.
+ */
+inline std::optional<std::string> try_get_pci_bus_id(std::uint32_t device_id) {
+    return impl::try_get_pci_bus_id(device_id);
+}
+
+/**
+ * @brief Get the UUID of GPU @p device_id, or no value when the backend cannot supply it.
+ * @details CUDA and HIP always return a value. For SYCL implementation, no value is returned when the device does not
+ * support the ``sycl_ext_intel_device_info`` UUID query. Other errors are thrown as in caribou::get_uuid.
+ * @param device_id Index of the device, in ``[0, caribou::get_num_gpus())``.
+ */
+inline std::optional<std::string> try_get_uuid(std::uint32_t device_id) { return impl::try_get_uuid(device_id); }
+
+/**
+ * @brief Get the warp (wavefront, sub-group) size of the calling thread's current device.
+ * @details CUDA and HIP return the warp size attribute of the device.
+ * @note For SYCL implementation, the value is the largest size in ``sycl::info::device::sub_group_sizes``. The
+ * compiler can select a smaller sub-group size for a kernel that does not request one with ``reqd_sub_group_size``.
+ * Use the value to round work-group sizes, not as the sub-group size of one kernel. caribou reads the sizes once for
+ * each device and keeps them. The value is a run-time value on all backends; it is not a constant expression.
  */
 inline std::uint32_t get_warp_size(void) { return impl::get_warp_size(); }
+
+/**
+ * @brief Check if GPU @p device_id is an integrated GPU that shares physical memory with the host.
+ * @details CUDA and HIP return the device attribute ``Integrated``.
+ * @note The SYCL backend returns false for every valid device ID.
+ * @param device_id Index of the device, in ``[0, caribou::get_num_gpus())``.
+ */
+inline bool is_integrated(std::uint32_t device_id) { return impl::is_integrated(device_id); }
 
 }  // namespace caribou
