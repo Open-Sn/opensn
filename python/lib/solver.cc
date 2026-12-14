@@ -1697,6 +1697,8 @@ WrapLBS(py::module& slv)
             flux in host memory without enabling ``save_angular_flux``. GPU sweeps also copy it to
             the host after every sweep, which makes them roughly 2-5 times slower. Meant for
             debugging and reproducible comparisons.
+            For GPU sweeps, use the same value on every MPI rank.
+            Construction raises ``ValueError`` on all ranks if the values differ.
             The option covers the sweeps only. With CMFD on several ranks, a SuperLU_DIST
             coarse solve can still change the last bits. An iterative coarse solver without a
             factorization does not. Set both its Krylov method and its preconditioner with the
@@ -1800,6 +1802,10 @@ WrapLBS(py::module& slv)
         ``fused_aao_sweep=False``, each rank launches angle sets on a pool of host
         threads. ``OPENSN_NUM_THREADS``, if set, caps its size. Otherwise the pool
         has one thread per angle set.
+        Use the same value on every MPI rank. Construction raises ``ValueError`` on all
+        ranks if the values differ. With GPU sweeps, construction raises ``RuntimeError``
+        on all ranks if any cell has more than 10 spatial degrees of freedom. The error
+        reports the global maximum.
 
     Notes
     -----

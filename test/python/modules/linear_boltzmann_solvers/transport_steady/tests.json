@@ -2569,6 +2569,7 @@
     "file": "problem_configuration_rejections.py",
     "comment": "Problem configuration rules reject incomplete or non-consecutive groupset partitions, missing cross sections on one rank (reduced across ranks), short cross sections, mismatched energy group bounds, restart options, TGDSA on a single-group groupset, missing quadratures, combined violations, spherical/RZ meshes on the Cartesian problem, azimuthal aggregation on unstructured RZ meshes, non-planar reflecting boundaries (owned by one rank), and an unusable restart directory (rank 0 only). Rejected RZ and non-planar boundary changes leave the problem unchanged",
     "num_procs": 2,
+    "weight_class": "short",
     "checks": [
       {
         "type": "FloatCompare",
@@ -2597,6 +2598,7 @@
     "file": "problem_configuration_rejections.py",
     "comment": "Problem configuration rules reject incomplete or non-consecutive groupset partitions, missing cross sections on one rank (reduced across ranks), short cross sections, mismatched energy group bounds, restart options, TGDSA on a single-group groupset, missing quadratures, combined violations, spherical/RZ meshes on the Cartesian problem, azimuthal aggregation on unstructured RZ meshes, non-planar reflecting boundaries (owned by one rank), and an unusable restart directory (rank 0 only). Rejected RZ and non-planar boundary changes leave the problem unchanged Uses CBC for the curvilinear problems.",
     "num_procs": 2,
+    "weight_class": "short",
     "checks": [
       {
         "type": "FloatCompare",

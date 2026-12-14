@@ -25,9 +25,25 @@ int bound_device = -1;
 int
 SelectDeviceIndex(const std::vector<std::vector<std::string>>& visible_gpus, int node_rank)
 {
-  const auto& own = visible_gpus.at(node_rank);
-  if (own.empty())
+  if (visible_gpus.at(node_rank).empty())
     return -1;
+
+  // A rank that only has indices takes the hardware identifiers of the first rank that has them and
+  // lists as many devices.
+  const auto has_only_indices = [](const std::vector<std::string>& ids)
+  { return not ids.empty() and ids.front().starts_with(GPU_INDEX_ID_PREFIX); };
+  auto visible = visible_gpus;
+  for (auto& ids : visible)
+    if (has_only_indices(ids))
+    {
+      const auto match = std::ranges::find_if(
+        visible_gpus,
+        [&](const auto& other)
+        { return other.size() == ids.size() and not has_only_indices(other); });
+      if (match != visible_gpus.end())
+        ids = *match;
+    }
+  const auto& own = visible[node_rank];
 
   // A GPU that a rank lists more than once, as SYCL lists a GPU that two of its backends reach,
   // counts once.
@@ -52,7 +68,7 @@ SelectDeviceIndex(const std::vector<std::vector<std::string>>& visible_gpus, int
   std::size_t position = 0;
   for (int i = 0; i < node_rank; ++i)
   {
-    auto gpus = distinct(visible_gpus[i]);
+    auto gpus = distinct(visible[i]);
     if (sorted(gpus) == own_set)
     {
       if (position == 0)
