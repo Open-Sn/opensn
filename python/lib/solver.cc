@@ -2084,10 +2084,26 @@ WrapLBS(py::module& slv)
         ``uncollided_outflow_rate`` of :py:meth:`ComputeBalanceTable`, in total over all
         boundaries and groups.
 
+    Notes
+    -----
+    The outgoing current comes from the outflow tallies of the last sweeps. With a stored angular
+    flux (``save_angular_flux=True``), the incoming current is the one those sweeps used, as the
+    solve recorded it, so boundary options set after the solve do not change it. Without a stored
+    angular flux, the incoming current is read from the boundaries as they are now.
+
+    After a time step with ``theta < 1`` the sweeps solve for the angular flux at
+    :math:`t^{n+\theta}`, so the leakage is at that time, not at the end of the step.
+    Time-dependent mode stores the angular flux, so every completed time step records the incoming
+    angular flux its sweeps used, including that of time-dependent boundary sources.
+
+    Collective. Every rank must call it with the same boundaries.
+
     Raises
     ------
     ValueError
-        If one or more boundary ids are not present on the current mesh.
+        If a boundary name is not valid for the problem, or if a time step failed after its sweeps
+        began to overwrite the stored angular flux, so that it mixes two time levels. A solve that
+        completes ends that state.
     )",
     py::arg("bnd_names")
   );

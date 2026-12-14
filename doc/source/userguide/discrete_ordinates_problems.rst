@@ -1337,8 +1337,20 @@ On a vacuum boundary the net leakage equals the outgoing current. On a boundary
 with an incident flux (isotropic or arbitrary) it is reduced by the inflow and
 can be negative, and on a reflecting boundary it vanishes at convergence. The
 balance table's ``outflow_rate`` instead sums only the outgoing partial currents.
-Leakage is computed from the face outflow tallies and the stored incident
-boundary fluxes, so it does not require ``save_angular_flux=True``.
+Leakage is computed from the face outflow tallies of the last sweeps and the
+incident boundary fluxes, so it does not require ``save_angular_flux=True``.
+With a stored angular flux, the incident fluxes are those the sweeps used, as
+the solve recorded them. Without one, they are read from the boundaries as they
+are when ``ComputeLeakage()`` is called, so boundary options changed after the
+solve change the result.
+
+After a time step with ``theta < 1``, the sweeps solve for the angular flux at
+:math:`t^{n+\theta}`, so the leakage is at that time, not at the end of the
+step. Time-dependent mode stores the angular flux, so every completed time step
+records the incident fluxes its sweeps used, including those of time-dependent
+boundary sources and reflecting boundaries. ``ComputeLeakage()`` rejects an
+angular flux left mixed by a time step that failed after its sweeps began to
+overwrite it, until a solve completes.
 
 Writing and Reading Transport State
 ===================================
