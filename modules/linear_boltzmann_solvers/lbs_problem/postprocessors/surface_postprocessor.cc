@@ -152,7 +152,6 @@ void
 SurfacePostprocessor::CreateSpatialRestriction()
 {
   const auto& grid = do_problem_->GetGrid();
-  const auto& groupsets = do_problem_->GetGroupsets();
 
   std::vector<SideFace> all_side_faces;
   for (const auto& cell : grid->GetLocalCells())
@@ -329,9 +328,6 @@ SurfacePostprocessor::ComputeMin(const std::vector<SideFace>& side_faces)
   const auto& cell_outflow_views = do_problem_->GetCellOutflowViews();
   const auto& unit_cell_matrices = do_problem_->GetUnitCellMatrices();
   const auto& groupsets = do_problem_->GetGroupsets();
-  const auto& uk_man = do_problem_->GetUnknownManager();
-  const auto& phi = do_problem_->GetPhiNewLocal();
-  auto coord = sdm.GetSpatialWeightingFunction();
 
   std::vector<double> local_values(groups_.size(), std::numeric_limits<double>::infinity());
   for (const auto [cell_id, face_idx] : side_faces)
@@ -379,9 +375,6 @@ SurfacePostprocessor::ComputeMax(const std::vector<SideFace>& side_faces)
   const auto& cell_outflow_views = do_problem_->GetCellOutflowViews();
   const auto& unit_cell_matrices = do_problem_->GetUnitCellMatrices();
   const auto& groupsets = do_problem_->GetGroupsets();
-  const auto& uk_man = do_problem_->GetUnknownManager();
-  const auto& phi = do_problem_->GetPhiNewLocal();
-  auto coord = sdm.GetSpatialWeightingFunction();
 
   std::vector<double> local_values(groups_.size(), -std::numeric_limits<double>::infinity());
   for (const auto [cell_id, face_idx] : side_faces)

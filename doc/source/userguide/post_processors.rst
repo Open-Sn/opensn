@@ -827,6 +827,8 @@ Create and execute a surface postprocessor:
    pps.Execute()
    result = pps.GetValue()
 
+Construction and ``Execute()`` are collective. Call them on every MPI rank.
+
 Operation Types
 ---------------
 
@@ -879,6 +881,14 @@ only a portion of the specified boundaries:
 Each logical volume produces one row of results. If no logical volumes are
 specified, the entire surface of the named boundaries is used as a single region.
 
+A logical volume selects whole boundary faces by their centroids. A face whose
+centroid is inside the volume contributes all of its current, and a face whose
+centroid is outside contributes none. The integral is not clipped to the part of
+a face inside the volume. If a volume cuts through coarse faces, the selected
+surface can differ from the intended one, so align face edges with the edge of
+the volume or refine the mesh there. A logical volume that selects no faces on
+any rank is an error.
+
 Energy Restriction
 -------------------
 
@@ -911,7 +921,7 @@ Results
 -------
 
 After calling ``Execute()``, retrieve results with ``GetValue()``. The return
-value is a 2D array indexed as ``result[region][column]``.
+value is a list of lists indexed as ``result[region][column]``.
 
 Result columns use compact, zero-based indices for each group restriction
 rather than global group numbers:

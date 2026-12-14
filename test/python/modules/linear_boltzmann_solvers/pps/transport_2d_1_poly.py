@@ -130,6 +130,12 @@ if __name__ == "__main__":
     assert math.isclose(int[0], -10.67881732, rel_tol=1e-6)
     assert math.isclose(int[1], 2.723323766e-2, rel_tol=1e-6)
 
+    # ComputeLeakage scans the boundary faces and computes the inflow separately, so the net
+    # current integral must match it to round-off.
+    leakage = phys.ComputeLeakage(["xmin"])["xmin"]
+    assert math.isclose(int[0], float(leakage[0]), rel_tol=1e-10)
+    assert math.isclose(int[1], float(leakage[1]), rel_tol=1e-10)
+
     # PPS over xmin boundary for a single groups
     pps_xmin_g1_min = SurfacePostprocessor(
         problem=phys,

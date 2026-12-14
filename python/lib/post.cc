@@ -292,13 +292,20 @@ WrapPostprocessors(py::module& post)
     problem : DiscreteOrdinatesProblem
         A handle to an existing discrete ordinates problem.
     value_type : str, required
-        Type of value to compute: 'integral', 'max', 'min', or 'avg'.
+        Type of value to compute: 'integral', 'max', 'min', or 'avg'. 'max' and 'min' are the
+        extrema of the face-integrated current over the selected faces. 'avg' is the integral
+        divided by the area of the selected faces.
     current_type : str, required
-        Type of current to compute: 'incoming', 'outgoing', or 'net'.
+        Type of current to compute: 'incoming', 'outgoing', or 'net'. Incoming values are
+        negative, because inward directions have a negative dot product with the outward face
+        normal. Outgoing values are non-negative. Net is the outgoing current plus the signed
+        incoming current.
     boundaries : List[str], required
         Names of the boundaries to restrict the computation to. At least one is required.
     logical_volumes : List[LogicalVolume], optional
-        Logical volumes restricting the selected boundary faces. Each gives one result row.
+        Logical volumes restricting the selected boundary faces. A face is selected, whole,
+        when its centroid is inside the logical volume. Each logical volume gives one result
+        row.
     group : int, optional
         Single group to compute (mutually exclusive with groupset).
     groupset : int, optional
@@ -321,10 +328,12 @@ WrapPostprocessors(py::module& post)
       return self.GetValue();
     },
     R"(
-    Returns the value of the postprocessor.
+    Returns the value of the postprocessor as a list of lists, indexed as
+    ``result[region][column]``.
 
-    Rows correspond to the spatial restriction (i.e. logical volumes, if specified)
-    Columns correspond to the energy restrictions (i.e. groups, or groups within a groupset if specified)
+    Rows correspond to the logical volumes, or to a single row for the whole surface if no
+    logical volumes are given. Columns correspond to the selected groups in order: all groups,
+    the single selected group, or the groups of the selected groupset.
     )"
   );
   // clang-format on
