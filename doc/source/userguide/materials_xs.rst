@@ -581,8 +581,13 @@ An all-unknown list is the same as no list. The following are refused:
 A problem fixes the species of its groups when it is initialized. If the
 particle types of a material change afterwards, for example when its
 cross sections are reloaded in place, the balance tables and the CSDA
-charge-deposition field functions of the problem raise an error that names the
-group and its old and new species. Re-initialize the problem, for example by
+charge-deposition field functions of the problem raise an error when the
+species of the groups, resolved again from the materials, differ from those the
+problem fixed; the error names the first group that changed and its old and new
+species. They also raise when the materials no longer resolve to a map of
+species, for example because two materials now assign different species to a
+group; the error then reports the problem found in the materials. Every rank
+raises it when any rank fails. Re-initialize the problem, for example by
 setting its cross-section map again with
 :py:meth:`pyopensn.solver.LBSProblem.SetXSMap`. A reload that keeps the species
 of every group is accepted.

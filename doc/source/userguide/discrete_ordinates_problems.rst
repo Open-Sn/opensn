@@ -1225,9 +1225,10 @@ algorithm.
 
 The generator also writes the production and outflow rates in each group, as
 the datasets ``production by group`` and ``out-flow by group``, one entry per
-group. They sum to the scalar attributes up to the order of summation, which are
-computed as before. A problem whose groups have particle types (see
-:doc:`materials_xs`) uses them to split the uncollided rates by species: the
+group. The scalar attributes are the sums of these entries over the groups,
+taken in group order, so a reader that sums them in that order finds them
+equal. A problem whose groups have particle types (see :doc:`materials_xs`)
+uses them to split the uncollided rates by species: the
 uncollided source in a species' groups is added to that species'
 ``production_rate``, and the uncollided outflow in those groups to its
 ``outflow_rate``, which is also reported on its own as the species'
@@ -1245,7 +1246,11 @@ of groups, is refused for every problem. So is a file in which an entry of
 either dataset is not finite (a negative outflow is accepted), or in which the
 entries of a dataset do not sum to the scalar attribute (``production`` or
 ``out-flow``) within a relative difference of 1e-12 of the larger of the
-attribute and the sum of the magnitudes of the entries.
+attribute and the sum of the magnitudes of the entries, or whose sum is not
+finite. Both are compared after scaling by a power of two, so rates near the
+largest finite number do not overflow. Only the datasets are read; an attribute
+of the same name is never used in their place. A refusal is raised on every
+rank, with the error of the lowest rank that failed.
 
 The PWLD flux can be negative on the outgoing faces of optically thick cells at
 a vacuum boundary, far from the source where the uncollided flux is small. The

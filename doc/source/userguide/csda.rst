@@ -286,8 +286,9 @@ positive and positron terminal contributions are negative, according to the
 explicit ``particle_order`` metadata. If the particle types of a material
 change after the problem is initialized, for example by an in-place reload of
 its cross sections, creating this field function (or the two below) raises an
-error until the problem is re-initialized, for example by setting its
-cross-section map again. A reload that keeps the species is accepted.
+error, on every rank, until the problem is re-initialized, for example by
+setting its cross-section map again. A reload that keeps the species is
+accepted.
 
 ``csda_charge_deposition_term``
 -------------------------------

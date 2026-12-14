@@ -245,9 +245,10 @@ public:
    * Checks that the particle species of the groups (see GetParticleTypes) still match the
    * materials. A material reloaded in place after the problem was initialized can change its
    * particle types without refreshing the problem's map, so the map is resolved again from the
-   * materials; a reload that keeps every species passes. Throws std::invalid_argument, naming the
-   * first group whose species changed with its old and new species, when the maps differ or the
-   * materials no longer resolve to a map. Every reader of the problem's map calls it first.
+   * materials; a reload that keeps every species passes. Throws std::invalid_argument when the
+   * resolved map differs, naming the first group whose species changed with its old and new
+   * species, or when the materials no longer resolve to a map, reporting the error of the
+   * resolution. Every reader of the problem's map after initialization calls it first.
    * Collective: a failure on any rank is raised on every rank with the error of the lowest failing
    * rank (see RunWithCollectiveErrors); it costs one reduction when no rank fails.
    */
