@@ -1242,9 +1242,10 @@ such vector exists. It solves :math:`Ay = \mathbf{1}` with the factorization tha
 iteration uses, and checks :math:`y > 0` and :math:`Ay > 0` with an explicit product, so that a
 passed test does not depend on the accuracy of the solve. The test is one-sided: a failed test
 shows that :math:`A` is not a nonsingular M-matrix only if :math:`y` is :math:`A^{-1}\mathbf{1}`
-to the solver's tolerance. OpenSn therefore applies the backward-error test of the coarse solves,
-described below, to the solve of :math:`Ay = \mathbf{1}`. If that solve is not accepted, the
-certificate is undecided and the correction is skipped as a failed coarse linear solve. A
+to the solver's tolerance. When the positivity test fails, OpenSn therefore applies the
+backward-error test of the coarse solves, described below, to the solve of :math:`Ay = \mathbf{1}`.
+If that solve is not accepted, the certificate is undecided and the correction is skipped as a
+failed coarse linear solve. A passed positivity test needs no such check. A
 product entry counts as positive only beyond the rounding error bound of a sum of :math:`n`
 terms, :math:`n\,u` times the sum of their magnitudes, with :math:`u` the unit roundoff
 (:cite:t:`higham2002accuracy`, section 3.1). OpenSn also checks that the condensed production

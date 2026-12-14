@@ -3281,20 +3281,26 @@ WrapPIteration(py::module& slv)
     With acceleration, one power iteration without acceleration, with as many sweeps as an
     accelerated update and counted in :meth:`GetNumPowerIterations` and against ``max_iters``,
     must then change ``k_eff`` and the fission source by at most twice ``k_tol`` and
-    ``fission_source_tol``. A larger change shows that the accelerated iterate is not a fixed point
-    of the power iteration to the tolerances. The iteration then continues from the result of the
-    check, with its tolerances divided by the ratio of the change to its limit. It stops without
-    convergence if a check fails while those tolerances are already at round-off, because the
-    accelerated iteration then converges to a state that is not a fixed point of the power
-    iteration. The check is a fixed-point test, not a bound on the error in either direction: a
-    change of ``k_eff`` can come from a shape error while ``k_eff`` is exact, and at a dominance
-    ratio near one, one power iteration changes a large shape error only slightly. Finally, an accelerated solve, or one that started from a fission source of
-    both signs, must have a fission production of one sign in every cell, apart from 0.1% of the
-    total, otherwise the solution is a higher mode or a fundamental mode whose discretization does
-    not preserve positivity. A failed check warns and
-    returns False. This check is a diagnostic, and the user guide explains how to decide which
-    case applies. An unaccelerated solve from a one-signed start cannot converge to a higher mode
-    and is not checked.
+    ``fission_source_tol``. The limits are never below round-off, the ``k_eff`` limit is at least
+    ``2e-12``, and with ``fission_source_tol=0`` the fission source is not compared. A larger
+    change shows that the accelerated iterate is not a fixed point of the power iteration to the
+    tolerances. The iteration then continues from the result of the check, with the tolerances of
+    its convergence test divided by the ratio of the change to its limit. The limits of later
+    checks keep the configured tolerances. It stops without convergence if a check fails while
+    those tolerances are already at round-off, because the accelerated iteration then converges
+    to a state that is not a fixed point of the power iteration. The check is a fixed-point test,
+    not a bound on the error in either direction: a change of ``k_eff`` can come from a shape
+    error while ``k_eff`` is exact, and at a dominance ratio near one, one power iteration changes
+    a large shape error only slightly.
+
+    Finally, an accelerated solve, or one that started from a fission source of both signs, must
+    have a fission production of one sign in every cell, apart from 0.1% of the total, otherwise
+    the solution is a higher mode or a fundamental mode whose discretization does not preserve
+    positivity. A failed check warns and returns False. This check is a diagnostic, and the user
+    guide explains how to decide which case applies. An unaccelerated solve from a one-signed
+    start is not checked: with a discretization that preserves positivity it cannot converge to a
+    higher mode, and with one that does not, the check would report its fundamental mode as a
+    higher mode.
     )"
   );
   pi_k_eigen_solver.def(

@@ -103,9 +103,10 @@ private:
    * lagged and saved angular fluxes, and k, which are the result. Otherwise keeps the updated
    * iterate, from which the iteration continues. If the update gives a k that is not positive and
    * finite, restores the accelerated iterate and returns NaN. If the update throws, restores the
-   * accelerated iterate and rethrows. The saved state takes the memory of the scalar flux and of
-   * the lagged and saved angular fluxes while the update runs. The value is a fixed-point test, not
-   * an error bound in either direction. Collective.
+   * accelerated iterate and rethrows. While the update runs, the saved state takes the memory of
+   * every flux moment, the lagged and saved angular fluxes, and the outflow tallies. The limits use
+   * the configured tolerances, not those tightened after a failed check. The value is a fixed-point
+   * test, not an error bound in either direction. Collective.
    */
   double VerifyWithPlainPowerIteration(bool final_check);
 

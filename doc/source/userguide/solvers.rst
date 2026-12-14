@@ -1034,10 +1034,13 @@ converged:
   fundamental mode whose discretization does not preserve positivity, as
   discontinuous elements in optically thick cells do. The solve is then
   reported as not converged. Power iteration without acceleration from a
-  fission source of one sign, such as the flat start, cannot converge to a
-  higher mode: it is linear, and the start has a component along the
-  fundamental mode that grows relative to every other mode. Its result is
-  therefore not checked. An accelerated power iteration and the nonlinear
+  fission source of one sign, such as the flat start, is not checked. With a
+  discretization that preserves positivity it cannot converge to a higher
+  mode: it is linear, and the start has a component along the fundamental
+  mode that grows relative to every other mode. Discontinuous elements in
+  optically thick cells do not preserve positivity, so for them this is not a
+  proof, but the check would report their fundamental mode as a higher mode,
+  so it is not run for them either. An accelerated power iteration and the nonlinear
   solver are checked, because their coarse or Newton solves are nonlinear and
   no such argument holds for them. So is a power iteration that starts from a
   fission source of both signs.
@@ -1059,7 +1062,11 @@ converged:
 * **Fixed point of the power iteration.** When an accelerated power iteration
   meets its criteria, one power iteration without acceleration must change
   ``k_eff`` and the fission source by at most twice ``k_tol`` and
-  ``fission_source_tol``. A larger change shows that the accelerated iterate is
+  ``fission_source_tol``. The limits are never below round-off, about
+  :math:`2 \times 10^{-14}`, and the ``k_eff`` limit is at least
+  :math:`2 \times 10^{-12}`. With ``fission_source_tol=0`` the fission source
+  is not compared. The limits always use the configured tolerances, also after
+  a failed check has tightened those of the accelerated iteration. A larger change shows that the accelerated iterate is
   not a fixed point of the power iteration to the tolerances. The criteria of an
   accelerated iteration can pass before it gets there, for example when its
   ``k_eff`` comes from the acceleration and stops changing first. After a larger

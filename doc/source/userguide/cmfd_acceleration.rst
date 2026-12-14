@@ -27,9 +27,11 @@ The method is fixed. Users choose only the coarse mesh and the number of coarse 
   fundamental mode: every restricted transport flux is positive, the coarse operator is an
   M-matrix, and the coarse production is nonnegative (see `Skipped Corrections`_).
 * The coarse eigenproblem is solved by a Wielandt-shifted power iteration. Its first iteration is
-  unshifted, and its Collatz-Wielandt upper bound on the eigenvalue is the shift of the rest, so
-  the shift is above the fundamental eigenvalue and the iteration converges to the fundamental
-  mode (see the theory manual). The tolerance of the coarse solve is a fraction of the change the
+  unshifted, and its Collatz-Wielandt upper bound on the eigenvalue is the shift of the rest. With
+  exact solves the shift is at or above the fundamental eigenvalue and the iteration converges to
+  the fundamental mode. The computed solves are inexact, so the shift can fall below it by their
+  error, and a correction whose coarse solution is not positive is skipped (see the theory
+  manual). The tolerance of the coarse solve is a fraction of the change the
   transport update made, so the coarse solve error does not limit the outer iteration.
 * Corrections are unrelaxed. A correction whose coarse linear solve fails, or whose coarse
   eigensolve does not converge, is skipped, and that power iteration keeps the transport update.
@@ -404,8 +406,10 @@ CMFD certifies that the coarse problem has a positive fundamental mode only when
 flux is positive and the coarse operator is an M-matrix. Negative restricted fluxes and partial
 currents occur with a discontinuous discretization in optically thick transport cells, for example
 in absorbers and in long thin cells. CMFD checks these properties at every update and corrects only
-when they hold. The coarse solution is then nonnegative, and positive wherever the coarse operator
-connects a coarse value to a fission source. It warns the first time a correction is skipped for
+when they hold. The exact coarse solution is then nonnegative, and positive wherever the coarse
+operator connects a coarse value to a fission source. The computed solution is that only to the
+accuracy of the coarse solves, so CMFD also checks every correction ratio (see
+``nonpositive_coarse_ratio`` below). It warns the first time a correction is skipped for
 this reason and names the properties that failed, and ``verbose=True`` reports the counts.
 
 CMFD never applies an untrusted correction. A skipped correction keeps the transport update and

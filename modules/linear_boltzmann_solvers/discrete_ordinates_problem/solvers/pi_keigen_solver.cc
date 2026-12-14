@@ -220,10 +220,13 @@ PowerIterationKEigenSolver::ExecuteSolver()
     LBSVecOps::SetPhiVectorScalarValues(*do_problem_, PhiSTLOption::PHI_OLD, 1.0);
     F_prev_ = ComputeFissionProduction(*do_problem_, phi_old_local_.ConstBlocks());
   }
-  // A start whose fission source has one sign has a nonzero component along the fundamental mode,
-  // whose adjoint is positive. Plain power iteration is linear, so that component grows relative
+  // A start whose fission source has one sign has a nonzero component along the fundamental mode
+  // when its adjoint is positive. Plain power iteration is linear, so that component grows relative
   // to every other mode and the iteration cannot converge to a higher mode. The fundamental-mode
-  // check at the end is needed only when this does not hold.
+  // check at the end is therefore skipped for such a solve. The adjoint is positive when the
+  // discretization preserves positivity. Discontinuous elements in optically thick cells do not,
+  // and for them this is not a proof. The check is skipped for them too, because it would report
+  // their fundamental mode, whose fission source has a part of the other sign, as a higher mode.
   const bool one_signed_start =
     ComputeMinoritySignFissionFraction(*do_problem_, phi_old_local_.ConstBlocks()) == 0.0;
 
@@ -410,16 +413,17 @@ PowerIterationKEigenSolver::ExecuteSolver()
         std::max(k_tolerance_, 1.0e-12) / tolerance_scale <= roundoff and
         (not test_fission_source or fission_source_tolerance_ / tolerance_scale <= roundoff);
       verification_excess = VerifyWithPlainPowerIteration(final_verification);
-      nit += 1;
-      num_power_iterations_ = nit;
       // The plain update gave an invalid k: the iteration stops, as for an invalid accelerated
-      // update, and keeps the accelerated iterate, which the check restored.
+      // update, and keeps the accelerated iterate, which the check restored. Like that update, it
+      // is not counted as a completed power iteration.
       if (std::isnan(verification_excess))
       {
         converged = false;
         broke_down = true;
         break;
       }
+      nit += 1;
+      num_power_iterations_ = nit;
     }
     const bool verification_failed = verification_excess > 1.0;
     if (verification_failed)
@@ -511,7 +515,8 @@ PowerIterationKEigenSolver::ExecuteSolver()
                       << kVerificationFactor << " times their tolerances each time"
                       << (verification_exhausted ? ", also at tolerances tightened to round-off"
                                                  : "")
-                      << ". The solution is not a transport eigenpair to the tolerances.";
+                      << ". The solution is not a fixed point of the power iteration to the "
+                         "tolerances.";
   // An invalid update and a verification that stagnated are failures, not the iteration limit. An
   // accelerated power iteration, or one that starts from a fission source of both signs, can also
   // converge to a higher mode, whose fission source changes sign. Plain power iteration from a
@@ -547,8 +552,14 @@ PowerIterationKEigenSolver::ExecuteSolver()
   const auto total_num_sweeps = GetNumSweeps();
 
   log.Log() << no_wrap
-            << FormatKEigenFinalSummary(
-                 "PI", k_eff_, k_eff_change, total_num_sweeps, "sweeps", final_status);
+            << FormatKEigenFinalSummary("PI",
+                                        k_eff_,
+                                        // No change is measured before a completed update, and
+                                        // a negative value omits it.
+                                        num_power_iterations_ > 0 ? k_eff_change : -1.0,
+                                        total_num_sweeps,
+                                        "sweeps",
+                                        final_status);
   // The error of an iteration converging at rate rho is about its last change / (1 - rho). Without
   // acceleration and with inner solves that converge in every power iteration, the rate is the
   // dominance ratio.
