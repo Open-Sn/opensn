@@ -1250,7 +1250,7 @@ and fail the test. Such a correction is skipped as not certified. A passed posit
 no such check. A product entry counts as positive only beyond the rounding error bound of a sum of
 :math:`n` terms, :math:`n\,u` times the sum of their magnitudes, with :math:`u` the unit roundoff
 (:cite:t:`higham2002accuracy`, section 3.1). OpenSn also checks that the condensed production
-:math:`F` is nonnegative. Then :math:`A^{-1} \ge 0`, and
+:math:`F` is nonnegative and finite. Then :math:`A^{-1} \ge 0`, and
 :math:`B = A^{-1}F \ge 0`. By the Perron-Frobenius theorem the spectral radius of :math:`B` is the
 fundamental eigenvalue :math:`k_0`, with a nonnegative eigenvector, and for every positive
 vector :math:`x` the Collatz-Wielandt bounds hold:
@@ -1415,14 +1415,14 @@ scaled by the ratio of the cell that reads it, in every direction, so that the c
 describes one angular flux. Left unscaled, they would carry the uncorrected flux into the next
 sweep. The scaling does not change the fixed point, where all ratios are one.
 
-The certificate makes every restricted flux positive, and the coarse eigensolve keeps every
-coarse iterate nonnegative. A coarse value can still be exactly zero when the coarse operator
+The certificate makes every restricted flux positive, and with exact solves the coarse eigensolve
+keeps every coarse iterate nonnegative. A coarse value can still be exactly zero when the coarse operator
 does not connect it to any fission source: for :math:`A = I`, :math:`F = \mathrm{diag}(2, 0)` and
 :math:`x = (1, 1)`, :math:`Bx = (2, 0)`. A ratio that is not positive and finite, from such a
 value or from a coarse solve that was not accurate enough to keep the iterates nonnegative,
 skips the correction. The whole correction is also skipped, keeping the unaccelerated
-transport update for that outer iteration, if it produces non-finite scalar fluxes or a
-non-finite or non-positive k-eigenvalue. The correction is not damped: its fixed point is the
+transport update for that outer iteration, if it produces a non-finite flux moment, the scalar
+flux or a higher moment, or a non-finite or non-positive k-eigenvalue. The correction is not damped: its fixed point is the
 transport solution, and damping only slows the approach to it.
 
 The eigenvalue returned to the outer power iteration is consistent with the accepted fine-mesh
@@ -1468,7 +1468,7 @@ iteration:
    data, TPFA diffusion coupling, boundary leakage treatment, and the
    partial-current closure.
 #. The coarse eigenproblem is certified: the restricted fluxes are positive, the operator is an
-   M-matrix, and the production is nonnegative. An update whose coarse problem is not certified
+   M-matrix, and the production is nonnegative and finite. An update whose coarse problem is not certified
    keeps the unaccelerated transport iterate.
 #. A coarse power iteration, unshifted for one iteration and then shifted to the
    Collatz-Wielandt upper bound of that iteration, solves the low-order k-eigenvalue problem to a

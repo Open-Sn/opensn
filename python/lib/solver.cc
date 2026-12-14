@@ -3541,7 +3541,8 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     pass by default), restricts the transport flux and currents to a coarse mesh, solves the coarse
     partial-current CMFD (pCMFD) eigenproblem, and scales the transport flux moments of each
     coarse cell and coarse group by the ratio of the coarse solution to the restricted flux, as
-    well as the lagged angular fluxes that the next sweep reads. The method is fixed: the
+    well as the lagged angular fluxes that the next sweep reads, a saved angular flux and the face
+    outflow tallies. The method is fixed: the
     partial-current closure, unrelaxed corrections, a Wielandt-shifted coarse power iteration
     converged to a fraction of the transport change, and an automatic coarse linear solver.
 
@@ -3549,9 +3550,11 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     fundamental mode: every restricted transport flux is positive, so that the partial-current
     closure is defined, and the coarse operator is then checked to be an M-matrix (nonpositive
     off-diagonal entries, positive diagonal, and a positive solution ``y`` of ``A y = 1`` with
-    ``A y`` positive, which holds exactly for a nonsingular M-matrix). The Wielandt shift
-    is the Collatz-Wielandt upper bound on the coarse eigenvalue from one unshifted iteration, so
-    it is above the fundamental eigenvalue and every coarse iterate stays positive. A coarse linear
+    ``A y`` positive, which holds exactly for a nonsingular M-matrix), and the coarse production
+    is checked to be nonnegative and finite. The Wielandt shift is the Collatz-Wielandt upper bound
+    on the coarse eigenvalue from one unshifted iteration. With exact solves it is at or above the
+    fundamental eigenvalue and every coarse iterate stays nonnegative. The computed solves are
+    inexact, so a correction whose coarse solution is not positive is skipped. A coarse linear
     solve is accepted when its normwise backward error is within the linear solver's relative
     tolerance. A correction that is not certified, whose coarse linear solve fails, whose coarse
     eigensolve does not converge within 1000 iterations, or that gives an invalid k or a
@@ -3561,9 +3564,9 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     whose fission production is not positive, or whose flux is not finite, cannot be corrected,
     and the power iteration stops without converging.
 
-    The owning solver's ``k_tol`` and ``fission_source_tol`` decide convergence. They are applied
-    once the last three updates were all applied or all skipped, so that the rate estimate
-    describes one iteration map.
+    The owning solver's ``k_tol``, ``fission_source_tol`` and ``flux_tol`` decide convergence. They
+    are applied once the last three updates were all applied or all skipped, so that the rate
+    estimate describes one iteration map.
 
     Parameters
     ----------
@@ -3642,8 +3645,8 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
 
     **Angular quadrature.** The quadrature of every groupset must integrate the spherical
     harmonics of the scattering source over the unit sphere exactly, through the scattering order
-    of the cross sections, because the coarse balance models scattering with the zeroth moment
-    only. The solver's ``Initialize()`` rejects a quadrature that does not, for example a product
+    of that source, the smaller of those of the cross sections and of the quadrature, because the
+    coarse balance models scattering with the zeroth moment only. The solver's ``Initialize()`` rejects a quadrature that does not, for example a product
     quadrature with one polar level per hemisphere and scattering order 4 or more.
     )"
   );

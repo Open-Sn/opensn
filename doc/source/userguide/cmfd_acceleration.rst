@@ -266,7 +266,10 @@ The power iteration solver decides convergence. It requires these tests:
 A change below the round-off level, about ``2.2e-14``, also passes its test.
 
 Both k and a global flux norm can settle while individual pin powers still change appreciably.
-Leave the cell-source test enabled for results that depend on local fission rates.
+Leave the cell-source test enabled for results that depend on local fission rates. For a result
+in a group or region that carries a small part of the flux, tighten ``flux_tol``: its relative
+error can exceed ``flux_tol`` by up to the ratio of the norm of the whole flux to the norm of its
+part.
 The convergence test is applied once the last three updates were all applied or all skipped,
 so that the rate estimate describes one iteration map. An update that follows a change between
 applied and skipped corrections never ends the iteration.
@@ -392,7 +395,8 @@ Diagnostics
 
 The outer-iteration log line of the power iteration reports k, its change, the fission-source
 change and the sweep count. When a correction is skipped, it adds ``CMFD correction = skipped``
-with the reason. At setup, CMFD logs the coarse mesh, the coarse groups, the number of coarse
+with the reason. With ``verbose_outer_iterations``, the final update without acceleration logs
+its changes of k, of the fission source and of the normalized flux, and whether it passed. At setup, CMFD logs the coarse mesh, the coarse groups, the number of coarse
 unknowns and the coarse linear solver.
 
 ``verbose=True`` adds stable ``CMFD_ACCEL`` lines for the first iterations and every 25th one:
@@ -401,8 +405,8 @@ unknowns and the coarse linear solver.
 * a ``CMFD coarse operator`` line with the counts of the certificate: restricted fluxes that are
   not positive, closures that are not finite, operator entries with the wrong sign for an
   M-matrix, entries of the M-matrix witness :math:`y = A^{-1}\mathbf{1}` or :math:`Ay` that are not
-  positive, whether the solve of :math:`Ay = \mathbf{1}` was accepted, and negative production
-  entries,
+  positive, whether the solve of :math:`Ay = \mathbf{1}` was accepted, and production entries
+  that are negative or not finite,
 * the operator and transport-current balance residuals,
 * per-update correction metrics and the timing of restriction, homogenization, assembly, coarse
   solve, prolongation and transport.
@@ -428,7 +432,7 @@ are:
 
 ``coarse_operator_not_certified``
   A restricted transport flux is not positive, or the coarse operator is not shown to be an
-  M-matrix, or the coarse production has a negative entry. Refine the transport mesh where its
+  M-matrix, or the coarse production has an entry that is negative or not finite. Refine the transport mesh where its
   cells are optically thick, or use larger coarse cells there.
 
 ``coarse_linear_solve_not_converged``
@@ -464,12 +468,14 @@ After five consecutive skips CMFD warns that the power iteration proceeds withou
 ``CMFDAcceleration.GetNumSkippedCorrections()`` reports the count after a solve.
 
 A skipped correction leaves the power iteration unaccelerated, and an unaccelerated update can
-itself fail: its fission production can be zero or negative, or its flux non-finite, for example
-where thick cells of a discontinuous discretization give negative fluxes in absorbing regions. CMFD
-then reports that it cannot correct the update, and the power iteration stops. It reports that
-it did not converge (``IsConverged()`` is ``False``), sets a stored angular flux to zero because
-the failed update overwrote it, keeps the iterate and k of the previous
-power iteration, and returns normally, so that a script can check the result.
+itself fail. A sweep can give non-finite flux moments, which the across-groupset solver detects on
+every rank before CMFD runs, with or without acceleration. A finite update can have a fission
+production that is zero or negative, for example where thick cells of a discontinuous
+discretization give negative fluxes in absorbing regions, and CMFD then reports that it cannot
+correct the update. Either way the power iteration stops. It logs the error, reports that it did
+not converge (``IsConverged()`` is ``False``), keeps the iterate, the lagged angular fluxes, the
+outflow tallies and k of the previous power iteration, sets a stored angular flux to zero because
+the failed update overwrote it, and returns normally, so that a script can check the result.
 
 Updates whose correction is skipped are steps of the unaccelerated power iteration. The power
 iteration can converge on them once its last three updates were all skipped, the number its
@@ -507,9 +513,10 @@ is converged.
 Supported Scope And Limitations
 ===============================
 
-CMFD supports one or more groupsets, AAH and CBC sweeps, all the coarse meshes above,
-reflecting and non-reflecting boundaries, delayed neutrons, adjoint problems, and transport with
-any scattering order. CMFD itself accelerates the scalar-flux balance.
+CMFD supports one or more groupsets, AAH and CBC sweeps on the host and on GPUs, all the coarse
+meshes above, reflecting and non-reflecting boundaries, delayed neutrons, adjoint problems,
+transport with any scattering order, and problems that solve fewer groups than their cross
+sections hold, whose transfers from the groups left out are ignored as in the transport sweep. CMFD itself accelerates the scalar-flux balance.
 
 Current limitations:
 

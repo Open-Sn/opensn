@@ -905,6 +905,10 @@ The constructor takes:
   production, divided by :math:`1-\rho`. Every fissionable cell counts in the
   mean, but a cell whose previous source is not positive adds no change, so a
   cell that has just started to produce is not tested in that iteration
+* ``flux_tol``: tolerance on the estimated error of the flux with CMFD
+  acceleration (default ``1.0e-6``, ``0`` disables the test): the relative L2
+  change of all flux moments, normalized by the total fission production,
+  divided by :math:`1-\rho` (see :doc:`cmfd_acceleration`)
 * ``reset_phi0``: whether to reset scalar fluxes to 1.0 before solving
 * ``max_ags_iterations``, ``ags_tolerance``, ``ags_convergence_check`` and
   ``ags_groupset_order``: the across-groupset (AGS) controls, used only with

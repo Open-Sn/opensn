@@ -1124,7 +1124,8 @@ CMFDAcceleration::PostPowerIteration()
         << " entries of the computed y = A^-1 1 or A y are not positive, so that the operator A "
            "is not shown to be a nonsingular M-matrix, and "
         << certificate.negative_production_entries
-        << " production entries are negative. A discontinuous transport discretization gives "
+        << " production entries are negative or not finite. A discontinuous transport "
+           "discretization gives "
            "negative fluxes and partial currents in optically thick transport cells. The "
            "unaccelerated transport update is used instead. This warning is not repeated.";
     }
