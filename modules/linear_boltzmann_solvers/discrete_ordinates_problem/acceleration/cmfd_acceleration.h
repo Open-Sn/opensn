@@ -141,8 +141,10 @@ private:
     std::size_t witness_failures = 0;
     /**
      * Whether the solve of A y = 1 passed the backward-error test of the coarse solves. Witness
-     * failures show that A is not a nonsingular M-matrix only if it did. Otherwise y need not be
-     * A^-1 1 and the certificate is undecided.
+     * failures leave A uncertified either way, but they do not show that A is not a nonsingular
+     * M-matrix: a small backward error bounds the error of y only through the condition number of
+     * A. With a rejected solve the certificate is undecided and the correction is reported as a
+     * failed coarse linear solve.
      */
     bool witness_solve_accepted = true;
     /// Whether A is a nonsingular M-matrix, given that its factorization succeeds, and F >= 0.

@@ -1241,10 +1241,13 @@ shows that :math:`A` is not a nonsingular M-matrix only if the computed :math:`y
 :math:`A^{-1}\mathbf{1}`. A failed test therefore leaves :math:`A` uncertified, which skips the
 correction, but it does not prove that :math:`A` is not an M-matrix. When the positivity test
 fails, OpenSn applies the backward-error test of the coarse solves, described below, to the solve
-of :math:`Ay = \mathbf{1}`. If that solve is not accepted, the solver is the evident cause, and the
-correction is skipped as a failed coarse linear solve. An accepted solve does not settle the
-signs either: a small backward error bounds the error of :math:`y` only through the condition
-number of :math:`A`. For :math:`A = \mathrm{diag}(1, 10^{-12})`, a nonsingular M-matrix, a
+of :math:`Ay = \mathbf{1}`. If that solve is not accepted, the correction is skipped as a failed
+coarse linear solve. That reason names the failed solve, not the cause of the failed positivity
+test. The :math:`2 \times 2` matrix with unit diagonal and off-diagonal entries :math:`-2` is
+not an M-matrix, and even its exact witness :math:`(-1, -1)` fails the test, while an inaccurate
+solve of it can also fail the backward-error test. An accepted solve does not settle the signs
+either: a small backward error bounds the error of :math:`y` only through the condition number of
+:math:`A`. For :math:`A = \mathrm{diag}(1, 10^{-12})`, a nonsingular M-matrix, a
 computed :math:`y = (-1, 10^{12})` would have a backward error of about :math:`2 \times 10^{-12}`
 and fail the test. Such a correction is skipped as not certified. A passed positivity test needs
 no such check. A product entry counts as positive only beyond the rounding error bound of a sum of

@@ -1097,8 +1097,8 @@ CMFDAcceleration::PostPowerIteration()
   FluxUpdateDiagnostics correction_diagnostics;
   bool skipped_correction = false;
   std::string correction_skip_reason;
-  // A witness that fails only because its own linear solve was not accepted decides nothing about
-  // the operator. The coarse linear solver is the cause, as for a failed coarse solve.
+  // A failed witness whose own linear solve was not accepted is reported as a failed coarse linear
+  // solve. The reason names the solve, not the cause: the operator may or may not be an M-matrix.
   if (certificate.IsUndecided())
     coarse_linear_solves_converged = false;
   if (not operator_certified and not certificate.IsUndecided())
