@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: MIT
 
 #include "test/unit/common/mesh_builders.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/compute/discrete_ordinates_compute.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
+#include "framework/field_functions/field_function_grid_based.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/mesh/logical_volume/rpp_logical_volume.h"
@@ -12,6 +14,7 @@
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -631,5 +634,112 @@ TEST(ParticleSpeciesMapTest, ProblemRefusesUntypedFissionOutsideNeutronGroups)
     EXPECT_TRUE(message.find("Material on block 1" + reason) != std::string::npos) << message;
     EXPECT_EQ(problem->GetBlockID2XSMap(), old_map);
     EXPECT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{N, P}));
+  }
+}
+
+/// The materials are rank-local objects, so a reload can change the species of a material on one
+/// rank only. The check is collective: every rank refuses, with the error of the reloading rank,
+/// which names the group and its old and new species, and the balance table is refused on every
+/// rank too, so no rank is left waiting in its collectives. Once the reload is undone every rank
+/// accepts, and the balance table completes. The reload is made on the first rank and on the last.
+TEST(ParticleSpeciesMapTest, ReloadOnOneRankIsRefusedOnEveryRank)
+{
+  const auto xs = NP();
+  const auto problem = MakeProblem(xs, xs);
+  ASSERT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{N, P}));
+  const int rank = mpi_comm.rank();
+  const int last = mpi_comm.size() - 1;
+  for (const int reloading_rank : std::vector<int>{0, last})
+  {
+    if (reloading_rank == last and last == 0)
+      break;
+    SCOPED_TRACE("reload on rank " + std::to_string(reloading_rank));
+    if (rank == reloading_rank)
+      xs->ReplaceContents(
+        std::move(*Load(kSigmaT2, {{0, 0, 0, 0.5}, {0, 0, 1, 0.25}}, {"neutron", "neutron"})));
+
+    const auto message = InvalidArgument([&] { problem->CheckParticleTypesCurrent(); });
+    for (const std::string field : {"group 1", "photon", "neutron"})
+      EXPECT_NE(message.find(field), std::string::npos) << field << ": " << message;
+
+    // The balance table is collective: it is called only when every rank refused above, so that
+    // a check that refuses on the reloading rank alone fails here instead of hanging.
+    int refused = message.empty() ? 0 : 1;
+    mpi_comm.all_reduce(refused, mpi::op::min<int>());
+    ASSERT_EQ(refused, 1) << "a rank accepted the species map of the reloading rank";
+    const auto table_message = InvalidArgument([&] { ComputeBalanceTable(*problem); });
+    EXPECT_NE(table_message.find("group 1"), std::string::npos) << table_message;
+
+    if (rank == reloading_rank)
+      xs->ReplaceContents(std::move(*NP()));
+    EXPECT_NO_THROW(problem->CheckParticleTypesCurrent());
+    EXPECT_NO_THROW(ComputeBalanceTable(*problem));
+  }
+}
+
+/// The CSDA energy-deposition fields do not depend on the species of the groups, so after the
+/// electron groups of a CEPXS library are relabeled positron groups in place they are accepted,
+/// created or updated, with bitwise the values before. The three charge-deposition fields take
+/// their signs from the species and are refused, created or updated, naming the group and its old
+/// and new species. With the electron labels restored they are accepted again, with bitwise the
+/// values before. The flux is a fixed positive vector, so that every field has nonzero values.
+TEST(ParticleSpeciesMapTest, CSDAEnergyFieldsDoNotDependOnTheSpecies)
+{
+  const auto library = CEPXSAsset("Al_40ge_p15_CEPXS_CSDA.bxslib");
+  const auto load = [&](const std::string& species)
+  { return MultiGroupXS::LoadFromCEPXS(library, 0, true, {species}); };
+  const auto xs = std::make_shared<MultiGroupXS>(load("electron"));
+  const auto problem = MakeProblem(xs, xs, 40, true);
+  ASSERT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>(40, E)));
+  const auto phi = problem->GetPhiNewLocal().Data();
+  for (size_t i = 0; i < phi.size(); ++i)
+    phi[i] = 1.0 + 1.0 / static_cast<double>(i % 7 + 1);
+
+  const std::vector<std::string> energy_fields = {
+    "csda_energy_deposition", "cepxs_energy_deposition", "energy_deposition"};
+  const std::vector<std::string> charge_fields = {
+    "csda_charge_deposition", "csda_charge_deposition_term", "csda_charge_deposition_term_cellavg"};
+  std::vector<std::shared_ptr<FieldFunctionGridBased>> created;
+  std::vector<std::vector<double>> before;
+  for (const auto& names : {energy_fields, charge_fields})
+    for (const auto& name : names)
+    {
+      created.push_back(problem->CreateFieldFunction("before_" + name, name));
+      before.push_back(created.back()->GetLocalFieldVector());
+      double largest = 0.0;
+      for (const double v : before.back())
+        largest = std::max(largest, std::abs(v));
+      int nonzero = largest > 0.0 ? 1 : 0;
+      mpi_comm.all_reduce(nonzero, mpi::op::max<int>());
+      EXPECT_EQ(nonzero, 1) << name;
+    }
+
+  xs->ReplaceContents(load("positron"));
+  for (size_t f = 0; f < energy_fields.size(); ++f)
+  {
+    SCOPED_TRACE(energy_fields[f]);
+    std::shared_ptr<FieldFunctionGridBased> after;
+    ASSERT_NO_THROW(after = problem->CreateFieldFunction("after", energy_fields[f]));
+    EXPECT_EQ(after->GetLocalFieldVector(), before[f]);
+    ASSERT_NO_THROW(created[f]->Update());
+    EXPECT_EQ(created[f]->GetLocalFieldVector(), before[f]);
+  }
+  for (size_t c = 0; c < charge_fields.size(); ++c)
+  {
+    SCOPED_TRACE(charge_fields[c]);
+    const auto f = energy_fields.size() + c;
+    for (const auto& message :
+         {InvalidArgument([&] { problem->CreateFieldFunction("after", charge_fields[c]); }),
+          InvalidArgument([&] { created[f]->Update(); })})
+      for (const std::string field : {"group 0", "electron", "positron"})
+        EXPECT_NE(message.find(field), std::string::npos) << field << ": " << message;
+  }
+
+  xs->ReplaceContents(load("electron"));
+  for (size_t f = 0; f < created.size(); ++f)
+  {
+    SCOPED_TRACE(f);
+    ASSERT_NO_THROW(created[f]->Update());
+    EXPECT_EQ(created[f]->GetLocalFieldVector(), before[f]);
   }
 }

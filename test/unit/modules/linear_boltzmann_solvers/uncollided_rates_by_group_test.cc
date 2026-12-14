@@ -5,6 +5,9 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/compute/discrete_ordinates_compute.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/io/discrete_ordinates_problem_io.h"
+#include "modules/linear_boltzmann_solvers/lbs_problem/point_source/point_source.h"
+#include "modules/linear_boltzmann_solvers/uncollided_problem/uncollided_problem.h"
+#include "modules/linear_boltzmann_solvers/uncollided_problem/uncollided_solver.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/math/spatial_discretization/spatial_discretization.h"
@@ -12,16 +15,22 @@
 #include "framework/runtime.h"
 #include "framework/utils/hdf_utils.h"
 #include <gtest/gtest.h>
+#include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <limits>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <system_error>
+#include <tuple>
 #include <unistd.h>
 #include <utility>
 #include <vector>
@@ -163,9 +172,41 @@ struct RatesByGroup
   std::optional<std::vector<double>> outflow;
 };
 
-/// Writes, on rank 0, a forward uncollided flux file of the cells with a zero flux (so the
-/// first-collision source is zero), the given scalar rates (by default the rates above), and the
-/// given rates by group. Returns on every rank whether rank 0 wrote it. Collective.
+/// Writes, on this rank alone, a forward uncollided flux file of the cells with a zero flux (so
+/// the first-collision source is zero), the given scalar rates, and the given rates by group.
+/// Returns whether it wrote it.
+bool
+WriteLocalFile(const std::string& file_name,
+               const FileCells& cells,
+               const RatesByGroup& by_group,
+               const double source_rate = kSourceRate,
+               const double outflow_rate = kOutflowRate)
+{
+  const H5FileHandle file(H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
+  bool ok = file.Id() >= 0;
+  ok = ok and H5WriteDataset1D<std::uint64_t>(file.Id(), "cell ids", cells.ids) and
+       H5WriteDataset1D<std::uint64_t>(file.Id(), "cell node counts", cells.node_counts) and
+       H5WriteDataset1D<double>(file.Id(), "nodes x", cells.x) and
+       H5WriteDataset1D<double>(file.Id(), "nodes y", cells.y) and
+       H5WriteDataset1D<double>(file.Id(), "nodes z", cells.z) and
+       H5WriteDataset1D<double>(file.Id(), "cell sigma_t", cells.sigma_t) and
+       H5WriteDataset1D<double>(
+         file.Id(), "0,0", std::vector<double>(cells.num_nodes * kNumGroups, 0.0)) and
+       H5CreateAttribute<unsigned int>(file.Id(), "num groups", kNumGroups) and
+       H5CreateAttribute<unsigned int>(file.Id(), "max moment order", 0U) and
+       H5CreateAttribute<std::uint64_t>(file.Id(), "global cell count", cells.ids.size()) and
+       H5CreateAttribute<double>(file.Id(), "production", source_rate) and
+       H5CreateAttribute<double>(file.Id(), "out-flow", outflow_rate) and
+       H5CreateAttribute<std::uint64_t>(file.Id(), "reflecting boundary count", 0);
+  if (ok and by_group.source.has_value())
+    ok = H5WriteDataset1D<double>(file.Id(), "production by group", by_group.source.value());
+  if (ok and by_group.outflow.has_value())
+    ok = H5WriteDataset1D<double>(file.Id(), "out-flow by group", by_group.outflow.value());
+  return ok;
+}
+
+/// Writes the file above on rank 0, by default with the rates above. Returns on every rank whether
+/// rank 0 wrote it. Collective.
 bool
 WriteFile(const std::string& file_name,
           const FileCells& cells,
@@ -175,29 +216,7 @@ WriteFile(const std::string& file_name,
 {
   int written = 0;
   if (mpi_comm.rank() == 0)
-  {
-    const H5FileHandle file(H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
-    bool ok = file.Id() >= 0;
-    ok = ok and H5WriteDataset1D<std::uint64_t>(file.Id(), "cell ids", cells.ids) and
-         H5WriteDataset1D<std::uint64_t>(file.Id(), "cell node counts", cells.node_counts) and
-         H5WriteDataset1D<double>(file.Id(), "nodes x", cells.x) and
-         H5WriteDataset1D<double>(file.Id(), "nodes y", cells.y) and
-         H5WriteDataset1D<double>(file.Id(), "nodes z", cells.z) and
-         H5WriteDataset1D<double>(file.Id(), "cell sigma_t", cells.sigma_t) and
-         H5WriteDataset1D<double>(
-           file.Id(), "0,0", std::vector<double>(cells.num_nodes * kNumGroups, 0.0)) and
-         H5CreateAttribute<unsigned int>(file.Id(), "num groups", kNumGroups) and
-         H5CreateAttribute<unsigned int>(file.Id(), "max moment order", 0U) and
-         H5CreateAttribute<std::uint64_t>(file.Id(), "global cell count", cells.ids.size()) and
-         H5CreateAttribute<double>(file.Id(), "production", source_rate) and
-         H5CreateAttribute<double>(file.Id(), "out-flow", outflow_rate) and
-         H5CreateAttribute<std::uint64_t>(file.Id(), "reflecting boundary count", 0);
-    if (ok and by_group.source.has_value())
-      ok = H5WriteDataset1D<double>(file.Id(), "production by group", by_group.source.value());
-    if (ok and by_group.outflow.has_value())
-      ok = H5WriteDataset1D<double>(file.Id(), "out-flow by group", by_group.outflow.value());
-    written = ok ? 1 : 0;
-  }
+    written = WriteLocalFile(file_name, cells, by_group, source_rate, outflow_rate) ? 1 : 0;
   mpi_comm.broadcast(written, 0);
   return written == 1;
 }
@@ -285,6 +304,162 @@ InvalidArgument(const F& f)
 
 const RatesByGroup kBothRates{kSourceByGroup, kOutflowByGroup};
 const RatesByGroup kNoRates{};
+
+/// The name of the file of rank `rank` for files named after `shared` (see SharedFileName), which
+/// every rank can form for every rank.
+std::string
+RankFileName(const std::string& shared, const int rank)
+{
+  return shared.substr(0, shared.size() - 3) + "_r" + std::to_string(rank) + ".h5";
+}
+
+/// Adds to the file, on rank 0, a dataset `name` of one fixed-length string per value, which
+/// cannot be read as doubles, and an attribute of the root group of the same name holding the
+/// values as doubles. Returns on every rank whether rank 0 added both. Collective.
+bool
+AddUnreadableDatasetAndAttribute(const std::string& file_name,
+                                 const std::string& name,
+                                 const std::vector<double>& values)
+{
+  int added = 0;
+  if (mpi_comm.rank() == 0)
+  {
+    const H5FileHandle file(H5Fopen(file_name.c_str(), H5F_ACC_RDWR, H5P_DEFAULT));
+    const hsize_t size = values.size();
+    constexpr size_t width = 32;
+    std::vector<char> text(values.size() * width, '\0');
+    for (size_t i = 0; i < values.size(); ++i)
+      std::snprintf(text.data() + i * width, width, "%.17g", values[i]);
+    const H5IdHandle space(H5Screate_simple(1, &size, nullptr), H5Sclose);
+    const H5IdHandle string_type(H5Tcopy(H5T_C_S1), H5Tclose);
+    if (file.Id() >= 0 and space.Id() >= 0 and string_type.Id() >= 0 and
+        H5Tset_size(string_type.Id(), width) >= 0)
+    {
+      const H5IdHandle dataset(H5Dcreate2(file.Id(),
+                                          name.c_str(),
+                                          string_type.Id(),
+                                          space.Id(),
+                                          H5P_DEFAULT,
+                                          H5P_DEFAULT,
+                                          H5P_DEFAULT),
+                               H5Dclose);
+      const H5IdHandle attribute(
+        H5Acreate2(
+          file.Id(), name.c_str(), H5T_NATIVE_DOUBLE, space.Id(), H5P_DEFAULT, H5P_DEFAULT),
+        H5Aclose);
+      const bool written =
+        dataset.Id() >= 0 and attribute.Id() >= 0 and
+        H5Dwrite(dataset.Id(), string_type.Id(), H5S_ALL, H5S_ALL, H5P_DEFAULT, text.data()) >=
+          0 and
+        H5Awrite(attribute.Id(), H5T_NATIVE_DOUBLE, values.data()) >= 0;
+      added = written ? 1 : 0;
+    }
+  }
+  mpi_comm.broadcast(added, 0);
+  return added == 1;
+}
+
+/// The rates of an uncollided flux file: the totals and the rates by group.
+struct FileRates
+{
+  double production = 0.0;
+  double outflow = 0.0;
+  std::vector<double> production_by_group;
+  std::vector<double> outflow_by_group;
+};
+
+/// Reads the rates of the file on this rank.
+FileRates
+ReadFileRates(const std::string& file_name)
+{
+  FileRates rates;
+  const H5FileHandle file(H5Fopen(file_name.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
+  EXPECT_GE(file.Id(), 0) << file_name;
+  EXPECT_TRUE(H5ReadAttribute<double>(file.Id(), "production", rates.production));
+  EXPECT_TRUE(H5ReadAttribute<double>(file.Id(), "out-flow", rates.outflow));
+  EXPECT_TRUE(H5ReadDataset1D<double>(file.Id(), "production by group", rates.production_by_group));
+  EXPECT_TRUE(H5ReadDataset1D<double>(file.Id(), "out-flow by group", rates.outflow_by_group));
+  return rates;
+}
+
+/// The sum of the rates in group order, as a reader of the file sums them.
+double
+SumInGroupOrder(const std::vector<double>& rates)
+{
+  double sum = 0.0;
+  for (const double rate : rates)
+    sum += rate;
+  return sum;
+}
+
+/// Writes the uncollided flux file of point sources at `location` with the given strengths by
+/// group on the 3 x 3 x 3 box of MakeProblem with the cross sections `xs`, and returns what the
+/// writer logged on this rank. Collective.
+std::string
+GenerateFile(const std::string& file_name,
+             const std::shared_ptr<MultiGroupXS>& xs,
+             const std::vector<std::vector<double>>& strengths,
+             const std::vector<double>& location)
+{
+  const int num_groups = static_cast<int>(xs->GetNumGroups());
+  auto grid = BuildBoxMesh(1.0, 3, 0.0);
+  grid->SetUniformBlockID(0);
+
+  ParameterBlock groupset("0");
+  groupset.AddParameter(ParameterBlock("groups_from_to", std::vector<int>{0, num_groups - 1}));
+  ParameterBlock groupsets("groupsets");
+  groupsets.AddParameter(groupset);
+  groupsets.ChangeToArray();
+
+  ParameterBlock xs_entry("0");
+  xs_entry.AddParameter(ParameterBlock("block_ids", std::vector<int>{0}));
+  xs_entry.AddParameter("xs", xs);
+  ParameterBlock xs_map("xs_map");
+  xs_map.AddParameter(xs_entry);
+  xs_map.ChangeToArray();
+
+  std::vector<std::shared_ptr<PointSource>> sources;
+  sources.reserve(strengths.size());
+  for (const auto& strength : strengths)
+  {
+    ParameterBlock source;
+    source.AddParameter(ParameterBlock("location", location));
+    source.AddParameter(ParameterBlock("strength", strength));
+    sources.push_back(PointSource::Create(source));
+  }
+
+  ParameterBlock params;
+  params.AddParameter("mesh", grid);
+  params.AddParameter("num_groups", num_groups);
+  params.AddParameter(groupsets);
+  params.AddParameter(xs_map);
+  params.AddParameter(ParameterBlock("point_sources", sources));
+  // Every cell ray traced with the material-hull ray tracer, which runs on any number of ranks.
+  params.AddParameter("method", std::string("ray_trace"));
+  params.AddParameter("ray_tracer", std::string("material_hull"));
+  const auto problem = UncollidedProblem::Create(params);
+
+  ParameterBlock solver_params;
+  solver_params.AddParameter("problem", std::static_pointer_cast<Problem>(problem));
+  solver_params.AddParameter("file_name", file_name);
+  solver_params.AddParameter("progress_interval", 0);
+  const auto solver = UncollidedSolver::Create(solver_params);
+  testing::internal::CaptureStdout();
+  try
+  {
+    solver->Initialize();
+    solver->Execute();
+  }
+  catch (...)
+  {
+    testing::internal::GetCapturedStdout();
+    throw;
+  }
+  // A rank can return from the collective close of the file before another has finished it, so
+  // every rank waits for the others before the file is read.
+  mpi_comm.barrier();
+  return testing::internal::GetCapturedStdout();
+}
 
 } // namespace
 
@@ -654,4 +829,245 @@ TEST(UncollidedRatesByGroupTest, ChecksTheRatesByGroupAgainstTheirTotals)
         EXPECT_THROW(MakeProblem(typed, file_name), std::invalid_argument) << "typed " << typed;
     }
   }
+}
+
+/// The checks of a file are made on every rank, and a failure on one rank is raised on every rank
+/// before any continues into the collective setup of the problem: a rank's file with a rate that
+/// is not finite, refused by a problem with or without particle types, and a rank's file without
+/// rates by group, refused by a problem with particle types. Every rank raises
+/// std::invalid_argument naming the file of the failing rank, which is the first rank or the last,
+/// and once the file is replaced every rank builds the problem and its balance table.
+TEST(UncollidedRatesByGroupTest, EveryRankRefusesTheFileOfOneRank)
+{
+  const auto cells = GatherCells(*MakeProblem(false));
+  const auto shared = SharedFileName("rates_by_group_rank");
+  const int rank = mpi_comm.rank();
+  const int last = mpi_comm.size() - 1;
+  const auto own_file = RankFileName(shared, rank);
+
+  struct Case
+  {
+    std::string name;
+    RatesByGroup rates;
+    bool untyped_refuses;
+    std::vector<std::string> fields; // besides the file
+  };
+  const std::vector<Case> cases = {
+    {"not finite",
+     {std::vector<double>{0.75, std::numeric_limits<double>::quiet_NaN()}, kOutflowByGroup},
+     true,
+     {"\"production by group\"", "group 1"}},
+    {"no rates by group", kNoRates, false, {}},
+  };
+  for (const auto& c : cases)
+    for (const int failing_rank : std::vector<int>{0, last})
+    {
+      if (failing_rank == last and last == 0)
+        break;
+      SCOPED_TRACE(c.name + ", rank " + std::to_string(failing_rank));
+      ASSERT_TRUE(WriteLocalFile(own_file, cells, rank == failing_rank ? c.rates : kBothRates));
+      mpi_comm.barrier();
+      for (const bool typed : {false, true})
+      {
+        if (not typed and not c.untyped_refuses)
+        {
+          EXPECT_NO_THROW(MakeProblem(false, own_file));
+          continue;
+        }
+        const auto error = InvalidArgument([&] { MakeProblem(typed, own_file); });
+        EXPECT_NE(error.find("\"" + RankFileName(shared, failing_rank) + "\""), std::string::npos)
+          << "typed " << typed << ": \"" << error << "\"";
+        for (const auto& field : c.fields)
+          EXPECT_NE(error.find(field), std::string::npos) << field << ": \"" << error << "\"";
+      }
+
+      mpi_comm.barrier();
+      ASSERT_TRUE(WriteLocalFile(own_file, cells, kBothRates));
+      mpi_comm.barrier();
+      std::shared_ptr<DiscreteOrdinatesProblem> problem;
+      ASSERT_NO_THROW(problem = MakeProblem(true, own_file));
+      EXPECT_EQ(ComputeBalanceTable(*problem).production_rate, kSourceRate);
+      mpi_comm.barrier();
+    }
+  std::error_code error;
+  std::filesystem::remove(own_file, error);
+}
+
+/// The rates by group are read from their datasets only: a dataset of the right size that cannot
+/// be read as doubles is refused, though the root group holds an attribute of the same name with
+/// rates that would pass every check, in either dataset, by a problem with or without particle
+/// types.
+TEST(UncollidedRatesByGroupTest, ReadsTheRatesByGroupFromTheirDatasetsOnly)
+{
+  const auto problem = MakeProblem(false);
+  const auto cells = GatherCells(*problem);
+  const auto file_name = SharedFileName("rates_by_group_unreadable");
+  const SharedFileRemover remover(file_name);
+
+  const std::vector<std::tuple<std::string, RatesByGroup, std::vector<double>>> cases = {
+    {"production by group", {std::nullopt, kOutflowByGroup}, kSourceByGroup},
+    {"out-flow by group", {kSourceByGroup, std::nullopt}, kOutflowByGroup},
+  };
+  for (const auto& [dataset, by_group, attribute] : cases)
+  {
+    SCOPED_TRACE(dataset);
+    ASSERT_TRUE(WriteFile(file_name, cells, by_group));
+    ASSERT_TRUE(AddUnreadableDatasetAndAttribute(file_name, dataset, attribute));
+    const auto error =
+      InvalidArgument([&] { DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name); });
+    EXPECT_NE(error.find("\"" + file_name + "\""), std::string::npos) << "\"" << error << "\"";
+    for (const bool typed : {false, true})
+      EXPECT_THROW(MakeProblem(typed, file_name), std::invalid_argument) << "typed " << typed;
+  }
+}
+
+/// The comparison of the rates by group with their totals does not overflow: rates whose sum or
+/// sum of magnitudes exceeds the largest double are compared as rates of ordinary size. Refused:
+/// [1e308, 1e308] against 0 and against 1e308, [1e308, -1e308] against 1e300 (1e-12 of the
+/// magnitudes is 2e296), [1e-300, 0] against 1e308, and subnormal rates one subnormal step from
+/// their total, 1.7e-12 of it. Accepted: [1e308, -1e308] against 0, and
+/// [2^1022, 2^1022] against 2^1023, exactly. In either dataset.
+TEST(UncollidedRatesByGroupTest, ComparesTheRatesByGroupWithoutOverflow)
+{
+  const auto problem = MakeProblem(false);
+  const auto cells = GatherCells(*problem);
+  const auto file_name = SharedFileName("rates_by_group_overflow");
+  const SharedFileRemover remover(file_name);
+
+  struct Case
+  {
+    std::string name;
+    std::vector<double> rates;
+    double total;
+    bool accepted;
+  };
+  const double big = std::ldexp(1.0, 1022);
+  // 6e11 and 6e11 + 1 times the smallest subnormal differ by 1/6e11 = 1.7e-12 of either, more
+  // than 1e-12, so they are refused; unscaled, 1e-12 of them is 0.6 of the smallest subnormal,
+  // which rounds up to it, and they would be accepted.
+  const double subnormal = std::ldexp(6.0e11, -1074);
+  const double subnormal_total = std::ldexp(6.0e11 + 1.0, -1074);
+  const std::vector<Case> cases = {
+    {"sum overflows, total 0", {1e308, 1e308}, 0.0, false},
+    {"sum overflows, total 1e308", {1e308, 1e308}, 1e308, false},
+    {"magnitudes overflow, total 1e300", {1e308, -1e308}, 1e300, false},
+    {"tiny rates, total 1e308", {1e-300, 0.0}, 1e308, false},
+    {"subnormal rates, total one step off", {subnormal, 0.0}, subnormal_total, false},
+    {"magnitudes overflow, total 0", {1e308, -1e308}, 0.0, true},
+    {"2^1022 twice, total 2^1023", {big, big}, 2.0 * big, true},
+  };
+  for (const bool outflow : {false, true})
+    for (const auto& c : cases)
+    {
+      const std::string dataset = outflow ? "out-flow by group" : "production by group";
+      SCOPED_TRACE(dataset + ": " + c.name);
+      const RatesByGroup by_group{outflow ? kSourceByGroup : c.rates,
+                                  outflow ? c.rates : kOutflowByGroup};
+      ASSERT_TRUE(WriteFile(file_name,
+                            cells,
+                            by_group,
+                            outflow ? kSourceRate : c.total,
+                            outflow ? c.total : kOutflowRate));
+      if (c.accepted)
+      {
+        UncollidedFluxData data;
+        ASSERT_NO_THROW(data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name));
+        EXPECT_EQ(outflow ? data.outflow_rate : data.source_rate, c.total);
+        EXPECT_EQ(outflow ? data.outflow_rate_by_group : data.source_rate_by_group, c.rates);
+        EXPECT_NO_THROW(MakeProblem(true, file_name));
+      }
+      else
+      {
+        const auto error = InvalidArgument(
+          [&] { DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name); });
+        EXPECT_NE(error.find("\"" + file_name + "\""), std::string::npos) << "\"" << error << "\"";
+        EXPECT_NE(error.find("\"" + dataset + "\""), std::string::npos) << "\"" << error << "\"";
+        for (const bool typed : {false, true})
+          EXPECT_THROW(MakeProblem(typed, file_name), std::invalid_argument) << "typed " << typed;
+      }
+    }
+
+  // The refusal reports the sum of the rates as they are, not as compared: [0.75, 0.5] against 1
+  // sums to 1.25, and the same rates times 2^1000 against 2^1000 to 1.25 * 2^1000.
+  for (const double scale : {1.0, std::ldexp(1.0, 1000)})
+  {
+    SCOPED_TRACE("scale " + std::to_string(scale));
+    ASSERT_TRUE(WriteFile(file_name,
+                          cells,
+                          {std::vector<double>{0.75 * scale, 0.5 * scale}, kOutflowByGroup},
+                          scale,
+                          kOutflowRate));
+    std::ostringstream sum;
+    sum << std::setprecision(17) << 1.25 * scale;
+    const auto error =
+      InvalidArgument([&] { DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name); });
+    // The number is not part of a longer one.
+    const auto pos = error.find(sum.str());
+    const auto end = pos + sum.str().size();
+    const auto number = [](const char c)
+    { return std::isdigit(static_cast<unsigned char>(c)) != 0 or c == 'e' or c == '.'; };
+    EXPECT_TRUE(pos != std::string::npos and (pos == 0 or not number(error[pos - 1])) and
+                (end == error.size() or not number(error[end]) or
+                 (error[end] == '.' and (end + 1 == error.size() or error[end + 1] == ' '))))
+      << sum.str() << ": \"" << error << "\"";
+  }
+}
+
+/// The writer's totals are the sums of its rates by group in group order, as the reader sums them:
+/// with a source of strengths (1, 0) and then two of (0, 2^-53), the photon production is 2^-52
+/// and the total production 1 + 2^-52, while the strengths summed over the sources would give 1
+/// (each 2^-53 rounds away). Both totals equal their sums by group exactly, a problem with
+/// particle types reads the file, and, the sources lying inside the domain, the writer does not
+/// report sources on reflecting boundaries. (With 16384 sources of (0, 2^-53) the difference would
+/// be 2^-39 = 1.8e-12 and the reader would refuse the file: the long regression test
+/// uncollided_rates_by_group_many_sources.py.)
+TEST(UncollidedRatesByGroupTest, WriterTotalsAreTheSumsOfTheirRatesByGroup)
+{
+  const auto file_name = SharedFileName("rates_by_group_writer_sums");
+  const SharedFileRemover remover(file_name);
+  const double tiny = std::ldexp(1.0, -53);
+  const auto log = GenerateFile(
+    file_name, MakeTwoGroupXS(true), {{1.0, 0.0}, {0.0, tiny}, {0.0, tiny}}, {0.47, 0.52, 0.44});
+  EXPECT_EQ(log.find("reflecting boundaries"), std::string::npos) << log;
+
+  const auto rates = ReadFileRates(file_name);
+  EXPECT_EQ(rates.production_by_group, (std::vector<double>{1.0, 2.0 * tiny}));
+  EXPECT_EQ(rates.production, 1.0 + 2.0 * tiny);
+  EXPECT_EQ(rates.production - SumInGroupOrder(rates.production_by_group), 0.0);
+  EXPECT_EQ(rates.outflow - SumInGroupOrder(rates.outflow_by_group), 0.0);
+
+  std::shared_ptr<DiscreteOrdinatesProblem> problem;
+  ASSERT_NO_THROW(problem = MakeProblem(true, file_name));
+  EXPECT_EQ(problem->GetUncollidedSourceRate(), rates.production);
+  EXPECT_EQ(problem->GetUncollidedOutflowRate(), rates.outflow);
+  EXPECT_EQ(problem->GetUncollidedSourceRateByGroup(), rates.production_by_group);
+  EXPECT_EQ(problem->GetUncollidedOutflowRateByGroup(), rates.outflow_by_group);
+}
+
+/// The writer sums the groups in group order, after the rates by group are summed over the ranks:
+/// with strengths (1, 2^-53, 2^-53) the production is 1, (1 + 2^-53) + 2^-53, where the reverse
+/// order would give 1 + 2^-52; each total equals its sum by group in group order exactly, on any
+/// number of ranks.
+TEST(UncollidedRatesByGroupTest, WriterSumsTheGroupsInGroupOrder)
+{
+  const auto path = TempFileName("rates_by_group_three", ".xs");
+  {
+    std::ofstream out(path);
+    out << "NUM_GROUPS 3\nNUM_MOMENTS 1\n"
+           "SIGMA_T_BEGIN\n0 1.0\n1 0.3\n2 2.5\nSIGMA_T_END\n"
+           "SIGMA_A_BEGIN\n0 1.0\n1 0.3\n2 2.5\nSIGMA_A_END\n";
+  }
+  const auto xs = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path));
+  std::filesystem::remove(path);
+
+  const auto file_name = SharedFileName("rates_by_group_writer_order");
+  const SharedFileRemover remover(file_name);
+  const double tiny = std::ldexp(1.0, -53);
+  GenerateFile(file_name, xs, {{1.0, tiny, tiny}}, {0.47, 0.52, 0.44});
+
+  const auto rates = ReadFileRates(file_name);
+  EXPECT_EQ(rates.production_by_group, (std::vector<double>{1.0, tiny, tiny}));
+  EXPECT_EQ(rates.production, 1.0);
+  EXPECT_EQ(rates.production - SumInGroupOrder(rates.production_by_group), 0.0);
+  EXPECT_EQ(rates.outflow - SumInGroupOrder(rates.outflow_by_group), 0.0);
 }

@@ -26,8 +26,10 @@ The script prints, from the files:
   RBG_PRODUCTION_MAX_ERR: the largest relative error of the production of a group against the
     strength of the point source in that group, or the source density times the volume of the
     cube, 1.
-  RBG_SUM_MAX_ERR: the largest relative error of the sum over the groups of each rate against
-    the attribute "production" or "out-flow" of the same file, over every file.
+  RBG_SUM_MAX_ERR: the largest relative error of the sum over the groups of each rate, added in
+    group order as a reader of the file adds them, against the attribute "production" or
+    "out-flow" of the same file, over every file. The writer derives each total as that sum after
+    summing the rates by group over the ranks, so the error is exactly 0 on any number of ranks.
   RBG_ONE_GROUP_MAX_ERR: the largest relative error of the production and the outflow of a
     group against the attributes "production" and "out-flow" of the one-group file of that
     group.
@@ -200,7 +202,10 @@ if __name__ == "__main__":
         for key, rates in files.items():
             for total, by_group in (("production", "production by group"),
                                     ("out-flow", "out-flow by group")):
-                sums.append(err(math.fsum(rates[by_group]), rates[total]) if layout else math.inf)
+                in_group_order = 0.0
+                for rate in rates[by_group]:
+                    in_group_order += rate
+                sums.append(err(in_group_order, rates[total]) if layout else math.inf)
         for case, (point, density) in CASES.items():
             rates = files[case]
             strengths = point if point is not None else [d * SOURCE_VOLUME for d in density]

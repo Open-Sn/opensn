@@ -61,10 +61,12 @@ uncollided_outflow_rate. Checks, over the cases (FO only its own check):
     sums of the species' production, inflow, outflow and uncollided outflow against the totals
     and the species' absorption less their transfers against the total absorption (relative),
     and the sum of the balances against the total balance over (production + inflow).
-  UPT_FO_SCALAR_EXACT: 1 when the total production of FO is exactly the strengths summed in
-    point-source order, as the file's production attribute holds them: 1.0 + 2^-53 + 0.5 + 2^-53
-    rounds to 1.5 at every step, while the sum by group is 1.5 + 2^-52; and the species'
-    production are exactly 1.5 and 2^-52.
+  UPT_FO_SCALAR_EXACT: 1 when the total production of FO is exactly the strengths summed by
+    group, in group order, as the file's production attribute holds them: the writer derives its
+    totals as the sums of its rates by group, the order in which a reader of the file checks
+    them, so the total is (1.0 + 0.5) + (2^-53 + 2^-53) = 1.5 + 2^-52, whereas the strengths
+    summed in point-source order, 1.0 + 2^-53 + 0.5 + 2^-53, would round to 1.5 at every step;
+    and the species' production are exactly 1.5 and 2^-52.
 FN logs its tables (compute_balance=True); the log checks read the "of which uncollided" lines
 of the species blocks.
 """
@@ -395,12 +397,15 @@ def run_balance():
         zero_species = max(zero_species, max(abs(v) for v in an_photon.values()))
 
     fo = tables["FO"]
-    in_order = 0.0
+    by_group = [0.0, 0.0]
     for _, s in CASES["FO"][1]:
-        for value in s:
-            in_order += value
+        for g, value in enumerate(s):
+            by_group[g] += value
+    in_group_order = 0.0
+    for value in by_group:
+        in_group_order += value
     fo_species = fo["species"]
-    fo_exact = (in_order == 1.5 and fo["production_rate"] == in_order
+    fo_exact = (in_group_order == 1.5 + 2.0**-52 and fo["production_rate"] == in_group_order
                 and fo_species["neutron"]["production_rate"] == 1.5
                 and fo_species["photon"]["production_rate"] == 2.0**-52)
 
