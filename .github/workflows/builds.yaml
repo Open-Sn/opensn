@@ -1,8 +1,9 @@
-name: Nightly Builds
+name: Nightly Build Matrix
 
+# Builds and tests OpenSn with every supported compiler, and the native, CUDA, and sanitizer builds.
+# The CI machine starts the nightly run from cron with `gh workflow run`, not with GitHub's
+# scheduler.
 on:
-  schedule:
-    - cron: "0 2 * * *"
   workflow_dispatch:
 
 jobs:

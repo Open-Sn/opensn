@@ -1,4 +1,4 @@
-name: qa
+name: Code Quality
 
 on:
   pull_request:
