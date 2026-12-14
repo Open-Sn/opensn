@@ -4,13 +4,13 @@
 """
 2D two-group k-eigenvalue problem with CMFD on a single pin cell with vacuum on every side.
 
-A 0.8 cm fuel square sits in a 1.26 cm water cell, with anisotropic scattering (P1 in the fuel, P2
-in the water). Almost every neutron leaks, so k is about 0.019, and the thermal flux of the
-converged solution is far below that of the flat initial guess. The first CMFD correction therefore
-lowers the thermal flux many times over. Scaling only the scalar flux would leave the higher flux
-moments of the transport iterate unchanged, so that they dominate the anisotropic scattering source
-of the next sweep and turn the flux and k negative. CMFD scales every moment of a coarse cell and
-group by the same ratio.
+A fuel square of six of the eight mesh cells across, 0.945 cm, sits in a 1.26 cm water cell, with
+anisotropic scattering (P1 in the fuel, P2 in the water). Almost every neutron leaks, so k is about
+0.019, and the thermal flux of the converged solution is far below that of the flat initial guess.
+The first CMFD correction therefore lowers the thermal flux many times over. Scaling only the
+scalar flux would leave the higher flux moments of the transport iterate unchanged, so that they
+dominate the anisotropic scattering source of the next sweep and turn the flux and k negative.
+CMFD scales every moment of a coarse cell and group by the same ratio.
 
 CMFD must converge without skipping a correction, to the k of an unaccelerated power iteration with
 converged inner solves, and its eigenpair must conserve particles: the fission production over k
@@ -35,8 +35,9 @@ from pyopensn.xs import MultiGroupXS
 
 if __name__ == "__main__":
     pitch = 1.26
-    fuel_width = 0.8
     n_cells = 8
+    # The fuel is the central six cells in each direction, so its bounds lie on mesh planes.
+    fuel_width = 6 * pitch / n_cells
 
     xs_water = MultiGroupXS()
     xs_water.LoadFromOpenSn("../../../../assets/xs/xs_water_g2.xs")
@@ -81,6 +82,8 @@ if __name__ == "__main__":
     )
     reference_solver.Initialize()
     reference_solver.Execute()
+    if not reference_solver.IsConverged():
+        raise RuntimeError("The reference power iteration did not converge")
     k_reference = reference_solver.GetEigenvalue()
 
     problem = make_problem(True)

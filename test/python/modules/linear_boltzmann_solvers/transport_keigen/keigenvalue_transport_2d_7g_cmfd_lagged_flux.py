@@ -104,6 +104,8 @@ if __name__ == "__main__":
         solver = PowerIterationKEigenSolver(problem=problem, max_iters=2000, k_tol=1.0e-10)
         solver.Initialize()
         solver.Execute()
+        if not solver.IsConverged():
+            raise RuntimeError("The reference power iteration did not converge")
         return solver.GetEigenvalue()
 
     def run_cmfd():

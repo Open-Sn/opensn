@@ -3325,8 +3325,9 @@ WrapPIteration(py::module& slv)
     ``1 - rate``, which :meth:`Execute` reports. Without acceleration, and with inner solves that
     converge in every power iteration, the rate estimates the dominance ratio ``k_2 / k_1``.
     With fewer inner iterations it also includes the convergence of the scattering source, and
-    with acceleration it is the rate of the accelerated iteration. Returns NaN before the first
-    :meth:`Execute`, after one that raised, and when the last :meth:`Execute` measured no rate,
+    with acceleration it is the rate of the accelerated iteration. The value is that of the last
+    :meth:`Execute` that returned: one that raises, in validation or in the solve, does not change
+    it. Returns NaN before the first :meth:`Execute` returns, and when that call measured no rate,
     which the log reports as unavailable: a rate needs two changes of the same iteration map,
     which an update that broke down first or a failed check in the last iteration leaves out.
     )"

@@ -193,8 +193,6 @@ PowerIterationKEigenSolver::InitializeSolver()
 void
 PowerIterationKEigenSolver::ExecuteSolver()
 {
-  // An Execute() that throws before measuring a rate must not leave the previous one.
-  convergence_rate_ = std::numeric_limits<double>::quiet_NaN();
   do_problem_->RestoreAdjointSolutionOrientation();
 
   CaliperPhaseScope cali_solve_phase("Solve", CaliperSolvePhaseDepth());
@@ -517,8 +515,10 @@ PowerIterationKEigenSolver::ExecuteSolver()
   } // for k iterations
   CALI_CXX_MARK_LOOP_END(pi_iteration);
   // A rate needs two changes of the same iteration map. Without them, for example after an
-  // update that broke down first or a failed check in the last iteration, none is reported.
-  convergence_rate_ =
+  // update that broke down first or a failed check in the last iteration, none is reported. The
+  // rate is published only when this Execute() returns, so one that throws leaves the rate of the
+  // last Execute() that returned.
+  const double convergence_rate =
     rate_estimator.HasRate() ? rate_estimator.GetRate() : std::numeric_limits<double>::quiet_NaN();
 
   // Restore here so that a failure propagates; the guard only logs one during unwinding.
@@ -583,17 +583,17 @@ PowerIterationKEigenSolver::ExecuteSolver()
   {
     std::ostringstream rate_info;
     rate_info << "PI convergence rate = ";
-    if (std::isnan(convergence_rate_))
+    if (std::isnan(convergence_rate))
       rate_info << "unavailable";
     else
-      rate_info << std::setprecision(6) << convergence_rate_;
-    if (convergence_rate_ < 1.0 and not changes_from_check)
+      rate_info << std::setprecision(6) << convergence_rate;
+    if (convergence_rate < 1.0 and not changes_from_check)
     {
       rate_info << std::scientific << std::setprecision(2)
-                << ", estimated k_eff error = " << k_eff_change / (1.0 - convergence_rate_);
+                << ", estimated k_eff error = " << k_eff_change / (1.0 - convergence_rate);
       if (test_fission_source)
         rate_info << ", estimated fission source error = "
-                  << fission_source_change_ / (1.0 - convergence_rate_);
+                  << fission_source_change_ / (1.0 - convergence_rate);
     }
     log.Log() << no_wrap << rate_info.str();
   }
@@ -610,6 +610,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
     log.Log() << "Balance table uses k-eigenvalue normalization (production scaled by 1/k_eff)";
   }
 
+  convergence_rate_ = convergence_rate;
   log.Log() << "Finished solver execution " << GetName();
 }
 

@@ -2060,7 +2060,7 @@
   },
   {
     "file": "keigenvalue_transport_2d_2g_cmfd_leaky_pin.py",
-    "comment": "CMFD on a 2D two-group pin cell with vacuum on every side and P1/P2 scattering (k about 0.019): the first correction lowers the thermal flux many times over, so every flux moment must be scaled with the scalar flux. CMFD must apply every correction, match the unaccelerated k_tol = 1e-12 power iteration to 1e-9, and conserve particles to 1e-8 relative. Scaling only the scalar flux made the next sweep negative and k invalid",
+    "comment": "CMFD on a 2D two-group pin cell (0.945 cm fuel in a 1.26 cm cell) with vacuum on every side and P1/P2 scattering (k about 0.019): the first correction lowers the thermal flux many times over, so every flux moment must be scaled with the scalar flux. CMFD must apply every correction, match the unaccelerated k_tol = 1e-12 power iteration to 1e-9, and conserve particles to 1e-8 relative. Scaling only the scalar flux made the next sweep negative and k invalid",
     "num_procs": 2,
     "checks": [
       {"type": "KeyValuePair", "key": "Python PI k-eigenvalue:", "goldvalue": 0.0191630109, "abs_tol": 1e-09},
@@ -2111,6 +2111,7 @@
       {"type": "KeyValuePair", "key": "Python CMFD k valid:", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "Python CMFD iterations:", "goldvalue": 1000, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "Python CMFD applied corrections:", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "Python CMFD skipped corrections:", "goldvalue": 1000, "abs_tol": 0},
       {"type": "ErrorCode", "error_code": 0}
     ]
   },

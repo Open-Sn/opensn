@@ -41,10 +41,11 @@ public:
   /**
    * Return the convergence rate estimated in the last power iteration of Execute(), from the change
    * of the production-normalized flux. Without acceleration and with inner solves that converge in
-   * every power iteration, it estimates the dominance ratio. NaN before the first Execute(), after
-   * one that threw, and when the last Execute() measured no rate: it needs two changes of the same
-   * iteration map, which an update that broke down first or a failed check in the last iteration
-   * leaves out.
+   * every power iteration, it estimates the dominance ratio. The value is that of the last
+   * Execute() that returned: an Execute() that throws, in validation or in the solve, does not
+   * change it. NaN before the first Execute() returns, and when that Execute() measured no rate: a
+   * rate needs two changes of the same iteration map, which an update that broke down first or a
+   * failed check in the last iteration leaves out.
    */
   double GetConvergenceRate() const { return convergence_rate_; }
   /**
@@ -85,7 +86,7 @@ protected:
   bool reset_phi0_;
   unsigned int num_power_iterations_ = 0;
   bool converged_ = false;
-  /// NaN until an Execute() measures a rate.
+  /// Rate of the last Execute() that returned. NaN before the first, or if it measured none.
   double convergence_rate_ = std::numeric_limits<double>::quiet_NaN();
 
   GroupsetBlockedVector& q_moments_local_;

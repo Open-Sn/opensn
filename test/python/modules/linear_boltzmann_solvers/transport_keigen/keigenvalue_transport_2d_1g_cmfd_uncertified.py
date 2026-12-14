@@ -91,3 +91,4 @@ if __name__ == "__main__":
         print(f"Python CMFD k valid: {int(math.isfinite(k) and k > 0.0)}")
         print(f"Python CMFD iterations: {solver.GetNumPowerIterations()}")
         print(f"Python CMFD applied corrections: {cmfd.GetNumAppliedCorrections()}")
+        print(f"Python CMFD skipped corrections: {cmfd.GetNumSkippedCorrections()}")
