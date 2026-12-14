@@ -12,9 +12,11 @@
 #include "framework/runtime.h"
 #include "framework/utils/hdf_utils.h"
 #include <gtest/gtest.h>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -162,10 +164,14 @@ struct RatesByGroup
 };
 
 /// Writes, on rank 0, a forward uncollided flux file of the cells with a zero flux (so the
-/// first-collision source is zero) and the rates above, with the given rates by group. Returns on
-/// every rank whether rank 0 wrote it. Collective.
+/// first-collision source is zero), the given scalar rates (by default the rates above), and the
+/// given rates by group. Returns on every rank whether rank 0 wrote it. Collective.
 bool
-WriteFile(const std::string& file_name, const FileCells& cells, const RatesByGroup& by_group)
+WriteFile(const std::string& file_name,
+          const FileCells& cells,
+          const RatesByGroup& by_group,
+          const double source_rate = kSourceRate,
+          const double outflow_rate = kOutflowRate)
 {
   int written = 0;
   if (mpi_comm.rank() == 0)
@@ -183,8 +189,8 @@ WriteFile(const std::string& file_name, const FileCells& cells, const RatesByGro
          H5CreateAttribute<unsigned int>(file.Id(), "num groups", kNumGroups) and
          H5CreateAttribute<unsigned int>(file.Id(), "max moment order", 0U) and
          H5CreateAttribute<std::uint64_t>(file.Id(), "global cell count", cells.ids.size()) and
-         H5CreateAttribute<double>(file.Id(), "production", kSourceRate) and
-         H5CreateAttribute<double>(file.Id(), "out-flow", kOutflowRate) and
+         H5CreateAttribute<double>(file.Id(), "production", source_rate) and
+         H5CreateAttribute<double>(file.Id(), "out-flow", outflow_rate) and
          H5CreateAttribute<std::uint64_t>(file.Id(), "reflecting boundary count", 0);
     if (ok and by_group.source.has_value())
       ok = H5WriteDataset1D<double>(file.Id(), "production by group", by_group.source.value());
@@ -194,6 +200,37 @@ WriteFile(const std::string& file_name, const FileCells& cells, const RatesByGro
   }
   mpi_comm.broadcast(written, 0);
   return written == 1;
+}
+
+/// Adds to the file, on rank 0, a chunked dataset `name` of `size` doubles whose chunks are never
+/// written, so the file stays small however large the dataset is. Returns on every rank whether
+/// rank 0 added it. Collective.
+bool
+AddUnwrittenDataset(const std::string& file_name, const std::string& name, const hsize_t size)
+{
+  int added = 0;
+  if (mpi_comm.rank() == 0)
+  {
+    const H5FileHandle file(H5Fopen(file_name.c_str(), H5F_ACC_RDWR, H5P_DEFAULT));
+    const hsize_t chunk = 1024;
+    const H5IdHandle space(H5Screate_simple(1, &size, nullptr), H5Sclose);
+    const H5IdHandle properties(H5Pcreate(H5P_DATASET_CREATE), H5Pclose);
+    if (file.Id() >= 0 and space.Id() >= 0 and properties.Id() >= 0 and
+        H5Pset_chunk(properties.Id(), 1, &chunk) >= 0)
+    {
+      const H5IdHandle dataset(H5Dcreate2(file.Id(),
+                                          name.c_str(),
+                                          H5T_NATIVE_DOUBLE,
+                                          space.Id(),
+                                          H5P_DEFAULT,
+                                          properties.Id(),
+                                          H5P_DEFAULT),
+                               H5Dclose);
+      added = dataset.Id() >= 0 ? 1 : 0;
+    }
+  }
+  mpi_comm.broadcast(added, 0);
+  return added == 1;
 }
 
 /// The file name every rank uses: the name rank 0 writes.
@@ -426,5 +463,195 @@ TEST(UncollidedRatesByGroupTest, BalanceTableScalesTheUncollidedSource)
     EXPECT_EQ(species.uncollided_outflow_rate, std::optional<double>(kOutflowByGroup[s]))
       << "species " << s;
     EXPECT_EQ(species.balance, scale * kSourceByGroup[s] - kOutflowByGroup[s]) << "species " << s;
+  }
+}
+
+/// A dataset by group is sized before it is read: a dataset of 2^59 entries, which a read would
+/// try to allocate (2^62 bytes, more than any address space), is refused with the same error as
+/// a dataset one entry too long, in either dataset, whether or not the problem has particle
+/// types.
+TEST(UncollidedRatesByGroupTest, SizesTheRatesByGroupBeforeReadingThem)
+{
+  const auto problem = MakeProblem(false);
+  const auto cells = GatherCells(*problem);
+  const auto file_name = SharedFileName("rates_by_group_huge");
+  const SharedFileRemover remover(file_name);
+  const hsize_t huge = hsize_t{1} << 59;
+
+  const std::vector<std::pair<std::string, RatesByGroup>> cases = {
+    {"production by group", {std::nullopt, kOutflowByGroup}},
+    {"out-flow by group", {kSourceByGroup, std::nullopt}},
+  };
+  for (const auto& [dataset, by_group] : cases)
+  {
+    SCOPED_TRACE(dataset);
+    ASSERT_TRUE(WriteFile(file_name, cells, by_group));
+    ASSERT_TRUE(AddUnwrittenDataset(file_name, dataset, huge));
+    EXPECT_THROW(DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name),
+                 std::invalid_argument);
+    EXPECT_THROW(MakeProblem(true, file_name), std::invalid_argument);
+    const auto error =
+      InvalidArgument([&] { DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name); });
+    EXPECT_NE(error.find(file_name), std::string::npos) << error;
+  }
+}
+
+/// A NaN or an infinite rate in any group of either dataset is refused, by a problem with or
+/// without particle types; the error names the file, the dataset and the group. A NaN or an
+/// infinity passes the comparison of the sum with the total, so only the check of each entry
+/// refuses it.
+TEST(UncollidedRatesByGroupTest, RejectsRatesByGroupThatAreNotFinite)
+{
+  const auto problem = MakeProblem(false);
+  const auto cells = GatherCells(*problem);
+  const auto file_name = SharedFileName("rates_by_group_nonfinite");
+  const SharedFileRemover remover(file_name);
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double inf = std::numeric_limits<double>::infinity();
+
+  for (const bool outflow : {false, true})
+    for (const double value : {nan, inf, -inf})
+      for (unsigned int g = 0; g < kNumGroups; ++g)
+      {
+        auto source = kSourceByGroup;
+        auto outflow_by_group = kOutflowByGroup;
+        (outflow ? outflow_by_group : source)[g] = value;
+        const std::string dataset = outflow ? "out-flow by group" : "production by group";
+        SCOPED_TRACE(dataset + " value " + std::to_string(value) + " group " + std::to_string(g));
+        ASSERT_TRUE(WriteFile(file_name, cells, {source, outflow_by_group}));
+
+        const auto error = InvalidArgument(
+          [&] { DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name); });
+        EXPECT_NE(error.find(file_name), std::string::npos) << error;
+        EXPECT_NE(error.find("\"" + dataset + "\""), std::string::npos) << error;
+        EXPECT_NE(error.find("group " + std::to_string(g)), std::string::npos) << error;
+        for (const bool typed : {false, true})
+          EXPECT_THROW(MakeProblem(typed, file_name), std::invalid_argument) << "typed " << typed;
+      }
+
+  // A total that is not finite is refused too, though the rates by group are.
+  for (const bool outflow : {false, true})
+  {
+    SCOPED_TRACE(outflow ? "out-flow" : "production");
+    ASSERT_TRUE(WriteFile(
+      file_name, cells, kBothRates, outflow ? kSourceRate : nan, outflow ? nan : kOutflowRate));
+    const auto error =
+      InvalidArgument([&] { DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name); });
+    EXPECT_NE(error.find(file_name), std::string::npos) << error;
+  }
+}
+
+/// The rates by group must add up to their total within 1e-12 of the larger of the total and the
+/// sum of the magnitudes of the rates. Each case is far (a factor of at least 14) from that bound,
+/// and from the bound of an absolute 1e-12 or of a scale without the magnitudes wherever its
+/// decision differs. A finite negative outflow is a rate like any other.
+TEST(UncollidedRatesByGroupTest, ChecksTheRatesByGroupAgainstTheirTotals)
+{
+  const auto problem = MakeProblem(false);
+  const auto cells = GatherCells(*problem);
+  const auto file_name = SharedFileName("rates_by_group_sum");
+  const SharedFileRemover remover(file_name);
+
+  struct Case
+  {
+    std::string name;
+    RatesByGroup by_group;
+    double source_rate;
+    double outflow_rate;
+    bool accepted;
+    std::string dataset; // the dataset a refusal names
+  };
+  const double big = 1048576.0; // 2^20
+  const double small = std::ldexp(1.0, -20);
+  const std::vector<Case> cases = {
+    // The example of the review: production [0.75, 0.5] against a total of 1.0.
+    {"production off its total",
+     {std::vector<double>{0.75, 0.5}, kOutflowByGroup},
+     1.0,
+     0.5,
+     false,
+     "production by group"},
+    {"outflow off its total",
+     {kSourceByGroup, std::vector<double>{0.375, 0.25}},
+     1.0,
+     0.5,
+     false,
+     "out-flow by group"},
+    // Off by 2^-46 (1.4e-14, a factor of 70 under 1e-12) and by 2^-36 (1.5e-11, 14 over).
+    {"production within",
+     {std::vector<double>{0.75, 0.25 + std::ldexp(1.0, -46)}, kOutflowByGroup},
+     1.0,
+     0.5,
+     true,
+     ""},
+    {"production beyond",
+     {std::vector<double>{0.75, 0.25 + std::ldexp(1.0, -36)}, kOutflowByGroup},
+     1.0,
+     0.5,
+     false,
+     "production by group"},
+    // A total of 2^20 off by 2^-30 (9.3e-10): relative 8.9e-16, accepted; absolute it is 930
+    // times 1e-12.
+    {"large production",
+     {std::vector<double>{0.75 * big, 0.25 * big + std::ldexp(1.0, -30)}, kOutflowByGroup},
+     big,
+     0.5,
+     true,
+     ""},
+    {"large outflow",
+     {kSourceByGroup, std::vector<double>{0.75 * big, 0.25 * big + std::ldexp(1.0, -30)}},
+     1.0,
+     big,
+     true,
+     ""},
+    // A total of 2^-20 off by 2^-50 (8.9e-16): relative 9.3e-10, refused; absolute it is 1100
+    // times under 1e-12.
+    {"small production",
+     {std::vector<double>{0.75 * small, 0.25 * small + std::ldexp(1.0, -50)}, kOutflowByGroup},
+     small,
+     0.5,
+     false,
+     "production by group"},
+    {"small outflow",
+     {kSourceByGroup, std::vector<double>{0.75 * small, 0.25 * small + std::ldexp(1.0, -50)}},
+     1.0,
+     small,
+     false,
+     "out-flow by group"},
+    // Finite negative outflow, exactly on its total.
+    {"negative outflow", {kSourceByGroup, std::vector<double>{0.625, -0.125}}, 1.0, 0.5, true, ""},
+    // Cancelling outflow 1024 - 1023.5 = 0.5, off by 2^-36 (1.5e-11): within 1e-12 of the sum of
+    // the magnitudes (2.0e-9, a factor of 140), beyond 1e-12 of the total or the sum (5e-13, a
+    // factor of 29).
+    {"cancelling outflow",
+     {kSourceByGroup, std::vector<double>{1024.0, -1023.5 + std::ldexp(1.0, -36)}},
+     1.0,
+     0.5,
+     true,
+     ""},
+  };
+  for (const auto& c : cases)
+  {
+    SCOPED_TRACE(c.name);
+    ASSERT_TRUE(WriteFile(file_name, cells, c.by_group, c.source_rate, c.outflow_rate));
+    if (c.accepted)
+    {
+      UncollidedFluxData data;
+      ASSERT_NO_THROW(data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name));
+      EXPECT_EQ(data.source_rate, c.source_rate);
+      EXPECT_EQ(data.outflow_rate, c.outflow_rate);
+      EXPECT_EQ(data.source_rate_by_group, c.by_group.source.value());
+      EXPECT_EQ(data.outflow_rate_by_group, c.by_group.outflow.value());
+      EXPECT_NO_THROW(MakeProblem(true, file_name));
+    }
+    else
+    {
+      const auto error = InvalidArgument(
+        [&] { DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name); });
+      EXPECT_NE(error.find(file_name), std::string::npos) << error;
+      EXPECT_NE(error.find("\"" + c.dataset + "\""), std::string::npos) << error;
+      for (const bool typed : {false, true})
+        EXPECT_THROW(MakeProblem(typed, file_name), std::invalid_argument) << "typed " << typed;
+    }
   }
 }
