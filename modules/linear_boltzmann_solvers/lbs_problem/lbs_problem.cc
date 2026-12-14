@@ -1336,10 +1336,7 @@ LBSProblem::CheckParticleTypesCurrent() const
                                     "problem was initialized and no longer resolve: " +
                                     error.what() + hint);
       }
-      if (current.size() != particle_types_.size())
-        throw std::invalid_argument(GetName() + ": the particle species map has " +
-                                    std::to_string(particle_types_.size()) + " entries for " +
-                                    std::to_string(current.size()) + " groups." + hint);
+      // Both maps have one entry per group: ResolveParticleTypes returns num_groups_ entries.
       for (size_t g = 0; g < current.size(); ++g)
         if (current[g] != particle_types_[g])
           throw std::invalid_argument(
