@@ -5,6 +5,11 @@
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
 #include "framework/utils/timer.h"
+#include "framework/utils/utils.h"
+#include <algorithm>
+#include <cmath>
+#include <iomanip>
+#include <limits>
 
 namespace opensn
 {
@@ -46,24 +51,69 @@ MultiGroupXS::ExportToOpenSnXSFile(const std::string& file_name, const double fi
     ofile << prefix << "_END\n";
   };
 
+  OpenSnInvalidArgumentIf(not std::isfinite(fission_scaling) or fission_scaling < 0.0,
+                          "Fission scaling must be finite and non-negative.");
+  const bool write_fission = fission_scaling > 0.0 and HasNonZero(GetSigmaFission());
+  const auto& precursors = GetPrecursors();
+  std::vector<double> prompt_spectrum;
+  if (write_fission and not precursors.empty())
+  {
+    // With precursors, the native format requires a single prompt spectrum, not
+    // a production matrix. Recover it from the strongest forward column and check
+    // every column before opening the file. A mixture need not be separable.
+    const auto& prompt = GetNuPromptSigmaF();
+    OpenSnLogicalErrorIf(not HasNonZero(prompt) or not HasNonZero(GetNuDelayedSigmaF()),
+                         "Native precursor data require prompt and delayed production.");
+    const auto k = std::distance(prompt.begin(), std::max_element(prompt.begin(), prompt.end()));
+    for (const auto& row : production_matrix_)
+    {
+      const double chi = row[k] / prompt[k];
+      for (size_t gp = 0; gp < prompt.size(); ++gp)
+      {
+        const double expected = chi * prompt[gp];
+        OpenSnLogicalErrorIf(
+          std::abs(row[gp] - expected) > 1.0e-12 * std::max(row[gp], expected),
+          "Cannot export nonseparable prompt production with delayed neutron precursors.");
+      }
+      prompt_spectrum.push_back(chi);
+    }
+  }
+
   // Open the output file
   std::ofstream ofile(file_name);
+  ofile << std::setprecision(std::numeric_limits<double>::max_digits10);
 
   // Write the header info
   ofile << "# Exported cross section from OpenSn\n";
   ofile << "# Date: " << Timer::GetLocalDateTimeString() << "\n";
   ofile << "NUM_GROUPS " << GetNumGroups() << "\n";
   ofile << "NUM_MOMENTS " << GetScatteringOrder() + 1 << "\n";
-  const auto& precursors = GetPrecursors();
-  if (not precursors.empty())
+  if (write_fission and not precursors.empty())
     ofile << "NUM_PRECURSORS " << precursors.size() << "\n";
 
   // Basic cross-section data
-  Print1DXS(ofile, "SIGMA_T", GetSigmaTotal(), 1.0e-20);
-  Print1DXS(ofile, "SIGMA_A", GetSigmaAbsorption(), 1.0e-20);
+  // A native grid has one shared bound between adjacent groups. A multi-particle
+  // grid can have a separate upper bound at a species transition.
+  if (HasEnergyGroupBounds() and
+      std::equal(e_upper_bounds_.begin(), e_upper_bounds_.end(), e_bounds_.begin()))
+  {
+    ofile << "\nGROUP_STRUCTURE_BEGIN\n";
+    for (const double bound : e_bounds_)
+      ofile << bound << "\n";
+    ofile << "GROUP_STRUCTURE_END\n";
+  }
+
+  // SIGMA_T is mandatory even in a void. Zero and signed response data also carry meaning.
+  Print1DXS(ofile, "SIGMA_T", GetSigmaTotal());
+  // With neutron multiplication, total minus scattering can be negative. The file
+  // format only accepts nonnegative explicit absorption, so let the reader recover it.
+  if (not GetSigmaAbsorption().empty() and IsNonNegative(GetSigmaAbsorption()))
+    Print1DXS(ofile, "SIGMA_A", GetSigmaAbsorption());
+  if (not GetEnergyDeposition().empty())
+    Print1DXS(ofile, "ENERGY_DEPOSITION", GetEnergyDeposition());
 
   // Fission data
-  if (not GetSigmaFission().empty())
+  if (write_fission)
   {
     std::vector<double> scaled_sigma_f = GetSigmaFission();
     if (fission_scaling != 1.0)
@@ -72,7 +122,7 @@ MultiGroupXS::ExportToOpenSnXSFile(const std::string& file_name, const double fi
         val *= fission_scaling;
     }
 
-    Print1DXS(ofile, "SIGMA_F", scaled_sigma_f, 1.0e-20);
+    Print1DXS(ofile, "SIGMA_F", scaled_sigma_f);
     if (not precursors.empty())
     {
       // Compute prompt/delayed fission neutron yields
@@ -95,8 +145,9 @@ MultiGroupXS::ExportToOpenSnXSFile(const std::string& file_name, const double fi
         gamma.emplace_back(precursor.fractional_yield);
       }
 
-      Print1DXS(ofile, "NU_PROMPT", nu_prompt, 1.0e-20);
-      Print1DXS(ofile, "NU_DELAYED", nu_delayed, 1.0e-20);
+      Print1DXS(ofile, "NU_PROMPT", nu_prompt);
+      Print1DXS(ofile, "NU_DELAYED", nu_delayed);
+      Print1DXS(ofile, "CHI_PROMPT", prompt_spectrum);
 
       ofile << "\nCHI_DELAYED_BEGIN\n";
       for (unsigned int j = 0; j < precursors.size(); ++j)
@@ -105,8 +156,8 @@ MultiGroupXS::ExportToOpenSnXSFile(const std::string& file_name, const double fi
                 << " " << g << " " << j << " " << precursors[j].emission_spectrum[g] << "\n";
       ofile << "CHI_DELAYED_END\n";
 
-      Print1DXS(ofile, "PRECURSOR_DECAY_CONSTANTS", lambda, 1.0e-20);
-      Print1DXS(ofile, "PRECURSOR_FRACTIONAL_YIELDS", gamma, 1.0e-20);
+      Print1DXS(ofile, "PRECURSOR_DECAY_CONSTANTS", lambda);
+      Print1DXS(ofile, "PRECURSOR_FRACTIONAL_YIELDS", gamma);
     }
     else
     {
@@ -119,13 +170,14 @@ MultiGroupXS::ExportToOpenSnXSFile(const std::string& file_name, const double fi
       for (unsigned int g = 0; g < GetNumGroups(); ++g)
         nu.emplace_back(sigma_f[g] > 0.0 ? nu_sigma_f[g] / sigma_f[g] : 0.0);
 
-      Print1DXS(ofile, "NU", nu, 1.0e-20);
+      Print1DXS(ofile, "NU", nu, 0.0);
+      Print1DXS(ofile, "CHI", GetChi(), 0.0);
     }
   }
 
   // Inverse velocity data
   if (not GetInverseVelocity().empty())
-    Print1DXS(ofile, "INV_VELOCITY", GetInverseVelocity(), 1.0e-20);
+    Print1DXS(ofile, "INV_VELOCITY", GetInverseVelocity());
 
   // Transfer matrices
   if (not transfer_matrices_.empty())
@@ -156,7 +208,7 @@ MultiGroupXS::ExportToOpenSnXSFile(const std::string& file_name, const double fi
   } // if has transfer matrices
 
   // Write production matrix
-  if (not production_matrix_.empty())
+  if (write_fission and precursors.empty() and not production_matrix_.empty())
   {
     ofile << "\n";
     ofile << "PRODUCTION_MATRIX_BEGIN\n";
