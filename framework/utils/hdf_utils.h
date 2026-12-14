@@ -15,6 +15,9 @@ namespace opensn
 class H5FileHandle
 {
 public:
+  /// Holds no file.
+  H5FileHandle() = default;
+
   explicit H5FileHandle(const hid_t file_id) : file_id_(file_id) {}
 
   H5FileHandle(const H5FileHandle&) = delete;

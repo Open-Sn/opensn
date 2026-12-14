@@ -928,8 +928,10 @@ TEST(MeshSegmentTracer, FromVertexIntoEveryOctant)
           EXPECT_NEAR(longest->length, 0.1, 1.0e-12);
           for (const auto& segment : segments)
             if (&segment != &*longest)
+            {
               EXPECT_LE(segment.length, 1.0e-12)
                 << "hint " << hint << " along " << omega.PrintStr();
+            }
         }
 }
 
