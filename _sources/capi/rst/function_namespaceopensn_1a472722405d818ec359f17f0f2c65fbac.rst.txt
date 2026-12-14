@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a472722405d818ec359f17f0f2c65fbac:
+
+Function opensn::ComputeMinoritySignFissionFraction
+===================================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_compute_lbs_compute.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ComputeMinoritySignFissionFraction(const LBSProblem&, const GroupsetBlockedSpan<const double>&)
+   :project: opensn

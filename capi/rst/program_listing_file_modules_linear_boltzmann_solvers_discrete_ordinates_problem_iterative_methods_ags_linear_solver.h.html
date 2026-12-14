@@ -94,6 +94,7 @@
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/iterative_methods/iteration_logging.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/math/linear_solver/linear_system_solver.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/utils/timer.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdexcept&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
@@ -117,6 +118,12 @@
 <span class="w">  </span><span class="p">}</span>
 
 <span class="w">  </span><span class="o">~</span><span class="n">AGSLinearSolver</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Raised collectively when a within-group solve returns non-finite flux moments.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">NonFiniteFlux</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">runtime_error</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">using</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">runtime_error</span><span class="o">::</span><span class="n">runtime_error</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
 
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Solve</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 

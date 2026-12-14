@@ -182,6 +182,13 @@
 </dd></dl>
 
 <dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn17AngularQuadrature20ZerothMomentAliasingEj">
+<span class="target" id="classopensn_1_1_angular_quadrature_1a196c906bcabd8824fdc1227ab5ca7c6a"></span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ZerothMomentAliasing</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">max_ell</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn17AngularQuadrature20ZerothMomentAliasingEj" title="Link to this definition"></a><br /></dt>
+<dd><p>Largest |(D^T M)_{0j}| over the moments j &gt; 0 of degree at most <code class="docutils literal notranslate"><span class="pre">max_ell</span></code>. </p>
+<p>Row 0 of D^T M holds the integrals over the sphere of the harmonics that M maps the moments to, which vanish for every harmonic of positive degree. A positive value means that the angular integral of a discrete source picks up its moment j: the scalar-flux balance of a sweep then contains the moment-j scattering source. It is zero to rounding for Galerkin quadratures. Returns 0 until both operators are built for the current moments. </p>
+</dd></dl>
+
+<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn17AngularQuadrature12GetDimensionEv">
 <span class="target" id="classopensn_1_1_angular_quadrature_1a9d1974b2bb05c9737d48744b62ad063e"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetDimension</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn17AngularQuadrature12GetDimensionEv" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
@@ -264,6 +271,16 @@
 <dd class="field-odd"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – if an opposite direction is not in the quadrature set. </p>
 </dd>
 </dl>
+</dd></dl>
+
+</div>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-static-attributes">Public Static Attributes</p>
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn17AngularQuadrature25moment_operator_toleranceE">
+<span class="target" id="classopensn_1_1_angular_quadrature_1a9256bddab58e5da3fe552a16ac88040f"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="k"><span class="pre">constexpr</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">moment_operator_tolerance</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">1.0e-6</span></span><a class="headerlink" href="#_CPPv4N6opensn17AngularQuadrature25moment_operator_toleranceE" title="Link to this definition"></a><br /></dt>
+<dd><p>Largest deviation of D^T M from the identity that counts as aliasing. </p>
+<p>It is a classification threshold, not a rounding bound. Exact quadratures give deviations of at most about 1e-12, from the rounding of their directions and weights, and aliasing quadratures 1e-4 or more (GLC product and triangular, RZ, 1D Gauss-Legendre, SLDFE and Lebedev quadratures through scattering order 7). Any value between 1e-11 and 1e-5 classifies them identically. Galerkin quadratures build one operator as the inverse of the other, so D^T M is the identity to rounding and they never alias. </p>
 </dd></dl>
 
 </div>

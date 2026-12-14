@@ -90,6 +90,7 @@
 
 <span class="cp">#pragma once</span>
 
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/groupset_blocked_vector.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/solver.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
@@ -154,6 +155,29 @@
 <span class="cm">   * that restores the previous settings. With one groupset the AGS solver keeps its single pass.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="n">ScopedRestore</span><span class="w"> </span><span class="n">ApplyAGSSettings</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Returns whether `phi` can be the fundamental k-eigenvalue mode: the fraction of the cell</span>
+<span class="cm">   * fission productions with the less common sign is at most kFundamentalModeTolerance. Otherwise</span>
+<span class="cm">   * warns on rank 0 that the solution is a higher mode. Collective.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">CheckFundamentalMode</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">GroupsetBlockedSpan</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">phi</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Largest fraction of the cell fission production that may have the less common sign before a</span>
+<span class="cm">   * converged solve is reported as not converged. The fundamental mode of the transport</span>
+<span class="cm">   * k-eigenproblem has a positive fission source (Krein-Rutman theorem). A higher mode f_n is</span>
+<span class="cm">   * orthogonal to the positive fundamental adjoint: with w_c &gt; 0 the fission-spectrum-weighted</span>
+<span class="cm">   * importance of cell c, sum_c w_c f_c = 0 (Bell and Glasstone, Nuclear Reactor Theory, 1970). So</span>
+<span class="cm">   * each sign carries at least w_min / (w_min + w_max) of its production, and this value detects</span>
+<span class="cm">   * every higher mode whose importance varies by less than a factor of 999 over the fissile cells.</span>
+<span class="cm">   * The value is a choice, not a bound. A discretization that does not preserve positivity, such as</span>
+<span class="cm">   * discontinuous finite elements in optically thick cells, gives a fundamental mode a part of the</span>
+<span class="cm">   * other sign that grows with the cell thickness, so no value separates both cases. The check is</span>
+<span class="cm">   * therefore a diagnostic: the solve is reported as not converged with the possible causes, and</span>
+<span class="cm">   * the user decides.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">kFundamentalModeTolerance</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0e-3</span><span class="p">;</span>
 
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&gt;</span><span class="w"> </span><span class="n">do_problem_</span><span class="p">;</span>
 

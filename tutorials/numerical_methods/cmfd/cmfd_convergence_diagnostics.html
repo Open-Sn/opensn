@@ -117,9 +117,9 @@
 <h1><span class="section-number">5.4.5. </span>CMFD Convergence and Diagnostics<a class="headerlink" href="#CMFD-Convergence-and-Diagnostics" title="Link to this heading"></a></h1>
 <p>This tutorial covers when a CMFD solve stops and how to read the CMFD diagnostics:</p>
 <ul class="simple">
-<li><p>the two convergence tests of <code class="docutils literal notranslate"><span class="pre">PowerIterationKEigenSolver</span></code>, <code class="docutils literal notranslate"><span class="pre">k_tol</span></code> and <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code>,</p></li>
+<li><p>the convergence tests of <code class="docutils literal notranslate"><span class="pre">PowerIterationKEigenSolver</span></code>, <code class="docutils literal notranslate"><span class="pre">k_tol</span></code> and <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code>,</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">verbose=True</span></code> diagnostics and the solver accessors,</p></li>
-<li><p>coarse values that keep the transport flux, and skipped corrections forced with <code class="docutils literal notranslate"><span class="pre">petsc_options</span></code>,</p></li>
+<li><p>skipped corrections, and a failing coarse linear solver forced with <code class="docutils literal notranslate"><span class="pre">petsc_options</span></code>,</p></li>
 <li><p>CMFD for the adjoint problem.</p></li>
 </ul>
 <section id="The-C5G7-model">
@@ -414,7 +414,8 @@ the number of transport sweeps, the number of CMFD coarse cells, the number of s
 <span class="n">SERIES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"coarse_mesh"</span><span class="p">:</span> <span class="n">PIN_LATTICE</span><span class="p">,</span> <span class="s2">"coarse_groups"</span><span class="p">:</span> <span class="mi">2</span><span class="p">}</span>
 
 <span class="n">reference</span> <span class="o">=</span> <span class="n">solve</span><span class="p">(</span>
-    <span class="s2">"reference"</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="n">SERIES</span><span class="p">,</span> <span class="n">solver</span><span class="o">=</span><span class="p">{</span><span class="s2">"fission_source_tol"</span><span class="p">:</span> <span class="mf">1.0e-10</span><span class="p">},</span> <span class="n">k_tol</span><span class="o">=</span><span class="mf">1.0e-11</span>
+    <span class="s2">"reference"</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="n">SERIES</span><span class="p">,</span> <span class="n">solver</span><span class="o">=</span><span class="p">{</span><span class="s2">"fission_source_tol"</span><span class="p">:</span> <span class="mf">1.0e-10</span><span class="p">,</span> <span class="s2">"flux_tol"</span><span class="p">:</span> <span class="mf">1.0e-10</span><span class="p">},</span>
+    <span class="n">k_tol</span><span class="o">=</span><span class="mf">1.0e-11</span>
 <span class="p">)</span>
 <span class="n">K_REFERENCE</span> <span class="o">=</span> <span class="n">reference</span><span class="p">[</span><span class="s2">"k"</span><span class="p">]</span>
 <span class="n">PIN_REFERENCE</span> <span class="o">=</span> <span class="n">reference</span><span class="p">[</span><span class="s2">"pins"</span><span class="p">]</span>
@@ -426,28 +427,32 @@ the number of transport sweeps, the number of CMFD coarse cells, the number of s
 </section>
 <section id="When-the-solve-stops">
 <h2><span class="section-number">5.4.5.4. </span>When the solve stops<a class="headerlink" href="#When-the-solve-stops" title="Link to this heading"></a></h2>
-<p>Power iteration reports convergence only when the enabled tests pass and the accelerator, if any, allows it. There are two tests:</p>
+<p>With CMFD the solver checks three quantities after three consecutive applied or three consecutive skipped corrections.</p>
 <ul class="simple">
-<li><p>the eigenvalue test: the relative change of k between power iterations is below <code class="docutils literal notranslate"><span class="pre">k_tol</span> <span class="pre">*</span> <span class="pre">(1</span> <span class="pre">-</span> <span class="pre">rho)</span></code> in two consecutive iterations,</p></li>
-<li><p>the fission-source test: the root-mean-square relative change of the cell fission sources, each normalized by the total fission production, is below <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span> <span class="pre">*</span> <span class="pre">(1</span> <span class="pre">-</span> <span class="pre">rho)</span></code>. The default is <code class="docutils literal notranslate"><span class="pre">1e-6</span></code>, and <code class="docutils literal notranslate"><span class="pre">0</span></code> disables the test.</p></li>
+<li><p>The relative change of k must fall below <code class="docutils literal notranslate"><span class="pre">k_tol</span> <span class="pre">*</span> <span class="pre">(1</span> <span class="pre">-</span> <span class="pre">rho)</span></code> twice in succession.</p></li>
+<li><p>The root-mean-square relative change of cell fission sources, each normalized by total fission production, must fall below <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span> <span class="pre">*</span> <span class="pre">(1</span> <span class="pre">-</span> <span class="pre">rho)</span></code>. The default tolerance is <code class="docutils literal notranslate"><span class="pre">1e-6</span></code>. Setting it to zero disables this cell-source test.</p></li>
+<li><p>The relative L2 change of all flux moments normalized by total fission production must fall below <code class="docutils literal notranslate"><span class="pre">flux_tol</span> <span class="pre">*</span> <span class="pre">(1</span> <span class="pre">-</span> <span class="pre">rho)</span></code>, using the larger of the measured change and the change predicted by the previous rate. The default is also <code class="docutils literal notranslate"><span class="pre">1e-6</span></code>, and zero disables it. This catches changes in the energy distribution that leave cell totals unchanged, in the groups and regions that carry a significant part of the global norm.</p></li>
 </ul>
-<p><code class="docutils literal notranslate"><span class="pre">rho</span></code> is the convergence rate estimated from successive changes, so the tolerances bound the estimated errors rather than the changes. With CMFD, an update whose correction was skipped never ends the iteration. The solve also stops after <code class="docutils literal notranslate"><span class="pre">max_iters</span></code> power iterations, and if the tests have not passed by then, <code class="docutils literal notranslate"><span class="pre">IsConverged()</span></code> is false, as with the failing coarse solver below.</p>
-<p>The eigenvalue converges much faster than the flux shape, so stopping on the eigenvalue alone can leave the flux, and the pin powers, less converged than the eigenvalue suggests. The three solves below use <code class="docutils literal notranslate"><span class="pre">k_tol=1e-7</span></code> and turn the fission-source test off, leave it at its default, and tighten it.</p>
+<p>Here <code class="docutils literal notranslate"><span class="pre">rho</span></code> is the estimated convergence rate. One final update without acceleration checks that the changes stay within twice the configured tolerances. Changes below round-off also pass. Reaching <code class="docutils literal notranslate"><span class="pre">max_iters</span></code> before verification leaves <code class="docutils literal notranslate"><span class="pre">IsConverged()</span></code> false.</p>
+<p>These solves use <code class="docutils literal notranslate"><span class="pre">k_tol=1e-7</span></code>. Compare the pin fission rates with the cell-source test disabled and with loose, default and tight tolerances. The loose and tight solves set <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code> and <code class="docutils literal notranslate"><span class="pre">flux_tol</span></code> to the same value.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
 <div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">stop_results</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="n">solve</span><span class="p">(</span><span class="s2">"k only"</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="n">SERIES</span><span class="p">,</span> <span class="n">solver</span><span class="o">=</span><span class="p">{</span><span class="s2">"fission_source_tol"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">}),</span>
+    <span class="n">solve</span><span class="p">(</span><span class="s2">"source test off"</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="n">SERIES</span><span class="p">,</span> <span class="n">solver</span><span class="o">=</span><span class="p">{</span><span class="s2">"fission_source_tol"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">}),</span>
+    <span class="n">solve</span><span class="p">(</span><span class="s2">"fission source 1e-5"</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="n">SERIES</span><span class="p">,</span>
+          <span class="n">solver</span><span class="o">=</span><span class="p">{</span><span class="s2">"fission_source_tol"</span><span class="p">:</span> <span class="mf">1.0e-5</span><span class="p">,</span> <span class="s2">"flux_tol"</span><span class="p">:</span> <span class="mf">1.0e-5</span><span class="p">}),</span>
     <span class="n">solve</span><span class="p">(</span><span class="s2">"default fission source test"</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="n">SERIES</span><span class="p">),</span>
-    <span class="n">solve</span><span class="p">(</span><span class="s2">"fission source 1e-8"</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="n">SERIES</span><span class="p">,</span> <span class="n">solver</span><span class="o">=</span><span class="p">{</span><span class="s2">"fission_source_tol"</span><span class="p">:</span> <span class="mf">1.0e-8</span><span class="p">}),</span>
+    <span class="n">solve</span><span class="p">(</span><span class="s2">"fission source 1e-8"</span><span class="p">,</span> <span class="n">cmfd</span><span class="o">=</span><span class="n">SERIES</span><span class="p">,</span>
+          <span class="n">solver</span><span class="o">=</span><span class="p">{</span><span class="s2">"fission_source_tol"</span><span class="p">:</span> <span class="mf">1.0e-8</span><span class="p">,</span> <span class="s2">"flux_tol"</span><span class="p">:</span> <span class="mf">1.0e-8</span><span class="p">}),</span>
 <span class="p">]</span>
 <span class="n">report</span><span class="p">(</span><span class="n">stop_results</span><span class="p">,</span> <span class="n">K_REFERENCE</span><span class="p">,</span> <span class="n">PIN_REFERENCE</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
-<p>With only the eigenvalue test, the solve stops after 34 power iterations. Its eigenvalue error is about 1.6e-7, but its pin fission rates are off by 4.1e-6, 25 times more. The default fission-source test needs 39 power iterations and gives pin fission rates within 1.1e-6, and <code class="docutils literal notranslate"><span class="pre">fission_source_tol=1e-8</span></code> needs 53 and gives 2.7e-8. The status lines of the basics tutorial show the same: in the last ten power iterations the fission-source change is five to thirty times the change of k. Keep the
-fission-source test on for any result that uses the flux, and set <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code> to the accuracy the pin powers need.</p>
+<p>In this example, disabling the cell-source test still leaves the flux test at its default <code class="docutils literal notranslate"><span class="pre">flux_tol=1e-6</span></code>. Both that run and the default solve give a largest error of about <code class="docutils literal notranslate"><span class="pre">1.1e-6</span></code> in the pin fission rates normalized to the average fuel pin, the absolute difference that <code class="docutils literal notranslate"><span class="pre">max_pin_error</span></code> reports. A tolerance of <code class="docutils literal notranslate"><span class="pre">1e-5</span></code> for both shape checks relaxes them, and the pin errors grow even though the eigenvalue meets the same stopping criterion. Tightening the tolerance to <code class="docutils literal notranslate"><span class="pre">1e-8</span></code> reduces the
+pin error by more than an order of magnitude. Check the accuracy of the observable you need against a tighter solve.</p>
 </section>
 <section id="Diagnostics">
 <h2><span class="section-number">5.4.5.5. </span>Diagnostics<a class="headerlink" href="#Diagnostics" title="Link to this heading"></a></h2>
@@ -469,47 +474,57 @@ fission-source test on for any result that uses the flux, and set <code class="d
 <ul>
 <li><p><code class="docutils literal notranslate"><span class="pre">CMFD_ACCEL</span> <span class="pre">category=coarse_mesh</span></code> lines with the coarse-mesh statistics,</p></li>
 <li><p>the optical thickness of the coarse cells along each axis, which is at most 1.3 mean free paths here (the <a class="reference internal" href="../../../userguide/cmfd_acceleration.html#optically-thick-coarse-cells"><span class="std std-ref">user guide</span></a> explains why it matters):</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CMFD coarse-cell optical thickness: max x = 1.2797, y = 1.2797, z = 0 mean free paths.
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CMFD coarse-cell optical thickness: max x = 1.2797, y = 1.2797, z = 0 mean free paths
 </pre></div>
 </div>
 </li>
-<li><p>the signs of the coarse operator and the negative coarse fluxes of each coarse group:</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CMFD operator signs: nonpositive_diagonals = 0, positive_off_diagonals = 0, negative_coarse_fluxes = 0, rows = 5202
-CMFD negative coarse fluxes by coarse group (count and most negative relative to the group maximum): 0:0(0) 1:0(0)
+<li><p>the checks of the coarse operator at each update:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CMFD coarse operator: nonpositive_coarse_fluxes = 0, undefined_closures = 0, nonpositive_diagonals = 0, positive_off_diagonals = 0, witness_failures = 0, witness_solve_accepted = 1, negative_production_entries = 0, rows = 5202
 </pre></div>
 </div>
-<p>Nonpositive diagonals, positive off-diagonals and negative coarse fluxes make the coarse operator lose the M-matrix property, which makes coarse solves unreliable. Signed transport iterates can cause them. Here there are none.</p>
+<p>CMFD corrects only when every restricted transport flux is positive, every partial-current closure is finite, the coarse operator is a nonsingular M-matrix and the coarse production is nonnegative. The coarse eigenproblem then has a positive fundamental mode. The operator is an M-matrix when its diagonal is positive, its off-diagonal entries are nonpositive, and the solution <code class="docutils literal notranslate"><span class="pre">y</span></code> of <code class="docutils literal notranslate"><span class="pre">A</span> <span class="pre">y</span> <span class="pre">=</span> <span class="pre">1</span></code> and the product <code class="docutils literal notranslate"><span class="pre">A</span> <span class="pre">y</span></code> are positive. <code class="docutils literal notranslate"><span class="pre">witness_failures</span></code> counts the entries of <code class="docutils literal notranslate"><span class="pre">y</span></code> or <code class="docutils literal notranslate"><span class="pre">A</span> <span class="pre">y</span></code>
+that are not, and <code class="docutils literal notranslate"><span class="pre">witness_solve_accepted</span></code> tells whether that solve met the tolerance of the coarse linear solver. Signed transport iterates can make these checks fail. Here they all pass.</p>
 </li>
 <li><p>the residuals of the coarse balance with the transport currents, which decrease as the transport iterate converges,</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">CMFD_ACCEL</span> <span class="pre">category=correction</span></code> lines with the transport, coarse and applied eigenvalues, whether the correction was skipped, and the number of coarse values that kept the transport flux (<code class="docutils literal notranslate"><span class="pre">kept_coarse_values</span></code>),</p></li>
+<li><p>a <code class="docutils literal notranslate"><span class="pre">CMFD</span> <span class="pre">iteration</span></code> line with the corrected eigenvalue and whether the correction was applied,</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">CMFD_ACCEL</span> <span class="pre">category=correction</span></code> lines with the transport, coarse and applied eigenvalues, whether the correction was skipped, the smallest corrected scalar flux, and whether the corrected flux or k is invalid,</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">CMFD_ACCEL</span> <span class="pre">category=timing</span></code> lines with the time of each CMFD phase (restriction, homogenization, assembly, coarse solve, prolongation and transport), the number of coarse power iterations and whether the coarse linear solves converged.</p></li>
 </ul>
 <p>After a solve, these accessors summarize it:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">PowerIterationKEigenSolver.IsConverged()</span></code>: whether both convergence tests passed,</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">PowerIterationKEigenSolver.IsConverged()</span></code>: whether all convergence checks passed,</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">GetNumPowerIterations()</span></code> and <code class="docutils literal notranslate"><span class="pre">GetNumSweeps()</span></code>: the work done,</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">GetFissionSourceChange()</span></code>: the fission-source change of the last power iteration,</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">CMFDAcceleration.GetNumCoarseCells()</span></code>: the size of the coarse mesh,</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">GetNumAppliedCorrections()</span></code> and <code class="docutils literal notranslate"><span class="pre">GetNumSkippedCorrections()</span></code>: how many corrections were applied and skipped.</p></li>
 </ul>
 </section>
-<section id="Kept-coarse-values-and-skipped-corrections">
-<h2><span class="section-number">5.4.5.6. </span>Kept coarse values and skipped corrections<a class="headerlink" href="#Kept-coarse-values-and-skipped-corrections" title="Link to this heading"></a></h2>
-<p>CMFD scales the transport flux of each coarse cell and coarse group by the ratio of the corrected to the uncorrected coarse flux. Where that ratio would be negative or non-finite, or where the restricted transport flux is itself negative, the correction would flip or amplify the flux. Those coarse values keep the transport flux, scaled to the amplitude of the coarse solution, and the rest of the correction is applied. All ratios tend to one at convergence, so the converged solution does not
-depend on this.</p>
-<p>With a three-iteration GMRES transport update, the first transport updates are rough. CMFD warns once:</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CMFD kept the transport flux in 47 of 5202 coarse values at update 0 because the correction would
-change its sign. This happens where the transport flux is negative, for example in elongated
-cells. verbose=True lists where. This warning is not repeated.
+<section id="Skipped-corrections">
+<h2><span class="section-number">5.4.5.6. </span>Skipped corrections<a class="headerlink" href="#Skipped-corrections" title="Link to this heading"></a></h2>
+<p>CMFD scales the transport flux of each coarse cell and coarse group by the ratio of the corrected to the uncorrected coarse flux. It never applies a correction it cannot trust. It skips the whole correction instead, and that power iteration keeps its unaccelerated transport update and its raw</p>
+<ol class="loweralpha simple" start="11">
+<li><p>The reasons are</p></li>
+</ol>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">coarse_operator_not_certified</span></code>: a restricted transport flux is not positive, a closure is not finite, the coarse operator is not shown to be a nonsingular M-matrix, or the coarse production has an entry that is negative or not finite,</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">coarse_linear_solve_not_converged</span></code>: a coarse linear solve, including the solve of <code class="docutils literal notranslate"><span class="pre">A</span> <span class="pre">y</span> <span class="pre">=</span> <span class="pre">1</span></code> that checks the M-matrix property, failed: its backward error exceeds the linear tolerance,</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">coarse_eigensolve_failed</span></code>: the coarse power iteration broke down with a coarse production or k that is not positive and finite, or it did not meet its tolerances within 1000 iterations,</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">nonpositive_coarse_ratio</span></code>: a coarse solution value is not positive,</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">invalid_k</span></code> and <code class="docutils literal notranslate"><span class="pre">nonfinite_flux</span></code>: the corrected flux gives a k that is not positive and finite, or a non-finite flux.</p></li>
+</ul>
+<p>With a three-iteration GMRES transport update, the first transport updates are rough, and their restricted flux is not positive in a few coarse values. CMFD skips those corrections and warns once:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CMFD correction skipped at update 0 because the coarse eigenproblem is not certified to have a
+positive fundamental mode: 8 coarse values have a restricted transport flux that is not positive,
+44 face closures are not finite, 0 diagonal and 6 off-diagonal operator entries have the wrong
+sign for an M-matrix, 0 entries of the computed y = A^-1 1 or A y are not positive, so that the
+operator A is not shown to be a nonsingular M-matrix, and 0 production entries are negative or
+not finite. A discontinuous transport discretization gives negative fluxes and partial currents
+in optically thick transport cells. The unaccelerated transport update is used instead. This
+warning is not repeated.
 </pre></div>
 </div>
-<p>With <code class="docutils literal notranslate"><span class="pre">verbose=True</span></code>, the <code class="docutils literal notranslate"><span class="pre">kept_coarse_values</span></code> metric is 47 in the first correction, 11 in the second and 0 in the third to fifth, the last that verbose reports before the 25th. The metric counts every kept value on all ranks. CMFD also lists a sample of their locations, at most three per rank in each correction, for example</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CMFD keeps the transport flux at coarse cell 2242 (62.37, 54.81, 0), coarse group 0: transport 0.0466354, coarse -4.41892e-05
-</pre></div>
-</div>
-<p>Here the kept values lie in the reflector next to the vacuum boundaries, where the transport flux is positive but the coarse solution of these early iterates is slightly negative.</p>
-<p>CMFD skips a whole correction only when it cannot trust it: when a coarse linear solve fails or leaves a large true residual (<code class="docutils literal notranslate"><span class="pre">coarse_linear_solve_not_converged</span></code>), when the coarse eigensolve breaks down with a coarse production or k that is not positive and finite, or does not meet its tolerances within 1000 iterations (<code class="docutils literal notranslate"><span class="pre">coarse_eigensolve_failed</span></code>), or when the corrected flux gives an invalid k or a non-finite flux (<code class="docutils literal notranslate"><span class="pre">invalid_k</span></code>, <code class="docutils literal notranslate"><span class="pre">nonfinite_flux</span></code>). That power iteration then keeps its
-unaccelerated transport update and its raw k. A failed coarse linear solve can be forced with <code class="docutils literal notranslate"><span class="pre">petsc_options</span></code>, which passes PETSc options to the coarse linear solver after its automatic choice. The options prefix is the accelerator <code class="docutils literal notranslate"><span class="pre">name</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;CMFDAcceleration&quot;</span></code> by default) with nothing in between. A GMRES coarse solve limited to zero iterations never converges, so every correction is skipped. The solve is limited to 10 power iterations.</p>
+<p>Here the cause is the rough first iterates, not thick cells, since the transport cells are at most 1.3 mean free paths thick. The first two corrections are skipped, and every later one is applied.</p>
+<p>A failed coarse linear solve can be forced with <code class="docutils literal notranslate"><span class="pre">petsc_options</span></code>, which passes PETSc options to the coarse linear solver after its automatic choice. The options prefix is the accelerator <code class="docutils literal notranslate"><span class="pre">name</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;CMFDAcceleration&quot;</span></code> by default) with nothing in between. A GMRES coarse solve limited to zero iterations never converges, so every correction is skipped. The solve is limited to 10 power iterations.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
@@ -535,8 +550,8 @@ unaccelerated transport update and its raw k. A failed coarse linear solve can b
 </pre></div>
 </div>
 </div>
-<p>The GMRES update skips no correction and converges in 18 power iterations. With the failing coarse solver, every correction is skipped. Each skip logs</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CMFD correction skipped because a coarse linear solve did not converge.
+<p>The GMRES update skips its first two corrections and converges in 16 power iterations. With the failing coarse solver, the solve of <code class="docutils literal notranslate"><span class="pre">A</span> <span class="pre">y</span> <span class="pre">=</span> <span class="pre">1</span></code> that checks the M-matrix property fails too, so every correction is skipped as a failed coarse linear solve. The first five skips each log</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>CMFD correction skipped because a coarse linear solve did not converge
 </pre></div>
 </div>
 <p>and after five consecutive skips CMFD warns:</p>
@@ -545,11 +560,12 @@ iteration is proceeding without CMFD acceleration. Configure a stronger coarse l
 petsc_options, or reduce the coarse system with a coarser coarse_mesh or fewer coarse_groups.
 </pre></div>
 </div>
-<p>Kept coarse values in the first few corrections are harmless. An occasional skip is also harmless, but persistent skips mean that CMFD is not accelerating the solve. For <code class="docutils literal notranslate"><span class="pre">coarse_linear_solve_not_converged</span></code>, configure a stronger coarse solver with <code class="docutils literal notranslate"><span class="pre">petsc_options</span></code>, or reduce the coarse system with larger coarse cells or fewer coarse groups.</p>
+<p>A few skips while the first transport iterates are rough are harmless. Persistent skips mean that CMFD is not accelerating the solve. For <code class="docutils literal notranslate"><span class="pre">coarse_linear_solve_not_converged</span></code>, configure a stronger coarse solver with <code class="docutils literal notranslate"><span class="pre">petsc_options</span></code>, or reduce the coarse system with larger coarse cells or fewer coarse groups. For <code class="docutils literal notranslate"><span class="pre">coarse_operator_not_certified</span></code>, refine the transport mesh where its cells are optically thick, so that its fluxes and partial currents are positive, or use larger coarse cells
+there.</p>
 </section>
 <section id="Adjoint-problems">
 <h2><span class="section-number">5.4.5.7. </span>Adjoint problems<a class="headerlink" href="#Adjoint-problems" title="Link to this heading"></a></h2>
-<p>CMFD also accelerates the adjoint k-eigenvalue problem. It homogenizes the transposed scattering and production, and the adjoint eigenvalue equals the forward one. With the series settings the adjoint solve converges in 51 power iterations, against 39 for the forward problem.</p>
+<p>CMFD also accelerates the adjoint k-eigenvalue problem. It homogenizes the transposed scattering and production, and the adjoint eigenvalue equals the forward one. With the series settings the adjoint solve converges in 52 power iterations, against 40 for the forward problem.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
@@ -567,10 +583,12 @@ petsc_options, or reduce the coarse system with a coarser coarse_mesh or fewer c
 <span class="k">for</span> <span class="n">result</span> <span class="ow">in</span> <span class="n">results</span><span class="p">:</span>
     <span class="k">assert</span> <span class="n">result</span><span class="p">[</span><span class="s2">"converged"</span><span class="p">],</span> <span class="n">result</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]</span>
     <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="s2">"k"</span><span class="p">]</span> <span class="o">-</span> <span class="n">K_REFERENCE</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1.0e-6</span><span class="p">,</span> <span class="n">result</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]</span>
-<span class="n">k_only</span><span class="p">,</span> <span class="n">default_test</span><span class="p">,</span> <span class="n">tight_test</span> <span class="o">=</span> <span class="n">stop_results</span>
-<span class="k">assert</span> <span class="n">max_pin_error</span><span class="p">(</span><span class="n">k_only</span><span class="p">,</span> <span class="n">PIN_REFERENCE</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">max_pin_error</span><span class="p">(</span><span class="n">default_test</span><span class="p">,</span> <span class="n">PIN_REFERENCE</span><span class="p">)</span>
+<span class="n">source_off</span><span class="p">,</span> <span class="n">loose_test</span><span class="p">,</span> <span class="n">default_test</span><span class="p">,</span> <span class="n">tight_test</span> <span class="o">=</span> <span class="n">stop_results</span>
+<span class="k">assert</span> <span class="n">max_pin_error</span><span class="p">(</span><span class="n">source_off</span><span class="p">,</span> <span class="n">PIN_REFERENCE</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">2.e-6</span>
+<span class="k">assert</span> <span class="n">max_pin_error</span><span class="p">(</span><span class="n">loose_test</span><span class="p">,</span> <span class="n">PIN_REFERENCE</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">max_pin_error</span><span class="p">(</span><span class="n">default_test</span><span class="p">,</span> <span class="n">PIN_REFERENCE</span><span class="p">)</span>
 <span class="k">assert</span> <span class="n">max_pin_error</span><span class="p">(</span><span class="n">tight_test</span><span class="p">,</span> <span class="n">PIN_REFERENCE</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">max_pin_error</span><span class="p">(</span><span class="n">default_test</span><span class="p">,</span> <span class="n">PIN_REFERENCE</span><span class="p">)</span> <span class="o">/</span> <span class="mi">10</span>
-<span class="k">assert</span> <span class="n">skip_results</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"skipped"</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span>
+<span class="c1"># Only the first corrections, while the GMRES iterates are rough, are skipped.</span>
+<span class="k">assert</span> <span class="n">skip_results</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"skipped"</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="mi">5</span>
 <span class="n">failing</span> <span class="o">=</span> <span class="n">skip_results</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
 <span class="k">assert</span> <span class="ow">not</span> <span class="n">failing</span><span class="p">[</span><span class="s2">"converged"</span><span class="p">]</span>
 <span class="k">assert</span> <span class="n">failing</span><span class="p">[</span><span class="s2">"skipped"</span><span class="p">]</span> <span class="o">==</span> <span class="n">failing</span><span class="p">[</span><span class="s2">"outers"</span><span class="p">]</span> <span class="o">==</span> <span class="mi">10</span>

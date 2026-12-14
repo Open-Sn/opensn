@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a913fb9c5822f151b8ff06cd05b132ff0:
+
+Function opensn::CMFDCheckExchangeSize
+======================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::CMFDCheckExchangeSize(const std::map<int, std::size_t>&, std::size_t, const std::string&)
+   :project: opensn

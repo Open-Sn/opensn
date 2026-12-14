@@ -87,6 +87,14 @@ Program Listing for File cell_outflow_view.h
          outflow_[offset] = 0.0;
      }
    
+     /// Multiply the stored outflow on local face f in energy group g by the flux correction.
+     void Scale(std::size_t f, unsigned int g, double ratio)
+     {
+       const auto offset = GetOffset(f, g);
+       if (offset >= 0)
+         outflow_[offset] *= ratio;
+     }
+   
      /**
       * Add a contribution to one face-group outflow value when storage exists.
       * \param f Face index local to the viewed cell.

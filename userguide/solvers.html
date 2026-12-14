@@ -100,6 +100,7 @@
 <li class="toctree-l3"><a class="reference internal" href="#id3">23.2. GPU support</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#id4">23.3. How It Operates</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#flux-normalization">23.4. Flux normalization</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#checks-of-a-k-eigenvalue-solution">23.5. Checks of a k-Eigenvalue Solution</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#nonlinear-k-eigen-solver">24. Nonlinear k-Eigen Solver</a><ul>
@@ -1002,6 +1003,10 @@ relative change of the cell fission sources, normalized by the total fission
 production, divided by <span class="math notranslate nohighlight">\(1-\rho\)</span>. Every fissionable cell counts in the
 mean, but a cell whose previous source is not positive adds no change, so a
 cell that has just started to produce is not tested in that iteration</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">flux_tol</span></code>: tolerance on the estimated error of the flux with CMFD
+acceleration (default <code class="docutils literal notranslate"><span class="pre">1.0e-6</span></code>, <code class="docutils literal notranslate"><span class="pre">0</span></code> disables the test): the relative L2
+change of all flux moments, normalized by the total fission production,
+divided by <span class="math notranslate nohighlight">\(1-\rho\)</span> (see <a class="reference internal" href="cmfd_acceleration.html"><span class="doc">CMFD Acceleration</span></a>)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">reset_phi0</span></code>: whether to reset scalar fluxes to 1.0 before solving</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code>, <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code>, <code class="docutils literal notranslate"><span class="pre">ags_convergence_check</span></code> and
 <code class="docutils literal notranslate"><span class="pre">ags_groupset_order</span></code>: the across-groupset (AGS) controls, used only with
@@ -1050,9 +1055,11 @@ acceleration.</p>
 <span class="math notranslate nohighlight">\((1-\rho)\,\)</span> <code class="docutils literal notranslate"><span class="pre">k_tol</span></code> in two consecutive iterations, the
 fission-source change is below <span class="math notranslate nohighlight">\((1-\rho)\,\)</span> <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code>
 unless <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code> is <code class="docutils literal notranslate"><span class="pre">0</span></code>, and the acceleration method, if any,
-allows convergence (CMFD withholds it only after an update whose correction
-was skipped), or until <code class="docutils literal notranslate"><span class="pre">max_iters</span></code> is reached. A change below the round-off
-level <span class="math notranslate nohighlight">\(100\epsilon\)</span>, about <code class="docutils literal notranslate"><span class="pre">2.2e-14</span></code>, also passes its test. The
+allows convergence, or until <code class="docutils literal notranslate"><span class="pre">max_iters</span></code> is reached. CMFD requires the last
+three corrections to have been all applied or all skipped. With CMFD the
+relative L2 change of the production-normalized flux moments must also be
+below <span class="math notranslate nohighlight">\((1-\rho)\,\)</span> <code class="docutils literal notranslate"><span class="pre">flux_tol</span></code> unless <code class="docutils literal notranslate"><span class="pre">flux_tol</span></code> is <code class="docutils literal notranslate"><span class="pre">0</span></code>. A
+change below the round-off level <span class="math notranslate nohighlight">\(100\epsilon\)</span>, about <code class="docutils literal notranslate"><span class="pre">2.2e-14</span></code>, also passes its test. The
 convergence rate <span class="math notranslate nohighlight">\(\rho\)</span> is estimated from the change of the
 production-normalized flux between iterations. A single small change also
 occurs where an accelerated eigenvalue sequence overshoots and turns around,
@@ -1060,6 +1067,7 @@ so one is not taken as convergence. The eigenvalue can settle while the
 fission source still changes, which the fission-source test detects. That
 test sees only the fission production of fissionable cells, so it does not
 detect a change of the flux in cells that do not fission</p></li>
+<li><p>checks a converged solution (see <a class="reference internal" href="#keigen-solution-checks"><span class="std std-ref">Checks of a k-Eigenvalue Solution</span></a>)</p></li>
 <li><p>in adjoint mode, reorients the solution: each direction’s angular flux is
 swapped with that of its opposite direction and each flux moment of degree
 <span class="math notranslate nohighlight">\(\ell\)</span> is multiplied by <span class="math notranslate nohighlight">\((-1)^\ell\)</span> (see <a class="reference internal" href="../theory/adjoint.html"><span class="doc">Adjoint Flux Formalism</span></a>). This happens after the final restart dump, so
@@ -1105,6 +1113,89 @@ function that call returns; it does not change the problem’s flux or any other
 output. To normalize other quantities, obtain the factor from
 <a class="reference internal" href="../pyapi/generated/pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.ComputeFieldFunctionPowerScaleFactor" title="pyopensn.solver.LBSProblem.ComputeFieldFunctionPowerScaleFactor"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.solver.LBSProblem.ComputeFieldFunctionPowerScaleFactor()</span></code></a> and
 multiply each output you want normalized by it.</p>
+</section>
+<section id="checks-of-a-k-eigenvalue-solution">
+<span id="keigen-solution-checks"></span><h2><span class="section-number">23.5. </span>Checks of a k-Eigenvalue Solution<a class="headerlink" href="#checks-of-a-k-eigenvalue-solution" title="Link to this heading"></a></h2>
+<p>A solve that meets its convergence criteria is checked before it is reported as
+converged:</p>
+<ul>
+<li><p><strong>Fundamental mode.</strong> The fundamental mode is the only one whose fission
+source has one sign everywhere. If more than 0.1% of the fission production
+has the opposite sign of the rest, the solution is a higher mode, or a
+fundamental mode whose discretization does not preserve positivity, as
+discontinuous elements in optically thick cells do. The solve is then
+reported as not converged. Power iteration without acceleration from a
+fission source of one sign, such as the flat start, is not checked. With a
+discretization that preserves positivity it cannot converge to a higher
+mode: it is linear, and the start has a component along the fundamental
+mode that grows relative to every other mode. Discontinuous elements in
+optically thick cells do not preserve positivity, so for them this is not a
+proof, but the check would report their fundamental mode as a higher mode,
+so it is not run for them either. An accelerated power iteration and the nonlinear
+solver are checked, because their coarse or Newton solves are nonlinear and
+no such argument holds for them. So is a power iteration that starts from a
+fission source of both signs.</p>
+<p>The check is a diagnostic, not a proof. A higher mode is orthogonal to the
+positive fundamental adjoint, so each sign carries at least
+<span class="math notranslate nohighlight">\(w_{min} / (w_{min} + w_{max})\)</span> of its fission production, with
+<span class="math notranslate nohighlight">\(w\)</span> the importance of fission neutrons born in a cell. The 0.1%
+threshold therefore detects every higher mode whose importance varies by
+less than a factor of 999 over the fissile cells, and misses higher modes
+with larger variation, which loosely coupled cores can have. The threshold
+itself is a choice: discontinuous elements in optically thick cells give a
+correct fundamental mode a negative part that grows with the cell thickness,
+so no threshold separates both cases. When a solve is reported as not
+converged for this reason, decide which case applies. Refine the optically
+thick cells, or compare <code class="docutils literal notranslate"><span class="pre">k_eff</span></code> with an unaccelerated power iteration from
+the flat start, which converges to the fundamental mode but may need many
+more iterations.</p>
+</li>
+<li><p><strong>Fixed point of the power iteration.</strong> When an accelerated power iteration
+meets its criteria, one power iteration without acceleration must change
+<code class="docutils literal notranslate"><span class="pre">k_eff</span></code> and the fission source by at most twice <code class="docutils literal notranslate"><span class="pre">k_tol</span></code> and
+<code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code>. The limits are never below round-off, about
+<span class="math notranslate nohighlight">\(2 \times 10^{-14}\)</span>, and the <code class="docutils literal notranslate"><span class="pre">k_eff</span></code> limit is at least
+<span class="math notranslate nohighlight">\(2 \times 10^{-12}\)</span>. With <code class="docutils literal notranslate"><span class="pre">fission_source_tol=0</span></code> the fission source
+is not compared. With CMFD the relative L2 flux change must also be within
+twice <code class="docutils literal notranslate"><span class="pre">flux_tol</span></code> or round-off, unless <code class="docutils literal notranslate"><span class="pre">flux_tol</span></code> is <code class="docutils literal notranslate"><span class="pre">0</span></code>. The limits use the configured tolerances even after
+a failed check has tightened those of the accelerated iteration. A larger change shows that the accelerated iterate is
+not a fixed point of the power iteration to the tolerances. The criteria of an
+accelerated iteration can pass before it gets there, for example when its
+<code class="docutils literal notranslate"><span class="pre">k_eff</span></code> comes from the acceleration and stops changing first. After a larger
+change the iteration continues from the updated iterate, with its tolerances
+divided by the ratio of the change to its limit. If a check fails while those
+tolerances are already at round-off, the accelerated iteration converges to a
+state that is not a fixed point of the power iteration, and it stops without
+convergence. SMM does this: it returns the eigenvalue of its low-order
+problem, which differs from the transport eigenvalue by the error of the
+low-order discretization. Each check is a power iteration without
+acceleration, with as many sweeps as an accelerated update, and it counts as a
+power iteration. If it passes, the accelerated solution is the result,
+unchanged.</p>
+<p>The check is a fixed-point test on <code class="docutils literal notranslate"><span class="pre">k_eff</span></code> and the fission source, not a
+bound on the error in either direction. A change of <code class="docutils literal notranslate"><span class="pre">k_eff</span></code> can come from a
+fission-source shape error while <code class="docutils literal notranslate"><span class="pre">k_eff</span></code> itself is exact. And one power
+iteration reduces a slowly converging error component only slightly: at a
+dominance ratio <span class="math notranslate nohighlight">\(\rho\)</span> near one, a fission-source shape error <code class="docutils literal notranslate"><span class="pre">e</span></code>
+changes by only about <span class="math notranslate nohighlight">\((1-\rho)\,e\)</span>. A shape error far above the
+tolerance can therefore pass. Establish the accuracy of a solution of such a
+problem against an analytic, manufactured, or independently computed
+reference.</p>
+</li>
+</ul>
+<p>A failed check warns and leaves
+<a class="reference internal" href="../pyapi/generated/pyopensn.solver.PowerIterationKEigenSolver.html#pyopensn.solver.PowerIterationKEigenSolver.IsConverged" title="pyopensn.solver.PowerIterationKEigenSolver.IsConverged"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.solver.PowerIterationKEigenSolver.IsConverged()</span></code></a> (or
+<a class="reference internal" href="../pyapi/generated/pyopensn.solver.NonLinearKEigenSolver.html#pyopensn.solver.NonLinearKEigenSolver.IsConverged" title="pyopensn.solver.NonLinearKEigenSolver.IsConverged"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.solver.NonLinearKEigenSolver.IsConverged()</span></code></a>) False.</p>
+<p>Power iteration also reports its estimated convergence rate <span class="math notranslate nohighlight">\(\rho\)</span>, which
+<a class="reference internal" href="../pyapi/generated/pyopensn.solver.PowerIterationKEigenSolver.html#pyopensn.solver.PowerIterationKEigenSolver.GetConvergenceRate" title="pyopensn.solver.PowerIterationKEigenSolver.GetConvergenceRate"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.solver.PowerIterationKEigenSolver.GetConvergenceRate()</span></code></a>
+returns, and the estimated errors of <code class="docutils literal notranslate"><span class="pre">k_eff</span></code> and of the fission source, the
+last changes divided by <span class="math notranslate nohighlight">\(1-\rho\)</span>. Without acceleration, and with inner
+solves that converge in every power iteration, <span class="math notranslate nohighlight">\(\rho\)</span> estimates the
+dominance ratio <span class="math notranslate nohighlight">\(k_2/k_1\)</span>. With fewer inner iterations it also includes
+the convergence of the scattering source, and with acceleration it is the rate
+of the accelerated iteration. A dominance ratio close to one means a problem
+whose fission source converges slowly and whose second mode is close to the
+fundamental.</p>
 </section>
 </section>
 <section id="nonlinear-k-eigen-solver">
@@ -1157,6 +1248,9 @@ power iteration (see <a class="reference internal" href="iterative_methods.html"
 </div>
 <p>As with power iteration, the flux scale is arbitrary; see
 <a class="reference internal" href="#keigen-flux-normalization"><span class="std std-ref">Flux normalization</span></a>.</p>
+<p>Newton’s method converges to an eigenpair near its starting flux, which need
+not be the fundamental mode. A converged solve is checked for a higher mode as
+described in <a class="reference internal" href="#keigen-solution-checks"><span class="std std-ref">Checks of a k-Eigenvalue Solution</span></a>.</p>
 </section>
 <section id="groupsets-and-dsa">
 <h2><span class="section-number">24.3. </span>Groupsets and DSA<a class="headerlink" href="#groupsets-and-dsa" title="Link to this heading"></a></h2>

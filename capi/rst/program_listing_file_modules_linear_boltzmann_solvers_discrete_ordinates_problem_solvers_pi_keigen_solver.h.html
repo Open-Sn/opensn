@@ -93,7 +93,10 @@
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/discrete_ordinates_solver.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/compute/discrete_ordinates_compute.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;limits&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
 <span class="p">{</span>
@@ -115,11 +118,23 @@
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsConverged</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">converged_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 <span class="w">  </span><span class="c1">/// Return the fission-source tolerance. Zero means the fission-source test is disabled.</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">GetFissionSourceTolerance</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">fission_source_tolerance_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="c1">/// Return the flux tolerance of the CMFD flux test. Zero means the test is disabled.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">GetFluxTolerance</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">flux_tolerance_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Return the root-mean-square relative change of the normalized cell fission sources in the</span>
 <span class="cm">   * last power iteration. Zero when the fission-source test is disabled.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">GetFissionSourceChange</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">fission_source_change_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the convergence rate estimated in the last power iteration of Execute(), from the change</span>
+<span class="cm">   * of the production-normalized flux. Without acceleration and with inner solves that converge in</span>
+<span class="cm">   * every power iteration, it estimates the dominance ratio. The value is that of the last</span>
+<span class="cm">   * Execute() that returned: an Execute() that throws, in validation or in the solve, does not</span>
+<span class="cm">   * change it. NaN before the first Execute() returns, and when that Execute() measured no rate: a</span>
+<span class="cm">   * rate needs two changes of the same iteration map, which an update that broke down first or a</span>
+<span class="cm">   * failed check in the last iteration leaves out.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">GetConvergenceRate</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">convergence_rate_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Return sweeps_per_update when it is set, otherwise 1. CMFD uses this value as the limit on the</span>
 <span class="cm">   * within-group iterations of each groupset in each AGS pass.</span>
@@ -149,6 +164,8 @@
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">k_eff_</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">k_tolerance_</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">fission_source_tolerance_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Tolerance of the CMFD flux test. Zero disables it.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">flux_tolerance_</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">fission_source_change_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Transport sweeps between acceleration corrections. Zero selects the automatic choice.</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">sweeps_per_update_</span><span class="p">;</span>
@@ -156,6 +173,8 @@
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">reset_phi0_</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_power_iterations_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">converged_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Rate of the last Execute() that returned. NaN before the first, or if it measured none.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">convergence_rate_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;::</span><span class="n">quiet_NaN</span><span class="p">();</span>
 
 <span class="w">  </span><span class="n">GroupsetBlockedVector</span><span class="o">&amp;</span><span class="w"> </span><span class="n">q_moments_local_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">GroupsetBlockedVector</span><span class="o">&amp;</span><span class="w"> </span><span class="n">phi_old_local_</span><span class="p">;</span>
@@ -168,6 +187,45 @@
 <span class="w">  </span><span class="c1">/// Refreshes the problem objects the solver uses and removes fission from the WGS operators</span>
 <span class="w">  </span><span class="c1">/// until the returned guard is destroyed.</span>
 <span class="w">  </span><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="n">ScopedRestore</span><span class="w"> </span><span class="n">PrepareProblem</span><span class="p">();</span>
+
+<span class="w">  </span><span class="c1">/// Whether the flux test applies: with an acceleration that runs sweeps_per_update (CMFD) and a</span>
+<span class="w">  </span><span class="c1">/// positive flux_tol.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">TestsFlux</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * After an accelerated iteration meets the convergence criteria, applies one power iteration</span>
+<span class="cm">   * without acceleration, with as many sweeps as an accelerated update. Returns the largest of its</span>
+<span class="cm">   * changes of k, the fission source and (with the CMFD flux test) the flux moments, each divided</span>
+<span class="cm">   * by kVerificationFactor times its tolerance, so that a value above one means the accelerated</span>
+<span class="cm">   * iterate is not yet a fixed point of the power iteration to the tolerances. If the check passes,</span>
+<span class="cm">   * or if it is the `final_check`, after which the iteration stops whatever its result, restores</span>
+<span class="cm">   * the accelerated iterate, its lagged and saved angular fluxes, and k, which are the result.</span>
+<span class="cm">   * Otherwise keeps the updated iterate, from which the iteration continues. If the update gives a</span>
+<span class="cm">   * k that is not positive and finite, restores the accelerated iterate and returns NaN. If the</span>
+<span class="cm">   * update throws, restores the accelerated iterate and rethrows. While the update runs, the saved</span>
+<span class="cm">   * state takes the memory of every flux moment, the lagged and saved angular fluxes, and the</span>
+<span class="cm">   * outflow tallies. The limits use the configured tolerances, not those tightened after a failed</span>
+<span class="cm">   * check. The value is a fixed-point test, not an error bound in either direction. Collective.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">VerifyWithPlainPowerIteration</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">final_check</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Limit on the change of the verification update, in units of the tolerances. A larger change of</span>
+<span class="cm">   * k or of the fission source shows that the accelerated iterate is not a fixed point of the power</span>
+<span class="cm">   * iteration to the tolerances. It does not bound the error of the iterate: a change of k can come</span>
+<span class="cm">   * from a fission-source shape error while k is exact.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">kVerificationFactor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">2.0</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Old and new lagged angular fluxes of each groupset, indexed by groupset. A groupset without</span>
+<span class="w">  </span><span class="c1">/// angle aggregation has empty vectors.</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">DelayedAngularFluxes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;&gt;</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Returns a copy of the old and new lagged angular fluxes of every groupset.</span>
+<span class="w">  </span><span class="n">DelayedAngularFluxes</span><span class="w"> </span><span class="nf">GetDelayedAngularFluxes</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Sets the old and new lagged angular fluxes of every groupset from a copy.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetDelayedAngularFluxes</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">DelayedAngularFluxes</span><span class="o">&amp;</span><span class="w"> </span><span class="n">fluxes</span><span class="p">);</span>
 
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">WriteRestartData</span><span class="p">();</span>
 

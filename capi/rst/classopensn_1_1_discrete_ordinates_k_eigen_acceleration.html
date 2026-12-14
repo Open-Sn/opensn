@@ -188,6 +188,13 @@
 </dd></dl>
 
 <dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn35DiscreteOrdinatesKEigenAcceleration23ResetConvergenceHistoryEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_k_eigen_acceleration_1aaec47af7ef868363019232f8e3c8f956"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ResetConvergenceHistory</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn35DiscreteOrdinatesKEigenAcceleration23ResetConvergenceHistoryEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Called by the owning solver when it continues from an iterate that it computed without this acceleration, such as the update of a failed check without acceleration. </p>
+<p>A method whose convergence gate counts its recent updates starts that count again. </p>
+</dd></dl>
+
+<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn35DiscreteOrdinatesKEigenAcceleration32GetPowerIterationConvergenceInfoEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_k_eigen_acceleration_1aa068d0abca182d93fb171fe10667709f"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">string</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetPowerIterationConvergenceInfo</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn35DiscreteOrdinatesKEigenAcceleration32GetPowerIterationConvergenceInfoEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Optional compact convergence information appended to the owning power iteration status line. </p>

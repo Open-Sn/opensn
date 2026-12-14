@@ -531,6 +531,9 @@ and the angular flux is stored only when <code class="docutils literal notransla
 time-dependent problems require.</p>
 <p>Results still depend on the MPI rank count and partition, and they differ from
 those of the default mode by round-off.</p>
+<p>The option covers the sweeps only. With CMFD acceleration on several MPI ranks,
+a SuperLU_DIST coarse solve can still change the last bits from run to run. See
+<a class="reference internal" href="cmfd_acceleration.html#cmfd-coarse-linear-solver"><span class="std std-ref">Coarse Linear Solver</span></a> for a coarse solver that does not.</p>
 </section>
 <section id="setting-options-after-construction">
 <h3><span class="section-number">11.5.2. </span>Setting options after construction<a class="headerlink" href="#setting-options-after-construction" title="Link to this heading"></a></h3>

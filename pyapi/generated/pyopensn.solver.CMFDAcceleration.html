@@ -245,19 +245,32 @@ each solve.</p>
 <p>Each power iteration runs the transport update, with at most <code class="docutils literal notranslate"><span class="pre">sweeps_per_update</span></code>
 within-group iterations of each groupset in each across-groupset pass (one iteration and one
 pass by default), restricts the transport flux and currents to a coarse mesh, solves the coarse
-partial-current CMFD (pCMFD) eigenproblem, and scales the transport scalar flux of each
-coarse cell and coarse group by the ratio of the coarse solution to the restricted flux. The
-method is fixed: the partial-current closure, unrelaxed corrections, a Wielandt-shifted
-coarse power iteration converged to a fraction of the transport change, and an automatic
-coarse linear solver. A coarse value whose restricted transport flux is negative, or whose
-correction ratio is negative or not finite, keeps the shape of the transport flux: its fine
-flux is scaled by the overall amplitude of the coarse solution instead of its own ratio. The
-rest of the correction is applied. A correction whose coarse linear solve fails, whose coarse
-eigensolve does not converge within 1000 iterations to a positive, finite production and k,
-or that gives an invalid k or a non-finite flux, is skipped and the unaccelerated transport update is used for
-that power iteration.</p>
-<p>The owning solver’s <code class="docutils literal notranslate"><span class="pre">k_tol</span></code> and <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code> decide convergence. An update whose
-correction was skipped never ends the iteration.</p>
+partial-current CMFD (pCMFD) eigenproblem, and scales the transport flux moments of each
+coarse cell and coarse group by the ratio of the coarse solution to the restricted flux, as
+well as the lagged angular fluxes that the next sweep reads, a saved angular flux and the face
+outflow tallies. The method is fixed: the
+partial-current closure, unrelaxed corrections, a Wielandt-shifted coarse power iteration
+converged to a fraction of the transport change, and an automatic coarse linear solver.</p>
+<p>A correction is made only when the coarse eigenproblem is certified to have a positive
+fundamental mode: every restricted transport flux is positive, so that the partial-current
+closure is defined, and the coarse operator is then checked to be an M-matrix (nonpositive
+off-diagonal entries, positive diagonal, and a positive solution <code class="docutils literal notranslate"><span class="pre">y</span></code> of <code class="docutils literal notranslate"><span class="pre">A</span> <span class="pre">y</span> <span class="pre">=</span> <span class="pre">1</span></code> with
+<code class="docutils literal notranslate"><span class="pre">A</span> <span class="pre">y</span></code> positive, which holds exactly for a nonsingular M-matrix), and the coarse production
+is checked to be nonnegative and finite. The Wielandt shift is the Collatz-Wielandt upper bound
+on the coarse eigenvalue from one unshifted iteration. With exact solves it is at or above the
+fundamental eigenvalue and every coarse iterate stays nonnegative. The computed solves are
+inexact, so a correction whose coarse solution is not positive is skipped. A coarse linear
+solve is accepted when its normwise backward error is within the linear solver’s relative
+tolerance. A correction that is not certified, whose coarse linear solve fails, whose coarse
+eigensolve does not converge within 1000 iterations, or that gives an invalid k or a
+non-finite flux, is skipped and the unaccelerated transport update is used for that power
+iteration. A discontinuous transport discretization can give negative cell fluxes and partial
+currents in optically thick transport cells, which prevents the certificate. A transport update
+whose fission production is not positive, or whose flux is not finite, cannot be corrected,
+and the power iteration stops without converging.</p>
+<p>The owning solver’s <code class="docutils literal notranslate"><span class="pre">k_tol</span></code>, <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code> and <code class="docutils literal notranslate"><span class="pre">flux_tol</span></code> decide convergence. They
+are applied once the last three updates were all applied or all skipped, so that the rate
+estimate describes one iteration map.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -317,14 +330,21 @@ where they overlap.</p></li>
 <p><strong>Coarse linear solver.</strong> CMFD factorizes the coarse operator with SuperLU_DIST or MUMPS,
 or with PETSc’s own LU on one rank, when the estimated memory of the factorization is at most 1 GiB per MPI rank, and otherwise
 uses FGMRES with an additive Schwarz preconditioner and ILU(0) subdomain solves. A coarse
-solve is accepted only if its true residual is small, so a failed iterative solve skips the
-correction instead of applying it.</p>
-<p><strong>Optically thick coarse cells.</strong> With one sweep per update, CMFD converges at a rate that
-approaches the scattering ratio as the coarse cells become optically thick: about 0.67 per
-update at 1.35 transport mean free paths, 0.89 at 5.4 and 0.99 at 22, in a medium with
-scattering ratio 0.99. CMFD warns once when coarse cells are thicker than 3 mean free paths.
+solve is accepted if its normwise backward error is within the relative linear tolerance or
+its 2-norm residual is within the absolute linear tolerance, which is <code class="docutils literal notranslate"><span class="pre">1e-200</span></code> unless
+<code class="docutils literal notranslate"><span class="pre">petsc_options</span></code> changes it. A correction whose coarse solve is not accepted is skipped
+instead of applied.</p>
+<p><strong>Optically thick coarse cells.</strong> With one sweep per update, the power iteration with CMFD
+converges at a rate that approaches one as the coarse cells become optically thick: about
+0.66 per update at 1.35 transport mean free paths, 0.93 at 5.4 and 0.99 at 22, whatever the
+scattering ratio. CMFD warns once when coarse cells are thicker than 3 mean free paths.
 Thinner transport cells in that direction restore fast convergence. The coarse mesh cannot
 be finer than the transport mesh.</p>
+<p><strong>Angular quadrature.</strong> The quadrature of every groupset must integrate the spherical
+harmonics of the scattering source over the unit sphere exactly, through the scattering order
+of that source, the smaller of those of the cross sections and of the quadrature, because the
+coarse balance models scattering with the zeroth moment only. The solver’s <code class="docutils literal notranslate"><span class="pre">Initialize()</span></code> rejects a quadrature that does not, for example a product
+quadrature with one polar level per hemisphere and scattering order 4 or more.</p>
 </dd></dl>
 
 </dd></dl>

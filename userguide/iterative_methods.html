@@ -312,6 +312,7 @@ within-groupset solve).</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">max_iters</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">k_tol</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">flux_tol</span></code> (CMFD only)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">reset_phi0</span></code></p></li>
 </ul>
 <p>For <a class="reference internal" href="../pyapi/generated/pyopensn.solver.NonLinearKEigenSolver.html#pyopensn.solver.NonLinearKEigenSolver" title="pyopensn.solver.NonLinearKEigenSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.NonLinearKEigenSolver</span></code></a>:</p>
@@ -1173,6 +1174,7 @@ iteration on top of the transport solve.</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">max_iters</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">k_tol</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">flux_tol</span></code> (CMFD only)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">reset_phi0</span></code></p></li>
 </ul>
 <p>What it does:</p>
@@ -1184,10 +1186,15 @@ up to <code class="docutils literal notranslate"><span class="pre">max_ags_itera
 <li><p>repeats until the relative eigenvalue change is below
 <span class="math notranslate nohighlight">\((1-\rho)\,\)</span> <code class="docutils literal notranslate"><span class="pre">k_tol</span></code> in two consecutive power iterations, the
 fission-source change is below <span class="math notranslate nohighlight">\((1-\rho)\,\)</span> <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code>
-unless <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code> is <code class="docutils literal notranslate"><span class="pre">0</span></code>, and the acceleration method, if any,
-allows convergence, or until <code class="docutils literal notranslate"><span class="pre">max_iters</span></code> is reached. A change below
+unless <code class="docutils literal notranslate"><span class="pre">fission_source_tol</span></code> is <code class="docutils literal notranslate"><span class="pre">0</span></code>, with CMFD the normalized flux change
+is below <span class="math notranslate nohighlight">\((1-\rho)\,\)</span> <code class="docutils literal notranslate"><span class="pre">flux_tol</span></code> unless <code class="docutils literal notranslate"><span class="pre">flux_tol</span></code> is <code class="docutils literal notranslate"><span class="pre">0</span></code>, and the
+acceleration method, if any, allows convergence, or until <code class="docutils literal notranslate"><span class="pre">max_iters</span></code> is
+reached. A change below
 <span class="math notranslate nohighlight">\(100\epsilon\)</span>, about <code class="docutils literal notranslate"><span class="pre">2.2e-14</span></code>, also passes its test, because
 round-off cannot resolve smaller changes</p></li>
+<li><p>checks a converged solution for a higher mode, unless it is unaccelerated
+and started from a fission source of one sign, and, with acceleration, with
+one power iteration without acceleration (see <a class="reference internal" href="solvers.html#keigen-solution-checks"><span class="std std-ref">Checks of a k-Eigenvalue Solution</span></a>)</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">k_tol</span></code> is the tolerance on the estimated relative error of the eigenvalue.
 A power iteration converging at rate <span class="math notranslate nohighlight">\(\rho\)</span> changes <span class="math notranslate nohighlight">\(k\)</span> by only
@@ -1217,6 +1224,13 @@ only the fission production of fissionable cells, not the flux elsewhere. It is
 on by default, so a run can take more power iterations than with the eigenvalue
 test alone, or reach <code class="docutils literal notranslate"><span class="pre">max_iters</span></code> where that test would have stopped. <code class="docutils literal notranslate"><span class="pre">0</span></code>
 disables it, which leaves only the eigenvalue test.</p>
+<p><code class="docutils literal notranslate"><span class="pre">flux_tol</span></code> applies only with CMFD acceleration. It is the tolerance on the
+estimated error of the flux: the relative L2 change of all flux moments, each
+iterate divided by its total fission production, must be below
+<span class="math notranslate nohighlight">\((1-\rho)\,\)</span> <code class="docutils literal notranslate"><span class="pre">flux_tol</span></code>. With one sweep per update, a change can take
+several power iterations to reach a fissile group, and neither the eigenvalue
+nor the fission sources see it until then. The default is <code class="docutils literal notranslate"><span class="pre">1.0e-6</span></code>, and <code class="docutils literal notranslate"><span class="pre">0</span></code>
+disables the test. See <a class="reference internal" href="cmfd_acceleration.html"><span class="doc">CMFD Acceleration</span></a> for its limits.</p>
 <p>With more than one groupset, each power iteration makes up to
 <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code> across-groupset passes, one by default. The fission source of a power iteration is itself only an
 estimate, so converging the scattering coupling between groupsets inside each

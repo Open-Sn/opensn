@@ -419,7 +419,7 @@ it keeps all seven.</p>
 </pre></div>
 </div>
 </div>
-<p>All seven coarse groups give the fewest power iterations, 34. Four and two coarse groups need 35 and 39, so two coarse groups, one fast and one thermal, keep almost all of the acceleration. A single coarse group loses the coupling between the fast and thermal spectra, and the C5G7 thermal groups have upscattering, so it needs 79 power iterations.</p>
+<p>All seven coarse groups give the fewest power iterations, 35. Four and two coarse groups need 36 and 40, so two coarse groups, one fast and one thermal, keep almost all of the acceleration. A single coarse group loses the coupling between the fast and thermal spectra, and the C5G7 thermal groups have upscattering, so it needs 80 power iterations.</p>
 <p>Collapsing the energy groups shrinks the coarse problem. The coarse operator couples all coarse groups of a coarse cell, so its factorization grows faster than the number of coarse groups. On this small mesh the coarse solve then dominates: seven coarse groups take five to seven times the wall time of two. Keep the default unless the coarse solve dominates the run time, as it does here.</p>
 </section>
 <section id="More-than-one-groupset">
@@ -447,7 +447,7 @@ it keeps all seven.</p>
 </pre></div>
 </div>
 </div>
-<p>With two groupsets, every transport update sweeps both groupsets, so a CMFD power iteration costs two sweeps. CMFD needs the same 39 power iterations as with one groupset, and a tenth of the sweeps of unaccelerated power iteration.</p>
+<p>With two groupsets, every transport update sweeps both groupsets, so a CMFD power iteration costs two sweeps. CMFD needs the same 40 power iterations as with one groupset, and a tenth of the sweeps of unaccelerated power iteration.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>

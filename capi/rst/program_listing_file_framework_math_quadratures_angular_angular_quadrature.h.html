@@ -250,6 +250,27 @@
 <span class="w">  </span><span class="c1">/// Return a reference to the precomputed harmonic index map.</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">HarmonicIndices</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetMomentToHarmonicsIndexMap</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Largest deviation of D^T M from the identity that counts as aliasing. It is a classification</span>
+<span class="cm">   * threshold, not a rounding bound. Exact quadratures give deviations of at most about 1e-12, from</span>
+<span class="cm">   * the rounding of their directions and weights, and aliasing quadratures 1e-4 or more (GLC</span>
+<span class="cm">   * product and triangular, RZ, 1D Gauss-Legendre, SLDFE and Lebedev quadratures through</span>
+<span class="cm">   * scattering order 7). Any value between 1e-11 and 1e-5 classifies them identically. Galerkin</span>
+<span class="cm">   * quadratures build one operator as the inverse of the other, so D^T M is the identity to</span>
+<span class="cm">   * rounding and they never alias.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">moment_operator_tolerance</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0e-6</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Largest |(D^T M)_{0j}| over the moments j &gt; 0 of degree at most `max_ell`. Row 0 of D^T M</span>
+<span class="cm">   * holds the integrals over the sphere of the harmonics that M maps the moments to, which vanish</span>
+<span class="cm">   * for every harmonic of positive degree. A positive value means that the angular integral of a</span>
+<span class="cm">   * discrete source picks up its moment j: the scalar-flux balance of a sweep then contains the</span>
+<span class="cm">   * moment-j scattering source. It is zero to rounding for Galerkin quadratures. Returns 0 until</span>
+<span class="cm">   * both operators are built for the current moments.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">ZerothMomentAliasing</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">max_ell</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
 <span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">GetDimension</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">dimension_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">GetScatteringOrder</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">scattering_order_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>

@@ -188,6 +188,13 @@
 <p>With one groupset the AGS solver keeps its single pass. </p>
 </dd></dl>
 
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn23DiscreteOrdinatesSolver20CheckFundamentalModeERK19GroupsetBlockedSpanIKdE">
+<span class="target" id="classopensn_1_1_discrete_ordinates_solver_1afe18daecffb23a2b81855b419549aa59"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CheckFundamentalMode</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_groupset_blocked_span.html#_CPPv4I0EN6opensn19GroupsetBlockedSpanE" title="opensn::GroupsetBlockedSpan"><span class="n"><span class="pre">GroupsetBlockedSpan</span></span></a><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">phi</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn23DiscreteOrdinatesSolver20CheckFundamentalModeERK19GroupsetBlockedSpanIKdE" title="Link to this definition"></a><br /></dt>
+<dd><p>Returns whether <code class="docutils literal notranslate"><span class="pre">phi</span></code> can be the fundamental k-eigenvalue mode: the fraction of the cell fission productions with the less common sign is at most kFundamentalModeTolerance. </p>
+<p>Otherwise warns on rank 0 that the solution is a higher mode. Collective. </p>
+</dd></dl>
+
 </div>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-protected-attributes">Protected Attributes</p>
@@ -195,6 +202,16 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn23DiscreteOrdinatesSolver11do_problem_E">
 <span class="target" id="classopensn_1_1_discrete_ordinates_solver_1afea6ce98df806048f5f5b4d0ff1917ae"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">shared_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_discrete_ordinates_problem.html#_CPPv4N6opensn24DiscreteOrdinatesProblemE" title="opensn::DiscreteOrdinatesProblem"><span class="n"><span class="pre">DiscreteOrdinatesProblem</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">do_problem_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn23DiscreteOrdinatesSolver11do_problem_E" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
+
+</div>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-protected-static-attributes">Protected Static Attributes</p>
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn23DiscreteOrdinatesSolver25kFundamentalModeToleranceE">
+<span class="target" id="classopensn_1_1_discrete_ordinates_solver_1a1bc4d6f1a17fa29f0d8562626223bcda"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="k"><span class="pre">constexpr</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">kFundamentalModeTolerance</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">1.0e-3</span></span><a class="headerlink" href="#_CPPv4N6opensn23DiscreteOrdinatesSolver25kFundamentalModeToleranceE" title="Link to this definition"></a><br /></dt>
+<dd><p>Largest fraction of the cell fission production that may have the less common sign before a converged solve is reported as not converged. </p>
+<p>The fundamental mode of the transport k-eigenproblem has a positive fission source (Krein-Rutman theorem). A higher mode f_n is orthogonal to the positive fundamental adjoint: with w_c &gt; 0 the fission-spectrum-weighted importance of cell c, sum_c w_c f_c = 0 (Bell and Glasstone, Nuclear Reactor Theory, 1970). So each sign carries at least w_min / (w_min + w_max) of its production, and this value detects every higher mode whose importance varies by less than a factor of 999 over the fissile cells. The value is a choice, not a bound. A discretization that does not preserve positivity, such as discontinuous finite elements in optically thick cells, gives a fundamental mode a part of the other sign that grows with the cell thickness, so no value separates both cases. The check is therefore a diagnostic: the solve is reported as not converged with the possible causes, and the user decides. </p>
+</dd></dl>
 
 </div>
 </dd></dl>

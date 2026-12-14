@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1ae295b04e46d16cc1e4a4c9429bcc67cf:
+
+Function opensn::NormalizedFluxChange
+=====================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods_convergence.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::NormalizedFluxChange(std::span<const double>, double, std::span<const double>, double)
+   :project: opensn

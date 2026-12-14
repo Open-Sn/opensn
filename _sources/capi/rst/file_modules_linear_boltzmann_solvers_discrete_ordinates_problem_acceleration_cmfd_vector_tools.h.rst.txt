@@ -32,7 +32,11 @@ Includes
 
 - ``cstddef``
 
+- ``map`` (:ref:`file_framework_math_spatial_discretization_cell_mappings_cell_mapping.h`)
+
 - ``span``
+
+- ``string`` (:ref:`file_framework_logging_stringstream_color.h`)
 
 - ``utility``
 
@@ -55,6 +59,8 @@ Functions
 
 
 - :ref:`exhale_function_namespaceopensn_1a531b911666379ee327dec6eca86fc812`
+
+- :ref:`exhale_function_namespaceopensn_1a913fb9c5822f151b8ff06cd05b132ff0`
 
 - :ref:`exhale_function_namespaceopensn_1a646dfcfc46186b1aa1cadd10eaed46b5`
 

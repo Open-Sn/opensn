@@ -18,6 +18,7 @@ Program Listing for File convergence.h
    #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
    #include <limits>
    #include <optional>
+   #include <span>
    #include <vector>
    
    namespace opensn
@@ -25,6 +26,16 @@ Program Listing for File convergence.h
    
    class LBSProblem;
    class DiscreteOrdinatesProblem;
+   
+   /**
+    * Relative L2 change of flux moments, each iterate divided by its global fission production.
+    * The denominator is the norm of the new shape. Pass unit productions for unnormalized
+    * iterates. Returns infinity for non-finite shapes or a zero denominator. Collective.
+    */
+   double NormalizedFluxChange(std::span<const double> phi_old,
+                               double production_old,
+                               std::span<const double> phi_new,
+                               double production_new);
    
    /**
     * Maximum pointwise relative change between the new and old flux moments of the given groupsets
@@ -90,6 +101,9 @@ Program Listing for File convergence.h
    
      /// Rate estimate after the last Update().
      double GetRate() const { return rate_; }
+   
+     /// Whether GetRate() is measured: it needs two changes, and it is zero after fewer.
+     bool HasRate() const { return num_changes_ >= 2; }
    
      /**
       * Whether `change` passes `tolerance` at the current rate estimate. A change below

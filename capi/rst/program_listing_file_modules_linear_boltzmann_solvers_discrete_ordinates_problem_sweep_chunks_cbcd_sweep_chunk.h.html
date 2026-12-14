@@ -128,7 +128,7 @@
 <span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">SweepChunk</span><span class="o">::</span><span class="n">Sweep</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Sweep</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">cell_local_ids</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">angle_set_id</span><span class="p">);</span>
 
-<span class="w">  </span><span class="c1">/// Point the kernel arguments at the current angular-flux storage.</span>
+<span class="w">  </span><span class="c1">/// Bind the current mesh, outflow and angular-flux storage for this sweep.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">BeginSweep</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>

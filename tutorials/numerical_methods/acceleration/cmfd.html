@@ -322,12 +322,12 @@ is split into three phases, each the maximum across ranks: model setup (mesh, cr
 </tr>
 <tr class="row-odd"><td><p>CMFD</p></td>
 <td><p>0.59638194</p></td>
-<td><p>31</p></td>
-<td><p>31</p></td>
+<td><p>29</p></td>
+<td><p>29</p></td>
 </tr>
 </tbody>
 </table>
-<p>The eigenvalues differ by <span class="math notranslate nohighlight">\(6.3\times10^{-9}\)</span>, and both are within <span class="math notranslate nohighlight">\(10^{-8}\)</span> of 0.5963819396, the eigenvalue of unaccelerated power iteration converged to <code class="docutils literal notranslate"><span class="pre">k_tol=1e-11</span></code> and <code class="docutils literal notranslate"><span class="pre">fission_source_tol=1e-9</span></code>. The converged flux shapes agree to within <span class="math notranslate nohighlight">\(10^{-7}\)</span> of the peak. CMFD removes the slowly converging spatial mode, reducing power iterations by about 72% and transport sweeps by about 94%.</p>
+<p>The eigenvalues differ by <span class="math notranslate nohighlight">\(5.4\times10^{-9}\)</span>, and both are within <span class="math notranslate nohighlight">\(10^{-8}\)</span> of 0.5963819396, the eigenvalue of unaccelerated power iteration converged to <code class="docutils literal notranslate"><span class="pre">k_tol=1e-11</span></code> and <code class="docutils literal notranslate"><span class="pre">fission_source_tol=1e-9</span></code>. The converged flux shapes agree to within <span class="math notranslate nohighlight">\(10^{-7}\)</span> of the peak. CMFD removes the slowly converging spatial mode, reducing power iterations by about 74% and transport sweeps by about 95%.</p>
 <p>The wall-time breakdown below is the median of seven four-process runs:</p>
 <table class="docutils align-default">
 <thead>
@@ -341,24 +341,24 @@ is split into three phases, each the maximum across ranks: model setup (mesh, cr
 </thead>
 <tbody>
 <tr class="row-even"><td><p>No acceleration</p></td>
-<td><p>0.014</p></td>
+<td><p>0.016</p></td>
 <td><p>&lt;0.001</p></td>
-<td><p>0.557</p></td>
-<td><p>0.571</p></td>
-<td><p>5.0</p></td>
+<td><p>0.585</p></td>
+<td><p>0.600</p></td>
+<td><p>5.3</p></td>
 </tr>
 <tr class="row-odd"><td><p>CMFD</p></td>
-<td><p>0.018</p></td>
+<td><p>0.014</p></td>
 <td><p>&lt;0.001</p></td>
-<td><p>0.098</p></td>
-<td><p>0.118</p></td>
-<td><p>3.2</p></td>
+<td><p>0.168</p></td>
+<td><p>0.183</p></td>
+<td><p>5.8</p></td>
 </tr>
 </tbody>
 </table>
-<p>Each CMFD power iteration costs about two thirds as much as an unaccelerated one. The baseline performs five transport sweeps per power iteration, about 1 ms each, while CMFD performs one sweep followed by the coarse-mesh solve. Of the 0.098 s spent iterating, the 31 sweeps take about <span class="math notranslate nohighlight">\(31\times1\)</span> ms <span class="math notranslate nohighlight">\(\approx0.03\)</span> s and the coarse-mesh work, including building the coarse-mesh data, about 0.07 s. Together with the 3.6-fold reduction in power iterations, this gives a speedup of 5.7 for
-the power iterations.</p>
-<p>Model setup takes 0.014 s without and 0.018 s with CMFD, and solver initialization is negligible, so setup is about 2% of the unaccelerated run and 15% of the CMFD run. Including it lowers the overall speedup to 4.8. The iteration counts are deterministic. The timing values are illustrative rather than regression metrics.</p>
+<p>Each CMFD power iteration costs about 10% more than an unaccelerated one. The baseline performs five transport sweeps per power iteration, about 1 ms each, while CMFD performs one sweep followed by the coarse-mesh work. Of the 0.168 s spent iterating, the 29 sweeps take about <span class="math notranslate nohighlight">\(29\times1\)</span> ms <span class="math notranslate nohighlight">\(\approx0.03\)</span> s and the coarse-mesh work, including building the coarse-mesh data, about 0.14 s. Together with the 3.8-fold reduction in power iterations, this gives a speedup of 3.5 for the power
+iterations.</p>
+<p>Model setup takes about 0.015 s in both solves, and solver initialization is negligible, so setup is about 3% of the unaccelerated run and 8% of the CMFD run. Including it lowers the overall speedup to 3.3. The iteration counts are deterministic. The timing values are illustrative rather than regression metrics.</p>
 </section>
 <section id="Export-and-visualize-the-scalar-flux">
 <h2><span class="section-number">5.3.6.5. </span>Export and visualize the scalar flux<a class="headerlink" href="#Export-and-visualize-the-scalar-flux" title="Link to this heading"></a></h2>

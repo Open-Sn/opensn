@@ -120,6 +120,11 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   structopensn_1_1_a_g_s_linear_solver_1_1_non_finite_flux.rst
+
+.. toctree::
+   :maxdepth: 1
+
    structopensn_1_1_angular_quadrature_1_1_harmonic_indices.rst
 
 .. toctree::
@@ -240,12 +245,12 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
-   structopensn_1_1_c_m_f_d_acceleration_1_1_flux_update_diagnostics.rst
+   structopensn_1_1_c_m_f_d_acceleration_1_1_coarse_operator_certificate.rst
 
 .. toctree::
    :maxdepth: 1
 
-   structopensn_1_1_c_m_f_d_acceleration_1_1_operator_sign_counts.rst
+   structopensn_1_1_c_m_f_d_acceleration_1_1_flux_update_diagnostics.rst
 
 .. toctree::
    :maxdepth: 1

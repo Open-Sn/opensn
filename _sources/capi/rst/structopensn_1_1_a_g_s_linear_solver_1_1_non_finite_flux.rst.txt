@@ -1,0 +1,32 @@
+.. _exhale_struct_structopensn_1_1_a_g_s_linear_solver_1_1_non_finite_flux:
+
+Struct AGSLinearSolver::NonFiniteFlux
+=====================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods_ags_linear_solver.h`
+
+
+Nested Relationships
+--------------------
+
+This struct is a nested type of :ref:`exhale_class_classopensn_1_1_a_g_s_linear_solver`.
+
+
+Inheritance Relationships
+-------------------------
+
+Base Type
+*********
+
+- ``public std::runtime_error``
+
+
+Struct Documentation
+--------------------
+
+
+.. doxygenstruct:: opensn::AGSLinearSolver::NonFiniteFlux
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

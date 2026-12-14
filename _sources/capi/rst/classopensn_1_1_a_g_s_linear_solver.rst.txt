@@ -6,6 +6,16 @@ Class AGSLinearSolver
 - Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods_ags_linear_solver.h`
 
 
+Nested Relationships
+--------------------
+
+
+Nested Types
+************
+
+- :ref:`exhale_struct_structopensn_1_1_a_g_s_linear_solver_1_1_non_finite_flux`
+
+
 Inheritance Relationships
 -------------------------
 

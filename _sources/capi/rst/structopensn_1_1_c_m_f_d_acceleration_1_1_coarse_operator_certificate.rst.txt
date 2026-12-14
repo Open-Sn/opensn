@@ -1,7 +1,7 @@
-.. _exhale_struct_structopensn_1_1_c_m_f_d_acceleration_1_1_operator_sign_counts:
+.. _exhale_struct_structopensn_1_1_c_m_f_d_acceleration_1_1_coarse_operator_certificate:
 
-Struct CMFDAcceleration::OperatorSignCounts
-===========================================
+Struct CMFDAcceleration::CoarseOperatorCertificate
+==================================================
 
 - Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_acceleration.h`
 
@@ -16,7 +16,7 @@ Struct Documentation
 --------------------
 
 
-.. doxygenstruct:: opensn::CMFDAcceleration::OperatorSignCounts
+.. doxygenstruct:: opensn::CMFDAcceleration::CoarseOperatorCertificate
    :project: opensn
    :members:
    :protected-members:

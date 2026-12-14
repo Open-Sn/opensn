@@ -1,4 +1,4 @@
-.. _exhale_function_namespaceopensn_1a66c48c926e7b022bd7acdd2fedcf6d69:
+.. _exhale_function_namespaceopensn_1ab088b26f08cb9cc9905d6aafe3f57c7b:
 
 Function opensn::FormatKEigenFinalSummary
 =========================================
@@ -10,5 +10,5 @@ Function Documentation
 ----------------------
 
 
-.. doxygenfunction:: opensn::FormatKEigenFinalSummary(const std::string&, const double, const double, const std::size_t, const std::string&, const IterationStatus)
+.. doxygenfunction:: opensn::FormatKEigenFinalSummary(const std::string&, const double, const double, const std::size_t, const std::string&, const IterationStatus, const std::string&)
    :project: opensn

@@ -139,10 +139,23 @@
 </dd></dl>
 
 <dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn26PowerIterationKEigenSolver16GetFluxToleranceEv">
+<span class="target" id="classopensn_1_1_power_iteration_k_eigen_solver_1adc13e3e0558696b30d095053a4bc2f94"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetFluxTolerance</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn26PowerIterationKEigenSolver16GetFluxToleranceEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Return the flux tolerance of the CMFD flux test. Zero means the test is disabled. </p>
+</dd></dl>
+
+<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn26PowerIterationKEigenSolver22GetFissionSourceChangeEv">
 <span class="target" id="classopensn_1_1_power_iteration_k_eigen_solver_1af2d8be879736e9312f70c1c741ffb015"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetFissionSourceChange</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn26PowerIterationKEigenSolver22GetFissionSourceChangeEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Return the root-mean-square relative change of the normalized cell fission sources in the last power iteration. </p>
 <p>Zero when the fission-source test is disabled. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn26PowerIterationKEigenSolver18GetConvergenceRateEv">
+<span class="target" id="classopensn_1_1_power_iteration_k_eigen_solver_1a73f6587c77805eba5f3556a6061f2f90"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetConvergenceRate</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn26PowerIterationKEigenSolver18GetConvergenceRateEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Return the convergence rate estimated in the last power iteration of <a class="reference internal" href="classopensn_1_1_solver.html#classopensn_1_1_solver_1abc2b51f52e99085df8c0382476eb5ce4"><span class="std std-ref">Execute()</span></a>, from the change of the production-normalized flux. </p>
+<p>Without acceleration and with inner solves that converge in every power iteration, it estimates the dominance ratio. The value is that of the last <a class="reference internal" href="classopensn_1_1_solver.html#classopensn_1_1_solver_1abc2b51f52e99085df8c0382476eb5ce4"><span class="std std-ref">Execute()</span></a> that returned: an <a class="reference internal" href="classopensn_1_1_solver.html#classopensn_1_1_solver_1abc2b51f52e99085df8c0382476eb5ce4"><span class="std std-ref">Execute()</span></a> that throws, in validation or in the solve, does not change it. NaN before the first <a class="reference internal" href="classopensn_1_1_solver.html#classopensn_1_1_solver_1abc2b51f52e99085df8c0382476eb5ce4"><span class="std std-ref">Execute()</span></a> returns, and when that <a class="reference internal" href="classopensn_1_1_solver.html#classopensn_1_1_solver_1abc2b51f52e99085df8c0382476eb5ce4"><span class="std std-ref">Execute()</span></a> measured no rate: a rate needs two changes of the same iteration map, which an update that broke down first or a failed check in the last iteration leaves out. </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -233,6 +246,12 @@
 <dd></dd></dl>
 
 <dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn26PowerIterationKEigenSolver15flux_tolerance_E">
+<span class="target" id="classopensn_1_1_power_iteration_k_eigen_solver_1a0d4c32cba06fd13e2192c714630d1ba3"></span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">flux_tolerance_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn26PowerIterationKEigenSolver15flux_tolerance_E" title="Link to this definition"></a><br /></dt>
+<dd><p>Tolerance of the CMFD flux test. Zero disables it. </p>
+</dd></dl>
+
+<dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn26PowerIterationKEigenSolver22fission_source_change_E">
 <span class="target" id="classopensn_1_1_power_iteration_k_eigen_solver_1ac9f4d46fee0e71b7c06c513ffa055461"></span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">fission_source_change_</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0.0</span></span><a class="headerlink" href="#_CPPv4N6opensn26PowerIterationKEigenSolver22fission_source_change_E" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
@@ -262,6 +281,12 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn26PowerIterationKEigenSolver10converged_E">
 <span class="target" id="classopensn_1_1_power_iteration_k_eigen_solver_1a849c6c315c0b9232c50525410d53c3c0"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">converged_</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">false</span></span><a class="headerlink" href="#_CPPv4N6opensn26PowerIterationKEigenSolver10converged_E" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn26PowerIterationKEigenSolver17convergence_rate_E">
+<span class="target" id="classopensn_1_1_power_iteration_k_eigen_solver_1a30c14c614676ff11143655ed58b12561"></span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">convergence_rate_</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">numeric_limits</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">quiet_NaN</span></span><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span><a class="headerlink" href="#_CPPv4N6opensn26PowerIterationKEigenSolver17convergence_rate_E" title="Link to this definition"></a><br /></dt>
+<dd><p>Rate of the last <a class="reference internal" href="classopensn_1_1_solver.html#classopensn_1_1_solver_1abc2b51f52e99085df8c0382476eb5ce4"><span class="std std-ref">Execute()</span></a> that returned. NaN before the first, or if it measured none. </p>
+</dd></dl>
 
 <dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn26PowerIterationKEigenSolver16q_moments_local_E">

@@ -97,8 +97,8 @@
 <li><p><a class="reference internal" href="structopensn_1_1_c_m_f_d_acceleration_1_1_coarse_cell_x_s.html#exhale-struct-structopensn-1-1-c-m-f-d-acceleration-1-1-coarse-cell-x-s"><span class="std std-ref">Struct CMFDAcceleration::CoarseCellXS</span></a></p></li>
 <li><p><a class="reference internal" href="structopensn_1_1_c_m_f_d_acceleration_1_1_coarse_mesh_diagnostics.html#exhale-struct-structopensn-1-1-c-m-f-d-acceleration-1-1-coarse-mesh-diagnostics"><span class="std std-ref">Struct CMFDAcceleration::CoarseMeshDiagnostics</span></a></p></li>
 <li><p><a class="reference internal" href="structopensn_1_1_c_m_f_d_acceleration_1_1_coarse_mesh_spec.html#exhale-struct-structopensn-1-1-c-m-f-d-acceleration-1-1-coarse-mesh-spec"><span class="std std-ref">Struct CMFDAcceleration::CoarseMeshSpec</span></a></p></li>
+<li><p><a class="reference internal" href="structopensn_1_1_c_m_f_d_acceleration_1_1_coarse_operator_certificate.html#exhale-struct-structopensn-1-1-c-m-f-d-acceleration-1-1-coarse-operator-certificate"><span class="std std-ref">Struct CMFDAcceleration::CoarseOperatorCertificate</span></a></p></li>
 <li><p><a class="reference internal" href="structopensn_1_1_c_m_f_d_acceleration_1_1_flux_update_diagnostics.html#exhale-struct-structopensn-1-1-c-m-f-d-acceleration-1-1-flux-update-diagnostics"><span class="std std-ref">Struct CMFDAcceleration::FluxUpdateDiagnostics</span></a></p></li>
-<li><p><a class="reference internal" href="structopensn_1_1_c_m_f_d_acceleration_1_1_operator_sign_counts.html#exhale-struct-structopensn-1-1-c-m-f-d-acceleration-1-1-operator-sign-counts"><span class="std std-ref">Struct CMFDAcceleration::OperatorSignCounts</span></a></p></li>
 </ul>
 </section>
 </section>
@@ -173,6 +173,13 @@
 <span class="target" id="classopensn_1_1_c_m_f_d_acceleration_1ad35daf29e8d0bd9edac01f6dea794f7b"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">AllowsPowerIterationConvergence</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">final</span></span><a class="headerlink" href="#_CPPv4NK6opensn16CMFDAcceleration31AllowsPowerIterationConvergenceEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Return whether the most recent acceleration update permits the owning power iteration solver to declare convergence. </p>
 <p>Acceleration schemes can override this when a guarded or rejected update should force at least one additional transport iteration. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn16CMFDAcceleration23ResetConvergenceHistoryEv">
+<span class="target" id="classopensn_1_1_c_m_f_d_acceleration_1a906e9eda82c6544076bd046446f86dc8"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ResetConvergenceHistory</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">final</span></span><a class="headerlink" href="#_CPPv4N6opensn16CMFDAcceleration23ResetConvergenceHistoryEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Called by the owning solver when it continues from an iterate that it computed without this acceleration, such as the update of a failed check without acceleration. </p>
+<p>A method whose convergence gate counts its recent updates starts that count again. </p>
 </dd></dl>
 
 <dl class="cpp function">

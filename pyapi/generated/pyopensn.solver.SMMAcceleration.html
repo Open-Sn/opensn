@@ -122,6 +122,10 @@
 only vacuum and reflecting boundaries (an isotropic boundary is rejected even with zero
 strength), and, with the AAH sweep, <code class="docutils literal notranslate"><span class="pre">l_max_its</span></code> greater than one. The owning solver checks
 these requirements in <code class="docutils literal notranslate"><span class="pre">Initialize()</span></code>.</p>
+<p>SMM returns the eigenvalue of its low-order problem, which differs from the transport
+eigenvalue by the error of the low-order discretization. A power iteration with SMM therefore
+fails the check without acceleration and reports
+<a class="reference internal" href="pyopensn.solver.PowerIterationKEigenSolver.html#pyopensn.solver.PowerIterationKEigenSolver.IsConverged" title="pyopensn.solver.PowerIterationKEigenSolver.IsConverged"><code class="xref py py-meth docutils literal notranslate"><span class="pre">PowerIterationKEigenSolver.IsConverged()</span></code></a> False.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="pyopensn.solver.SMMAcceleration.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pyopensn.solver.SMMAcceleration" title="pyopensn.solver.SMMAcceleration"><span class="pre">pyopensn.solver.SMMAcceleration</span></a></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#pyopensn.solver.SMMAcceleration.__init__" title="Link to this definition"></a></dt>
