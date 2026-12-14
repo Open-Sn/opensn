@@ -880,8 +880,9 @@ exactly as before. Within a typed problem the
 absorption cross section inferred from the total and the scattering matrix
 when the cross sections are loaded subtracts only the transfers between
 groups of the same species, as given by the cross sections' own particle
-types, so a transfer to another species is not counted as scattering and not
-as absorption.
+types. A transfer to another species is not subtracted as scattering: the
+receiving species gains a source (``cross_species_transfer_rate`` below), and
+the sending species keeps the loss in its absorption.
 
 For each species :math:`s` the table holds
 
@@ -1012,9 +1013,11 @@ In a typed problem (see `Typed problems`_ above) each species' table in the
 ``species`` dictionary also holds the five inventory entries, summed over the
 species' own groups: ``initial_inventory``, ``final_inventory``,
 ``predicted_inventory_change``, ``actual_inventory_change``, and
-``inventory_residual``. The predicted change of a species is the timestep
-multiplied by its ``balance``, which includes its
-``cross_species_transfer_rate``; the actual change is ``final_inventory -
+``inventory_residual``. The predicted change of a species is, for the theta
+scheme, the timestep multiplied by its ``balance``, which includes its
+``cross_species_transfer_rate``; for BDF2 it is :math:`\theta_n \Delta t\,`
+times its ``balance`` :math:`+ w (N_s^n - N_s^{n-1})`, with :math:`N_s` the
+inventory of the species' own groups; the actual change is ``final_inventory -
 initial_inventory``, and the residual is the actual minus the predicted change.
 Under BDF2 each species table carries the history term from its own groups'
 inventory, as the total does, so the species entries sum to the total. The theta

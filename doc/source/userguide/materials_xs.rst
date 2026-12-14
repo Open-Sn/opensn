@@ -527,12 +527,14 @@ coincide:
 Absorption follows from the species. If ``SIGMA_A`` is omitted, the absorption
 of group :math:`g` is its total cross section minus the zeroth-moment
 transfers out of :math:`g` into groups of the same species only. A transfer to
-a group of another species is a production of that species, not a loss of
-group :math:`g`. Groups whose species is unknown form one species of their own
+a group of another species is not subtracted as scattering: the receiving
+species gains a source, and the loss of group :math:`g` stays in its
+absorption. Groups whose species is unknown form one species of their own
 and match only each other. A given ``SIGMA_A`` is used as it is: OpenSn does
 not replace it and does not test it against the transfers. In the file above,
-omitting ``SIGMA_A`` gives 0.5 for the neutron group (1.0 - 0.5, the 0.3
-photon yield is not subtracted) and 0.08 for the photon group (0.1 - 0.02).
+omitting ``SIGMA_A`` gives 0.5 for the neutron group (1.0 - 0.5; the 0.3
+photon yield is not subtracted as scattering, so it stays in the absorption)
+and 0.08 for the photon group (0.1 - 0.02).
 
 A file with the section is checked for one thing: fission data must vanish
 outside the neutron groups. This covers ``SIGMA_F``, ``NU_SIGMA_F``, ``NU``,
@@ -565,6 +567,11 @@ An all-unknown list is the same as no list. The following are refused:
 * Materials that assign different species to the same group, in one problem.
   The species of a group is the species any material gives it; materials
   without particle types, or with an unknown entry, take it from the others.
+* Fission data of a material or an input without particle types, when it takes
+  the species of the others (in ``Combine``) or of the problem, outside the
+  neutron groups. The same rule as for a typed file applies: that data must
+  vanish outside the neutron groups of the combination or of the problem. The
+  problem error names the block.
 * A typed material with fewer groups than the problem simulates. A material
   with more groups is read for its first groups only, as for any other
   material, and the species of the extra groups are ignored.
