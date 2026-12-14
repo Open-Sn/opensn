@@ -38,11 +38,13 @@ void
 CBCD_FLUDSCommonData::CopyFlattenedNodeIndexToDevice(const SpatialDiscretization& sdm)
 {
 }
+#endif
 
 void
 CBCD_FLUDSCommonData::DeallocateDeviceMemory()
 {
+  device_cell_face_node_map_ = nullptr;
+  device_cell_face_node_map_memory_.reset();
 }
-#endif
 
 } // namespace opensn

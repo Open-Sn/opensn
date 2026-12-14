@@ -5,6 +5,7 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/spds.h"
 #include <cstdint>
+#include <memory>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -101,7 +102,16 @@ private:
   bool global_sweep_metadata_built_ = false;
   bool global_sweep_metadata_set_ = false;
   std::vector<GlobalSweepEdge> global_edges_;
-  /// Levelized SPLS structure on GPU (only visible to GPU implementation).
+  /**
+   * Owner of the device copy of the levelized SPLS structure.
+   *
+   * In GPU builds, CopySPLSDataOnDevice() sets it to a caribou::DeviceMemory<std::uint32_t>.
+   * caribou frees the memory and removes its bytes from the device memory count when the last
+   * owner is released. The type is erased so that CPU-only builds can compile this header without
+   * caribou.
+   */
+  std::shared_ptr<void> device_levelized_spls_memory_;
+  /// Levelized SPLS structure on GPU. Non-owning pointer into device_levelized_spls_memory_.
   std::uint32_t* device_levelized_spls_ = nullptr;
   /// Per-level offset into the contiguous level data.
   std::vector<std::uint64_t> contiguous_offset_;
