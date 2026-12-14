@@ -302,6 +302,9 @@ WrapPostprocessors(py::module& post)
         incoming current.
     boundaries : List[str], required
         Names of the boundaries to restrict the computation to. At least one is required.
+        These are the names the problem accepts, so an orthogonal RZ mesh uses 'rmin', 'rmax',
+        'zmin', and 'zmax'. In RZ and 1D spherical geometry, values are physical and include the
+        full angular extent, as in ComputeLeakage.
     logical_volumes : List[LogicalVolume], optional
         Logical volumes restricting the selected boundary faces. A face is selected, whole,
         when its centroid is inside the logical volume. Each logical volume gives one result

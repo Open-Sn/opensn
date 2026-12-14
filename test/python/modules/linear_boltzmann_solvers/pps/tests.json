@@ -378,5 +378,77 @@
         "abs_tol": 1.0e-9
       }
     ]
+  },
+  {
+    "file": "surface_pps_curvilinear.py",
+    "comment": "SurfacePostprocessor in RZ and 1D spherical geometry in physical units: incoming current and average against the exact isotropic solution, zero net current, and net leakage against ComputeLeakage and the balance table",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "ErrorCode",
+        "error_code": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_RZ_INCOMING_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_RZ_AVG_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_RZ_NET_OVER_OUTGOING=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_RZ_LEAKAGE_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_RZ_BALANCE_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-8
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_SPH_INCOMING_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_SPH_AVG_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_SPH_NET_OVER_OUTGOING=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_SPH_LEAKAGE_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_SPH_BALANCE_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-8
+      }
+    ]
   }
 ]

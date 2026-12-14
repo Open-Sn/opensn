@@ -848,6 +848,11 @@ evaluated:
 * ``"net"`` — net outward current: the outgoing partial current plus the signed
   (negative) incoming partial current. A negative net value means net inflow.
 
+In RZ and 1D spherical geometry, integrals, extrema, and areas are physical.
+They include the full angular extent of the geometry (the measure is
+:math:`2\pi r` in RZ and :math:`4\pi r^2` in 1D spherical geometry), as
+:py:meth:`ComputeLeakage` does.
+
 Spatial Restriction
 -------------------
 
@@ -861,6 +866,9 @@ A surface postprocessor must be restricted to one or more boundaries:
       current_type="net",
       boundaries=["xmin", "xmax"],
    )
+
+Boundary names are the names the problem accepts in its boundary conditions.
+On an orthogonal RZ mesh they are ``rmin``, ``rmax``, ``zmin``, and ``zmax``.
 
 Optionally, restrict computation to one or more logical volumes to evaluate
 only a portion of the specified boundaries:

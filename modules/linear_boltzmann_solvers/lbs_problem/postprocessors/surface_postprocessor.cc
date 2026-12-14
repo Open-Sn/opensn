@@ -3,6 +3,7 @@
 
 #include "modules/linear_boltzmann_solvers/lbs_problem/postprocessors/surface_postprocessor.h"
 #include "framework/math/spatial_discretization/finite_element/finite_element_data.h"
+#include "framework/math/spatial_weight_function.h"
 #include "framework/runtime.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include <cstdint>
@@ -99,14 +100,13 @@ SurfacePostprocessor::SurfacePostprocessor(const InputParameters& params)
   if (boundary_names_.empty())
     throw std::invalid_argument("'boundaries' must contain at least one boundary name");
 
-  const auto& grid = do_problem_->GetGrid();
-  const auto& bnd_id_map = grid->GetBoundaryNameMap();
-  for (auto& name : boundary_names_)
+  // Resolve names as the problem does, so RZ meshes use rmin, rmax, zmin, and zmax.
+  for (const auto& name : boundary_names_)
   {
-    const auto it = bnd_id_map.find(name);
-    if (it == bnd_id_map.end())
+    const auto bid = do_problem_->FindBoundaryID(name);
+    if (not bid.has_value())
       throw std::invalid_argument("Unknown boundary name '" + name + "'");
-    boundary_ids_.push_back(it->second);
+    boundary_ids_.push_back(bid.value());
   }
 
   if (selected_group_.has_value() && selected_groupset_.has_value())
@@ -312,9 +312,14 @@ SurfacePostprocessor::ComputeIntegral(const std::vector<SideFace>& side_faces)
     }
   }
 
+  // Report physical rates: curvilinear unit integrals omit the angular extent (2*pi in RZ).
+  const double measure_scale = IntegralMeasureScale(grid->GetCoordinateSystem());
   std::vector<double> global_integral(groups_.size(), 0.0);
   for (std::size_t i = 0; i < local_integral.size(); ++i)
+  {
     mpi_comm.all_reduce(local_integral[i], global_integral[i], mpi::op::sum<double>());
+    global_integral[i] *= measure_scale;
+  }
 
   return global_integral;
 }
@@ -359,9 +364,14 @@ SurfacePostprocessor::ComputeMin(const std::vector<SideFace>& side_faces)
     }
   }
 
+  // The measure scale is positive, so it does not change which face gives the extremum.
+  const double measure_scale = IntegralMeasureScale(grid->GetCoordinateSystem());
   std::vector<double> global_values(groups_.size(), 0.0);
   for (std::size_t i = 0; i < local_values.size(); ++i)
+  {
     mpi_comm.all_reduce(local_values[i], global_values[i], mpi::op::min<double>());
+    global_values[i] *= measure_scale;
+  }
 
   return global_values;
 }
@@ -406,9 +416,14 @@ SurfacePostprocessor::ComputeMax(const std::vector<SideFace>& side_faces)
     }
   }
 
+  // The measure scale is positive, so it does not change which face gives the extremum.
+  const double measure_scale = IntegralMeasureScale(grid->GetCoordinateSystem());
   std::vector<double> global_values(groups_.size(), 0.0);
   for (std::size_t i = 0; i < local_values.size(); ++i)
+  {
     mpi_comm.all_reduce(local_values[i], global_values[i], mpi::op::max<double>());
+    global_values[i] *= measure_scale;
+  }
 
   return global_values;
 }

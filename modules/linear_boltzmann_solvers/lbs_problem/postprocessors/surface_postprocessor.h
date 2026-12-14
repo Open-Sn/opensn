@@ -72,9 +72,9 @@ private:
   CurrentType current_type_;
   /// Computed postprocessed values
   std::vector<std::vector<double>> values_;
-  /// Selected group (-1 means not selected)
+  /// Selected group, if the computation is restricted to one group
   std::optional<unsigned int> selected_group_;
-  /// Selected groupset (-1 means not selected)
+  /// Selected groupset, if the computation is restricted to one groupset
   std::optional<unsigned int> selected_groupset_;
 
 public:
