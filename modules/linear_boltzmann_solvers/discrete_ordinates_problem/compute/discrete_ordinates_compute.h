@@ -52,7 +52,9 @@ struct SpeciesBalanceTable
   /// infinity.
   std::optional<double> csda_energy_balance;
   /// The inventory terms of BalanceTable over the species' own groups, in time-dependent mode; the
-  /// predicted change is the timestep times the species' balance.
+  /// predicted change is the timestep times the species' balance, or, for a BDF2 step, theta_n dt
+  /// times the species' balance plus w (N_s^n - N_s^{n-1}), with N_s the inventory of the species'
+  /// own groups (see TransientSolver::ComputeBalanceTable).
   std::optional<double> initial_inventory;
   std::optional<double> final_inventory;
   std::optional<double> predicted_inventory_change;

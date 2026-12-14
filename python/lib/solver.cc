@@ -3005,7 +3005,10 @@ WrapTransient(py::module& slv)
           absorption_rate - outflow_rate``. For a timestep each species' dictionary also
           holds the five inventory entries below, summed over the species' own groups, with
           ``predicted_inventory_change`` the timestep multiplied by the species'
-          ``balance``.
+          ``balance``. For ``time_scheme="bdf2"`` it is :math:`\theta_n \Delta t\,` times
+          the species' ``balance`` :math:`+ w (N_s^n - N_s^{n-1})`, with :math:`N_s^n` and
+          :math:`N_s^{n-1}` the inventories of the species' groups at the start of this step
+          and of the previous one (see ``predicted_inventory_change``).
         - ``initial_inventory``:
           Total particle inventory at the start of the timestep, computed as
           ``integral (1 / v_g) * phi_old dV`` summed over groups and the full domain.
