@@ -862,6 +862,30 @@ a boundary that was reflecting in that step raise an error. Outgoing currents
 remain available. After a step with :math:`\theta = 1`, the currents are at the
 end of the step.
 
+The postprocessor combines the outgoing currents tallied by the sweeps of the
+last solve with the incoming angular flux those sweeps used. A solve that stores
+the angular flux records that incoming angular flux. Without a stored angular
+flux, there is no record, and the postprocessor reads the incoming angular flux
+from the boundaries as they are when ``Execute()`` runs. The incoming and
+outgoing currents then disagree in the following cases, which raise no error:
+
+* The boundary conditions were changed, for example with
+  ``SetBoundaryOptions``, after the solve. Store the angular flux, or solve
+  again before computing incoming or net currents.
+* The solve used ``use_source_moments``. Its sweeps took no incoming angular
+  flux from boundary sources, but the boundaries still hold them. A stored
+  angular flux records zero for them.
+
+Replacing the stored angular flux, with ``ZeroPsi``, ``ReadAngularFluxes``, or
+restart data, discards the record but not the outgoing tallies, which keep the
+values of the last sweep, or zero if no sweep has run. The currents then do not
+describe the new angular flux. Solve again before computing them.
+
+A time step that fails after its sweeps began to overwrite the stored angular
+flux leaves an angular flux that mixes two time levels. ``Execute()`` then
+raises an error for every current type, on every rank, until a solve completes,
+``ZeroPsi`` is called, or restart data replace the angular flux.
+
 Spatial Restriction
 -------------------
 
