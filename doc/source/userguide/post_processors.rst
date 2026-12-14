@@ -956,7 +956,11 @@ Results
 -------
 
 After calling ``Execute()``, retrieve results with ``GetValue()``. The return
-value is a list of lists indexed as ``result[region][column]``.
+value is a list of lists indexed as ``result[region][column]``. It is a copy of
+the values of the last successful ``Execute()`` and is the same on every rank.
+Before the first ``Execute()`` every value is zero. An ``Execute()`` that raises
+an error leaves the values of the previous call, so ``GetValue()`` then does not
+describe the current solution.
 
 Result columns use compact, zero-based indices for each group restriction
 rather than global group numbers:

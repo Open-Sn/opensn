@@ -351,6 +351,10 @@ WrapPostprocessors(py::module& post)
     Rows correspond to the logical volumes, or to a single row for the whole surface if no
     logical volumes are given. Columns correspond to the selected groups in order: all groups,
     the single selected group, or the groups of the selected groupset.
+
+    The result is a copy of the values of the last successful Execute() and is the same on every
+    rank. Before the first Execute() every value is zero. An Execute() that raises leaves the
+    values of the previous call, so check that Execute() succeeded before using the result.
     )"
   );
   // clang-format on
