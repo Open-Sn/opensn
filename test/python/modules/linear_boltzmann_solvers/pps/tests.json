@@ -453,7 +453,7 @@
   },
   {
     "file": "surface_pps_transient.py",
-    "comment": "SurfacePostprocessor after a Crank-Nicolson step: incoming current at the sweep time against the quadrature value and the transient balance table, rejection on a reflecting boundary, then a backward Euler step",
+    "comment": "SurfacePostprocessor after a Crank-Nicolson step: incoming current at the sweep time against the quadrature value and the transient balance table, rejection on a reflecting boundary, then a backward Euler step, and rejection after a step that failed after its sweeps",
     "num_procs": 2,
     "weight_class": "short",
     "checks": [
@@ -482,6 +482,12 @@
       {
         "type": "KeyValuePair",
         "key": "SPP_TD_CN_REFLECTING_REJECTED=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_TD_MIXED_REJECTED=",
         "goldvalue": 1,
         "abs_tol": 0
       },

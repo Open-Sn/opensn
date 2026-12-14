@@ -23,6 +23,12 @@ namespace opensn
  * The values come from the last solve of the problem: the outflow tallies of its sweeps, and the
  * incoming angular flux that it recorded, or the one on the boundaries if it recorded none. After a
  * time step with theta < 1 they are at t^{n+theta}, the time of the sweeps.
+ *
+ * Without a record, which a solve makes only when it stores the angular flux, the incoming angular
+ * flux on the boundaries differs from what the solve used if the boundaries were changed after the
+ * solve or the solve used source moments. Replacing the stored angular flux (ZeroPsi(), reading
+ * angular flux or restart data) discards the record but keeps the outflow tallies of the last
+ * sweep. Neither case is detected.
  */
 class SurfacePostprocessor
 {
@@ -61,6 +67,11 @@ public:
    * \throw std::invalid_argument on every rank for an incoming or net current on a boundary that
    *        was reflecting in a time step with theta < 1 that produced the solution, because its
    *        recorded incoming angular flux is not at the time of the sweeps.
+   * \throw std::invalid_argument on every rank if the stored angular flux mixes two time levels
+   *        on any rank (DiscreteOrdinatesProblem::IsAngularFluxMixed()), as a time step that failed
+   *        after its sweeps began to overwrite it leaves it.
+   *
+   * A call that throws leaves the values of the previous call.
    */
   void Execute();
 
@@ -83,10 +94,10 @@ private:
   std::vector<SurfacePostprocessor::SideFace>
   GetLogicalVolumeSides(const std::vector<SideFace>& all_side_faces,
                         std::shared_ptr<LogicalVolume> log_vol);
-  std::vector<double> ComputeIntegral(const std::vector<SideFace>& side_faces);
-  std::vector<double> ComputeMin(const std::vector<SideFace>& side_faces);
-  std::vector<double> ComputeMax(const std::vector<SideFace>& side_faces);
-  std::vector<double> ComputeAvg(const std::vector<SideFace>& side_faces);
+  /// Adds the local currents of `side_faces` to `values`, one per selected group, by value type.
+  void AccumulateLocalCurrents(const std::vector<SideFace>& side_faces, double* values);
+  /// Local physical area of `side_faces`.
+  double ComputeLocalArea(const std::vector<SideFace>& side_faces) const;
 
   std::shared_ptr<DiscreteOrdinatesProblem> do_problem_;
   /// Boundary names, as given

@@ -278,31 +278,81 @@ SurfacePostprocessor::Execute()
           "incoming current is not at the time of the outflow. Compute the outgoing current, or "
           "compute incoming and net currents after a step with theta = 1.");
 
-  for (unsigned int i = 0; i < side_faces_.size(); ++i)
+  // Compute the local values of every region, then reduce them all at once. The last entry flags
+  // a stored angular flux that mixes two time levels (IsAngularFluxMixed()), which is local, so
+  // that every rank learns whether any rank has it from the same reduction.
+  const auto num_regions = side_faces_.size();
+  const auto num_groups = groups_.size();
+  const auto num_values = num_regions * num_groups;
+  const bool mixed = do_problem_->IsAngularFluxMixed();
+  std::vector<double> local;
+  std::vector<double> global;
+  bool mixed_on_any_rank = false;
+  switch (value_type_)
   {
-    switch (value_type_)
+    case ValueType::INTEGRAL:
+    case ValueType::AVERAGE:
     {
-      case ValueType::INTEGRAL:
-        values_[i] = ComputeIntegral(side_faces_[i]);
-        break;
-
-      case ValueType::MAX:
-        values_[i] = ComputeMax(side_faces_[i]);
-        break;
-
-      case ValueType::MIN:
-        values_[i] = ComputeMin(side_faces_[i]);
-        break;
-
-      case ValueType::AVERAGE:
-        values_[i] = ComputeAvg(side_faces_[i]);
-        break;
+      // For an average, the areas follow the integrals.
+      const bool average = value_type_ == ValueType::AVERAGE;
+      local.assign(num_values + (average ? num_regions : 0) + 1, 0.0);
+      for (std::size_t i = 0; i < num_regions; ++i)
+      {
+        AccumulateLocalCurrents(side_faces_[i], &local[i * num_groups]);
+        if (average)
+          local[num_values + i] = ComputeLocalArea(side_faces_[i]);
+      }
+      local.back() = mixed ? 1.0 : 0.0;
+      global.resize(local.size());
+      mpi_comm.all_reduce(
+        local.data(), static_cast<int>(local.size()), global.data(), mpi::op::sum<double>());
+      mixed_on_any_rank = global.back() > 0.0;
+      break;
     }
+    case ValueType::MAX:
+    case ValueType::MIN:
+    {
+      // Each rank contributes +/-infinity to a region that has no local faces.
+      const bool is_max = value_type_ == ValueType::MAX;
+      const double inf = std::numeric_limits<double>::infinity();
+      local.assign(num_values + 1, is_max ? -inf : inf);
+      for (std::size_t i = 0; i < num_regions; ++i)
+        AccumulateLocalCurrents(side_faces_[i], &local[i * num_groups]);
+      // The flag is the extremum of 1 or 0, negated for a minimum.
+      local.back() = mixed ? (is_max ? 1.0 : -1.0) : 0.0;
+      global.resize(local.size());
+      if (is_max)
+        mpi_comm.all_reduce(
+          local.data(), static_cast<int>(local.size()), global.data(), mpi::op::max<double>());
+      else
+        mpi_comm.all_reduce(
+          local.data(), static_cast<int>(local.size()), global.data(), mpi::op::min<double>());
+      mixed_on_any_rank = global.back() != 0.0;
+      break;
+    }
+  }
+
+  if (mixed_on_any_rank)
+    throw std::invalid_argument(
+      "SurfacePostprocessor: a time step failed after its sweeps began to overwrite the angular "
+      "flux, so the stored solution mixes two time levels. Complete a solve before computing "
+      "surface currents.");
+
+  // Report physical rates: curvilinear unit integrals omit the angular extent (2*pi in RZ). The
+  // scale is positive, so it does not change which face gives an extremum. The areas are physical
+  // already.
+  const double measure_scale = IntegralMeasureScale(do_problem_->GetGrid()->GetCoordinateSystem());
+  for (std::size_t i = 0; i < num_regions; ++i)
+  {
+    const double area = value_type_ == ValueType::AVERAGE ? global[num_values + i] : 1.0;
+    for (std::size_t k = 0; k < num_groups; ++k)
+      values_[i][k] = area > 0.0 ? measure_scale * global[i * num_groups + k] / area : 0.0;
   }
 }
 
-std::vector<double>
-SurfacePostprocessor::ComputeIntegral(const std::vector<SideFace>& side_faces)
+void
+SurfacePostprocessor::AccumulateLocalCurrents(const std::vector<SideFace>& side_faces,
+                                              double* values)
 {
   const auto& sdm = do_problem_->GetSpatialDiscretization();
   const auto& grid = sdm.GetGrid();
@@ -313,190 +363,60 @@ SurfacePostprocessor::ComputeIntegral(const std::vector<SideFace>& side_faces)
   const DiscreteOrdinatesProblem* record =
     do_problem_->HasBoundaryInflow() ? do_problem_.get() : nullptr;
 
-  std::vector<double> local_integral(groups_.size(), 0.0);
   for (const auto [cell_id, face_idx] : side_faces)
   {
     const auto& cell = grid->GetLocalCell(cell_id);
     const auto& cell_mapping = sdm.GetCellMapping(cell);
     const auto& outflow_view = cell_outflow_views[cell.local_id];
-    const auto& fe_intgrl_values = unit_cell_matrices[cell.local_id];
-    const auto& IntS_shapeI = fe_intgrl_values.intS_shapeI;
-
+    const auto& IntS_shapeI = unit_cell_matrices[cell.local_id].intS_shapeI;
     const auto& face = cell.faces[face_idx];
-    const auto& bndry = sweep_boundaries.at(face.neighbor_id);
+    auto& bndry = *sweep_boundaries.at(face.neighbor_id);
     for (std::size_t k = 0; k < groups_.size(); ++k)
     {
       const auto g = groups_[k];
       const auto& groupset = groupsets[groupset_ids_[k]];
 
-      if (current_type_ == CurrentType::INCOMING)
-        local_integral[k] += ComputeInflow(
-          record, groupset, cell, cell_mapping, *bndry, IntS_shapeI, face, face_idx, g);
-      else if (current_type_ == CurrentType::OUTGOING)
-        local_integral[k] += outflow_view.Get(face_idx, g);
-      else if (current_type_ == CurrentType::NET)
-        local_integral[k] +=
-          outflow_view.Get(face_idx, g) +
-          ComputeInflow(
-            record, groupset, cell, cell_mapping, *bndry, IntS_shapeI, face, face_idx, g);
+      double current = 0.0;
+      if (current_type_ != CurrentType::INCOMING)
+        current += outflow_view.Get(face_idx, g);
+      if (current_type_ != CurrentType::OUTGOING)
+        current += ComputeInflow(
+          record, groupset, cell, cell_mapping, bndry, IntS_shapeI, face, face_idx, g);
+
+      switch (value_type_)
+      {
+        case ValueType::INTEGRAL:
+        case ValueType::AVERAGE:
+          values[k] += current;
+          break;
+        case ValueType::MAX:
+          values[k] = std::max(values[k], current);
+          break;
+        case ValueType::MIN:
+          values[k] = std::min(values[k], current);
+          break;
+      }
     }
   }
-
-  // Report physical rates: curvilinear unit integrals omit the angular extent (2*pi in RZ).
-  const double measure_scale = IntegralMeasureScale(grid->GetCoordinateSystem());
-  std::vector<double> global_integral(groups_.size(), 0.0);
-  for (std::size_t i = 0; i < local_integral.size(); ++i)
-  {
-    mpi_comm.all_reduce(local_integral[i], global_integral[i], mpi::op::sum<double>());
-    global_integral[i] *= measure_scale;
-  }
-
-  return global_integral;
 }
 
-std::vector<double>
-SurfacePostprocessor::ComputeMin(const std::vector<SideFace>& side_faces)
+double
+SurfacePostprocessor::ComputeLocalArea(const std::vector<SideFace>& side_faces) const
 {
   const auto& sdm = do_problem_->GetSpatialDiscretization();
   const auto& grid = sdm.GetGrid();
-  const auto& sweep_boundaries = do_problem_->GetSweepBoundaries();
-  const auto& cell_outflow_views = do_problem_->GetCellOutflowViews();
-  const auto& unit_cell_matrices = do_problem_->GetUnitCellMatrices();
-  const auto& groupsets = do_problem_->GetGroupsets();
-  const DiscreteOrdinatesProblem* record =
-    do_problem_->HasBoundaryInflow() ? do_problem_.get() : nullptr;
+  const auto coord = sdm.GetSpatialWeightingFunction();
 
-  std::vector<double> local_values(groups_.size(), std::numeric_limits<double>::infinity());
-  for (const auto [cell_id, face_idx] : side_faces)
-  {
-    const auto& cell = grid->GetLocalCell(cell_id);
-    const auto& cell_mapping = sdm.GetCellMapping(cell);
-    const auto& outflow_view = cell_outflow_views[cell.local_id];
-    const auto& fe_intgrl_values = unit_cell_matrices[cell.local_id];
-    const auto& IntS_shapeI = fe_intgrl_values.intS_shapeI;
-
-    const auto& face = cell.faces[face_idx];
-    const auto& bndry = sweep_boundaries.at(face.neighbor_id);
-    for (std::size_t k = 0; k < groups_.size(); ++k)
-    {
-      const auto g = groups_[k];
-      const auto& groupset = groupsets[groupset_ids_[k]];
-
-      if (current_type_ == CurrentType::INCOMING)
-        local_values[k] =
-          std::min(local_values[k],
-                   ComputeInflow(
-                     record, groupset, cell, cell_mapping, *bndry, IntS_shapeI, face, face_idx, g));
-      else if (current_type_ == CurrentType::OUTGOING)
-        local_values[k] = std::min(local_values[k], outflow_view.Get(face_idx, g));
-      else if (current_type_ == CurrentType::NET)
-        local_values[k] = std::min(
-          local_values[k],
-          outflow_view.Get(face_idx, g) +
-            ComputeInflow(
-              record, groupset, cell, cell_mapping, *bndry, IntS_shapeI, face, face_idx, g));
-    }
-  }
-
-  // The measure scale is positive, so it does not change which face gives the extremum.
-  const double measure_scale = IntegralMeasureScale(grid->GetCoordinateSystem());
-  std::vector<double> global_values(groups_.size(), 0.0);
-  for (std::size_t i = 0; i < local_values.size(); ++i)
-  {
-    mpi_comm.all_reduce(local_values[i], global_values[i], mpi::op::min<double>());
-    global_values[i] *= measure_scale;
-  }
-
-  return global_values;
-}
-
-std::vector<double>
-SurfacePostprocessor::ComputeMax(const std::vector<SideFace>& side_faces)
-{
-  const auto& sdm = do_problem_->GetSpatialDiscretization();
-  const auto& grid = sdm.GetGrid();
-  const auto& sweep_boundaries = do_problem_->GetSweepBoundaries();
-  const auto& cell_outflow_views = do_problem_->GetCellOutflowViews();
-  const auto& unit_cell_matrices = do_problem_->GetUnitCellMatrices();
-  const auto& groupsets = do_problem_->GetGroupsets();
-  const DiscreteOrdinatesProblem* record =
-    do_problem_->HasBoundaryInflow() ? do_problem_.get() : nullptr;
-
-  std::vector<double> local_values(groups_.size(), -std::numeric_limits<double>::infinity());
-  for (const auto [cell_id, face_idx] : side_faces)
-  {
-    const auto& cell = grid->GetLocalCell(cell_id);
-    const auto& cell_mapping = sdm.GetCellMapping(cell);
-    const auto& outflow_view = cell_outflow_views[cell.local_id];
-    const auto& fe_intgrl_values = unit_cell_matrices[cell.local_id];
-    const auto& IntS_shapeI = fe_intgrl_values.intS_shapeI;
-
-    const auto& face = cell.faces[face_idx];
-    const auto& bndry = sweep_boundaries.at(face.neighbor_id);
-    for (std::size_t k = 0; k < groups_.size(); ++k)
-    {
-      const auto g = groups_[k];
-      const auto& groupset = groupsets[groupset_ids_[k]];
-
-      if (current_type_ == CurrentType::INCOMING)
-        local_values[k] =
-          std::max(local_values[k],
-                   ComputeInflow(
-                     record, groupset, cell, cell_mapping, *bndry, IntS_shapeI, face, face_idx, g));
-      else if (current_type_ == CurrentType::OUTGOING)
-        local_values[k] = std::max(local_values[k], outflow_view.Get(face_idx, g));
-      else if (current_type_ == CurrentType::NET)
-        local_values[k] = std::max(
-          local_values[k],
-          outflow_view.Get(face_idx, g) +
-            ComputeInflow(
-              record, groupset, cell, cell_mapping, *bndry, IntS_shapeI, face, face_idx, g));
-    }
-  }
-
-  // The measure scale is positive, so it does not change which face gives the extremum.
-  const double measure_scale = IntegralMeasureScale(grid->GetCoordinateSystem());
-  std::vector<double> global_values(groups_.size(), 0.0);
-  for (std::size_t i = 0; i < local_values.size(); ++i)
-  {
-    mpi_comm.all_reduce(local_values[i], global_values[i], mpi::op::max<double>());
-    global_values[i] *= measure_scale;
-  }
-
-  return global_values;
-}
-
-std::vector<double>
-SurfacePostprocessor::ComputeAvg(const std::vector<SideFace>& side_faces)
-{
-  const auto& sdm = do_problem_->GetSpatialDiscretization();
-  const auto& grid = sdm.GetGrid();
-  auto coord = sdm.GetSpatialWeightingFunction();
-
-  double local_weighted_area = 0.0;
+  double area = 0.0;
   for (const auto [cell_id, face_idx] : side_faces)
   {
     const auto& cell = grid->GetLocalCell(cell_id);
     const auto& cell_mapping = sdm.GetCellMapping(cell);
     const auto fe_face_data = cell_mapping.MakeSurfaceFiniteElementData(face_idx);
-
     for (const std::size_t qp : fe_face_data.GetQuadraturePointIndices())
-      local_weighted_area += coord(fe_face_data.QPointXYZ(qp)) * fe_face_data.JxW(qp);
+      area += coord(fe_face_data.QPointXYZ(qp)) * fe_face_data.JxW(qp);
   }
-  double global_weighted_area = 0.0;
-  mpi_comm.all_reduce(local_weighted_area, global_weighted_area, mpi::op::sum<double>());
-
-  auto global_weighted_integral = ComputeIntegral(side_faces);
-
-  std::vector<double> values(groups_.size());
-  for (std::size_t i = 0; i < global_weighted_integral.size(); ++i)
-  {
-    if (global_weighted_area > 0.0)
-      values[i] = global_weighted_integral[i] / global_weighted_area;
-    else
-      values[i] = 0.0;
-  }
-  return values;
+  return area;
 }
 
 std::vector<std::vector<double>>
