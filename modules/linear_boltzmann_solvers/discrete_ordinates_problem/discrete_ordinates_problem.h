@@ -247,9 +247,12 @@ public:
    * Records the incoming angular flux of the stored solution on every boundary face node of the
    * local cells, for each direction that enters the domain in the sweeps: 0 for a vacuum boundary,
    * the boundary-source value, and the reflected angular flux of the final iterate for a reflecting
-   * boundary. Solvers call it when a solve completes, before an adjoint solution is reoriented, so
-   * the record is indexed by sweep direction and holds the values of that solve whatever the
-   * boundaries are changed to afterward. Does nothing without a stored angular flux. Local.
+   * boundary. After a time step with theta < 1 the final iterate is psi^{n+1}, so a reflecting
+   * boundary records instead the incoming angular flux it holds from the final sweep, the
+   * reflection of psi^{n+theta}. Solvers call it when a solve completes, before an adjoint solution
+   * is reoriented, so the record is indexed by sweep direction and holds the values of that solve
+   * whatever the boundaries are changed to afterward. Does nothing without a stored angular flux.
+   * Local.
    *
    * The completed solve wrote the whole stored angular flux, so this also ends a mixed angular
    * flux (IsAngularFluxMixed()).
@@ -266,8 +269,9 @@ public:
    * Whether the boundary inflow record is at the time of the stored angular flux. A time step with
    * theta < 1 records it at t^{n+theta}, where its sweeps evaluated the boundaries, while the
    * stored angular flux is at t^{n+1}: boundary sources then hold their value at t^{n+theta}, and
-   * reflecting boundaries the reflection of psi^{n+1}, which is not what the sweeps used. True for
-   * steady-state solves and for time steps with theta = 1.
+   * reflecting boundaries the reflection of psi^{n+theta}. The record then matches the outflow
+   * tallies of the sweeps but not the stored angular flux. True for steady-state solves and for
+   * time steps with theta = 1.
    */
   bool IsBoundaryInflowAtSolutionTime() const { return boundary_inflow_at_solution_time_; }
 
