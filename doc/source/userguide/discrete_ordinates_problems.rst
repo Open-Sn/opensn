@@ -1346,13 +1346,11 @@ solve change the result.
 
 After a time step with ``theta < 1``, the sweeps solve for the angular flux at
 :math:`t^{n+\theta}`, so the leakage is at that time, not at the end of the
-step. Without a stored angular flux, a time-dependent boundary source is read
-at :math:`t^{n+1}` while the outflow is at :math:`t^{n+\theta}`, and this is
-not detected. Use ``theta = 1`` (backward
-Euler or BDF2) or ``save_angular_flux=True`` when the leakage of a transient
-step matters. ``ComputeLeakage()`` also rejects an angular flux left mixed by a
-time step that failed after its sweeps began to overwrite it, until a solve
-completes.
+step. Time-dependent mode stores the angular flux, so every completed time step
+records the incident fluxes its sweeps used, including those of time-dependent
+boundary sources and reflecting boundaries. ``ComputeLeakage()`` rejects an
+angular flux left mixed by a time step that failed after its sweeps began to
+overwrite it, until a solve completes.
 
 Writing and Reading Transport State
 ===================================

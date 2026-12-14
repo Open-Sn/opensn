@@ -2092,10 +2092,9 @@ WrapLBS(py::module& slv)
     angular flux, the incoming current is read from the boundaries as they are now.
 
     After a time step with ``theta < 1`` the sweeps solve for the angular flux at
-    :math:`t^{n+\theta}`, so the leakage is at that time, not at the end of the step. Without a
-    stored angular flux the step leaves no record, so a time-dependent boundary source is read at
-    :math:`t^{n+1}` while the outflow is at :math:`t^{n+\theta}`. This is not detected. Use
-    ``theta = 1`` or a stored angular flux to avoid it.
+    :math:`t^{n+\theta}`, so the leakage is at that time, not at the end of the step.
+    Time-dependent mode stores the angular flux, so every completed time step records the incoming
+    angular flux its sweeps used, including that of time-dependent boundary sources.
 
     Collective. Every rank must call it with the same boundaries.
 
