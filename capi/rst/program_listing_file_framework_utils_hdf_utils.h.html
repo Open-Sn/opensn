@@ -102,6 +102,9 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">H5FileHandle</span>
 <span class="p">{</span>
 <span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Holds no file.</span>
+<span class="w">  </span><span class="n">H5FileHandle</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span>
+
 <span class="w">  </span><span class="k">explicit</span><span class="w"> </span><span class="n">H5FileHandle</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">hid_t</span><span class="w"> </span><span class="n">file_id</span><span class="p">)</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">file_id_</span><span class="p">(</span><span class="n">file_id</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span>
 
 <span class="w">  </span><span class="n">H5FileHandle</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">H5FileHandle</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
