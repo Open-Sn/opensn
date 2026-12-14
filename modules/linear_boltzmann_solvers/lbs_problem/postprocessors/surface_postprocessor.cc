@@ -264,20 +264,6 @@ SurfacePostprocessor::CreateEnergyRestriction()
 void
 SurfacePostprocessor::Execute()
 {
-  // After a time step with theta < 1, the sweeps and their outflow tallies are at t^{n+theta}. The
-  // recorded incoming angular flux of a boundary source is at that time too, but that of a
-  // reflecting boundary is the reflection of psi^{n+1}, not what the sweeps used. The boundaries
-  // and their recorded types are the same on every rank, so every rank takes the same decision.
-  if (current_type_ != CurrentType::OUTGOING and do_problem_->HasBoundaryInflow() and
-      not do_problem_->IsBoundaryInflowAtSolutionTime())
-    for (std::size_t b = 0; b < boundary_ids_.size(); ++b)
-      if (do_problem_->GetBoundaryInflowType(boundary_ids_[b]) == LBSBoundaryType::REFLECTING)
-        throw std::invalid_argument(
-          "SurfacePostprocessor: boundary '" + boundary_names_[b] +
-          "' was reflecting in the time step with theta < 1 that produced the solution, so its "
-          "incoming current is not at the time of the outflow. Compute the outgoing current, or "
-          "compute incoming and net currents after a step with theta = 1.");
-
   // Compute the local values of every region, then reduce them all at once. The last entry flags
   // a stored angular flux that mixes two time levels (IsAngularFluxMixed()), which is local, so
   // that every rank learns whether any rank has it from the same reduction.

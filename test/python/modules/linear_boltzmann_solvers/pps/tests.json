@@ -481,9 +481,15 @@
       },
       {
         "type": "KeyValuePair",
-        "key": "SPP_TD_CN_REFLECTING_REJECTED=",
-        "goldvalue": 1,
-        "abs_tol": 0
+        "key": "SPP_TD_CN_BALANCE_ALL_INFLOW_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_TD_CN_REFLECTING_NET_OVER_OUTGOING=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-8
       },
       {
         "type": "KeyValuePair",

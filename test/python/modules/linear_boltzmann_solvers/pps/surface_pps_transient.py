@@ -16,9 +16,9 @@ are at t = 0.5, where the source is active, and the problem ends the step at t =
 - The transient balance table evaluates the rates at t = 0.5. Its inflow rate equals the incoming
   current on the non-reflecting boundaries plus the outflow through the reflecting boundary, and
   its outflow rate equals the outgoing current through every boundary.
-- The incoming current on the reflecting boundary is recorded as the reflection of psi^{n+1}, not
-  what the sweeps used at t = 0.5, so incoming and net currents on xmax must raise ValueError on
-  every rank. The outgoing current must not.
+- The incoming current on the reflecting boundary is the reflection of psi^{n+1/2}, which the
+  sweeps used, not of the stored psi^{n+1}. The net current on xmax must then vanish, and the
+  incoming current over all four boundaries must equal the inflow rate of the balance table.
 
 The second step is backward Euler (theta = 1). Its sweeps are at t = 2, where the source is off.
 The incoming current on xmin must be zero, and the net current on xmax must vanish.
@@ -131,14 +131,9 @@ if __name__ == "__main__":
     balance = solver.ComputeBalanceTable()
     inflow_error = abs(-open_incoming + reflected - balance["inflow_rate"]) / balance["inflow_rate"]
     outflow_error = abs(outgoing - balance["outflow_rate"]) / balance["outflow_rate"]
-
-    rejected = all(
-        ranks_raising(lambda ct=ct: surface_value(problem, "integral", ct, ["xmax"])) == comm.size
-        for ct in ("incoming", "net")
-    )
-    outgoing_accepted = (
-        ranks_raising(lambda: surface_value(problem, "integral", "outgoing", ["xmax"])) == 0
-    )
+    all_incoming = surface_value(problem, "integral", "incoming", open_boundaries + ["xmax"])
+    all_inflow_error = abs(-all_incoming - balance["inflow_rate"]) / balance["inflow_rate"]
+    cn_reflecting_net = abs(surface_value(problem, "integral", "net", ["xmax"])) / reflected
 
     solver.SetTheta(1.0)
     solver.Advance()
@@ -168,6 +163,7 @@ if __name__ == "__main__":
         print(f"SPP_TD_CN_INCOMING_REL_ERR={incoming_error:.6e}")
         print(f"SPP_TD_CN_BALANCE_INFLOW_REL_ERR={inflow_error:.6e}")
         print(f"SPP_TD_CN_BALANCE_OUTFLOW_REL_ERR={outflow_error:.6e}")
-        print(f"SPP_TD_CN_REFLECTING_REJECTED={int(rejected and outgoing_accepted)}")
+        print(f"SPP_TD_CN_BALANCE_ALL_INFLOW_REL_ERR={all_inflow_error:.6e}")
+        print(f"SPP_TD_CN_REFLECTING_NET_OVER_OUTGOING={cn_reflecting_net:.6e}")
         print(f"SPP_TD_BE_INCOMING_OFF={abs(incoming_off):.6e}")
         print(f"SPP_TD_BE_REFLECTING_NET_OVER_OUTGOING={reflecting_net:.6e}")

@@ -855,12 +855,8 @@ They include the full angular extent of the geometry (the measure is
 
 The currents come from the last solve of the problem. After a time step with
 :math:`\theta < 1`, they are at :math:`t^{n+\theta}`, the time at which the step
-swept, as in the balance table of the transient solver. In such a step the
-recorded incoming angular flux of a reflecting boundary is the reflection of the
-end-of-step solution, not what the sweeps used, so incoming and net currents on
-a boundary that was reflecting in that step raise an error. Outgoing currents
-remain available. After a step with :math:`\theta = 1`, the currents are at the
-end of the step.
+swept, as in the balance table of the transient solver. After a step with
+:math:`\theta = 1`, the currents are at the end of the step.
 
 The postprocessor combines the outgoing currents tallied by the sweeps of the
 last solve with the incoming angular flux those sweeps used. A solve that stores

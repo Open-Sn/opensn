@@ -324,9 +324,7 @@ WrapPostprocessors(py::module& post)
     Execute the postprocessor. Collective.
 
     The currents come from the last solve of the problem. After a time step with theta < 1,
-    they are at t^{n+theta}, the time at which the step swept. Incoming and net currents on a
-    boundary that was reflecting in such a step raise ValueError, because its recorded incoming
-    angular flux is the reflection of the end-of-step solution. After a time step that failed
+    they are at t^{n+theta}, the time at which the step swept. After a time step that failed
     once its sweeps began to overwrite the stored angular flux, every current type raises
     ValueError until a solve completes, ZeroPsi is called, or restart data replace the angular
     flux.

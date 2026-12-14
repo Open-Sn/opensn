@@ -64,9 +64,6 @@ public:
    * Compute the values from the current solution of the problem, replacing the values of any
    * earlier call. Collective: every rank must call it.
    *
-   * \throw std::invalid_argument on every rank for an incoming or net current on a boundary that
-   *        was reflecting in a time step with theta < 1 that produced the solution, because its
-   *        recorded incoming angular flux is not at the time of the sweeps.
    * \throw std::invalid_argument on every rank if the stored angular flux mixes two time levels
    *        on any rank (DiscreteOrdinatesProblem::IsAngularFluxMixed()), as a time step that failed
    *        after its sweeps began to overwrite it leaves it.
