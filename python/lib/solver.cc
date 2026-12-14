@@ -1433,7 +1433,8 @@ WrapLBS(py::module& slv)
     mesh : Mesh
         The spatial mesh.
     num_groups : int
-        The total number of energy groups.
+        The number of energy groups to transport. Materials can have more groups, provided that
+        no group beyond ``num_groups`` scatters or produces particles into a transported group.
     groupsets : List[Dict]
         A list of input parameter blocks, each block provides the iterative properties for a
         groupset. The inclusive ranges must partition all groups in order, starting at group 0
@@ -2171,7 +2172,8 @@ WrapLBS(py::module& slv)
         generator. There is no separate ``coord_system`` parameter on this class; supplying
         one is rejected as an unknown parameter.
     num_groups : int
-        The total number of energy groups.
+        The number of energy groups to transport. Materials can have more groups, provided that
+        no group beyond ``num_groups`` scatters or produces particles into a transported group.
     groupsets : list of dict
         A list of input parameter blocks, each block provides the iterative properties for a
         groupset. Each dictionary supports:

@@ -3719,21 +3719,39 @@
   },
   {
     "file": "inactive_scattering_source.py",
-    "comment": "A material with an omitted donor group must produce the reduced two-group solution",
+    "comment": "Omitting groups that receive but never return particles is exact in forward and adjoint mode; omitting a group that feeds simulated groups is rejected",
     "num_procs": 2,
     "weight_class": "short",
     "checks": [
       {
         "type": "KeyValuePair",
-        "key": "ACTIVE_PHI_0=",
+        "key": "FORWARD_PHI_0=",
         "goldvalue": 2.0,
         "abs_tol": 1.0e-9
       },
       {
         "type": "KeyValuePair",
-        "key": "ACTIVE_PHI_1=",
+        "key": "FORWARD_PHI_1=",
         "goldvalue": 1.0,
         "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_PHI_0=",
+        "goldvalue": 2.0,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_PHI_1=",
+        "goldvalue": 1.0,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "OMITTED_SOURCE_REJECTED=",
+        "goldvalue": 1,
+        "abs_tol": 0.0
       }
     ]
   },

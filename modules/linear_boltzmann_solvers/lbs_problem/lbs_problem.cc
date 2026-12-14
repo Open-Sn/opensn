@@ -4,6 +4,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/point_source/point_source.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
+#include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
 #include "framework/field_functions/field_function_grid_based.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/mesh/mesh/mesh.h"
@@ -23,6 +24,7 @@
 #include <cstring>
 #include <cassert>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <sys/stat.h>
 #include <unordered_map>
@@ -1047,6 +1049,41 @@ LBSProblem::CheckConfigurationErrors(std::vector<std::string>& errors) const
                           "\" have fewer groups (" + std::to_string(xs->GetNumGroups()) +
                           ") than the simulation (" + std::to_string(num_groups_) +
                           "). Cross-sections must have at least as many groups as the simulation.");
+
+  // The groups of a library beyond num_groups are not transported, so their flux is zero. That is
+  // exact, in forward and adjoint mode, only if no omitted group scatters or produces particles
+  // into a simulated group.
+  for (const auto& [block_id, xs] : xs_map)
+  {
+    if (xs->GetNumGroups() <= num_groups_)
+      continue;
+    const auto coupling = [&]() -> std::optional<std::pair<unsigned int, unsigned int>>
+    {
+      for (const auto& matrix : xs->GetTransferMatrices(false))
+        for (unsigned int g = 0; g < num_groups_; ++g)
+          for (const auto& [_, gp, value] : matrix.Row(g))
+            if (gp >= num_groups_ and value != 0.0)
+              return std::make_pair(gp, g);
+      if (xs->IsFissionable())
+      {
+        const auto& production = xs->GetProductionMatrix(false);
+        for (unsigned int g = 0; g < num_groups_; ++g)
+          for (unsigned int gp = num_groups_; gp < xs->GetNumGroups(); ++gp)
+            if ((g < production.size() and gp < production[g].size() and
+                 production[g][gp] != 0.0) or
+                ComputeDelayedFissionProduction(*xs, g, gp) != 0.0)
+              return std::make_pair(gp, g);
+      }
+      return std::nullopt;
+    }();
+    if (coupling)
+      errors.emplace_back(
+        "Cross-sections for block \"" + std::to_string(block_id) +
+        "\" transfer particles from group " + std::to_string(coupling->first) +
+        ", which the simulation omits, into simulated group " + std::to_string(coupling->second) +
+        ". The simulation transports groups 0 to " + std::to_string(num_groups_ - 1) +
+        ", so no omitted group may scatter or produce particles into these groups.");
+  }
 
   // Cross sections that provide energy bounds must agree on the boundaries between the simulated
   // groups. The top of group 0 and the bottom of the last simulated group are range cutoffs, which

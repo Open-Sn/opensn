@@ -108,6 +108,14 @@ not compared, because libraries with the same group structure often use
 different energy cutoffs, such as 20 MeV or 19.6403 MeV. Materials without a
 group structure are not compared.
 
+A material can have more groups than ``num_groups``. Its remaining groups are
+omitted: they are not transported, and their flux is zero. This is exact only
+if no omitted group scatters or produces particles into a simulated group, so
+the problem is rejected otherwise. A typical use is a neutron-only problem
+with a coupled neutron-photon library whose photon groups come last.
+Scattering from simulated groups into omitted groups is a loss, which the
+balance reports as ``inactive_transfer_rate``.
+
 If multiple block ids should use the same material, put them in the same
 ``block_ids`` list:
 
