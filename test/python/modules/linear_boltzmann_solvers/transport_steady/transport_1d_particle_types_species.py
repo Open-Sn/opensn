@@ -36,6 +36,20 @@ Checks (each flag is 1 when the check holds):
     photon is refused.
   PTYPES_SP_SETXSMAP_REFUSED: SetXSMap with the untyped data with the transfer on block 1 is
     refused by the problem of PTYPES_SP_PROBLEM_SAME_SPECIES.
+
+Untyped fission data without transfers (sigma_f = 0.125 and 0.0625, nu = 2.5, chi = (1, 0)), and
+the same data with fission in group 0 only:
+  PTYPES_SP_COMBINE_FISSION_REFUSED: Combine of the typed data and the fission data in group 1
+    raises ValueError: the untyped input takes the photon species of group 1.
+  PTYPES_SP_COMBINE_FISSION_NEUTRON: Combine with fission in group 0 only gives the species
+    ["neutron", "photon"] and sigma_f (0.0625, 0).
+  PTYPES_SP_COMBINE_FISSION_UNTYPED: Combine of untyped data with the fission data in group 1
+    gives no species and sigma_f (0.0625, 0.03125).
+  PTYPES_SP_PROBLEM_FISSION_REFUSED: a problem with the typed data on block 0 and the fission data
+    in group 1 on block 1 is refused, naming block 1 and sigma_f in group 1.
+  PTYPES_SP_PROBLEM_FISSION_NEUTRON, PTYPES_SP_PROBLEM_FISSION_UNTYPED: a problem with the typed
+    data and fission in group 0 only, and one with the untyped data and the fission data in group
+    1, are built.
 """
 
 import os
@@ -68,6 +82,13 @@ def xs_text(species, crossing=0.3):
     if crossing:
         lines.append(f"M_GFROM_GTO_VAL 0 0 1 {crossing!r}")
     lines += ["M_GFROM_GTO_VAL 0 1 1 0.02", "TRANSFER_MOMENTS_END"]
+    return "\n".join(lines) + "\n"
+
+
+def fission_text(sigma_f_1):
+    lines = ["NUM_GROUPS 2", "NUM_MOMENTS 1", "SIGMA_T_BEGIN", "0 1.0", "1 0.1", "SIGMA_T_END",
+             "SIGMA_F_BEGIN", "0 0.125", f"1 {sigma_f_1!r}", "SIGMA_F_END",
+             "NU_BEGIN", "0 2.5", "1 2.5", "NU_END", "CHI_BEGIN", "0 1.0", "1 0.0", "CHI_END"]
     return "\n".join(lines) + "\n"
 
 
@@ -191,6 +212,31 @@ if __name__ == "__main__":
         ["Material on block 1 has no particle types but transfers between neutron and photon"],
         lambda: problem.SetXSMap(xs_map=[{"block_ids": [0], "xs": typed},
                                          {"block_ids": [1], "xs": untyped}]))
+
+    fission_g1 = load_native("fission_g1", fission_text(0.0625))
+    fission_g0 = load_native("fission_g0", fission_text(0.0))
+    out["COMBINE_FISSION_REFUSED"] = refused(
+        ValueError,
+        ["Combined cross sections: sigma_f is nonzero in group 1, a photon group. Fission data "
+         "must vanish outside the neutron groups. An input without particle types takes the "
+         "species of the others."],
+        lambda: MultiGroupXS.Combine([(typed, 0.5), (fission_g1, 0.5)]))
+    combined = MultiGroupXS.Combine([(typed, 0.5), (fission_g0, 0.5)])
+    out["COMBINE_FISSION_NEUTRON"] = int(combined.particle_types == ["neutron", "photon"]
+                                         and list(combined.sigma_f) == [0.0625, 0.0])
+    combined = MultiGroupXS.Combine([(untyped_same, 0.5), (fission_g1, 0.5)])
+    out["COMBINE_FISSION_UNTYPED"] = int(combined.particle_types == []
+                                         and list(combined.sigma_f) == [0.0625, 0.03125])
+    out["PROBLEM_FISSION_REFUSED"] = refused(
+        ValueError,
+        ["Material on block 1 has no particle types and takes the species of the problem: sigma_f "
+         "is nonzero in group 1, a photon group. Fission data must vanish outside the neutron "
+         "groups."],
+        lambda: make_problem(typed, fission_g1))
+    make_problem(typed, fission_g0)
+    out["PROBLEM_FISSION_NEUTRON"] = 1
+    make_problem(untyped_same, fission_g1)
+    out["PROBLEM_FISSION_UNTYPED"] = 1
 
     if rank == 0:
         for key, value in out.items():

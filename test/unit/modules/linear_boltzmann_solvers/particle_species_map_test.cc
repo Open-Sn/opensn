@@ -35,11 +35,13 @@ constexpr auto U = ParticleType::UNKNOWN;
 using Transfer = std::tuple<unsigned int, unsigned int, unsigned int, double>;
 
 /// Loads a native file with the given total cross sections, transfers and species (none when
-/// empty). SIGMA_A is given, so no absorption is inferred.
+/// empty), followed by the sections in `extra`. SIGMA_A is given, so no absorption is inferred.
+/// Without transfers the file has no transfer section.
 std::shared_ptr<MultiGroupXS>
 Load(const std::vector<double>& sigma_t,
      const std::vector<Transfer>& transfers,
-     const std::vector<std::string>& species)
+     const std::vector<std::string>& species,
+     const std::string& extra = "")
 {
   unsigned int moments = 1;
   for (const auto& [ell, from, to, value] : transfers)
@@ -67,6 +69,7 @@ Load(const std::vector<double>& sigma_t,
       text << "M_GFROM_GTO_VAL " << ell << " " << from << " " << to << " " << value << "\n";
     text << "TRANSFER_MOMENTS_END\n";
   }
+  text << extra;
 
   static int counter = 0;
   const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
@@ -461,5 +464,172 @@ TEST(ParticleSpeciesMapTest, ProblemBuildsTheMapAndRefusesInvalidMaterials)
     // An accepted map that drops the species leaves the problem untyped.
     problem->SetBlockID2XSMap({{0, untyped_crossing}, {1, untyped_crossing}});
     EXPECT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{U, U}));
+  }
+}
+
+namespace
+{
+
+/// Fission in both groups of a two-group file.
+const std::string kFissionBothGroups = "SIGMA_F_BEGIN\n0 0.125\n1 0.0625\nSIGMA_F_END\n"
+                                       "NU_BEGIN\n0 2.5\n1 2.5\nNU_END\n"
+                                       "CHI_BEGIN\n0 1.0\n1 0.0\nCHI_END\n";
+
+/// Fission in group 0 only, with explicit zeros in group 1.
+const std::string kFissionGroupZero = "SIGMA_F_BEGIN\n0 0.125\n1 0.0\nSIGMA_F_END\n"
+                                      "NU_BEGIN\n0 2.5\n1 0.0\nNU_END\n"
+                                      "CHI_BEGIN\n0 1.0\n1 0.0\nCHI_END\n";
+
+/// Fission in group 1 only, with explicit zeros in group 0.
+const std::string kFissionGroupOne = "SIGMA_F_BEGIN\n0 0.0\n1 0.0625\nSIGMA_F_END\n"
+                                     "NU_BEGIN\n0 0.0\n1 2.5\nNU_END\n"
+                                     "CHI_BEGIN\n0 0.0\n1 1.0\nCHI_END\n";
+
+/**
+ * Untyped two-group fission data that are nonzero in group 1 in one quantity of the fission
+ * check only, or first in it, as (fission sections, quantity named by the check). The production
+ * matrix is [to group][from group]; given, it sets nu_sigma_f to its column sums and no chi.
+ */
+const std::vector<std::pair<std::string, std::string>> kFissionInGroupOne = {
+  {kFissionBothGroups, "sigma_f is nonzero in group 1"},
+  {"SIGMA_F_BEGIN\n0 0.125\n1 0.0\nSIGMA_F_END\n"
+   "PRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 0 0.3125\nGPRIME_G_VAL 0 1 1.5\n"
+   "PRODUCTION_MATRIX_END\n",
+   "nu_sigma_f is nonzero in group 1"},
+  {"SIGMA_F_BEGIN\n0 0.125\n1 0.0\nSIGMA_F_END\nNU_BEGIN\n0 2.5\n1 0.0\nNU_END\n"
+   "CHI_BEGIN\n0 0.75\n1 0.25\nCHI_END\n",
+   "chi is nonzero in group 1"},
+  {"NUM_PRECURSORS 1\n"
+   "PRECURSOR_DECAY_CONSTANTS_BEGIN\n0 0.125\nPRECURSOR_DECAY_CONSTANTS_END\n"
+   "PRECURSOR_FRACTIONAL_YIELDS_BEGIN\n0 1.0\nPRECURSOR_FRACTIONAL_YIELDS_END\n"
+   "SIGMA_F_BEGIN\n0 0.125\n1 0.0\nSIGMA_F_END\n"
+   "NU_PROMPT_BEGIN\n0 2.5\n1 0.0\nNU_PROMPT_END\n"
+   "NU_DELAYED_BEGIN\n0 0.015625\n1 0.0\nNU_DELAYED_END\n"
+   "CHI_PROMPT_BEGIN\n0 1.0\n1 0.0\nCHI_PROMPT_END\n"
+   "CHI_DELAYED_BEGIN\nG_PRECURSOR_VAL 0 0 0.75\nG_PRECURSOR_VAL 1 0 0.25\nCHI_DELAYED_END\n",
+   "chi_delayed of precursor 0 is nonzero in group 1"},
+  {"SIGMA_F_BEGIN\n0 0.125\n1 0.0\nSIGMA_F_END\n"
+   "PRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 0 0.3125\nGPRIME_G_VAL 1 0 0.0625\n"
+   "PRODUCTION_MATRIX_END\n",
+   "production matrix entry (1, 0) is nonzero outside the neutron groups"},
+};
+
+const std::string kFissionRule = "Fission data must vanish outside the neutron groups.";
+
+} // namespace
+
+TEST(ParticleSpeciesMapTest, RefusesUntypedFissionOutsideNeutronGroups)
+{
+  const auto np = NP();
+  const std::vector<ParticleType> map = {N, P};
+  const std::string lead =
+    "Material on block 3 has no particle types and takes the species of the problem: ";
+
+  // Each fission quantity in the photon group, with no transfer matrices and with same-species
+  // transfers only. An untyped problem accepts the same material.
+  for (const auto& [fission, quantity] : kFissionInGroupOne)
+  {
+    SCOPED_TRACE(fission);
+    const auto bare = Load(kSigmaT2, {}, {}, fission);
+    ASSERT_TRUE(bare->IsFissionable());
+    ASSERT_TRUE(bare->GetTransferMatrices(false).empty());
+    const auto scattering = Load(kSigmaT2, {{0, 0, 0, 0.5}, {0, 1, 1, 0.25}}, {}, fission);
+    for (const auto& untyped : {bare, scattering})
+    {
+      const auto message =
+        InvalidArgument([&] { LBSProblem::CheckUntypedMaterials({{0, np}, {3, untyped}}, map); });
+      EXPECT_TRUE(message.starts_with(lead + quantity)) << message;
+      EXPECT_TRUE(message.ends_with(kFissionRule)) << message;
+      EXPECT_NO_THROW(LBSProblem::CheckUntypedMaterials({{0, untyped}, {3, untyped}}, {U, U}));
+    }
+  }
+
+  // The whole message, and the fission data named before a transfer across species.
+  {
+    const auto fissile = Load(kSigmaT2, {}, {}, kFissionBothGroups);
+    EXPECT_EQ(InvalidArgument([&] { LBSProblem::CheckUntypedMaterials({{3, fissile}}, map); }),
+              lead + "sigma_f is nonzero in group 1, a photon group. " + kFissionRule);
+    EXPECT_EQ(InvalidArgument([&] { LBSProblem::CheckUntypedMaterials({{3, fissile}}, {N, E}); }),
+              lead + "sigma_f is nonzero in group 1, an electron group. " + kFissionRule);
+    const auto crossing = Load(kSigmaT2, {{0, 0, 0, 0.5}, {0, 0, 1, 0.25}}, {}, kFissionBothGroups);
+    EXPECT_EQ(InvalidArgument([&] { LBSProblem::CheckUntypedMaterials({{3, crossing}}, map); }),
+              lead + "sigma_f is nonzero in group 1, a photon group. " + kFissionRule);
+  }
+
+  // A production entry from a photon group into neutron groups, with a zero column sum.
+  {
+    const auto untyped =
+      Load({1.0, 0.5, 0.25},
+           {},
+           {},
+           "SIGMA_F_BEGIN\n0 0.125\n1 0.0\n2 0.0\nSIGMA_F_END\nPRODUCTION_MATRIX_BEGIN\n"
+           "GPRIME_G_VAL 0 0 0.3125\nGPRIME_G_VAL 0 2 0.5\nGPRIME_G_VAL 1 2 -0.5\n"
+           "PRODUCTION_MATRIX_END\n");
+    ASSERT_EQ(untyped->GetNuSigmaF(), (std::vector<double>{0.3125, 0.0, 0.0}));
+    EXPECT_EQ(
+      InvalidArgument([&] { LBSProblem::CheckUntypedMaterials({{3, untyped}}, {N, N, P}); }),
+      lead + "production matrix entry (0, 2) is nonzero outside the neutron groups. " +
+        kFissionRule);
+    EXPECT_NO_THROW(LBSProblem::CheckUntypedMaterials({{3, untyped}}, {N, N, U}));
+  }
+
+  // Accepted: fission in the neutron group only, with and without transfers; fission in a group
+  // of unknown species or beyond the map, whose groups are the simulated ones.
+  EXPECT_NO_THROW(LBSProblem::CheckUntypedMaterials(
+    {{0, np}, {3, Load(kSigmaT2, {}, {}, kFissionGroupZero)}}, map));
+  EXPECT_NO_THROW(LBSProblem::CheckUntypedMaterials(
+    {{0, np}, {3, Load(kSigmaT2, {{0, 0, 0, 0.5}, {0, 1, 1, 0.25}}, {}, kFissionGroupZero)}}, map));
+  for (const auto& fission : {kFissionBothGroups, kFissionGroupOne})
+  {
+    const auto untyped = Load(kSigmaT2, {}, {}, fission);
+    EXPECT_NO_THROW(LBSProblem::CheckUntypedMaterials({{3, untyped}}, {N}));
+    EXPECT_NO_THROW(LBSProblem::CheckUntypedMaterials({{3, untyped}}, {N, U}));
+  }
+}
+
+TEST(ParticleSpeciesMapTest, ProblemRefusesUntypedFissionOutsideNeutronGroups)
+{
+  const auto np = NP();
+  const auto fissile = Load(kSigmaT2, {}, {}, kFissionBothGroups);
+  const auto neutron_fission = Load(kSigmaT2, {}, {}, kFissionGroupZero);
+  const auto unsimulated_fission = Load(kSigmaT2, {}, {}, kFissionGroupOne);
+  const std::string reason = " has no particle types and takes the species of the problem: sigma_f "
+                             "is nonzero in group 1, a photon group. " +
+                             kFissionRule;
+
+  // Refused at construction, on either block, though the material has no transfer matrices.
+  {
+    const auto message = InvalidArgument([&] { MakeProblem(np, fissile); });
+    EXPECT_TRUE(message.find("Material on block 1" + reason) != std::string::npos) << message;
+  }
+  {
+    const auto message = InvalidArgument([&] { MakeProblem(fissile, np); });
+    EXPECT_TRUE(message.find("Material on block 0" + reason) != std::string::npos) << message;
+  }
+
+  // Built: fission in the neutron group, an untyped problem, and fission only in a group beyond
+  // the simulated ones.
+  {
+    const auto problem = MakeProblem(np, neutron_fission);
+    EXPECT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{N, P}));
+  }
+  {
+    const auto problem = MakeProblem(fissile, fissile);
+    EXPECT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{U, U}));
+  }
+  {
+    const auto problem = MakeProblem(np, unsimulated_fission, 1);
+    EXPECT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{N}));
+  }
+
+  // A new map is checked the same way, and a refused map changes nothing.
+  {
+    const auto problem = MakeProblem(np, neutron_fission);
+    const auto old_map = problem->GetBlockID2XSMap();
+    const auto message =
+      InvalidArgument([&] { problem->SetBlockID2XSMap({{0, np}, {1, fissile}}); });
+    EXPECT_TRUE(message.find("Material on block 1" + reason) != std::string::npos) << message;
+    EXPECT_EQ(problem->GetBlockID2XSMap(), old_map);
+    EXPECT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{N, P}));
   }
 }
