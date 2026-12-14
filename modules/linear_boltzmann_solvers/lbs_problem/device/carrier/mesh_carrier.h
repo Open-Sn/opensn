@@ -29,10 +29,10 @@ protected:
   /// Compute the memory size (in bytes) to allocate on the GPU to copy the mesh data over.
   std::uint64_t ComputeSize(LBSProblem& lbs_problem);
   /**
-   * Gather the data of each cell and faces into a contiguous chunk of memory on the host before
-   * copying the data to the device.
+   * Gather the data of each cell and faces into the zero-initialized host buffer `data` of
+   * ComputeSize() bytes before the data is copied to the device.
    */
-  void Assemble(LBSProblem& lbs_problem, TotalXSCarrier& xs, OutflowCarrier& outflow);
+  void Assemble(char* data, LBSProblem& lbs_problem, TotalXSCarrier& xs, OutflowCarrier& outflow);
 };
 
 } // namespace opensn

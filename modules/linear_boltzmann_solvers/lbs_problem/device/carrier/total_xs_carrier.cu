@@ -12,12 +12,7 @@ namespace opensn
 
 TotalXSCarrier::TotalXSCarrier(LBSProblem& lbs_problem)
 {
-  std::uint64_t size = ComputeSize(lbs_problem);
-  host_memory_.reserve(size);
-  host_memory_.resize(size);
-  Assemble(lbs_problem);
-  device_memory_ = crb::DeviceMemory<char>(size);
-  crb::copy(device_memory_, host_memory_, size);
+  Upload(ComputeSize(lbs_problem), [&](char* data) { Assemble(data, lbs_problem); });
 }
 
 std::uint64_t
@@ -45,9 +40,8 @@ TotalXSCarrier::ComputeSize(LBSProblem& lbs_problem)
 }
 
 void
-TotalXSCarrier::Assemble(LBSProblem& lbs_problem)
+TotalXSCarrier::Assemble(char* data, LBSProblem& lbs_problem)
 {
-  char* data = reinterpret_cast<char*>(host_memory_.data());
   const BlockID2XSMap& xs_map = lbs_problem.GetBlockID2XSMap();
   // copy total cross section data
   for (std::uint64_t index = 0; const auto& [block_id, xs] : xs_map)
