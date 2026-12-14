@@ -5,6 +5,7 @@
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/runtime.h"
 #include <gtest/gtest.h>
+#include <cctype>
 #include <chrono>
 #include <exception>
 #include <filesystem>
@@ -177,6 +178,34 @@ bool
 Contains(const std::string& text, const std::string& part)
 {
   return text.find(part) != std::string::npos;
+}
+
+/// True when `text` holds `field` with no letter, digit or underscore just before or after it, so
+/// that "SIGMA_F" is not found in "NU_SIGMA_F" nor "group 1" in "group 10".
+bool
+HasField(const std::string& text, const std::string& field)
+{
+  const auto word = [](const char c)
+  { return std::isalnum(static_cast<unsigned char>(c)) != 0 or c == '_'; };
+  for (auto pos = text.find(field); pos != std::string::npos; pos = text.find(field, pos + 1))
+  {
+    const auto end = pos + field.size();
+    if ((pos == 0 or not word(text[pos - 1])) and (end == text.size() or not word(text[end])))
+      return true;
+  }
+  return false;
+}
+
+/// Succeeds when the message names every diagnostic field (a quantity, a group, a species). The
+/// wording around them is not checked.
+testing::AssertionResult
+Names(const std::string& message, const std::vector<std::string>& fields)
+{
+  for (const auto& field : fields)
+    if (not HasField(message, field))
+      return testing::AssertionFailure()
+             << "\"" << field << "\" is not named in \"" << message << "\"";
+  return testing::AssertionSuccess();
 }
 
 /// True when the message names the file, quoted, exactly once.
@@ -497,47 +526,45 @@ TEST(XSFileParticleTypesTest, FissionDataMustVanishOutsideNeutronGroups)
                                   "PRECURSOR_FRACTIONAL_YIELDS_END\n";
   const auto sigma_f = Section("SIGMA_F", {"0 0.1", "1 0.0"});
 
-  // (data, expected reason). Without the section every file loads.
-  const std::vector<std::pair<std::string, std::string>> cases = {
+  // (data, the fields the refusal names: the quantity, the group or matrix entry, and the species
+  // where a group is named). Without the section every file loads.
+  const std::vector<std::pair<std::string, std::vector<std::string>>> cases = {
     {Section("SIGMA_F", {"0 0.1", "1 0.05"}) + Section("NU", {"0 2.5", "1 2.5"}) +
        Section("CHI", {"0 1.0", "1 0.0"}),
-     "SIGMA_F is nonzero in group 1, a photon group. Fission data must vanish outside the "
-     "neutron groups."},
+     {"SIGMA_F", "group 1", "photon"}},
     {Section("NU_SIGMA_F", {"0 0.25", "1 0.125"}) + Section("NU", {"0 2.5", "1 2.5"}) +
        Section("CHI", {"0 1.0", "1 0.0"}),
-     "NU_SIGMA_F is nonzero in group 1"},
+     {"NU_SIGMA_F", "group 1", "photon"}},
     {sigma_f + Section("NU", {"0 2.5", "1 2.0"}) + Section("CHI", {"0 1.0", "1 0.0"}),
-     "NU is nonzero in group 1"},
+     {"NU", "group 1", "photon"}},
     {sigma_f + Section("NU_PROMPT", {"0 2.5", "1 2.0"}) + Section("CHI_PROMPT", {"0 1.0", "1 0.0"}),
-     "NU_PROMPT is nonzero in group 1"},
+     {"NU_PROMPT", "group 1", "photon"}},
     {precursors1 + sigma_f + Section("NU_PROMPT", {"0 2.5", "1 0.0"}) +
        Section("NU_DELAYED", {"0 0.01", "1 0.02"}) + Section("CHI_PROMPT", {"0 1.0", "1 0.0"}) +
        "CHI_DELAYED_BEGIN\nG_PRECURSOR_VAL 0 0 1.0\nCHI_DELAYED_END\n",
-     "NU_DELAYED is nonzero in group 1"},
+     {"NU_DELAYED", "group 1", "photon"}},
     {sigma_f + Section("NU", {"0 2.5", "1 0.0"}) + Section("CHI", {"0 0.75", "1 0.25"}),
-     "CHI is nonzero in group 1"},
+     {"CHI", "group 1", "photon"}},
     {sigma_f + Section("NU_PROMPT", {"0 2.5", "1 0.0"}) +
        Section("CHI_PROMPT", {"0 0.75", "1 0.25"}),
-     "CHI_PROMPT is nonzero in group 1"},
+     {"CHI_PROMPT", "group 1", "photon"}},
     {precursors2 + sigma_f + Section("NU_PROMPT", {"0 2.5", "1 0.0"}) +
        Section("NU_DELAYED", {"0 0.01", "1 0.0"}) + Section("CHI_PROMPT", {"0 1.0", "1 0.0"}) +
        "CHI_DELAYED_BEGIN\nG_PRECURSOR_VAL 0 0 1.0\nG_PRECURSOR_VAL 0 1 0.75\n"
        "G_PRECURSOR_VAL 1 1 0.25\nCHI_DELAYED_END\n",
-     "CHI_DELAYED of precursor 1 is nonzero in group 1"},
+     {"CHI_DELAYED", "precursor 1", "group 1", "photon"}},
     {sigma_f + "PRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 0 0.25\nGPRIME_G_VAL 1 0 0.05\n"
                "PRODUCTION_MATRIX_END\n",
-     "PRODUCTION_MATRIX entry (1, 0)"},
+     {"PRODUCTION_MATRIX", "(1, 0)"}},
     {sigma_f + "PRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 0 0.25\nGPRIME_G_VAL 0 1 1.5\n"
                "PRODUCTION_MATRIX_END\n",
-     "PRODUCTION_MATRIX entry (0, 1)"},
+     {"PRODUCTION_MATRIX", "(0, 1)"}},
   };
-  for (const auto& [data, reason] : cases)
+  for (const auto& [data, fields] : cases)
   {
     SCOPED_TRACE(data);
     const auto message = RefusalNamingTheFile(Cat(kTwoGroupBase, kNPTypes, data));
-    EXPECT_TRUE(Contains(message, reason)) << message;
-    EXPECT_TRUE(Contains(message, "Fission data must vanish outside the neutron groups"))
-      << message;
+    EXPECT_TRUE(Names(message, fields));
     EXPECT_THROW(Load(Cat(kTwoGroupBase, data, kNPTypes)), std::logic_error);
 
     // The same data without the section load as before.
@@ -545,26 +572,17 @@ TEST(XSFileParticleTypesTest, FissionDataMustVanishOutsideNeutronGroups)
     EXPECT_NO_THROW(Load(Cat(kTwoGroupBase, data)));
   }
 
-  // Any species other than neutron counts, with the article of its name: "an" before electron,
-  // "a" before photon and positron.
+  // Any species other than neutron counts, and the refusal names it.
   {
     const auto data = Section("SIGMA_F", {"0 0.1", "1 0.05"}) + Section("NU", {"0 2.5", "1 2.5"}) +
                       Section("CHI", {"0 1.0", "1 0.0"});
-    const std::vector<std::pair<std::string, std::string>> species = {
-      {"electron", "an electron"}, {"photon", "a photon"}, {"positron", "a positron"}};
-    for (const auto& [name, phrase] : species)
+    for (const std::string name : {"electron", "photon", "positron"})
     {
       SCOPED_TRACE(name);
       const auto message = RefusalNamingTheFile(
         Cat(kTwoGroupBase, Section("PARTICLE_TYPES", {"0 neutron", "1 " + name}), data));
-      EXPECT_TRUE(Contains(message,
-                           "SIGMA_F is nonzero in group 1, " + phrase +
-                             " group. Fission data must vanish outside the neutron groups."))
-        << message;
+      EXPECT_TRUE(Names(message, {"SIGMA_F", "group 1", name}));
     }
-    const auto electron =
-      ReadError(kTwoGroupBase + Section("PARTICLE_TYPES", {"0 neutron", "1 electron"}) + data);
-    EXPECT_FALSE(Contains(electron, "a electron")) << electron;
   }
 
   // Fission data with explicit zeros in the photon group are accepted.

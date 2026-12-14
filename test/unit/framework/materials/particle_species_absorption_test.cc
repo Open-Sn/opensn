@@ -202,6 +202,33 @@ Names(const std::string& message, const std::vector<std::string>& fields)
   return testing::AssertionSuccess();
 }
 
+/// Succeeds when the message names the file `path` exactly once as a whole path: not preceded by
+/// a character other than a space, a quote or a line break, and not followed by one other than a
+/// space, a quote, a line break, a colon, a comma, or a period that ends the message or a
+/// sentence. So "input.h5" is not found in "input.h5.bak" nor in "/old/input.h5". The loaders
+/// name their files unquoted, so a quoted path cannot be required.
+testing::AssertionResult
+NamesFile(const std::string& message, const std::string& path)
+{
+  const auto delimiter = [](const char c) { return c == ' ' or c == '"' or c == '\n'; };
+  size_t count = 0;
+  for (auto pos = message.find(path); pos != std::string::npos; pos = message.find(path, pos + 1))
+  {
+    const auto end = pos + path.size();
+    const bool starts = pos == 0 or delimiter(message[pos - 1]);
+    const bool ends =
+      end == message.size() or delimiter(message[end]) or message[end] == ':' or
+      message[end] == ',' or
+      (message[end] == '.' and (end + 1 == message.size() or delimiter(message[end + 1])));
+    if (starts and ends)
+      ++count;
+  }
+  if (count == 1)
+    return testing::AssertionSuccess();
+  return testing::AssertionFailure() << "the file \"" << path << "\" is named " << count
+                                     << " times as a whole path in \"" << message << "\"";
+}
+
 /// The message of the exception of type T that `f` throws; fails the test when it throws none.
 template <typename T, typename F>
 std::string
@@ -491,6 +518,24 @@ TEST(ParticleSpeciesAbsorptionTest, OpenMCParticleTypesApplyBeforeAbsorption)
   EXPECT_EQ(fuel.GetNuSigmaF(), (std::vector<double>{0.25, 0.0}));
 }
 
+TEST(ParticleSpeciesAbsorptionTest, FileFieldsNameTheWholePath)
+{
+  const std::string path = "/tmp/dir/input.h5";
+  // The forms in which the loaders name a file.
+  EXPECT_TRUE(NamesFile("Cross sections \"h2\" in " + path + ": fission ...", path));
+  EXPECT_TRUE(NamesFile("particle_types has 1 entries, but " + path + " has 2 groups.", path));
+  EXPECT_TRUE(NamesFile("Error reading file \"" + path + "\".\nLine number 3", path));
+  EXPECT_TRUE(NamesFile("Failure reading \"order\" from " + path, path));
+  EXPECT_TRUE(NamesFile("found in " + path + ".", path));
+  // Another file whose name starts or ends with the path, or the path twice.
+  EXPECT_FALSE(NamesFile("Cross sections \"h2\" in " + path + ".bak: fission ...", path));
+  EXPECT_FALSE(NamesFile("Cross sections \"h2\" in " + path + "_old: fission ...", path));
+  EXPECT_FALSE(NamesFile("Cross sections \"h2\" in /old" + path + ": fission ...", path));
+  EXPECT_FALSE(NamesFile("Cross sections \"h2\" in " + path + ".1 has 2 groups.", path));
+  EXPECT_FALSE(NamesFile("in " + path + " and in " + path + ".", path));
+  EXPECT_FALSE(NamesFile("Cross sections \"h2\": fission ...", path));
+}
+
 TEST(ParticleSpeciesAbsorptionTest, OpenMCParticleTypesAreChecked)
 {
   std::string path;
@@ -501,7 +546,8 @@ TEST(ParticleSpeciesAbsorptionTest, OpenMCParticleTypesAreChecked)
   {
     const auto message =
       MessageOf<std::invalid_argument>([&] { LoadOpenMC(kOpenMCH2, types, &path); });
-    EXPECT_TRUE(Names(message, {path, "particle_types", std::to_string(types.size())}));
+    EXPECT_TRUE(NamesFile(message, path));
+    EXPECT_TRUE(Names(message, {"particle_types", std::to_string(types.size())}));
   }
 
   // Exact lower-case names of the four species; "unknown" is not a name to give.
@@ -520,19 +566,22 @@ TEST(ParticleSpeciesAbsorptionTest, OpenMCParticleTypesAreChecked)
   fissile.chi = {1.0, 0.0};
   {
     const auto message = MessageOf<std::invalid_argument>([&] { LoadOpenMC(fissile, kNP, &path); });
-    EXPECT_TRUE(Names(message, {path, "\"h2\"", "fission", "group 1", "photon"}));
+    EXPECT_TRUE(NamesFile(message, path));
+    EXPECT_TRUE(Names(message, {"\"h2\"", "fission", "group 1", "photon"}));
   }
   {
     const auto message = MessageOf<std::invalid_argument>(
       [&] { LoadOpenMC(fissile, {"neutron", "electron"}, &path); });
-    EXPECT_TRUE(Names(message, {path, "\"h2\"", "fission", "group 1", "electron"}));
+    EXPECT_TRUE(NamesFile(message, path));
+    EXPECT_TRUE(Names(message, {"\"h2\"", "fission", "group 1", "electron"}));
   }
   fissile.fission = {0.1, 0.0};
   fissile.nu_fission = {0.25, 0.0};
   fissile.chi = {0.75, 0.25};
   {
     const auto message = MessageOf<std::invalid_argument>([&] { LoadOpenMC(fissile, kNP, &path); });
-    EXPECT_TRUE(Names(message, {path, "\"h2\"", "chi", "group 1", "photon"}));
+    EXPECT_TRUE(NamesFile(message, path));
+    EXPECT_TRUE(Names(message, {"\"h2\"", "chi", "group 1", "photon"}));
   }
   // Without particle types the same data load.
   EXPECT_NO_THROW(LoadOpenMC(fissile, {}, nullptr));
