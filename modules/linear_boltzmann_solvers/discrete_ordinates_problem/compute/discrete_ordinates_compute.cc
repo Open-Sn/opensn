@@ -130,6 +130,10 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
                     const std::vector<double>* initial_phi,
                     const std::vector<double>* final_phi)
 {
+  // The species tables use the problem's particle-species map, which a material reloaded after
+  // initialization may no longer match.
+  do_problem.CheckParticleTypesCurrent();
+
   opensn::mpi_comm.barrier();
 
   const auto& grid = do_problem.GetGrid();

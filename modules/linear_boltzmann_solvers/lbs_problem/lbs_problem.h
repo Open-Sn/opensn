@@ -242,6 +242,16 @@ public:
                                                         unsigned int num_groups);
 
   /**
+   * Checks that the particle species of the groups (see GetParticleTypes) still match the
+   * materials. A material reloaded in place after the problem was initialized can change its
+   * particle types without refreshing the problem's map, so the map is resolved again from the
+   * materials; a reload that keeps every species passes. Throws std::invalid_argument, naming the
+   * first group whose species changed with its old and new species, when the maps differ or the
+   * materials no longer resolve to a map. Every reader of the problem's map calls it first.
+   */
+  void CheckParticleTypesCurrent() const;
+
+  /**
    * In a problem whose map particle_types (see ResolveParticleTypes) has a known species, a
    * material without particle types must have no fission data in a group of the map whose species
    * is known and not neutron (see MultiGroupXS::CheckFissionData), and must not transfer particles

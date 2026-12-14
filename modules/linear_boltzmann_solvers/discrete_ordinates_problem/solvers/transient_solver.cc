@@ -193,6 +193,9 @@ TransientSolver::ApplyTimeParameters()
 BalanceTable
 TransientSolver::ComputeBalanceTable() const
 {
+  // Checked before the problem's state is moved to the intermediate time below.
+  do_problem_->CheckParticleTypesCurrent();
+
   // Before the first step there is no step to balance; report the current state.
   if (step_ == 0 or phi_prev_local_.empty() or last_dt_ <= 0.0 or last_theta_ <= 0.0)
     return opensn::ComputeBalanceTable(*do_problem_);
