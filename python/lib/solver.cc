@@ -2087,13 +2087,14 @@ WrapLBS(py::module& slv)
     Notes
     -----
     The outgoing current comes from the outflow tallies of the last sweeps. If the last solve stored
-    the angular flux (``save_angular_flux=True``) and nothing has replaced it since, the incoming
-    current is the one those sweeps used, as the solve recorded it, so boundary options set after
-    the solve do not change it. Otherwise, the incoming current is read from the boundaries as they
-    are now. With ``use_source_moments`` the sweeps apply no boundary source, so a boundary that is
-    not reflecting then contributes no incoming current. :py:meth:`ZeroPsi`,
-    :py:meth:`ReadAngularFluxes`, and restart data replace the stored angular flux and discard the
-    record, but the outflow tallies keep the values of the last sweep.
+    the angular flux (``save_angular_flux=True``, ``deterministic_sweeps=True``, or time-dependent
+    mode) and nothing has replaced it since, the incoming current is the one those sweeps used, as
+    the solve recorded it, so boundary options set after the solve do not change it. Otherwise, the
+    incoming current is read from the boundaries as they are now. With ``use_source_moments`` the
+    sweeps apply no boundary source, so a boundary that is not reflecting then contributes no
+    incoming current. :py:meth:`ZeroPsi`, :py:meth:`ReadAngularFluxes`, and restart data replace
+    the stored angular flux and discard the record, but the outflow tallies keep the values of the
+    last sweep.
 
     After a time step with ``theta < 1`` the sweeps solve for the angular flux at
     :math:`t^{n+\theta}`, so the leakage is at that time, not at the end of the step.
