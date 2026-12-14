@@ -83,6 +83,14 @@ Program Listing for File discrete_ordinates_compute.h
     * \param groupset_id The groupset for which to compute the leakage.
     * \param boundary_id The boundary id for which to perform the integration.
     *
+    * The outgoing current comes from the outflow tallies of the last sweeps. The incoming current is
+    * the boundary inflow recorded by the solve that produced the solution (RecordBoundaryInflow())
+    * when there is one, and is otherwise read from the sweep boundaries as they are now. After a time
+    * step with theta < 1 the sweeps are at t^{n+theta}, so the leakage is at that time. Collective.
+    *
+    * \throw std::invalid_argument If the stored angular flux mixes two time levels on any rank
+    *        (DiscreteOrdinatesProblem::IsAngularFluxMixed()).
+    *
     * \return The leakage as a value. For a problem with an uncollided flux this is the leakage of the
     * collided part alone, since the angular flux holds only that part; the uncollided outflow is the
     * uncollided_outflow_rate of the balance table.
@@ -96,6 +104,15 @@ Program Listing for File discrete_ordinates_compute.h
     *
     * \param do_problem The discrete ordinates problem supplying the current angular flux state.
     * \param boundary_ids The boundary ids to compute leakages on.
+    *
+    * The outgoing current comes from the outflow tallies of the last sweeps. The incoming current is
+    * the boundary inflow recorded by the solve that produced the solution (RecordBoundaryInflow())
+    * when there is one, and is otherwise read from the sweep boundaries as they are now. After a time
+    * step with theta < 1 the sweeps are at t^{n+theta}, so the leakage is at that time. Collective.
+    *
+    * \throw std::invalid_argument If a boundary id is not on the grid, or if the stored angular flux
+    *        mixes two time levels on any rank (DiscreteOrdinatesProblem::IsAngularFluxMixed()).
+    *
     * \return A map of boundary ids to group-wise leakages. For a problem with an uncollided flux these
     * are the leakages of the collided part alone, since the angular flux holds only that part; the
     * uncollided outflow is the uncollided_outflow_rate of the balance table.

@@ -334,9 +334,12 @@
 <span class="cm">   * Records the incoming angular flux of the stored solution on every boundary face node of the</span>
 <span class="cm">   * local cells, for each direction that enters the domain in the sweeps: 0 for a vacuum boundary,</span>
 <span class="cm">   * the boundary-source value, and the reflected angular flux of the final iterate for a reflecting</span>
-<span class="cm">   * boundary. Solvers call it when a solve completes, before an adjoint solution is reoriented, so</span>
-<span class="cm">   * the record is indexed by sweep direction and holds the values of that solve whatever the</span>
-<span class="cm">   * boundaries are changed to afterward. Does nothing without a stored angular flux. Local.</span>
+<span class="cm">   * boundary. After a time step with theta &lt; 1 the final iterate is psi^{n+1}, so a reflecting</span>
+<span class="cm">   * boundary records instead the incoming angular flux it holds from the final sweep, the</span>
+<span class="cm">   * reflection of psi^{n+theta}. Solvers call it when a solve completes, before an adjoint solution</span>
+<span class="cm">   * is reoriented, so the record is indexed by sweep direction and holds the values of that solve</span>
+<span class="cm">   * whatever the boundaries are changed to afterward. Does nothing without a stored angular flux.</span>
+<span class="cm">   * Local.</span>
 <span class="cm">   *</span>
 <span class="cm">   * The completed solve wrote the whole stored angular flux, so this also ends a mixed angular</span>
 <span class="cm">   * flux (IsAngularFluxMixed()).</span>
@@ -353,8 +356,9 @@
 <span class="cm">   * Whether the boundary inflow record is at the time of the stored angular flux. A time step with</span>
 <span class="cm">   * theta &lt; 1 records it at t^{n+theta}, where its sweeps evaluated the boundaries, while the</span>
 <span class="cm">   * stored angular flux is at t^{n+1}: boundary sources then hold their value at t^{n+theta}, and</span>
-<span class="cm">   * reflecting boundaries the reflection of psi^{n+1}, which is not what the sweeps used. True for</span>
-<span class="cm">   * steady-state solves and for time steps with theta = 1.</span>
+<span class="cm">   * reflecting boundaries the reflection of psi^{n+theta}. The record then matches the outflow</span>
+<span class="cm">   * tallies of the sweeps but not the stored angular flux. True for steady-state solves and for</span>
+<span class="cm">   * time steps with theta = 1.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsBoundaryInflowAtSolutionTime</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">boundary_inflow_at_solution_time_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 

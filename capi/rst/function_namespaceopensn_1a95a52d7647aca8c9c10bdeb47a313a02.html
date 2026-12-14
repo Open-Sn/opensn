@@ -428,15 +428,20 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn14ComputeLeakageER24DiscreteOrdinatesProblemRKNSt6vectorI8uint64_tEE">
 <span class="target" id="namespaceopensn_1a95a52d7647aca8c9c10bdeb47a313a02"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">map</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-prename descclassname"><span class="n"><span class="pre">opensn</span></span><span class="p"><span class="pre">::</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">ComputeLeakage</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="classopensn_1_1_discrete_ordinates_problem.html#_CPPv4N6opensn24DiscreteOrdinatesProblemE" title="opensn::DiscreteOrdinatesProblem"><span class="n"><span class="pre">DiscreteOrdinatesProblem</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">do_problem</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">boundary_ids</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14ComputeLeakageER24DiscreteOrdinatesProblemRKNSt6vectorI8uint64_tEE" title="Link to this definition"></a><br /></dt>
 <dd><p>Computes the group-wise angular flux-based leakage from the specified boundaries. </p>
+<p>
+The outgoing current comes from the outflow tallies of the last sweeps. The incoming current is the boundary inflow recorded by the solve that produced the solution (RecordBoundaryInflow()) when there is one, and is otherwise read from the sweep boundaries as they are now. After a time step with theta &lt; 1 the sweeps are at t^{n+theta}, so the leakage is at that time. Collective.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>do_problem</strong> – The discrete ordinates problem supplying the current angular flux state. </p></li>
-<li><p><strong>boundary_ids</strong> – The boundary ids to compute leakages on. </p></li>
+<li><p><strong>boundary_ids</strong> – The boundary ids to compute leakages on.</p></li>
 </ul>
 </dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>A map of boundary ids to group-wise leakages. For a problem with an uncollided flux these are the leakages of the collided part alone, since the angular flux holds only that part; the uncollided outflow is the uncollided_outflow_rate of the balance table. </p>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If a boundary id is not on the grid, or if the stored angular flux mixes two time levels on any rank (<a class="reference internal" href="classopensn_1_1_discrete_ordinates_problem.html#classopensn_1_1_discrete_ordinates_problem_1aab587ba92cc89863286f61ed4ec7ffdb"><span class="std std-ref">DiscreteOrdinatesProblem::IsAngularFluxMixed()</span></a>).</p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A map of boundary ids to group-wise leakages. For a problem with an uncollided flux these are the leakages of the collided part alone, since the angular flux holds only that part; the uncollided outflow is the uncollided_outflow_rate of the balance table. </p>
 </dd>
 </dl>
 </dd></dl>

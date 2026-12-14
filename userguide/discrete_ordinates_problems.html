@@ -1386,8 +1386,19 @@ names to group-wise NumPy arrays.</p>
 with an incident flux (isotropic or arbitrary) it is reduced by the inflow and
 can be negative, and on a reflecting boundary it vanishes at convergence. The
 balance table’s <code class="docutils literal notranslate"><span class="pre">outflow_rate</span></code> instead sums only the outgoing partial currents.
-Leakage is computed from the face outflow tallies and the stored incident
-boundary fluxes, so it does not require <code class="docutils literal notranslate"><span class="pre">save_angular_flux=True</span></code>.</p>
+Leakage is computed from the face outflow tallies of the last sweeps and the
+incident boundary fluxes, so it does not require <code class="docutils literal notranslate"><span class="pre">save_angular_flux=True</span></code>.
+With a stored angular flux, the incident fluxes are those the sweeps used, as
+the solve recorded them. Without one, they are read from the boundaries as they
+are when <code class="docutils literal notranslate"><span class="pre">ComputeLeakage()</span></code> is called, so boundary options changed after the
+solve change the result.</p>
+<p>After a time step with <code class="docutils literal notranslate"><span class="pre">theta</span> <span class="pre">&lt;</span> <span class="pre">1</span></code>, the sweeps solve for the angular flux at
+<span class="math notranslate nohighlight">\(t^{n+\theta}\)</span>, so the leakage is at that time, not at the end of the
+step. Time-dependent mode stores the angular flux, so every completed time step
+records the incident fluxes its sweeps used, including those of time-dependent
+boundary sources and reflecting boundaries. <code class="docutils literal notranslate"><span class="pre">ComputeLeakage()</span></code> rejects an
+angular flux left mixed by a time step that failed after its sweeps began to
+overwrite it, until a solve completes.</p>
 </section>
 </section>
 <section id="writing-and-reading-transport-state">
