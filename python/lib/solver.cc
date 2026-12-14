@@ -344,6 +344,12 @@ WrapLBS(py::module& slv)
     charged-particle current information. They should normally be created after the
     CSDA solve has converged.
 
+    The CSDA charge-deposition fields use the species of the problem's groups, which are
+    fixed when it is initialized. If the particle types of a material changed afterwards
+    (for example by an in-place reload of its cross sections), creating one raises
+    ``ValueError`` until the problem is re-initialized, for example by setting its
+    cross-section map again. A reload that keeps the species is accepted.
+
     If ``power_normalization_target > 0``, the returned field function is scaled using the power
     implied by the current scalar flux. This scaling affects only the returned field function;
     it does not mutate the solver's internal ``phi`` vectors.
@@ -2639,6 +2645,12 @@ WrapSteadyState(py::module& slv)
     Compute and return the global balance table using the solver's normalization.
     This is a collective operation and must be called on all ranks.
 
+    The species of the problem's groups are fixed when it is initialized. If the particle
+    types of a material changed afterwards (for example by an in-place reload of its
+    cross sections), this raises ``ValueError`` until the problem is re-initialized, for
+    example by setting its cross-section map again. A reload that keeps the species is
+    accepted.
+
     Returns
     -------
     dict
@@ -2964,6 +2976,12 @@ WrapTransient(py::module& slv)
     Compute and return the global balance table using the solver's normalization.
     This is a collective operation and must be called on all ranks.
 
+    The species of the problem's groups are fixed when it is initialized. If the particle
+    types of a material changed afterwards (for example by an in-place reload of its
+    cross sections), this raises ``ValueError`` until the problem is re-initialized, for
+    example by setting its cross-section map again. A reload that keeps the species is
+    accepted.
+
     Returns
     -------
     dict
@@ -3185,6 +3203,12 @@ WrapNLKEigen(py::module& slv)
     Compute and return the global balance table using the solver's normalization.
     This is a collective operation and must be called on all ranks.
 
+    The species of the problem's groups are fixed when it is initialized. If the particle
+    types of a material changed afterwards (for example by an in-place reload of its
+    cross sections), this raises ``ValueError`` until the problem is re-initialized, for
+    example by setting its cross-section map again. A reload that keeps the species is
+    accepted.
+
     Returns
     -------
     dict
@@ -3386,6 +3410,12 @@ WrapPIteration(py::module& slv)
     R"(
     Compute and return the global balance table using the solver's normalization.
     This is a collective operation and must be called on all ranks.
+
+    The species of the problem's groups are fixed when it is initialized. If the particle
+    types of a material changed afterwards (for example by an in-place reload of its
+    cross sections), this raises ``ValueError`` until the problem is re-initialized, for
+    example by setting its cross-section map again. A reload that keeps the species is
+    accepted.
 
     Returns
     -------

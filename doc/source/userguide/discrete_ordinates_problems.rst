@@ -1241,7 +1241,11 @@ refused when the collided problem loads it if the problem's groups have
 particle types; regenerate the file. A problem without particle types accepts
 such a file and ignores the datasets of one that has them. A file that holds
 only one of the two datasets, or a dataset whose length differs from the number
-of groups, is refused for every problem.
+of groups, is refused for every problem. So is a file in which an entry of
+either dataset is not finite (a negative outflow is accepted), or in which the
+entries of a dataset do not sum to the scalar attribute (``production`` or
+``out-flow``) within a relative difference of 1e-12 of the larger of the
+attribute and the sum of the magnitudes of the entries.
 
 The PWLD flux can be negative on the outgoing faces of optically thick cells at
 a vacuum boundary, far from the source where the uncollided flux is small. The

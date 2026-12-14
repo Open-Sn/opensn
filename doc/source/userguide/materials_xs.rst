@@ -578,6 +578,15 @@ An all-unknown list is the same as no list. The following are refused:
 * CSDA transport with a material whose particle types do not have exactly as
   many entries as the problem has groups.
 
+A problem fixes the species of its groups when it is initialized. If the
+particle types of a material change afterwards, for example when its
+cross sections are reloaded in place, the balance tables and the CSDA
+charge-deposition field functions of the problem raise an error that names the
+group and its old and new species. Re-initialize the problem, for example by
+setting its cross-section map again with
+:py:meth:`pyopensn.solver.LBSProblem.SetXSMap`. A reload that keeps the species
+of every group is accepted.
+
 The section changes nothing else. The treatment of a file without the section
 is unchanged. The importer for CEPXS files differs only in the absorption of
 labeled libraries (see "Loading CEPXS-BFP Files").
