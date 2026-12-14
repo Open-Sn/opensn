@@ -5864,5 +5864,119 @@
         "skip_lines_until": "Balance table, photon:"
       }
     ]
+  },
+  {
+    "file": "uncollided_rates_by_group_parallel.py",
+    "comment": "Uncollided production and outflow rates by group of a point source and of a volumetric source, every cell ray traced against the material hull, on one rank: the production of each group is the strength of its sources, the rates by group add up to the totals, each group's rates are those of the one-group file of that group, and the outflow of each group is the exact escape rate of the box within the error of the volumetric source's angular quadrature",
+    "num_procs": 1,
+    "outfileprefix": "uncollided_rates_by_group_parallel_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_LAYOUT=",
+        "goldvalue": 1,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_PRODUCTION_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_SUM_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_ONE_GROUP_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_EXACT_OUTFLOW_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.01
+      }
+    ]
+  },
+  {
+    "file": "uncollided_rates_by_group_parallel.py",
+    "comment": "Uncollided production and outflow rates by group of a point source and of a volumetric source, every cell ray traced against the material hull, on two ranks, where the two groups are corrected on two ranks and the rates are summed over the ranks: the production of each group is the strength of its sources, the rates by group add up to the totals, each group's rates are those of the one-group file of that group, and the outflow of each group is the exact escape rate of the box within the error of the volumetric source's angular quadrature",
+    "num_procs": 2,
+    "outfileprefix": "uncollided_rates_by_group_parallel_np2",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_LAYOUT=",
+        "goldvalue": 1,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_PRODUCTION_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_SUM_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_ONE_GROUP_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_EXACT_OUTFLOW_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.01
+      }
+    ]
+  },
+  {
+    "file": "uncollided_rates_by_group_parallel.py",
+    "comment": "Uncollided production and outflow rates by group of a point source and of a volumetric source, every cell ray traced against the material hull, on four ranks, where two ranks correct one group each and two correct nothing: the production of each group is the strength of its sources, the rates by group add up to the totals, each group's rates are those of the one-group file of that group, and the outflow of each group is the exact escape rate of the box within the error of the volumetric source's angular quadrature",
+    "num_procs": 4,
+    "outfileprefix": "uncollided_rates_by_group_parallel_np4",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_LAYOUT=",
+        "goldvalue": 1,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_PRODUCTION_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_SUM_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_ONE_GROUP_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_EXACT_OUTFLOW_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.01
+      }
+    ]
   }
 ]
