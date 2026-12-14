@@ -6,6 +6,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
 #include <limits>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace opensn
@@ -13,6 +14,16 @@ namespace opensn
 
 class LBSProblem;
 class DiscreteOrdinatesProblem;
+
+/**
+ * Relative L2 change of flux moments, each iterate divided by its global fission production.
+ * The denominator is the norm of the new shape. Pass unit productions for unnormalized
+ * iterates. Returns infinity for non-finite shapes or a zero denominator. Collective.
+ */
+double NormalizedFluxChange(std::span<const double> phi_old,
+                            double production_old,
+                            std::span<const double> phi_new,
+                            double production_new);
 
 /**
  * Maximum pointwise relative change between the new and old flux moments of the given groupsets

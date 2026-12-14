@@ -12,6 +12,10 @@ reports no convergence rate, because no change was measured. The update overwrot
 angular flux, so the solver must set it to zero, which means that none is stored, and the
 surface angular flux writer, which needs the angular flux of a completed solve, must refuse it.
 
+With flux_overflow the first sweep itself overflows. The single cell has
+unit volume and finite initial production 1e308. The failed sweep must
+restore both copies of the scalar flux before returning.
+
 The cross section is written into the working directory.
 """
 import math
@@ -25,11 +29,13 @@ rank = MPI.COMM_WORLD.rank
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
     from pyopensn.aquad import GLProductQuadrature1DSlab
+    from pyopensn.context import Log
     from pyopensn.mesh import OrthogonalMeshGenerator
     from pyopensn.solver import CMFDAcceleration, DiscreteOrdinatesProblem
     from pyopensn.solver import PowerIterationKEigenSolver
     from pyopensn.xs import MultiGroupXS
 
+FLUX_OVERFLOW = globals().get("flux_overflow", False)
 XS_FILE = "pi_breakdown_overflow.xs"
 
 
@@ -37,13 +43,13 @@ def write_cross_section():
     """Write the overflowing fissile cross section on rank 0."""
     if rank == 0:
         with open(XS_FILE, "w") as f:
-            f.write("""NUM_GROUPS 1
+            f.write(f"""NUM_GROUPS 1
 NUM_MOMENTS 1
 SIGMA_T_BEGIN
-0 1.0
+0 {0.001 if FLUX_OVERFLOW else 1.0}
 SIGMA_T_END
 SIGMA_F_BEGIN
-0 0.5e300
+0 {5.e307 if FLUX_OVERFLOW else 0.5e300}
 SIGMA_F_END
 NU_BEGIN
 0 2.0
@@ -52,7 +58,7 @@ CHI_BEGIN
 0 1.0
 CHI_END
 TRANSFER_MOMENTS_BEGIN
-M_GFROM_GTO_VAL 0 0 0 0.5
+M_GFROM_GTO_VAL 0 0 0 {0.0005 if FLUX_OVERFLOW else 0.5}
 TRANSFER_MOMENTS_END
 """)
     MPI.COMM_WORLD.Barrier()
@@ -60,7 +66,8 @@ TRANSFER_MOMENTS_END
 
 def solve(cmfd):
     """Return the results that the checks need for one solve."""
-    grid = OrthogonalMeshGenerator(node_sets=[[0.5 * i for i in range(21)]]).Execute()
+    nodes = [0., 1.] if FLUX_OVERFLOW else [0.5 * i for i in range(21)]
+    grid = OrthogonalMeshGenerator(node_sets=[nodes]).Execute()
     grid.SetUniformBlockID(0)
     xs = MultiGroupXS()
     xs.LoadFromOpenSn(XS_FILE)
@@ -71,7 +78,8 @@ def solve(cmfd):
             angular_quadrature=GLProductQuadrature1DSlab(n_polar=8, scattering_order=0),
             inner_linear_method="classic_richardson", l_max_its=1)],
         xs_map=[dict(block_ids=[0], xs=xs)],
-        options=dict(save_angular_flux=True, verbose_outer_iterations=False))
+        options=dict(save_angular_flux=True, verbose_inner_iterations=False,
+                     verbose_outer_iterations=False))
     options = dict(problem=problem, max_iters=100, k_tol=1.0e-8)
     if cmfd:
         options["acceleration"] = CMFDAcceleration(problem=problem)
@@ -79,6 +87,9 @@ def solve(cmfd):
     solver.Initialize()
     solver.Execute()
 
+    if not all(value == 1.0 for flux in (problem.GetPhiNewLocal(), problem.GetPhiOldLocal())
+               for value in flux):
+        raise RuntimeError("The failed power iteration did not restore the flat starting flux")
     local_psi_max = max((float(abs(psi).max()) for psi in problem.GetPsi() if psi.size > 0),
                         default=0.0)
     psi_max = MPI.COMM_WORLD.allreduce(local_psi_max, op=MPI.MAX)
@@ -103,4 +114,4 @@ if __name__ == "__main__":
         results = solve(cmfd)
         if rank == 0:
             for key, value in results.items():
-                print(f"PI_BREAKDOWN_{label}_{key} {value}")
+                Log(f"PI_BREAKDOWN_{label}_{key} {value}")

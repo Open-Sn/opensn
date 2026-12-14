@@ -127,7 +127,7 @@ private:
    */
   struct CoarseOperatorCertificate
   {
-    /// Negative entries of the coarse production matrices.
+    /// Negative or non-finite entries of the coarse production matrices.
     std::size_t negative_production_entries = 0;
     /// Coarse values whose restricted transport flux is not positive.
     std::size_t nonpositive_coarse_fluxes = 0;
@@ -223,7 +223,7 @@ private:
    * Cache the diffusion coefficient and, once a transport iterate exists, the restricted
    * transport flux of every local and face-neighbor coarse cell.
    */
-  void BuildCoarseFluxCache();
+  void BuildCoarseFluxCache(bool has_coarse_phi);
   void BuildFaceCurrentCache();
   void InitializeHomogenization();
   /// Homogenize with the weights of phi, or with volume weights if use_flux is false. Collective.
@@ -298,12 +298,13 @@ private:
   unsigned int FineGroupEnd(unsigned int coarse_group) const;
   FluxUpdateDiagnostics AnalyzeFluxUpdate(std::span<const double> phi, double k_eff) const;
   /**
-   * Scales the lagged angular fluxes of every groupset, which the next sweep reads at opposing
+   * Scales saved angular flux and face outflow by the local correction. Scales the
+   * lagged angular fluxes of every groupset, which the next sweep reads at opposing
    * reflecting boundaries and where a sweep cycle is broken, by the correction ratio of the cell
    * that reads them, indexed by local cell id and coarse group. Copies them to the old lagged
    * fluxes. Not collective.
    */
-  void ScaleLaggedAngularFlux(const std::vector<double>& fine_cell_ratios);
+  void ScaleAngularFlux(const std::vector<double>& fine_cell_ratios);
   /**
    * Prolongs the coarse solution onto the transport iterate: the flux moments of each fine cell
    * and its lagged angular fluxes are scaled by the ratio of the coarse solution to the restricted
@@ -359,6 +360,7 @@ private:
   std::vector<CoarseCellXS> homogenized_xs_;
   /// Cross sections and mode of the last assembled operator.
   BlockID2XSMap assembled_xs_map_;
+  std::map<unsigned int, unsigned int> assembled_group_counts_;
   bool assembled_adjoint_ = false;
   bool assembled_delayed_production_ = false;
   /// Per local fine cell, the destination rank and record of its homogenization flux integrals.

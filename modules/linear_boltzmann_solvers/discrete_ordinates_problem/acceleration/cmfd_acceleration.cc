@@ -123,13 +123,6 @@ ThrowIfAnyRankCounted(const std::vector<std::pair<std::size_t, std::string>>& lo
                              local_failures[i].second + ".");
 }
 
-// Whether an MPI all-to-all buffer of this many values fits the int counts MPI uses.
-bool
-FitsMPICount(const std::size_t count)
-{
-  return count <= static_cast<std::size_t>(std::numeric_limits<int>::max());
-}
-
 std::vector<double>
 BuildUniformEdges(const double origin, const double pitch, const int count)
 {
@@ -232,44 +225,6 @@ MetricValue(const T value)
   std::ostringstream out;
   out << value;
   return out.str();
-}
-
-/**
- * Relative L2 change between two coarse scalar-flux iterates, each normalized by its fission
- * production so that the arbitrary eigenvector scale of power iteration does not enter.
- */
-double
-NormalizedCoarseFluxChange(const std::vector<double>& phi_old,
-                           const double production_old,
-                           const std::vector<double>& phi_new,
-                           const double production_new)
-{
-  double local_sums[2] = {0.0, 0.0};
-  for (std::size_t i = 0; i < phi_new.size(); ++i)
-  {
-    const double shape_new = phi_new[i] / production_new;
-    const double difference = shape_new - phi_old[i] / production_old;
-    local_sums[0] += difference * difference;
-    local_sums[1] += shape_new * shape_new;
-  }
-  double global_sums[2] = {0.0, 0.0};
-  opensn::mpi_comm.all_reduce(local_sums, 2, global_sums, mpi::op::sum<double>());
-  return std::sqrt(global_sums[0] / std::max(global_sums[1], 1.0e-300));
-}
-
-double
-RelativeL2Difference(const std::vector<double>& lhs, const std::vector<double>& rhs)
-{
-  OpenSnInvalidArgumentIf(lhs.size() != rhs.size(), "RelativeL2Difference vector size mismatch.");
-  double numerator = 0.0;
-  double denominator = 0.0;
-  for (std::size_t i = 0; i < lhs.size(); ++i)
-  {
-    const double difference = lhs[i] - rhs[i];
-    numerator += difference * difference;
-    denominator += rhs[i] * rhs[i];
-  }
-  return std::sqrt(numerator / std::max(denominator, 1.0e-300));
 }
 
 } // namespace
@@ -709,7 +664,7 @@ CMFDAcceleration::Initialize()
   InitializeLinearSystem();
   InitializeHomogenization();
   BuildHomogenizedXS({}, false);
-  BuildCoarseFluxCache();
+  BuildCoarseFluxCache(false);
   AssembleOperator(false);
 
   CoarseMeshDiagnostics diagnostics;
@@ -890,7 +845,7 @@ CMFDAcceleration::PostPowerIteration()
   const double homogenization_time = NowSeconds() - t0;
 
   t0 = NowSeconds();
-  BuildCoarseFluxCache();
+  BuildCoarseFluxCache(true);
   const double coarse_flux_cache_time = NowSeconds() - t0;
 
   t0 = NowSeconds();
@@ -914,7 +869,9 @@ CMFDAcceleration::PostPowerIteration()
     for (const auto& coarse_cell : coarse_mesh_.LocalCells())
       if (ComputeCoarseProduction(homogenized_xs_.at(coarse_cell.local_id), production))
         local_negative_production += static_cast<std::size_t>(
-          std::count_if(production.begin(), production.end(), [](double v) { return v < 0.0; }));
+          std::count_if(production.begin(),
+                        production.end(),
+                        [](double v) { return not std::isfinite(v) or v < 0.0; }));
     opensn::mpi_comm.all_reduce(local_negative_production,
                                 certificate.negative_production_entries,
                                 mpi::op::sum<std::size_t>());
@@ -977,7 +934,7 @@ CMFDAcceleration::PostPowerIteration()
   // made to the production-normalized coarse flux. A fixed tolerance alone would add an error of
   // its size to every correction, so the outer iteration would stall once its own error reached
   // that level.
-  const double transport_coarse_change = NormalizedCoarseFluxChange(
+  const double transport_coarse_change = NormalizedFluxChange(
     coarse_phi_old_, coarse_production_before_sweep, coarse_phi_new_, initial_coarse_production);
   const double coarse_phi_tolerance = coarse_pi_relative_tol * transport_coarse_change;
   const double coarse_k_tolerance = coarse_pi_relative_tol * transport_coarse_change;
@@ -1056,8 +1013,8 @@ CMFDAcceleration::PostPowerIteration()
     // either change alone ends the coarse solve while the fundamental-mode shape is still
     // unconverged, so the change is compared with the tolerance scaled by (1 - rho), with rho
     // estimated from successive changes; the first change has no rate estimate yet.
-    rate_estimator.Update(NormalizedCoarseFluxChange(
-      coarse_phi_m, coarse_production_old, coarse_phi, coarse_production_new));
+    rate_estimator.Update(
+      NormalizedFluxChange(coarse_phi_m, coarse_production_old, coarse_phi, coarse_production_new));
 
     if (std::isinf(k_shift))
     {
@@ -1134,7 +1091,6 @@ CMFDAcceleration::PostPowerIteration()
     }
   }
   const double coarse_pi_time = NowSeconds() - t0;
-  const double coarse_phi_change = RelativeL2Difference(coarse_phi, coarse_phi_new_);
   const double coarse_k_eff = k_eff;
 
   t0 = NowSeconds();
@@ -1265,7 +1221,7 @@ CMFDAcceleration::PostPowerIteration()
     LogMetric("transport_k_eff", transport_k_eff);
     LogMetric("coarse_k_eff", coarse_k_eff);
     LogMetric("applied_k_eff", k_eff);
-    LogMetric("coarse_phi_change", coarse_phi_change);
+    LogMetric("coarse_phi_change", NormalizedFluxChange(coarse_phi, 1.0, coarse_phi_new_, 1.0));
   }
 
   if (verbose_ and (outer_iteration_ < 5 or outer_iteration_ % 25 == 0))
@@ -1401,30 +1357,19 @@ CMFDAcceleration::InitializeHomogenization()
     homogenization_send_records_[local_id] = {std::get<0>(key), record_index.at(key)};
   }
 
-  // Each iteration sends num_groups values per record (and the key exchange below sends two).
-  // MapAllToAll sums the counts it receives in an int, so the record counts are exchanged first
-  // and both the send and the receive sizes are checked before any keys are exchanged.
-  const auto values_per_record = std::max<std::size_t>(num_groups, 2);
-  std::vector<std::size_t> send_record_counts(opensn::mpi_comm.size(), 0);
-  std::size_t total_send_records = 0;
-  for (const auto& [pid, count] : homogenization_send_counts_)
-  {
-    send_record_counts[pid] = count;
-    total_send_records += count;
-  }
-  std::vector<std::size_t> receive_record_counts(opensn::mpi_comm.size(), 0);
-  opensn::mpi_comm.all_to_all(send_record_counts, receive_record_counts);
-  std::size_t total_receive_records = 0;
-  for (const auto count : receive_record_counts)
-    total_receive_records += count;
   ThrowIfAnyRankCounted(
     {{local_invalid_volumes, "fine cells have a non-positive or non-finite volume"},
-     {local_unassigned_cells, "local fine cells belong to no coarse cell"},
-     {FitsMPICount(total_send_records * values_per_record) ? 0 : 1,
-      "ranks would send more homogenization values than an MPI count can hold; use more ranks"},
-     {FitsMPICount(total_receive_records * values_per_record) ? 0 : 1,
-      "ranks would receive more homogenization values than an MPI count can hold; use more "
-      "ranks"}});
+     {local_unassigned_cells, "local fine cells belong to no coarse cell"}});
+
+  // The static patterns also bound the reverse exchanges. Restriction sends one record per
+  // fine cell, including the volume. Homogenization combines records by coarse cell and block.
+  CMFDCheckExchangeSize(
+    homogenization_send_counts_, std::max<std::size_t>(num_groups, 2), "homogenization");
+  std::map<int, std::size_t> restriction_counts;
+  for (const auto& membership : coarse_mesh_.LocalFineCellMemberships())
+    ++restriction_counts[membership.coarse_cell_partition_id];
+  CMFDCheckExchangeSize(
+    restriction_counts, static_cast<std::size_t>(num_coarse_groups_) + 1, "restriction");
 
   const auto received_keys = MapAllToAll(pid_keys);
   const auto received_volumes = MapAllToAll(pid_volumes);
@@ -1493,6 +1438,9 @@ CMFDAcceleration::BuildHomogenizedXS(std::span<const double> phi, const bool use
   // sections and mode of this assembly, so that all four describe one operator even after the
   // problem's cross sections are replaced.
   assembled_xs_map_ = do_problem_.GetBlockID2XSMap();
+  assembled_group_counts_.clear();
+  for (const auto& [block_id, xs] : assembled_xs_map_)
+    assembled_group_counts_.emplace(block_id, xs->GetNumGroups());
   assembled_adjoint_ = do_problem_.GetOptions().adjoint;
   assembled_delayed_production_ = UseDelayedNeutronProduction(do_problem_);
   const bool adjoint = assembled_adjoint_;
@@ -1667,7 +1615,7 @@ CMFDAcceleration::CheckAssembledGroupCount(const MultiGroupXS& xs,
 {
   // The cross-section objects of the last assembly are shared with the problem, so a caller can
   // change them in place after a solve. The condensation loops over the solver's groups.
-  OpenSnLogicalErrorIf(xs.GetNumGroups() != num_groups_,
+  OpenSnLogicalErrorIf(xs.GetNumGroups() != assembled_group_counts_.at(block_id),
                        GetName() + ": the cross sections of block " + std::to_string(block_id) +
                          " no longer have the group count of the last CMFD assembly.");
 }
@@ -1692,7 +1640,8 @@ CMFDAcceleration::ComputeCoarseScattering(const CoarseCellXS& coarse_xs,
     {
       const auto row = static_cast<std::size_t>(g / group_aggregation_size_) * n;
       for (const auto& [_, gp, sigma_s] : scattering.Row(g))
-        matrix[row + gp / group_aggregation_size_] += sigma_s * material.weights[gp];
+        if (gp < num_groups_)
+          matrix[row + gp / group_aggregation_size_] += sigma_s * material.weights[gp];
     }
   }
 }
@@ -1851,11 +1800,10 @@ CMFDAcceleration::ConfigureTransportSolve(const unsigned int max_iterations,
 }
 
 void
-CMFDAcceleration::BuildCoarseFluxCache()
+CMFDAcceleration::BuildCoarseFluxCache(const bool has_coarse_phi)
 {
   coarse_phi_cache_.clear();
   diffusion_coefficient_cache_.clear();
-  const bool has_coarse_phi = not coarse_phi_new_.empty();
   const std::size_t values_per_key = has_coarse_phi ? 2 : 1;
 
   for (const auto& coarse_cell : coarse_mesh_.LocalCells())
@@ -1882,6 +1830,15 @@ CMFDAcceleration::BuildCoarseFluxCache()
       for (unsigned int cg = 0; cg < num_coarse_groups_; ++cg)
         requests.emplace(face.neighbor_id, cg);
     }
+  }
+
+  // Check this mesh-dependent pattern once, before the first exchange.
+  if (not has_coarse_phi)
+  {
+    std::map<int, std::size_t> counts;
+    for (const auto& [pid, requests] : pid_request_sets)
+      counts[pid] = requests.size();
+    CMFDCheckExchangeSize(counts, 2, "coarse flux");
   }
 
   std::map<int, std::vector<uint64_t>> pid_requests;
@@ -1979,6 +1936,15 @@ CMFDAcceleration::BuildFaceCurrentCache()
         }
       }
     }
+  }
+
+  // Check this mesh-dependent pattern once, before the first exchange.
+  if (outer_iteration_ == 0)
+  {
+    std::map<int, std::size_t> counts;
+    for (const auto& [pid, requests] : pid_request_sets)
+      counts[pid] = requests.size();
+    CMFDCheckExchangeSize(counts, 4, "face current");
   }
 
   std::map<int, std::vector<uint64_t>> pid_requests;
@@ -2233,17 +2199,18 @@ CMFDAcceleration::CertifyCoarseOperator(CoarseOperatorCertificate& certificate)
     const PetscScalar* values = nullptr;
     OpenSnPETScCall(MatGetRow(A_, row, &num_columns, &columns, &values));
     local_max_row_nonzeros = std::max(local_max_row_nonzeros, num_columns);
+    // With MAT_IGNORE_ZERO_ENTRIES a zero diagonal may be absent from the sparse row.
+    bool positive_diagonal = false;
     for (PetscInt j = 0; j < num_columns; ++j)
     {
       const auto value = static_cast<double>(PetscRealPart(values[j]));
       if (columns[j] == row)
-      {
-        if (not(value > 0.0) or not std::isfinite(value))
-          ++local_nonpositive_diagonals;
-      }
+        positive_diagonal = value > 0.0 and std::isfinite(value);
       else if (not(value <= 0.0) or not std::isfinite(value))
         ++local_positive_off_diagonals;
     }
+    if (not positive_diagonal)
+      ++local_nonpositive_diagonals;
     OpenSnPETScCall(MatRestoreRow(A_, row, &num_columns, &columns, &values));
   }
   const std::array<std::size_t, 2> local_counts = {local_nonpositive_diagonals,
@@ -2778,12 +2745,12 @@ CMFDAcceleration::ApplyFluxCorrection(std::span<const double> transport_phi_new,
   if (diagnostics.has_nonfinite_flux)
     return Skip("nonfinite_flux");
   phi_new_local_.Assign(candidate_phi_new);
-  ScaleLaggedAngularFlux(fine_cell_ratios);
+  ScaleAngularFlux(fine_cell_ratios);
   return candidate_k_eff;
 }
 
 void
-CMFDAcceleration::ScaleLaggedAngularFlux(const std::vector<double>& fine_cell_ratios)
+CMFDAcceleration::ScaleAngularFlux(const std::vector<double>& fine_cell_ratios)
 {
   for (const auto& groupset : do_problem_.GetGroupsets())
   {
@@ -2800,6 +2767,24 @@ CMFDAcceleration::ScaleLaggedAngularFlux(const std::vector<double>& fine_cell_ra
       return fine_cell_ratios[static_cast<std::size_t>(cell_local_id) * num_coarse_groups_ +
                               coarse_group];
     };
+    // Saved directions and face tallies must represent the same corrected flux as the
+    // moments, including when the iteration limit is reached immediately after this update.
+    auto& saved = do_problem_.GetPsiNewLocal();
+    auto& outflows = do_problem_.GetCellOutflowViews();
+    for (const auto& cell : do_problem_.GetGrid()->GetLocalCells())
+    {
+      const auto id = cell->local_id;
+      for (unsigned int g = 0; g < groupset.GetNumGroups(); ++g)
+      {
+        const auto scale = ratio(id, 0, 0, g);
+        for (std::size_t f = 0; f < cell->faces.size(); ++f)
+          outflows[id].Scale(f, groupset.first_group + g, scale);
+        if (saved.IsAllocated(groupset.id))
+          for (std::uint32_t angle = 0; angle < groupset.quadrature->GetNumAngles(); ++angle)
+            for (std::uint32_t node = 0; node < saved.GetCellNumNodes(id); ++node)
+              saved.Get(id, angle, groupset.id, g, node) *= scale;
+      }
+    }
     const auto scales = groupset.angle_agg->MapNodalValuesToDelayedAngularDOFs(ratio);
     auto psi = groupset.angle_agg->GetNewDelayedAngularDOFsAsSTLVector();
     OpenSnLogicalErrorIf(scales.size() != psi.size(),

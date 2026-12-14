@@ -181,6 +181,8 @@ def solve(deterministic, save_angular_flux=False):
         )
         solver.Initialize()
         solver.Execute()
+        if not solver.IsConverged():
+            raise RuntimeError("The CMFD eigenvalue solve did not converge")
         k_eff = solver.GetEigenvalue()
 
     relative_balance = None if CASE == "adjoint" else relative_particle_balance(solver)

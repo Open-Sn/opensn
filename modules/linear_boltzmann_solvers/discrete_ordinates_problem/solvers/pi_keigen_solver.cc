@@ -33,28 +33,24 @@ namespace
 
 /// Default of the fission_source_tol parameter.
 constexpr double FISSION_SOURCE_TOL_DEFAULT = 1.0e-6;
+/// Default of the flux_tol parameter.
+constexpr double FLUX_TOL_DEFAULT = 1.0e-6;
 
-/**
- * Relative L2 change between two flux iterates, each normalized by its fission production so that
- * the arbitrary eigenvector scale of power iteration does not enter.
- */
-double
-NormalizedFluxChange(std::span<const double> phi_old,
-                     const double production_old,
-                     std::span<const double> phi_new,
-                     const double production_new)
+// AGS detects non-finite moments collectively, before a production or a CMFD operator
+// can be computed. Only this numerical failure follows the invalid-eigenvalue rollback.
+bool
+TryTransportUpdate(AGSLinearSolver& solver)
 {
-  double local_sums[2] = {0.0, 0.0};
-  for (std::size_t i = 0; i < phi_new.size(); ++i)
+  try
   {
-    const double shape_new = phi_new[i] / production_new;
-    const double difference = shape_new - phi_old[i] / production_old;
-    local_sums[0] += difference * difference;
-    local_sums[1] += shape_new * shape_new;
+    solver.Solve();
+    return true;
   }
-  double global_sums[2] = {0.0, 0.0};
-  mpi_comm.all_reduce(local_sums, 2, global_sums, mpi::op::sum<double>());
-  return std::sqrt(global_sums[0] / std::max(global_sums[1], 1.0e-300));
+  catch (const AGSLinearSolver::NonFiniteFlux& error)
+  {
+    log.Log0Error() << error.what();
+    return false;
+  }
 }
 
 } // namespace
@@ -83,10 +79,19 @@ PowerIterationKEigenSolver::GetInputParameters()
     "change of the cell fission sources, each divided by the total fission production, must be "
     "below fission_source_tol (1 - rho), with rho as for k_tol. This test is applied in addition "
     "to the k_tol test. Zero disables it.");
+  params.AddOptionalParameter(
+    "flux_tol",
+    FLUX_TOL_DEFAULT,
+    "Tolerance on the estimated error of the flux with CMFD acceleration: the relative L2 change "
+    "of all flux moments, each iterate divided by its total fission production, must be below "
+    "flux_tol (1 - rho), with rho as for k_tol. It catches changes that have not yet reached a "
+    "fissile group, which k and the fission sources do not see. It is a global norm, dominated by "
+    "the largest fluxes. Zero disables it. Applies only with CMFD acceleration.");
   constexpr auto max_finite = std::numeric_limits<double>::max();
   params.ConstrainParameterRange("k_tol", AllowableRangeLowHighLimit::New(-max_finite, max_finite));
   params.ConstrainParameterRange("fission_source_tol",
                                  AllowableRangeLowHighLimit::New(0.0, max_finite));
+  params.ConstrainParameterRange("flux_tol", AllowableRangeLowHighLimit::New(0.0, max_finite));
   params.AddOptionalParameter(
     "sweeps_per_update",
     0,
@@ -118,6 +123,7 @@ PowerIterationKEigenSolver::PowerIterationKEigenSolver(const InputParameters& pa
     k_eff_(1.0),
     k_tolerance_(params.GetParamValue<double>("k_tol")),
     fission_source_tolerance_(params.GetParamValue<double>("fission_source_tol")),
+    flux_tolerance_(params.GetParamValue<double>("flux_tol")),
     sweeps_per_update_(params.GetParamValue<unsigned int>("sweeps_per_update")),
     F_prev_(1.0),
     reset_phi0_(params.GetParamValue<bool>("reset_phi0")),
@@ -302,10 +308,9 @@ PowerIterationKEigenSolver::ExecuteSolver()
     // This solves the inners for transport
     auto ags_solver = do_problem_->GetAGSSolver();
     OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
-    ags_solver->Solve();
-
-    // Get k-eigenvalue from the acceleration method
-    if (acceleration_)
+    if (not TryTransportUpdate(*ags_solver))
+      k_eff_ = std::numeric_limits<double>::quiet_NaN();
+    else if (acceleration_)
     {
       CALI_CXX_MARK_SCOPE("Acceleration");
       k_eff_ = acceleration_->PostPowerIteration();
@@ -338,7 +343,9 @@ PowerIterationKEigenSolver::ExecuteSolver()
       phi_old_local_.Assign(phi_previous);
       phi_new_local_.Assign(phi_previous);
       SetDelayedAngularFluxes(delayed_psi_previous);
-      do_problem_->GetOutflowBank().GetOutflowData() = outflows_previous;
+      std::copy(outflows_previous.begin(),
+                outflows_previous.end(),
+                do_problem_->GetOutflowBank().GetOutflowData().begin());
       k_eff_ = k_eff_prev;
       F_prev_ = production_previous;
       do_problem_->ZeroPsi();
@@ -379,16 +386,23 @@ PowerIterationKEigenSolver::ExecuteSolver()
       fission_source_converged =
         rate_estimator.Passes(fission_source_change_, fission_source_tolerance_ / tolerance_scale);
     }
-    converged = k_change_converged and previous_k_change_converged and fission_source_converged and
+    // With a limited number of sweeps, a change can take several power iterations to
+    // propagate through the energy groups to a fissile group. Neither k nor cell fission
+    // production sees this transient. The flux test checks the full production-normalized
+    // iterate, whose change the rate estimator already holds.
+    const bool flux_converged =
+      not TestsFlux() or rate_estimator.Converged(flux_tolerance_ / tolerance_scale);
+    converged = flux_converged and k_change_converged and previous_k_change_converged and
+                fission_source_converged and
                 (not acceleration_ or acceleration_->AllowsPowerIterationConvergence());
     previous_k_change_converged = k_change_converged;
 
     // An accelerated iteration can meet the criteria at a state that is not a fixed point of the
     // power iteration to the tolerances: its k can come from the acceleration and stop changing
     // first, or it can stop at a fixed point of the acceleration only. One power iteration without
-    // acceleration tests this: it must change k and the fission source by at most
-    // kVerificationFactor times their tolerances (see VerifyWithPlainPowerIteration). The test is a
-    // fixed-point test on k and the fission source, not a bound on the error in either direction.
+    // acceleration tests this: it must change k, the fission source and (with CMFD) the
+    // normalized flux moments by at most kVerificationFactor times their tolerances
+    // (see VerifyWithPlainPowerIteration). This tests a fixed point, without bounding the error.
     // A large change of k can come from a shape error while k is exact, and an error component
     // whose eigenvalue lambda in the error propagation operator is near one, such as a shape error
     // at a dominance ratio near one, changes by only about (1 - lambda) times its size, so a large
@@ -411,7 +425,8 @@ PowerIterationKEigenSolver::ExecuteSolver()
       const double roundoff = ConvergenceRateEstimator::kRoundoffRelativeChange;
       final_verification =
         std::max(k_tolerance_, 1.0e-12) / tolerance_scale <= roundoff and
-        (not test_fission_source or fission_source_tolerance_ / tolerance_scale <= roundoff);
+        (not test_fission_source or fission_source_tolerance_ / tolerance_scale <= roundoff) and
+        (not TestsFlux() or flux_tolerance_ / tolerance_scale <= roundoff);
       verification_excess = VerifyWithPlainPowerIteration(final_verification);
       // The plain update gave an invalid k: the iteration stops, as for an invalid accelerated
       // update, and keeps the accelerated iterate, which the check restored. Like that update, it
@@ -511,7 +526,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
     log.Log0Warning() << GetName() << ": the accelerated iteration met the convergence criteria "
                       << num_failed_verifications
                       << " time(s), but one power iteration without acceleration changed k_eff or "
-                         "the fission source by more than "
+                         "the source or flux shape by more than "
                       << kVerificationFactor << " times their tolerances each time"
                       << (verification_exhausted ? ", also at tolerances tightened to round-off"
                                                  : "")
@@ -618,6 +633,12 @@ PowerIterationKEigenSolver::SetDelayedAngularFluxes(const DelayedAngularFluxes& 
     }
 }
 
+bool
+PowerIterationKEigenSolver::TestsFlux() const
+{
+  return acceleration_ and acceleration_->UsesSweepsPerUpdate() and flux_tolerance_ > 0.0;
+}
+
 double
 PowerIterationKEigenSolver::VerifyWithPlainPowerIteration(const bool final_check)
 {
@@ -660,7 +681,9 @@ PowerIterationKEigenSolver::VerifyWithPlainPowerIteration(const bool final_check
       else
         psi.Release(gsid);
     SetDelayedAngularFluxes(accelerated_delayed_psi);
-    do_problem_->GetOutflowBank().GetOutflowData() = accelerated_outflows;
+    std::copy(accelerated_outflows.begin(),
+              accelerated_outflows.end(),
+              do_problem_->GetOutflowBank().GetOutflowData().begin());
   };
   const double production_old =
     ComputeFissionProduction(*do_problem_, phi_old_local_.ConstBlocks());
@@ -676,7 +699,11 @@ PowerIterationKEigenSolver::VerifyWithPlainPowerIteration(const bool final_check
   {
     SetLBSFissionSource(std::as_const(phi_old_local_).Data(), false);
     do_problem_->ScaleQMoments(1.0 / k_eff_);
-    ags_solver->Solve();
+    if (not TryTransportUpdate(*ags_solver))
+    {
+      restore_accelerated_state();
+      return std::numeric_limits<double>::quiet_NaN();
+    }
   }
   catch (...)
   {
@@ -712,14 +739,29 @@ PowerIterationKEigenSolver::VerifyWithPlainPowerIteration(const bool final_check
     excess = std::max(excess,
                       fission_source_change /
                         std::max(kVerificationFactor * fission_source_tolerance_, roundoff));
+  const bool test_flux = TestsFlux();
+  double flux_change = 0.0;
+  if (test_flux and k_new_valid)
+  {
+    flux_change = NormalizedFluxChange(
+      accelerated_phi, production_old, std::as_const(phi_new_local_).Data(), production_new);
+    excess =
+      std::isfinite(flux_change)
+        ? std::max(excess, flux_change / std::max(kVerificationFactor * flux_tolerance_, roundoff))
+        : std::numeric_limits<double>::infinity();
+  }
   if (not k_new_valid)
     excess = std::numeric_limits<double>::quiet_NaN();
   else if (do_problem_->GetOptions().verbose_outer_iterations)
-    log.Log() << no_wrap
-              << "PI verification without acceleration, k_eff_change = " << std::scientific
-              << std::setprecision(5) << k_change
-              << ", fission_source_change = " << fission_source_change
-              << (excess <= 1.0 ? ", passed" : ", failed");
+  {
+    std::ostringstream message;
+    message << "PI verification without acceleration, k_eff_change = " << std::scientific
+            << std::setprecision(5) << k_change
+            << ", fission_source_change = " << fission_source_change;
+    if (test_flux)
+      message << ", flux_change = " << flux_change;
+    log.Log() << no_wrap << message.str() << (excess <= 1.0 ? ", passed" : ", failed");
+  }
 
   if (not k_new_valid or excess <= 1.0 or final_check)
   {

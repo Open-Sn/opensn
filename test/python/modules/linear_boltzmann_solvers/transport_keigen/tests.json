@@ -2115,6 +2115,66 @@
     ]
   },
   {
+    "file": "cmfd_transport_state.py",
+    "comment": "One-cell DG eigenvalues, collapsed energy shape, angular moments and leakage. With flux_tol=0 the chain stops at the flat start, which the default flux test prevents",
+    "num_procs": 1,
+    "checks": [
+      {"type": "KeyValuePair", "key": "CMFD_CHAIN_K_ERROR", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "CMFD_CHAIN_SKIPPED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_CHAIN_FLUX_TEST_OFF_STOPS_AT_START", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_DOUBLET_RATIO_ERROR", "goldvalue": 0, "abs_tol": 2e-09},
+      {"type": "KeyValuePair", "key": "CMFD_DOUBLET_K_ERROR", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "CMFD_DOUBLET_APPLIED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_STATE_APPLIED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_MOMENT_ERROR", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CMFD_OUTFLOW_ERROR", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CMFD_SUBSET_K_ERROR", "goldvalue": 0, "abs_tol": 1e-11},
+      {"type": "KeyValuePair", "key": "CMFD_SUBSET_SCATTER_ERROR", "goldvalue": 0, "abs_tol": 1e-14}
+    ]
+  },
+  {
+    "file": "cmfd_transport_state.py",
+    "comment": "One-cell DG eigenvalues, collapsed energy shape, angular moments and leakage",
+    "num_procs": 1,
+    "outfileprefix": "cmfd_transport_state_gpu",
+    "requires_gpu": true,
+    "args": ["use_gpus=True"],
+    "checks": [
+      {"type": "KeyValuePair", "key": "CMFD_CHAIN_K_ERROR", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "CMFD_CHAIN_SKIPPED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_CHAIN_FLUX_TEST_OFF_STOPS_AT_START", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_DOUBLET_RATIO_ERROR", "goldvalue": 0, "abs_tol": 2e-09},
+      {"type": "KeyValuePair", "key": "CMFD_DOUBLET_K_ERROR", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "CMFD_DOUBLET_APPLIED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_STATE_APPLIED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_MOMENT_ERROR", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CMFD_OUTFLOW_ERROR", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CMFD_SUBSET_K_ERROR", "goldvalue": 0, "abs_tol": 1e-11},
+      {"type": "KeyValuePair", "key": "CMFD_SUBSET_SCATTER_ERROR", "goldvalue": 0, "abs_tol": 1e-14}
+    ]
+  },
+  {
+    "file": "keigenvalue_transport_1d_1g_pi_breakdown.py",
+    "comment": "A non-finite sweep must roll back the first power iteration with and without CMFD",
+    "outfileprefix": "pi_flux_overflow",
+    "args": ["flux_overflow=True"],
+    "num_procs": 1,
+    "checks": [
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_PLAIN_CONVERGED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_PLAIN_K", "goldvalue": 1.0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_PLAIN_ITERATIONS", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_PLAIN_RATE_UNAVAILABLE", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_PLAIN_PSI_DISCARDED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_PLAIN_SURFACE_WRITE_REFUSED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_CMFD_CONVERGED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_CMFD_K", "goldvalue": 1.0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_CMFD_ITERATIONS", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_CMFD_RATE_UNAVAILABLE", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_CMFD_PSI_DISCARDED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_CMFD_SURFACE_WRITE_REFUSED", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
     "file": "keigenvalue_transport_1d_1g_pi_breakdown.py",
     "comment": "A medium with nu*sigma_f = 1e300 gives an infinite fission production in the first update. Without and with CMFD, the power iteration stops unconverged and returns normally with the starting k = 1, no completed iteration and no convergence rate, and sets the saved angular flux of the rejected update to zero, which the surface angular flux writer refuses",
     "num_procs": 2,

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/convergence.h"
+#include "framework/runtime.h"
 #include <gtest/gtest.h>
 #include <array>
 #include <cmath>
@@ -12,6 +13,20 @@ namespace
 {
 
 constexpr double kRateTolerance = 1.0e-14;
+
+TEST(ConvergenceRateEstimator, FluxChangeIncludesEveryRankAndIsScaleIndependent)
+{
+  // Only the last rank changes. Its two moments change from (0, 5) to (3, 4).
+  const bool last = mpi_comm.rank() == mpi_comm.size() - 1;
+  for (const double scale : {1.e-200, 1.0, 1.e200})
+  {
+    const std::array<double, 2> old_phi = {0.0, 10.0 * scale};
+    const std::array<double, 2> new_phi = {last ? 3.0 * scale : 0.0, (last ? 4.0 : 5.0) * scale};
+    EXPECT_NEAR(NormalizedFluxChange(old_phi, 2., new_phi, 1.),
+                std::sqrt(10.0 / (25.0 * mpi_comm.size())),
+                kRateTolerance);
+  }
+}
 
 TEST(ConvergenceRateEstimator, FirstChangeHasZeroRate)
 {

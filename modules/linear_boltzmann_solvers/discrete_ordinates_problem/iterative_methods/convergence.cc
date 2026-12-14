@@ -10,6 +10,7 @@
 #include "framework/runtime.h"
 #include "framework/mesh/mesh/mesh.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numeric>
 #include <span>
@@ -17,6 +18,49 @@
 
 namespace opensn
 {
+
+double
+NormalizedFluxChange(std::span<const double> phi_old,
+                     const double production_old,
+                     std::span<const double> phi_new,
+                     const double production_new)
+{
+  OpenSnInvalidArgumentIf(phi_old.size() != phi_new.size(), "Flux vector size mismatch.");
+  // Keep one reduction in the usual range. If squaring the normalized moments risks
+  // losing the relative change, recompute at a common scale on all ranks.
+  const auto change = [&](const double scale)
+  {
+    double local[2] = {};
+    for (std::size_t i = 0; i < phi_new.size(); ++i)
+    {
+      const double shape = (phi_new[i] / production_new) / scale;
+      const double difference = shape - (phi_old[i] / production_old) / scale;
+      local[0] += difference * difference;
+      local[1] += shape * shape;
+    }
+    std::array<double, 2> global{};
+    mpi_comm.all_reduce(local, 2, global.data(), mpi::op::sum<double>());
+    return global;
+  };
+  auto sums = change(1.0);
+  // Allow room for a change of machine epsilon before its square becomes subnormal.
+  constexpr auto eps = std::numeric_limits<double>::epsilon();
+  if (sums[1] < std::numeric_limits<double>::min() / (eps * eps) or not std::isfinite(sums[0]) or
+      not std::isfinite(sums[1]))
+  {
+    double local_max = 0.0;
+    for (const auto value : phi_new)
+      local_max = std::max(local_max, std::abs(value / production_new));
+    double scale = 0.0;
+    mpi_comm.all_reduce(local_max, scale, mpi::op::max<double>());
+    if (not(scale > 0.0) or not std::isfinite(scale))
+      return std::numeric_limits<double>::infinity();
+    sums = change(scale);
+  }
+  if (not std::isfinite(sums[0]) or not std::isfinite(sums[1]))
+    return std::numeric_limits<double>::infinity();
+  return std::sqrt(sums[0]) / std::sqrt(sums[1]);
+}
 
 double
 ComputePointwisePhiChange(

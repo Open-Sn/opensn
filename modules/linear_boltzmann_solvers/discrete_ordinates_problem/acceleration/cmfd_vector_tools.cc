@@ -21,9 +21,7 @@ namespace
 {
 
 // Prolongation leaves the fine flux of a zero coarse value unchanged, since it has no ratio.
-// CMFDAcceleration decides which small values to hold with a threshold relative to each coarse
-// group, and a held value comes back with a finite ratio to its transport value. An absolute
-// threshold here would disagree with that choice in problems whose fluxes are small.
+// The accelerator checks positivity separately before calling the prolongation tools.
 bool
 IsZeroCoarseFlux(const double coarse_phi)
 {
@@ -51,6 +49,43 @@ CoarseGroupEnd(const unsigned int coarse_group,
 }
 
 } // namespace
+
+void
+CMFDCheckExchangeSize(const std::map<int, std::size_t>& records,
+                      const std::size_t width,
+                      const std::string& operation)
+{
+  // MapAllToAll packs all peers into one buffer. Even if each peer fits, a displacement
+  // or the total receive count can overflow. Exchange only wide record counts here.
+  std::vector<std::size_t> send(mpi_comm.size(), 0);
+  std::vector<std::size_t> receive(mpi_comm.size(), 0);
+  bool invalid = width == 0;
+  for (const auto& [rank, count] : records)
+    if (rank >= 0 and rank < mpi_comm.size())
+      send[rank] = count;
+    else
+      invalid = true;
+
+  mpi_comm.all_to_all(send, receive);
+  const auto fits = [width](const auto& counts)
+  {
+    auto remaining = static_cast<std::size_t>(std::numeric_limits<int>::max()) / width;
+    for (const auto count : counts)
+    {
+      if (count > remaining)
+        return false;
+      remaining -= count;
+    }
+    return true;
+  };
+  invalid = invalid or not fits(send) or not fits(receive);
+  int any_invalid = 0;
+  mpi_comm.all_reduce(invalid ? 1 : 0, any_invalid, mpi::op::max<int>());
+  OpenSnLogicalErrorIf(
+    any_invalid,
+    "CMFD " + operation +
+      " has an invalid destination or record width, or exceeds the MPI count limit.");
+}
 
 double
 CMFDRelativeBalanceResidual(const std::vector<std::pair<double, double>>& residual_rhs)

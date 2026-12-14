@@ -7,6 +7,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/iterative_methods/iteration_logging.h"
 #include "framework/math/linear_solver/linear_system_solver.h"
 #include "framework/utils/timer.h"
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -30,6 +31,12 @@ public:
   }
 
   ~AGSLinearSolver() override = default;
+
+  /// Raised collectively when a within-group solve returns non-finite flux moments.
+  struct NonFiniteFlux : std::runtime_error
+  {
+    using std::runtime_error::runtime_error;
+  };
 
   void Solve() override;
 

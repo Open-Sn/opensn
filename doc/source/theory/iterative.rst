@@ -701,16 +701,12 @@ The implementation is intentionally tied to the discrete-ordinates
 transport data structures. The coarse mesh is built directly from the
 transport mesh. A CMFD coarse cell :math:`I` is either a single
 transport cell (the ``identity`` coarse-mesh option) or an aggregate of
-fine transport cells. Aggregates preserve material block ids unless mixed-material
-aggregation is explicitly enabled. By default
-(``local_aggregation``), aggregates are built independently on each MPI
-rank and do not cross rank boundaries; the ``global_aggregation`` option
-instead builds connected aggregates, same-block unless mixed-material aggregation
-is enabled, that may span MPI ranks,
-merging undersized rank-local aggregates across ranks as needed. A
-coarse face :math:`f` is formed by merging all fine faces
-between the same pair of coarse cells, or between a coarse cell and the
-same boundary id. The coarse-face area, centroid, normal, neighbor id,
+fine transport cells. Both aggregation options can combine materials.
+The default ``local_aggregation`` builds aggregates independently on each MPI
+rank. The ``global_aggregation`` option may merge undersized rank-local
+aggregates across ranks. A coarse face :math:`f` groups fine faces with
+the same final neighbor or boundary id and the same rounded outward normal.
+The coarse-face area, centroid, normal, neighbor id,
 and neighbor material data are computed from the underlying fine faces.
 The default aggregated coarse grid inherits the transport-mesh topology.
 Logical-volume, Cartesian and reactor-lattice overlays instead assign each
@@ -1407,6 +1403,11 @@ flux alone would leave the higher moments of the transport iterate. After a larg
 as one that lowers the thermal flux many times next to a vacuum boundary, they would dominate the
 anisotropic scattering source of the next sweep and make it negative.
 
+An accepted correction scales the saved angular flux at every node and direction
+and the outgoing partial currents on each fine face by this same cell and group ratio.
+This preserves the zeroth moment and the outgoing angular integral even if the
+iteration stops immediately after the correction.
+
 The sweep also reads lagged angular fluxes: the incoming fluxes of opposing reflecting
 boundaries and the fluxes where a sweep cycle is broken, within or between MPI ranks. They come
 from the previous sweep, so they describe the transport iterate before the correction. Each is
@@ -1473,14 +1474,15 @@ iteration:
    Collatz-Wielandt upper bound of that iteration, solves the low-order k-eigenvalue problem to a
    tolerance relative to the transport change. A coarse solve that does not converge to a
    positive, finite production and eigenvalue within 1000 iterations gives no correction.
-#. The coarse solution is prolonged as a multiplicative ratio to the fine-mesh flux moments and
-   the lagged angular fluxes, unless the correction is inadmissible, in which case it is skipped.
+#. An admissible correction multiplies the fine-mesh flux moments, stored directions, face
+   outflows and lagged angular fluxes by the corresponding ratios.
 #. The corrected fine-mesh scalar flux and corresponding fission-production
-   ratio define the next power-iteration state. The power iteration's eigenvalue and
-   fission-source tests decide convergence once the last three updates were all corrected or all
-   skipped. A single skipped correction among corrected updates cannot end the iteration, but
-   three consecutive skipped corrections let the power iteration test convergence and check the
-   result.
+   ratio define the next power-iteration state. After three consecutive applied or skipped
+   corrections, power iteration checks the eigenvalue, the optional cell fission sources and,
+   unless ``flux_tol`` is zero, all flux moments. For moments :math:`u_n` normalized by total fission production, the
+   measured change is :math:`\lVert u_n-u_{n-1}\rVert_2 / \lVert u_n\rVert_2` over all
+   ranks, nodes, groups and moments. A final power iteration without acceleration checks
+   the same quantities against the limits in the CMFD user guide.
 
 Thus, the current implementation is not one accelerator per groupset. It
 operates after the AGS transport update for the current outer iteration

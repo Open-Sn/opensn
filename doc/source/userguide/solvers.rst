@@ -957,10 +957,11 @@ At a high level, the solver:
    :math:`(1-\rho)\,` ``k_tol`` in two consecutive iterations, the
    fission-source change is below :math:`(1-\rho)\,` ``fission_source_tol``
    unless ``fission_source_tol`` is ``0``, and the acceleration method, if any,
-   allows convergence (CMFD allows it once its last three updates were all
-   applied or all skipped, so that the rate estimate describes one iteration
-   map), or until ``max_iters`` is reached. A change below the round-off
-   level :math:`100\epsilon`, about ``2.2e-14``, also passes its test. The
+   allows convergence, or until ``max_iters`` is reached. CMFD requires the last
+   three corrections to have been all applied or all skipped. With CMFD the
+   relative L2 change of the production-normalized flux moments must also be
+   below :math:`(1-\rho)\,` ``flux_tol`` unless ``flux_tol`` is ``0``. A
+   change below the round-off level :math:`100\epsilon`, about ``2.2e-14``, also passes its test. The
    convergence rate :math:`\rho` is estimated from the change of the
    production-normalized flux between iterations. A single small change also
    occurs where an accelerated eigenvalue sequence overshoots and turns around,
@@ -1065,7 +1066,8 @@ converged:
   ``fission_source_tol``. The limits are never below round-off, about
   :math:`2 \times 10^{-14}`, and the ``k_eff`` limit is at least
   :math:`2 \times 10^{-12}`. With ``fission_source_tol=0`` the fission source
-  is not compared. The limits always use the configured tolerances, also after
+  is not compared. With CMFD the relative L2 flux change must also be within
+  twice ``flux_tol`` or round-off, unless ``flux_tol`` is ``0``. The limits use the configured tolerances even after
   a failed check has tightened those of the accelerated iteration. A larger change shows that the accelerated iterate is
   not a fixed point of the power iteration to the tolerances. The criteria of an
   accelerated iteration can pass before it gets there, for example when its

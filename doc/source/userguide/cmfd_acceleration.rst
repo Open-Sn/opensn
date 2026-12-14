@@ -12,7 +12,7 @@ energy groups. It solves the coarse k-eigenvalue problem and scales the transpor
 each coarse cell and coarse group, the scalar flux and the higher moments alike, by the ratio of
 the coarse solution to the restricted scalar flux. It scales the lagged angular fluxes that the
 next sweep reads, at opposing reflecting boundaries and where a sweep cycle is broken, by the same
-ratios. The transport sweep still handles the angular flux and the material cross sections.
+ratios. It also applies those ratios to saved angular fluxes and face outflow tallies.
 CMFD changes only the iterative path. A converged CMFD solution is the converged transport
 solution.
 
@@ -252,11 +252,21 @@ The power iteration solver decides convergence. It requires these tests:
   the fission-source shape, which is the root-mean-square relative change of the normalized cell
   fission sources divided by ``1 - rho``. Each fissionable cell counts in the mean, but a cell
   whose previous source is not positive adds no change to it.
+* ``flux_tol`` (default ``1.0e-6``, ``0`` disables the test): the estimated error of the flux,
+  which is the relative L2 change of all flux moments, each iterate divided by its total fission
+  production, over all ranks, nodes, groups and moments. The larger of the observed change and
+  the change predicted from the previous rate must be below ``(1 - rho) * flux_tol``. With one
+  sweep per update, a change can take several updates to reach a fissile group, and until it
+  does, k and the cell fission sources do not see it. Fluxes in groups with equal fission rates
+  can also be redistributed without changing them. This test catches both, but only in the
+  groups and regions that carry a significant part of the norm, since a global L2 norm is
+  dominated by the largest fluxes. The final update without acceleration must change this
+  normalized flux by at most twice ``flux_tol`` or the round-off level, whichever is larger.
 
 A change below the round-off level, about ``2.2e-14``, also passes its test.
 
-k settles long before the flux shape. A k-only test can stop while pin powers are still off by
-far more than ``k_tol``, so leave ``fission_source_tol`` on for any result that uses the flux.
+Both k and a global flux norm can settle while individual pin powers still change appreciably.
+Leave the cell-source test enabled for results that depend on local fission rates.
 The convergence test is applied once the last three updates were all applied or all skipped,
 so that the rate estimate describes one iteration map. An update that follows a change between
 applied and skipped corrections never ends the iteration.
@@ -521,5 +531,5 @@ Current limitations:
   aliases only the higher moments of the moment-to-discrete map, which OpenSn warns about, is
   accepted, because the scalar-flux balance does not see them.
 * The coarse solve runs on the host with PETSc.
-* The correction scales the flux moments and the lagged angular fluxes. The rest of the angular
-  flux follows from the next transport sweep.
+* Each accepted correction scales the flux moments, saved directions and face outflows
+  in each cell and energy group. Lagged incoming fluxes use the receiving cell's ratio.
