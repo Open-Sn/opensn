@@ -417,9 +417,9 @@ its raw k for that power iteration, so the power iteration continues unaccelerat
 are:
 
 ``coarse_operator_not_certified``
-  A restricted transport flux is not positive, or the coarse operator is not an M-matrix, or the
-  coarse production has a negative entry. Refine the transport mesh where its cells are optically
-  thick, or use larger coarse cells there.
+  A restricted transport flux is not positive, or the coarse operator is not shown to be an
+  M-matrix, or the coarse production has a negative entry. Refine the transport mesh where its
+  cells are optically thick, or use larger coarse cells there.
 
 ``coarse_linear_solve_not_converged``
   A coarse linear solve failed: its backward error exceeds the relative tolerance of the linear

@@ -1241,13 +1241,18 @@ computes the witness: for a nonsingular M-matrix, :math:`A^{-1} \ge 0` has no ze
 such vector exists. It solves :math:`Ay = \mathbf{1}` with the factorization that the first coarse
 iteration uses, and checks :math:`y > 0` and :math:`Ay > 0` with an explicit product, so that a
 passed test does not depend on the accuracy of the solve. The test is one-sided: a failed test
-shows that :math:`A` is not a nonsingular M-matrix only if :math:`y` is :math:`A^{-1}\mathbf{1}`
-to the solver's tolerance. When the positivity test fails, OpenSn therefore applies the
-backward-error test of the coarse solves, described below, to the solve of :math:`Ay = \mathbf{1}`.
-If that solve is not accepted, the certificate is undecided and the correction is skipped as a
-failed coarse linear solve. A passed positivity test needs no such check. A
-product entry counts as positive only beyond the rounding error bound of a sum of :math:`n`
-terms, :math:`n\,u` times the sum of their magnitudes, with :math:`u` the unit roundoff
+shows that :math:`A` is not a nonsingular M-matrix only if the computed :math:`y` has the signs of
+:math:`A^{-1}\mathbf{1}`. A failed test therefore leaves :math:`A` uncertified, which skips the
+correction, but it does not prove that :math:`A` is not an M-matrix. When the positivity test
+fails, OpenSn applies the backward-error test of the coarse solves, described below, to the solve
+of :math:`Ay = \mathbf{1}`. If that solve is not accepted, the solver is the evident cause, and the
+correction is skipped as a failed coarse linear solve. An accepted solve does not settle the
+signs either: a small backward error bounds the error of :math:`y` only through the condition
+number of :math:`A`. For :math:`A = \mathrm{diag}(1, 10^{-12})`, a nonsingular M-matrix, a
+computed :math:`y = (-1, 10^{12})` would have a backward error of about :math:`2 \times 10^{-12}`
+and fail the test. Such a correction is skipped as not certified. A passed positivity test needs
+no such check. A product entry counts as positive only beyond the rounding error bound of a sum of
+:math:`n` terms, :math:`n\,u` times the sum of their magnitudes, with :math:`u` the unit roundoff
 (:cite:t:`higham2002accuracy`, section 3.1). OpenSn also checks that the condensed production
 :math:`F` is nonnegative. Then :math:`A^{-1} \ge 0`, and
 :math:`B = A^{-1}F \ge 0`. By the Perron-Frobenius theorem the spectral radius of :math:`B` is the

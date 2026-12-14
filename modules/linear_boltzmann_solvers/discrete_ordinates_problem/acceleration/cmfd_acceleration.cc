@@ -1165,8 +1165,8 @@ CMFDAcceleration::PostPowerIteration()
         << certificate.positive_off_diagonals
         << " off-diagonal operator entries have the wrong sign for an M-matrix, "
         << certificate.witness_failures
-        << " entries of y = A^-1 1 or A y are not positive, so that the operator A is not a "
-           "nonsingular M-matrix, and "
+        << " entries of the computed y = A^-1 1 or A y are not positive, so that the operator A "
+           "is not shown to be a nonsingular M-matrix, and "
         << certificate.negative_production_entries
         << " production entries are negative. A discontinuous transport discretization gives "
            "negative fluxes and partial currents in optically thick transport cells. The "
