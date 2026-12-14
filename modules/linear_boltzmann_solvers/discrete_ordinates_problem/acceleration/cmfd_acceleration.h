@@ -35,6 +35,7 @@ public:
   void PrePowerIteration() final;
   double PostPowerIteration() final;
   bool AllowsPowerIterationConvergence() const final { return last_update_allows_convergence_; }
+  void ResetConvergenceHistory() final;
   std::string GetPowerIterationConvergenceInfo() const final;
   bool UsesSweepsPerUpdate() const final { return true; }
 

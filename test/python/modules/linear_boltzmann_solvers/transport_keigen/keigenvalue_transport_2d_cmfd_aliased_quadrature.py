@@ -19,6 +19,11 @@ that of an unaccelerated power iteration on the same discretization. Both stop a
 change of 1e-11 with the inner solves converged to 1e-12, so the two eigenvalues agree to well
 below 1e-8 unless CMFD converges to another fixed point.
 
+The check covers the scattering source that transport uses, whose order is the smaller of the
+cross-section and quadrature orders. The one-polar-level quadrature with scattering order 3
+integrates P_l(mu) through degree 3 exactly, and transport truncates the P4 data to P3, so setup
+must accept it, and CMFD must again reproduce the unaccelerated eigenvalue of that problem.
+
 The one-group cross section is written into the working directory: a fissile medium with
 k_inf = 1 and P4 scattering with the Henyey-Greenstein moments sigma_s,l = 0.6 * 0.5^l.
 """
@@ -75,7 +80,7 @@ TRANSFER_MOMENTS_END
     MPI.COMM_WORLD.Barrier()
 
 
-def make_problem(n_polar):
+def make_problem(n_polar, scattering_order=SCATTERING_ORDER):
     """A 4 x 4 cm square with reflection at x = 0 and y = 0 and vacuum elsewhere."""
     nodes = [0.5 * i for i in range(9)]
     grid = OrthogonalMeshGenerator(node_sets=[nodes, nodes]).Execute()
@@ -87,7 +92,7 @@ def make_problem(n_polar):
         groupsets=[dict(
             groups_from_to=(0, 0),
             angular_quadrature=GLCProductQuadrature2DXY(
-                n_polar=n_polar, n_azimuthal=16, scattering_order=SCATTERING_ORDER),
+                n_polar=n_polar, n_azimuthal=16, scattering_order=scattering_order),
             inner_linear_method="petsc_gmres", l_max_its=500, l_abs_tol=1e-12)],
         xs_map=[dict(block_ids=[0], xs=xs)],
         boundary_conditions=[dict(name="xmin", type="reflecting"),
@@ -95,9 +100,9 @@ def make_problem(n_polar):
         options=dict(verbose_inner_iterations=False, verbose_outer_iterations=False))
 
 
-def solve(n_polar, cmfd):
+def solve(n_polar, cmfd, scattering_order=SCATTERING_ORDER):
     """Return the eigenvalue and whether the power iteration converged."""
-    problem = make_problem(n_polar)
+    problem = make_problem(n_polar, scattering_order)
     options = dict(problem=problem, max_iters=2000, k_tol=1e-11, fission_source_tol=1e-9)
     if cmfd:
         options["acceleration"] = CMFDAcceleration(problem=problem, coarse_mesh="identity")
@@ -122,6 +127,8 @@ if __name__ == "__main__":
 
     k_pi, converged_pi = solve(4, cmfd=False)
     k_cmfd, converged_cmfd = solve(4, cmfd=True)
+    k_pi_p3, converged_pi_p3 = solve(2, cmfd=False, scattering_order=3)
+    k_cmfd_p3, converged_cmfd_p3 = solve(2, cmfd=True, scattering_order=3)
 
     if rank == 0:
         print(f"CMFD_ALIASED_QUADRATURE_REJECTED {rejected}")
@@ -129,3 +136,5 @@ if __name__ == "__main__":
         print(f"CMFD_ALIASED_QUADRATURE_CONVERGED {int(converged_pi and converged_cmfd)}")
         print(f"CMFD_ALIASED_QUADRATURE_K_DIFFERENCE {abs(k_cmfd - k_pi):.3e}")
         print(f"CMFD_ALIASED_QUADRATURE_K {k_cmfd:.10f}")
+        print(f"CMFD_ALIASED_QUADRATURE_P3_CONVERGED {int(converged_pi_p3 and converged_cmfd_p3)}")
+        print(f"CMFD_ALIASED_QUADRATURE_P3_K_DIFFERENCE {abs(k_cmfd_p3 - k_pi_p3):.3e}")

@@ -1074,6 +1074,14 @@ converged:
   power iteration. If it passes, the accelerated solution is the result,
   unchanged.
 
+  A passed check is a fixed-point test, not a bound on the error. One power
+  iteration reduces a slowly converging error component only slightly: at a
+  dominance ratio :math:`\rho` near one, a fission-source shape error ``e``
+  changes by only about :math:`(1-\rho)\,e`. A shape error far above the
+  tolerance can therefore pass. Establish the accuracy of a solution of such a
+  problem against an analytic, manufactured, or independently computed
+  reference.
+
 A failed check warns and leaves
 :py:meth:`pyopensn.solver.PowerIterationKEigenSolver.IsConverged` (or
 :py:meth:`pyopensn.solver.NonLinearKEigenSolver.IsConverged`) False.

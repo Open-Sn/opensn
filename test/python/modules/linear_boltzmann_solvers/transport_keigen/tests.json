@@ -2312,14 +2312,16 @@
   },
   {
     "file": "keigenvalue_transport_2d_cmfd_aliased_quadrature.py",
-    "comment": "CMFD rejects a quadrature whose zeroth row of D^T M is not exact for P4 scattering (analytic value 9 |P_4(1/sqrt(3))| = 3.5), and with a quadrature that aliases only higher rows its k equals the unaccelerated power iteration",
+    "comment": "CMFD rejects a quadrature whose zeroth row of D^T M is not exact for P4 scattering (analytic value 9 |P_4(1/sqrt(3))| = 3.5), and with a quadrature that aliases only higher rows its k equals the unaccelerated power iteration, as it does for the rejected quadrature with its scattering order truncated to P3",
     "outfileprefix": "keigenvalue_transport_2d_cmfd_aliased_quadrature",
     "num_procs": 2,
     "checks": [
       {"type": "KeyValuePair", "key": "CMFD_ALIASED_QUADRATURE_REJECTED", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "CMFD_ALIASED_QUADRATURE_ZEROTH_ROW", "goldvalue": 3.5, "abs_tol": 1e-5},
       {"type": "KeyValuePair", "key": "CMFD_ALIASED_QUADRATURE_CONVERGED", "goldvalue": 1, "abs_tol": 0},
-      {"type": "KeyValuePair", "key": "CMFD_ALIASED_QUADRATURE_K_DIFFERENCE", "goldvalue": 0, "abs_tol": 1e-8}
+      {"type": "KeyValuePair", "key": "CMFD_ALIASED_QUADRATURE_K_DIFFERENCE", "goldvalue": 0, "abs_tol": 1e-8},
+      {"type": "KeyValuePair", "key": "CMFD_ALIASED_QUADRATURE_P3_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_ALIASED_QUADRATURE_P3_K_DIFFERENCE", "goldvalue": 0, "abs_tol": 1e-8}
     ]
   },
   {

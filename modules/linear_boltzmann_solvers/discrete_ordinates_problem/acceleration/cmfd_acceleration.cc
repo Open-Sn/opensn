@@ -612,9 +612,12 @@ CMFDAcceleration::CheckRequirements(std::vector<std::string>& errors) const
   // transport balance only if the angular integral of the discrete source, row 0 of D^T M applied
   // to the source moments, is its zeroth moment. A quadrature that does not integrate a harmonic
   // of the scattering source over the sphere adds that moment's scattering source to the
-  // transport balance, so the CMFD fixed point is not a transport eigenpair. The check does not
-  // rely on the threshold alone: aliasing below it that moves the CMFD fixed point beyond the
-  // solver's tolerances fails the power iteration's final check without acceleration.
+  // transport balance, so the CMFD fixed point is not a transport eigenpair. ZerothMomentAliasing
+  // tests only the moments the quadrature has, so the order checked is the smaller of the cross
+  // section and quadrature orders. Transport truncates the source to the quadrature's order, so
+  // that is the order of the source. The check does not rely on the threshold alone: aliasing below
+  // it that moves the CMFD fixed point beyond the solver's tolerances fails the power iteration's
+  // final check without acceleration.
   unsigned int xs_scattering_order = 0;
   for (const auto& [block_id, xs] : do_problem_.GetBlockID2XSMap())
     xs_scattering_order = std::max(xs_scattering_order, xs->GetScatteringOrder());
@@ -799,6 +802,14 @@ CMFDAcceleration::PreExecute()
 }
 
 void
+CMFDAcceleration::ResetConvergenceHistory()
+{
+  consecutive_skipped_corrections_ = 0;
+  consecutive_applied_corrections_ = 0;
+  last_update_allows_convergence_ = false;
+}
+
+void
 CMFDAcceleration::PrePowerIteration()
 {
   // The owning solver starts each Execute() with the caller's WGS settings and restores them
@@ -949,22 +960,25 @@ CMFDAcceleration::PostPowerIteration()
   double k_eff = transport_k_eff;
   double coarse_production_old = ComputeCoarseFissionProduction(coarse_phi_m);
   const double initial_coarse_production = coarse_production_old;
+  // The production of the restricted iterate before the sweep, under the coarse data of this
+  // update, normalizes the change that sets the tolerances below.
+  const double coarse_production_before_sweep = ComputeCoarseFissionProduction(coarse_phi_old_);
   // The coarse eigensolve breaks down when the coarse production or k of an iterate is not a
-  // positive finite number, and it is not attempted with an operator that is not certified. The
-  // correction is then skipped. The production and the certificate are global, so every rank takes
-  // the same branch.
-  bool coarse_eigensolve_failed = not operator_certified or
-                                  not std::isfinite(coarse_production_old) or
-                                  coarse_production_old <= 0.0;
+  // positive finite number, and it is not attempted with an operator that is not certified. It is
+  // also not attempted when the production of the iterate before the sweep is not a positive
+  // finite number: the change of the normalized coarse flux, and so the tolerances, are then
+  // undefined. The correction is then skipped. The productions and the certificate are global, so
+  // every rank takes the same branch.
+  bool coarse_eigensolve_failed =
+    not operator_certified or not std::isfinite(coarse_production_old) or
+    coarse_production_old <= 0.0 or not std::isfinite(coarse_production_before_sweep) or
+    coarse_production_before_sweep <= 0.0;
   // Tolerances of this coarse eigensolve: the forcing term times the change the transport sweep
   // made to the production-normalized coarse flux. A fixed tolerance alone would add an error of
   // its size to every correction, so the outer iteration would stall once its own error reached
   // that level.
-  const double transport_coarse_change =
-    NormalizedCoarseFluxChange(coarse_phi_old_,
-                               ComputeCoarseFissionProduction(coarse_phi_old_),
-                               coarse_phi_new_,
-                               coarse_production_old);
+  const double transport_coarse_change = NormalizedCoarseFluxChange(
+    coarse_phi_old_, coarse_production_before_sweep, coarse_phi_new_, initial_coarse_production);
   const double coarse_phi_tolerance = coarse_pi_relative_tol * transport_coarse_change;
   const double coarse_k_tolerance = coarse_pi_relative_tol * transport_coarse_change;
   int coarse_pi_iterations = 0;
@@ -987,18 +1001,24 @@ CMFDAcceleration::PostPowerIteration()
   // stays nonnegative, and the iteration converges to the fundamental mode. The first iteration
   // is unshifted, B applied to the restricted transport flux,
   // which the certificate makes positive. Its Collatz-Wielandt upper bound is the shift of all
-  // further iterations, which is therefore at least k_0 without a margin chosen by hand. The closer
-  // the transport iterate is to the fundamental mode, the closer the bound is to k_0 and the
-  // faster the shifted iteration converges. A shifted operator near singularity does not spoil the
-  // iterates: inverse iteration with a backward stable solver gives an accurate eigenvector
-  // direction however close the shift is (Peters and Wilkinson, Inverse iteration, ill-conditioned
-  // equations and Newton's method, SIAM Review 21, 1979; Ipsen, Computing an eigenvector with
-  // inverse iteration, SIAM Review 39, 1997). If the bounds coincide to round-off, the start is
-  // already an eigenvector and the shift would make the operator singular, so the iteration stays
-  // unshifted. For a reducible B the upper bound can equal k_0 while the lower bound is smaller
-  // (A = I, F = diag(2, 1), x = (1, 1)). The shifted operator is then singular, exactly or to
-  // round-off. An exactly singular system can have no solution: its solve fails the backward-error
-  // test, and the correction is skipped.
+  // further iterations. With an exact solve the shift is therefore at least k_0 without a margin
+  // chosen by hand. The computed solve is inexact, so the computed bound can fall below k_0 by
+  // the error of that solve. The shifted iteration then still converges to the eigenvalue nearest
+  // the shift, which is k_0 unless the gap to k_1 is as small as that error, but its iterates need
+  // not stay nonnegative. An iterate whose
+  // production is not positive fails the eigensolve, and a coarse value that is not positive
+  // skips the correction (nonpositive_coarse_ratio), so such a shift never gives a correction
+  // with a negative ratio. The closer the transport iterate is to the fundamental mode, the closer
+  // the bound is to k_0 and the faster the shifted iteration converges. A shifted operator near
+  // singularity does not spoil the iterates: inverse iteration with a backward stable solver gives
+  // an accurate eigenvector direction however close the shift is (Peters and Wilkinson, Inverse
+  // iteration, ill-conditioned equations and Newton's method, SIAM Review 21, 1979; Ipsen,
+  // Computing an eigenvector with inverse iteration, SIAM Review 39, 1997). If the bounds coincide
+  // to round-off, the start is already an eigenvector and the shift would make the operator
+  // singular, so the iteration stays unshifted. For a reducible B the upper bound can equal k_0
+  // while the lower bound is smaller (A = I, F = diag(2, 1), x = (1, 1)). The shifted operator is
+  // then singular, exactly or to round-off. An exactly singular system can have no solution: its
+  // solve fails the backward-error test, and the correction is skipped.
   double k_shift = std::numeric_limits<double>::infinity();
   int shifted_iterations = 0;
   if (not coarse_eigensolve_failed)
@@ -1172,8 +1192,9 @@ CMFDAcceleration::PostPowerIteration()
       AnalyzeFluxUpdate(std::as_const(phi_new_local_).Data(), transport_k_eff);
     if (verbose_ or outer_iteration_ < 5 or outer_iteration_ % 25 == 0)
       log.Log0Warning() << no_wrap
-                        << "CMFD correction skipped because the coarse eigensolve did not "
-                           "converge to a positive finite production and k";
+                        << "CMFD correction skipped because the coarse eigensolve broke down "
+                           "with a coarse production or k that is not positive and finite, or "
+                           "did not converge";
   }
   else
     k_eff = ApplyFluxCorrection(std::as_const(phi_new_local_).Data(),

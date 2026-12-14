@@ -249,6 +249,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
   ConvergenceRateEstimator rate_estimator;
   std::vector<double> phi_previous;
   DelayedAngularFluxes delayed_psi_previous;
+  std::vector<double> outflows_previous;
   const bool test_fission_source = fission_source_tolerance_ > 0.0;
   std::vector<double> fission_source_previous;
   if (test_fission_source)
@@ -277,6 +278,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
     phi_previous.assign(phi_old.begin(), phi_old.end());
     const double production_previous = ComputeFissionProduction(*do_problem_, phi_previous);
     delayed_psi_previous = GetDelayedAngularFluxes();
+    outflows_previous = do_problem_->GetOutflowBank().GetOutflowData();
 
     // Set the fission source
     {
@@ -314,8 +316,8 @@ PowerIterationKEigenSolver::ExecuteSolver()
 
     // An update whose k is not positive and finite, for example one whose fission production is not
     // positive, cannot continue the power iteration. The iteration stops without converging and
-    // keeps the iterate, the lagged angular fluxes and k of the previous power iteration. k is a
-    // global value, so every rank stops here.
+    // keeps the iterate, the lagged angular fluxes, the outflow tallies and k of the previous power
+    // iteration. k is a global value, so every rank stops here.
     if (not(k_eff_ > 0.0) or not std::isfinite(k_eff_))
     {
       log.Log0Error() << no_wrap << GetName() << ": power iteration " << nit + 1
@@ -326,13 +328,12 @@ PowerIterationKEigenSolver::ExecuteSolver()
       phi_old_local_.Assign(phi_previous);
       phi_new_local_.Assign(phi_previous);
       SetDelayedAngularFluxes(delayed_psi_previous);
+      do_problem_->GetOutflowBank().GetOutflowData() = outflows_previous;
       k_eff_ = k_eff_prev;
       F_prev_ = production_previous;
       broke_down = true;
       break;
     }
-
-    const double reactivity = (k_eff_ - 1.0) / k_eff_;
 
     // Check convergence, bookkeeping
     k_eff_change = std::fabs(k_eff_ - k_eff_prev) / k_eff_;
@@ -383,7 +384,10 @@ PowerIterationKEigenSolver::ExecuteSolver()
     // while the tightened tolerances are already at round-off, no further convergence of the
     // accelerated iteration can be measured: its fixed point is not a transport eigenpair to the
     // tolerances, and it stops. The check is a power iteration and counts as one, so an
-    // iteration that converges at max_iters stops unverified, without converging.
+    // iteration that converges at max_iters stops unverified, without converging. A passed check
+    // is a fixed-point test, not a bound on the error: an error component whose lambda is near
+    // zero, such as a shape error at a dominance ratio near one, changes by only about lambda
+    // times its size, so a large error can pass.
     double verification_excess = 0.0;
     bool final_verification = false;
     if (converged and acceleration_ and nit >= max_iters_)
@@ -417,11 +421,15 @@ PowerIterationKEigenSolver::ExecuteSolver()
       verification_exhausted = final_verification;
       tolerance_scale *= verification_excess;
       // A check that is not final continues from its result, so the reported changes become those
-      // of the check, from the accelerated iterate in k_eff_prev and fission_source_previous.
+      // of the check, from the accelerated iterate in k_eff_prev and fission_source_previous. The
+      // rate estimate and the acceleration's convergence gate measure the changes of one iteration
+      // map, and the update of the check is not one of the accelerated map, so both start again.
       if (not final_verification)
       {
         k_eff_change = std::fabs(k_eff_ - k_eff_prev) / k_eff_;
         changes_from_check = true;
+        rate_estimator = ConvergenceRateEstimator();
+        acceleration_->ResetConvergenceHistory();
       }
       k_eff_prev = k_eff_;
       if (test_fission_source)
@@ -457,7 +465,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
         nit,
         k_eff_,
         k_eff_change,
-        reactivity * 1.0e5,
+        (k_eff_ - 1.0) / k_eff_ * 1.0e5,
         ags_summary,
         wgs_summaries,
         outer_status,
@@ -604,9 +612,28 @@ PowerIterationKEigenSolver::VerifyWithPlainPowerIteration(const bool final_check
   phi_old_local_.Assign(std::as_const(phi_new_local_).Data());
   const auto phi_new_data = std::as_const(phi_new_local_).Data();
   const std::vector<double> accelerated_phi(phi_new_data.begin(), phi_new_data.end());
-  const auto accelerated_psi = do_problem_->GetPsiNewLocal();
+  auto& psi = do_problem_->GetPsiNewLocal();
+  std::vector<std::vector<double>> accelerated_psi(psi.GetNumGroupsets());
+  std::vector<bool> accelerated_psi_allocated(psi.GetNumGroupsets());
+  for (std::size_t gsid = 0; gsid < psi.GetNumGroupsets(); ++gsid)
+  {
+    accelerated_psi_allocated[gsid] = psi.IsAllocated(gsid);
+    accelerated_psi[gsid] = psi.GetNodalVector(gsid);
+  }
   const auto accelerated_delayed_psi = GetDelayedAngularFluxes();
   const auto accelerated_outflows = do_problem_->GetOutflowBank().GetOutflowData();
+  const auto restore_accelerated_state = [&]
+  {
+    phi_old_local_.Assign(accelerated_phi);
+    phi_new_local_.Assign(accelerated_phi);
+    for (std::size_t gsid = 0; gsid < accelerated_psi.size(); ++gsid)
+      if (accelerated_psi_allocated[gsid])
+        psi.SetNodalVector(gsid, accelerated_psi[gsid]);
+      else
+        psi.Release(gsid);
+    SetDelayedAngularFluxes(accelerated_delayed_psi);
+    do_problem_->GetOutflowBank().GetOutflowData() = accelerated_outflows;
+  };
   const double production_old =
     ComputeFissionProduction(*do_problem_, phi_old_local_.ConstBlocks());
   const bool test_fission_source = fission_source_tolerance_ > 0.0;
@@ -615,9 +642,19 @@ PowerIterationKEigenSolver::VerifyWithPlainPowerIteration(const bool final_check
     fission_source_old =
       ComputeNormalizedCellFissionSources(*do_problem_, phi_old_local_.ConstBlocks());
 
-  SetLBSFissionSource(std::as_const(phi_old_local_).Data(), false);
-  do_problem_->ScaleQMoments(1.0 / k_eff_);
-  ags_solver->Solve();
+  // A sweep that throws leaves the problem with the accelerated iterate, which a caller that
+  // catches the exception reads.
+  try
+  {
+    SetLBSFissionSource(std::as_const(phi_old_local_).Data(), false);
+    do_problem_->ScaleQMoments(1.0 / k_eff_);
+    ags_solver->Solve();
+  }
+  catch (...)
+  {
+    restore_accelerated_state();
+    throw;
+  }
   accelerated_settings.Restore();
 
   const double production_new =
@@ -660,11 +697,7 @@ PowerIterationKEigenSolver::VerifyWithPlainPowerIteration(const bool final_check
   {
     // The accelerated iterate is the result, or, after an invalid update, the last valid iterate,
     // or, after a final check that failed, the fixed point the accelerated iteration reached.
-    phi_old_local_.Assign(accelerated_phi);
-    phi_new_local_.Assign(accelerated_phi);
-    do_problem_->GetPsiNewLocal() = accelerated_psi;
-    SetDelayedAngularFluxes(accelerated_delayed_psi);
-    do_problem_->GetOutflowBank().GetOutflowData() = accelerated_outflows;
+    restore_accelerated_state();
   }
   else
   {

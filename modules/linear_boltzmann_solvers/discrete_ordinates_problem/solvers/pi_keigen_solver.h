@@ -100,8 +100,11 @@ private:
    * the iteration stops whatever its result, restores the accelerated iterate, its lagged and saved
    * angular fluxes, and k, which are the result. Otherwise keeps the updated iterate, from which
    * the iteration continues. If the update gives a k that is not positive and finite, restores
-   * the accelerated iterate and returns NaN. The saved state takes the memory of the
-   * scalar flux and of the lagged and saved angular fluxes while the update runs. Collective.
+   * the accelerated iterate and returns NaN. If the update throws, restores the accelerated
+   * iterate and rethrows. The saved state takes the memory of the scalar flux and of the lagged
+   * and saved angular fluxes while the update runs. A value above one proves an error above the
+   * tolerances, but a value at most one is a fixed-point test only: it does not bound the error of
+   * a slowly converging mode. Collective.
    */
   double VerifyWithPlainPowerIteration(bool final_check);
 

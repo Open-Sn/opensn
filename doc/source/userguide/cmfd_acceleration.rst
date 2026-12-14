@@ -344,8 +344,13 @@ M-matrix property, and AMG then reports convergence for a wrong solution.
 A coarse solve is accepted when its normwise backward error,
 :math:`\|b - Ax\|_2 / (\|A\|_F\,\|x\|_2 + \|b\|_2)`, is within the relative tolerance of the
 linear solver: the solution is then the exact solution of a system within that relative
-tolerance of the coarse one. The check uses the true residual, for iterative and direct solves
-alike. It does not bound the error of the solution, which can be large for an ill-conditioned
+tolerance of the coarse one. A solve is also accepted when the norm of its true residual,
+:math:`\|b - Ax\|_2`, is within the absolute tolerance of the linear solver, as in PETSc's own
+test. The default absolute tolerance, :math:`10^{-200}`, leaves only the backward-error test. A
+larger one set with ``petsc_options``, for example ``-cmfd_ksp_atol 1e-8``, accepts a solve
+with residual norm :math:`10^{-9}` whatever its backward error, so choose it below the residual
+norms that a solve to the relative tolerance gives. The check uses the true residual, for
+iterative and direct solves alike. It does not bound the error of the solution, which can be large for an ill-conditioned
 operator. The shifted operator of the coarse eigensolve is nearly singular near convergence, but
 the eigensolve uses only the direction of each solution, which a backward stable solve gives
 accurately. A correction whose coarse solve fails is skipped.
@@ -399,7 +404,8 @@ CMFD certifies that the coarse problem has a positive fundamental mode only when
 flux is positive and the coarse operator is an M-matrix. Negative restricted fluxes and partial
 currents occur with a discontinuous discretization in optically thick transport cells, for example
 in absorbers and in long thin cells. CMFD checks these properties at every update and corrects only
-when they hold; every ratio is then positive. It warns the first time a correction is skipped for
+when they hold. The coarse solution is then nonnegative, and positive wherever the coarse operator
+connects a coarse value to a fission source. It warns the first time a correction is skipped for
 this reason and names the properties that failed, and ``verbose=True`` reports the counts.
 
 CMFD never applies an untrusted correction. A skipped correction keeps the transport update and
@@ -412,20 +418,26 @@ are:
   thick, or use larger coarse cells there.
 
 ``coarse_linear_solve_not_converged``
-  A coarse linear solve failed: its backward error exceeds the linear tolerance. This includes
+  A coarse linear solve failed: its backward error exceeds the relative tolerance of the linear
+  solver, and its residual norm exceeds the absolute tolerance. This includes
   the solve of the M-matrix witness, whose failure leaves the certificate undecided. Use
   ``petsc_options`` for a stronger solver, or reduce the coarse system with fewer coarse groups or
   larger coarse cells.
 
 ``coarse_eigensolve_failed``
   The coarse power iteration broke down, with a coarse fission production or k that is not
-  positive and finite, or it did not meet its tolerances within 1000 iterations. The first case
-  is typical of early updates of adjoint problems, and the second of very slowly converging
-  coarse problems. CMFD warns once when the iteration limit is reached.
+  positive and finite, or it did not meet its tolerances within 1000 iterations. It is also not
+  attempted when the restricted iterate before the transport update has a coarse fission
+  production that is not positive and finite, because its tolerances are then undefined. The
+  first case is typical of early updates of adjoint problems, and the second of very slowly
+  converging coarse problems. CMFD warns once when the iteration limit is reached.
 
 ``nonpositive_coarse_ratio``
-  A coarse solution value is not positive, which a certified coarse problem excludes up to the
-  accuracy of the coarse solves.
+  A coarse solution value is not positive. A certified coarse problem makes the exact solution
+  nonnegative, but a value is exactly zero when the coarse operator does not connect it to any
+  fission source, for example in a part of the coarse problem that is disconnected from the
+  fissile coarse cells. A value can also be negative when the coarse solves are not accurate
+  enough to keep the solution nonnegative.
 
 ``invalid_k``
   The corrected flux gives a k that is not positive and finite.
@@ -491,8 +503,10 @@ Current limitations:
   areas, and in 1D spherical geometry the face areas are spherical while the volumes are slab
   lengths. RZ geometry is supported.
 * The angular quadrature of every groupset must integrate the spherical harmonics of the
-  scattering source over the unit sphere exactly, through the scattering order of the cross
-  sections. The coarse balance models scattering with the zeroth moment only, and it is the
+  scattering source over the unit sphere exactly, through the scattering order of that source,
+  the smaller of the scattering orders of the cross sections and of the quadrature. Transport
+  truncates the scattering source to the quadrature's order, with a warning, so higher
+  cross-section moments do not enter the check. The coarse balance models scattering with the zeroth moment only, and it is the
   restriction of the transport balance only when the angular integral of the discrete source is
   its zeroth moment. A quadrature that aliases a harmonic, for example a product quadrature with
   one polar level per hemisphere and scattering order 4 or more, adds that moment's scattering

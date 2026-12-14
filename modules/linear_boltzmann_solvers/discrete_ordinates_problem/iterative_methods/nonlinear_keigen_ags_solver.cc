@@ -156,14 +156,16 @@ NLKEigenvalueAGSSolver::PostSolveCallback()
   OpenSnPETScCall(SNESGetConvergedReason(nl_solver_, &reason));
   const auto status = SNESReasonToPETScSolverStatus(reason);
 
-  // Print summary
+  // Print summary. The status is that of SNES. The owning solver checks the solution afterwards
+  // and reports its own status.
   std::stringstream summary;
   summary << FormatKEigenFinalSummary("NLKE",
                                       k_eff,
                                       -1.0,
                                       static_cast<std::size_t>(number_of_func_evals),
                                       "func evals",
-                                      PETScSolverStatusToIterationStatus(status));
+                                      PETScSolverStatusToIterationStatus(status),
+                                      "snes_status");
   if (log.GetVerbosity() >= 2)
     summary << ", detail = " << GetPETScConvergedReasonstring(reason);
   log.Log() << no_wrap << summary.str();

@@ -3284,10 +3284,12 @@ WrapPIteration(py::module& slv)
     error. The iteration then continues from the result of the check, with its tolerances divided
     by the ratio of the change to its limit. It stops without convergence if a check fails while
     those tolerances are already at round-off, because the accelerated iteration then converges
-    to a state that is not a transport eigenpair. Finally, an accelerated solve, or one that
-    started from a fission source of both signs, must have a fission production of one sign in
-    every cell, apart from 0.1% of the total, otherwise the solution is a higher mode or a
-    fundamental mode whose discretization does not preserve positivity. A failed check warns and
+    to a state that is not a transport eigenpair. A passed check is a fixed-point test, not a bound
+    on the error: at a dominance ratio near one, one power iteration changes a large shape error
+    only slightly. Finally, an accelerated solve, or one that started from a fission source of
+    both signs, must have a fission production of one sign in every cell, apart from 0.1% of the
+    total, otherwise the solution is a higher mode or a fundamental mode whose discretization does
+    not preserve positivity. A failed check warns and
     returns False. This check is a diagnostic, and the user guide explains how to decide which
     case applies. An unaccelerated solve from a one-signed start cannot converge to a higher mode
     and is not checked.

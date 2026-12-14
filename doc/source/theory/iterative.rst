@@ -1295,8 +1295,14 @@ every iterate stays nonnegative, and the iteration converges to the fundamental 
 
 The first iteration is unshifted. It applies :math:`B` to the restricted transport flux, which the
 certificate makes positive, and its Collatz-Wielandt upper bound is the shift :math:`k_s` of all
-further iterations. The shift is therefore at least :math:`k_0` without a margin chosen by hand,
-and the closer the transport iterate is to the fundamental mode, the closer the bound is to
+further iterations. With an exact solve the shift is therefore at least :math:`k_0` without a
+margin chosen by hand. The computed solve is inexact, so the computed bound can fall below
+:math:`k_0` by the error of that solve. The shifted iteration then still converges to the
+eigenvalue nearest the shift, which is :math:`k_0` unless the gap to :math:`k_1` is as small as
+that error, but its iterates need not stay nonnegative. An iterate whose production is not
+positive ends the coarse eigensolve without a correction, and a coarse value that is not
+positive skips the correction, so such a shift never gives a correction with a negative ratio.
+The closer the transport iterate is to the fundamental mode, the closer the bound is to
 :math:`k_0` and the faster the shifted iteration converges. If the two bounds agree to round-off,
 the start is already an eigenvector, and the shift would make the operator singular, so the
 iteration stays unshifted. The upper bound can also equal :math:`k_0` while the lower bound is
@@ -1312,7 +1318,10 @@ The coarse eigensolve is an inner iteration of the power iteration. It stops whe
 the production-normalized coarse flux, divided by :math:`1-\rho` with :math:`\rho` its estimated
 convergence rate, and the relative change of :math:`k` are both below :math:`10^{-2}\,\delta`,
 where :math:`\delta` is the relative change that the transport update made to the normalized
-coarse flux. An inner tolerance proportional to the outer change, with the factor :math:`\eta`
+coarse flux. Both iterates are normalized by their coarse fission production with the coarse
+data of the update, so :math:`\delta` is defined only when both productions are positive. If the
+restricted iterate before the transport update has a production that is not positive and
+finite, the coarse eigensolve is not attempted and the correction is skipped. An inner tolerance proportional to the outer change, with the factor :math:`\eta`
 (the forcing term) below one, perturbs each outer update by at most :math:`\eta` times its change
 :cite:t:`dembo1982inexact`. For an
 outer iteration that converges linearly with rate :math:`\rho`, a change is at most
@@ -1335,7 +1344,9 @@ exact solution of a nearby system: its normwise backward error
 :math:`\|r\|_2/(\|A\|_F\,\|x\|_2 + \|b\|_2)`, the smallest relative perturbation of the operator
 and right-hand side that :math:`x` solves exactly :cite:t:`rigal1967compatibility`
 (:cite:t:`higham2002accuracy`, theorem 7.1), must be within the relative tolerance of the linear
-solver. PETSc reports success for
+solver. A solve whose true residual norm :math:`\|r\|_2` is within the absolute tolerance of the
+linear solver is also accepted. By default that tolerance is :math:`10^{-200}`, so only the
+backward-error test applies unless a larger one is set. PETSc reports success for
 every direct solve and tests the preconditioned residual of iterative ones, so the test uses the
 true residual. A relative residual :math:`\|r\|/\|b\|` is not used: near the eigenvalue the
 shifted solution grows like :math:`\|b\|` over the distance of the shift from :math:`k_0`, and the
@@ -1450,8 +1461,10 @@ iteration:
    the lagged angular fluxes, unless the correction is inadmissible, in which case it is skipped.
 #. The corrected fine-mesh scalar flux and corresponding fission-production
    ratio define the next power-iteration state. The power iteration's eigenvalue and
-   fission-source tests decide convergence; an update with a skipped correction cannot end the
-   iteration.
+   fission-source tests decide convergence once the last three updates were all corrected or all
+   skipped. A single skipped correction among corrected updates cannot end the iteration, but
+   three consecutive skipped corrections let the power iteration test convergence and check the
+   result.
 
 Thus, the current implementation is not one accelerator per groupset. It
 operates after the AGS transport update for the current outer iteration
