@@ -11,7 +11,7 @@ Environment overrides:
   OPENSN_UNSTRUCT_AZIMUTH   azimuthal angles, default 12
   OPENSN_UNSTRUCT_WGS_ATOL   within-group solver absolute tolerance, default 1.0e-8
   OPENSN_UNSTRUCT_WGS_MAXITS within-group solver maximum iterations, default 100
-  OPENSN_UNSTRUCT_SOLVER    eigensolver/accelerator, pi, nlke, scdsa, or smm, default pi
+  OPENSN_UNSTRUCT_SOLVER    eigensolver/accelerator, pi, nlke, or scdsa, default pi
   OPENSN_UNSTRUCT_SCATTERING_ORDER scattering order, default 1
   OPENSN_UNSTRUCT_NL_ATOL   NLKE nonlinear absolute tolerance, default 1.0e-8
   OPENSN_UNSTRUCT_NL_MAXITS NLKE nonlinear maximum iterations, default 400
@@ -36,7 +36,6 @@ from pyopensn.solver import (
     NonLinearKEigenSolver,
     PowerIterationKEigenSolver,
     SCDSAAcceleration,
-    SMMAcceleration,
 )
 from pyopensn.logvol import RPPLogicalVolume
 
@@ -62,8 +61,6 @@ if __name__ == "__main__":
     wgs_maxits = int(os.environ.get("OPENSN_UNSTRUCT_WGS_MAXITS", "100"))
     solver_name = get_string_option("solver_name", os.environ.get("OPENSN_UNSTRUCT_SOLVER", "pi"))
     solver_name = solver_name.lower()
-    if solver_name in ("smm", "pi_smm") and "OPENSN_UNSTRUCT_SCATTERING_ORDER" not in os.environ:
-        scattering_order = 0
     nl_atol = float(os.environ.get("OPENSN_UNSTRUCT_NL_ATOL", "1.0e-8"))
     nl_maxits = int(os.environ.get("OPENSN_UNSTRUCT_NL_MAXITS", "400"))
     nl_l_atol = float(os.environ.get("OPENSN_UNSTRUCT_NL_L_ATOL", str(wgs_atol)))
@@ -142,7 +139,6 @@ if __name__ == "__main__":
             "use_precursors": False,
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
-            "save_angular_flux": solver_name in ("smm", "pi_smm"),
         },
     )
 
@@ -175,20 +171,6 @@ if __name__ == "__main__":
             k_tol=1.0e-7,
         )
         solver_label = "PowerIterationSCDSA"
-    elif solver_name in ("smm", "pi_smm"):
-        smm = SMMAcceleration(
-            problem=phys,
-            sdm=accel_sdm,
-            pi_k_tol=1.0e-8,
-            pi_max_its=30,
-        )
-        k_solver = PowerIterationKEigenSolver(
-            problem=phys,
-            acceleration=smm,
-            max_iters=400,
-            k_tol=1.0e-7,
-        )
-        solver_label = "PowerIterationSMM"
     else:
         raise ValueError(f"Unknown OPENSN_UNSTRUCT_SOLVER '{solver_name}'.")
 

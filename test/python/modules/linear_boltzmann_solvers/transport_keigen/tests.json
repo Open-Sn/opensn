@@ -960,103 +960,6 @@
     ]
   },
   {
-    "file": "keigenvalue_transport_3d_openmcxs_U235_smm.py",
-    "comment": "3D 84G keigenvalue test using OpenMC MGXS cross-sections and power iteration with SMM",
-    "num_procs": 4,
-    "checks": [
-      {
-        "type": "KeyValuePair",
-        "key": "Python k-eigenvalue:",
-        "goldvalue": 2.280431,
-        "abs_tol": 1e-05
-      }
-    ]
-  },
-  {
-    "file": "keigenvalue_transport_1d_1g_smm_vacuum.py",
-    "comment": "1D 1G vacuum slab: power iteration with SMM (pwld, pwlc) matches unaccelerated power iteration",
-    "num_procs": 2,
-    "checks": [
-      {
-        "type": "KeyValuePair",
-        "key": "SMMVacuumPIError=",
-        "goldvalue": 0.0,
-        "abs_tol": 0.0001
-      },
-      {
-        "type": "KeyValuePair",
-        "key": "SMMVacuumPWLDError=",
-        "goldvalue": 0.0,
-        "abs_tol": 0.0005
-      },
-      {
-        "type": "KeyValuePair",
-        "key": "SMMVacuumPWLCError=",
-        "goldvalue": 0.0,
-        "abs_tol": 0.0005
-      }
-    ]
-  },
-  {
-    "file": "keigenvalue_transport_1d_1g_smm_mirror.py",
-    "comment": "One S2 element with a mirror at either endpoint satisfies both SMM diffusion equations",
-    "num_procs": 1,
-    "checks": [
-      {
-        "type": "KeyValuePair",
-        "key": "SMMMirrorResidual=",
-        "goldvalue": 0.0,
-        "abs_tol": 1e-09
-      }
-    ]
-  },
-  {
-    "file": "keigenvalue_transport_1d_1g_smm_current.py",
-    "comment": "S4 discontinuous SMM conserves the physical diffusion and tensor currents in each cell",
-    "num_procs": 1,
-    "checks": [
-      {
-        "type": "KeyValuePair",
-        "key": "SMMCellResidual=",
-        "goldvalue": 0.0,
-        "abs_tol": 1e-09
-      }
-    ]
-  },
-  {
-    "file": "keigenvalue_transport_1d_1g_smm_units.py",
-    "comment": "SMM per-layer production and k are invariant when a slab is expressed in cm or km, including a cell shorter than 1e-6 km",
-    "num_procs": 2,
-    "checks": [
-      {"type": "KeyValuePair", "key": "SMMUnitError=", "goldvalue": 0, "abs_tol": 1e-09}
-    ]
-  },
-  {
-    "file": "keigenvalue_transport_1d_1g_smm_vacuum_s2.py",
-    "comment": "1D 1G vacuum slab, S2: power iteration with SMM (pwld, pwlc) matches unaccelerated power iteration",
-    "num_procs": 2,
-    "checks": [
-      {
-        "type": "KeyValuePair",
-        "key": "SMMVacuumS2PIError=",
-        "goldvalue": 0.0,
-        "abs_tol": 1e-05
-      },
-      {
-        "type": "KeyValuePair",
-        "key": "SMMVacuumS2PWLDError=",
-        "goldvalue": 0.0,
-        "abs_tol": 0.0005
-      },
-      {
-        "type": "KeyValuePair",
-        "key": "SMMVacuumS2PWLCError=",
-        "goldvalue": 0.0,
-        "abs_tol": 0.0005
-      }
-    ]
-  },
-  {
     "file": "keigenvalue_transport_2d_1b_qblock.py",
     "comment": "2D 2G KEigenvalue::Solver test using NonLinearK",
     "num_procs": 4,
@@ -2022,21 +1925,21 @@
   },
   {
     "file": "keigen_acceleration_requirements.py",
-    "comment": "k-eigenvalue acceleration requirements (SCDSA/SMM single groupset, SMM P0, stored psi, and vacuum/reflecting boundaries, AAH sweep count, acceleration built for another problem, NLKE DSA single groupset, CMFD and SCDSA-pwlc rejected in 1D spherical, invalid reactor-lattice overlays, mixed-material aggregation on a non-aggregation mesh, SMM with a void block, SMM with a thin absorber that the option dsa_void_sigma_tr makes void, and SMM with a void block and dsa_void_sigma_tr = 0) raise ValueError on every rank at Initialize(); neighboring valid configurations, including CMFD in RZ, SCDSA-pwld in 1D spherical, a 2-by-2 reactor lattice, and SMM with a thin absorber, are accepted",
+    "comment": "k-eigenvalue acceleration requirements (SCDSA single groupset, AAH sweep count, acceleration built for another problem, NLKE DSA single groupset, CMFD and SCDSA-pwlc rejected in 1D spherical, invalid reactor-lattice overlays, sweeps_per_update without CMFD) raise ValueError on every rank at Initialize(); neighboring valid configurations, including an unaccelerated solve with a zero-strength isotropic boundary, CMFD in RZ, SCDSA-pwld in 1D spherical and a 2-by-2 reactor lattice, are accepted",
     "num_procs": 2,
     "checks": [
       {
         "type": "FloatCompare",
         "key": "KEIGEN_ACCELERATION_REQUIREMENTS_PASSED",
         "wordnum": 1,
-        "gold": 22,
+        "gold": 16,
         "abs_tol": 1e-12
       }
     ]
   },
   {
     "file": "keigen_acceleration_repeated_execute.py",
-    "comment": "Repeated PI solves with SCDSA, SMM, and CMFD: a second Execute() reproduces k (SCDSA with AAH and l_max_its=2 is accepted again), SetXSMap() between solves rebuilds the acceleration (k matches a new problem and solver), and CMFD leaves the within-group solve settings unchanged",
+    "comment": "Repeated PI solves with SCDSA and CMFD: a second Execute() reproduces k (SCDSA with AAH and l_max_its=2 is accepted again), SetXSMap() between solves rebuilds the acceleration (k matches a new problem and solver), and CMFD leaves the within-group solve settings unchanged",
     "num_procs": 2,
     "checks": [
       {
