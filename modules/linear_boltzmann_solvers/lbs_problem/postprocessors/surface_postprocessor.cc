@@ -17,8 +17,14 @@ namespace opensn
 namespace
 {
 
-auto
-ComputeInflow(const LBSGroupset& groupset,
+/**
+ * Integral of the incoming angular flux over a boundary face for group `g`. With a `record`, the
+ * incoming angular flux is the one the last solve recorded, which is what its sweeps used and so
+ * matches the outflow tallies of those sweeps. Without one, it is read from the boundary.
+ */
+double
+ComputeInflow(const DiscreteOrdinatesProblem* record,
+              const LBSGroupset& groupset,
               const Cell& cell,
               const CellMapping& cell_mapping,
               SweepBoundary& bndry,
@@ -28,22 +34,29 @@ ComputeInflow(const LBSGroupset& groupset,
               unsigned int g)
 {
   double inflow = 0;
+  const auto gsg = g - groupset.first_group;
   const auto& omegas = groupset.quadrature->GetOmegas();
-  for (int n = 0; n < omegas.size(); ++n)
+  const auto num_face_nodes = cell_mapping.GetNumFaceNodes(face_idx);
+  for (unsigned int n = 0; n < omegas.size(); ++n)
   {
     const double wt = groupset.quadrature->GetWeight(n);
     const double mu = omegas[n].Dot(face.normal);
     if (mu >= 0.)
       continue;
 
-    for (int fi = 0; fi < face.vertex_ids.size(); ++fi)
+    for (unsigned int fi = 0; fi < num_face_nodes; ++fi)
     {
-      const int i = cell_mapping.MapFaceNode(face_idx, fi);
+      const auto i = cell_mapping.MapFaceNode(face_idx, fi);
       const auto& IntFi_shapeI = IntS_shapeI[face_idx](i);
 
-      const auto gsg = g - groupset.first_group;
-      const double* psi_ptr = bndry.PsiIncoming(cell.local_id, face_idx, fi, n, groupset.id, gsg);
-      const double psi = (psi_ptr != nullptr) ? *psi_ptr : 0.0;
+      double psi = 0.0;
+      if (record != nullptr)
+        psi = record->GetBoundaryInflow(groupset.id, cell.local_id, face_idx, fi, n, gsg);
+      else
+      {
+        const double* psi_ptr = bndry.PsiIncoming(cell.local_id, face_idx, fi, n, groupset.id, gsg);
+        psi = (psi_ptr != nullptr) ? *psi_ptr : 0.0;
+      }
       inflow += mu * wt * psi * IntFi_shapeI;
     }
   }
@@ -251,6 +264,20 @@ SurfacePostprocessor::CreateEnergyRestriction()
 void
 SurfacePostprocessor::Execute()
 {
+  // After a time step with theta < 1, the sweeps and their outflow tallies are at t^{n+theta}. The
+  // recorded incoming angular flux of a boundary source is at that time too, but that of a
+  // reflecting boundary is the reflection of psi^{n+1}, not what the sweeps used. The boundaries
+  // and their recorded types are the same on every rank, so every rank takes the same decision.
+  if (current_type_ != CurrentType::OUTGOING and do_problem_->HasBoundaryInflow() and
+      not do_problem_->IsBoundaryInflowAtSolutionTime())
+    for (std::size_t b = 0; b < boundary_ids_.size(); ++b)
+      if (do_problem_->GetBoundaryInflowType(boundary_ids_[b]) == LBSBoundaryType::REFLECTING)
+        throw std::invalid_argument(
+          "SurfacePostprocessor: boundary '" + boundary_names_[b] +
+          "' was reflecting in the time step with theta < 1 that produced the solution, so its "
+          "incoming current is not at the time of the outflow. Compute the outgoing current, or "
+          "compute incoming and net currents after a step with theta = 1.");
+
   for (unsigned int i = 0; i < side_faces_.size(); ++i)
   {
     switch (value_type_)
@@ -283,6 +310,8 @@ SurfacePostprocessor::ComputeIntegral(const std::vector<SideFace>& side_faces)
   const auto& cell_outflow_views = do_problem_->GetCellOutflowViews();
   const auto& unit_cell_matrices = do_problem_->GetUnitCellMatrices();
   const auto& groupsets = do_problem_->GetGroupsets();
+  const DiscreteOrdinatesProblem* record =
+    do_problem_->HasBoundaryInflow() ? do_problem_.get() : nullptr;
 
   std::vector<double> local_integral(groups_.size(), 0.0);
   for (const auto [cell_id, face_idx] : side_faces)
@@ -301,14 +330,15 @@ SurfacePostprocessor::ComputeIntegral(const std::vector<SideFace>& side_faces)
       const auto& groupset = groupsets[groupset_ids_[k]];
 
       if (current_type_ == CurrentType::INCOMING)
-        local_integral[k] +=
-          ComputeInflow(groupset, cell, cell_mapping, *bndry, IntS_shapeI, face, face_idx, g);
+        local_integral[k] += ComputeInflow(
+          record, groupset, cell, cell_mapping, *bndry, IntS_shapeI, face, face_idx, g);
       else if (current_type_ == CurrentType::OUTGOING)
         local_integral[k] += outflow_view.Get(face_idx, g);
       else if (current_type_ == CurrentType::NET)
         local_integral[k] +=
           outflow_view.Get(face_idx, g) +
-          ComputeInflow(groupset, cell, cell_mapping, *bndry, IntS_shapeI, face, face_idx, g);
+          ComputeInflow(
+            record, groupset, cell, cell_mapping, *bndry, IntS_shapeI, face, face_idx, g);
     }
   }
 
@@ -333,6 +363,8 @@ SurfacePostprocessor::ComputeMin(const std::vector<SideFace>& side_faces)
   const auto& cell_outflow_views = do_problem_->GetCellOutflowViews();
   const auto& unit_cell_matrices = do_problem_->GetUnitCellMatrices();
   const auto& groupsets = do_problem_->GetGroupsets();
+  const DiscreteOrdinatesProblem* record =
+    do_problem_->HasBoundaryInflow() ? do_problem_.get() : nullptr;
 
   std::vector<double> local_values(groups_.size(), std::numeric_limits<double>::infinity());
   for (const auto [cell_id, face_idx] : side_faces)
@@ -351,16 +383,18 @@ SurfacePostprocessor::ComputeMin(const std::vector<SideFace>& side_faces)
       const auto& groupset = groupsets[groupset_ids_[k]];
 
       if (current_type_ == CurrentType::INCOMING)
-        local_values[k] = std::min(
-          local_values[k],
-          ComputeInflow(groupset, cell, cell_mapping, *bndry, IntS_shapeI, face, face_idx, g));
+        local_values[k] =
+          std::min(local_values[k],
+                   ComputeInflow(
+                     record, groupset, cell, cell_mapping, *bndry, IntS_shapeI, face, face_idx, g));
       else if (current_type_ == CurrentType::OUTGOING)
         local_values[k] = std::min(local_values[k], outflow_view.Get(face_idx, g));
       else if (current_type_ == CurrentType::NET)
         local_values[k] = std::min(
           local_values[k],
           outflow_view.Get(face_idx, g) +
-            ComputeInflow(groupset, cell, cell_mapping, *bndry, IntS_shapeI, face, face_idx, g));
+            ComputeInflow(
+              record, groupset, cell, cell_mapping, *bndry, IntS_shapeI, face, face_idx, g));
     }
   }
 
@@ -385,6 +419,8 @@ SurfacePostprocessor::ComputeMax(const std::vector<SideFace>& side_faces)
   const auto& cell_outflow_views = do_problem_->GetCellOutflowViews();
   const auto& unit_cell_matrices = do_problem_->GetUnitCellMatrices();
   const auto& groupsets = do_problem_->GetGroupsets();
+  const DiscreteOrdinatesProblem* record =
+    do_problem_->HasBoundaryInflow() ? do_problem_.get() : nullptr;
 
   std::vector<double> local_values(groups_.size(), -std::numeric_limits<double>::infinity());
   for (const auto [cell_id, face_idx] : side_faces)
@@ -403,16 +439,18 @@ SurfacePostprocessor::ComputeMax(const std::vector<SideFace>& side_faces)
       const auto& groupset = groupsets[groupset_ids_[k]];
 
       if (current_type_ == CurrentType::INCOMING)
-        local_values[k] = std::max(
-          local_values[k],
-          ComputeInflow(groupset, cell, cell_mapping, *bndry, IntS_shapeI, face, face_idx, g));
+        local_values[k] =
+          std::max(local_values[k],
+                   ComputeInflow(
+                     record, groupset, cell, cell_mapping, *bndry, IntS_shapeI, face, face_idx, g));
       else if (current_type_ == CurrentType::OUTGOING)
         local_values[k] = std::max(local_values[k], outflow_view.Get(face_idx, g));
       else if (current_type_ == CurrentType::NET)
         local_values[k] = std::max(
           local_values[k],
           outflow_view.Get(face_idx, g) +
-            ComputeInflow(groupset, cell, cell_mapping, *bndry, IntS_shapeI, face, face_idx, g));
+            ComputeInflow(
+              record, groupset, cell, cell_mapping, *bndry, IntS_shapeI, face, face_idx, g));
     }
   }
 

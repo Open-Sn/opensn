@@ -853,6 +853,15 @@ They include the full angular extent of the geometry (the measure is
 :math:`2\pi r` in RZ and :math:`4\pi r^2` in 1D spherical geometry), as
 :py:meth:`ComputeLeakage` does.
 
+The currents come from the last solve of the problem. After a time step with
+:math:`\theta < 1`, they are at :math:`t^{n+\theta}`, the time at which the step
+swept, as in the balance table of the transient solver. In such a step the
+recorded incoming angular flux of a reflecting boundary is the reflection of the
+end-of-step solution, not what the sweeps used, so incoming and net currents on
+a boundary that was reflecting in that step raise an error. Outgoing currents
+remain available. After a step with :math:`\theta = 1`, the currents are at the
+end of the step.
+
 Spatial Restriction
 -------------------
 
