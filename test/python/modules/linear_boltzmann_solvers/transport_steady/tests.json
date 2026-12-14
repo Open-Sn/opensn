@@ -3844,5 +3844,30 @@
         "abs_tol": 1e-08
       }
     ]
+  },
+  {
+    "file": "balance_recorded_inflow.py",
+    "comment": "The balance table uses the recorded boundary inflow and boundary types of the solve after the boundary options change",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "BAL_REC_SOURCE_INFLOW_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BAL_REC_INFLOW_AFTER_CHANGE_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BAL_REC_CLOSURE_AFTER_CHANGE=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-9
+      }
+    ]
   }
 ]

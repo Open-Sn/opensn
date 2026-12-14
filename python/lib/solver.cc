@@ -2636,6 +2636,10 @@ WrapSteadyState(py::module& slv)
           angular flux on boundaries. On reflecting boundaries the outgoing partial
           current is counted as the incoming one, so reflecting faces add equal
           amounts to ``inflow_rate`` and ``outflow_rate`` and cancel in ``balance``.
+          The incoming angular flux and the boundary types are those the last solve
+          recorded, when it stored the angular flux. Otherwise the boundaries are
+          read as they are now, and with ``use_source_moments`` a boundary that is
+          not reflecting adds nothing, as in the sweeps.
         - ``outflow_rate``:
           Global outgoing boundary contribution accumulated from face outflow
           tallies, including reflecting boundaries (see ``inflow_rate``).
@@ -2928,6 +2932,10 @@ WrapTransient(py::module& slv)
           angular flux on boundaries. On reflecting boundaries the outgoing partial
           current is counted as the incoming one, so reflecting faces add equal
           amounts to ``inflow_rate`` and ``outflow_rate`` and cancel in ``balance``.
+          The incoming angular flux and the boundary types are those the last solve
+          recorded, when it stored the angular flux. Otherwise the boundaries are
+          read as they are now, and with ``use_source_moments`` a boundary that is
+          not reflecting adds nothing, as in the sweeps.
         - ``outflow_rate``:
           Global outgoing boundary contribution accumulated from face outflow
           tallies, including reflecting boundaries (see ``inflow_rate``).
@@ -3135,6 +3143,10 @@ WrapNLKEigen(py::module& slv)
           angular flux on boundaries. On reflecting boundaries the outgoing partial
           current is counted as the incoming one, so reflecting faces add equal
           amounts to ``inflow_rate`` and ``outflow_rate`` and cancel in ``balance``.
+          The incoming angular flux and the boundary types are those the last solve
+          recorded, when it stored the angular flux. Otherwise the boundaries are
+          read as they are now, and with ``use_source_moments`` a boundary that is
+          not reflecting adds nothing, as in the sweeps.
         - ``outflow_rate``:
           Global outgoing boundary contribution accumulated from face outflow
           tallies, including reflecting boundaries (see ``inflow_rate``).
@@ -3386,6 +3398,10 @@ WrapPIteration(py::module& slv)
           angular flux on boundaries. On reflecting boundaries the outgoing partial
           current is counted as the incoming one, so reflecting faces add equal
           amounts to ``inflow_rate`` and ``outflow_rate`` and cancel in ``balance``.
+          The incoming angular flux and the boundary types are those the last solve
+          recorded, when it stored the angular flux. Otherwise the boundaries are
+          read as they are now, and with ``use_source_moments`` a boundary that is
+          not reflecting adds nothing, as in the sweeps.
         - ``outflow_rate``:
           Global outgoing boundary contribution accumulated from face outflow
           tallies, including reflecting boundaries (see ``inflow_rate``).

@@ -539,6 +539,18 @@
         "key": "SPP_SRCMOM_REFLECTING_INCOMING_REL_ERR=",
         "goldvalue": 0.0,
         "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_SRCMOM_BALANCE_INFLOW_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_SRCMOM_BALANCE_CLOSURE=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-9
       }
     ]
   }

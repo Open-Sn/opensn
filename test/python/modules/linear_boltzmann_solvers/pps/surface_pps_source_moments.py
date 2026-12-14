@@ -19,6 +19,8 @@ equations.
 - The net current on xmin and the leakage through xmin of A must equal those of B. Reading the
   configured source would add -sum(w * omega_x) over the entering directions to them.
 - The incoming current on xmax of A, which is reflecting, must equal that of B.
+- The inflow rate of the balance table of A must equal that of B, and the balance of A must close.
+  Reading the configured source would add the source current to the inflow rate of A.
 """
 
 import os
@@ -79,7 +81,7 @@ def solve_from_moments(xmin_bc):
     solver = SteadyStateSourceSolver(problem=problem)
     solver.Initialize()
     solver.Execute()
-    return problem
+    return problem, solver
 
 
 if __name__ == "__main__":
@@ -98,8 +100,10 @@ if __name__ == "__main__":
     prepare_solver.Execute()
     prepare.WriteFluxMoments(FILE_BASE)
 
-    problem_a = solve_from_moments({"name": "xmin", "type": "isotropic", "group_strength": [1.0]})
-    problem_b = solve_from_moments(vacuum)
+    problem_a, solver_a = solve_from_moments(
+        {"name": "xmin", "type": "isotropic", "group_strength": [1.0]}
+    )
+    problem_b, solver_b = solve_from_moments(vacuum)
 
     entering = sum(w * o.x for o, w in zip(quadrature.omegas, quadrature.weights) if o.x > 0.0)
     incoming_a = surface_value(problem_a, "incoming", "xmin")
@@ -114,8 +118,17 @@ if __name__ == "__main__":
         reflecting_b
     )
 
+    balance_a = solver_a.ComputeBalanceTable()
+    balance_b = solver_b.ComputeBalanceTable()
+    balance_inflow_error = abs(balance_a["inflow_rate"] - balance_b["inflow_rate"]) / balance_b[
+        "inflow_rate"
+    ]
+    balance_closure = abs(balance_a["balance"]) / balance_a["production_rate"]
+
     if rank == 0:
         print(f"SPP_SRCMOM_INCOMING_XMIN={abs(incoming_a):.6e}")
         print(f"SPP_SRCMOM_NET_XMIN_REL_ERR={net_error:.6e}")
         print(f"SPP_SRCMOM_LEAKAGE_XMIN_REL_ERR={leakage_error:.6e}")
         print(f"SPP_SRCMOM_REFLECTING_INCOMING_REL_ERR={reflecting_error:.6e}")
+        print(f"SPP_SRCMOM_BALANCE_INFLOW_REL_ERR={balance_inflow_error:.6e}")
+        print(f"SPP_SRCMOM_BALANCE_CLOSURE={balance_closure:.6e}")
