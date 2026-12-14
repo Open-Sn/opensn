@@ -2567,7 +2567,7 @@
   },
   {
     "file": "problem_configuration_rejections.py",
-    "comment": "Problem configuration rules reject incomplete or non-consecutive groupset partitions, missing cross sections on one rank (reduced across ranks), short cross sections, mismatched energy group bounds, restart options, TGDSA on a single-group groupset, missing quadratures, combined violations, spherical/RZ meshes on the Cartesian problem, azimuthal aggregation on unstructured RZ meshes, non-planar reflecting boundaries (owned by one rank), and an unusable restart directory (rank 0 only). Rejected RZ and non-planar boundary changes leave the problem unchanged",
+    "comment": "Problem configuration rules reject incomplete or non-consecutive groupset partitions, missing cross sections on one rank (reduced across ranks), short cross sections, mismatched energy group bounds, restart options, TGDSA on a single-group groupset, missing quadratures, combined violations, spherical/RZ meshes on the Cartesian problem, azimuthal aggregation on unstructured RZ meshes, non-planar reflecting boundaries (owned by one rank), and an unusable restart directory (rank 0 only). Rejected RZ and non-planar boundary changes leave the problem unchanged. Both ranks reject the three cases with mismatched use_gpus or GPU deterministic_sweeps values.",
     "num_procs": 2,
     "weight_class": "short",
     "checks": [
@@ -2575,7 +2575,7 @@
         "type": "FloatCompare",
         "key": "CONFIG_REJECTIONS_PASSED",
         "wordnum": 1,
-        "gold": 21,
+        "gold": 24,
         "abs_tol": 1e-12
       },
       {
@@ -2596,7 +2596,7 @@
   },
   {
     "file": "problem_configuration_rejections.py",
-    "comment": "Problem configuration rules reject incomplete or non-consecutive groupset partitions, missing cross sections on one rank (reduced across ranks), short cross sections, mismatched energy group bounds, restart options, TGDSA on a single-group groupset, missing quadratures, combined violations, spherical/RZ meshes on the Cartesian problem, azimuthal aggregation on unstructured RZ meshes, non-planar reflecting boundaries (owned by one rank), and an unusable restart directory (rank 0 only). Rejected RZ and non-planar boundary changes leave the problem unchanged Uses CBC for the curvilinear problems.",
+    "comment": "Problem configuration rules reject incomplete or non-consecutive groupset partitions, missing cross sections on one rank (reduced across ranks), short cross sections, mismatched energy group bounds, restart options, TGDSA on a single-group groupset, missing quadratures, combined violations, spherical/RZ meshes on the Cartesian problem, azimuthal aggregation on unstructured RZ meshes, non-planar reflecting boundaries (owned by one rank), and an unusable restart directory (rank 0 only). Rejected RZ and non-planar boundary changes leave the problem unchanged. Uses CBC for the curvilinear problems. Both ranks reject the three cases with mismatched use_gpus or GPU deterministic_sweeps values.",
     "num_procs": 2,
     "weight_class": "short",
     "checks": [
@@ -2604,7 +2604,7 @@
         "type": "FloatCompare",
         "key": "CONFIG_REJECTIONS_PASSED",
         "wordnum": 1,
-        "gold": 21,
+        "gold": 24,
         "abs_tol": 1e-12
       },
       {
@@ -2626,6 +2626,16 @@
       "rz_sweep_type=\"CBC\""
     ],
     "outfileprefix": "problem_configuration_rejections_rz_cbc"
+  },
+  {
+    "file": "gpu_cell_dof_limit.py",
+    "comment": "Both ranks reject the 11-DOF cell with a runtime error.",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "KeyValuePair", "key": "GPU_DOF_LIMIT_REJECTED_RANKS=", "goldvalue": 2, "abs_tol": 0}
+    ]
   },
   {
     "file": "source_setters_keyword_order.py",

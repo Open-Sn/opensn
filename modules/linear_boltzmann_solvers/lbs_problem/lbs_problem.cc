@@ -481,13 +481,35 @@ LBSProblem::GetCellOutflowViews() const
 void
 LBSProblem::ConfigureOutflowStorage(const bool include_internal_faces)
 {
+  std::optional<OutflowBank> bank;
+  RunWithCollectiveErrors([&] { bank.emplace(*grid_, num_groups_, include_internal_faces); });
+  OpenSnLogicalErrorIf(not bank, "The outflow bank was not built.");
+
+  // The carrier borrows the bank member. Keep its previous storage and owners available until
+  // all ranks agree that the replacement carriers have been built.
+  auto old_bank = std::exchange(outflow_bank_, std::move(*bank));
+  auto old_views = std::exchange(cell_outflow_views_, outflow_bank_.GetCellOutflowViews());
+  auto old_outflow = std::move(outflow_carrier_);
+  auto old_mesh = std::move(mesh_carrier_);
+  auto old_xs = total_xs_carrier_;
+  auto old_source = source_pinner_;
+  auto old_phi = phi_pinner_;
+  try
+  {
+    RebuildOutflowDependentGPUCarriers();
+  }
+  catch (...)
+  {
+    mesh_carrier_ = std::move(old_mesh);
+    outflow_carrier_ = std::move(old_outflow);
+    total_xs_carrier_ = std::move(old_xs);
+    source_pinner_ = std::move(old_source);
+    phi_pinner_ = std::move(old_phi);
+    outflow_bank_ = std::move(old_bank);
+    cell_outflow_views_ = std::move(old_views);
+    throw;
+  }
   store_internal_outflows_ = include_internal_faces;
-  cell_outflow_views_.clear();
-  outflow_bank_ = OutflowBank(*grid_, num_groups_, store_internal_outflows_);
-  cell_outflow_views_ = outflow_bank_.GetCellOutflowViews();
-  // Only the outflow storage mode changed here. Cross sections, mesh geometry, and the flux/
-  // source pinners are untouched, so a full GPU carrier rebuild is unnecessary.
-  RebuildOutflowDependentGPUCarriers();
 }
 
 const UnknownManager&

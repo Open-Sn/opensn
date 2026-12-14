@@ -2,12 +2,49 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/lbs_problem/device/carrier/mesh_carrier.h"
+#include <array>
 #include <format>
+#include <stdexcept>
+#include <utility>
 
 namespace opensn
 {
 
 // NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast, modernize-use-auto)
+
+namespace
+{
+
+void
+CheckCellNodeCount(std::uint64_t cell, std::size_t nodes)
+{
+  if (nodes > LBSProblem::max_dofs_gpu)
+    throw std::runtime_error(
+      std::format("GPU acceleration error: Cell local ID {} has {} DOFs which exceeds the "
+                  "maximum supported DOFs per cell on GPU: {}.",
+                  cell,
+                  nodes,
+                  LBSProblem::max_dofs_gpu));
+}
+
+void
+CheckFaceNodeCount(std::uint64_t cell,
+                   std::size_t face,
+                   std::size_t face_nodes,
+                   std::size_t cell_nodes)
+{
+  // The device sweep holds a face's per-node data in arrays of the cell's DOF count.
+  if (face_nodes > cell_nodes)
+    throw std::runtime_error(
+      std::format("GPU acceleration error: face {} of cell local ID {} has {} nodes, more than "
+                  "the {} nodes of its cell.",
+                  face,
+                  cell,
+                  face_nodes,
+                  cell_nodes));
+}
+
+} // namespace
 
 MeshCarrier::MeshCarrier(LBSProblem& lbs_problem, TotalXSCarrier& xs, OutflowCarrier& outflow)
 {
@@ -34,6 +71,10 @@ MeshCarrier::ComputeSize(LBSProblem& lbs_problem)
   // compute size for each cell in the mesh
   for (const auto& cell : mesh.GetLocalCells())
   {
+    const auto& cell_mapping = discretization.GetCellMapping(*cell);
+    const auto cell_num_nodes = cell_mapping.GetNumNodes();
+    CheckCellNodeCount(cell->local_id, cell_num_nodes);
+
     // number of faces and nodes
     alloc_size += 2 * sizeof(std::uint32_t);
     // pointer to total cross sections
@@ -50,8 +91,7 @@ MeshCarrier::ComputeSize(LBSProblem& lbs_problem)
     std::size_t cell_num_faces = cell->faces.size();
     alloc_size += cell_num_faces * sizeof(std::uint64_t);
     // data of each face
-    const std::vector<std::vector<int>>& face_node_mappings =
-      discretization.GetCellMapping(*cell).GetFaceNodeMappings();
+    const std::vector<std::vector<int>>& face_node_mappings = cell_mapping.GetFaceNodeMappings();
     for (std::size_t f = 0; f < cell_num_faces; ++f)
     {
       // num_face_nodes
@@ -62,6 +102,7 @@ MeshCarrier::ComputeSize(LBSProblem& lbs_problem)
       alloc_size += 3 * sizeof(double);
       // M_surf matrix (num_face_nodes x num_face_nodes)
       std::size_t num_face_nodes = face_node_mappings[f].size();
+      CheckFaceNodeCount(cell->local_id, f, num_face_nodes, cell_num_nodes);
       alloc_size += num_face_nodes * num_face_nodes * sizeof(double);
       // IntF_shape_I
       alloc_size += num_face_nodes * sizeof(double);
@@ -91,21 +132,13 @@ MeshCarrier::Assemble(LBSProblem& lbs_problem, TotalXSCarrier& xs, OutflowCarrie
   std::uint64_t* offset_cell_data = reinterpret_cast<std::uint64_t*>(data);
   data = reinterpret_cast<char*>(offset_cell_data + num_cells);
   std::uint64_t saved_psi_index = 0;
-  for (char* cell_data = data; const auto& cell : mesh.GetLocalCells())
+  char* cell_data = data;
+  for (const auto& cell : mesh.GetLocalCells())
   {
     std::size_t cell_num_faces = cell->faces.size();
     const CellMapping& cell_mapping = discretization.GetCellMapping(*cell);
     std::size_t cell_num_nodes = cell_mapping.GetNumNodes();
-    // check for cell num nodes compatibility with sweep kernel
-    if (cell_num_nodes > LBSProblem::max_dofs_gpu)
-    {
-      throw std::runtime_error(
-        std::format("GPU acceleration error: Cell local ID {} has {} DOFs which exceeds the "
-                    "maximum supported DOFs per cell on GPU: {}.",
-                    cell->local_id,
-                    cell_num_nodes,
-                    LBSProblem::max_dofs_gpu));
-    }
+    CheckCellNodeCount(cell->local_id, cell_num_nodes);
     // record current pointer offset
     *(offset_cell_data++) = cell_data - data;
     // number of faces and nodes (num_node = num_dof!)
@@ -159,6 +192,21 @@ MeshCarrier::Assemble(LBSProblem& lbs_problem, TotalXSCarrier& xs, OutflowCarrie
       // number of face node
       std::uint64_t* num_face_nodes_data = reinterpret_cast<std::uint64_t*>(face_data);
       std::size_t num_face_nodes = face_node_mappings[f].size();
+      CheckFaceNodeCount(cell->local_id, f, num_face_nodes, cell_num_nodes);
+      // Each face node must map to a distinct cell node in range.
+      std::array<bool, LBSProblem::max_dofs_gpu> on_face{};
+      for (const int node : face_node_mappings[f])
+      {
+        if (node < 0 or std::cmp_greater_equal(node, cell_num_nodes) or on_face[node])
+          throw std::runtime_error(
+            std::format("GPU acceleration error: face {} of cell local ID {} maps a face node to "
+                        "cell node {}, which is out of range or repeated (the cell has {} nodes).",
+                        f,
+                        cell->local_id,
+                        node,
+                        cell_num_nodes));
+        on_face[node] = true;
+      }
       *(num_face_nodes_data++) = num_face_nodes;
       face_data = reinterpret_cast<char*>(num_face_nodes_data);
       // pointer to outflow
@@ -210,6 +258,14 @@ MeshCarrier::Assemble(LBSProblem& lbs_problem, TotalXSCarrier& xs, OutflowCarrie
   }
   // store total number of cell nodes
   num_nodes_total = saved_psi_index;
+  // ComputeSize and this writer must give the same layout. The device views decode the data with
+  // the same layout (see mesh_view.h).
+  const auto written = static_cast<std::uint64_t>(cell_data - host_memory_.data());
+  if (written != host_memory_.size())
+    throw std::logic_error(std::format("MeshCarrier::Assemble wrote {} bytes of device mesh data, "
+                                       "but MeshCarrier::ComputeSize gave {} bytes.",
+                                       written,
+                                       host_memory_.size()));
 }
 
 // NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast, modernize-use-auto)

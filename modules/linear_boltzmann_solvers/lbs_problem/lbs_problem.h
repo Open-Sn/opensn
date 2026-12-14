@@ -734,8 +734,16 @@ private:
   std::vector<double> ComputeScalarFluxFieldFunctionData(unsigned int g, unsigned int m) const;
   std::vector<double> ComputeXSFieldFunctionData(const std::string& xs_name) const;
   std::vector<double> ComputePowerFieldFunctionData(double& local_total_power) const;
-  /// Initializes data carriers to GPUs and memory pinner.
+  /**
+   * Validate the GPU mesh and initialize the carriers and flux mirrors.
+   * Collective when GPU sweeps are enabled.
+   *
+   * \throw std::runtime_error On all ranks if any rank rejects the mesh or fails to construct
+   * its device data during GPU sweep setup.
+   */
   void InitializeGPUExtras();
+  /// Construct the rank-local GPU carriers and flux mirrors.
+  void InitializeLocalGPUExtras();
   /// Reset data carriers to null and unpin memory.
   void ResetGPUCarriers();
   /**

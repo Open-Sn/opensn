@@ -190,6 +190,13 @@ This selects the sweep type:
 ------------
 
 This requests GPU acceleration where supported.
+Use the same ``use_gpus`` value on every MPI rank.
+For GPU sweeps, use the same ``deterministic_sweeps`` value on every rank.
+Construction raises ``ValueError`` on all ranks if either required value differs.
+
+GPU sweeps support up to 10 spatial degrees of freedom per cell.
+If any cell exceeds this limit, construction raises ``RuntimeError`` on all
+MPI ranks and reports the global maximum.
 
 Fused GPU scheduling options
 ----------------------------
