@@ -331,8 +331,9 @@ WrapPostprocessors(py::module& post)
 
     The incoming angular flux is the one the last solve recorded. A solve records it only when
     it stores the angular flux. Otherwise the postprocessor reads it from the boundaries as they
-    are now, which differs from what the solve used if the boundary conditions were changed after
-    the solve or the solve used source moments. After the stored angular flux is replaced, as by
+    are now, and takes zero for every boundary that is not reflecting when the problem uses
+    source moments, as the sweeps do. This differs from what the solve used if the boundary
+    conditions or use_source_moments were changed after the solve. After the stored angular flux is replaced, as by
     ZeroPsi, ReadAngularFluxes, or restart data, the outgoing currents are still those of the
     last sweep. Solve again before computing currents in these cases.
     )"

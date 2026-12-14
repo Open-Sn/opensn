@@ -36,7 +36,8 @@ ComputeSignedRelativeBalance(const double gain, const double balance)
  * Integral over boundary face `f` of the incoming angular flux of groupset-local group `g`. The
  * incoming angular flux is the one the last solve recorded (RecordBoundaryInflow()), which is what
  * its sweeps used and so matches their outflow tallies. Without a record, it is read from the
- * boundary as it is now.
+ * boundary as it is now, except that with source moments the sweeps apply no boundary source, so
+ * a boundary that is not reflecting contributes zero.
  */
 double
 GetInflow(const DiscreteOrdinatesProblem& do_problem,
@@ -55,6 +56,13 @@ GetInflow(const DiscreteOrdinatesProblem& do_problem,
   const unsigned int num_face_nodes = cell_mapping.GetNumFaceNodes(f);
   const size_t num_angles = quadrature->GetNumAngles();
   const bool has_record = do_problem.HasBoundaryInflow();
+
+  // A mixed angular flux makes the caller throw after its reduction, so the inflow is not needed.
+  // A step that failed while recording may also have left the record incomplete.
+  if (do_problem.IsAngularFluxMixed())
+    return 0.0;
+  if (not has_record and do_problem.GetOptions().use_src_moments and not boundary.IsReflecting())
+    return 0.0;
 
   double inflow = 0.0;
   for (size_t n = 0; n < num_angles; ++n)

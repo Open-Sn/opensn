@@ -13,12 +13,12 @@ are at t = 0.5, where the source is active, and the problem ends the step at t =
 
 - The incoming current on xmin equals -s * sum(w * omega_x) over the quadrature directions that
   enter through xmin (the weights sum to 1, and the edge has unit length).
-- The transient balance table evaluates the rates at t = 0.5. Its inflow rate equals the incoming
-  current on the non-reflecting boundaries plus the outflow through the reflecting boundary, and
-  its outflow rate equals the outgoing current through every boundary.
+- The transient balance table evaluates the rates at t = 0.5. Its inflow rate equals minus the
+  incoming current on the non-reflecting boundaries, which is negative, plus the outflow through
+  the reflecting boundary, and its outflow rate equals the outgoing current through every boundary.
 - The incoming current on the reflecting boundary is the reflection of psi^{n+1/2}, which the
-  sweeps used, not of the stored psi^{n+1}. The net current on xmax must then vanish, and the
-  incoming current over all four boundaries must equal the inflow rate of the balance table.
+  sweeps used, not of the stored psi^{n+1}. The net current on xmax must then vanish, and minus
+  the incoming current over all four boundaries must equal the inflow rate of the balance table.
 
 The second step is backward Euler (theta = 1). Its sweeps are at t = 2, where the source is off.
 The incoming current on xmin must be zero, and the net current on xmax must vanish.

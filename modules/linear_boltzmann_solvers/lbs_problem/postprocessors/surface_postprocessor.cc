@@ -24,6 +24,7 @@ namespace
  */
 double
 ComputeInflow(const DiscreteOrdinatesProblem* record,
+              bool boundary_sources_suppressed,
               const LBSGroupset& groupset,
               const Cell& cell,
               const CellMapping& cell_mapping,
@@ -33,6 +34,11 @@ ComputeInflow(const DiscreteOrdinatesProblem* record,
               unsigned int face_idx,
               unsigned int g)
 {
+  // Without a record, the boundary is read as it is now. With source moments the sweeps apply no
+  // boundary source, so a boundary that is not reflecting contributed zero.
+  if (record == nullptr and boundary_sources_suppressed and not bndry.IsReflecting())
+    return 0.0;
+
   double inflow = 0;
   const auto gsg = g - groupset.first_group;
   const auto& omegas = groupset.quadrature->GetOmegas();
@@ -266,7 +272,9 @@ SurfacePostprocessor::Execute()
 {
   // Compute the local values of every region, then reduce them all at once. The last entry flags
   // a stored angular flux that mixes two time levels (IsAngularFluxMixed()), which is local, so
-  // that every rank learns whether any rank has it from the same reduction.
+  // that every rank learns whether any rank has it from the same reduction. A rank with a mixed
+  // angular flux skips the currents, because the call then throws and a step that failed while
+  // recording may have left the boundary inflow record incomplete.
   const auto num_regions = side_faces_.size();
   const auto num_groups = groups_.size();
   const auto num_values = num_regions * num_groups;
@@ -282,7 +290,7 @@ SurfacePostprocessor::Execute()
       // For an average, the areas follow the integrals.
       const bool average = value_type_ == ValueType::AVERAGE;
       local.assign(num_values + (average ? num_regions : 0) + 1, 0.0);
-      for (std::size_t i = 0; i < num_regions; ++i)
+      for (std::size_t i = 0; i < num_regions and not mixed; ++i)
       {
         AccumulateLocalCurrents(side_faces_[i], &local[i * num_groups]);
         if (average)
@@ -302,7 +310,7 @@ SurfacePostprocessor::Execute()
       const bool is_max = value_type_ == ValueType::MAX;
       const double inf = std::numeric_limits<double>::infinity();
       local.assign(num_values + 1, is_max ? -inf : inf);
-      for (std::size_t i = 0; i < num_regions; ++i)
+      for (std::size_t i = 0; i < num_regions and not mixed; ++i)
         AccumulateLocalCurrents(side_faces_[i], &local[i * num_groups]);
       // The flag is the extremum of 1 or 0, negated for a minimum.
       local.back() = mixed ? (is_max ? 1.0 : -1.0) : 0.0;
@@ -348,6 +356,7 @@ SurfacePostprocessor::AccumulateLocalCurrents(const std::vector<SideFace>& side_
   const auto& groupsets = do_problem_->GetGroupsets();
   const DiscreteOrdinatesProblem* record =
     do_problem_->HasBoundaryInflow() ? do_problem_.get() : nullptr;
+  const bool boundary_sources_suppressed = do_problem_->GetOptions().use_src_moments;
 
   for (const auto [cell_id, face_idx] : side_faces)
   {
@@ -366,8 +375,16 @@ SurfacePostprocessor::AccumulateLocalCurrents(const std::vector<SideFace>& side_
       if (current_type_ != CurrentType::INCOMING)
         current += outflow_view.Get(face_idx, g);
       if (current_type_ != CurrentType::OUTGOING)
-        current += ComputeInflow(
-          record, groupset, cell, cell_mapping, bndry, IntS_shapeI, face, face_idx, g);
+        current += ComputeInflow(record,
+                                 boundary_sources_suppressed,
+                                 groupset,
+                                 cell,
+                                 cell_mapping,
+                                 bndry,
+                                 IntS_shapeI,
+                                 face,
+                                 face_idx,
+                                 g);
 
       switch (value_type_)
       {

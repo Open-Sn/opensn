@@ -510,5 +510,36 @@
         "abs_tol": 1.0e-8
       }
     ]
+  },
+  {
+    "file": "surface_pps_source_moments.py",
+    "comment": "With source moments and no stored angular flux, surface currents and leakage take zero inflow on non-reflecting boundaries, as the sweeps do",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_SRCMOM_INCOMING_XMIN=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-14
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_SRCMOM_NET_XMIN_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_SRCMOM_LEAKAGE_XMIN_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SPP_SRCMOM_REFLECTING_INCOMING_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-9
+      }
+    ]
   }
 ]

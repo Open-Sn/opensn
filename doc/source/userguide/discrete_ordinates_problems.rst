@@ -1339,10 +1339,15 @@ can be negative, and on a reflecting boundary it vanishes at convergence. The
 balance table's ``outflow_rate`` instead sums only the outgoing partial currents.
 Leakage is computed from the face outflow tallies of the last sweeps and the
 incident boundary fluxes, so it does not require ``save_angular_flux=True``.
-With a stored angular flux, the incident fluxes are those the sweeps used, as
-the solve recorded them. Without one, they are read from the boundaries as they
-are when ``ComputeLeakage()`` is called, so boundary options changed after the
-solve change the result.
+If the last solve stored the angular flux and nothing has replaced it since,
+the incident fluxes are those the sweeps used, as the solve recorded them.
+Otherwise, they are read from the boundaries as they are when
+``ComputeLeakage()`` is called, so boundary options changed after the solve
+change the result. With ``use_source_moments`` the sweeps apply no boundary
+source, so a boundary that is not reflecting then contributes no inflow.
+``ZeroPsi()``, ``ReadAngularFluxes()``, and restart data replace the stored
+angular flux and discard the record, but the outflow tallies keep the values of
+the last sweep.
 
 After a time step with ``theta < 1``, the sweeps solve for the angular flux at
 :math:`t^{n+\theta}`, so the leakage is at that time, not at the end of the

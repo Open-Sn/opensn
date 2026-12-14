@@ -862,15 +862,13 @@ The postprocessor combines the outgoing currents tallied by the sweeps of the
 last solve with the incoming angular flux those sweeps used. A solve that stores
 the angular flux records that incoming angular flux. Without a stored angular
 flux, there is no record, and the postprocessor reads the incoming angular flux
-from the boundaries as they are when ``Execute()`` runs. The incoming and
-outgoing currents then disagree in the following cases, which raise no error:
-
-* The boundary conditions were changed, for example with
-  ``SetBoundaryOptions``, after the solve. Store the angular flux, or solve
-  again before computing incoming or net currents.
-* The solve used ``use_source_moments``. Its sweeps took no incoming angular
-  flux from boundary sources, but the boundaries still hold them. A stored
-  angular flux records zero for them.
+from the boundaries as they are when ``Execute()`` runs. With
+``use_source_moments``, the sweeps take no incoming angular flux from boundary
+sources, so the postprocessor then takes zero for every boundary that is not
+reflecting. The incoming and outgoing currents disagree, without an error, if
+the boundary conditions or ``use_source_moments`` were changed after the solve,
+for example with ``SetBoundaryOptions``. Store the angular flux, or solve again
+before computing incoming or net currents.
 
 Replacing the stored angular flux, with ``ZeroPsi``, ``ReadAngularFluxes``, or
 restart data, discards the record but not the outgoing tallies, which keep the
