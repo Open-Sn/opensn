@@ -6,6 +6,16 @@ Class CrossSectionSensitivityPostprocessor
 - Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_postprocessors_cross_section_sensitivity_postprocessor.h`
 
 
+Nested Relationships
+--------------------
+
+
+Nested Types
+************
+
+- :ref:`exhale_struct_structopensn_1_1_cross_section_sensitivity_postprocessor_1_1_angular_flux_term`
+
+
 Class Documentation
 -------------------
 

@@ -775,6 +775,16 @@ written by an adjoint problem after its solver finished.</p></li>
 </ul>
 <p>Leaving both prefixes of a pair empty is therefore an error, as is reading a
 forward file as the adjoint term or the reverse.</p>
+<p>A current-state term is read in place, not copied, so it needs no memory
+beyond what the problem already holds. A current-state <code class="docutils literal notranslate"><span class="pre">&quot;sigma_t&quot;</span></code> term
+reads the problem’s stored angular flux, so the problem must store it: set
+<code class="docutils literal notranslate"><span class="pre">options={&quot;save_angular_flux&quot;:</span> <span class="pre">True}</span></code> before solving. Otherwise <code class="docutils literal notranslate"><span class="pre">Execute</span></code>
+raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>. A term read from a file is
+held in memory until <code class="docutils literal notranslate"><span class="pre">Execute</span></code> or <code class="docutils literal notranslate"><span class="pre">ApplyKEigenvalueScaling</span></code> returns: the
+angular flux of every groupset for <code class="docutils literal notranslate"><span class="pre">&quot;sigma_t&quot;</span></code>, or the flux moments
+otherwise. While the file is read, the reader also holds the values as stored
+in the file: the angular flux of one groupset at a time, or all the flux
+moments.</p>
 </section>
 <section id="relative-sensitivities">
 <h3><span class="section-number">28.9.5. </span>Relative Sensitivities<a class="headerlink" href="#relative-sensitivities" title="Link to this heading"></a></h3>

@@ -1,0 +1,23 @@
+.. _exhale_struct_structopensn_1_1_cross_section_sensitivity_postprocessor_1_1_angular_flux_term:
+
+Struct CrossSectionSensitivityPostprocessor::AngularFluxTerm
+============================================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_postprocessors_cross_section_sensitivity_postprocessor.h`
+
+
+Nested Relationships
+--------------------
+
+This struct is a nested type of :ref:`exhale_class_classopensn_1_1_cross_section_sensitivity_postprocessor`.
+
+
+Struct Documentation
+--------------------
+
+
+.. doxygenstruct:: opensn::CrossSectionSensitivityPostprocessor::AngularFluxTerm
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

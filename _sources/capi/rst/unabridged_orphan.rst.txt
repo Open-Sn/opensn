@@ -275,6 +275,11 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   structopensn_1_1_cross_section_sensitivity_postprocessor_1_1_angular_flux_term.rst
+
+.. toctree::
+   :maxdepth: 1
+
    structopensn_1_1_c_s_d_a_local_solve_context.rst
 
 .. toctree::

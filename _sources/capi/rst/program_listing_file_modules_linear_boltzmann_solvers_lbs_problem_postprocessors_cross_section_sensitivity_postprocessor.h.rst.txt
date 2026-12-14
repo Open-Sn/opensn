@@ -19,8 +19,13 @@ Program Listing for File cross_section_sensitivity_postprocessor.h
    #include "framework/mesh/logical_volume/logical_volume.h"
    #include "framework/parameters/input_parameters.h"
    #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+   #include <cstddef>
+   #include <cstdint>
    #include <memory>
    #include <optional>
+   #include <span>
+   #include <utility>
+   #include <vector>
    
    namespace opensn
    {
@@ -48,25 +53,70 @@ Program Listing for File cross_section_sensitivity_postprocessor.h
      std::vector<std::uint32_t> GetLogicalVolumeCellIDs(std::shared_ptr<LogicalVolume> log_vol) const;
      void CreateScatteringMomentRestriction();
    
-     void LoadAngularFluxes(std::vector<std::vector<double>>& forward_psi,
-                            std::vector<std::vector<double>>& adjoint_psi);
-     void LoadFluxMoments(std::vector<double>& forward_phi, std::vector<double>& adjoint_phi);
+     /**
+      * One angular-flux term of a sigma_t sensitivity: the problem's angular flux, borrowed, or
+      * angular fluxes read from a file, owned.
+      *
+      * A borrowed term reads the problem's storage in place. It is valid only while that storage is
+      * neither reconfigured nor released, that is within the Execute call that loaded it. Reading a
+      * file into the other term does not change the problem's storage.
+      */
+     struct AngularFluxTerm
+     {
+       /// The problem's angular flux, for a term taken from the current state. Not owned.
+       const PsiLocalStorage* resident = nullptr;
+       /// The angular flux of each groupset in nodal order, for a term read from a file.
+       std::vector<std::vector<double>> file_values;
    
-     std::vector<double>
-     ComputeTotalSensitivity(const std::vector<std::uint32_t>& cell_local_ids,
-                             const std::vector<std::vector<double>>& forward_psi,
-                             const std::vector<std::vector<double>>& adjoint_psi) const;
+       /// Number of groupsets of the term.
+       std::size_t GetNumGroupsets() const;
+   
+       /// Number of local values of a groupset: nodes times directions times groups.
+       std::size_t GetGroupsetSize(std::size_t groupset_id) const;
+   
+       /**
+        * Copies the values of a groupset at the nodes of one local cell into `values`, ordered
+        * node > direction > group (groupset-local index), and resizes `values` to fit them.
+        */
+       void GatherCell(const Cell& cell,
+                       const SpatialDiscretization& discretization,
+                       const LBSGroupset& groupset,
+                       std::vector<double>& values) const;
+     };
+   
+     /**
+      * Loads the forward and adjoint angular fluxes. A term with no file prefix borrows the
+      * problem's angular flux, which must be stored for every groupset; a term with a prefix reads
+      * the file. Throws std::invalid_argument if a term may not come from the current state or the
+      * terms do not match.
+      */
+     void LoadAngularFluxes(AngularFluxTerm& forward, AngularFluxTerm& adjoint);
+   
+     /**
+      * Loads the forward and adjoint flux moments and returns read-only views of them, forward
+      * first. A term with a file prefix is read into `forward_storage` or `adjoint_storage`. A term
+      * with no prefix is a view of the problem's flux moments, read in place, and its storage stays
+      * empty. A view is valid while its storage vector lives and the problem's flux moments are
+      * neither resized nor replaced, that is within the calling Execute or ApplyKEigenvalueScaling.
+      * Reading a file into the other storage does not change the problem's flux moments.
+      */
+     std::pair<std::span<const double>, std::span<const double>>
+     LoadFluxMoments(std::vector<double>& forward_storage, std::vector<double>& adjoint_storage);
+   
+     std::vector<double> ComputeTotalSensitivity(const std::vector<std::uint32_t>& cell_local_ids,
+                                                 const AngularFluxTerm& forward_psi,
+                                                 const AngularFluxTerm& adjoint_psi) const;
    
      std::vector<double> ComputeScatterSensitivity(const std::vector<std::uint32_t>& cell_local_ids,
-                                                   const std::vector<double>& forward_phi,
-                                                   const std::vector<double>& adjoint_phi) const;
+                                                   std::span<const double> forward_phi,
+                                                   std::span<const double> adjoint_phi) const;
    
      std::vector<double> ComputeProductionSensitivity(const std::vector<std::uint32_t>& cell_local_ids,
-                                                      const std::vector<double>& forward_phi,
-                                                      const std::vector<double>& adjoint_phi) const;
+                                                      std::span<const double> forward_phi,
+                                                      std::span<const double> adjoint_phi) const;
    
-     double ComputeFissionDenominator(const std::vector<double>& forward_phi,
-                                      const std::vector<double>& adjoint_phi) const;
+     double ComputeFissionDenominator(std::span<const double> forward_phi,
+                                      std::span<const double> adjoint_phi) const;
    
      /**
       * The forward fission production matrix that the problem's solvers apply, dense and row-major
