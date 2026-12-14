@@ -187,6 +187,32 @@ TEST(TwoGridSpectrumTest, WeaklyAbsorbingTerminalGroup)
   EXPECT_NEAR(forward.spectrum[0], removal / norm, 1.e-10 * removal);
 }
 
+// A long downstream chain amplifies the weights geometrically. Here rho = 0.01 on the pair, and
+// each of the 200 chain groups has 0.9 / rho = 90 times the weight of the one before it, so the
+// unnormalized weights overflow a double. The spectrum must keep the ratios, not fall back to a
+// flat spectrum. Normalized, the last group has the weight 89/90 and the one before it 89/90^2,
+// and the collapsed absorption is 1 - 0.9 (1/90) = 0.99.
+TEST(TwoGridSpectrumTest, LongDownstreamChainDoesNotOverflow)
+{
+  constexpr std::size_t n = 202;
+  std::vector<std::vector<double>> transfer(n, std::vector<double>(n, 0.0));
+  transfer[0][1] = 0.01;
+  transfer[1][0] = 0.01;
+  transfer[2][0] = 0.9;
+  for (std::size_t g = 3; g < n; ++g)
+    transfer[g][g - 1] = 0.9;
+  const auto xs = MakeXS(std::vector<double>(n, 1.0), transfer);
+  const auto info = MakeTwoGridCollapsedInfo(xs,
+                                             std::vector<double>(n, 1.0),
+                                             EnergyCollapseScheme::JFULL,
+                                             0,
+                                             static_cast<unsigned int>(n - 1));
+  ASSERT_EQ(info.spectrum.size(), n);
+  EXPECT_NEAR(info.spectrum[n - 1], 89.0 / 90.0, 1.0e-12);
+  EXPECT_NEAR(info.spectrum[n - 2], 89.0 / 8100.0, 1.0e-12);
+  EXPECT_NEAR(info.collapsed_sig_a, 0.99, 1.0e-12);
+}
+
 // The collapsed diffusion coefficient weights the supplied coefficients, not those of the cross
 // section, by the spectrum. For the two-group case above, xi = (1/6, 5/6), so D = (2, 8) collapses
 // to 2/6 + 40/6 = 7.

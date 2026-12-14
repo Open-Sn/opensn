@@ -842,7 +842,12 @@ PowerIterationKEigenSolver::ReadRestartData()
     {
       bool success = true;
       if (H5Aexists(file_id, "keff") > 0)
+      {
         success &= H5ReadAttribute<double>(file_id, "keff", k_eff_);
+        OpenSnInvalidArgumentIf(success and (not std::isfinite(k_eff_) or k_eff_ <= 0.0),
+                                GetName() + ": the restart eigenvalue keff = " +
+                                  std::to_string(k_eff_) + " is not finite and positive.");
+      }
       if (H5Aexists(file_id, "Fprev") > 0)
         success &= H5ReadAttribute<double>(file_id, "Fprev", F_prev_);
       return success;

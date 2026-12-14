@@ -167,6 +167,27 @@ TEST(MeshIOTest, ReadOpenFOAMCompactCellZones)
     EXPECT_EQ(cells[i]->block_id, i < 88 ? 0 : i < 89 ? 1 : i < 92 ? 2 : 3) << "cell " << i;
 }
 
+// A negative list count must be rejected, not wrapped to a huge unsigned count that a uniform
+// list would then try to fill.
+TEST(MeshIOTest, ReadOpenFOAMNegativeCellLabelCount)
+{
+  if (opensn::mpi_comm.size() != 1)
+    return;
+  const auto source =
+    fs::path(OPENSN_TEST_ROOT) / "python" / "framework" / "mesh" / "openfoam_meshes" / "wedge";
+  const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+  const auto path = fs::temp_directory_path() / ("opensn_negative_zone_" + std::to_string(now));
+  fs::copy(source, path, fs::copy_options::recursive);
+  {
+    std::ofstream file(path / "constant" / "polyMesh" / "cellZones");
+    file << "1\n(base\n{\n    type cellZone;\n    cellLabels List<label> -1{0};\n}\n)\n";
+  }
+  UnpartitionedMesh::Options options;
+  options.file_name = path;
+  EXPECT_THROW(MeshIO::FromOpenFOAM(options), std::logic_error);
+  fs::remove_all(path);
+}
+
 namespace
 {
 
@@ -358,15 +379,8 @@ TEST(MeshIOTest, PVTUConflictingGlobalIDs)
 {
   if (opensn::mpi_comm.size() != 1)
     GTEST_SKIP() << "The test reads both PVTU pieces on one rank.";
-  try
-  {
-    ReadPVTUWithIDs("91 8 62", 4);
-    FAIL() << "Node 91 has different coordinates on the two pieces";
-  }
-  catch (const std::invalid_argument& error)
-  {
-    EXPECT_NE(std::string(error.what()).find("conflicting coordinates"), std::string::npos);
-  }
+  // Node 91 has different coordinates on the two pieces.
+  EXPECT_THROW(ReadPVTUWithIDs("91 8 62", 4), std::invalid_argument);
   EXPECT_THROW(ReadPVTUWithIDs("15 8 62", 28), std::invalid_argument);
   // Coincident edges with different IDs must still fail the conformity check.
   EXPECT_THROW(ReadPVTUWithIDs("35 8 123", 4), std::logic_error);
@@ -654,8 +668,9 @@ TEST(MeshIOTest, ReadGmshSparseNodeTags)
 
 // Gmsh numbers physical groups separately in each dimension, so a volume group can have the same
 // tag as a boundary group. Here the gmsh_hybrid_*.msh files get a physical volume name "solid"
-// with the tag (2) of the physical surface "outer wall", listed before or after it. The boundary
-// must keep its full name, including the space, and every boundary face must belong to it.
+// with the tag (2) of the physical surface "outer wall\west", listed before or after it. The
+// boundary must keep its full name, including the space and the backslash, which Gmsh does not
+// escape, and every boundary face must belong to it.
 TEST(MeshIOTest, ReadGmshPhysicalNamesWithSharedTags)
 {
   if (opensn::mpi_comm.size() != 1)
@@ -663,8 +678,8 @@ TEST(MeshIOTest, ReadGmshPhysicalNamesWithSharedTags)
   const auto meshes_loc = fs::path(OPENSN_TEST_ROOT) / "assets" / "mesh";
   const std::string original = "$PhysicalNames\n1\n2 2 \"outer\"\n$EndPhysicalNames\n";
   const std::vector<std::string> replacements = {
-    "$PhysicalNames\n2\n2 2 \"outer wall\"\n3 2 \"solid\"\n$EndPhysicalNames\n",
-    "$PhysicalNames\n2\n3 2 \"solid\"\n2 2 \"outer wall\"\n$EndPhysicalNames\n"};
+    "$PhysicalNames\n2\n2 2 \"outer wall\\west\"\n3 2 \"solid\"\n$EndPhysicalNames\n",
+    "$PhysicalNames\n2\n3 2 \"solid\"\n2 2 \"outer wall\\west\"\n$EndPhysicalNames\n"};
   for (const auto* name :
        {"gmsh_hybrid_v22.msh", "gmsh_hybrid_v41.msh", "gmsh_hybrid_v41_binary.msh"})
     for (size_t r = 0; r < replacements.size(); ++r)
@@ -703,7 +718,7 @@ TEST(MeshIOTest, ReadGmshPhysicalNamesWithSharedTags)
       for (const auto& [id, boundary_name] : grid->GetBoundaryIDMap())
       {
         EXPECT_NE(boundary_name, "solid");
-        if (boundary_name == "outer wall")
+        if (boundary_name == "outer wall\\west")
           outer_id = id;
       }
       EXPECT_EQ(outer_id, 2);

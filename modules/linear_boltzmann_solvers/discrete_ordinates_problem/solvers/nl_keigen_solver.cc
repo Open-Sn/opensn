@@ -117,10 +117,16 @@ NonLinearKEigenSolver::InitializeSolver()
     restart_pending_ = do_problem_->ReadRestartData(
       [this](hid_t file_id)
       {
-        if (H5Aexists(file_id, "keff") > 0)
-          return H5ReadAttribute<double>(file_id, "keff", restart_k_eff_);
+        if (H5Aexists(file_id, "keff") <= 0)
+          return true;
+        if (not H5ReadAttribute<double>(file_id, "keff", restart_k_eff_))
+          return false;
+        OpenSnInvalidArgumentIf(not std::isfinite(restart_k_eff_) or restart_k_eff_ <= 0.0,
+                                GetName() + ": the restart eigenvalue keff = " +
+                                  std::to_string(restart_k_eff_) + " is not finite and positive.");
         return true;
       });
+  restart_solution_resets_ = do_problem_->GetNumSolutionResets();
 }
 
 void
@@ -134,7 +140,9 @@ NonLinearKEigenSolver::ExecuteSolver()
   log.Log() << "Starting solver execution " << GetName();
   converged_ = false;
 
-  const bool from_restart = restart_pending_;
+  // A reset of the problem's flux after the read, such as SetAdjoint(), discards the restart.
+  const bool from_restart =
+    restart_pending_ and do_problem_->GetNumSolutionResets() == restart_solution_resets_;
   restart_pending_ = false;
   if (reset_phi0_ and not from_restart)
     LBSVecOps::SetPhiVectorScalarValues(*do_problem_, PhiSTLOption::PHI_OLD, 1.0);

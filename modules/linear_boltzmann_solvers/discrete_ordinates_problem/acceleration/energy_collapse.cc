@@ -224,14 +224,25 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
                         << ": two-grid spectrum did not converge; the TGDSA correction may be "
                            "less effective";
     // Substitute in topological order so the absolute power-iteration
-    // tolerance cannot swamp weakly fed groups.
+    // tolerance cannot swamp weakly fed groups. A long chain can amplify the
+    // weights geometrically. Rescale the whole vector before a weight
+    // overflows, which keeps the ratios that the normalization below uses.
     if (rho > 0.0 and std::isfinite(rho))
       for (auto it = downstream.rbegin(); it != downstream.rend(); ++it)
       {
         double input = 0.0;
         for (unsigned int gp = 0; gp < n; ++gp)
           input += C(*it, gp) * E(gp);
-        E(*it) = input / rho;
+        constexpr double rescale_threshold = 1.0e100;
+        if (input > rescale_threshold * rho)
+        {
+          const double scale = rho / input;
+          for (unsigned int g = 0; g < n; ++g)
+            E(g) *= scale;
+          E(*it) = 1.0;
+        }
+        else
+          E(*it) = input / rho;
       }
     for (unsigned int g = 0; g < n; ++g)
       sum += std::fabs(E(g));

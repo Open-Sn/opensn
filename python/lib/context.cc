@@ -33,7 +33,8 @@ WrapSettings(py::module& context)
     Parameters
     ----------
     level: int
-        Verbosity level, 0 (default), 1, or 2. Higher values are clamped to 2.
+        Verbosity level, 0, 1, or 2. Higher values are clamped to 2. The initial
+        level is 0.
     )",
     py::arg("level")
   );

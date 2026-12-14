@@ -8,6 +8,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/nonlinear_keigen_ags_solver.h"
 #include <petscsnes.h>
+#include <cstdint>
 
 namespace opensn
 {
@@ -41,6 +42,8 @@ private:
   bool restart_pending_ = false;
   /// Eigenvalue read from the restart file, 1 if the file has none.
   double restart_k_eff_ = 1.0;
+  /// The problem's GetNumSolutionResets() after the restart read.
+  std::uint64_t restart_solution_resets_ = 0;
 
 public:
   static InputParameters GetInputParameters();

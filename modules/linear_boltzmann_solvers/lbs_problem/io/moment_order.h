@@ -79,6 +79,9 @@ ReadMomentOrder(hid_t file,
   std::map<std::pair<std::int64_t, std::int64_t>, unsigned int> indices;
   for (size_t i = 0; i < count; ++i)
     indices.emplace(std::make_pair(labels[2 * i], labels[2 * i + 1]), i);
+  OpenSnLogicalErrorIf(indices.size() != count,
+                       "The moment labels of this problem are not unique, so the moments of " +
+                         name + " cannot be matched to them.");
   for (size_t i = 0; i < count; ++i)
   {
     const auto it = indices.find({stored[2 * i], stored[2 * i + 1]});

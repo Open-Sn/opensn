@@ -6,6 +6,7 @@
 #include "gtest/gtest.h"
 #include <array>
 #include <memory>
+#include <stdexcept>
 
 using namespace opensn;
 
@@ -92,4 +93,27 @@ TEST(PieceWiseLinearPolyhedronMapping, PointOnThinTiltedFace)
     }
     EXPECT_NEAR(height * mapping.GradShapeValue(3, p).z, t < 0. ? 0. : 1., 3.e-12);
   }
+}
+
+// A tetrahedron whose vertices do not span a volume has no barycentric coordinates. The mapping
+// rejects it instead of returning zero shape values inside the cell.
+TEST(PieceWiseLinearPolyhedronMapping, DegenerateTetrahedronThrows)
+{
+  const TetrahedraQuadrature volume(QuadratureOrder::SECOND);
+  const TriangleQuadrature surface(QuadratureOrder::SECOND);
+  const auto grid = std::make_shared<Mesh>();
+  grid->AddGlobalVertex(0, Vector3(0., 0., 0.));
+  grid->AddGlobalVertex(1, Vector3(1., 0., 0.));
+  grid->AddGlobalVertex(2, Vector3(0., 1., 0.));
+  grid->AddGlobalVertex(3, Vector3(1., 1., 0.));
+  Cell cell(CellType::POLYHEDRON, CellType::TETRAHEDRON);
+  cell.vertex_ids = {0, 1, 2, 3};
+  cell.faces.resize(4);
+  cell.faces[0].vertex_ids = {0, 2, 1};
+  cell.faces[1].vertex_ids = {0, 1, 3};
+  cell.faces[2].vertex_ids = {1, 2, 3};
+  cell.faces[3].vertex_ids = {0, 3, 2};
+  cell.ComputeGeometricInfo(grid.get());
+  EXPECT_THROW(PieceWiseLinearPolyhedronMapping(cell, grid, volume, surface),
+               std::invalid_argument);
 }

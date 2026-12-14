@@ -315,11 +315,12 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
                                 do_problem.GetName() + ": the lagged angular flux `" +
                                   delayed_name +
                                   "` of the time-dependent restart does not match this problem's "
-                                  "sweep layout (feedback arc set, angle aggregation, quadrature "
-                                  "or local cell order).");
+                                  "sweep layout (feedback arc set, angle aggregation or local "
+                                  "cell order), angular quadrature or groupset groups.");
         log.Log0Warning() << do_problem.GetName() << ": the lagged angular flux `" << delayed_name
-                          << "` of the restart does not match this problem's sweep layout and "
-                             "is not used. The solve starts from zero lagged angular flux.";
+                          << "` of the restart does not match this problem's sweep layout, "
+                             "angular quadrature or groupset groups and is not used. The solve "
+                             "starts from zero lagged angular flux.";
       }
     }
     ++gs_id;

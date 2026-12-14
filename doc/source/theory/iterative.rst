@@ -606,9 +606,12 @@ converged within-group scattering). The same spectrum is used with or without
 within-group DSA.
 
 A group whose diagonal of :math:`A` is zero or negative, such as a purely
-elastic group, has no Jacobi update. If no other group transfers into it,
-OpenSn gives it zero weight in the spectrum. Otherwise OpenSn warns and uses
-a flat two-grid spectrum for that material and groupset.
+elastic group, has no Jacobi update. If another group transfers into it,
+OpenSn warns and uses a flat two-grid spectrum for that material and groupset.
+If no other group transfers into it and the groupset has a positive two-grid
+mode (:math:`\rho > 0`), OpenSn gives it zero weight in the spectrum, as
+described below. Without such a mode, the flat spectrum described below weights
+it like every other group.
 
 :math:`A^{-1}B` is non-negative, so :math:`\rho` is its spectral radius and
 :math:`\xi \ge 0`. Because a Jacobi iteration matrix can also have the

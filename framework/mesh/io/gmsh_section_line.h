@@ -21,4 +21,15 @@ ReadGmshSectionLine(std::istream& file, std::string& line)
   return true;
 }
 
+/// Read a physical name that Gmsh wrote between double quotes. Gmsh writes the characters as they
+/// are, without escapes, so a backslash is part of the name. Spaces are kept.
+inline bool
+ReadGmshQuotedName(std::istream& in, std::string& name)
+{
+  char quote = 0;
+  if (not(in >> quote) or quote != '"')
+    return false;
+  return static_cast<bool>(std::getline(in, name, '"'));
+}
+
 } // namespace opensn

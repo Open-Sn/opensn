@@ -1218,7 +1218,10 @@ Restart options
 
 :py:class:`pyopensn.solver.NonLinearKEigenSolver` reads ``read_restart_path``
 during ``Initialize()``. The next ``Execute()`` starts from the saved flux and
-eigenvalue instead of a flat flux, even with ``reset_phi0=True``. With
+eigenvalue instead of a flat flux, even with ``reset_phi0=True``. The saved
+eigenvalue must be finite and positive. A reset of the problem's flux before
+that ``Execute()``, such as a mode change with ``SetAdjoint``, discards the
+restart, and ``reset_phi0`` applies again. With
 ``restart_writes_enabled=True``, it writes a restart when the nonlinear solve
 ends. It writes no timed restarts during the solve. The restart data match
 those of :py:class:`pyopensn.solver.PowerIterationKEigenSolver`, so either

@@ -7,6 +7,10 @@ A converged power-iteration restart is the solution of the nonlinear problem, so
 nonlinear solve that resumes from it converges in one Newton step and returns the same
 eigenvalue. A power iteration that resumes from the nonlinear restart converges within
 three iterations. From a flat flux, neither solver converges in that many steps.
+
+SetAdjoint after the restart read zeroes the flux and discards the restart, so the next
+nonlinear solve starts from a flat flux with reset_phi0. In one group the adjoint
+eigenvalue equals the forward one.
 """
 
 from mpi4py import MPI
@@ -72,6 +76,14 @@ k_nl, nl_converged = nonlinear(
 )
 _, nl_flat_converged = nonlinear(1)
 k_pi, pi_converged = power_iteration(3, read_restart_path="nlke_restart_nl")
+
+reset_problem = problem(read_restart_path="nlke_restart_pi")
+reset_solver = NonLinearKEigenSolver(problem=reset_problem, nl_abs_tol=1.0e-11)
+reset_solver.Initialize()
+reset_problem.SetAdjoint(True)
+reset_solver.Execute()
+k_adjoint = reset_solver.GetEigenvalue()
+adjoint_converged = int(reset_solver.IsConverged())
 _, pi_flat_converged = power_iteration(3)
 
 if comm.rank == 0:
@@ -81,3 +93,5 @@ if comm.rank == 0:
     print(f"PI_FROM_NLKE_CONVERGED {pi_converged}")
     print(f"PI_FLAT_CONVERGED {pi_flat_converged}")
     print(f"PI_FROM_NLKE_K_ERROR {abs(k_pi - k_ref):.6e}")
+    print(f"ADJOINT_AFTER_RESET_CONVERGED {adjoint_converged}")
+    print(f"ADJOINT_AFTER_RESET_K_ERROR {abs(k_adjoint - k_ref):.6e}")

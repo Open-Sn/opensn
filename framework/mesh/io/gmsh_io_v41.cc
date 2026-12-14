@@ -7,7 +7,6 @@
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
 #include <fstream>
-#include <iomanip>
 #include <cstdint>
 #include <limits>
 #include <cctype>
@@ -243,7 +242,7 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
         throw std::logic_error(fname + ": Failed to read physical name ID.");
 
       std::string name;
-      if (not(iss >> std::quoted(name)))
+      if (not ReadGmshQuotedName(iss, name))
         throw std::logic_error(fname + ": Failed to read physical name.");
 
       physical_names[{dim, phys_name_id}] = name;
@@ -702,7 +701,7 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
           int dim = 0;
           int phys_name_id = 0;
           std::string name;
-          if (not(iss >> dim >> phys_name_id >> std::quoted(name)))
+          if (not(iss >> dim >> phys_name_id) or not ReadGmshQuotedName(iss, name))
             throw std::logic_error(fname + ": Failed to read physical name.");
           physical_names[{dim, phys_name_id}] = name;
         }

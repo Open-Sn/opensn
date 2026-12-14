@@ -3047,7 +3047,9 @@ WrapNLKEigen(py::module& slv)
     Wrapper of :cpp:class:`opensn::NonLinearKEigenSolver`.
 
     With ``read_restart_path`` set, ``Initialize`` reads the restart, and the next ``Execute``
-    starts from its flux and eigenvalue. With ``restart_writes_enabled=True``, ``Execute``
+    starts from its flux and eigenvalue. The eigenvalue must be finite and positive. A reset of
+    the problem's flux before that ``Execute``, such as ``SetAdjoint``, discards the restart.
+    With ``restart_writes_enabled=True``, ``Execute``
     writes a restart when the nonlinear solve ends. These restarts are compatible with
     ``PowerIterationKEigenSolver``.
 

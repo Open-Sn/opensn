@@ -8,7 +8,6 @@
 #include "framework/logging/log.h"
 #include <cstdint>
 #include <fstream>
-#include <iomanip>
 #include <map>
 #include <string>
 #include <utility>
@@ -81,7 +80,7 @@ MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
         throw std::logic_error(fname + ": Failed to read physical name ID.");
 
       std::string name;
-      if (not(iss >> std::quoted(name)))
+      if (not ReadGmshQuotedName(iss, name))
         throw std::logic_error(fname + ": Failed to read physical name.");
 
       physical_names[{dim, phys_name_id}] = name;

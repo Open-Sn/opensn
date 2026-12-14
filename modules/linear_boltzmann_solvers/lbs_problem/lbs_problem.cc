@@ -1616,6 +1616,7 @@ LBSProblem::ZeroPhi()
 {
   phi_old_local_.Fill(0.0);
   phi_new_local_.Fill(0.0);
+  ++num_solution_resets_;
 }
 
 void

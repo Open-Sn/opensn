@@ -5,10 +5,59 @@
 #include "framework/math/spatial_discretization/finite_element/finite_element_data.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/logging/log.h"
+#include "framework/utils/error.h"
 #include <array>
+#include <cmath>
+#include <string>
 
 namespace opensn
 {
+
+namespace
+{
+// Six times the signed volume of a tetrahedron, as TetrahedronValues uses it. The
+// constructor rejects a cell for which it is zero or not finite, so the barycentric
+// coordinates are defined at every point of a cell that is accepted.
+double
+TetrahedronDeterminant(const std::vector<Vector3>& nodes)
+{
+  const Vector3 a = nodes[1] - nodes[0];
+  const Vector3 b = nodes[2] - nodes[0];
+  const Vector3 c = nodes[3] - nodes[0];
+  return a.Dot(b.Cross(c));
+}
+
+// On a tetrahedron the piecewise linear basis is affine throughout the cell.
+// Compute its barycentric coordinates on the original vertices. Mapping through
+// rounded face and cell centers can lose a trace on a thin, oblique face.
+std::array<double, 4>
+TetrahedronValues(const std::vector<Vector3>& nodes,
+                  const Vector3& point,
+                  Vector3* gradient = nullptr,
+                  size_t node = 0)
+{
+  const Vector3 a = nodes[1] - nodes[0];
+  const Vector3 b = nodes[2] - nodes[0];
+  const Vector3 c = nodes[3] - nodes[0];
+  const Vector3 p = point - nodes[0];
+  const std::array<Vector3, 3> normals{b.Cross(c), c.Cross(a), a.Cross(b)};
+  // The constructor rejects a cell for which this is zero.
+  const double det = TetrahedronDeterminant(nodes);
+  const double x = p.Dot(normals[0]) / det;
+  const double y = p.Dot(normals[1]) / det;
+  const double z = p.Dot(normals[2]) / det;
+  const double w = 1.0 - x - y - z;
+  constexpr double tol = 1.e-12;
+  if (x < -tol or y < -tol or z < -tol or w < -tol)
+    return {};
+
+  if (gradient)
+    *gradient =
+      (node == 0 ? -1.0 * (normals[0] + normals[1] + normals[2]) : normals[node - 1]) / det;
+  return {w, x, y, z};
+}
+
+} // namespace
 
 PieceWiseLinearPolyhedronMapping::PieceWiseLinearPolyhedronMapping(
   const Cell& polyh_cell,
@@ -21,6 +70,15 @@ PieceWiseLinearPolyhedronMapping::PieceWiseLinearPolyhedronMapping(
     volume_quadrature_(volume_quadrature),
     surface_quadrature_(surface_quadrature)
 {
+  if (num_nodes_ == 4)
+  {
+    const double det = TetrahedronDeterminant(node_locations_);
+    OpenSnInvalidArgumentIf(det == 0.0 or not std::isfinite(det),
+                            "PieceWiseLinearPolyhedronMapping: tetrahedral cell " +
+                              std::to_string(polyh_cell.global_id) +
+                              " is degenerate. Its vertices do not span a volume.");
+  }
+
   // Compute centroid offsets in cell-local coordinates. Subtracting a vertex from a
   // rounded world-space centroid can move a tilted face off its plane and reject
   // a point on that face when mapping it to a thin sub-tetrahedron.
@@ -413,41 +471,6 @@ PieceWiseLinearPolyhedronMapping::FaceSideGradShape_z(size_t face_index,
 
   return value;
 }
-
-namespace
-{
-// On a tetrahedron the piecewise linear basis is affine throughout the cell.
-// Compute its barycentric coordinates on the original vertices. Mapping through
-// rounded face and cell centers can lose a trace on a thin, oblique face.
-std::array<double, 4>
-TetrahedronValues(const std::vector<Vector3>& nodes,
-                  const Vector3& point,
-                  Vector3* gradient = nullptr,
-                  size_t node = 0)
-{
-  const Vector3 a = nodes[1] - nodes[0];
-  const Vector3 b = nodes[2] - nodes[0];
-  const Vector3 c = nodes[3] - nodes[0];
-  const Vector3 p = point - nodes[0];
-  const std::array<Vector3, 3> normals{b.Cross(c), c.Cross(a), a.Cross(b)};
-  const double det = a.Dot(normals[0]);
-  if (det == 0.)
-    return {};
-  const double x = p.Dot(normals[0]) / det;
-  const double y = p.Dot(normals[1]) / det;
-  const double z = p.Dot(normals[2]) / det;
-  const double w = 1.0 - x - y - z;
-  constexpr double tol = 1.e-12;
-  if (x < -tol or y < -tol or z < -tol or w < -tol)
-    return {};
-
-  if (gradient)
-    *gradient =
-      (node == 0 ? -1.0 * (normals[0] + normals[1] + normals[2]) : normals[node - 1]) / det;
-  return {w, x, y, z};
-}
-
-} // namespace
 
 double
 PieceWiseLinearPolyhedronMapping::ShapeValue(size_t i, const Vector3& xyz) const

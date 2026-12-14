@@ -191,9 +191,10 @@ ReadFoamList(std::istream& in,
              const char* name)
 {
 
-  // read count
+  // read count. Extraction into an unsigned type accepts a leading minus sign and wraps it, so
+  // reject a negative count before reading it.
   SkipWSAndComments(in);
-  if (not(in >> count_out))
+  if (in.peek() == '-' or not(in >> count_out))
     throw std::logic_error(fname + ": Bad " + std::string(name) + " count.");
 
   // detect opener: '(' ( list ) or '{' ( uniform repeat )

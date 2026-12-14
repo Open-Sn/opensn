@@ -2523,6 +2523,20 @@
     "checks": [
       {
         "type": "FloatCompare",
+        "key": "ADJOINT_AFTER_RESET_CONVERGED",
+        "wordnum": 1,
+        "gold": 1,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "FloatCompare",
+        "key": "ADJOINT_AFTER_RESET_K_ERROR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "FloatCompare",
         "key": "NLKE_RESTART_CONVERGED",
         "wordnum": 1,
         "gold": 1,
