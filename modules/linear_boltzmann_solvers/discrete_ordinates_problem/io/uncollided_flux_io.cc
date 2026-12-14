@@ -9,8 +9,11 @@
 #include "framework/utils/hdf_utils.h"
 #include <algorithm>
 #include <cmath>
+#include <iomanip>
 #include <limits>
 #include <set>
+#include <sstream>
+#include <stdexcept>
 #include <utility>
 #include <unordered_map>
 
@@ -69,14 +72,54 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
   const bool has_outflow_by_group = H5Has(file.Id(), "out-flow by group");
   if (has_source_by_group or has_outflow_by_group)
   {
+    // Both datasets are sized before either is read, so a malformed file cannot make the read
+    // allocate more than one entry per group.
+    std::uint64_t source_by_group_size = 0;
+    std::uint64_t outflow_by_group_size = 0;
     OpenSnInvalidArgumentIf(
       not has_source_by_group or not has_outflow_by_group or
+        not H5GetDataset1DSize(file.Id(), "production by group", source_by_group_size) or
+        not H5GetDataset1DSize(file.Id(), "out-flow by group", outflow_by_group_size) or
+        source_by_group_size != num_groups or outflow_by_group_size != num_groups or
         not H5ReadDataset1D<double>(file.Id(), "production by group", data.source_rate_by_group) or
         not H5ReadDataset1D<double>(file.Id(), "out-flow by group", data.outflow_rate_by_group) or
         data.source_rate_by_group.size() != num_groups or
         data.outflow_rate_by_group.size() != num_groups,
       problem_name + ": invalid uncollided source and outflow rates by group in \"" + file_name +
         "\".");
+
+    // Every rate must be finite (an outflow may be negative), and the rates of the groups must
+    // add up to their total, which the writer sums in another order.
+    const auto check_rates = [&](const std::vector<double>& rates,
+                                 const double total,
+                                 const std::string& dataset,
+                                 const std::string& attribute)
+    {
+      const auto nonfinite = std::find_if(
+        rates.begin(), rates.end(), [](const double v) { return not std::isfinite(v); });
+      OpenSnInvalidArgumentIf(nonfinite != rates.end(),
+                              problem_name + ": the uncollided \"" + dataset + "\" in \"" +
+                                file_name + "\" is not finite in group " +
+                                std::to_string(nonfinite - rates.begin()) + ".");
+      double sum = 0.0;
+      double sum_abs = 0.0;
+      for (const double v : rates)
+      {
+        sum += v;
+        sum_abs += std::abs(v);
+      }
+      const double tolerance = 1.0e-12 * std::max(std::abs(total), sum_abs);
+      if (not std::isfinite(total) or std::abs(sum - total) > tolerance)
+      {
+        std::ostringstream message;
+        message << std::setprecision(17) << problem_name << ": the uncollided \"" << dataset
+                << "\" in \"" << file_name << "\" sums to " << sum << ", but its total \""
+                << attribute << "\" is " << total << ".";
+        throw std::invalid_argument(message.str());
+      }
+    };
+    check_rates(data.source_rate_by_group, data.source_rate, "production by group", "production");
+    check_rates(data.outflow_rate_by_group, data.outflow_rate, "out-flow by group", "out-flow");
   }
 
   std::set<uint64_t> collided_reflecting_boundary_ids;
