@@ -172,12 +172,14 @@ WrapPostprocessors(py::module& post)
         problem after its solver finished, so that it holds the physically oriented adjoint.
     forward_angular_fluxes : str, optional
         Forward angular-flux file prefix. Empty (default) uses the current psi, which requires a
-        forward problem without an uncollided flux (its psi holds only the collided part). The
-        file must have been written by a forward problem.
+        forward problem without an uncollided flux (its psi holds only the collided part) that
+        stores its angular flux (``options={"save_angular_flux": True}``). The file must have
+        been written by a forward problem.
     adjoint_angular_fluxes : str, optional
         Adjoint angular-flux file prefix. Empty (default) uses the current psi, which requires an
-        adjoint problem without an uncollided flux whose solver has finished. The file must have
-        been written by an adjoint problem after its solver finished.
+        adjoint problem without an uncollided flux whose solver has finished and that stores its
+        angular flux. The file must have been written by an adjoint problem after its solver
+        finished.
     flux_moments_single_file : bool, optional
         Read flux moments from the single file ``<prefix>.h5`` instead of the per-rank file
         ``<prefix><rank>.h5``. Default False. Serial runs only: in a multi-rank run, reading the
@@ -191,9 +193,10 @@ WrapPostprocessors(py::module& post)
         ``ApplyKEigenvalueScaling`` raise ``ValueError`` if a forward term would come from the
         current state of an adjoint problem or an adjoint term from the current state of a forward
         problem or of an adjoint problem whose solver has not finished. This also rejects leaving
-        both prefixes of a pair empty. ``Execute`` also raises ``ValueError`` for an absolute
-        production sensitivity when a selected fissionable block has zero nu_sigma_f in the
-        selected group.
+        both prefixes of a pair empty. ``Execute`` also raises ``ValueError`` for a sigma_t term
+        from the current state of a problem that does not store its angular flux, and for an
+        absolute production sensitivity when a selected fissionable block has zero nu_sigma_f in
+        the selected group.
     RuntimeError
         ``Execute`` and ``ApplyKEigenvalueScaling`` raise ``RuntimeError`` if a file cannot be
         read or does not match the problem, if a forward term would come from an adjoint file, or
@@ -203,6 +206,11 @@ WrapPostprocessors(py::module& post)
     -----
     Construction, :meth:`Execute`, and :meth:`ApplyKEigenvalueScaling` are collective. Every MPI
     rank must construct the postprocessor with the same selections and call them together.
+
+    A term from the current state is read in place, not copied. A term read from a file is held
+    in memory until :meth:`Execute` or :meth:`ApplyKEigenvalueScaling` returns: the angular flux
+    of every groupset for sigma_t, or the flux moments otherwise. While the file is read, the
+    reader also holds the values as stored in the file.
     )"
   );
   xs_sens.def(

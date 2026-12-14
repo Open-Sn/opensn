@@ -692,8 +692,19 @@ and ``RuntimeError`` when a file is:
 Leaving both prefixes of a pair empty is therefore an error, as is reading a
 forward file as the adjoint term or the reverse.
 
+A current-state term is read in place, not copied, so it needs no memory
+beyond what the problem already holds. A current-state ``"sigma_t"`` term
+reads the problem's stored angular flux, so the problem must store it: set
+``options={"save_angular_flux": True}`` before solving. Otherwise ``Execute``
+raises ``ValueError``. A term read from a file is
+held in memory until ``Execute`` or ``ApplyKEigenvalueScaling`` returns: the
+angular flux of every groupset for ``"sigma_t"``, or the flux moments
+otherwise. While the file is read, the reader also holds the values as stored
+in the file: the angular flux of one groupset at a time, or all the flux
+moments.
+
 Relative Sensitivities
-------------------------
+----------------------
 
 By default, results are absolute sensitivities ``dR/dx``. Set
 ``relative=True`` to scale by the cross-section value itself, ``x * dR/dx``,
