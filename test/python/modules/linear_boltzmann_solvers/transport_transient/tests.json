@@ -2654,5 +2654,53 @@
       {"type": "KeyValuePair", "key": "TPBDF_BE_EQUAL=", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "TPBDF_DICT_LAYOUT=", "goldvalue": 1, "abs_tol": 0}
     ]
+  },
+  {
+    "file": "transient_1d_particle_types_reload.py",
+    "comment": "A cross section reloaded in place after initialization and the transient balance table, before and after a step: a reload that changes the species of group 1 or of group 0 is refused with ValueError naming the group and its species; a reload that keeps them gives a bitwise equal table; the refused calls leave the state as it was (bitwise table after restoring, a further step balances)",
+    "num_procs": 1,
+    "outfileprefix": "transient_1d_particle_types_reload_np1",
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "PTYPES_TRL_STEP0_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_TRL_STEP0_RESTORED_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_TRL_SAME_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_TRL_GROUP1_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_TRL_GROUP0_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_TRL_RESTORED_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_TRL_ADVANCE_AFTER_RESTORE=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "transient_1d_particle_types_reload.py",
+    "comment": "Same as transient_1d_particle_types_reload on two ranks",
+    "num_procs": 2,
+    "outfileprefix": "transient_1d_particle_types_reload_np2",
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "PTYPES_TRL_STEP0_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_TRL_STEP0_RESTORED_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_TRL_SAME_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_TRL_GROUP1_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_TRL_GROUP0_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_TRL_RESTORED_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_TRL_ADVANCE_AFTER_RESTORE=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "transient_1d_particle_types_reload.py",
+    "comment": "Same as transient_1d_particle_types_reload on four ranks",
+    "num_procs": 4,
+    "outfileprefix": "transient_1d_particle_types_reload_np4",
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "PTYPES_TRL_STEP0_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_TRL_STEP0_RESTORED_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_TRL_SAME_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_TRL_GROUP1_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_TRL_GROUP0_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_TRL_RESTORED_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_TRL_ADVANCE_AFTER_RESTORE=", "goldvalue": 1, "abs_tol": 0}
+    ]
   }
 ]

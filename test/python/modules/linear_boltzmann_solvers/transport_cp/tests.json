@@ -875,5 +875,59 @@
       {"type": "FloatCompare", "key": "CSDA particle balance", "wordnum": 7, "gold": 0.2802843, "rel_tol": 1e-06, "skip_lines_until": "Balance table, electron:"},
       {"type": "FloatCompare", "key": "CSDA energy balance", "wordnum": 7, "gold": 0.204655, "rel_tol": 1e-06, "skip_lines_until": "Balance table, electron:"}
     ]
+  },
+  {
+    "file": "csda_particle_types_reload.py",
+    "comment": "A cross section reloaded in place after initialization and the CSDA charge-deposition fields of the csda_charge_sign problem: a reload that keeps the species gives bitwise equal fields; a reload that swaps the electron and positron blocks is refused by the nodal and cell-averaged charge terms, csda_charge_deposition, a field update, and the balance table, and a reload of one material only is refused; after SetXSMap and a new solve the terms change sign",
+    "num_procs": 1,
+    "outfileprefix": "csda_particle_types_reload_np1",
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CSDA_RL_SAME_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_TERM_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_TERM_CELLAVG_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_CHARGE_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_UPDATE_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_TABLE_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_MIXED_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_RESTORED_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_SETXSMAP_SIGN=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "csda_particle_types_reload.py",
+    "comment": "Same as csda_particle_types_reload on two ranks",
+    "num_procs": 2,
+    "outfileprefix": "csda_particle_types_reload_np2",
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CSDA_RL_SAME_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_TERM_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_TERM_CELLAVG_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_CHARGE_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_UPDATE_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_TABLE_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_MIXED_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_RESTORED_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_SETXSMAP_SIGN=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "csda_particle_types_reload.py",
+    "comment": "Same as csda_particle_types_reload on four ranks",
+    "num_procs": 4,
+    "outfileprefix": "csda_particle_types_reload_np4",
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CSDA_RL_SAME_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_TERM_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_TERM_CELLAVG_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_CHARGE_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_UPDATE_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_TABLE_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_MIXED_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_RESTORED_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_SETXSMAP_SIGN=", "goldvalue": 1, "abs_tol": 0}
+    ]
   }
 ]

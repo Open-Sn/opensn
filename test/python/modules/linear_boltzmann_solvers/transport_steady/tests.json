@@ -4027,5 +4027,56 @@
       {"type": "KeyValuePair", "key": "PTB_GS_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
       {"type": "KeyValuePair", "key": "PTB_GS_TOTAL_BALANCE_REL=", "goldvalue": 0, "abs_tol": 1e-09}
     ]
+  },
+  {
+    "file": "transport_1d_particle_types_reload.py",
+    "comment": "A cross section reloaded in place after initialization and the steady balance table: a reload that keeps the species gives a bitwise equal table; a reload that changes the species of group 1 only, of group 0, or removes them, and a reload with species on a problem built without them, is refused with ValueError naming the group and its species; reloading the first file restores the table bitwise; after SetXSMap the problem takes the new species",
+    "num_procs": 1,
+    "outfileprefix": "transport_1d_particle_types_reload_np1",
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "PTYPES_RL_SAME_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_RL_GROUP1_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_RL_GROUP0_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_RL_UNTYPED_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_RL_RESTORED_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_RL_TYPED_ON_UNTYPED_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_RL_UNTYPED_SAME_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_RL_SETXSMAP_SPECIES=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "transport_1d_particle_types_reload.py",
+    "comment": "Same as transport_1d_particle_types_reload on two ranks",
+    "num_procs": 2,
+    "outfileprefix": "transport_1d_particle_types_reload_np2",
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "PTYPES_RL_SAME_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_RL_GROUP1_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_RL_GROUP0_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_RL_UNTYPED_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_RL_RESTORED_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_RL_TYPED_ON_UNTYPED_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_RL_UNTYPED_SAME_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_RL_SETXSMAP_SPECIES=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "transport_1d_particle_types_reload.py",
+    "comment": "Same as transport_1d_particle_types_reload on four ranks",
+    "num_procs": 4,
+    "outfileprefix": "transport_1d_particle_types_reload_np4",
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "PTYPES_RL_SAME_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_RL_GROUP1_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_RL_GROUP0_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_RL_UNTYPED_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_RL_RESTORED_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_RL_TYPED_ON_UNTYPED_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_RL_UNTYPED_SAME_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTYPES_RL_SETXSMAP_SPECIES=", "goldvalue": 1, "abs_tol": 0}
+    ]
   }
 ]
