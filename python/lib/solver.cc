@@ -3157,8 +3157,10 @@ WrapPIteration(py::module& slv)
     A power iteration whose update gives a k that is not positive and finite, for example because
     its fission production is not positive, stops without converging. It logs an error, keeps the
     flux, the lagged angular fluxes and k of the previous power iteration, and returns normally,
-    so :meth:`IsConverged` reports the failure. An angular flux saved with ``save_angular_flux``
-    is that of the failed update.
+    so :meth:`IsConverged` reports the failure. The failed update overwrote an angular flux saved
+    with ``save_angular_flux``, so it is set to zero, which means that none is stored. It has no
+    record of a completed solve, so :meth:`WriteSurfaceAngularFluxes` raises, and a transient
+    started from this state rebuilds the angular flux from the scalar flux.
     )"
   );
   pi_k_eigen_solver.def(
@@ -3279,14 +3281,14 @@ WrapPIteration(py::module& slv)
     With acceleration, one power iteration without acceleration, with as many sweeps as an
     accelerated update and counted in :meth:`GetNumPowerIterations` and against ``max_iters``,
     must then change ``k_eff`` and the fission source by at most twice ``k_tol`` and
-    ``fission_source_tol``. One power iteration changes an iterate with error ``e`` by less than
-    ``2 e``, so a larger change proves that the accelerated convergence test underestimated the
-    error. The iteration then continues from the result of the check, with its tolerances divided
-    by the ratio of the change to its limit. It stops without convergence if a check fails while
-    those tolerances are already at round-off, because the accelerated iteration then converges
-    to a state that is not a transport eigenpair. A passed check is a fixed-point test, not a bound
-    on the error: at a dominance ratio near one, one power iteration changes a large shape error
-    only slightly. Finally, an accelerated solve, or one that started from a fission source of
+    ``fission_source_tol``. A larger change shows that the accelerated iterate is not a fixed point
+    of the power iteration to the tolerances. The iteration then continues from the result of the
+    check, with its tolerances divided by the ratio of the change to its limit. It stops without
+    convergence if a check fails while those tolerances are already at round-off, because the
+    accelerated iteration then converges to a state that is not a fixed point of the power
+    iteration. The check is a fixed-point test, not a bound on the error in either direction: a
+    change of ``k_eff`` can come from a shape error while ``k_eff`` is exact, and at a dominance
+    ratio near one, one power iteration changes a large shape error only slightly. Finally, an accelerated solve, or one that started from a fission source of
     both signs, must have a fission production of one sign in every cell, apart from 0.1% of the
     total, otherwise the solution is a higher mode or a fundamental mode whose discretization does
     not preserve positivity. A failed check warns and
@@ -3306,7 +3308,10 @@ WrapPIteration(py::module& slv)
     ``1 - rate``, which :meth:`Execute` reports. Without acceleration, and with inner solves that
     converge in every power iteration, the rate estimates the dominance ratio ``k_2 / k_1``.
     With fewer inner iterations it also includes the convergence of the scattering source, and
-    with acceleration it is the rate of the accelerated iteration.
+    with acceleration it is the rate of the accelerated iteration. Returns NaN, and the log
+    reports the rate as unavailable, when the last :meth:`Execute` measured no rate: a rate needs
+    two changes of the same iteration map, which an update that broke down first or a failed check
+    in the last iteration leaves out.
     )"
   );
   pi_k_eigen_solver.def(

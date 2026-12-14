@@ -443,7 +443,8 @@ are:
   The corrected flux gives a k that is not positive and finite.
 
 ``nonfinite_flux``
-  The corrected flux has a non-finite value. A finite negative flux does not skip a correction.
+  A flux moment of the corrected flux, the scalar flux or a higher moment, is not finite. A
+  finite negative flux does not skip a correction.
 
 After five consecutive skips CMFD warns that the power iteration proceeds without acceleration.
 ``CMFDAcceleration.GetNumSkippedCorrections()`` reports the count after a solve.
@@ -452,7 +453,8 @@ A skipped correction leaves the power iteration unaccelerated, and an unaccelera
 itself fail: its fission production can be zero or negative, or its flux non-finite, for example
 where thick cells of a discontinuous discretization give negative fluxes in absorbing regions. CMFD
 then reports that it cannot correct the update, and the power iteration stops. It reports that
-it did not converge (``IsConverged()`` is ``False``), keeps the iterate and k of the previous
+it did not converge (``IsConverged()`` is ``False``), sets a stored angular flux to zero because
+the failed update overwrote it, keeps the iterate and k of the previous
 power iteration, and returns normally, so that a script can check the result.
 
 Updates whose correction is skipped are steps of the unaccelerated power iteration. The power

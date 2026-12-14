@@ -38,7 +38,9 @@ public:
   /**
    * Return the convergence rate estimated in the last power iteration of Execute(), from the change
    * of the production-normalized flux. Without acceleration and with inner solves that converge in
-   * every power iteration, it estimates the dominance ratio.
+   * every power iteration, it estimates the dominance ratio. NaN when the last Execute() measured
+   * no rate: it needs two changes of the same iteration map, which an update that broke down first
+   * or a failed check in the last iteration leaves out.
    */
   double GetConvergenceRate() const { return convergence_rate_; }
   /**
@@ -95,24 +97,23 @@ private:
    * After an accelerated iteration meets the convergence criteria, applies one power iteration
    * without acceleration, with as many sweeps as an accelerated update. Returns the larger of its
    * changes of k and of the fission source, each divided by kVerificationFactor times its
-   * tolerance, so that a value above one means the accelerated iterate is not yet a transport
-   * eigenpair to the tolerances. If the check passes, or if it is the `final_check`, after which
-   * the iteration stops whatever its result, restores the accelerated iterate, its lagged and saved
-   * angular fluxes, and k, which are the result. Otherwise keeps the updated iterate, from which
-   * the iteration continues. If the update gives a k that is not positive and finite, restores
-   * the accelerated iterate and returns NaN. If the update throws, restores the accelerated
-   * iterate and rethrows. The saved state takes the memory of the scalar flux and of the lagged
-   * and saved angular fluxes while the update runs. A value above one proves an error above the
-   * tolerances, but a value at most one is a fixed-point test only: it does not bound the error of
-   * a slowly converging mode. Collective.
+   * tolerance, so that a value above one means the accelerated iterate is not yet a fixed point of
+   * the power iteration to the tolerances. If the check passes, or if it is the `final_check`,
+   * after which the iteration stops whatever its result, restores the accelerated iterate, its
+   * lagged and saved angular fluxes, and k, which are the result. Otherwise keeps the updated
+   * iterate, from which the iteration continues. If the update gives a k that is not positive and
+   * finite, restores the accelerated iterate and returns NaN. If the update throws, restores the
+   * accelerated iterate and rethrows. The saved state takes the memory of the scalar flux and of
+   * the lagged and saved angular fluxes while the update runs. The value is a fixed-point test, not
+   * an error bound in either direction. Collective.
    */
   double VerifyWithPlainPowerIteration(bool final_check);
 
   /**
-   * Bound on the change of the verification update, in units of the tolerances. One power
-   * iteration changes each error component of an iterate with error e by |1 - lambda| e < 2 e,
-   * with lambda an eigenvalue of its error propagation operator, so a larger change disproves the
-   * convergence test.
+   * Limit on the change of the verification update, in units of the tolerances. A larger change of
+   * k or of the fission source shows that the accelerated iterate is not a fixed point of the power
+   * iteration to the tolerances. It does not bound the error of the iterate: a change of k can come
+   * from a fission-source shape error while k is exact.
    */
   static constexpr double kVerificationFactor = 2.0;
 

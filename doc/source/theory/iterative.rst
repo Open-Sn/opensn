@@ -1418,16 +1418,26 @@ transport update for that outer iteration, if it produces non-finite scalar flux
 non-finite or non-positive k-eigenvalue. The correction is not damped: its fixed point is the
 transport solution, and damping only slows the approach to it.
 
-The eigenvalue returned to the outer power iteration is consistent with
-the accepted fine-mesh scalar flux. OpenSn computes the old fine-mesh
-fission production before the transport update. For a candidate corrected
-flux, it recomputes the fine-mesh fission production and updates
-:math:`k` by the production ratio. If the CMFD correction is skipped, the
-unaccelerated transport update is retained. After repeated skipped
-corrections, the returned eigenvalue is the raw production-ratio
-transport eigenvalue so that the outer iteration continues to advance
-with the high-order transport state rather than stagnating on a stale
-accelerated value.
+The eigenvalue returned to the outer power iteration is consistent with the accepted fine-mesh
+scalar flux. Let :math:`k_{\text{old}}` be the eigenvalue of the previous power iteration, and
+:math:`P_{\text{prev}}`, :math:`P_{\text{tr}}` and :math:`P_{\text{corr}}` the fine-mesh fission
+productions of the iterate before the transport update, of the transport update, and of the
+corrected flux. The coarse eigensolve starts from the transport update with the eigenvalue
+:math:`k_{\text{old}}`, and its solution is scaled so that the corrected flux reproduces the coarse
+eigenvalue, so an applied correction returns
+
+.. math::
+
+   k = k_{\text{old}} \frac{P_{\text{corr}}}{P_{\text{tr}}} .
+
+A skipped correction keeps the unaccelerated transport update and returns its power-iteration
+eigenvalue
+
+.. math::
+
+   k = k_{\text{old}} \frac{P_{\text{tr}}}{P_{\text{prev}}}
+
+at once, so that the outer iteration advances with the transport state.
 
 CMFD Iteration Outline
 ~~~~~~~~~~~~~~~~~~~~~~

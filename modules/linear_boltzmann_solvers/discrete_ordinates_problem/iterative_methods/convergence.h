@@ -79,6 +79,9 @@ public:
   /// Rate estimate after the last Update().
   double GetRate() const { return rate_; }
 
+  /// Whether GetRate() is measured: it needs two changes, and it is zero after fewer.
+  bool HasRate() const { return num_changes_ >= 2; }
+
   /**
    * Whether `change` passes `tolerance` at the current rate estimate. A change below
    * `roundoff_change`, the round-off level of the measured change, passes regardless; the default

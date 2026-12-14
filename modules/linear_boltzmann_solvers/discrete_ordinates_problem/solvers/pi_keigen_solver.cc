@@ -263,6 +263,9 @@ PowerIterationKEigenSolver::ExecuteSolver()
   converged_ = false;
   bool converged = false;
   bool broke_down = false;
+  // Set when an invalid update discarded the stored angular flux, which then has no boundary inflow
+  // of a completed solve to record.
+  bool angular_flux_discarded = false;
   CALI_CXX_MARK_LOOP_BEGIN(pi_iteration, "PIIteration");
   while (nit < max_iters_)
   {
@@ -317,7 +320,11 @@ PowerIterationKEigenSolver::ExecuteSolver()
     // An update whose k is not positive and finite, for example one whose fission production is not
     // positive, cannot continue the power iteration. The iteration stops without converging and
     // keeps the iterate, the lagged angular fluxes, the outflow tallies and k of the previous power
-    // iteration. k is a global value, so every rank stops here.
+    // iteration. The stored angular flux was overwritten by the rejected update, and keeping a copy
+    // of the previous one would double its memory, so it is set to zero, which means that none is
+    // stored. It gets no boundary inflow record, so the surface angular flux writer refuses it, and
+    // a transient started from this state rebuilds it from the scalar flux. k is a global value, so
+    // every rank stops here.
     if (not(k_eff_ > 0.0) or not std::isfinite(k_eff_))
     {
       log.Log0Error() << no_wrap << GetName() << ": power iteration " << nit + 1
@@ -331,7 +338,9 @@ PowerIterationKEigenSolver::ExecuteSolver()
       do_problem_->GetOutflowBank().GetOutflowData() = outflows_previous;
       k_eff_ = k_eff_prev;
       F_prev_ = production_previous;
+      do_problem_->ZeroPsi();
       broke_down = true;
+      angular_flux_discarded = true;
       break;
     }
 
@@ -371,23 +380,23 @@ PowerIterationKEigenSolver::ExecuteSolver()
                 (not acceleration_ or acceleration_->AllowsPowerIterationConvergence());
     previous_k_change_converged = k_change_converged;
 
-    // An accelerated iteration can meet the criteria at a state that is not a transport eigenpair
-    // to the tolerances: its k can come from the acceleration and stop changing first, or it can
-    // stop at a fixed point of the acceleration only. One power iteration without acceleration
-    // checks this. Its error propagation operator has eigenvalues lambda with |lambda| < 1, so from
-    // an iterate with error e it changes each error component by |1 - lambda| e < 2 e. A change
-    // above twice a tolerance therefore proves that the error exceeds that tolerance, and shows
-    // that the accelerated convergence test underestimated the error by at least the excess of the
-    // change over its limit (see VerifyWithPlainPowerIteration). The iteration then continues from
-    // the result of the check, which is a valid power iterate, with its convergence tolerances
-    // divided by that excess, the smallest correction the evidence requires. If a check fails
-    // while the tightened tolerances are already at round-off, no further convergence of the
-    // accelerated iteration can be measured: its fixed point is not a transport eigenpair to the
-    // tolerances, and it stops. The check is a power iteration and counts as one, so an
-    // iteration that converges at max_iters stops unverified, without converging. A passed check
-    // is a fixed-point test, not a bound on the error: an error component whose lambda is near
-    // zero, such as a shape error at a dominance ratio near one, changes by only about lambda
-    // times its size, so a large error can pass.
+    // An accelerated iteration can meet the criteria at a state that is not a fixed point of the
+    // power iteration to the tolerances: its k can come from the acceleration and stop changing
+    // first, or it can stop at a fixed point of the acceleration only. One power iteration without
+    // acceleration tests this: it must change k and the fission source by at most
+    // kVerificationFactor times their tolerances (see VerifyWithPlainPowerIteration). The test is a
+    // fixed-point test on k and the fission source, not a bound on the error in either direction.
+    // A large change of k can come from a shape error while k is exact, and an error component
+    // whose eigenvalue lambda in the error propagation operator is near one, such as a shape error
+    // at a dominance ratio near one, changes by only about (1 - lambda) times its size, so a large
+    // error can pass. After a failed check the iteration continues from its result, which is a
+    // valid power iterate, with its convergence tolerances divided by the excess of the change over
+    // its limit. That factor is the policy of the test: the accelerated convergence test passed at
+    // tolerances that the plain update exceeded by that factor. If a check fails while the
+    // tightened tolerances are already at round-off, no further convergence of the accelerated
+    // iteration can be measured: its fixed point is not a fixed point of the power iteration to the
+    // tolerances, and it stops. The check is a power iteration and counts as one, so an iteration
+    // that converges at max_iters stops unverified, without converging.
     double verification_excess = 0.0;
     bool final_verification = false;
     if (converged and acceleration_ and nit >= max_iters_)
@@ -486,7 +495,10 @@ PowerIterationKEigenSolver::ExecuteSolver()
       break;
   } // for k iterations
   CALI_CXX_MARK_LOOP_END(pi_iteration);
-  convergence_rate_ = rate_estimator.GetRate();
+  // A rate needs two changes of the same iteration map. Without them, for example after an
+  // update that broke down first or a failed check in the last iteration, none is reported.
+  convergence_rate_ =
+    rate_estimator.HasRate() ? rate_estimator.GetRate() : std::numeric_limits<double>::quiet_NaN();
 
   // Restore here so that a failure propagates; the guard only logs one during unwinding.
   transport_settings.Restore();
@@ -523,7 +535,8 @@ PowerIterationKEigenSolver::ExecuteSolver()
   if (options.restart.writes_enabled)
     WriteRestartData();
 
-  do_problem_->RecordBoundaryInflow();
+  if (not angular_flux_discarded)
+    do_problem_->RecordBoundaryInflow();
 
   // The adjoint is solved by sweeping the forward directions; map it to the physical adjoint
   // after the final restart dump so that restart data holds the iterate.
@@ -541,7 +554,11 @@ PowerIterationKEigenSolver::ExecuteSolver()
   // dominance ratio.
   {
     std::ostringstream rate_info;
-    rate_info << "PI convergence rate = " << std::setprecision(6) << convergence_rate_;
+    rate_info << "PI convergence rate = ";
+    if (std::isnan(convergence_rate_))
+      rate_info << "unavailable";
+    else
+      rate_info << std::setprecision(6) << convergence_rate_;
     if (convergence_rate_ < 1.0 and not changes_from_check)
     {
       rate_info << std::scientific << std::setprecision(2)
@@ -659,7 +676,7 @@ PowerIterationKEigenSolver::VerifyWithPlainPowerIteration(const bool final_check
 
   const double production_new =
     ComputeFissionProduction(*do_problem_, phi_new_local_.ConstBlocks());
-  const double k_new = k_eff_ * production_new / production_old;
+  const double k_new = k_eff_ * (production_new / production_old);
   const bool k_new_valid = k_new > 0.0 and std::isfinite(k_new);
   if (not k_new_valid)
     log.Log0Error() << no_wrap << GetName()

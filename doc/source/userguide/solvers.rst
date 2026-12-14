@@ -1056,25 +1056,27 @@ converged:
   thick cells, or compare ``k_eff`` with an unaccelerated power iteration from
   the flat start, which converges to the fundamental mode but may need many
   more iterations.
-* **Transport eigenpair.** When an accelerated power iteration meets its
-  criteria, one power iteration without acceleration must change ``k_eff`` and
-  the fission source by at most twice ``k_tol`` and ``fission_source_tol``. One
-  power iteration changes an iterate with error ``e`` by less than ``2 e``, so a
-  larger change proves that the error exceeds the tolerance. The criteria of an
-  accelerated iteration can pass before it reaches the tolerances, for example
-  when its ``k_eff`` comes from the acceleration and stops changing first. After
-  a larger change the iteration continues from the updated iterate, with its
-  tolerances divided by the ratio of the change to its limit, the factor by
-  which its error estimate was shown to be low. If a check fails while those
+* **Fixed point of the power iteration.** When an accelerated power iteration
+  meets its criteria, one power iteration without acceleration must change
+  ``k_eff`` and the fission source by at most twice ``k_tol`` and
+  ``fission_source_tol``. A larger change shows that the accelerated iterate is
+  not a fixed point of the power iteration to the tolerances. The criteria of an
+  accelerated iteration can pass before it gets there, for example when its
+  ``k_eff`` comes from the acceleration and stops changing first. After a larger
+  change the iteration continues from the updated iterate, with its tolerances
+  divided by the ratio of the change to its limit. If a check fails while those
   tolerances are already at round-off, the accelerated iteration converges to a
-  state that is not a transport eigenpair, and it stops without convergence. SMM does this: it returns the eigenvalue of
-  its low-order problem, which differs from the transport eigenvalue by the
-  error of the low-order discretization. Each check is a power iteration without
+  state that is not a fixed point of the power iteration, and it stops without
+  convergence. SMM does this: it returns the eigenvalue of its low-order
+  problem, which differs from the transport eigenvalue by the error of the
+  low-order discretization. Each check is a power iteration without
   acceleration, with as many sweeps as an accelerated update, and it counts as a
   power iteration. If it passes, the accelerated solution is the result,
   unchanged.
 
-  A passed check is a fixed-point test, not a bound on the error. One power
+  The check is a fixed-point test on ``k_eff`` and the fission source, not a
+  bound on the error in either direction. A change of ``k_eff`` can come from a
+  fission-source shape error while ``k_eff`` itself is exact. And one power
   iteration reduces a slowly converging error component only slightly: at a
   dominance ratio :math:`\rho` near one, a fission-source shape error ``e``
   changes by only about :math:`(1-\rho)\,e`. A shape error far above the

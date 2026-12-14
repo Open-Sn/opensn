@@ -2103,26 +2103,34 @@
     ]
   },
   {
-    "file": "keigenvalue_transport_2d_1g_cmfd_breakdown.py",
-    "comment": "2D thick checkerboard with one cell per 16-mfp square: CMFD breaks down, and the power iteration stops unconverged with a valid k instead of raising an error",
+    "file": "keigenvalue_transport_2d_1g_cmfd_uncertified.py",
+    "comment": "2D thick checkerboard with one LD cell per 16-mfp square: the CMFD coarse operator is never an M-matrix, so CMFD skips every correction, and the unaccelerated power iteration stops at max_iters unconverged with a valid k instead of raising an error",
     "num_procs": 4,
     "checks": [
-      {
-        "type": "KeyValuePair",
-        "key": "Python CMFD converged:",
-        "goldvalue": 0,
-        "abs_tol": 0
-      },
-      {
-        "type": "KeyValuePair",
-        "key": "Python CMFD k valid:",
-        "goldvalue": 1,
-        "abs_tol": 0
-      },
-      {
-        "type": "ErrorCode",
-        "error_code": 0
-      }
+      {"type": "KeyValuePair", "key": "Python CMFD converged:", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "Python CMFD k valid:", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "Python CMFD iterations:", "goldvalue": 1000, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "Python CMFD applied corrections:", "goldvalue": 0, "abs_tol": 0},
+      {"type": "ErrorCode", "error_code": 0}
+    ]
+  },
+  {
+    "file": "keigenvalue_transport_1d_1g_pi_breakdown.py",
+    "comment": "A medium with nu*sigma_f = 1e300 gives an infinite fission production in the first update. Without and with CMFD, the power iteration stops unconverged and returns normally with the starting k = 1, no completed iteration and no convergence rate, and sets the saved angular flux of the rejected update to zero, which the surface angular flux writer refuses",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_PLAIN_CONVERGED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_PLAIN_K", "goldvalue": 1.0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_PLAIN_ITERATIONS", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_PLAIN_RATE_UNAVAILABLE", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_PLAIN_PSI_DISCARDED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_PLAIN_SURFACE_WRITE_REFUSED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_CMFD_CONVERGED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_CMFD_K", "goldvalue": 1.0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_CMFD_ITERATIONS", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_CMFD_RATE_UNAVAILABLE", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_CMFD_PSI_DISCARDED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PI_BREAKDOWN_CMFD_SURFACE_WRITE_REFUSED", "goldvalue": 1, "abs_tol": 0}
     ]
   },
   {

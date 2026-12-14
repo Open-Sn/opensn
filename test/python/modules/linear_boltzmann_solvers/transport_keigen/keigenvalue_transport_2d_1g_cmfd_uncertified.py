@@ -2,16 +2,18 @@
 # -*- coding: utf-8 -*-
 
 """
-2D one-group k-eigenvalue problem on which CMFD breaks down, and must stop without an error.
+2D one-group k-eigenvalue problem whose CMFD coarse problem is never certified.
 
 An 8 x 8 checkerboard of fissile, scattering (c = 0.99) and purely absorbing squares, 16 mean free
 paths wide, is meshed with one linear discontinuous cell per square. On such thick cells the
-discrete flux of the absorbing squares is negative, also at convergence, and with one CMFD coarse
-cell per square the coarse problem has no positive fundamental mode. CMFD skips its corrections,
-and an unaccelerated update eventually has a fission production that is not positive.
+discrete flux and partial currents of the absorbing squares are negative, also at convergence,
+and with one CMFD coarse cell per square the coarse operator is not an M-matrix, so the coarse
+problem is not certified to have a positive fundamental mode.
 
-The power iteration must then stop: it reports that it did not converge, keeps the last valid
-iterate with a positive, finite k, and returns normally instead of raising an error.
+CMFD must skip every correction, so the power iteration runs unaccelerated. Converging at about
+0.99 per update, it must reach max_iters = 1000 without converging, keep a positive, finite k, and
+return normally instead of raising an error. keigenvalue_transport_1d_1g_pi_breakdown.py covers an
+update whose k is not valid.
 """
 
 import math
@@ -89,3 +91,4 @@ if __name__ == "__main__":
         print(f"Python CMFD converged: {int(solver.IsConverged())}")
         print(f"Python CMFD k valid: {int(math.isfinite(k) and k > 0.0)}")
         print(f"Python CMFD iterations: {solver.GetNumPowerIterations()}")
+        print(f"Python CMFD applied corrections: {cmfd.GetNumAppliedCorrections()}")

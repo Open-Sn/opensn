@@ -2670,20 +2670,24 @@ CMFDAcceleration::AnalyzeFluxUpdate(std::span<const double> phi, const double k_
 {
   const auto& transport_views = do_problem_.GetCellTransportViews();
   const auto& grid = *do_problem_.GetGrid();
+  const auto num_moments = do_problem_.GetNumMoments();
   double local_min_phi = std::numeric_limits<double>::max();
   bool local_nonfinite = false;
+  // A correction scales every flux moment, so a large ratio can overflow a higher moment while the
+  // scalar flux stays finite. Every moment is therefore checked for finiteness, and the scalar
+  // flux gives the minimum.
   for (const auto& cell : grid.GetLocalCells())
   {
     const auto& transport_view = transport_views[cell->local_id];
     for (int i = 0; i < transport_view.GetNumNodes(); ++i)
-    {
-      for (unsigned int g = 0; g < num_groups_; ++g)
-      {
-        const auto value = phi[transport_view.MapDOF(i, 0, first_group_ + g)];
-        local_nonfinite = local_nonfinite or not std::isfinite(value);
-        local_min_phi = std::min(local_min_phi, value);
-      }
-    }
+      for (unsigned int m = 0; m < num_moments; ++m)
+        for (unsigned int g = 0; g < num_groups_; ++g)
+        {
+          const auto value = phi[transport_view.MapDOF(i, m, first_group_ + g)];
+          local_nonfinite = local_nonfinite or not std::isfinite(value);
+          if (m == 0)
+            local_min_phi = std::min(local_min_phi, value);
+        }
   }
 
   FluxUpdateDiagnostics diagnostics;
