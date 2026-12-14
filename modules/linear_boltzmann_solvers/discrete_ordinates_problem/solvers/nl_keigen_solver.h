@@ -37,6 +37,10 @@ private:
   bool reset_phi0_;
   unsigned int num_initial_power_its_;
   bool converged_ = false;
+  /// True from a restart read in Initialize until the next Execute uses it as the initial guess.
+  bool restart_pending_ = false;
+  /// Eigenvalue read from the restart file, 1 if the file has none.
+  double restart_k_eff_ = 1.0;
 
 public:
   static InputParameters GetInputParameters();

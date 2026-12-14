@@ -3046,10 +3046,10 @@ WrapNLKEigen(py::module& slv)
 
     Wrapper of :cpp:class:`opensn::NonLinearKEigenSolver`.
 
-    This solver does not read or write restart files, and ``Initialize`` warns when
-    ``read_restart_path`` is set. Use ``PowerIterationKEigenSolver`` for k-eigenvalue
-    restarts. The problem's restart options remain available to a subsequent
-    ``TransientSolver``.
+    With ``read_restart_path`` set, ``Initialize`` reads the restart, and the next ``Execute``
+    starts from its flux and eigenvalue. With ``restart_writes_enabled=True``, ``Execute``
+    writes a restart when the nonlinear solve ends. These restarts are compatible with
+    ``PowerIterationKEigenSolver``.
 
     Supports one or more groupsets when the groupsets run without WGDSA/TGDSA.
     If WGDSA or TGDSA is enabled on any groupset, the nonlinear k-eigen solve

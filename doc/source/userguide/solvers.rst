@@ -211,10 +211,6 @@ model, so a steady state is an equilibrium of the transient that follows it.
 names.
 
 ``read_restart_path`` reads a full restart for continuing a compatible solve.
-For k-eigenvalue restarts use :py:class:`pyopensn.solver.PowerIterationKEigenSolver`.
-:py:class:`pyopensn.solver.NonLinearKEigenSolver` ignores full restart reads and
-writes. See :ref:`nlke-restart-options`.
-
 ``read_initial_condition_path`` reads restart data as an initial condition (the
 two options are alternatives; setting both is rejected); this
 is the option to use when a :py:class:`pyopensn.solver.TransientSolver` should
@@ -1220,14 +1216,13 @@ described in :ref:`keigen-solution-checks`.
 Restart options
 ---------------
 
-:py:class:`pyopensn.solver.NonLinearKEigenSolver` neither reads nor writes
-restart files, even with ``num_initial_power_iterations`` enabled. It warns
-during ``Initialize()`` if ``read_restart_path`` is set. Files under
-``write_restart_path`` keep their earlier state.
-
-For an initial guess in a forward nonlinear solve, load compatible flux
-moments with ``ReadFluxMoments`` and set ``reset_phi0=False``. This supplies
-the previous flux iterate only.
+:py:class:`pyopensn.solver.NonLinearKEigenSolver` reads ``read_restart_path``
+during ``Initialize()``. The next ``Execute()`` starts from the saved flux and
+eigenvalue instead of a flat flux, even with ``reset_phi0=True``. With
+``restart_writes_enabled=True``, it writes a restart when the nonlinear solve
+ends. It writes no timed restarts during the solve. The restart data match
+those of :py:class:`pyopensn.solver.PowerIterationKEigenSolver`, so either
+solver can resume from a restart written by the other.
 
 Groupsets and DSA
 -----------------

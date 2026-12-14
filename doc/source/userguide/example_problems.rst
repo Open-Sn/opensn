@@ -742,7 +742,7 @@ Then a later run can read that restart state:
 This is useful when:
 
 * a large steady-state solve needs to be resumed,
-* a power iteration k-eigen solve should restart from a previous state,
+* a k-eigen solve should restart from a previous state,
 * a transient solve should continue from a previously written time step,
 * or a workflow is split across multiple runs.
 

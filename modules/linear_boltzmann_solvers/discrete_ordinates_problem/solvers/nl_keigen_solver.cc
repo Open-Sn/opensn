@@ -11,6 +11,7 @@
 #include "framework/logging/log.h"
 #include "framework/utils/error.h"
 #include "framework/utils/caliper_scopes.h"
+#include "framework/utils/hdf_utils.h"
 #include "framework/runtime.h"
 #include "caliper/cali.h"
 #include <cmath>
@@ -108,11 +109,18 @@ NonLinearKEigenSolver::InitializeSolver()
 
   log.Log() << "Initializing solver " << GetName();
 
-  // Restart options belong to the problem. A subsequent transient solver can still use them.
+  // A restart supplies the initial guess of the next Execute: the flux and, if the file has one,
+  // the eigenvalue. Power iteration writes the same data, so either solver can resume the other.
+  restart_pending_ = false;
+  restart_k_eff_ = 1.0;
   if (not do_problem_->GetOptions().restart.read_path.empty())
-    log.Log0Warning() << GetName()
-                      << ": read_restart_path is ignored in a nonlinear k-eigenvalue solve. "
-                         "Use PowerIterationKEigenSolver to resume a k-eigenvalue solve.";
+    restart_pending_ = do_problem_->ReadRestartData(
+      [this](hid_t file_id)
+      {
+        if (H5Aexists(file_id, "keff") > 0)
+          return H5ReadAttribute<double>(file_id, "keff", restart_k_eff_);
+        return true;
+      });
 }
 
 void
@@ -126,10 +134,12 @@ NonLinearKEigenSolver::ExecuteSolver()
   log.Log() << "Starting solver execution " << GetName();
   converged_ = false;
 
-  if (reset_phi0_)
+  const bool from_restart = restart_pending_;
+  restart_pending_ = false;
+  if (reset_phi0_ and not from_restart)
     LBSVecOps::SetPhiVectorScalarValues(*do_problem_, PhiSTLOption::PHI_OLD, 1.0);
 
-  double initial_k_eff = 1.0;
+  double initial_k_eff = from_restart ? restart_k_eff_ : 1.0;
   if (num_initial_power_its_ > 0)
   {
     CALI_CXX_MARK_SCOPE("InitialPowerIteration");
@@ -163,17 +173,25 @@ NonLinearKEigenSolver::ExecuteSolver()
     converged_ = CheckFundamentalMode(do_problem_->GetPhiNewLocal().ConstBlocks());
   log.Log() << GetName() << " status = " << (converged_ ? "converged" : "not_converged");
 
+  const auto& options = do_problem_->GetOptions();
+  const double k_eff = nl_context_->kresid_func_context.k_eff;
+  if (options.use_precursors)
+  {
+    ComputePrecursors(*do_problem_);
+    do_problem_->ScalePrecursors(1.0 / k_eff);
+  }
+
+  // As in power iteration, write the restart after the precursors and before the adjoint
+  // reorientation, so that it holds the iterate. The nonlinear solve writes no timed dumps.
+  if (options.restart.writes_enabled)
+    do_problem_->WriteRestartData([k_eff](hid_t file_id)
+                                  { return H5CreateAttribute<double>(file_id, "keff", k_eff); });
+
   do_problem_->RecordBoundaryInflow();
 
   // The adjoint is solved by sweeping the forward directions; map it to the physical adjoint.
-  if (do_problem_->GetOptions().adjoint)
+  if (options.adjoint)
     do_problem_->ReorientAdjointSolution();
-
-  if (do_problem_->GetOptions().use_precursors)
-  {
-    ComputePrecursors(*do_problem_);
-    do_problem_->ScalePrecursors(1.0 / nl_context_->kresid_func_context.k_eff);
-  }
 
   if (IsBalanceEnabled())
   {

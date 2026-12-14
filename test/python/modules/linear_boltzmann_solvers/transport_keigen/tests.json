@@ -2515,5 +2515,54 @@
         "abs_tol": 0.001
       }
     ]
+  },
+  {
+    "file": "keigenvalue_transport_1d_1g_nlke_restart.py",
+    "comment": "Nonlinear k-eigenvalue restarts: NLKE resumes a power-iteration restart and power iteration resumes an NLKE restart",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "NLKE_RESTART_CONVERGED",
+        "wordnum": 1,
+        "gold": 1,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "FloatCompare",
+        "key": "NLKE_FLAT_CONVERGED",
+        "wordnum": 1,
+        "gold": 0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "FloatCompare",
+        "key": "NLKE_RESTART_K_ERROR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "FloatCompare",
+        "key": "PI_FROM_NLKE_CONVERGED",
+        "wordnum": 1,
+        "gold": 1,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "FloatCompare",
+        "key": "PI_FLAT_CONVERGED",
+        "wordnum": 1,
+        "gold": 0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "FloatCompare",
+        "key": "PI_FROM_NLKE_K_ERROR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-09
+      }
+    ]
   }
 ]
