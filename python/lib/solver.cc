@@ -1905,6 +1905,8 @@ WrapLBS(py::module& slv)
         ``fused_aao_sweep=False``, each rank launches angle sets on a pool of host
         threads. ``OPENSN_NUM_THREADS``, if set, caps its size. Otherwise the pool
         has one thread per angle set.
+        With GPU sweeps, construction raises ``RuntimeError`` on a rank that owns a cell
+        with more than 10 spatial degrees of freedom.
 
     Notes
     -----
