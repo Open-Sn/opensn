@@ -159,8 +159,11 @@ WrapMultiGroupXS(py::module& xs)
       known species of a group raise an error. When the result has particle
       types, an input without them must not transfer between groups of
       different species, since its absorption was inferred from all of its
-      transfers; such an input raises an error. The absorption cross sections
-      are combined as given, not inferred again.
+      transfers; such an input raises an error. The combined fission data must
+      also vanish outside the neutron groups, as for an input with particle
+      types, so an input without them may have fission data in neutron groups
+      only; otherwise an error is raised. The absorption cross sections are
+      combined as given, not inferred again.
 
     Examples
     --------

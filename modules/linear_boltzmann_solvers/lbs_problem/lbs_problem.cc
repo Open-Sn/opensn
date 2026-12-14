@@ -1325,6 +1325,20 @@ LBSProblem::CheckUntypedMaterials(const BlockID2XSMap& xs_map,
     const auto& types = xs->GetParticleTypes();
     if (not std::all_of(types.begin(), types.end(), is_unknown))
       continue;
+
+    // The material takes the species of the problem, so its fission data must vanish outside the
+    // neutron groups, as those of a material with particle types.
+    try
+    {
+      xs->CheckFissionData(particle_types);
+    }
+    catch (const std::invalid_argument& error)
+    {
+      throw std::invalid_argument(
+        "Material on block " + std::to_string(block_id) +
+        " has no particle types and takes the species of the problem: " + error.what());
+    }
+
     const auto& transfer_matrices = xs->GetTransferMatrices(false);
     if (transfer_matrices.empty())
       continue;

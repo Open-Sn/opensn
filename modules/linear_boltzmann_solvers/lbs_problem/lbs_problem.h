@@ -243,10 +243,12 @@ public:
 
   /**
    * In a problem whose map particle_types (see ResolveParticleTypes) has a known species, a
-   * material without particle types must not transfer particles between groups of different
-   * species (an unknown entry of the map is a species of its own): its absorption, inferred from
-   * all its transfers, would count such a transfer as a loss. Throws std::invalid_argument for
-   * the first such material, at a nonzero zeroth-moment transfer.
+   * material without particle types must have no fission data in a group of the map whose species
+   * is known and not neutron (see MultiGroupXS::CheckFissionData), and must not transfer particles
+   * between groups of different species (an unknown entry of the map is a species of its own): its
+   * absorption, inferred from all its transfers, would count such a transfer as a loss. Throws
+   * std::invalid_argument for the first such material, at its first such fission value, else at
+   * its first such nonzero zeroth-moment transfer.
    */
   static void CheckUntypedMaterials(const BlockID2XSMap& xs_map,
                                     const std::vector<ParticleType>& particle_types);

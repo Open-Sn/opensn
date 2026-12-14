@@ -138,17 +138,24 @@ public:
   const std::vector<ParticleType>& GetParticleTypes() const { return particle_types_; }
 
   /**
-   * Checks that fission data vanish outside the neutron groups of particle_types; does nothing
-   * when particle_types is empty. Each entry of data names a per-group fission quantity, and
-   * matrix, named matrix_name, is a production matrix [to group][from group]. Throws
-   * std::invalid_argument for the first nonzero value outside the neutron groups. Photofission and
-   * photons born in fission are not supported.
+   * Checks that fission data vanish in every group whose species in particle_types is known and
+   * not neutron; groups of unknown species and groups beyond particle_types are not checked. Each
+   * entry of data names a per-group fission quantity, and matrix, named matrix_name, is a
+   * production matrix [to group][from group]. Throws std::invalid_argument for the first nonzero
+   * value in such a group. Photofission and photons born in fission are not supported.
    */
   static void CheckFissionParticleTypes(
     const std::vector<ParticleType>& particle_types,
     const std::vector<std::pair<std::string, const std::vector<double>*>>& data,
     const std::string& matrix_name,
     const std::vector<std::vector<double>>& matrix);
+
+  /**
+   * Applies CheckFissionParticleTypes with the given particle_types, which need not be this
+   * object's, to this object's fission data: sigma_f, nu_sigma_f and its prompt and delayed parts,
+   * chi, the precursors' emission spectra, and the production matrix.
+   */
+  void CheckFissionData(const std::vector<ParticleType>& particle_types) const;
 
   /// Returns contiguous half-open ranges of groups with nonzero stopping power.
   std::vector<std::pair<unsigned int, unsigned int>> GetStoppingPowerGroupRanges() const;
@@ -440,7 +447,9 @@ public:
    * Populates the cross section from a combination of others. Particle types merge per group,
    * with unknown entries and inputs without particle types taking the species of the others.
    * When the result has particle types, an input without them that transfers between groups of
-   * different species is rejected, since its absorption counts that transfer as a loss.
+   * different species is rejected, since its absorption counts that transfer as a loss, and the
+   * combined fission data must vanish outside the neutron groups (std::invalid_argument
+   * otherwise), as for a typed input.
    */
   static MultiGroupXS
   Combine(const std::vector<std::pair<std::shared_ptr<MultiGroupXS>, double>>& combinations);

@@ -366,6 +366,22 @@ MultiGroupXS::Combine(
     }
   } // for cross sections
 
+  // An input without particle types takes the species of the others, so its fission data must,
+  // like those of a typed input, vanish outside the neutron groups of the combination.
+  if (not std::all_of(mgxs.particle_types_.begin(), mgxs.particle_types_.end(), is_unknown))
+  {
+    try
+    {
+      mgxs.CheckFissionData(mgxs.particle_types_);
+    }
+    catch (const std::invalid_argument& err)
+    {
+      throw std::invalid_argument(std::string("Combined cross sections: ") + err.what() +
+                                  " An input without particle types takes the species of the "
+                                  "others.");
+    }
+  }
+
   mgxs.custom_xs_ = std::move(combined_custom_xs);
   if (not has_energy_deposition)
     mgxs.energy_deposition_.clear();
@@ -610,16 +626,20 @@ MultiGroupXS::CheckFissionParticleTypes(
 {
   if (particle_types.empty())
     return;
-  const auto is_neutron = [&particle_types](const size_t g)
-  { return g < particle_types.size() and particle_types[g] == ParticleType::NEUTRON; };
+  // Groups of a known species other than neutron. Unknown entries, and groups beyond
+  // particle_types, are not checked.
+  const auto is_excluded = [&particle_types](const size_t g)
+  {
+    return g < particle_types.size() and particle_types[g] != ParticleType::UNKNOWN and
+           particle_types[g] != ParticleType::NEUTRON;
+  };
 
   for (const auto& [what, values] : data)
     for (size_t g = 0; g < values->size(); ++g)
-      if ((*values)[g] != 0.0 and not is_neutron(g))
+      if ((*values)[g] != 0.0 and is_excluded(g))
       {
-        const auto species =
-          g < particle_types.size() ? ParticleTypeName(particle_types[g]) : "unknown";
-        const char* const article = species == "electron" or species == "unknown" ? "an " : "a ";
+        const auto species = ParticleTypeName(particle_types[g]);
+        const char* const article = species == "electron" ? "an " : "a ";
         std::ostringstream err;
         err << what << " is nonzero in group " << g << ", " << article << species
             << " group. Fission data must vanish outside the neutron groups.";
@@ -628,7 +648,7 @@ MultiGroupXS::CheckFissionParticleTypes(
 
   for (size_t i = 0; i < matrix.size(); ++i)
     for (size_t j = 0; j < matrix[i].size(); ++j)
-      if (matrix[i][j] != 0.0 and (not is_neutron(i) or not is_neutron(j)))
+      if (matrix[i][j] != 0.0 and (is_excluded(i) or is_excluded(j)))
       {
         std::ostringstream err;
         err << matrix_name << " entry (" << i << ", " << j
@@ -636,6 +656,21 @@ MultiGroupXS::CheckFissionParticleTypes(
                "neutron groups.";
         throw std::invalid_argument(err.str());
       }
+}
+
+void
+MultiGroupXS::CheckFissionData(const std::vector<ParticleType>& particle_types) const
+{
+  std::vector<std::pair<std::string, const std::vector<double>*>> data = {
+    {"sigma_f", &sigma_f_},
+    {"nu_sigma_f", &nu_sigma_f_},
+    {"nu_prompt_sigma_f", &nu_prompt_sigma_f_},
+    {"nu_delayed_sigma_f", &nu_delayed_sigma_f_},
+    {"chi", &chi_}};
+  for (size_t j = 0; j < precursors_.size(); ++j)
+    data.emplace_back("chi_delayed of precursor " + std::to_string(j),
+                      &precursors_[j].emission_spectrum);
+  CheckFissionParticleTypes(particle_types, data, "production matrix", production_matrix_);
 }
 
 void
