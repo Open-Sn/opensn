@@ -109,8 +109,10 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
       // The sums are taken over the rates and the total scaled by a power of two at their largest
       // magnitude, so they are at most the number of groups and cannot overflow, which would make
       // the tolerance infinite. The scaling is exact except for rates it makes subnormal, which lie
-      // far below the tolerance, so the comparison is the unscaled one wherever that does not
-      // overflow.
+      // far below the tolerance. The comparison is therefore the unscaled one wherever that neither
+      // overflows nor underflows: for rates so small that 1e-12 of them is subnormal (below about
+      // 2e-296), the unscaled tolerance would be rounded to a multiple of the smallest subnormal,
+      // and the scaled comparison, which keeps the relative tolerance, can decide otherwise.
       double largest = std::isfinite(total) ? std::abs(total) : 0.0;
       for (const double v : rates)
         largest = std::max(largest, std::abs(v));
