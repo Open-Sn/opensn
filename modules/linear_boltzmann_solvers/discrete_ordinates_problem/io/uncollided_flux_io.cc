@@ -93,7 +93,8 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
         "\".");
 
     // Every rate must be finite (an outflow may be negative), and the rates of the groups must
-    // add up to their total, which the writer sums in another order.
+    // add up to their total within 1e-12 of the larger of the total and the sum of the magnitudes
+    // of the rates.
     const auto check_rates = [&](const std::vector<double>& rates,
                                  const double total,
                                  const std::string& dataset,
@@ -105,20 +106,34 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
                               problem_name + ": the uncollided \"" + dataset + "\" in \"" +
                                 file_name + "\" is not finite in group " +
                                 std::to_string(nonfinite - rates.begin()) + ".");
+      // The sums are taken over the rates and the total scaled by a power of two at their largest
+      // magnitude, so they are at most the number of groups and cannot overflow, which would make
+      // the tolerance infinite. The scaling is exact except for rates it makes subnormal, which lie
+      // far below the tolerance, so the comparison is the unscaled one wherever that does not
+      // overflow.
+      double largest = std::isfinite(total) ? std::abs(total) : 0.0;
+      for (const double v : rates)
+        largest = std::max(largest, std::abs(v));
+      int exponent = 0;
+      if (largest > 0.0)
+        std::frexp(largest, &exponent);
+      const double scaled_total = std::ldexp(total, -exponent);
       double sum = 0.0;
       double sum_abs = 0.0;
       for (const double v : rates)
       {
-        sum += v;
-        sum_abs += std::abs(v);
+        const double scaled = std::ldexp(v, -exponent);
+        sum += scaled;
+        sum_abs += std::abs(scaled);
       }
-      const double tolerance = 1.0e-12 * std::max(std::abs(total), sum_abs);
-      if (not std::isfinite(total) or std::abs(sum - total) > tolerance)
+      const double tolerance = 1.0e-12 * std::max(std::abs(scaled_total), sum_abs);
+      if (not std::isfinite(total) or not std::isfinite(sum) or not std::isfinite(sum_abs) or
+          std::abs(sum - scaled_total) > tolerance)
       {
         std::ostringstream message;
         message << std::setprecision(17) << problem_name << ": the uncollided \"" << dataset
-                << "\" in \"" << file_name << "\" sums to " << sum << ", but its total \""
-                << attribute << "\" is " << total << ".";
+                << "\" in \"" << file_name << "\" sums to " << std::ldexp(sum, exponent)
+                << ", but its total \"" << attribute << "\" is " << total << ".";
         throw std::invalid_argument(message.str());
       }
     };
