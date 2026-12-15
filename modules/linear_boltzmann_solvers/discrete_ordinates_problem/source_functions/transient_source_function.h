@@ -19,7 +19,7 @@ public:
    * Constructor for the transient source function. The only difference as compared to a steady
    * source function is the treatment of delayed fission.
    */
-  explicit TransientSourceFunction(const LBSProblem& lbs_problem);
+  explicit TransientSourceFunction(const DiscreteOrdinatesProblem& do_problem);
 
   double DelayedFission(const PrecursorList& precursors,
                         const std::vector<double>& nu_delayed_sigma_f,

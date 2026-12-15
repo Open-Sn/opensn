@@ -6,6 +6,7 @@
 #include "framework/logging/log.h"
 #include <pybind11/stl.h>
 #include "framework/runtime.h"
+#include "framework/utils/error.h"
 #include "framework/field_functions/field_function_grid_based.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/discrete_ordinates_keigen_acceleration.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_acceleration.h"
@@ -538,6 +539,13 @@ WrapLBS(py::module& slv)
     "ReadFluxMomentsAndMakeSourceMoments",
     [](LBSProblem& self, const std::string& file_base, bool single_file_flag)
     {
+      // A lagged source is solver state that the flux does not determine, so the source moments
+      // of a flux file cannot include it.
+      OpenSnLogicalErrorIf(self.HasLaggedAGSSource(),
+                           self.GetName() +
+                             ": ReadFluxMomentsAndMakeSourceMoments does not support a problem "
+                             "with a lagged across-groupset source, such as CSDA positron "
+                             "annihilation photons, because a flux file does not determine it.");
       // Source moments are used in the solver orientation, so a physical adjoint flux is mapped
       // back. The file must record the problem's mode.
       std::vector<double> file_phi;
@@ -568,6 +576,13 @@ WrapLBS(py::module& slv)
         True to read the single file ``<file_base>.h5`` instead of the per-rank file
         ``<file_base><rank>.h5``. Serial runs only: a multi-rank run raises ``ValueError``
         before any file is opened.
+
+    Raises
+    ------
+    RuntimeError
+        If the problem has a lagged across-groupset source, such as the annihilation photons of
+        a CSDA problem with positrons. That source depends on the energy slope of the positron
+        flux, which a flux file does not hold.
     )",
     py::arg("file_base"),
     py::arg("single_file_flag")
@@ -2577,7 +2592,8 @@ WrapSteadyState(py::module& slv)
         If true, print the balance table after :meth:`Execute` completes.
     max_ags_iterations : int, optional, default=100
         Maximum number of across-groupset (AGS) iterations per transport solve. Used only when the
-        problem has more than one groupset. Must be at least 1.
+        problem has more than one groupset or CSDA positron annihilation photons. Must be at
+        least 1.
     ags_tolerance : float, optional, default=1.0e-6
         AGS convergence tolerance. It bounds the residual of the coupled system, in the
         measure of the groupset solves, with the ``'residual'`` check, the relative change with

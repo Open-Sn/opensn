@@ -509,7 +509,9 @@ In OpenSn, AGS:
 
 Why this matters:
 
-- if the problem has only one groupset, AGS is irrelevant
+- if the problem has only one groupset, AGS is irrelevant, except in a CSDA
+  problem with positron annihilation, whose annihilation source AGS iterates
+  (see :doc:`csda`)
 - if the problem has multiple groupsets, AGS is part of the main solve
   algorithm, not just a logging detail
 - in fixed-source and time-dependent solves with fission, fission that emits
@@ -651,7 +653,8 @@ Why the AGS iterates
 When one pass is not exact, the AGS log says why on rank 0 before the first
 pass. The message is part of the verbose AGS output, which
 ``verbose_inner_iterations`` controls and which is on by default, and it
-appears only in problems with more than one groupset. The AGS solver belongs to
+appears only in problems that iterate across groupsets: those with more than
+one groupset or with CSDA positron annihilation photons. The AGS solver belongs to
 the problem, so the message is printed again only when the reason changes. A
 power iteration, a sequence of time steps, or repeated ``Execute`` calls print
 it once, and a problem switched between forward and adjoint mode prints the

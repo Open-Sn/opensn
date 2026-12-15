@@ -75,8 +75,8 @@ MakeAGSSolver(DiscreteOrdinatesProblem& problem,
 {
   auto ags_solver = std::make_shared<AGSLinearSolver>(problem, wgs_solvers);
   // A solver applies its across-groupset settings while it executes. One groupset needs exactly one
-  // pass.
-  if (problem.GetNumGroupsets() == 1)
+  // pass, unless a lagged across-groupset source needs the iteration.
+  if (problem.GetNumGroupsets() == 1 and not problem.HasLaggedAGSSource())
   {
     ags_solver->SetMaxIterations(1);
     ags_solver->SetVerbosity(false);

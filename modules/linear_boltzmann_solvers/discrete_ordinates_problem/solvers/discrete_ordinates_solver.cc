@@ -26,7 +26,8 @@ DiscreteOrdinatesSolver::GetInputParameters()
   params.AddOptionalParameter("max_ags_iterations",
                               100,
                               "Maximum number of across-groupset iterations per transport solve. "
-                              "Used only when the problem has more than one groupset.");
+                              "Used only when the problem has more than one groupset or a lagged "
+                              "across-groupset source.");
   params.AddOptionalParameter(
     "ags_tolerance",
     1.0e-6,
@@ -81,7 +82,8 @@ DiscreteOrdinatesSolver::ApplyAGSSettings() const
   const double tolerance = ags_solver->GetTolerance();
   const AGSConvergenceCheck check = ags_solver->GetConvergenceCheck();
   const AGSGroupsetOrder order = ags_solver->GetGroupsetOrder();
-  if (do_problem_->GetNumGroupsets() > 1)
+  // A lagged across-groupset source iterates even with one groupset.
+  if (ags_solver->ReportsConvergence())
     ags_solver->SetMaxIterations(max_ags_iterations_);
   ags_solver->SetTolerance(ags_tolerance_);
   ags_solver->SetConvergenceCheck(ags_convergence_check_);
@@ -176,10 +178,10 @@ DiscreteOrdinatesSolver::CheckTransportSolveConverged(const std::string& what) c
 {
   IterationSummary summary;
   std::string label;
-  if (do_problem_->GetNumGroupsets() > 1)
+  auto ags_solver = do_problem_->GetAGSSolver();
+  OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
+  if (ags_solver->ReportsConvergence())
   {
-    auto ags_solver = do_problem_->GetAGSSolver();
-    OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
     summary = ags_solver->GetLastSolveSummary();
     label = "AGS";
   }

@@ -433,6 +433,15 @@ public:
   virtual bool IsAdjointSolutionReoriented() const { return false; }
 
   /**
+   * Whether the problem has a lagged across-groupset source: a source applied with the
+   * across-groupset sources but computed from the flux of the previous across-groupset pass. The
+   * across-groupset iteration then iterates even with one groupset, and it cannot converge before
+   * its second pass, so that the source computed in the first pass is applied. With
+   * max_ags_iterations = 1 it stops after one pass without converging.
+   */
+  virtual bool HasLaggedAGSSource() const { return false; }
+
+  /**
    * Maps local flux moments to those of the angular flux at the opposite directions by multiplying
    * each moment of degree ell by (-1)^ell. This converts adjoint flux moments between the solver
    * and the physical orientation, in either direction.

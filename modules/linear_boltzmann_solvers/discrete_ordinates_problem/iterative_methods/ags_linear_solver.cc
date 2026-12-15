@@ -199,14 +199,16 @@ AGSLinearSolver::Solve()
   auto ordered_solvers = wgs_solvers_;
   if (descending)
     std::reverse(ordered_solvers.begin(), ordered_solvers.end());
-  const bool print_ags_stats = verbose_ and is_multi_groupset;
+  const bool has_lagged_source = lbs_problem_.HasLaggedAGSSource();
+  const bool reports_as_iteration = is_multi_groupset or has_lagged_source;
+  const bool print_ags_stats = verbose_ and reports_as_iteration;
   last_solve_ = {};
 
-  // The iteration is tested with several groupsets, or when more than one pass is allowed. The
+  // The iteration is tested when it is reported, or when more than one pass is allowed. The
   // residual check needs only the residuals that the groupset solves measure. The change between
   // passes needs the scalar flux of the previous pass. The source moments need no copy, because
   // each groupset solve leaves them as it found them.
-  const bool tests_convergence = is_multi_groupset or max_iterations_ > 1;
+  const bool tests_convergence = reports_as_iteration or max_iterations_ > 1;
   const bool measures_residual =
     tests_convergence and convergence_check_ == AGSConvergenceCheck::RESIDUAL;
   const bool measures_change =
@@ -219,10 +221,11 @@ AGSLinearSolver::Solve()
   }
 
   // Without coupling to earlier groupsets, a second pass would only continue the groupset solves
-  // that already converged, so the iteration stops after the first pass in which they all do.
+  // that already converged, so the iteration stops after the first pass in which they all do. A
+  // lagged source changes in the next pass, so one pass is never exact with one.
   const auto inexact_reason =
     is_multi_groupset ? CheckAGSIterates(lbs_problem_, ordered_solvers) : std::nullopt;
-  const bool one_pass_exact = is_multi_groupset and not inexact_reason;
+  const bool one_pass_exact = is_multi_groupset and not has_lagged_source and not inexact_reason;
   // A power iteration or time step solves many times with the same reason, so it is logged when
   // it changes. Only a logged reason is remembered, so a later verbose solve still reports a
   // reason that a quiet solve found.
@@ -239,7 +242,6 @@ AGSLinearSolver::Solve()
   bool converged = false;
   bool failed = false;
   unsigned int num_iterations = 0;
-  const bool reports_as_iteration = is_multi_groupset;
   CALI_CXX_MARK_LOOP_BEGIN(ags_iteration, "AGSIteration");
   for (unsigned int iter = 0; iter < max_iterations_; ++iter)
   {
@@ -328,6 +330,12 @@ AGSLinearSolver::Solve()
     if (one_pass_exact and wgs_summaries.size() == wgs_solvers_.size() and
         wgs_status == IterationStatus::CONVERGED)
       converged = true;
+
+    // A lagged source is computed from the flux of one pass and applied in the next, so the flux of
+    // the first pass of a solve can lack the source that this pass produced. An absolute or
+    // flux-relative test can pass on that flux, so the iteration makes at least two passes.
+    if (has_lagged_source and iter == 0)
+      converged = false;
 
     const auto iteration_status = IterationStatusFromSolve(converged, false, wgs_status);
     if (iteration_status != IterationStatus::NONE)
