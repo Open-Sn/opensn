@@ -178,7 +178,8 @@ SweepScheduler::ScheduleAlgoDOG(SweepChunk& sweep_chunk)
     }
   }
 
-  // Receive delayed data
+  // Ordinary CBC messages reuse their tags. No rank may start the next sweep while another
+  // rank can still be receiving ordinary messages from this one.
   opensn::mpi_comm.barrier();
   bool received_delayed_data = false;
   while (not received_delayed_data)

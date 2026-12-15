@@ -656,12 +656,13 @@ LBSProblem::GetOptionsBlock()
                               4194304,
                               "The maximum size in bytes of one sweep MPI message. Larger "
                               "angular-flux transfers are split into messages of at most this "
-                              "size.");
+                              "size. Applies to CPU and GPU AAH sweeps and CPU CBC sweeps.");
   params.AddOptionalParameter(
     "max_mpi_outstanding_sends",
     0,
     "The maximum number of sweep MPI sends that each rank may have posted and not completed in "
-    "CPU AAH sweeps. Further messages wait until earlier ones complete. With CSDA, a psi message "
+    "CPU AAH and CBC sweeps. Further messages wait until earlier ones complete. With CSDA, a psi "
+    "message "
     "and its psiE partner are posted together when no other send is outstanding, so a limit of 1 "
     "allows 2 posted sends. Set it below the network "
     "transmit queue size, such as FI_CXI_DEFAULT_TX_SIZE on Slingshot, when MPI runs out of "
@@ -766,10 +767,10 @@ LBSProblem::GetOptionsBlock()
   params.AddOptionalParameter(
     "sweep_setup_threads",
     0,
-    "Number of host threads on each rank for sweep ordering setup and "
-    "AAH FLUDS on CPUs and GPUs and host CBC FLUDS setup. "
-    "0 uses the OpenSn thread count (OPENSN_NUM_THREADS). The setup result does not depend "
-    "on this value.");
+    "Maximum host threads per rank for sweep ordering and FLUDS setup. "
+    "GPU CBC FLUDS setup is serial. Independent work limits the thread count. "
+    "Zero uses the OpenSn thread count (OPENSN_NUM_THREADS, default 1). Larger values are capped "
+    "at that count.");
 
   params.ConstrainParameterRange("max_mpi_message_size", AllowableRangeLowLimit::New(1024));
   params.ConstrainParameterRange("max_mpi_outstanding_sends", AllowableRangeLowLimit::New(0));

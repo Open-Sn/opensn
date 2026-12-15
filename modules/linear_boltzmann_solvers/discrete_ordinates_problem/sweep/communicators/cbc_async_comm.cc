@@ -2,19 +2,20 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/cbc_async_comm.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/sweep_send_window.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbc_fluds.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/spds.h"
 #include "framework/mpi/sweep_communicator.h"
 #include "framework/runtime.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep_setup_error.h"
-#include "framework/logging/log.h"
 #include "framework/mesh/mesh/mesh.h"
+#include <boost/endian/conversion.hpp>
 #include <algorithm>
+#include <bit>
 #include <cassert>
 #include <cstring>
-#include <exception>
+#include <limits>
 #include <stdexcept>
-#include <type_traits>
 #include <utility>
 
 namespace opensn
@@ -23,16 +24,46 @@ namespace opensn
 namespace
 {
 
-constexpr std::size_t FACE_MESSAGE_HEADER_SIZE = sizeof(std::uint8_t) + sizeof(std::size_t);
-constexpr std::size_t CHUNK_MESSAGE_HEADER_SIZE = sizeof(std::uint8_t) + 4 * sizeof(std::size_t);
+// Ordinary face records carry a byte kind, little-endian uint64 fields, and binary64 values.
+constexpr std::size_t FACE_MESSAGE_HEADER_SIZE = sizeof(std::uint8_t) + sizeof(std::uint64_t);
+constexpr std::size_t CHUNK_MESSAGE_HEADER_SIZE = sizeof(std::uint8_t) + 4 * sizeof(std::uint64_t);
+static_assert(sizeof(double) == sizeof(std::uint64_t) and std::numeric_limits<double>::is_iec559);
+static_assert(sizeof(std::size_t) <= sizeof(std::uint64_t));
 
 template <typename T>
-  requires std::is_trivially_copyable_v<T>
 void
-WriteMessageValue(char*& buffer, const T& value)
+WriteMessageValue(char*& buffer, T value)
 {
-  std::memcpy(static_cast<void*>(buffer), static_cast<const void*>(&value), sizeof(T));
+  value = boost::endian::native_to_little(value);
+  std::memcpy(buffer, &value, sizeof(T));
   buffer += sizeof(T);
+}
+
+void
+WriteFaceValues(char* buffer, std::span<const double> values)
+{
+  if (values.empty())
+    return;
+  if constexpr (std::endian::native == std::endian::little)
+    std::memcpy(buffer, values.data(), values.size_bytes());
+  else
+    for (const auto value : values)
+      WriteMessageValue(buffer, std::bit_cast<std::uint64_t>(value));
+}
+
+void
+ReadFaceValues(const char* buffer, std::span<double> values)
+{
+  if constexpr (std::endian::native == std::endian::little)
+    std::memcpy(values.data(), buffer, values.size_bytes());
+  else
+    for (auto& value : values)
+    {
+      std::uint64_t bits;
+      std::memcpy(&bits, buffer, sizeof(bits));
+      value = std::bit_cast<double>(boost::endian::little_to_native(bits));
+      buffer += sizeof(bits);
+    }
 }
 
 std::size_t
@@ -41,12 +72,6 @@ CheckedMessageLimit(const int bytes)
   if (bytes < 0)
     throw std::invalid_argument("CBC message size limits must not be negative.");
   return static_cast<std::size_t>(bytes);
-}
-
-std::size_t
-MaxPayloadChunkSize(const std::size_t max_message_size)
-{
-  return (max_message_size - CHUNK_MESSAGE_HEADER_SIZE) / sizeof(double);
 }
 
 } // namespace
@@ -65,9 +90,8 @@ CBC_AsynchronousCommunicator::AppendFaceMessage(std::vector<char>& raw,
   raw.resize(required_size);
   auto* write_ptr = raw.data() + old_size;
   WriteMessageValue(write_ptr, static_cast<std::uint8_t>(kind));
-  WriteMessageValue(write_ptr, face_slot);
-  if (num_bytes != 0)
-    std::memcpy(write_ptr, outgoing_face_psi.data(), num_bytes);
+  WriteMessageValue(write_ptr, static_cast<std::uint64_t>(face_slot));
+  WriteFaceValues(write_ptr, outgoing_face_psi);
 }
 
 void
@@ -86,12 +110,11 @@ CBC_AsynchronousCommunicator::AppendFaceMessageChunk(std::vector<char>& raw,
   raw.resize(required_size);
   auto* write_ptr = raw.data() + old_size;
   WriteMessageValue(write_ptr, static_cast<std::uint8_t>(kind));
-  WriteMessageValue(write_ptr, face_slot);
-  WriteMessageValue(write_ptr, total_size);
-  WriteMessageValue(write_ptr, chunk_offset);
-  WriteMessageValue(write_ptr, num_values);
-  if (num_bytes != 0)
-    std::memcpy(write_ptr, outgoing_face_psi.data(), num_bytes);
+  WriteMessageValue(write_ptr, static_cast<std::uint64_t>(face_slot));
+  WriteMessageValue(write_ptr, static_cast<std::uint64_t>(total_size));
+  WriteMessageValue(write_ptr, static_cast<std::uint64_t>(chunk_offset));
+  WriteMessageValue(write_ptr, static_cast<std::uint64_t>(num_values));
+  WriteFaceValues(write_ptr, outgoing_face_psi);
 }
 
 CBC_AsynchronousCommunicator::CBC_AsynchronousCommunicator(
@@ -99,17 +122,19 @@ CBC_AsynchronousCommunicator::CBC_AsynchronousCommunicator(
   std::size_t angle_set_id,
   FLUDS& fluds,
   CBCMessageLimits limits,
-  const SweepCommunicator& sweep_communicator)
+  const SweepCommunicator& sweep_communicator,
+  std::shared_ptr<SweepSendWindow> send_window)
   : AsynchronousCommunicator(fluds, groupset_id, angle_set_id, sweep_communicator),
     message_tag_(BuildMessageTag()),
     receive_comm_(sweep_communicator.GetCommunicator()),
     delayed_comm_(sweep_communicator.GetDelayedCommunicator()),
     cbc_fluds_(dynamic_cast<CBC_FLUDS&>(fluds)),
+    send_window_(std::move(send_window)),
     num_receive_sources_(receive_comm_.size()),
     remaining_incoming_faces_(cbc_fluds_.GetCommonData().NumIncomingFaces()),
     max_mpi_message_size_(std::max(CheckedMessageLimit(limits.ordinary_bytes),
                                    CHUNK_MESSAGE_HEADER_SIZE + sizeof(double))),
-    max_payload_chunk_size_(MaxPayloadChunkSize(max_mpi_message_size_)),
+    max_payload_chunk_size_((max_mpi_message_size_ - CHUNK_MESSAGE_HEADER_SIZE) / sizeof(double)),
     max_delayed_chunk_size_(
       std::max(CheckedMessageLimit(limits.delayed_bytes) / sizeof(double), std::size_t{1}))
 {
@@ -146,7 +171,7 @@ CBC_AsynchronousCommunicator::BuildMessageStructure()
       if (slot != CBC_FLUDSCommonData::INVALID_FACE_SLOT)
         preloc_msg_data_[slot] = {
           sweep_communicator_.GetPeerRank(cell_ptr->faces[f].GetNeighborPartitionID(&grid)),
-          cbc_fluds_.GetIncomingNonlocalPsiSize(slot)};
+          cbc_fluds_.GetIncomingNonlocalPsiSize(cell_ptr->local_id, static_cast<unsigned int>(f))};
     }
   for (const auto& slot : preloc_msg_data_)
     if (slot.peer < 0 or slot.peer >= num_receive_sources_ or slot.size == 0)
@@ -158,17 +183,21 @@ CBC_AsynchronousCommunicator::GetOpenSendBuffer(std::size_t peer_index,
                                                 std::size_t record_size,
                                                 SendStream& stream) const
 {
-  const auto ReserveRecord = [this, record_size](BufferItem& buffer) -> BufferItem&
+  auto& open_buffer_index = stream.open_buffer_indices[peer_index];
+  const auto ReserveRecord = [&](BufferItem& buffer) -> BufferItem&
   {
     const auto required = buffer.data.size() + record_size;
     if (required > buffer.data.capacity())
       buffer.data.reserve(
         std::min(max_mpi_message_size_,
                  std::max(required, buffer.data.capacity() + buffer.data.capacity())));
+    if (max_mpi_message_size_ - required < FACE_MESSAGE_HEADER_SIZE + sizeof(double))
+    {
+      ++stream.closed_pending;
+      open_buffer_index = INVALID_BUFFER_INDEX;
+    }
     return buffer;
   };
-
-  auto& open_buffer_index = stream.open_buffer_indices[peer_index];
   if (open_buffer_index != INVALID_BUFFER_INDEX)
   {
     auto& buffer = stream.pending[open_buffer_index];
@@ -232,6 +261,9 @@ CBC_AsynchronousCommunicator::SendMessages(SendStream& stream,
   {
     while (stream.first_pending < stream.pending.size())
     {
+      if (send_window_ and not send_window_->TryAcquire(1))
+        break;
+
       auto& buffer = stream.pending[stream.first_pending];
       const auto num_posted = stream.posted.size();
       try
@@ -244,6 +276,8 @@ CBC_AsynchronousCommunicator::SendMessages(SendStream& stream,
       catch (...)
       {
         stream.posted.resize(num_posted);
+        if (send_window_)
+          send_window_->Release(1);
         throw;
       }
       auto& open_index = stream.open_buffer_indices[buffer.peer_index];
@@ -273,6 +307,8 @@ CBC_AsynchronousCommunicator::SendMessages(SendStream& stream,
       ++i;
       continue;
     }
+    if (send_window_)
+      send_window_->Release(1);
     if (i != stream.posted.size() - 1)
       stream.posted[i] = std::move(stream.posted.back());
     stream.posted.pop_back();
@@ -310,13 +346,15 @@ CBC_AsynchronousCommunicator::FlushSendBuffers()
         const auto data = cbc_fluds_.GetDelayedRemoteSendRange(i);
         if (peer.posted_count != 0 and mpi::test(peer.request))
         {
+          if (send_window_)
+            send_window_->Release(1);
           peer.offset += peer.posted_count;
           peer.posted_count = 0;
         }
         if (peer.offset == data.size())
           continue;
         done = false;
-        if (peer.posted_count != 0)
+        if (peer.posted_count != 0 or (send_window_ and not send_window_->TryAcquire(1)))
           continue;
         if (peer.offset == 0)
           cbc_fluds_.OrderDelayedRemoteSendRange(i);
@@ -370,7 +408,14 @@ CBC_AsynchronousCommunicator::UnpackBuffer(std::span<const char> message,
     T value;
     std::memcpy(&value, message.data(), sizeof(T));
     message = message.subspan(sizeof(T));
-    return value;
+    return boost::endian::little_to_native(value);
+  };
+  const auto read_size = [&]()
+  {
+    const auto value = Read.template operator()<std::uint64_t>();
+    if (not std::in_range<std::size_t>(value))
+      throw std::logic_error("The CBC message header value exceeds the local size range.");
+    return static_cast<std::size_t>(value);
   };
   auto& slots = preloc_msg_data_;
   while (not message.empty())
@@ -379,16 +424,16 @@ CBC_AsynchronousCommunicator::UnpackBuffer(std::span<const char> message,
     if (kind != static_cast<std::uint8_t>(MessageKind::NORMAL_FACE_PSI) and
         kind != static_cast<std::uint8_t>(MessageKind::NORMAL_FACE_PSI_CHUNK))
       throw std::logic_error("CBC message has an invalid record kind.");
-    const auto index = Read.template operator()<std::size_t>();
+    const auto index = read_size();
     if (index >= slots.size() or slots[index].peer != source)
       throw std::logic_error("The CBC face record has an invalid slot or source.");
     auto& slot = slots[index];
     std::size_t total = slot.size, offset = 0, count = total;
     if (kind == static_cast<std::uint8_t>(MessageKind::NORMAL_FACE_PSI_CHUNK))
     {
-      total = Read.template operator()<std::size_t>();
-      offset = Read.template operator()<std::size_t>();
-      count = Read.template operator()<std::size_t>();
+      total = read_size();
+      offset = read_size();
+      count = read_size();
     }
     if (total != slot.size or offset != slot.received or offset >= total or count == 0 or
         count > total - offset or count > message.size() / sizeof(double))
@@ -396,7 +441,7 @@ CBC_AsynchronousCommunicator::UnpackBuffer(std::span<const char> message,
         "The CBC face record has invalid, incomplete, or duplicate fragment bounds.");
     const bool complete = count == total - offset;
     auto incoming = cbc_fluds_.PrepareIncomingNonlocalPsiBySlot(index, total);
-    std::memcpy(incoming.psi.data() + offset, message.data(), count * sizeof(double));
+    ReadFaceValues(message.data(), incoming.psi.subspan(offset, count));
     if (complete)
     {
       cells_who_received_data.push_back(incoming.cell_local_id);
@@ -412,40 +457,25 @@ void
 CBC_AsynchronousCommunicator::ReceiveAvailableMessages(
   const mpi::Tag tag, std::vector<std::uint32_t>& cells_who_received_data)
 {
-  mpi::Status status;
-  while (receive_comm_.iprobe(mpi::ANY_SOURCE, tag, status))
-  {
-    const int source_rank = status.source(), num_bytes = status.count<char>();
-    try
+  detail::RunSweepCollectiveSequence(
+    [&]
     {
-      if (num_bytes <= 0)
-        throw std::logic_error("CBC message size must be positive.");
-      receive_buffer_.resize(static_cast<std::size_t>(num_bytes));
-      const auto received = receive_comm_.recv(source_rank, tag, receive_buffer_.data(), num_bytes);
-      if (received.error())
-        throw std::logic_error("CBC could not receive the message.");
-      UnpackBuffer(receive_buffer_, source_rank, cells_who_received_data);
-    }
-    catch (const std::exception& error)
-    {
-      // Abort because peers may still wait for these faces.
-      try
+      mpi::Status status;
+      while (remaining_incoming_faces_ != 0 and receive_comm_.iprobe(mpi::ANY_SOURCE, tag, status))
       {
-        log.LogAllError() << "CBC receive error, angle set " << angle_set_id_ << ", source "
-                          << source_rank << ": " << error.what();
+        const int source_rank = status.source(), num_bytes = status.count<char>();
+        if (num_bytes <= 0)
+          throw std::logic_error("CBC message size must be positive.");
+        receive_buffer_.resize(static_cast<std::size_t>(num_bytes));
+        const auto received =
+          receive_comm_.recv(source_rank, tag, receive_buffer_.data(), num_bytes);
+        if (received.error())
+          throw std::logic_error("CBC could not receive the message.");
+        UnpackBuffer(receive_buffer_, source_rank, cells_who_received_data);
       }
-      catch (...)
-      {
-        // Abort even if the log fails.
-        mpi_comm.abort(EXIT_FAILURE);
-        std::terminate();
-      }
-      mpi_comm.abort(EXIT_FAILURE);
-      throw;
-    }
-  }
-  // Release the temporary receive buffer after all message views expire.
-  std::vector<char>().swap(receive_buffer_);
+    },
+    "CBC ordinary receive",
+    receive_comm_);
 }
 
 void

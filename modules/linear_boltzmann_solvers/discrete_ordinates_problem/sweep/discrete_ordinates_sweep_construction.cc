@@ -41,8 +41,9 @@ ParseSweepKind(const std::string& sweep_type, const std::string& problem_name)
 unsigned int
 DiscreteOrdinatesProblem::GetSweepSetupThreads() const
 {
-  return options_.sweep_setup_threads > 0 ? options_.sweep_setup_threads
-                                          : std::max(1U, opensn_num_threads);
+  const auto budget = std::max(1U, opensn_num_threads);
+  const auto requested = options_.sweep_setup_threads;
+  return requested == 0 ? budget : std::min(requested, budget);
 }
 
 void
@@ -277,7 +278,8 @@ DiscreteOrdinatesProblem::InitFluxDataStructures(LBSGroupset& groupset)
               sweep_boundaries_,
               CBCMessageLimits{.ordinary_bytes = message_size,
                                .delayed_bytes = delayed_message_size},
-              *sweep_communicator_);
+              *sweep_communicator_,
+              options_.max_mpi_outstanding_sends > 0 ? send_window : nullptr);
           }
 
           groupset.angle_agg->GetAngleSetGroups().push_back(angle_set);
