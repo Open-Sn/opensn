@@ -21,10 +21,6 @@ using namespace opensn;
 namespace
 {
 
-/**
- * Cells with 2, 3 and 4 nodes, in a problem with 3 moments and 5 groups. The source moments are in
- * the flux-moment layout of the given groupsets.
- */
 struct Fixture
 {
   static constexpr unsigned int num_moments = 3;
@@ -65,7 +61,6 @@ struct Fixture
   Fixture(const Fixture&) = delete;
   Fixture& operator=(const Fixture&) = delete;
 
-  /// Block of the source moments of the groupset that starts at `first_group`.
   std::span<const double> SourceBlock(unsigned int first_group) const
   {
     const auto block = layout.GetGroupBlock(first_group);
@@ -74,9 +69,7 @@ struct Fixture
   }
 };
 
-/// Groupsets [0, 1] and [2, 4] of the 5 groups.
 const std::vector<FluxMomentLayout::GroupRange> two_groupsets{{0, 2}, {2, 3}};
-/// One groupset with the 5 groups.
 const std::vector<FluxMomentLayout::GroupRange> one_groupset{{0, 5}};
 
 } // namespace
@@ -89,14 +82,19 @@ TEST(MassWeightedSource, MatchesTheDirectSumForEachGroupset)
   {
     const Fixture fixture(groupsets);
     std::vector<double> weighted(Fixture::num_nodes * Fixture::num_moments * num_groups, -1.0);
-    ComputeMassWeightedSource(fixture.matrices,
-                              fixture.views,
-                              fixture.SourceBlock(first_group),
-                              Fixture::num_moments,
-                              first_group,
-                              num_groups,
-                              weighted,
-                              1);
+    const auto compute = [&](std::span<double> output)
+    {
+      ComputeMassWeightedSource(fixture.matrices,
+                                fixture.views,
+                                fixture.SourceBlock(first_group),
+                                Fixture::num_moments,
+                                first_group,
+                                num_groups,
+                                output,
+                                1);
+    };
+    EXPECT_THROW(compute(std::span(weighted).first(weighted.size() - 1)), std::logic_error);
+    compute(weighted);
     std::size_t first_node = 0;
     for (std::size_t c = 0; c < fixture.views.size(); ++c)
     {
@@ -158,21 +156,6 @@ TEST(MassWeightedSource, ThreadCountDoesNotChangeTheResult)
       EXPECT_EQ(weighted, reference) << num_threads << " threads";
     }
   }
-}
-
-TEST(MassWeightedSource, RejectsSmallOutput)
-{
-  const Fixture fixture(two_groupsets);
-  std::vector<double> weighted(Fixture::num_nodes * Fixture::num_moments * 2 - 1);
-  EXPECT_THROW(ComputeMassWeightedSource(fixture.matrices,
-                                         fixture.views,
-                                         fixture.SourceBlock(0),
-                                         Fixture::num_moments,
-                                         0,
-                                         2,
-                                         weighted,
-                                         1),
-               std::logic_error);
 }
 
 TEST(MassWeightedSource, StorageHasOneHolderAtATime)

@@ -43,14 +43,12 @@ MakeLayout()
   return {kNodes, kMoments, kGroups, kGroupsets};
 }
 
-/// The SIMD width in doubles, computed here independently of FluxMomentLayout.
 std::size_t
 SimdDoubles()
 {
   return SimdAllocator<double>::alignment / sizeof(double);
 }
 
-/// `index` rounded up to a multiple of the SIMD width in doubles.
 std::size_t
 Aligned(std::size_t index)
 {
@@ -112,40 +110,31 @@ TEST(FluxMomentLayoutTest, MomentAndNodeStrides)
   }
 }
 
-TEST(FluxMomentLayoutTest, OrderIsGroupsetNodeMomentGroup)
+TEST(FluxMomentLayoutTest, MapsGroupsetBlocksInNodeMomentGroupOrder)
 {
   const auto layout = MakeLayout();
   EXPECT_FALSE(layout.IsNodeMomentGroupOrder());
-  std::size_t block_end = 0;
-  for (const auto& range : kGroupsets)
-  {
-    const std::size_t block_offset = Aligned(block_end);
-    for (std::uint64_t n = 0; n < kNodes; ++n)
-      for (unsigned int m = 0; m < kMoments; ++m)
-        for (unsigned int k = 0; k < range.num_groups; ++k)
-          EXPECT_EQ(layout.MapDOF(n, m, range.first_group + k),
-                    block_offset + (n * kMoments + m) * range.num_groups + k);
-    block_end = block_offset + kNodes * kMoments * range.num_groups;
-  }
-}
-
-TEST(FluxMomentLayoutTest, BlocksFollowTheGroupsets)
-{
-  const auto layout = MakeLayout();
   ASSERT_EQ(layout.GetNumBlocks(), kGroupsets.size());
   std::size_t block_end = 0;
-  for (std::size_t b = 0; b < kGroupsets.size(); ++b)
+  for (std::size_t block = 0; block < kGroupsets.size(); ++block)
   {
-    const auto& range = kGroupsets[b];
-    EXPECT_EQ(layout.GetBlockOffset(b), Aligned(block_end));
-    EXPECT_EQ(layout.GetBlockSize(b), kNodes * kMoments * range.num_groups);
-    EXPECT_EQ(layout.GetBlockSizes()[b], layout.GetBlockSize(b));
-    for (unsigned int k = 0; k < range.num_groups; ++k)
-      EXPECT_EQ(layout.GetGroupBlock(range.first_group + k), b);
-    block_end = layout.GetBlockOffset(b) + layout.GetBlockSize(b);
+    const auto& [first_group, num_groups] = kGroupsets[block];
+    const auto expected_offset = Aligned(block_end);
+    const auto expected_size = kNodes * kMoments * num_groups;
+    EXPECT_EQ(layout.GetBlockOffset(block), expected_offset);
+    EXPECT_EQ(layout.GetBlockSize(block), expected_size);
+    EXPECT_EQ(layout.GetBlockSizes()[block], expected_size);
+    for (unsigned int g = 0; g < num_groups; ++g)
+    {
+      EXPECT_EQ(layout.GetGroupBlock(first_group + g), block);
+      for (std::uint64_t n = 0; n < kNodes; ++n)
+        for (unsigned int m = 0; m < kMoments; ++m)
+          EXPECT_EQ(layout.MapDOF(n, m, first_group + g),
+                    expected_offset + (n * kMoments + m) * num_groups + g);
+    }
+    block_end = expected_offset + expected_size;
   }
-  // No pad entries after the last block.
-  EXPECT_EQ(block_end, layout.GetStorageSize());
+  EXPECT_EQ(layout.GetStorageSize(), block_end);
 }
 
 TEST(FluxMomentLayoutTest, BlockIndexIsRelativeToTheGroupsetBlock)
@@ -233,12 +222,6 @@ TEST(FluxMomentLayoutTest, RejectsGroupsetsThatDoNotPartitionTheGroups)
     EXPECT_THROW(FluxMomentLayout(kNodes, kMoments, kGroups, ranges), std::logic_error);
 }
 
-TEST(FluxMomentLayoutTest, BlockAlignmentIsTheSimdWidth)
-{
-  EXPECT_EQ(FluxMomentLayout::GetBlockAlignment(), SimdDoubles());
-  EXPECT_GE(FluxMomentLayout::GetBlockAlignment(), 1U);
-}
-
 TEST(FluxMomentLayoutTest, EveryBlockOffsetIsAligned)
 {
   // The block sizes include both multiples and nonmultiples of the SIMD width.
@@ -247,16 +230,20 @@ TEST(FluxMomentLayoutTest, EveryBlockOffsetIsAligned)
     for (const unsigned int num_moments : {1U, 3U, 4U})
     {
       const FluxMomentLayout layout(num_nodes, num_moments, 17, groupsets);
+      const auto computed_offsets = FluxMomentLayout::ComputeBlockOffsets(layout.GetBlockSizes());
+      ASSERT_EQ(computed_offsets.size(), layout.GetNumBlocks() + 1);
       std::size_t block_end = 0;
       for (std::size_t b = 0; b < layout.GetNumBlocks(); ++b)
       {
         const auto offset = layout.GetBlockOffset(b);
         EXPECT_EQ(offset % SimdDoubles(), 0U) << num_nodes << " nodes, block " << b;
         EXPECT_EQ(offset, Aligned(block_end));
+        EXPECT_EQ(computed_offsets[b], offset);
         EXPECT_EQ(layout.GetBlockSize(b), num_nodes * num_moments * groupsets[b].num_groups);
         block_end = offset + layout.GetBlockSize(b);
       }
       EXPECT_EQ(layout.GetStorageSize(), block_end);
+      EXPECT_EQ(computed_offsets.back(), block_end);
       EXPECT_EQ(layout.GetNumLocalDOFs(), num_nodes * num_moments * 17);
       EXPECT_LE(layout.GetStorageSize() - layout.GetNumLocalDOFs(),
                 (layout.GetNumBlocks() - 1) * (SimdDoubles() - 1));
@@ -281,25 +268,9 @@ TEST(FluxMomentLayoutTest, EveryBlockOffsetIsAligned)
       }
       EXPECT_EQ(num_mapped, layout.GetNumLocalDOFs());
     }
-}
 
-TEST(FluxMomentLayoutTest, OneNodeOneMomentNeedsPadsWhenSimdIsWide)
-{
-  // Blocks of 1, 3, 5 and 8 entries: with a SIMD width of 2 or more, each block after the first
-  // starts after pad entries.
-  const FluxMomentLayout layout(1, 1, 17, {{0, 1}, {1, 3}, {4, 5}, {9, 8}});
-  const std::vector<std::size_t> expected_offsets = {
-    0, Aligned(1), Aligned(Aligned(1) + 3), Aligned(Aligned(Aligned(1) + 3) + 5)};
-  for (std::size_t b = 0; b < expected_offsets.size(); ++b)
-    EXPECT_EQ(layout.GetBlockOffset(b), expected_offsets[b]);
-  if (SimdDoubles() > 1)
-    EXPECT_GT(layout.GetStorageSize(), layout.GetNumLocalDOFs());
-  EXPECT_EQ(FluxMomentLayout::ComputeBlockOffsets(layout.GetBlockSizes()),
-            (std::vector<std::size_t>{expected_offsets[0],
-                                      expected_offsets[1],
-                                      expected_offsets[2],
-                                      expected_offsets[3],
-                                      expected_offsets[3] + 8}));
+  EXPECT_EQ(FluxMomentLayout::GetBlockAlignment(), SimdDoubles());
+  EXPECT_GE(FluxMomentLayout::GetBlockAlignment(), 1U);
 }
 
 TEST(FluxMomentLayoutTest, OrderConversionsSkipAndZeroThePads)
