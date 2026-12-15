@@ -314,7 +314,7 @@ TEST(GroupsetSolveFluxViewsTestGPU, RejectsMissingTransientVelocities)
   problem->SetTimeDependentMode();
   auto replacement = MakeXS(false);
   problem->GetBlockID2XSMap().at(0)->ReplaceContents(std::move(*replacement));
-  EXPECT_THROW(problem->CopyPhiAndSrcToDevice(0), std::runtime_error);
+  EXPECT_THROW(problem->PrepareDeviceSweep(problem->GetGroupsets().front()), std::runtime_error);
 }
 
 TEST(GroupsetSolveFluxViewsTestGPU, DetectsReplacementAtEqualRevision)
@@ -324,7 +324,8 @@ TEST(GroupsetSolveFluxViewsTestGPU, DetectsReplacementAtEqualRevision)
   auto problem = MakeProblem<CustomSourceProblem>({{0, 2}}, "petsc_gmres", true, true);
   const auto original = problem->GetBlockID2XSMap().at(0);
   original->Scale(1.0);
-  problem->CopyPhiAndSrcToDevice(0);
+  problem->PrepareDeviceSweep(problem->GetGroupsets().front());
+  problem->FinishDeviceSweep(problem->GetGroupsets().front());
   // Only the total cross sections differ. The device sources keep their scattering data until
   // SetBlockID2XSMap rebuilds them.
   auto replacement = MakeXS(true, 2.0);

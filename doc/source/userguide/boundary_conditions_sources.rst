@@ -35,9 +35,9 @@ available for specifying boundary conditions and sources:
 * :py:meth:`pyopensn.solver.LBSProblem.SetVolumetricSources`
 * :py:class:`pyopensn.source.PointSource`
 * :py:class:`pyopensn.source.VolumetricSource`
-Unfused and fused AAH assemble supported sources on the GPU.
-See :doc:`../devguide/device_source` for inputs and host fallback.
 
+Unfused AAH, fused AAH, and CBC assemble supported sources on the GPU.
+See :doc:`../devguide/device_source` for inputs and host fallback.
 
 In most inputs, the workflow is simple:
 

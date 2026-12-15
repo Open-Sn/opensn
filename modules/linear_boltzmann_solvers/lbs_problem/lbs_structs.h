@@ -107,6 +107,8 @@ struct LBSOptions
   unsigned int fused_aao_lanes = 8;
   /// Additional cap on the thread budget for sweep setup. Zero uses the full budget.
   unsigned int sweep_setup_threads = 0;
+  /// Requested number of sweep workers on each rank for each groupset of a GPU CBC sweep.
+  unsigned int gpu_cbc_sweep_workers = 8;
 
   std::string field_function_prefix_option = "prefix";
   std::string field_function_prefix; // Default is empty

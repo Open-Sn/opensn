@@ -123,7 +123,8 @@ TEST(MeshCarrierLayout, HostDecodeMatchesMixedMesh)
     const auto& mapping = discretization.GetCellMapping(*cell);
     const auto num_nodes = mapping.GetNumNodes();
 
-    EXPECT_EQ(mesh.cell_data + mesh.offset_cell_data[c], next) << "cell " << c;
+    const auto cell_offset = mesh.offset_cell_data[c];
+    EXPECT_EQ(mesh.cell_data + cell_offset, next) << "cell " << c;
     CellView view;
     mesh.GetCellView(view, c);
     ASSERT_EQ(view.num_nodes, num_nodes) << "cell " << c;
@@ -145,7 +146,7 @@ TEST(MeshCarrierLayout, HostDecodeMatchesMixedMesh)
         EXPECT_EQ(gm[2], G(i, j).z);
         EXPECT_EQ(gm[3], M(i, j));
       }
-    EXPECT_EQ(static_cast<const void*>(view.offset_face_data),
+    EXPECT_EQ(static_cast<const void*>(view.face_headers),
               static_cast<const void*>(view.GM_data + 4 * num_nodes * num_nodes));
     next = view.face_data;
 
@@ -153,9 +154,10 @@ TEST(MeshCarrierLayout, HostDecodeMatchesMixedMesh)
     for (std::uint32_t f = 0; f < view.num_faces; ++f)
     {
       const auto& mesh_face = cell->faces[f];
-      EXPECT_EQ(view.face_data + view.offset_face_data[f], next) << "cell " << c << " face " << f;
       FaceView face;
       view.GetFaceView(face, f);
+      EXPECT_EQ(static_cast<const void*>(face.M_surf_data), static_cast<const void*>(next))
+        << "cell " << c << " face " << f;
       const auto num_face_nodes = face_nodes[f].size();
       ASSERT_EQ(face.num_face_nodes, num_face_nodes) << "cell " << c << " face " << f;
 

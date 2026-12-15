@@ -14,42 +14,6 @@ namespace opensn::gpu_kernel
 {
 
 /**
- * Call a function with the cell DOF count as a compile-time constant.
- * With `fixed_ndofs > 0` only that count is compiled. This keeps register and stack use at what
- * that cell type needs. The caller guarantees that every cell has that count. With
- * `fixed_ndofs == 0` every count up to LBSProblem::max_dofs_gpu is compiled and selected at run
- * time.
- *
- * \tparam fixed_ndofs Single compiled cell DOF count, or 0 to compile all counts.
- * \tparam F Type of the function.
- * \param num_nodes Number of nodes (DOFs) of the cell.
- * \param f Function called with a `std::integral_constant` of the DOF count.
- */
-template <std::uint32_t fixed_ndofs, class F>
-__CRB_DEVICE_FUNC__ void
-DispatchCellDOFs(std::uint32_t num_nodes, F& f)
-{
-  if constexpr (fixed_ndofs > 0)
-  {
-    if (num_nodes == fixed_ndofs)
-      f(std::integral_constant<std::uint32_t, fixed_ndofs>{});
-  }
-  else
-  {
-    bool done = false;
-    auto dispatch = [&](auto dof_c)
-    {
-      if (!done && num_nodes == decltype(dof_c)::value)
-      {
-        f(dof_c);
-        done = true;
-      }
-    };
-    ForDOFs1ToMax(dispatch);
-  }
-}
-
-/**
  * Assemble a thread's sweep arguments from the shared launch data and its batch slot.
  *
  * \param shared_args Launch data shared by every angle set of the launch.
@@ -78,6 +42,7 @@ SlotArguments(const Arguments<SweepKind::AAH>& shared_args, const AAHD_BatchSlot
  *
  * \tparam fixed_ndofs Single compiled cell DOF count, or 0 for all counts (see DispatchCellDOFs).
  * \tparam time_dependent Whether the sweep solves a step of the theta scheme.
+ * \param index Execution index of the thread.
  * \param shared_args Launch data shared by every angle set of the launch.
  * \param batch_slots Batch slots of the launch, one per grid-z slice.
  * \param linear_mapping If true, x enumerates the slot's (cell, angle-group) pairs cell by cell,

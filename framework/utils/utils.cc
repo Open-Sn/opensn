@@ -9,9 +9,13 @@
 #include <cmath>
 #include <cstdlib>
 #include <iomanip>
+#include <set>
 #include <sstream>
 #ifdef __APPLE__
 #include <xlocale.h>
+#endif
+#ifdef __linux__
+#include <sched.h>
 #endif
 
 namespace opensn
@@ -103,6 +107,33 @@ AssertReadableFile(const std::string& file_name)
                          "Either the file does not exist or you do not have read permissions.");
 
   file.close();
+}
+
+std::optional<std::size_t>
+GetNumAvailableCores()
+{
+#ifdef __linux__
+  cpu_set_t cpus;
+  CPU_ZERO(&cpus);
+  if (sched_getaffinity(0, sizeof(cpus), &cpus) != 0)
+    return std::nullopt;
+  // The hardware threads of one core have the same list of siblings.
+  std::set<std::string> cores;
+  for (int cpu = 0; cpu < CPU_SETSIZE; ++cpu)
+  {
+    if (not CPU_ISSET(cpu, &cpus))
+      continue;
+    const auto id = std::to_string(cpu);
+    std::ifstream file("/sys/devices/system/cpu/cpu" + id + "/topology/thread_siblings_list");
+    std::string siblings;
+    if (not std::getline(file, siblings))
+      siblings = id;
+    cores.insert(siblings);
+  }
+  return cores.size();
+#else
+  return std::nullopt;
+#endif
 }
 
 bool

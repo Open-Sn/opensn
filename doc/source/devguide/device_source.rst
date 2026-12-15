@@ -3,7 +3,7 @@ Device assembly of sweep sources
 
 A ``DiscreteOrdinatesProblem`` with ``use_gpus=True`` assembles supported
 sources on the device for steady and transient Cartesian sweeps. One assembler
-serves unfused and fused AAH sweeps.
+serves unfused AAH, fused AAH, and CBC sweeps.
 
 Scope
 -----
@@ -77,7 +77,8 @@ The source kernels run on the null stream and the host does not wait for
 them. The sweep preparation then clears the flux and the outflow tallies of
 the groupset on the null stream and records an event there. Each sweep stream
 waits for that event before its first launch of the sweep. These are the AAH
-angle set streams and the fused AAH lane streams. Each sweep preparation records one event, for device-assembled and
+angle set streams, the fused AAH lane streams, and the CBCD worker lane
+streams. Each sweep preparation records one event, for device-assembled and
 host-assembled sources. Each active sweep stream adds one wait without blocking
 the host. ``cudaStreamWaitEvent`` makes all later work on the
 stream wait for the work captured by the event (CUDA Runtime API, stream
@@ -154,7 +155,11 @@ view remains valid until its bank layout is replaced.
 A runtime rebuild that retains the bank also retains its device tallies
 and completion state. A new layout starts with zero tallies. Restart files
 carry flux and angular state and leave outflow tallies to the sweep that
-produces them.
+produces them. Device CBC retains unlagged reflecting angular flux on the
+device after a sweep. A host reader requests the affected boundaries before it
+reads those values. The host owns incoming source data and the lagged
+reflecting data used by the next sweep. Spatial lagged faces follow the
+ordinary delayed-exchange path.
 
 Sweep completion
 ----------------
@@ -164,12 +169,24 @@ batches on the calling thread across the configured GPU lanes. Both wait for
 ordinary incoming data before launching the affected angle set. Stream
 completion, including any copies, precedes MPI publication and reflection
 readiness. Both use the same delayed exchange and copy boundary data and stored
-angular flux needed by the host after the schedule completes.
+angular flux needed by the host after the schedule completes. A CBC worker records a
+completion event on its stream after each submission. The worker waits for
+completion before it publishes outgoing angular flux or releases reflecting
+dependencies. On HIP, the event uses a system-scope release.
 
 Unfused and fused AAH share device face mappings across angle sets with
 compatible sweep orderings. Each angle set keeps its own flux buffers.
 Fused AAH checks that its two-warp or two-wavefront linear block fits the
 compiled block limit.
+
+Device CBC shares ordinary face metadata across compatible angle sets and
+groupsets.
+Each angle set keeps its own local face flux. During setup, device CBC checks
+double-precision atomic addition, the block size, and the kernel-argument limits
+reported by the backend. HIP reports no kernel-argument limit, so device CBC
+uses 32768 bytes there, about the CUDA limit. Its variable-size kernel uses the
+smallest compiled node cap that covers the rank's largest cell. The caps are 4,
+8, and 10 nodes.
 
 Sweep preparation
 -----------------

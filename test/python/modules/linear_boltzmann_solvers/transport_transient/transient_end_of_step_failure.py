@@ -60,6 +60,8 @@ if "opensn_console" not in globals():
 NUM_GROUPS = 2
 DT = 0.1
 BUILDS_PER_STEP = 4
+USE_GPU = globals().get("use_gpus", False)
+SWEEP_TYPE = globals().get("sweep_type", "AAH")
 
 
 class SourceFailure(Exception):
@@ -86,6 +88,7 @@ def make_problem(grid, xs, callback):
         {
             "groups_from_to": (g, g),
             "angular_quadrature": GLProductQuadrature1DSlab(n_polar=2, scattering_order=0),
+            "allow_cycles": SWEEP_TYPE == "AAH",
             "inner_linear_method": "classic_richardson",
             "l_abs_tol": 1.0e-10,
             "l_max_its": 1,
@@ -96,6 +99,8 @@ def make_problem(grid, xs, callback):
         mesh=grid,
         num_groups=NUM_GROUPS,
         time_dependent=True,
+        use_gpus=USE_GPU,
+        sweep_type=SWEEP_TYPE,
         groupsets=groupsets,
         xs_map=[{"block_ids": [0], "xs": xs}],
         volumetric_sources=[VolumetricSource(block_ids=[0], strength_function=callback)],

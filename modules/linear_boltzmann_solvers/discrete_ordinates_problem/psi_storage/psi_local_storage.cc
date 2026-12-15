@@ -77,6 +77,13 @@ PsiLocalStorage::Configure(const Mesh& grid,
     std::size_t num_directions = 0;
     for (const auto& angle_set : layout.angle_sets)
       num_directions += angle_set.size();
+    constexpr auto max_values = std::numeric_limits<std::size_t>::max() / sizeof(double);
+    const auto num_nodes = cell_offsets.back();
+    if (layout.num_groups != 0 and num_directions > max_values / layout.num_groups)
+      throw std::length_error("PsiLocalStorage: the groupset stride exceeds the allocation limit.");
+    strides[gs] = num_directions * layout.num_groups;
+    if (strides[gs] != 0 and num_nodes > max_values / strides[gs])
+      throw std::length_error("PsiLocalStorage: angular flux exceeds the allocation limit.");
     auto& offsets = angle_offsets[gs];
     offsets.assign(num_directions, std::numeric_limits<std::uint64_t>::max());
     std::uint64_t position = 0;
@@ -89,7 +96,6 @@ PsiLocalStorage::Configure(const Mesh& grid,
                                " do not hold each of their directions exactly once.");
         offsets[direction] = position++ * layout.num_groups;
       }
-    strides[gs] = num_directions * layout.num_groups;
   }
 
   // Keep the values of allocated groupsets whose layout changes, in nodal order.

@@ -39,10 +39,7 @@ LBSGroupset::GetInputParameters()
                               "If this inner linear solver is gmres, sets the number of "
                               "iterations before a restart occurs.");
   params.AddOptionalParameter(
-    "allow_cycles",
-    true,
-    "Flag indicating whether cycles are to be allowed or not. GPU CBC requires "
-    "an acyclic cell graph with either setting.");
+    "allow_cycles", true, "Flag indicating whether cycles are to be allowed or not");
 
   // WG DSA options
   params.AddOptionalParameter("apply_wgdsa",

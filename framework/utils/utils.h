@@ -6,6 +6,7 @@
 #include "framework/data_types/byte_array.h"
 #include "framework/data_types/ndarray.h"
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <vector>
 #include <algorithm>
@@ -64,6 +65,17 @@ std::string LowerCase(const std::string& name);
 std::string UpperCase(const std::string& name);
 
 void AssertReadableFile(const std::string& file_name);
+
+/**
+ * Return the number of cores that the calling thread may run on.
+ *
+ * Hardware threads of the same core count once. A batch system or MPI launcher that binds a rank
+ * to some cores limits the count to those cores.
+ *
+ * \return Number of cores, or no value if the operating system does not report it. Only Linux
+ * reports it.
+ */
+std::optional<std::size_t> GetNumAvailableCores();
 
 /**
  * Reads a decimal floating-point number from a stream, with the same result on every platform.

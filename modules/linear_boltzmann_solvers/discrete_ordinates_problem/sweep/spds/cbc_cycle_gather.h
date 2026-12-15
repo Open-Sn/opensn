@@ -7,7 +7,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <set>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace opensn::detail
@@ -24,5 +26,19 @@ using CBCPackets = std::map<int, std::vector<std::uint64_t>>;
 CBCPackets GatherCBCCycleWords(const mpicpp_lite::Communicator& comm,
                                const CBCPackets& packets,
                                std::span<const int> owners);
+
+// Directed edges between ranks, each from the sending rank to the receiving rank.
+using RankEdges = std::set<std::pair<int, int>>;
+
+/**
+ * Find the ranks that each rank shares a cycle with, for the rank graph of one sweep ordering.
+ *
+ * \param outgoing Edges reported by the sending ranks.
+ * \param incoming Edges reported by the receiving ranks. Must equal `outgoing`.
+ * \return For each rank on a cycle, its neighbors in the same strongly connected component.
+ * \throw std::logic_error If the sending and receiving ranks report different edges.
+ */
+std::map<int, std::set<int>> FindCyclicRankNeighbors(const RankEdges& outgoing,
+                                                     const RankEdges& incoming);
 
 } // namespace opensn::detail

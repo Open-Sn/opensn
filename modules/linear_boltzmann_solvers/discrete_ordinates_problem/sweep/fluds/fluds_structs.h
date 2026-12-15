@@ -17,8 +17,7 @@ namespace opensn
  * - Bit 63: Incoming/Outgoing
  * - Bit 62: Boundary
  *
- * Derived classes (AAHD_NodeIndex, CBCD_NodeIndex) manage the remaining bits (Local, Delayed,
- * Index) as their layouts differ.
+ * AAHD_NodeIndex manages the remaining bits.
  */
 class NodeIndex
 {

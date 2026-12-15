@@ -84,6 +84,8 @@ The minimum is 1024 bytes, including the OpenSn message header where present.
 All ranks must use the same limit. Delayed host CBC chunks round it down to
 whole doubles.
 
+Device CBC applies the limit to each control message and each payload chunk.
+
 The ``max_mpi_outstanding_sends`` problem option limits how many sweep messages
 each rank may have posted and not yet completed in a CPU AAH or CBC sweep. Messages
 beyond the limit wait in a queue and are posted as earlier ones complete. With
@@ -136,6 +138,8 @@ Practical guidance:
   possible.
 * If a GPU run fails immediately, check the build configuration, and whether the
   problem is steady-state or transient.
+* See :doc:`discrete_ordinates_problems` for GPU AAH and CBC scheduling options.
+  See :ref:`gpu-aware-mpi` for MPI buffer support.
 
 Each MPI rank selects its GPU at startup:
 
@@ -175,12 +179,22 @@ Each MPI rank selects its GPU at startup:
    formulation. The same mesh, materials, groupsets, sources, and solver setup
    should usually be validated on CPU first.
 
+.. _gpu-aware-mpi:
+
 GPU-aware MPI
 -------------
 
-With ``-DOPENSN_USE_GPU_AWARE_MPI=ON``, AAH sweeps on the GPU pass device
-buffers directly to MPI instead of copying them through host memory. The MPI
-library must support the GPU backend. CMake checks the library when it can:
+With ``-DOPENSN_USE_GPU_AWARE_MPI=ON``, AAH and CBC sweeps on the GPU pass
+ordinary angular-flux buffers directly to MPI instead of copying them through
+host memory. The MPI library must support the GPU backend. With GPU-aware MPI,
+unfused and fused AAH receive lagged angular flux directly into device buffers
+on GPUs with integrated memory. On other GPUs, AAH receives lagged angular
+flux in host buffers and copies it to the device. CBC receives lagged angular
+flux directly into device buffers with GPU-aware MPI. AAH and CBC store
+spatial lagged flux on the device. With the option disabled, all three
+schedules stage MPI transfers through host buffers. Device CBC keeps
+ordinary control messages on the host in both modes. CMake checks the
+library when it can:
 
 * Cray MPICH: CMake links the GPU Transport Layer library (``libmpi_gtl_hsa``
   for HIP, ``libmpi_gtl_cuda`` for CUDA). Set ``MPICH_GPU_SUPPORT_ENABLED=1``

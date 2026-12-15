@@ -96,6 +96,16 @@ jobs:
         run: |
           module load cuda/13.4.2 opensn/gcc/16.2.0
           mkdir build && cd build && cmake -DOPENSN_WITH_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=native -DOPENSN_WITH_PYTHON_MODULE=ON .. && make -j && cd ..
+      - name: test unit (MPI=1)
+        shell: bash
+        run: |
+          module load cuda/13.4.2 opensn/gcc/16.2.0
+          build/test/opensn-unit
+      - name: test unit (MPI=2)
+        shell: bash
+        run: |
+          module load cuda/13.4.2 opensn/gcc/16.2.0
+          mpirun -np 2 build/test/opensn-unit
       - name: test
         shell: bash
         run: |

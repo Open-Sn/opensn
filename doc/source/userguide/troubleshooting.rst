@@ -104,10 +104,9 @@ structure. If a problem behaves strangely in parallel:
 
 .. note::
 
-   Host ``CBC`` breaks cell cycles with ``allow_cycles=True``.
-   CBC needs no spatial cuts when its global cell graph is
-   acyclic, even if rank dependencies are cyclic.
-   GPU ``CBC`` requires an acyclic cell graph.
+   Both sweep types can break spatial cycles with ``allow_cycles=True``
+   on CPUs and GPUs. CBC needs no spatial cuts when its global cell graph
+   is acyclic, even if rank dependencies are cyclic.
 
 If imported cross sections behave unexpectedly
 ==============================================

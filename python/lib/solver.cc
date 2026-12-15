@@ -1586,8 +1586,8 @@ WrapLBS(py::module& slv)
           - gmres_restart_interval: int, default=30
               GMRES restart interval, if GMRES is used.
           - allow_cycles: bool, default=True
-              Whether cyclic dependencies are allowed in sweeps. AAH and host CBC break them.
-              GPU CBC requires an acyclic cell graph with either setting.
+              Whether cyclic dependencies are allowed in sweeps. AAH and CBC break them on
+              CPUs and GPUs. With False, CBC rejects a cell cycle during setup.
               Groupsets that share a quadrature object must use the same value.
           - apply_wgdsa: bool, default=False
               Enable within-group DSA for this groupset. After each groupset iteration, one
@@ -1729,8 +1729,8 @@ WrapLBS(py::module& slv)
               Maximum size in bytes of one sweep MPI message. Larger angular-flux transfers
               are split into messages of at most this size.
               The minimum is 1024 bytes, including the OpenSn message header where present.
-              Applies to CPU and GPU AAH sweeps and CPU CBC sweeps.
-              All ranks must use the same limit.
+              All ranks must use the same limit. GPU CBC applies it separately to each
+              control message and each payload chunk.
           - max_mpi_outstanding_sends: int, default=0
               Maximum number of sweep MPI sends that each rank may have posted and not yet
               completed. Further messages wait until earlier ones complete, and an angle set
@@ -1864,9 +1864,21 @@ WrapLBS(py::module& slv)
             least 1. Ignored unless ``fused_aao_sweep=True``.
           - sweep_setup_threads: int, default=0
               Maximum host threads per rank for sweep ordering and FLUDS setup, including
-              rebuilds. Independent work limits the thread count. GPU CBC FLUDS setup is serial.
+              rebuilds. Independent work limits the thread count.
               Zero uses the OpenSn thread count (OPENSN_NUM_THREADS, default one).
               Positive values are capped at that count.
+          - gpu_cbc_sweep_workers: int, default=8
+              Number of sweep worker threads on each MPI rank for each groupset of a GPU ``CBC``
+              sweep. The number of angle sets of the groupset limits it. Each worker uses its own
+              GPU stream. ``OPENSN_NUM_THREADS`` does not change it. GPU CBC requires MPI
+              initialized with ``MPI_THREAD_MULTIPLE``. Each groupset has its own worker pool on
+              each rank. A groupset with ordinary sends or receives also uses one MPI progress
+              thread on that rank. The calling thread exchanges lagged data after ordinary traffic
+              finishes. The workers and the progress thread poll while they have no work. Set the
+              number of workers below the number of cores bound to each rank, so that each of these
+              threads has its own core. On Linux, OpenSn prints a warning if rank 0 has fewer cores
+              than threads. Must be at least 1. OpenSn ignores it unless ``sweep_type="CBC"`` and
+              ``use_gpus=True``.
 
         These options are applied at problem creation.
     sweep_type : str, default="AAH"
@@ -1904,7 +1916,9 @@ WrapLBS(py::module& slv)
         mode on GPUs requires ``sweep_type="AAH"``. With ``sweep_type="AAH"`` and
         ``fused_aao_sweep=False``, each rank launches angle sets on a pool of host
         threads. ``OPENSN_NUM_THREADS``, if set, caps its size. Otherwise the pool
-        has one thread per angle set.
+        has one thread per angle set. With ``sweep_type="CBC"``, construction raises
+        ``RuntimeError`` on every rank if the GPU of any rank lacks double-precision atomic
+        addition or does not permit the block size or kernel-argument size of this build.
         With GPU sweeps, construction raises ``RuntimeError`` on a rank that owns a cell
         with more than 10 spatial degrees of freedom.
 

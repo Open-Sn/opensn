@@ -191,7 +191,7 @@ SweepWGSContext::RunSweep(const SweepRequest& request)
 high_resolution_clock::duration
 SweepWGSContext::PrepareSweep(const SweepRequest& request)
 {
-  const bool device_aah = do_problem.UseGPUs() and do_problem.GetSweepType() == "AAH";
+  do_problem.CheckSweepRuntime();
   if (request.assembly)
   {
     const auto& assembly = *request.assembly;
@@ -206,7 +206,7 @@ SweepWGSContext::PrepareSweep(const SweepRequest& request)
   if (request.rhs_time_term)
     sweep_chunk->IncludeRHSTimeTerm(*request.rhs_time_term);
   PrepareScheduler(request.scope);
-  if (not device_aah)
+  if (not do_problem.UseGPUs())
     return high_resolution_clock::duration::zero();
 
   const auto start = high_resolution_clock::now();
@@ -220,7 +220,7 @@ SweepWGSContext::PrepareScheduler(SourceFlags scope)
 {
   const bool use_boundary_source =
     (scope & APPLY_FIXED_SOURCES) and (not do_problem.GetOptions().use_src_moments);
-  if (not do_problem.UseGPUs() or do_problem.GetSweepType() != "AAH")
+  if (not do_problem.UseGPUs())
     do_problem.ZeroOutflowBalanceVars(groupset);
   sweep_scheduler.PrepareForSweep(
     use_boundary_source,

@@ -2,16 +2,79 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/cbcd_sweep_chunk.h"
-#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/main.h"
-#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/round_up.h"
-#include "modules/linear_boltzmann_solvers/lbs_problem/device/device_vector_mirror.h"
-#include "modules/linear_boltzmann_solvers/lbs_problem/device/carrier/mesh_carrier.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/cbcd_ready_cell.h"
+#include "framework/utils/error.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/boundary_carrier.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/cbcd_fused_main.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/row_selection.h"
+#include "framework/logging/log.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_delayed_flux.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep_setup_error.h"
+#include "framework/utils/collective_error.h"
+#include "caliper/cali.h"
+#include <tuple>
 #include <algorithm>
+#include <array>
+#include <cassert>
+#include <cstdint>
+#include <limits>
+#include <ranges>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace opensn
 {
 
-CBCDSweepChunk::CBCDSweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& groupset)
+CBCDSweepChunk::FusedLane::~FusedLane()
+{
+  if (not stream.try_synchronize())
+  {
+    try
+    {
+      log.LogAllError()
+        << "Device CBC: a sweep stream reported an error before its lane was destroyed";
+    }
+    catch (...) // NOLINT(bugprone-empty-catch)
+    {
+      // Logging can throw on allocation failure even during destruction.
+    }
+  }
+}
+
+namespace
+{
+
+/// Widest tiles in one block.
+constexpr auto tiles_per_block = gpu_kernel::threshold / gpu_kernel::ROW_WAVE_SIZE;
+
+template <bool lagged = false>
+std::pair<std::uint64_t, std::uint64_t>
+CountRemoteFaces(const CBCD_FLUDSCommonData& common_data, std::uint32_t cell)
+{
+  const auto next = std::uint64_t{cell} + 1;
+  std::uint64_t incoming =
+    common_data.GetIncomingNonlocalFaceBegin(next) - common_data.GetIncomingNonlocalFaceBegin(cell);
+  std::uint64_t outgoing =
+    common_data.GetOutgoingNonlocalFaceBegin(next) - common_data.GetOutgoingNonlocalFaceBegin(cell);
+  if constexpr (lagged)
+  {
+    const auto [in_begin, in_end] =
+      common_data.GetLaggedRemoteFaceRange(FaceDirection::INCOMING, cell);
+    const auto [out_begin, out_end] =
+      common_data.GetLaggedRemoteFaceRange(FaceDirection::OUTGOING, cell);
+    incoming += in_end - in_begin;
+    outgoing += out_end - out_begin;
+  }
+  return {incoming, outgoing};
+}
+
+} // namespace
+
+CBCDSweepChunk::CBCDSweepChunk(DiscreteOrdinatesProblem& problem,
+                               LBSGroupset& groupset,
+                               bool time_dependent)
   : SweepChunk(problem.GetPhiNewLocal(),
                problem.GetPsiNewLocal(),
                problem.GetGrid(),
@@ -26,49 +89,242 @@ CBCDSweepChunk::CBCDSweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& g
                problem.GetNumMoments(),
                problem.GetMaxCellDOFCount(),
                problem.GetMinCellDOFCount()),
-    problem_(problem)
+    problem_(problem),
+    time_dependent_(time_dependent),
+    // The kernels index tiles with 32-bit integers.
+    max_launch_blocks_(std::min(crb::get_max_launch_blocks(gpu_kernel::threshold),
+                                std::numeric_limits<std::uint32_t>::max() / tiles_per_block))
 {
+  // These checks can fail on some ranks only, and the ranks communicate after construction.
+  RunWithCollectiveErrors([] { CheckDeviceLimits(); });
   gpu_kernel::CheckAngularFluxCellOffsets(problem_, destination_psi_);
+  if (time_dependent_)
+    transient_angular_flux_.Initialize(problem, groupset.id);
+  std::vector<CBCD_FLUDS*> fluds_by_angle_set;
+  RunWithCollectiveErrors([&] { fluds_by_angle_set = BuildAngleSetLaunches(groupset); });
+  const auto num_angle_sets = angle_sets_.size();
+  CBCD_AngleSet::BuildDeviceAngleIndices(angle_sets_);
+  CBCD_FLUDS::BuildGroupsetBoundaryMaps(angle_sets_);
+  CBCD_FLUDS::BuildNonLocalBanks(fluds_by_angle_set);
+  std::unique_ptr<CBCD_DelayedFlux> delayed_flux;
+  if (std::ranges::any_of(fluds_by_angle_set,
+                          [](const CBCD_FLUDS* flud)
+                          {
+                            return flud->GetLaggedLocalValueCount() != 0 or
+                                   not flud->GetCommonData().GetLaggedLayout().sources.empty();
+                          }))
+    delayed_flux = std::make_unique<CBCD_DelayedFlux>(fluds_by_angle_set, angle_sets_);
+  // Invalidate the delayed count on every rank, including ranks with no lagged values.
+  groupset.angle_agg->SetDeviceDelayedFlux(std::move(delayed_flux));
+
+  const auto message_size = problem_.GetOptions().max_mpi_message_size;
+  if (const auto& bank = fluds_by_angle_set.front()->GetLaggedRemoteBank())
+    lagged_exchange_ = std::make_unique<CBCD_LaggedExchange>(
+      angle_sets_.front()->GetSweepCommunicator(), groupset.id, message_size, *bank);
+  RunWithCollectiveErrors(
+    [&] { CBCD_AngleSet::BuildReflectingDependencies(angle_sets_, *groupset.angle_agg); });
+  host_arguments_.reserve(num_angle_sets);
+  device_arguments_ = crb::DeviceMemory<gpu_kernel::Arguments<SweepKind::CBC>>(num_angle_sets);
+
+  const auto& boundary_carrier = *problem_.GetBoundaryCarrier();
+  has_delayed_boundary_flux_ = boundary_carrier.HasCBCDDelayedFlux(groupset.id);
+  has_reflecting_boundary_flux_ = boundary_carrier.HasCBCDReflectingFlux(groupset.id);
+
+  SelectKernels(groupset);
+  BuildLanes(groupset, fluds_by_angle_set);
+}
+
+void
+CBCDSweepChunk::CheckDeviceLimits()
+{
+  if (not crb::supports_device_atomic_add_f64(crb::get_current_device()))
+    throw std::runtime_error("Device CBC requires a double-precision device atomic add for flux "
+                             "accumulation (SYCL: atomic64 and device scope).");
+  const auto limits = crb::get_launch_limits(crb::Stream::get_null_stream());
+  const auto block_limit = std::min(limits.max_block_threads, limits.max_block_x);
+  if (gpu_kernel::threshold > block_limit)
+    throw std::runtime_error(
+      "Device CBC: fused kernels require " + std::to_string(gpu_kernel::threshold) +
+      " threads per block along x, but the device permits " + std::to_string(block_limit) +
+      ". Use a device supporting this CBC block size.");
+  constexpr auto required_parameter_bytes =
+    sizeof(gpu_kernel::CBCD_ExplicitArguments<gpu_kernel::CBCD_Launch>);
+  if (limits.max_parameter_bytes and *limits.max_parameter_bytes < required_parameter_bytes)
+    throw std::runtime_error("Device CBC: fused kernel class " +
+                             std::to_string(gpu_kernel::CBCD_NUM_LAUNCH_CLASSES - 1) +
+                             " requires " + std::to_string(required_parameter_bytes) +
+                             " explicit parameter bytes, but the device and its driver permit " +
+                             std::to_string(*limits.max_parameter_bytes) +
+                             ". Use a device and a driver with sufficient parameter capacity.");
+}
+
+std::vector<CBCD_FLUDS*>
+CBCDSweepChunk::BuildAngleSetLaunches(LBSGroupset& groupset)
+{
+  const auto num_angle_sets = groupset.angle_agg->GetNumAngleSets();
+  OpenSnLogicalErrorIf(num_angle_sets == 0,
+                       "Device CBC: a groupset without angle sets cannot be swept.");
+  if (num_angle_sets > std::numeric_limits<std::uint32_t>::max())
+    throw std::runtime_error("Device CBC: " + std::to_string(num_angle_sets) +
+                             " angle sets exceed the launch metadata limit.");
+  angle_sets_.reserve(num_angle_sets);
+  angle_set_launches_.reserve(num_angle_sets);
+  std::vector<CBCD_FLUDS*> fluds_by_angle_set;
+  fluds_by_angle_set.reserve(num_angle_sets);
   for (auto& as : *(groupset.angle_agg))
   {
     auto* angle_set = dynamic_cast<CBCD_AngleSet*>(as.get());
     auto* fluds = dynamic_cast<CBCD_FLUDS*>(&(angle_set->GetFLUDS()));
     angle_sets_.push_back(angle_set);
-    fluds_list_.push_back(fluds);
-    streams_list_.push_back(angle_set->GetStream());
-    gpu_kernel::Arguments<SweepKind::CBC> args(
-      problem_, groupset_, *angle_set, *fluds, surface_source_active_);
-    unsigned int stride_size =
-      gpu_kernel::RoundUp(static_cast<unsigned int>(args.flud_data.stride_size));
-    unsigned int block_size_x = std::min(stride_size, gpu_kernel::threshold);
-    unsigned int block_size_y = gpu_kernel::threshold / block_size_x;
-    unsigned int grid_size_x = (stride_size + gpu_kernel::threshold - 1) / gpu_kernel::threshold;
-    block_sizes_.emplace_back(block_size_x, block_size_y);
-    grid_size_x_list_.push_back(grid_size_x);
+
+    const auto& common_data = fluds->GetCommonData();
+    const bool lagged =
+      not common_data.GetLaggedRemoteFaceIndices(FaceDirection::INCOMING).empty() or
+      not common_data.GetLaggedRemoteFaceIndices(FaceDirection::OUTGOING).empty();
+    const auto num_cells = common_data.GetNumLocalCells();
+    if (num_cells > CBCD_REMOTE_FACE_BIT)
+      throw std::runtime_error("Device CBC: " + std::to_string(num_cells) +
+                               " local cells exceed the launch metadata limit of " +
+                               std::to_string(CBCD_REMOTE_FACE_BIT) + ".");
+    const bool remote = lagged or not common_data.GetOutgoingNonlocalFaces().empty() or
+                        common_data.GetNumIncomingNonlocalFaces() != 0;
+    if (remote)
+      for (std::uint32_t cell = 0; cell < num_cells; ++cell)
+      {
+        const auto [incoming, outgoing] =
+          lagged ? CountRemoteFaces<true>(common_data, cell) : CountRemoteFaces(common_data, cell);
+        if (not gpu_kernel::CBCD_Launch::Fits(1, std::uint64_t{1} + incoming + outgoing))
+          throw std::runtime_error("Device CBC: local cell " + std::to_string(cell) +
+                                   " in angle set " + std::to_string(angle_set->GetID()) + " has " +
+                                   std::to_string(incoming + outgoing) +
+                                   " nonlocal faces, more than a fused launch can hold.");
+      }
+    angle_set_launches_.push_back({.fluds = fluds, .has_remote_faces = remote});
+    fluds_by_angle_set.push_back(fluds);
   }
+  return fluds_by_angle_set;
 }
 
 void
-CBCDSweepChunk::BeginSweep()
+CBCDSweepChunk::SelectKernels(const LBSGroupset& groupset)
 {
-  SweepChunk::BeginSweep();
-  // CMFD enables internal face currents after the sweep chunk has been built. That
-  // replaces the device mesh as well as the outflows. Bind all device pointers at
-  // the start of each sweep, before any of its ready-cell batches are launched.
-  kernel_args_list_.clear();
-  kernel_args_list_.reserve(angle_sets_.size());
-  for (std::size_t as = 0; as < angle_sets_.size(); ++as)
+  using namespace gpu_kernel;
+  static_assert(CBCD_NUM_LAUNCH_CLASSES == 2);
+  const bool uniform = min_num_cell_dofs_ == max_num_cell_dofs_;
+  const auto ndofs = uniform ? max_num_cell_dofs_ : CBCD_ALL_CELL_DOFS;
+  const auto groups = groupset.GetNumGroups();
+  const auto rows =
+    time_dependent_ ? RowKernelSelection{} : SelectRowKernel(problem_, groups, ndofs);
+  const bool row_streamed = rows.tile_width != 0;
+  for (auto& plan : angle_set_launches_)
   {
-    auto& args = kernel_args_list_.emplace_back(
-      problem_, groupset_, *angle_sets_[as], *fluds_list_[as], surface_source_active_);
-    gpu_kernel::SetAngularFluxArguments(args,
-                                        problem_,
-                                        GetAngularFluxStore(),
-                                        groupset_.id,
-                                        angle_sets_[as]->GetAngleIndices().front(),
-                                        false,
-                                        false);
+    const auto stride = plan.fluds->GetStrideSize();
+    const auto directions = stride / groups;
+    const auto tiles = row_streamed ? directions * GetRowTilesPerAngle(groups, ROW_WAVE_SIZE)
+                                    : 1 + (stride - 1) / ROW_WAVE_SIZE;
+    if (tiles > std::uint64_t{max_launch_blocks_} * tiles_per_block)
+      throw std::runtime_error(
+        "Device CBC: an angle set has an unsupported angle-group stride of " +
+        std::to_string(stride) + " for a fused launch.");
+    plan.num_ranges = row_streamed ? static_cast<unsigned int>(directions) : 1;
+    plan.range_size = row_streamed ? groups : static_cast<unsigned int>(stride);
+    plan.tiles_per_cell = static_cast<unsigned int>(tiles);
   }
+
+  std::string name;
+  if (row_streamed)
+  {
+    name = rows.name;
+    launch_functions_ = CBCDRowSweepLaunches(rows.shape, rows.packed);
+    for (std::size_t i = 0; i < CBCD_NUM_LAUNCH_CLASSES; ++i)
+      tile_widths_[i] = GetRowTileWidths(
+        rows, [&](unsigned int lanes) { return CBCDRowResidentBlocks(rows.shape, lanes)[i]; });
+  }
+  else
+  {
+    tile_widths_.fill({{ROW_WAVE_SIZE, 0}});
+    std::array<unsigned int, CBCD_NUM_LAUNCH_CLASSES> resident{};
+    launch_functions_ = CBCDFixedSweepLaunches(ndofs, time_dependent_);
+    if (launch_functions_.back() != nullptr)
+    {
+      name = "fixed-DOF kernel for " + std::to_string(ndofs) + "-DOF cells";
+      resident = CBCDFixedResidentBlocks(ndofs, time_dependent_);
+    }
+    else
+    {
+      name = "runtime DOF dispatch for a local maximum of " + std::to_string(max_num_cell_dofs_);
+      const auto SelectRange = [&]<std::size_t launch_class>()
+      {
+        const auto kernel = time_dependent_
+                              ? SelectCBCDRangeKernel<launch_class, true>(max_num_cell_dofs_)
+                              : SelectCBCDRangeKernel<launch_class>(max_num_cell_dofs_);
+        launch_functions_[launch_class] = kernel.launch;
+        resident[launch_class] = kernel.resident_blocks(CBCD_DYNAMIC_SHARED_BYTES);
+      };
+      SelectRange.template operator()<0>();
+      SelectRange.template operator()<1>();
+    }
+    // Tiles of one lane leave no idle lanes in a launch that fills the device.
+    if (uniform and
+        std::ranges::any_of(angle_set_launches_,
+                            [](const auto& plan) { return plan.range_size < ROW_WAVE_SIZE; }))
+    {
+      const std::uint64_t units = crb::get_num_compute_units(crb::get_current_device());
+      for (std::size_t i = 0; i < resident.size(); ++i)
+        if (const auto blocks = units * resident[i]; blocks != 0)
+          tile_widths_[i] = {{ROW_WAVE_SIZE, blocks}, {1, blocks}};
+    }
+  }
+  // Each sweep worker can have a launch on the device at the same time.
+  const auto num_workers =
+    CBCD_NumSweepWorkers(angle_sets_.size(), problem_.GetGPUCBCSweepWorkers());
+  for (auto& widths : tile_widths_)
+    for (auto& width : widths)
+      if (width.resident_blocks != 0)
+        width.resident_blocks = std::max<std::uint64_t>(width.resident_blocks / num_workers, 1);
+  log.LogAllVerbose1() << "Device CBC: groupset " << groupset.id << ": " << name << ", tile widths "
+                       << tile_widths_.back().back().lanes << " to "
+                       << tile_widths_.back().front().lanes;
+}
+
+void
+CBCDSweepChunk::BuildLanes(const LBSGroupset& groupset,
+                           const std::vector<CBCD_FLUDS*>& fluds_by_angle_set)
+{
+  const auto num_angle_sets = angle_sets_.size();
+  const auto message_size = problem_.GetOptions().max_mpi_message_size;
+  const auto num_workers = CBCD_NumSweepWorkers(num_angle_sets, problem_.GetGPUCBCSweepWorkers());
+  async_comm_ =
+    std::make_unique<CBCD_AsynchronousCommunicator>(fluds_by_angle_set,
+                                                    groupset.id,
+                                                    angle_sets_.front()->GetSweepCommunicator(),
+                                                    num_workers,
+                                                    message_size);
+  const auto num_destination_peers = async_comm_->GetNumDestinationPeers();
+  for (std::size_t worker = 0; worker < num_workers; ++worker)
+  {
+    lanes_.push_back(std::make_unique<FusedLane>());
+    lanes_.back()->destinations.resize(num_destination_peers);
+  }
+}
+
+PsiLocalStorage*
+CBCDSweepChunk::GetAngularFluxStore()
+{
+  if (not time_dependent_)
+    return SweepChunk::GetAngularFluxStore();
+  return transient_angular_flux_.GetStore(*this);
+}
+
+void
+CBCDSweepChunk::SetDestinationsFromAngularFlux(const AngleAggregation& angle_agg)
+{
+  if (not time_dependent_)
+  {
+    SweepChunk::SetDestinationsFromAngularFlux(angle_agg);
+    return;
+  }
+  transient_angular_flux_.RebuildDestinations(*this, angle_agg, problem_.GetTheta());
 }
 
 void
@@ -79,24 +335,374 @@ CBCDSweepChunk::CopyDestinationPsiToHost()
 }
 
 void
-CBCDSweepChunk::Sweep(const std::vector<std::uint32_t>& cell_local_ids, std::size_t angle_set_id)
+CBCDSweepChunk::StartCommunicator()
 {
-  auto* fluds = fluds_list_[angle_set_id];
-  auto& stream = streams_list_[angle_set_id];
-  auto& host_cell_local_ids = fluds->GetLocalCellIDs();
-  std::copy(cell_local_ids.begin(), cell_local_ids.end(), host_cell_local_ids.begin());
-  const auto& args = kernel_args_list_[angle_set_id];
-  crb::Dim3 block_size = block_sizes_[angle_set_id];
-  auto num_ready_cells = static_cast<unsigned int>(cell_local_ids.size());
-  unsigned int grid_size_x = grid_size_x_list_[angle_set_id];
-  unsigned int grid_size_y = (num_ready_cells + block_size.y - 1) / block_size.y;
-  crb::Dim3 grid_size(grid_size_x, grid_size_y);
-  auto* host_cell_local_ids_data = host_cell_local_ids.data();
+  for (auto* angle_set : angle_sets_)
+    angle_set->SetCommunicator(*async_comm_);
+  async_comm_->Start();
+}
+
+void
+CBCDSweepChunk::StopCommunicator()
+{
+  async_comm_->Stop();
+}
+
+void
+CBCDSweepChunk::PollLane(const std::size_t worker_id)
+{
+  auto& lane = *lanes_[worker_id];
+  lane.Poll();
+  if (not lane.completed or lane.submitted_destination_peers.empty())
+    return;
+
+  CALI_CXX_MARK_SCOPE("CBCDSweepChunk::PublishCompletedFaces");
+  auto& comm = *async_comm_;
+  for (const auto peer : lane.submitted_destination_peers)
+    comm.PublishFaces(peer, worker_id, lane.destinations[peer].next_face);
+  lane.submitted_destination_peers.clear();
+}
+
+void
+CBCDSweepChunk::PrepareDeviceSweep()
+{
+  if (time_dependent_)
+    destination_psi_.CopyToDeviceIfHostChanged(groupset_.id);
+  if (has_delayed_boundary_flux_)
+    problem_.GetBoundaryCarrier()->UploadCBCDDelayedFlux(groupset_.id);
+  RefreshKernelArguments();
+}
+
+void
+CBCDSweepChunk::RefreshKernelArguments()
+{
+  CALI_CXX_MARK_SCOPE("CBCDSweepChunk::RefreshKernelArguments");
+
+  host_arguments_.clear();
+  auto* store = GetAngularFluxStore();
+  for (std::size_t angle_set_id = 0; angle_set_id < angle_sets_.size(); ++angle_set_id)
+  {
+    host_arguments_.emplace_back(problem_,
+                                 groupset_,
+                                 *angle_sets_[angle_set_id],
+                                 *angle_set_launches_[angle_set_id].fluds,
+                                 IsSurfaceSourceActive());
+    gpu_kernel::SetAngularFluxArguments(host_arguments_.back(),
+                                        problem_,
+                                        store,
+                                        groupset_.id,
+                                        angle_sets_[angle_set_id]->GetAngleIndices().front(),
+                                        time_dependent_,
+                                        include_rhs_time_term_);
+  }
+  crb::copy(device_arguments_, host_arguments_, host_arguments_.size());
+}
+
+void
+CBCDSweepChunk::ExchangeLaggedFaces()
+{
+  detail::RunSweepCollectiveSequence([&] { lagged_exchange_->Exchange(); },
+                                     "Device CBC lagged exchange");
+}
+
+void
+CBCDSweepChunk::AddBatchSlot(const std::size_t worker_id,
+                             const std::size_t angle_set_id,
+                             const std::uint32_t* local_cell_ids,
+                             const std::uint32_t num_ready_cells)
+{
+  AddBatchSlotImpl<false>(worker_id, angle_set_id, local_cell_ids, num_ready_cells);
+}
+
+void
+CBCDSweepChunk::AddLaggedBatchSlot(const std::size_t worker_id,
+                                   const std::size_t angle_set_id,
+                                   const std::uint32_t* local_cell_ids,
+                                   const std::uint32_t num_ready_cells)
+{
+  AddBatchSlotImpl<true>(worker_id, angle_set_id, local_cell_ids, num_ready_cells);
+}
+
+template <bool lagged>
+[[gnu::always_inline]] inline void
+CBCDSweepChunk::AddBatchSlotImpl(const std::size_t worker_id,
+                                 const std::size_t angle_set_id,
+                                 const std::uint32_t* local_cell_ids,
+                                 const std::uint32_t num_ready_cells)
+{
+  using namespace gpu_kernel;
+  using Launch = CBCD_Launch;
+  auto& lane = *lanes_[worker_id];
+  const auto& launch = angle_set_launches_[angle_set_id];
+  auto& fluds = *launch.fluds;
+  const auto& common_data = fluds.GetCommonData();
+  const auto& outgoing_faces = common_data.GetOutgoingNonlocalFaces();
+  const auto* incoming_offsets = fluds.GetIncomingPayloadOffsets();
+  const auto stride = fluds.GetStrideSize();
+
+  struct SlotSize
+  {
+    std::uint32_t cells = 0;
+    std::uint32_t entries = 0;
+    std::uint32_t incoming = 0;
+    std::uint32_t faces = 0;
+  };
+  const auto CountCells = [&](std::span<const std::uint32_t> cells,
+                              std::uint32_t limit,
+                              std::uint32_t num_free) -> SlotSize
+  {
+    auto [num_cells, num_entries, num_incoming, num_faces] = SlotSize{};
+    if (launch.has_remote_faces)
+    {
+      while (num_cells < limit)
+      {
+        std::uint64_t incoming = 0;
+        std::uint64_t outgoing = 0;
+        if (CBCDReadyCellHasRemoteFace(cells[num_cells]))
+          std::tie(incoming, outgoing) =
+            CountRemoteFaces<lagged>(common_data, CBCDReadyCellID(cells[num_cells]));
+        const auto faces = num_faces + incoming + outgoing;
+        const auto entries =
+          faces != 0 ? num_cells + 1 + faces : CBCDLocalCellEntries(num_cells + 1);
+        if (entries > num_free)
+          break;
+        ++num_cells;
+        num_entries = static_cast<std::uint32_t>(entries);
+        num_incoming += static_cast<std::uint32_t>(incoming);
+        num_faces = static_cast<std::uint32_t>(faces);
+      }
+    }
+    else
+    {
+      num_cells = limit;
+      num_entries = CBCDLocalCellEntries(limit);
+    }
+    return {num_cells, num_entries, num_incoming, num_faces};
+  };
+  const auto EncodeCells = [&](Launch& next,
+                               std::span<const std::uint32_t> cells,
+                               std::uint32_t first_entry,
+                               std::uint32_t num_incoming,
+                               std::uint32_t num_faces)
+  {
+    const auto num_cells = cells.size();
+    auto* cell_data = next.words.data() + first_entry;
+    if (num_faces == 0)
+    {
+      for (std::uint32_t i = 0; i < num_cells; i += 2)
+        cell_data[i / 2] = EncodeCBCDLocalCells(
+          CBCDReadyCellID(cells[i]), i + 1 < num_cells ? CBCDReadyCellID(cells[i + 1]) : 0);
+    }
+    else
+    {
+      auto* incoming_payload_offsets = cell_data + num_cells;
+      auto* outgoing_payload_offsets = incoming_payload_offsets + num_incoming;
+      std::uint32_t first_incoming = 0;
+      std::uint32_t first_outgoing = 0;
+      for (std::uint32_t i = 0; i < num_cells; ++i)
+      {
+        const auto cell = CBCDReadyCellID(cells[i]);
+        cell_data[i] = Launch::EncodeCellData(cell, first_incoming, first_outgoing);
+        if (not CBCDReadyCellHasRemoteFace(cells[i]))
+          continue;
+        const auto incoming_begin = common_data.GetIncomingNonlocalFaceBegin(cell);
+        const auto incoming_end = common_data.GetIncomingNonlocalFaceBegin(cell + 1);
+        if (incoming_begin != incoming_end)
+          std::copy(incoming_offsets + incoming_begin,
+                    incoming_offsets + incoming_end,
+                    incoming_payload_offsets + first_incoming);
+        first_incoming += incoming_end - incoming_begin;
+        if constexpr (lagged)
+        {
+          const auto [begin, end] =
+            common_data.GetLaggedRemoteFaceRange(FaceDirection::INCOMING, cell);
+          const auto base = fluds.GetLaggedRemoteBank()->incoming_begin;
+          const auto& offsets = fluds.GetLaggedIncomingOffsets();
+          for (auto f = begin; f < end; ++f)
+            incoming_payload_offsets[first_incoming++] = base + offsets[f];
+        }
+        const auto outgoing_end = common_data.GetOutgoingNonlocalFaceBegin(cell + 1);
+        for (auto f = common_data.GetOutgoingNonlocalFaceBegin(cell); f < outgoing_end; ++f)
+        {
+          const auto& face = outgoing_faces[f];
+          const auto destination_peer = fluds.GetOutgoingBankRange(face.destination_index);
+          auto& values = lane.destinations[destination_peer].values;
+          if (values == 0)
+            lane.destination_peers.push_back(destination_peer);
+          outgoing_payload_offsets[first_outgoing] = values;
+          const auto num_values = std::size_t{face.num_face_nodes} * stride;
+          lane.outgoing_faces.push_back(
+            {static_cast<std::uint32_t>(lane.num_launches - 1),
+             static_cast<std::uint32_t>(outgoing_payload_offsets + first_outgoing -
+                                        next.words.data()),
+             destination_peer,
+             {static_cast<std::uint32_t>(angle_set_id),
+              face.destination_face_index,
+              0,
+              num_values}});
+          ++first_outgoing;
+          values += num_values;
+        }
+        if constexpr (lagged)
+        {
+          const auto [begin, end] =
+            common_data.GetLaggedRemoteFaceRange(FaceDirection::OUTGOING, cell);
+          const auto& offsets = fluds.GetLaggedOutgoingOffsets();
+          for (auto f = begin; f < end; ++f)
+            outgoing_payload_offsets[first_outgoing++] = offsets[f];
+        }
+      }
+    }
+  };
+
+  const auto LaunchBlocks = [](const Launch& l) -> std::uint64_t
+  { return l.num_slots == 0 ? 0 : l.GetSlotBlockEnd(l.num_slots - 1); };
+  auto cells = std::span(local_cell_ids, num_ready_cells);
+  while (not cells.empty())
+  {
+    auto first_cell_entries = std::uint64_t{1};
+    const bool remote = launch.has_remote_faces and CBCDReadyCellHasRemoteFace(cells[0]);
+    if (remote)
+    {
+      const auto [incoming, outgoing] =
+        CountRemoteFaces<lagged>(common_data, CBCDReadyCellID(cells[0]));
+      first_cell_entries += incoming + outgoing;
+    }
+    if (lane.num_launches == 0 or
+        not Launch::Fits(lane.launches[lane.num_launches - 1].num_slots + std::uint64_t{1},
+                         lane.launches[lane.num_launches - 1].num_entries + first_cell_entries) or
+        (max_launch_blocks_ - LaunchBlocks(lane.launches[lane.num_launches - 1])) *
+            tiles_per_block <
+          launch.tiles_per_cell)
+    {
+      if (lane.num_launches == lane.launches.size())
+        lane.launches.emplace_back();
+      auto& next = lane.launches[lane.num_launches++];
+      next.num_slots = 0;
+      next.num_entries = 0;
+    }
+    auto& next = lane.launches[lane.num_launches - 1];
+
+    const std::uint64_t block_begin = LaunchBlocks(next);
+    const std::uint64_t max_cells =
+      (max_launch_blocks_ - block_begin) * tiles_per_block / launch.tiles_per_cell;
+    const auto num_free =
+      static_cast<std::uint32_t>(Launch::FreeWords(next.num_slots + 1, next.num_entries));
+    // Two packed local cell IDs per metadata entry.
+    constexpr std::uint64_t local_cells_per_entry = 2;
+    const auto limit = static_cast<std::uint32_t>(
+      std::min({max_cells, std::uint64_t{cells.size()}, local_cells_per_entry * num_free}));
+    const auto [num_cells, num_entries, num_incoming, num_faces] =
+      CountCells(cells, limit, num_free);
+    assert(num_cells != 0);
+    const auto first_entry = Launch::num_words - next.num_entries - num_entries;
+    EncodeCells(next, cells.first(num_cells), first_entry, num_incoming, num_faces);
+
+    const auto block_end =
+      block_begin + CountRowBlocks(num_cells, launch.num_ranges, launch.range_size, ROW_WAVE_SIZE);
+    next.SetSlot(next.num_slots++,
+                 {static_cast<std::uint32_t>(block_end),
+                  first_entry,
+                  num_cells,
+                  num_faces == 0 ? CBCD_LOCAL_ONLY : num_incoming,
+                  static_cast<std::uint32_t>(angle_set_id),
+                  ROW_WAVE_SIZE});
+    next.num_entries += num_entries;
+    cells = cells.subspan(num_cells);
+  }
+}
+
+void
+CBCDSweepChunk::SetTileWidth(gpu_kernel::CBCD_Launch& launch, std::size_t launch_class) const
+{
+  using namespace gpu_kernel;
+  const auto CountSlotBlocks = [&](const CBCD_BatchSlot& slot, unsigned int lanes)
+  {
+    const auto& plan = angle_set_launches_[slot.angle_set_id];
+    return CountRowBlocks(slot.num_cells, plan.num_ranges, plan.range_size, lanes);
+  };
+  const auto tile_width = SelectRowTileWidth(tile_widths_[launch_class],
+                                             threshold,
+                                             [&](unsigned int lanes)
+                                             {
+                                               std::uint64_t blocks = 0;
+                                               for (std::uint32_t j = 0; j < launch.num_slots; ++j)
+                                                 blocks +=
+                                                   CountSlotBlocks(launch.GetSlot(j), lanes);
+                                               return blocks;
+                                             });
+  if (tile_width == ROW_WAVE_SIZE)
+    return;
+  std::uint32_t block_end = 0;
+  for (std::uint32_t j = 0; j < launch.num_slots; ++j)
+  {
+    auto slot = launch.GetSlot(j);
+    block_end += static_cast<std::uint32_t>(CountSlotBlocks(slot, tile_width));
+    slot.block_end = block_end;
+    slot.tile_width = tile_width;
+    launch.SetSlot(j, slot);
+  }
+}
+
+void
+CBCDSweepChunk::SubmitFusedLaunch(const std::size_t worker_id)
+{
+  auto& lane = *lanes_[worker_id];
+  if (lane.in_flight or lane.num_launches == 0)
+    return;
+  assert(lane.submitted_destination_peers.empty());
+  CALI_CXX_MARK_SCOPE("CBCDSweepChunk::SubmitFusedLaunch");
+  auto& outgoing_bank = *angle_set_launches_.front().fluds->GetNonLocalOutgoingPsiBank();
+  for (const auto peer : lane.destination_peers)
+  {
+    auto& destination = lane.destinations[peer];
+    destination.values = outgoing_bank.Reserve(peer, destination.values);
+    const auto space = async_comm_->GetOutgoingFaceSpace(peer, worker_id);
+    destination.next_face = space.data();
+    destination.end = space.data() + space.size();
+  }
+  for (const auto& face : lane.outgoing_faces)
+  {
+    auto& destination = lane.destinations[face.destination_peer];
+    auto& payload_offset = lane.launches[face.launch].words[face.data_entry];
+    payload_offset += destination.values;
+    auto record = face.record;
+    record.offset = payload_offset;
+    assert(destination.next_face != destination.end);
+    *destination.next_face = record;
+    ++destination.next_face;
+  }
+  lane.outgoing_faces.clear();
+  for (const auto peer : lane.destination_peers)
+    lane.destinations[peer].values = 0;
+  const auto* arguments = device_arguments_.get();
+  // Each lane must wait once per source evaluation, before its first launch.
+  problem_.WaitForDeviceSource(lane.stream, lane.source_wait);
 #if defined(SYCL_LANGUAGE_VERSION) && defined(__INTEL_LLVM_COMPILER)
-  stream.synchronize();
+  lane.upload_launches.swap(lane.launches);
+  auto& launches = lane.upload_launches;
+#else
+  auto& launches = lane.launches;
 #endif
-  crb::KernelLauncher<gpu_kernel::SweepKernel<SweepKind::CBC>>(grid_size, block_size, 0, stream)(
-    args, host_cell_local_ids_data, num_ready_cells);
+  for (std::size_t i = 0; i < lane.num_launches; ++i)
+  {
+    auto& launch = launches[i];
+    const auto launch_class = gpu_kernel::GetCBCDLaunchClass(
+      gpu_kernel::CBCD_LAUNCH_BYTES, launch.num_slots, launch.num_entries);
+    SetTileWidth(launch, launch_class);
+#if defined(SYCL_LANGUAGE_VERSION) && defined(__INTEL_LLVM_COMPILER)
+    lane.stream.memcpy(lane.device_launch.get(), &launch, sizeof(launch));
+    gpu_kernel::CBCD_LaunchStream stream{lane.stream, lane.device_launch.get(), lane.grid_blocks};
+#else
+    auto& stream = lane.stream;
+#endif
+    launch_functions_[launch_class](launch, arguments, stream);
+  }
+  // Record after the final launch so retirement can publish its flux buffers to MPI.
+  lane.stream.record_event(lane.completion_event);
+  lane.submitted_destination_peers.swap(lane.destination_peers);
+  lane.num_launches = 0;
+  lane.in_flight = true;
 }
 
 } // namespace opensn

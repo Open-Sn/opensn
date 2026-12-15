@@ -36,9 +36,6 @@ to_bool(SweepKind k)
   return k == SweepKind::AAH;
 }
 
-template <SweepKind k>
-using NodeIndexType = std::conditional_t<to_bool(k), AAHD_NodeIndex, CBCD_NodeIndex>;
-
 /// Arguments for AAHD and CBCD kernels
 template <SweepKind k>
 struct Arguments
@@ -81,10 +78,22 @@ struct Arguments
     // Copy groupset data to GPU
     if constexpr (k == SweepKind::AAH)
       boundary_offset = angle_set.GetDeviceBoudnaryOffset();
+    else
+      boundary_offset = fluds.GetDeviceChainAddresses();
     // Copy FLUDS data to GPU and retrieve the pointer set
     flud_data = fluds.GetDevicePointerSet();
     flud_index = fluds.GetCommonData().GetDeviceIndex();
     // Copy surface source active
+  }
+
+  /**
+   * Get the addresses of the received chains (CBC only).
+   * \return Device pointer to one encoded address per chain.
+   */
+  __CRB_DEVICE_FUNC__ double* GetChainAddresses() const
+    requires(k == SweepKind::CBC)
+  {
+    return boundary_offset;
   }
 
   // Mesh and quadrature
@@ -97,7 +106,9 @@ struct Arguments
   double* __restrict__ boundary = nullptr;
   // Angle set
   const std::uint32_t* __restrict__ directions = nullptr;
-  const std::uint64_t* __restrict__ boundary_offset = nullptr;
+  /// AAH boundary offsets or the CBC addresses of received chains.
+  std::conditional_t<to_bool(k), const std::uint64_t*, double*> __restrict__ boundary_offset =
+    nullptr;
   std::uint32_t angleset_size = 0;
   // Group set
   /// Flux-moment index of node 0, moment 0, and the groupset's first group.
@@ -220,5 +231,9 @@ SetAngularFluxArguments(Arguments<k>& args,
     args.include_rhs_time_term = include_rhs_time_term;
   }
 }
+static_assert(std::is_trivially_copyable_v<Arguments<SweepKind::AAH>> and
+              std::is_trivially_copyable_v<Arguments<SweepKind::CBC>>);
+static_assert(sizeof(Arguments<SweepKind::CBC>) - sizeof(CBCD_FLUDSPointerSet) ==
+              sizeof(Arguments<SweepKind::AAH>) - sizeof(AAHD_FLUDSPointerSet));
 
 } // namespace opensn::gpu_kernel
