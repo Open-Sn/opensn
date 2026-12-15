@@ -114,7 +114,7 @@ SPDS::PopulateCellRelationships(
   const SPDSFaceNeighborInfoVec& face_info,
   std::vector<int>& location_dependencies,
   std::vector<int>& location_successors,
-  std::vector<std::vector<std::pair<std::uint32_t, double>>>& cell_successors)
+  std::span<std::vector<std::pair<std::uint32_t, double>>> cell_successors)
 {
 
   constexpr auto FOPARALLEL = FaceOrientation::PARALLEL;
@@ -189,7 +189,6 @@ SPDS::PopulateCellRelationships(
     size_t f = 0;
     for (auto& face : cell->faces)
     {
-      const double mu = omega.Dot(face.normal);
       // If outgoing determine if it is to a local cell
       if (cell_face_orientations_[cell->local_id][f] == FOOUTGOING)
       {
@@ -199,9 +198,12 @@ SPDS::PopulateCellRelationships(
           // If it is in the current location
           if (face_info[cell->local_id][f].neighbor_local)
           {
-            const auto weight = mu * face.area;
-            cell_successors[cell->local_id].emplace_back(
-              face_info[cell->local_id][f].neighbor_local_id, weight);
+            if (not cell_successors.empty())
+            {
+              const auto weight = omega.Dot(face.normal) * face.area;
+              cell_successors[cell->local_id].emplace_back(
+                face_info[cell->local_id][f].neighbor_local_id, weight);
+            }
           }
           else
             location_successors.push_back(face_info[cell->local_id][f].neighbor_partition_id);

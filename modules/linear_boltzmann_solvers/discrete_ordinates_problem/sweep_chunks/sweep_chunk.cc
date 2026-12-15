@@ -308,6 +308,32 @@ SweepChunk::MassWeightedSourceNode(const CellLBSView& cell_transport_view) const
 }
 
 void
+SweepChunk::ReserveSweepBuffers()
+{
+  if (mass_source_storage_)
+  {
+    mass_source_storage_->Acquire(this, mass_source_size_);
+    mass_source_storage_->Release(this);
+  }
+  if (compact_groupset_moments_)
+  {
+    const auto size = num_node_moments_ * groupset_.GetNumGroups();
+    if (not mass_source_storage_)
+      compact_source_.reserve(size);
+    compact_phi_.reserve(size);
+  }
+}
+
+void
+SweepChunk::FreeSweepBuffers()
+{
+  if (mass_source_storage_)
+    mass_source_storage_->FreeUnused();
+  SimdVector<double>().swap(compact_source_);
+  SimdVector<double>().swap(compact_phi_);
+}
+
+void
 SweepChunk::BeginSweep()
 {
   const std::size_t gs_size = groupset_.GetNumGroups();
@@ -360,8 +386,8 @@ SweepChunk::EndSweep()
   for (std::size_t k = 0; k < num_node_moments_; ++k)
     std::copy_n(
       &compact_phi_[k * gs_size], gs_size, &destination_phi_[groupset_base_ + k * moment_stride_]);
-  SimdVector<double>().swap(compact_source_);
-  SimdVector<double>().swap(compact_phi_);
+  compact_source_.clear();
+  compact_phi_.clear();
 }
 
 SweepChunk::GroupsetMoments

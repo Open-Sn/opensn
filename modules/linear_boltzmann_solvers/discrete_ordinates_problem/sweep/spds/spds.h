@@ -153,14 +153,14 @@ protected:
    * returned by BuildSPDSFaceNeighborInfo().
    * \param location_dependencies Location dependencies.
    * \param location_successors Location successors.
-   * \param cell_successors Cell successors.
+   * \param cell_successors Cell successors, or an empty span to omit weighted local edges.
    */
   void PopulateCellRelationships(
     const Vector3& omega,
     const SPDSFaceNeighborInfoVec& face_info,
     std::vector<int>& location_dependencies,
     std::vector<int>& location_successors,
-    std::vector<std::vector<std::pair<std::uint32_t, double>>>& cell_successors);
+    std::span<std::vector<std::pair<std::uint32_t, double>>> cell_successors);
 
 protected:
   /// Angular direction vector.

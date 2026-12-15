@@ -15,6 +15,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
 #include "framework/utils/error.h"
 #include "framework/utils/caliper_scopes.h"
+#include "framework/mpi/sweep_communicator.h"
 #include "framework/runtime.h"
 #include "caliper/cali.h"
 #include <algorithm>
@@ -56,6 +57,11 @@ DiscreteOrdinatesProblem::InitializeSweepDataStructures()
                                          *discretization_,
                                          grid_nodal_mappings_,
                                          GetSweepSetupThreads());
+
+  // All ranks must agree on groupsets and cycle settings before this collective.
+  if (sweep_type_ == "CBC" and not use_gpus_ and
+      std::ranges::any_of(groupsets_, [](const auto& groupset) { return groupset.allow_cycles; }))
+    sweep_communicator_->EnableDelayedMessages();
 
   quadrature_unq_so_grouping_map_ = std::move(sweep_runtime.quadrature_unq_so_grouping_map);
   quadrature_spds_map_ = std::move(sweep_runtime.quadrature_spds_map);
@@ -152,25 +158,23 @@ DiscreteOrdinatesProblem::InitFluxDataStructures(LBSGroupset& groupset)
 
   const size_t gs_num_grps = groupset.GetNumGroups();
 
-  // Passing the sweep boundaries to the angle aggregation
+  const auto sweep_kind = ParseSweepKind(sweep_type_, GetName());
+  const bool host_cbc = sweep_kind == SweepKind::CBC and not use_gpus_;
+  const int message_size = options_.max_mpi_message_size;
+  std::shared_ptr<SweepSendWindow> send_window;
   groupset.angle_agg = std::make_shared<AngleAggregation>(
     groupset, sweep_boundaries_, groupset.quadrature, grid_, options_.csda_enabled);
-
-  // The angle sets of the groupset share one limit on posted sweep sends.
-  auto send_window = std::make_shared<SweepSendWindow>(options_.max_mpi_outstanding_sends);
+  send_window = std::make_shared<SweepSendWindow>(options_.max_mpi_outstanding_sends);
 
   size_t angle_set_id = 0;
-  for (const auto& so_grouping : unique_so_groupings)
+  const auto build_angle_set = [&](std::vector<std::size_t> angle_indices)
   {
-    const size_t master_dir_id = so_grouping.front();
-    const size_t so_id = dir_id_to_so_map.at(master_dir_id);
+    const size_t so_id = dir_id_to_so_map.at(angle_indices.front());
 
     const auto& sweep_ordering = quadrature_spds_map_[groupset.quadrature][so_id];
     const auto& fluds_common_data = *quadrature_fluds_commondata_map_[groupset.quadrature][so_id];
 
-    std::vector<size_t> angle_indices(so_grouping.begin(), so_grouping.end());
-
-    switch (ParseSweepKind(sweep_type_, GetName()))
+    switch (sweep_kind)
     {
       case SweepKind::AAH:
       {
@@ -230,12 +234,10 @@ DiscreteOrdinatesProblem::InitFluxDataStructures(LBSGroupset& groupset)
         }
         else
         {
-          fluds =
-            std::make_shared<CBC_FLUDS>(gs_num_grps,
-                                        angle_indices.size(),
-                                        dynamic_cast<const CBC_FLUDSCommonData&>(fluds_common_data),
-                                        groupset.psi_uk_man_,
-                                        *discretization_);
+          fluds = std::make_shared<CBC_FLUDS>(
+            gs_num_grps,
+            angle_indices.size(),
+            dynamic_cast<const CBC_FLUDSCommonData&>(fluds_common_data));
         }
 
         std::shared_ptr<AngleSet> angle_set;
@@ -251,20 +253,32 @@ DiscreteOrdinatesProblem::InitFluxDataStructures(LBSGroupset& groupset)
         }
         else
         {
-          angle_set = std::make_shared<CBC_AngleSet>(angle_set_id++,
-                                                     groupset,
-                                                     *sweep_ordering,
-                                                     fluds,
-                                                     angle_indices,
-                                                     sweep_boundaries_,
-                                                     *sweep_communicator_);
+          angle_set = std::make_shared<CBC_AngleSet>(
+            angle_set_id++,
+            groupset,
+            *sweep_ordering,
+            fluds,
+            angle_indices,
+            sweep_boundaries_,
+            CBCMessageLimits{.ordinary_bytes = message_size, .delayed_bytes = message_size},
+            *sweep_communicator_);
         }
 
         groupset.angle_agg->GetAngleSetGroups().push_back(angle_set);
         break;
       }
     }
-  } // for so_grouping
+  };
+
+  if (host_cbc and groupset.angleagg_method == AngleAggregationType::SINGLE and
+      unique_so_groupings.size() < groupset.quadrature->GetNumAngles())
+  {
+    for (std::size_t direction = 0; direction < groupset.quadrature->GetNumAngles(); ++direction)
+      build_angle_set({direction});
+  }
+  else
+    for (const auto& so_grouping : unique_so_groupings)
+      build_angle_set(so_grouping);
 
   groupset.angle_agg->BuildDirnumToAnglesetMap();
 

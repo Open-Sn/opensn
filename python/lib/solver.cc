@@ -1484,7 +1484,11 @@ WrapLBS(py::module& slv)
           - gmres_restart_interval: int, default=30
               GMRES restart interval, if GMRES is used.
           - allow_cycles: bool, default=True
-              Whether cyclic dependencies are allowed in sweeps.
+              Groupsets that share a quadrature object must use the same value.
+              Enable cycle breaking in host AAH and CBC sweeps. Host CBC lags selected faces in
+              cell cycles. An acyclic cell graph needs no cuts if the rank graph has cycles.
+              With False, CBC rejects a cell cycle on every rank during setup.
+              GPU CBC cannot break cycles.
           - apply_wgdsa: bool, default=False
               Enable within-group DSA for this groupset. After each groupset iteration, one
               diffusion solve corrects the scalar flux of every group of the groupset. The
@@ -1617,8 +1621,11 @@ WrapLBS(py::module& slv)
     options : Dict, default={}
         A block of optional configuration parameters, including:
           - max_mpi_message_size: int, default=4194304
-              Maximum size in bytes of one sweep MPI message. Larger angular-flux transfers
-              are split into messages of at most this size.
+              The minimum is 1024 bytes, including the OpenSn message header where present.
+              Maximum size in bytes of one sweep MPI message. The sweep splits larger angular
+              flux transfers into messages that meet the limit.
+              Ordinary host CBC messages use the limit of the sending rank.
+              Delayed host CBC chunks use the minimum limit across all ranks.
           - max_mpi_outstanding_sends: int, default=0
               Maximum number of sweep MPI sends that each rank may have posted and not yet
               completed. Further messages wait until earlier ones complete, and an angle set
@@ -2224,7 +2231,8 @@ WrapLBS(py::module& slv)
           - gmres_restart_interval: int, default=30
               GMRES restart interval, if GMRES is used.
           - allow_cycles: bool, default=True
-              Whether cyclic dependencies are allowed in sweeps.
+              Groupsets that share a quadrature object must use the same value.
+              Enable cycle breaking when the selected sweep type permits it.
           - apply_wgdsa: bool, default=False
               Enable within-group DSA for this groupset. After each groupset iteration, one
               diffusion solve corrects the scalar flux of every group of the groupset. The
@@ -2354,6 +2362,9 @@ WrapLBS(py::module& slv)
           - max_mpi_message_size: int, default=4194304
               Maximum size in bytes of one sweep MPI message. Larger angular-flux transfers
               are split into messages of at most this size.
+              The minimum is 1024 bytes, including the OpenSn message header where present.
+              Ordinary host CBC messages use the limit of the sending rank.
+              Delayed host CBC chunks use the minimum limit across all ranks.
           - max_mpi_outstanding_sends: int, default=0
               Maximum number of sweep MPI sends that each rank may have posted and not yet
               completed. Further messages wait until earlier ones complete, and an angle set
@@ -2465,9 +2476,10 @@ WrapLBS(py::module& slv)
             Use a nonnegative integer. Zero uses the OpenSn thread count, which defaults to one.
     sweep_type : str, optional
         The sweep type to use: ``AAH`` (the default) or ``CBC`` in RZ and 1D spherical
-        geometry on the CPU. CBC requires an acyclic spatial sweep graph. Both use the
-        same angular redistribution and boundary treatment. Time-dependent mode is not
-        supported for curvilinear problems.
+        geometry on the CPU. Both use the same angular redistribution and boundary
+        treatment. Both break cycles in the sweep graph as the groupset option
+        ``allow_cycles`` sets. Time-dependent mode is not supported for curvilinear
+        problems.
     )"
   );
 }
@@ -3563,11 +3575,13 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
 
     Wrapper of :cpp:class:`opensn::SCDSAAcceleration`.
 
-    Requires a single groupset and, with the AAH sweep, ``l_max_its`` greater than one.
-    ``sdm='pwlc'`` is not supported in 1D spherical geometry. The owning solver checks these
-    requirements in ``Initialize()``. With ``l_max_its`` greater than one, each power iteration
-    performs one sweep after the groupset solve to form the scalar-flux change, i.e. one sweep more
-    than ``l_max_its``.
+    This method requires one groupset. AAH requires ``l_max_its`` greater than one.
+    CBC has the same requirement if any rank has delayed angular DOFs. Otherwise, CBC permits ``l_max_its=1``.
+    This method does not support ``sdm='pwlc'`` in 1D spherical geometry.
+    The owning solver checks these requirements collectively in ``Initialize()``.
+    The solver raises a ``ValueError`` on every rank if the configuration is invalid.
+    With ``l_max_its`` greater than one, each power iteration sweeps once after the groupset solve to compute
+    the scalar-flux change. The iteration uses at most one more sweep than ``l_max_its``.
     )"
   );
   scdsa_acceleration.def(
@@ -3616,8 +3630,10 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
 
     Requires a single groupset, isotropic (P0) scattering, ``options.save_angular_flux=True``,
     only vacuum and reflecting boundaries (an isotropic boundary is rejected even with zero
-    strength), and, with the AAH sweep, ``l_max_its`` greater than one. The owning solver checks
-    these requirements in ``Initialize()``.
+    strength). AAH requires ``l_max_its`` greater than one.
+    CBC has the same requirement if any rank has delayed angular DOFs. Otherwise, CBC permits ``l_max_its=1``.
+    The owning solver checks these requirements collectively in ``Initialize()``.
+    The solver raises a ``ValueError`` on every rank if the configuration is invalid.
 
     SMM returns the eigenvalue of its low-order problem, which differs from the transport
     eigenvalue by the error of the low-order discretization. A power iteration with SMM therefore
