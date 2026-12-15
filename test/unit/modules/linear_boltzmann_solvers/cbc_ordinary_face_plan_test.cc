@@ -71,13 +71,13 @@ MaximumLiveFaces(unsigned int tasks, std::span<const CBCOrdinaryFace> faces)
   std::size_t maximum = 0;
   for (unsigned int mask = 0; mask < (1U << tasks); ++mask)
   {
-    const auto complete = [mask](std::uint32_t task)
+    const auto Complete = [mask](std::uint32_t task)
     { return task == CBC_NO_FACE or (mask & (1U << task)) != 0; };
     std::size_t live = 0;
     bool legal = true;
     for (const auto& face : faces)
     {
-      const bool written = complete(face.producer), read = complete(face.reader);
+      const bool written = Complete(face.producer), read = Complete(face.reader);
       legal = legal and (written or not read);
       live += written and not read;
     }
@@ -122,14 +122,14 @@ TEST(CBCOrdinaryFacePlan, SeededMixedWidthDAGs)
     {
       SCOPED_TRACE(::testing::Message() << tasks << "/" << trial);
       std::vector<CBCOrdinaryFace> faces;
-      const auto width = [&] { return static_cast<std::uint16_t>(1 + random() % 8); };
+      const auto Width = [&] { return static_cast<std::uint16_t>(1 + random() % 8); };
       for (unsigned int u = 0; u < tasks; ++u)
         if (random() % 2)
-          faces.push_back({CBC_NO_FACE, u, width()});
+          faces.push_back({CBC_NO_FACE, u, Width()});
       for (unsigned int u = 0; u < tasks; ++u)
         for (unsigned int v = u + 1; v < tasks; ++v)
           if (random() % 3 == 0)
-            faces.push_back({u, v, width()});
+            faces.push_back({u, v, Width()});
 
       const auto plan = BuildCBCIncomingLocalFaceSlotPlan(tasks, faces);
       CheckChains(tasks, faces, plan);

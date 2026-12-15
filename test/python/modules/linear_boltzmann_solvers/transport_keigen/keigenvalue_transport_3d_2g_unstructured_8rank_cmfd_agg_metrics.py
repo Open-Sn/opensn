@@ -11,6 +11,9 @@ k-eigenvalue, a bounded accelerated sweep count, and the reported aggregation
 ratio, which depends only on the geometry.
 """
 
+# The reference k on the unstructured mesh is 1.0441134. The host AAH regression allows 5e-05
+# absolute error for iteration and rounding differences.
+
 import os
 import runpy
 

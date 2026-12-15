@@ -6,6 +6,9 @@
 acceleration, one groupset per transport group, and P1 transport moments.
 """
 
+# Splitting the groupsets preserves the qblock reference eigenvalue of 0.5028015. The host AAH
+# regression allows 5e-05 absolute error for iteration and rounding differences.
+
 import os
 import sys
 

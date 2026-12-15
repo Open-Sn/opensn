@@ -13,7 +13,10 @@ PRKE for this homogeneous case.
 
 PRKE_STK_PASS is 1 if the space-time fission-production ratio matches PRKE within 2%
 for t<=0.15.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The pass flag requires agreement with two-family point kinetics.
 
 import os
 import sys
@@ -159,6 +162,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     t_end = 0.15

@@ -7,8 +7,12 @@ Delayed precursor decay: 1D delayed system with source removal.
 Compute a steady-state with precursors, remove the external source, and
 advance one transient step. The flux ratio should roughly follow
 exp(-lambda*dt) for the single precursor group. PRECURSOR_DECAY_PASS is 1
-if the ratio matches within 20%.
+if the ratio matches within 0.2.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The pass flag allows 0.2 absolute error against continuous exponential decay. A single backward
+# Euler decay step alone would give 1 / (1 + lambda * dt).
 
 import math
 import os
@@ -106,6 +110,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     steady = SteadyStateSourceSolver(problem=phys)

@@ -31,6 +31,9 @@ Checks:
   DSA_LAG_1G_MAX_ERR, DSA_LAG_MG_MAX_ERR: max |phi / phi_exact - 1| over all nodes and groups.
 """
 
+# The uniform solution fixes the flux independently of acceleration. The 1e-09 limit allows for
+# iteration and roundoff errors.
+
 import os
 import sys
 import numpy as np

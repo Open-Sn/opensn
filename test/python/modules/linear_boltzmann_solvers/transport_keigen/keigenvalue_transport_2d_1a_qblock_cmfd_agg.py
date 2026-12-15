@@ -7,6 +7,9 @@
 Test: Final k-eigenvalue: 0.5969127
 """
 
+# Spatial aggregation preserves the converged k = 0.5969127. The host AAH regression allows 2e-06
+# absolute error for iteration and rounding differences.
+
 import os
 import sys
 

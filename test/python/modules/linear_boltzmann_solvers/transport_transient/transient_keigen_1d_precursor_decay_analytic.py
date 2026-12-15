@@ -38,7 +38,10 @@ family's decay.
 DECAY_ANALYTIC_PASS is 1 if the space-time flux matches this eigendecomposition-based
 closed-form solution within rel_tol for every recorded time step, and the late-time logarithmic
 decay rate matches the dominant eigenvalue of M.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The closed-form solution of the point kinetics equations is the reference.
 
 import math
 import os
@@ -178,6 +181,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     keigen = PowerIterationKEigenSolver(problem=problem, max_iters=200, k_tol=1.0e-12)

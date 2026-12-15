@@ -29,6 +29,9 @@ Checks:
   FSV_POINT_PROD_ERR, FSV_POINT_BALANCE: |production / S - 1| and |balance| / S.
 """
 
+# The slab and infinite-medium solutions set the reference currents and fluxes within the stated
+# discretization bounds.
+
 import math
 import os
 import sys

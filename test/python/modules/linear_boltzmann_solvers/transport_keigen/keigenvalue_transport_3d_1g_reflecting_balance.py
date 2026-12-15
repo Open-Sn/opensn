@@ -6,7 +6,11 @@
 The problem sets use_precursors=False, so it computes the prompt eigenvalue.
 Analytic k_inf = nu_p sigma_f / sigma_a = 0.6965 / 0.7 = 0.995 for the chosen cross sections.
 Balance table should close with k-normalized production.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The gold values are the reflecting limit k = 0.995 and zero net particle imbalance. The limits
+# of 1e-4 on k and 1e-8 on the balance allow for iteration and roundoff errors.
 
 import os
 import sys
@@ -73,6 +77,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": True,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     k_solver = PowerIterationKEigenSolver(

@@ -41,10 +41,6 @@ Options: ``case``, ``sweep_type`` ("AAH" or "CBC"), ``use_gpus``, ``fused_aao_sw
 ``sweep_setup_threads``.
 """
 
-# The gold is the host AAH result with allow_cycles=True. AAH may lag at rank boundaries and CBC
-# only at face cycles, so differences within the iteration tolerance are expected. Equal repeat
-# counts test determinism within a run. Particle balance independently tests the solution.
-
 import hashlib
 import math
 import os

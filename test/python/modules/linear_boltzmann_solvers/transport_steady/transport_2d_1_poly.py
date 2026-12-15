@@ -4,7 +4,12 @@
 """
 2D PWLD transport test with vacuum and Incident-isotropic bundary conditions
 Test: Max-value=0.50758 and 2.52527e-04
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The flux maxima of 0.50758 and 2.52527e-4 are earlier OpenSn results, not an independent
+# reference. The absolute limits of 1e-5 and 1e-8 allow for rounding and iteration error at the
+# scale of each maximum.
 
 import os
 import sys
@@ -75,7 +80,7 @@ if __name__ == "__main__":
                 "groups_from_to": (0, 62),
                 "angular_quadrature": pquad,
                 "inner_linear_method": "petsc_gmres",
-                "l_abs_tol": 1.0e-6,
+                "l_abs_tol": 1.0e-9,
                 "l_max_its": 300,
                 "gmres_restart_interval": 100,
             },
@@ -83,7 +88,7 @@ if __name__ == "__main__":
                 "groups_from_to": (63, num_groups - 1),
                 "angular_quadrature": pquad,
                 "inner_linear_method": "petsc_gmres",
-                "l_abs_tol": 1.0e-6,
+                "l_abs_tol": 1.0e-9,
                 "l_max_its": 300,
                 "gmres_restart_interval": 100,
             },
@@ -98,6 +103,7 @@ if __name__ == "__main__":
         boundary_conditions=[
             {"name": "xmin", "type": "isotropic", "group_strength": bsrc},
         ],
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
     ss_solver = SteadyStateSourceSolver(problem=phys, max_ags_iterations=1)
     ss_solver.Initialize()

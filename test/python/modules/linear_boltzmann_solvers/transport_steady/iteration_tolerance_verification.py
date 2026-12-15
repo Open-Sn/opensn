@@ -52,6 +52,8 @@ Checks:
   E and F.
 """
 
+# The bound on the remaining iteration error determines the pass flag.
+
 import os
 import sys
 

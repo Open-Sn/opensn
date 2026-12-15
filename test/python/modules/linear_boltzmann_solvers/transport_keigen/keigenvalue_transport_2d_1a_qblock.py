@@ -4,7 +4,12 @@
 """
 2D 2G KEigenvalue Solver test using Power Iteration
 Test: Final k-eigenvalue: 0.5969127
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The unaccelerated qblock baseline is k = 0.5969127 to the printed precision (1e-7). Allow two
+# power iterations around 23 for variation in the stopping test. Cumulative GMRES work varies with
+# each inner solve.
 
 import os
 import sys
@@ -15,6 +20,7 @@ size = MPI.COMM_WORLD.size
 rank = MPI.COMM_WORLD.rank
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.context import Log
 from pyopensn.mesh import OrthogonalMeshGenerator
 from pyopensn.xs import MultiGroupXS
 from pyopensn.aquad import GLCProductQuadrature2DXY
@@ -76,14 +82,15 @@ if __name__ == "__main__":
         options={
             "verbose_inner_iterations": True,
             "verbose_outer_iterations": True,
-        }
+        },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
     k_solver = PowerIterationKEigenSolver(problem=phys)
     k_solver.Initialize()
     k_solver.Execute()
 
     k = k_solver.GetEigenvalue()
-    sweeps = k_solver.GetNumSweeps()
+    iterations = k_solver.GetNumPowerIterations()
     if rank == 0:
         print(f"Python k-eigenvalue: {k}")
-        print(f"Python sweeps: {sweeps}")
+        Log(f"QBLOCK_POWER_ITERATIONS={iterations}")

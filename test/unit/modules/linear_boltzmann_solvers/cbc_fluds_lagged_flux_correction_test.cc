@@ -94,7 +94,7 @@ MakeProblem(std::shared_ptr<Mesh> grid = {},
     std::make_shared<GLCProductQuadrature3DXYZ>(polar_points, 8, 0);
   ParameterBlock groupsets("groupsets");
   groupsets.ChangeToArray();
-  const auto add_groupset = [&](int first, int last)
+  const auto AddGroupset = [&](int first, int last)
   {
     ParameterBlock groupset(std::to_string(groupsets.GetNumParameters()));
     groupset.AddParameter(ParameterBlock("groups_from_to", std::vector<int>{first, last}));
@@ -103,7 +103,7 @@ MakeProblem(std::shared_ptr<Mesh> grid = {},
     groupset.AddParameter("inner_linear_method", std::string("petsc_gmres"));
     groupsets.AddParameter(groupset);
   };
-  add_groupset(0, NUM_GROUPS - 1);
+  AddGroupset(0, NUM_GROUPS - 1);
 
   ParameterBlock xs_entry("0");
   xs_entry.AddParameter(ParameterBlock("block_ids", std::vector<int>{0}));
@@ -268,7 +268,7 @@ TEST(CBCFLUDSLaggedFluxCorrection, RuntimeSplitsDelayedMessages)
   ASSERT_GT(vertex_count, 0.0);
   bool local_fragmented_send = false;
   // The receiver checks its vertex order independently of the sender's permutation.
-  const auto value = [vertex_count](int rank,
+  const auto Value = [vertex_count](int rank,
                                     const CBC_FLUDSCommonData::LaggedFace& face,
                                     std::uint64_t vertex,
                                     std::size_t entry)
@@ -299,7 +299,7 @@ TEST(CBCFLUDSLaggedFluxCorrection, RuntimeSplitsDelayedMessages)
       }
       for (std::size_t node = 0; node < vertices.size(); ++node)
         for (std::size_t i = 0; i < stride; ++i)
-          psi[node * stride + i] = value(mpi_comm.rank(), face, vertices[node], i);
+          psi[node * stride + i] = Value(mpi_comm.rank(), face, vertices[node], i);
     }
     for (std::size_t i = 0; i < layout.destinations.size(); ++i)
       local_fragmented_send |= fluds.GetDelayedRemoteSendRange(i).size_bytes() > message_bytes;
@@ -336,7 +336,7 @@ TEST(CBCFLUDSLaggedFluxCorrection, RuntimeSplitsDelayedMessages)
       for (std::size_t node = 0; node < vertices.size(); ++node)
         for (std::size_t i = 0; i < stride; ++i)
           num_wrong += psi[(face.node_offset + node) * stride + i] !=
-                       value(face.peer, face, vertices[node], i);
+                       Value(face.peer, face, vertices[node], i);
       num_checked[face.peer_index] += face.nodes * stride;
     }
     EXPECT_EQ(num_wrong, 0U);

@@ -83,7 +83,7 @@ CheckGraph(const std::vector<int>& owners,
   if (compare_cuts)
   {
     const std::array graph_owners{0, mpi_comm.size() - 1, 0, mpi_comm.size() - 1};
-    const auto solve = [&](std::size_t threads)
+    const auto Solve = [&](std::size_t threads)
     {
       std::vector<std::shared_ptr<CBC_SPDS>> graphs;
       graphs.reserve(graph_owners.size());
@@ -93,8 +93,8 @@ CheckGraph(const std::vector<int>& owners,
       CBC_SPDS::BreakCycles(graphs, *neighbors, graph_owners, threads);
       return graphs;
     };
-    const auto serial = solve(1);
-    const auto threaded = solve(4);
+    const auto serial = Solve(1);
+    const auto threaded = Solve(4);
     for (std::size_t g = 0; g < graph_owners.size(); ++g)
     {
       // Cutting one rank direction on the alternating ring delays both faces in it.
@@ -127,7 +127,7 @@ OracleHasCycle(unsigned int n, const std::vector<std::pair<unsigned int, unsigne
     DONE
   };
   std::vector<Mark> marks(n, Mark::NEW);
-  const auto visit = [&](const auto& self, unsigned int cell) -> bool
+  const auto Visit = [&](const auto& self, unsigned int cell) -> bool
   {
     marks[cell] = Mark::ACTIVE;
     for (const auto& [u, v] : edges)
@@ -137,7 +137,7 @@ OracleHasCycle(unsigned int n, const std::vector<std::pair<unsigned int, unsigne
     return false;
   };
   for (unsigned int c = 0; c < n; ++c)
-    if (marks[c] == Mark::NEW and visit(visit, c))
+    if (marks[c] == Mark::NEW and Visit(Visit, c))
       return true;
   return false;
 }

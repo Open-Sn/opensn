@@ -215,7 +215,7 @@ ExpectSetupIndependentOfThreadCount(const DiscreteOrdinatesProblem& problem)
 {
   const auto& grid = problem.GetGrid();
   const auto mappings = MakeNodalMappings(*grid);
-  const auto build = [&](std::size_t num_setup_threads)
+  const auto Build = [&](std::size_t num_setup_threads)
   {
     return BuildSweepRuntime(problem.GetName(),
                              problem.GetGroupsets(),
@@ -226,11 +226,11 @@ ExpectSetupIndependentOfThreadCount(const DiscreteOrdinatesProblem& problem)
                              mappings,
                              num_setup_threads);
   };
-  const auto serial = build(1);
-  const auto threaded = build(4);
+  const auto serial = Build(1);
+  const auto threaded = Build(4);
   const bool expect_cbc = problem.GetSweepType() == "CBC";
 
-  const auto compare = [&]
+  const auto Compare = [&]
   {
     ASSERT_EQ(serial.quadrature_order, threaded.quadrature_order);
     for (const auto& quadrature : serial.quadrature_order)
@@ -255,7 +255,7 @@ ExpectSetupIndependentOfThreadCount(const DiscreteOrdinatesProblem& problem)
       }
     }
   };
-  compare();
+  Compare();
   mpi_comm.barrier();
 }
 

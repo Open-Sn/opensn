@@ -4,7 +4,12 @@
 """
 2D 2G KEigenvalue::Solver test using NonLinearK
 Test: Final k-eigenvalue: 0.5969127
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The gold of 0.5969127 is an earlier OpenSn result, not an independent reference. Power iteration
+# (keigenvalue_transport_2d_1a_qblock.py) has the same gold. The 1e-07 absolute limit allows for
+# iteration and rounding error.
 
 import os
 import sys
@@ -46,6 +51,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": True,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
     k_solver = NonLinearKEigenSolver(problem=phys)
     k_solver.Initialize()

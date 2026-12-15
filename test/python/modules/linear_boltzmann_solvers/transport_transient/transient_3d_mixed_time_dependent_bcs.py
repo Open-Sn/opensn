@@ -32,7 +32,13 @@ Checks:
 
 Options: ``use_gpus`` (default False) runs the sweeps on GPUs, and ``fused_aao_sweep`` (default
 False, GPU only) uses the fused all-at-once scheduler.
+
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The gold 0.08186206556045 is a regression baseline from host AAH sweeps, not an independent
+# reference. The inner solves converge to 1e-10, below the 1e-8 limit of the check. The inventory
+# and angular moment identities hold to roundoff (1e-12).
 
 import os
 import sys
@@ -103,7 +109,7 @@ if __name__ == "__main__":
                 "groups_from_to": (0, 0),
                 "angular_quadrature": quad,
                 "inner_linear_method": "petsc_richardson",
-                "l_abs_tol": 1.0e-8,
+                "l_abs_tol": 1.0e-10,
                 "l_max_its": 300,
             }
         ],
@@ -128,6 +134,7 @@ if __name__ == "__main__":
         ],
         options=options,
         use_gpus=USE_GPUS,
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     solver = TransientSolver(problem=problem, dt=0.1, theta=1.0, initial_state="zero")

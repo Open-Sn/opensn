@@ -21,21 +21,21 @@ TEST(CBCCycleGatherTest, GathersInRankOrderOnOwnerOnly)
   for (const bool all_empty : {false, true})
   {
     SCOPED_TRACE(all_empty);
-    const auto words_from = [all_empty](int source)
+    const auto WordsFrom = [all_empty](int source)
     {
       return (not all_empty and source % 2 == 0)
                ? std::vector<std::uint64_t>{static_cast<std::uint64_t>(source), 42}
                : std::vector<std::uint64_t>{};
     };
     detail::CBCPackets packets;
-    if (auto words = words_from(rank); not words.empty())
+    if (auto words = WordsFrom(rank); not words.empty())
       packets.emplace(owner, std::move(words));
     const std::array owners{owner, owner};
     const auto gathered = detail::GatherCBCCycleWords(mpi_comm, packets, owners);
     detail::CBCPackets expected;
     if (rank == owner)
       for (int source = 0; source < size; ++source)
-        if (auto words = words_from(source); not words.empty())
+        if (auto words = WordsFrom(source); not words.empty())
           expected.emplace(source, std::move(words));
     EXPECT_EQ(gathered, expected);
   }

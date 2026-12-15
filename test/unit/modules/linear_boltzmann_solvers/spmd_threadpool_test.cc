@@ -13,23 +13,27 @@ namespace
 
 TEST(SPMDThreadPool, RepeatedRequestsAndTaskReplacement)
 {
+  // OPENSN_NUM_THREADS can limit the pool to one worker
   SPMD_ThreadPool pool(2);
+  const std::size_t num_workers = pool.GetSize();
+  ASSERT_GE(num_workers, 1);
+  ASSERT_LE(num_workers, 2);
   std::array<int, 2> calls{};
   pool.AssignTask([&](std::size_t i) { ++calls[i]; });
   pool.Run(0);
-  pool.Run(0);
-  pool.Run(1);
+  for (std::size_t i = 0; i < num_workers; ++i)
+    pool.Run(i);
   pool.WaitAll();
   EXPECT_EQ(calls[0], 2);
-  EXPECT_EQ(calls[1], 1);
+  EXPECT_EQ(calls[1], num_workers == 2 ? 1 : 0);
 
   pool.ExecuteBatch([&](std::size_t i) { calls[i] += 3; });
   EXPECT_EQ(calls[0], 5);
-  EXPECT_EQ(calls[1], 4);
+  EXPECT_EQ(calls[1], num_workers == 2 ? 4 : 0);
   pool.WaitAll();
 }
 
-TEST(SPMDThreadPool, SameSizeResizeKeepsCallableAndStopAllowsRestart)
+TEST(SPMDThreadPool, ResizeAndStopPreserveTheCallable)
 {
   SPMD_ThreadPool pool(1);
   int calls = 0;
@@ -44,12 +48,9 @@ TEST(SPMDThreadPool, SameSizeResizeKeepsCallableAndStopAllowsRestart)
   pool.Resize(1);
   pool.ExecuteBatch([&](std::size_t) { ++calls; });
   EXPECT_EQ(calls, 2);
-}
 
-TEST(SPMDThreadPool, EmptyPoolRetainsCallableWithoutInvokingIt)
-{
-  SPMD_ThreadPool pool;
-  int calls = 0;
+  pool.Stop();
+  calls = 0;
   auto owner = std::make_shared<int>(0);
   std::weak_ptr<int> borrowed = owner;
   pool.ExecuteBatch(
