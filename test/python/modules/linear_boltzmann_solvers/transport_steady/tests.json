@@ -1,5 +1,144 @@
 [
   {
+    "file": "restart_moment_order.py",
+    "num_procs": 1,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RESTART_MOMENT_ORDER=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "restart_shards_write.py",
+    "num_procs": 4,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RESTART_SHARDS_WRITE=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "restart_shards_read.py",
+    "num_procs": 2,
+    "weight_class": "short",
+    "dependency": "restart_shards_write.py",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RESTART_SHARDS_READ=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "restart_quadrature.py",
+    "outfileprefix": "restart_quadrature_aah_1",
+    "args": [
+      "sweep_type=\"AAH\""
+    ],
+    "num_procs": 1,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RESTART_QUADRATURE_PASS=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "restart_quadrature.py",
+    "outfileprefix": "restart_quadrature_aah_2",
+    "args": [
+      "sweep_type=\"AAH\""
+    ],
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RESTART_QUADRATURE_PASS=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "restart_quadrature.py",
+    "outfileprefix": "restart_quadrature_cbc_2",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RESTART_QUADRATURE_PASS=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "groupset_moment_layout.py",
+    "comment": "Reject incompatible ordered harmonics collectively, including a rank-local permutation",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "LAYOUT_P1_REJECTED_RANKS=", "goldvalue": 2, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "LAYOUT_P2_REJECTED_RANKS=", "goldvalue": 2, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "restart_lagged_flux_roundtrip.py",
+    "outfileprefix": "restart_lagged_flux_reset",
+    "args": ["reset=True"],
+    "comment": "A steady-state restart whose lagged angular flux has another layout or partition starts from zero lagged angular flux, also on a problem that holds lagged flux from an earlier solve (anchor: a new problem that reads a restart without lagged flux)",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "LAGGED_RESET_LAYOUT_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "LAGGED_RESET_PARTITION_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "LAGGED_RESET_SENSITIVE=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "restart_lagged_flux_roundtrip.py",
+    "comment": "A restart keeps the lagged angular flux of opposing reflecting boundaries: one sweep from the restart gives the converged flux of an uninterrupted host AAH solve (host AAH)",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "LAGGED_ROUNDTRIP_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "LAGGED_ROUNDTRIP_SENSITIVE=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "restart_lagged_flux_roundtrip.py",
+    "comment": "A restart keeps the lagged angular flux of opposing reflecting boundaries: one sweep from the restart gives the converged flux of an uninterrupted host AAH solve (device AAH)",
+    "outfileprefix": "restart_lagged_flux_roundtrip_gpu",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "use_gpus=True"
+    ],
+    "checks": [
+      {"type": "KeyValuePair", "key": "LAGGED_ROUNDTRIP_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "LAGGED_ROUNDTRIP_SENSITIVE=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
     "file": "balance_inactive_transfer.py",
     "comment": "Transfer beyond the modeled energy interval appears separately from material absorption",
     "num_procs": 2,

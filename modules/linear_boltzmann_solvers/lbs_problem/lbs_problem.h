@@ -31,7 +31,6 @@
 
 namespace opensn
 {
-
 class SweepCommunicator;
 class GridFaceHistogram;
 class FieldFunctionGridBased;
@@ -560,9 +559,12 @@ protected:
                                   double power_normalization_target);
   virtual std::optional<std::vector<double>>
   ComputeDerivedFieldFunctionData(const std::string& xs_name) const;
+  /// Checks one groupset in one writer file, without MPI. No value means no stored layout.
+  virtual std::optional<bool> RestartLayoutMatches(hid_t file_id, const LBSGroupset& gs) const;
   virtual bool ReadProblemRestartData(hid_t file_id,
                                       bool allow_transient_initialization_from_steady,
-                                      bool repartitioned);
+                                      bool repartitioned,
+                                      std::optional<bool> layout);
   virtual bool WriteProblemRestartData(hid_t file_id) const;
 
   /// A rank-local solution vector that restart data hold cell by cell, like the flux moments.

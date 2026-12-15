@@ -868,10 +868,17 @@ LBSProblem::BuildRestartPath(const std::string& path_stem)
   return path;
 }
 
+std::optional<bool>
+LBSProblem::RestartLayoutMatches(hid_t /*file_id*/, const LBSGroupset& /*gs*/) const
+{
+  return std::nullopt;
+}
+
 bool
 LBSProblem::ReadProblemRestartData(hid_t /*file_id*/,
                                    bool /*allow_transient_initialization_from_steady*/,
-                                   bool /*repartitioned*/)
+                                   bool /*repartitioned*/,
+                                   std::optional<bool> /*layout*/)
 {
   return true;
 }
