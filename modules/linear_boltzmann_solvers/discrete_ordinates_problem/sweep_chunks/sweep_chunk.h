@@ -27,6 +27,8 @@
 namespace opensn
 {
 
+class DiscreteOrdinatesProblem;
+
 /// Sweep work function
 class SweepChunk
 {
@@ -150,6 +152,9 @@ public:
   /// Returns whether the chunk sweeps a step of the time-dependent theta scheme.
   virtual bool IsTimeDependent() const { return false; }
 
+  /// Prepare chunk-specific device inputs after the problem's device preparation.
+  virtual void PrepareDeviceSweep() {}
+
   /**
    * Overwrite this groupset's scalar flux moments and outflows with sums over the stored angular
    * flux in a fixed order: angle sets in aggregation order, then their directions.
@@ -216,6 +221,50 @@ public:
   std::vector<MomentCallbackFunc> moment_callbacks;
 
 protected:
+  /// Endpoint scratch and publication for a time-dependent device sweep chunk.
+  class DeviceTransientAngularFlux
+  {
+  public:
+    /**
+     * Allocate scratch for the groupset if the problem uses deterministic sweeps.
+     *
+     * \param problem Problem that defines the angular-flux layout.
+     * \param groupset_id Groupset whose endpoint flux the scratch holds.
+     */
+    void Initialize(const DiscreteOrdinatesProblem& problem, std::size_t groupset_id);
+
+    /**
+     * Select the endpoint destination for the current sweep.
+     *
+     * \param chunk Chunk that owns this helper and borrows the stored angular flux.
+     * \return Scratch for a deterministic sweep, the stored flux for any other final sweep,
+     *         or nullptr if the sweep does not store an endpoint.
+     */
+    PsiLocalStorage* GetStore(SweepChunk& chunk) const
+    {
+      if (deterministic_psi_)
+        return deterministic_psi_.get();
+      return chunk.advance_angular_flux_ ? &chunk.destination_psi_ : nullptr;
+    }
+
+    /**
+     * Rebuild stage moments and outflows, then publish the endpoint on the final sweep.
+     *
+     * The scheduler must complete the sweep and copy its endpoint to the host first.
+     *
+     * \param chunk Chunk whose moments, outflows and stored angular flux are updated.
+     * \param angle_agg Angle aggregation that specifies the order of summation.
+     * \param theta Time-integration parameter of the theta scheme.
+     * \throw std::logic_error If the chunk has no deterministic scratch.
+     */
+    void
+    RebuildDestinations(SweepChunk& chunk, const AngleAggregation& angle_agg, double theta) const;
+
+  private:
+    /// Endpoint angular flux for the current deterministic sweep.
+    std::unique_ptr<PsiLocalStorage> deterministic_psi_;
+  };
+
   /**
    * Makes the sweeps of this chunk use contiguous copies of the groupset's moments.
    * When `layout` does not store the groupset's moments of a node together, that is, when the

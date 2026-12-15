@@ -1912,6 +1912,9 @@ WrapLBS(py::module& slv)
     -----
     Construction validates and builds the runtime problem. It is collective. Use equivalent input
     on every MPI rank.
+
+    OpenSn automatically assembles source moments on the device for eligible sweeps.
+    Source and moment callbacks use host assembly when the sweep needs them.
     )"
   );
   do_problem.def(

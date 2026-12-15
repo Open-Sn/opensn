@@ -828,6 +828,7 @@ DiscreteOrdinatesProblem::RebuildRuntimeObjects()
   const auto old_boundary_types = get_boundary_types();
   const auto saved_delayed_psi_old = SaveOldDelayedPsi(groupsets_);
 
+  device_source_.reset();
   LBSProblem::RebuildRuntimeObjects();
   InitializeSourceFunction();
   InitializeBoundaries();
@@ -1432,7 +1433,7 @@ DiscreteOrdinatesProblem::SetTime(double time)
     if (use_gpus_)
     {
       for (const auto& groupset : groupsets_)
-        TransferDeviceBoundaryData(groupset.id, true, true);
+        UploadDeviceBoundarySources(groupset.id);
     }
   }
 }
@@ -2036,14 +2037,116 @@ DiscreteOrdinatesProblem::GetBoundaryInflow(const unsigned int groupset_id,
 void
 DiscreteOrdinatesProblem::ZeroOutflowBalanceVars(LBSGroupset& groupset)
 {
-
   for (const auto& cell : grid_->GetLocalCells())
     for (int f = 0; f < cell->faces.size(); ++f)
-      for (auto group = groupset.first_group; group <= groupset.last_group; ++group)
-        cell_outflow_views_[cell->local_id].Zero(f, group);
+      std::ranges::fill(cell_outflow_views_[cell->local_id].GetWritableFaceGroups(
+                          f, groupset.first_group, groupset.GetNumGroups()),
+                        0.0);
+}
+
+void
+DiscreteOrdinatesProblem::AssembleSourceForSweep(const LBSGroupset& groupset,
+                                                 SourceFlags flags,
+                                                 const SetSourceFunction& host_source,
+                                                 bool has_moment_callbacks,
+                                                 bool require_host_moments,
+                                                 bool zero_base,
+                                                 std::optional<double> fission_scale)
+{
+  const auto AssembleOnHost = [&]
+  {
+    if (zero_base)
+      std::ranges::fill(q_moments_local_.Block(GetFluxBlock(groupset)), 0.0);
+    CALI_CXX_MARK_SCOPE("Source");
+    if (not fission_scale)
+      host_source(groupset, q_moments_local_.Blocks(), phi_old_local_.ConstBlocks(), flags);
+    else
+    {
+      SourceFlags fission_flags;
+      for (const auto flag : {APPLY_AGS_FISSION_SOURCES, APPLY_WGS_FISSION_SOURCES})
+        if (flags & flag)
+        {
+          fission_flags |= flag;
+          flags.Unset(flag);
+        }
+      host_source(groupset, q_moments_local_.Blocks(), phi_old_local_.ConstBlocks(), fission_flags);
+      for (auto& value : q_moments_local_.Block(GetFluxBlock(groupset)))
+        value *= *fission_scale;
+      host_source(groupset, q_moments_local_.Blocks(), phi_old_local_.ConstBlocks(), flags);
+    }
+  };
+  if (not use_gpus_ or sweep_type_ != "AAH")
+  {
+    AssembleOnHost();
+    return;
+  }
+
+  const auto* builtin = host_source.target<BuiltinSource>();
+  if (builtin and not has_moment_callbacks and not require_host_moments and
+      TryDeviceSource(groupset, flags, *builtin->function, zero_base, fission_scale.value_or(1.0)))
+    return;
+
+  AssembleOnHost();
+}
+
+ScopedRestore
+DiscreteOrdinatesProblem::BeginPIFissionSource(std::span<const double> phi, double scale)
+{
+  CALI_CXX_MARK_SCOPE("Source");
+  if (use_gpus_ and sweep_type_ == "AAH" and active_set_source_function_.target<BuiltinSource>())
+    return BeginDevicePIFissionSource(phi, scale);
+
+  ZeroQMoments();
+  const GroupsetBlockedSpan<const double> phi_blocks(phi, flux_moment_layout_);
+  for (const auto& groupset : groupsets_)
+    active_set_source_function_(groupset,
+                                q_moments_local_.Blocks(),
+                                phi_blocks,
+                                APPLY_AGS_FISSION_SOURCES | APPLY_WGS_FISSION_SOURCES);
+  ScaleQMoments(scale);
+  return ScopedRestore({});
+}
+
+void
+DiscreteOrdinatesProblem::PublishOutflowForHost() const
+{
+  if (use_gpus_ and TalliesOutflowOnDevice())
+    outflow_bank_.Publish();
 }
 
 #ifndef __OPENSN_WITH_GPU__
+bool
+DiscreteOrdinatesProblem::TryDeviceSource(const LBSGroupset& /*groupset*/,
+                                          SourceFlags /*flags*/,
+                                          SourceFunction& /*source*/,
+                                          bool /*zero_base*/,
+                                          double /*fission_scale*/)
+{
+  return false;
+}
+
+ScopedRestore
+DiscreteOrdinatesProblem::BeginDevicePIFissionSource(std::span<const double> /*phi*/,
+                                                     double /*scale*/)
+{
+  return ScopedRestore({});
+}
+
+void
+DiscreteOrdinatesProblem::CheckPIFissionSource()
+{
+}
+
+void
+DiscreteOrdinatesProblem::PrepareDeviceSweep(const LBSGroupset& /*groupset*/)
+{
+}
+
+void
+DiscreteOrdinatesProblem::FinishDeviceSweep(const LBSGroupset& /*groupset*/)
+{
+}
+
 void
 DiscreteOrdinatesProblem::CopyPhiAndSrcToDevice(std::size_t /*flux_block*/)
 {
@@ -2059,6 +2162,18 @@ DiscreteOrdinatesProblem::GetPhiBlockDevicePtr(std::size_t /*flux_block*/)
 {
   return nullptr;
 }
+
+void
+DiscreteOrdinatesProblem::CopyDeviceSourceMomentsToHost(const LBSGroupset& /*groupset*/)
+{
+}
+
+void
+DiscreteOrdinatesProblem::WaitForDeviceSource(caribou::Stream& /*stream*/,
+                                              std::uint64_t& /*waited*/)
+{
+}
+
 #endif
 
 void

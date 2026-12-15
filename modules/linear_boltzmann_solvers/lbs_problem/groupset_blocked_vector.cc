@@ -6,6 +6,7 @@
 #include "framework/utils/error.h"
 #include <algorithm>
 #include <cstddef>
+#include <cstring>
 #include <string>
 #include <utility>
 
@@ -27,13 +28,18 @@ GroupsetBlockedVector::Resize(const std::vector<std::size_t>& block_sizes)
 
   if (block_offset.back() > data_.max_size() - GetTailCapacity())
     throw std::length_error("GroupsetBlockedVector: Blocks and tail exceed the vector size limit.");
+  auto next_sizes = block_sizes;
+  std::vector<Redirect> next_redirects(block_sizes.size());
+  auto next_revisions = std::make_unique<std::atomic<std::uint64_t>[]>(block_sizes.size());
   const double* old_address = data_.data();
   data_.assign(block_offset.back() + GetTailCapacity(), 0.0);
   if (block_offset != block_offset_ or block_sizes != block_size_ or data_.data() != old_address)
     ++generation_;
   block_offset_ = std::move(block_offset);
-  block_size_ = block_sizes;
-  redirect_.assign(block_sizes.size(), Redirect{});
+  block_size_ = std::move(next_sizes);
+  redirect_ = std::move(next_redirects);
+  revision_ = std::move(next_revisions);
+  TouchAll();
 }
 
 void
@@ -52,6 +58,7 @@ GroupsetBlockedVector::ReserveTail(std::size_t num_entries)
   data_ = std::move(data);
   if (data_.data() != old_address)
     ++generation_;
+  TouchAll();
 }
 
 std::span<double>
@@ -70,7 +77,39 @@ GroupsetBlockedVector::OwnedBlockWithTail(std::size_t block, std::size_t tail_si
                           "Groupset blocked vector: requested " + std::to_string(tail_size) +
                             " tail entries, but the tail has " + std::to_string(GetTailCapacity()) +
                             ".");
+  Touch(block);
   return {data_.data() + block_offset_[block], GetBlockSize(block) + tail_size};
+}
+
+std::uint64_t
+GroupsetBlockedVector::NewRevision()
+{
+  // Token 0 marks a block without a token, so the counter starts at 1.
+  static std::atomic<std::uint64_t> next{1};
+  return next.fetch_add(1, std::memory_order_relaxed);
+}
+
+void
+GroupsetBlockedVector::TouchAll()
+{
+  for (std::size_t b = 0; b < GetNumBlocks(); ++b)
+    Touch(b);
+}
+
+void
+GroupsetBlockedVector::CopyBlockFrom(const GroupsetBlockedVector& source, std::size_t block)
+{
+  OpenSnInvalidArgumentIf(block >= GetNumBlocks() or block >= source.GetNumBlocks() or
+                            GetBlockSize(block) != source.GetBlockSize(block),
+                          "GroupsetBlockedVector::CopyBlockFrom: block " + std::to_string(block) +
+                            " does not exist in both vectors with the same size.");
+  const auto from = source.Block(block);
+  const auto to = Block(block);
+  if (not from.empty() and from.data() != to.data())
+    std::memmove(to.data(), from.data(), from.size_bytes());
+  const auto token = source.GetBlockRevision(block);
+  if (token != 0 and not redirect_[block].active)
+    revision_[block].store(token, std::memory_order_relaxed);
 }
 
 void
@@ -149,6 +188,7 @@ GroupsetBlockedVector::ScopedBlockOverride::Install(bool read_only,
                           "ScopedBlockOverride: block " + std::to_string(block_) + " has " +
                             std::to_string(vector_.GetBlockSize(block_)) +
                             " entries, but the target has " + std::to_string(size) + ".");
+  vector_.Touch(block_);
   auto& redirect = vector_.redirect_[block_];
   previous_ = redirect;
   if (not previous_.active)
@@ -161,6 +201,7 @@ GroupsetBlockedVector::ScopedBlockOverride::~ScopedBlockOverride()
   vector_.redirect_[block_] = previous_;
   if (not previous_.active)
     --vector_.num_redirected_;
+  vector_.Touch(block_);
 }
 
 template <typename T>

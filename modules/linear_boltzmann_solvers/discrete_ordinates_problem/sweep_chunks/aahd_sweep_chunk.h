@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <array>
 #include <cmath>
+#include <map>
 #include <vector>
 
 namespace crb = caribou;
@@ -21,6 +22,7 @@ namespace opensn
 class DiscreteOrdinatesProblem;
 class AAHD_AngleSet;
 
+/// Device AAH sweep chunk for a groupset.
 class AAHDSweepChunk : public SweepChunk
 {
 public:
@@ -33,7 +35,7 @@ public:
   void Sweep(AngleSet& angle_set) override;
 
   /**
-   * Leaves the angular flux unchanged. A sweep launches every level of every angle set, and the
+   * Leave the angular flux unchanged. A sweep launches every level of every angle set, and the
    * kernel saves every node of each (cell, direction, group) it solves when it saves the angular
    * flux, so the sweep overwrites every stored value. Steady-state kernels do not read the stored
    * values, and CopyDestinationPsiToHost then overwrites the host copy.
@@ -116,9 +118,16 @@ private:
     crb::HostVector<gpu_kernel::AAHD_BatchSlot> host_slots;
     /// Device copy of the run's batch slots.
     crb::DeviceMemory<gpu_kernel::AAHD_BatchSlot> device_slots;
+    /// Device source evaluation that the lane's stream waited for last.
+    std::uint64_t source_wait = 0;
   };
   /// Lanes for concurrent fused runs.
   std::vector<FusedLane> lanes_;
+  /**
+   * Device source evaluation that the stream of each angle set waited for last, by angle set ID.
+   * Concurrent sweeps update distinct entries without changing the map structure.
+   */
+  std::map<std::size_t, std::uint64_t> source_waits_;
   /**
    * Fused-kernel launch parameters.
    * They are derived once from the device's warp (wavefront) size and compute-unit count, so the

@@ -1,0 +1,379 @@
+// SPDX-FileCopyrightText: 2026 The OpenSn Authors <https://open-sn.github.io/opensn/>
+// SPDX-License-Identifier: MIT
+
+#include "scoped_xs_file.h"
+#include "test/unit/common/mesh_builders.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/steady_state_solver.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h"
+#include "modules/linear_boltzmann_solvers/lbs_problem/device/carrier/material_source_plan.h"
+#include "framework/materials/multi_group_xs/multi_group_xs.h"
+#include "framework/math/quadratures/angular/product_quadrature.h"
+#include "framework/gpu/device_binding.h"
+#include "framework/runtime.h"
+#include <gtest/gtest.h>
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstdint>
+#include <exception>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace opensn;
+
+namespace
+{
+
+bool
+UseGPU()
+{
+  bool have_gpu = not GetVisibleGPUIDs().empty();
+  mpi_comm.all_reduce(have_gpu, mpi::op::logical_and<bool>());
+  return have_gpu;
+}
+
+std::shared_ptr<MultiGroupXS>
+MakeScatteringXS(double scattering_scale = 1.0, bool fission = false)
+{
+  const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+  const auto path = std::filesystem::temp_directory_path() /
+                    ("opensn_device_source_r" + std::to_string(mpi_comm.rank()) + "_" +
+                     std::to_string(now) + ".xs");
+  const opensn::test::ScopedXSFile cleanup(path);
+  {
+    std::ofstream out(path);
+    out << "NUM_GROUPS 3\nNUM_MOMENTS 1\n";
+    if (fission)
+      out << "NUM_PRECURSORS 1\n"
+          << "SIGMA_F_BEGIN\n0 .25\n1 .25\n2 0\nSIGMA_F_END\n"
+          << "NU_PROMPT_BEGIN\n0 2.0\n1 2.0\n2 2.0\nNU_PROMPT_END\n"
+          << "NU_DELAYED_BEGIN\n0 .4\n1 .8\n2 1.2\nNU_DELAYED_END\n"
+          << "CHI_PROMPT_BEGIN\n0 .5\n1 .3\n2 .2\nCHI_PROMPT_END\n"
+          << "PRECURSOR_DECAY_CONSTANTS_BEGIN\n0 .125\nPRECURSOR_DECAY_CONSTANTS_END\n"
+          << "PRECURSOR_FRACTIONAL_YIELDS_BEGIN\n0 1\nPRECURSOR_FRACTIONAL_YIELDS_END\n"
+          << "CHI_DELAYED_BEGIN\nG_PRECURSOR_VAL 0 0 .2\nG_PRECURSOR_VAL 1 0 .4\n"
+          << "G_PRECURSOR_VAL 2 0 .4\nCHI_DELAYED_END\n";
+    out << "SIGMA_T_BEGIN\n0 2.0\n1 3.0\n2 4.0\nSIGMA_T_END\n"
+        << "TRANSFER_MOMENTS_BEGIN\n"
+        << "M_GFROM_GTO_VAL 0 0 0 " << .5 * scattering_scale << "\n"
+        << "M_GFROM_GTO_VAL 0 1 0 " << .125 * scattering_scale << "\n"
+        << "M_GFROM_GTO_VAL 0 0 1 " << .25 * scattering_scale << "\n"
+        << "M_GFROM_GTO_VAL 0 1 1 " << .75 * scattering_scale << "\n"
+        << "M_GFROM_GTO_VAL 0 1 2 0.25\n"
+        << "TRANSFER_MOMENTS_END\n";
+  }
+  return std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path.string()));
+}
+
+// A reflecting box of 2 x 2 x 2 hexahedra with two one-group groupsets. On GPUs the sweep is CBC.
+std::shared_ptr<DiscreteOrdinatesProblem>
+MakeProblem(bool fission = false)
+{
+  auto grid = BuildBoxMesh(1.0, 2, 0.0);
+  grid->SetUniformBlockID(0);
+  const std::shared_ptr<AngularQuadrature> quadrature =
+    std::make_shared<GLCProductQuadrature3DXYZ>(2, 4, 0);
+
+  ParameterBlock groupsets("groupsets");
+  groupsets.ChangeToArray();
+  for (int g = 0; g < 2; ++g)
+  {
+    ParameterBlock gs(std::to_string(g));
+    gs.AddParameter(ParameterBlock("groups_from_to", std::vector<int>{g, g}));
+    gs.AddParameter("angular_quadrature", quadrature);
+    gs.AddParameter("inner_linear_method", std::string("petsc_gmres"));
+    gs.AddParameter("l_abs_tol", 1.0e-13);
+    gs.AddParameter("l_max_its", 100);
+    groupsets.AddParameter(gs);
+  }
+
+  ParameterBlock xs_entry("0");
+  xs_entry.AddParameter(ParameterBlock("block_ids", std::vector<int>{0}));
+  xs_entry.AddParameter("xs", MakeScatteringXS(1.0, fission));
+  ParameterBlock xs_map("xs_map");
+  xs_map.ChangeToArray();
+  xs_map.AddParameter(xs_entry);
+
+  ParameterBlock boundaries("boundary_conditions");
+  boundaries.ChangeToArray();
+  for (const auto* name : {"xmin", "xmax", "ymin", "ymax", "zmin", "zmax"})
+  {
+    ParameterBlock boundary(std::to_string(boundaries.GetNumParameters()));
+    boundary.AddParameter("name", std::string(name));
+    boundary.AddParameter("type", std::string("reflecting"));
+    boundaries.AddParameter(boundary);
+  }
+
+  const bool use_gpu = UseGPU();
+  ParameterBlock params;
+  params.AddParameter("use_gpus", use_gpu);
+  if (use_gpu)
+    params.AddParameter("sweep_type", std::string("CBC"));
+  params.AddParameter("mesh", grid);
+  params.AddParameter("num_groups", 2);
+  params.AddParameter(groupsets);
+  params.AddParameter(xs_map);
+  params.AddParameter(boundaries);
+  ParameterBlock options("options");
+  options.AddParameter("use_source_moments", true);
+  options.AddParameter("use_precursors", fission);
+  if (use_gpu)
+    options.AddParameter("gpu_cbc_sweep_workers", 1);
+  options.AddParameter("verbose_inner_iterations", false);
+  options.AddParameter("verbose_outer_iterations", false);
+  params.AddParameter(options);
+  return DiscreteOrdinatesProblem::Create(params);
+}
+
+} // namespace
+
+TEST(DeviceSourceTest, RevisionFollowsMutations)
+{
+  auto xs = MakeScatteringXS();
+  auto revision = xs->GetRevision();
+  xs->Scale(0.5);
+  EXPECT_NE(xs->GetRevision(), revision);
+  revision = xs->GetRevision();
+  xs->SetAdjointMode(true);
+  auto replacement = MakeScatteringXS();
+  xs->ReplaceContents(std::move(*replacement));
+  EXPECT_NE(xs->GetRevision(), revision);
+  EXPECT_TRUE(xs->GetAdjointMode());
+}
+
+TEST(DeviceSourceTest, FixedMomentsAndScatteringInReflectingMedium)
+{
+  auto problem = MakeProblem();
+  ParameterBlock params;
+  params.AddParameter("problem", std::shared_ptr<Problem>(problem));
+  params.AddParameter("ags_tolerance", 1.0e-12);
+  auto solver = SteadyStateSourceSolver::Create(params);
+  solver->Initialize();
+  const auto& layout = problem->GetFluxMomentLayout();
+  const auto nodes = layout.GetNumLocalNodes();
+  std::vector<double> fixed(layout.GetStorageSize());
+
+  // A constant isotropic flux has zero streaming. On the represented groups, prescribe
+  // q = (T - S) phi in forward mode and q = (T - S^T) phi in adjoint mode.
+  // The XS carries a third group with nonzero coupling in both directions.
+  const auto& xs = problem->GetBlockID2XSMap().at(0);
+  double scatter = 1.0;
+  double total = 1.0;
+  for (const double scale : {1.0, 0.5, 0.25, 0.75, 1.25})
+  {
+    if (scale == 0.25)
+    {
+      scatter = 0.5;
+      *xs = *MakeScatteringXS(scatter);
+    }
+    if (scale == 0.75)
+    {
+      xs->Scale(2.0); // In-place change to both the scattering and the sweep total XS.
+      total *= 2.0;
+      scatter *= 2.0;
+    }
+    if (scale == 1.25)
+      problem->SetAdjoint(true);
+    const bool adjoint = problem->IsAdjoint();
+    const double q0 = (2.0 * total - (adjoint ? 1.0 : 0.75) * scatter) * scale;
+    const double q1 = (6.0 * total - (adjoint ? 1.625 : 1.75) * scatter) * scale;
+    for (std::uint64_t node = 0; node < nodes; ++node)
+    {
+      fixed.at(layout.MapDOF(node, 0, 0)) = q0;
+      fixed.at(layout.MapDOF(node, 0, 1)) = q1;
+    }
+    problem->SetExtSrcMomentsFrom(fixed);
+    solver->Execute();
+    EXPECT_TRUE(solver->IsConverged());
+    const auto phi = std::as_const(problem->GetPhiNewLocal()).Data();
+    const auto balance = solver->ComputeBalanceTable();
+    // This spatially constant exact solution has no truncation error. Allow 2e-10 for the inner
+    // and outer stopping criteria and residual reflecting-trace error.
+    for (std::uint64_t node = 0; node < nodes; ++node)
+    {
+      EXPECT_NEAR(phi[layout.MapDOF(node, 0, 0)], scale, 2.0e-10);
+      EXPECT_NEAR(phi[layout.MapDOF(node, 0, 1)], 2.0 * scale, 2.0e-10);
+    }
+    // Forward group 1 scatters into group 2, which is not solved. The balance reports that rate
+    // apart from absorption.
+    EXPECT_NEAR(
+      balance.absorption_rate + balance.inactive_transfer_rate.value_or(0.0), q0 + q1, 2.0e-10);
+    EXPECT_NEAR(balance.balance, 0.0, 2.0e-10);
+  }
+}
+
+TEST(DeviceSourceTest, DeferredOutflowSurvivesFailedPreparationAndRebuild)
+{
+  if (not UseGPU())
+    GTEST_SKIP() << "Requires device sweeps";
+
+  // The outflow of each boundary face and group.
+  const auto Outflow = [](const DiscreteOrdinatesProblem& problem)
+  {
+    std::vector<std::array<double, 2>> values;
+    for (const auto& cell : problem.GetGrid()->GetLocalCells())
+      for (std::size_t f = 0; f < cell->faces.size(); ++f)
+        if (not cell->faces[f].has_neighbor)
+        {
+          const auto& view = problem.GetCellOutflowViews().at(cell->local_id);
+          values.push_back({view.Get(f, 0), view.Get(f, 1)});
+        }
+    return values;
+  };
+  const auto Sweep = [](DiscreteOrdinatesProblem& problem, int groupset)
+  { problem.GetWGSContext(groupset).ApplyInverseTransportOperator(ZERO_INCOMING_DELAYED_PSI); };
+
+  // The same two sweeps without a failure or a rebuild between them.
+  auto undisturbed = MakeProblem();
+  undisturbed->GetQMomentsLocal().Fill(1.0);
+  Sweep(*undisturbed, 0);
+  Sweep(*undisturbed, 1);
+  const auto expected = Outflow(*undisturbed);
+  ASSERT_FALSE(expected.empty());
+
+  auto problem = MakeProblem();
+  auto& q = problem->GetQMomentsLocal();
+  q.Fill(1.0);
+  const auto QValues = [&q] { return std::vector<double>(q.Data().begin(), q.Data().end()); };
+  Sweep(*problem, 0);
+
+  // A prepared sweep clears the outflow of its groups. Until a sweep finishes, the outflow must not
+  // be published, also after a rebuild of the angular storage.
+  problem->PrepareDeviceSweep(problem->GetGroupset(1));
+  EXPECT_THROW(problem->PublishOutflowForHost(), std::runtime_error);
+
+  // The device rejects cross sections with fewer groups than the problem. The failed solve must
+  // restore the original source moments.
+  auto& xs = *problem->GetBlockID2XSMap().at(0);
+  xs.ReplaceContents(MultiGroupXS::CreateSimpleOneGroup(1.0, 0.0));
+  problem->SetExtSrcMomentsFrom(std::vector<double>(q.Size(), 1.0));
+  const auto original_q = QValues();
+  EXPECT_THROW(problem->GetWGSSolver(1)->Solve(), std::exception);
+  EXPECT_EQ(QValues(), original_q);
+  EXPECT_THROW(problem->GetWGSContext(1).AssembleAndSweep(APPLY_WGS_SCATTER_SOURCES),
+               std::invalid_argument);
+  xs.ReplaceContents(std::move(*MakeScatteringXS()));
+  EXPECT_THROW(problem->PublishOutflowForHost(), std::runtime_error);
+  problem->SetSaveAngularFlux(true);
+  EXPECT_THROW(problem->PublishOutflowForHost(), std::runtime_error);
+
+  // The finished first group must survive the failures, the sweep of the second group, and another
+  // rebuild. The two problems add the same terms, possibly in another order. A face adds fewer than
+  // 100 positive terms, so the relative difference is below 200 u = 2.3e-14.
+  q.Fill(1.0);
+  Sweep(*problem, 1);
+  problem->SetSaveAngularFlux(false);
+  const auto actual = Outflow(*problem);
+  ASSERT_EQ(actual.size(), expected.size());
+  for (std::size_t i = 0; i < actual.size(); ++i)
+    for (std::size_t g = 0; g < 2; ++g)
+    {
+      EXPECT_GT(expected[i][g], 0.0);
+      EXPECT_NEAR(actual[i][g], expected[i][g], 2.3e-14 * expected[i][g]);
+    }
+
+  // Clearing one group on the host keeps the other.
+  problem->ZeroOutflowBalanceVars(problem->GetGroupset(0));
+  const auto cleared = Outflow(*problem);
+  for (std::size_t i = 0; i < cleared.size(); ++i)
+  {
+    EXPECT_EQ(cleared[i][0], 0.0);
+    EXPECT_EQ(cleared[i][1], actual[i][1]);
+  }
+}
+
+TEST(DeviceSourceTest, ScaledFissionBaseUsesRepresentedProductionAndRefreshesXS)
+{
+  auto problem = MakeProblem(true);
+  const auto& layout = problem->GetFluxMomentLayout();
+  const auto nodes = layout.GetNumLocalNodes();
+  const auto phi = problem->GetPhiOldLocal().Data();
+  for (std::uint64_t node = 0; node < nodes; ++node)
+  {
+    phi[layout.MapDOF(node, 0, 0)] = 1.0;
+    phi[layout.MapDOF(node, 0, 1)] = 2.0;
+  }
+
+  // Only the first two groups contribute. Prompt production is 1.5, delayed production
+  // is 0.5, and their spectra are different. Scale the whole source by 1/k = 0.5.
+  const auto& xs = problem->GetBlockID2XSMap().at(0);
+  for (const double multiplier : {1.0, 0.5})
+  {
+    xs->Scale(multiplier);
+    const auto base = problem->BeginPIFissionSource(phi, 0.5);
+    const auto q = std::as_const(problem->GetQMomentsLocal()).Data();
+    for (std::uint64_t node = 0; node < nodes; ++node)
+    {
+      EXPECT_NEAR(
+        q[layout.MapDOF(node, 0, 0)], multiplier * 0.5 * (0.5 * 1.5 + 0.2 * 0.5), 1.0e-14);
+      EXPECT_NEAR(
+        q[layout.MapDOF(node, 0, 1)], multiplier * 0.5 * (0.3 * 1.5 + 0.4 * 0.5), 1.0e-14);
+    }
+  }
+}
+
+TEST(DeviceSourceTest, ExplicitUnitFissionScaleKeepsHostSourceScopesSeparate)
+{
+  auto problem = MakeProblem();
+  auto& q = problem->GetQMomentsLocal();
+  const auto& groupset = problem->GetGroupsets().front();
+  const auto block = problem->GetFluxBlock(groupset);
+  const auto Source = [block](const LBSGroupset&,
+                              const GroupsetBlockedSpan<double>& q,
+                              const GroupsetBlockedSpan<const double>&,
+                              SourceFlags flags)
+  {
+    const bool fission = flags & APPLY_WGS_FISSION_SOURCES;
+    const bool scatter = flags & APPLY_WGS_SCATTER_SOURCES;
+    EXPECT_NE(fission, scatter);
+    if (fission)
+      q.Block(block)[0] += 2.0;
+    else
+    {
+      EXPECT_EQ(q.Block(block)[0], 2.0);
+      q.Block(block)[0] += 3.0;
+    }
+  };
+  problem->AssembleSourceForSweep(groupset,
+                                  APPLY_WGS_FISSION_SOURCES | APPLY_WGS_SCATTER_SOURCES,
+                                  Source,
+                                  false,
+                                  true,
+                                  true,
+                                  1.0);
+  EXPECT_EQ(std::as_const(q).Block(block)[0], 5.0);
+}
+
+TEST(DeviceSourceTest, NonzeroHostBaseAccumulatesInSweep)
+{
+  auto problem = MakeProblem();
+  auto supplied = MakeProblem();
+  const auto& layout = problem->GetFluxMomentLayout();
+  const auto nodes = layout.GetNumLocalNodes();
+  const auto q = problem->GetQMomentsLocal().Data();
+  const auto reference_q = supplied->GetQMomentsLocal().Data();
+  const auto phi = problem->GetPhiOldLocal().Data();
+  for (std::uint64_t node = 0; node < nodes; ++node)
+  {
+    q[layout.MapDOF(node, 0, 0)] = 0.75;
+    q[layout.MapDOF(node, 0, 1)] = 3.0;
+    phi[layout.MapDOF(node, 0, 0)] = 2.0;
+    reference_q[layout.MapDOF(node, 0, 0)] = 0.75 + 0.5 * 2.0;
+  }
+  problem->GetWGSContext(0).AssembleAndSweep(APPLY_WGS_SCATTER_SOURCES | ZERO_INCOMING_DELAYED_PSI);
+  supplied->GetWGSContext(0).ApplyInverseTransportOperator(ZERO_INCOMING_DELAYED_PSI);
+  const auto actual = std::as_const(problem->GetPhiNewLocal()).Data();
+  const auto expected = std::as_const(supplied->GetPhiNewLocal()).Data();
+  for (std::uint64_t node = 0; node < nodes; ++node)
+  {
+    const auto g0 = layout.MapDOF(node, 0, 0);
+    EXPECT_NEAR(actual[g0], expected[g0], 1.0e-14);
+    EXPECT_EQ(q[layout.MapDOF(node, 0, 1)], 3.0);
+    if (problem->UseGPUs())
+      EXPECT_EQ(q[g0], 0.75);
+  }
+}

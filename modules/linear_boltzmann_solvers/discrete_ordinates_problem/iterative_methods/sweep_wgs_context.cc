@@ -8,10 +8,10 @@
 #include "framework/math/petsc_utils/petsc_utils.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
+#include "framework/utils/collective_error.h"
 #include "framework/utils/error.h"
 #include "framework/utils/timer.h"
 #include "framework/utils/caliper_scopes.h"
-#include "framework/utils/collective_error.h"
 #include "caliper/cali.h"
 #include <petscksp.h>
 
@@ -70,38 +70,12 @@ SweepWGSContext::RebuildAngularFluxFromConvergedPhi(bool include_rhs_time_term,
 {
   CALI_CXX_MARK_SCOPE("AngularFluxReconstruction");
 
-  const auto scope = SetRebuildSources(zero_incoming_delayed_psi);
-  sweep_chunk->IncludeRHSTimeTerm(include_rhs_time_term);
-  ApplyInverseTransportOperator(scope);
-  LBSVecOps::GSScopedCopyPrimarySTLvectors(
-    do_problem, groupset, PhiSTLOption::PHI_NEW, PhiSTLOption::PHI_OLD);
-}
-
-SourceFlags
-SweepWGSContext::SetRebuildSources(bool zero_incoming_delayed_psi)
-{
   auto scope = GetLHSSourceScope() | GetRHSSourceScope();
   if (zero_incoming_delayed_psi)
     scope |= ZERO_INCOMING_DELAYED_PSI;
-  CALI_CXX_MARK_SCOPE("Source");
-  if (device_rebuild_inputs and not DeviceSourceFlags().Empty() and
-      do_problem.SupportsDeviceSourceMoments(GetLHSSourceScope()))
-  {
-    const bool built =
-      do_problem.BuildSourceMomentsOnDevice(groupset,
-                                            do_problem.GetPhiOldLocal().ConstBlocks(),
-                                            GetLHSSourceScope(),
-                                            device_rebuild_inputs->flux,
-                                            {},
-                                            device_rebuild_inputs->rhs_sources);
-    OpenSnLogicalErrorIf(not built, "SweepWGSContext: the GPU did not build the rebuild sources.");
-    return scope;
-  }
-  set_source_function(groupset,
-                      do_problem.GetQMomentsLocal().Blocks(),
-                      do_problem.GetPhiOldLocal().ConstBlocks(),
-                      scope | DeviceSourceFlags());
-  return scope;
+  AssembleAndSweep(scope, true, include_rhs_time_term);
+  LBSVecOps::GSScopedCopyPrimarySTLvectors(
+    do_problem, groupset, PhiSTLOption::PHI_NEW, PhiSTLOption::PHI_OLD);
 }
 
 void
@@ -119,19 +93,16 @@ SweepWGSContext::AdvanceAngularFlux()
     // sweep, which communicates and would leave the other ranks waiting. Sources go to scratch, as
     // in the final sweep of PostSolveCallback that this replaces.
     std::optional<GroupsetBlockedVector::ScopedBlockOverride> q_override;
-    SourceFlags scope;
+    auto upload_time = high_resolution_clock::duration::zero();
     RunWithCollectiveErrors(
       [&]
       {
         RedirectSourceMoments(false, q_override);
-        scope = SetRebuildSources(false);
-        sweep_chunk->IncludeRHSTimeTerm(true);
-        PrepareSweep(scope);
+        upload_time = PrepareSweep({GetLHSSourceScope() | GetRHSSourceScope(),
+                                    SourceAssembly{false, false, std::nullopt},
+                                    true});
       });
-    {
-      CaliperRegionScope cali_sweep_region("Sweep", CaliperSweepScopeDepth());
-      RunPreparedSweep();
-    }
+    RunPreparedSweep(upload_time);
     LBSVecOps::GSScopedCopyPrimarySTLvectors(
       do_problem, groupset, PhiSTLOption::PHI_NEW, PhiSTLOption::PHI_OLD);
   }
@@ -198,36 +169,77 @@ SweepWGSContext::PreSolveCallback()
 void
 SweepWGSContext::ApplyInverseTransportOperator(SourceFlags scope)
 {
-  CaliperRegionScope cali_sweep_region("Sweep", CaliperSweepScopeDepth());
-
-  PrepareSweep(scope);
-  RunPreparedSweep();
+  RunSweep({scope, std::nullopt, std::nullopt});
 }
 
 void
-SweepWGSContext::PrepareSweep(SourceFlags scope)
+SweepWGSContext::AssembleAndSweep(SourceFlags scope,
+                                  bool require_host_moments,
+                                  std::optional<bool> rhs_time_term,
+                                  bool zero_base,
+                                  std::optional<double> fission_scale)
 {
-  ++counter_applications_of_inv_op;
+  RunSweep({scope, SourceAssembly{require_host_moments, zero_base, fission_scale}, rhs_time_term});
+}
 
-  const bool use_bndry_source_flag =
+void
+SweepWGSContext::RunSweep(const SweepRequest& request)
+{
+  RunPreparedSweep(PrepareSweep(request));
+}
+
+high_resolution_clock::duration
+SweepWGSContext::PrepareSweep(const SweepRequest& request)
+{
+  const bool device_aah = do_problem.UseGPUs() and do_problem.GetSweepType() == "AAH";
+  if (request.assembly)
+  {
+    const auto& assembly = *request.assembly;
+    do_problem.AssembleSourceForSweep(groupset,
+                                      request.scope,
+                                      set_source_function,
+                                      not sweep_chunk->moment_callbacks.empty(),
+                                      assembly.require_host_moments,
+                                      assembly.zero_base,
+                                      assembly.fission_scale);
+  }
+  if (request.rhs_time_term)
+    sweep_chunk->IncludeRHSTimeTerm(*request.rhs_time_term);
+  PrepareScheduler(request.scope);
+  if (not device_aah)
+    return high_resolution_clock::duration::zero();
+
+  const auto start = high_resolution_clock::now();
+  do_problem.PrepareDeviceSweep(groupset);
+  sweep_chunk->PrepareDeviceSweep();
+  return high_resolution_clock::now() - start;
+}
+
+void
+SweepWGSContext::PrepareScheduler(SourceFlags scope)
+{
+  const bool use_boundary_source =
     (scope & APPLY_FIXED_SOURCES) and (not do_problem.GetOptions().use_src_moments);
-  const bool zero_incoming_delayed_psi = (scope & ZERO_INCOMING_DELAYED_PSI);
-  do_problem.ZeroOutflowBalanceVars(groupset);
+  if (not do_problem.UseGPUs() or do_problem.GetSweepType() != "AAH")
+    do_problem.ZeroOutflowBalanceVars(groupset);
   sweep_scheduler.PrepareForSweep(
-    use_bndry_source_flag,
-    zero_incoming_delayed_psi,
+    use_boundary_source,
+    scope & ZERO_INCOMING_DELAYED_PSI,
     not do_problem.IsSweepFluxOnDevice(do_problem.GetFluxBlock(groupset)));
 }
 
 void
-SweepWGSContext::RunPreparedSweep()
+SweepWGSContext::RunPreparedSweep(high_resolution_clock::duration upload_time)
 {
+  CaliperRegionScope cali_sweep_region("Sweep", CaliperSweepScopeDepth());
+  ++counter_applications_of_inv_op;
   high_resolution_clock::time_point sweep_start = high_resolution_clock::now();
   sweep_scheduler.Sweep();
   high_resolution_clock::time_point sweep_end = high_resolution_clock::now();
 
   auto sweep_time =
-    static_cast<double>(duration_cast<nanoseconds>(sweep_end - sweep_start).count()) / 1.0e+9;
+    static_cast<double>(duration_cast<nanoseconds>(sweep_end - sweep_start + upload_time).count()) /
+    1.0e+9;
   sweep_stats_.total_sweep_time += sweep_time;
   ++sweep_stats_.num_sweeps;
 }
@@ -257,8 +269,31 @@ SweepWGSContext::PostSolveCallback()
   // solve leaves q unchanged. During a time step, AdvanceAngularFlux does this sweep instead.
   if (RebuildsFluxAfterSolve())
   {
+    CALI_CXX_MARK_SCOPE("AngularFluxReconstruction");
     const auto q_override = RedirectSourceMoments(false);
-    RebuildAngularFluxFromConvergedPhi(sweep_chunk->IsTimeDependent());
+    const auto scope = GetLHSSourceScope() | GetRHSSourceScope();
+    if (device_rebuild_inputs and not DeviceSourceFlags().Empty() and
+        do_problem.SupportsDeviceSourceMoments(GetLHSSourceScope()))
+    {
+      {
+        CALI_CXX_MARK_SCOPE("Source");
+        const bool built =
+          do_problem.BuildSourceMomentsOnDevice(groupset,
+                                                do_problem.GetPhiOldLocal().ConstBlocks(),
+                                                GetLHSSourceScope(),
+                                                device_rebuild_inputs->flux,
+                                                {},
+                                                device_rebuild_inputs->rhs_sources);
+        OpenSnLogicalErrorIf(not built,
+                             "SweepWGSContext: the GPU did not build the rebuild sources.");
+      }
+      sweep_chunk->IncludeRHSTimeTerm(sweep_chunk->IsTimeDependent());
+      ApplyInverseTransportOperator(scope);
+    }
+    else
+      AssembleAndSweep(scope, false, sweep_chunk->IsTimeDependent());
+    LBSVecOps::GSScopedCopyPrimarySTLvectors(
+      do_problem, groupset, PhiSTLOption::PHI_NEW, PhiSTLOption::PHI_OLD);
   }
 
   // The positron outflow through the cutoff of this groupset is now consistent with its scalar

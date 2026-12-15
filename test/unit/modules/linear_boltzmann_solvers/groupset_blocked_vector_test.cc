@@ -436,9 +436,19 @@ TEST(GroupsetBlockedVectorTest, BlocksStartOnSimdBoundariesAndPadsStayZero)
   check(4.0);
   vector.ReserveTail(5);
   check(4.0);
+  vector.Resize(block_sizes);
+  check(0.0);
+}
+
+TEST(GroupsetBlockedVectorTest, BlockViewsHaveTheExactBlockSize)
+{
+  // A solver aliases one block as a vector of its groupset's unknowns, so a block view must not
+  // include pad entries.
+  const std::vector<std::size_t> block_sizes = {3, 5, 1};
+  GroupsetBlockedVector vector(block_sizes);
+  vector.ReserveTail(2);
   for (std::size_t b = 0; b < block_sizes.size(); ++b)
   {
-    // A solver aliases one block, including neither pad entries nor reserved tail.
     EXPECT_EQ(vector.Block(b).size(), block_sizes[b]);
     EXPECT_EQ(vector.OwnedBlock(b).size(), block_sizes[b]);
     EXPECT_EQ(vector.ConstBlocks().Block(b).size(), block_sizes[b]);
@@ -448,10 +458,101 @@ TEST(GroupsetBlockedVectorTest, BlocksStartOnSimdBoundariesAndPadsStayZero)
     EXPECT_THROW(ScopedBlockOverride(vector, b, std::span<double>(with_pad)),
                  std::invalid_argument);
   }
-  const auto last = block_sizes.size() - 1;
-  const auto with_tail = vector.OwnedBlockWithTail(last, 2);
-  EXPECT_EQ(with_tail.data(), vector.OwnedBlock(last).data());
-  EXPECT_EQ(with_tail.size(), block_sizes[last] + 2);
-  vector.Resize(block_sizes);
-  check(0.0);
+  // The tail follows the last block directly.
+  const auto with_tail = vector.OwnedBlockWithTail(2, 2);
+  EXPECT_EQ(with_tail.data(), vector.OwnedBlock(2).data());
+  EXPECT_EQ(with_tail.size(), block_sizes[2] + 2);
+}
+
+// Every call that gives write access to a block gives it a new content token, and a const access
+// keeps it. A device copy that stores the token would otherwise keep stale values.
+TEST(GroupsetBlockedVectorTest, EveryWriteAccessGivesANewToken)
+{
+  GroupsetBlockedVector vector(kBlockSizes);
+  const auto& as_const = vector;
+  std::vector<std::uint64_t> seen;
+  const auto ExpectNew = [&](std::size_t block, const char* operation)
+  {
+    const auto token = vector.GetBlockRevision(block);
+    EXPECT_NE(token, 0U) << operation;
+    EXPECT_EQ(std::ranges::count(seen, token), 0) << operation;
+    seen.push_back(token);
+  };
+  for (std::size_t b = 0; b < vector.GetNumBlocks(); ++b)
+    ExpectNew(b, "Resize");
+
+  const auto token = vector.GetBlockRevision(2);
+  (void)as_const.Block(2);
+  (void)as_const.Data();
+  (void)as_const.ConstBlocks();
+  (void)as_const.OwnedBlock(2);
+  EXPECT_EQ(vector.GetBlockRevision(2), token);
+
+  (void)vector.Block(2);
+  ExpectNew(2, "Block");
+  (void)vector.OwnedBlock(2);
+  ExpectNew(2, "OwnedBlock");
+  (void)vector.OwnedBlockWithTail(2, 0);
+  ExpectNew(2, "OwnedBlockWithTail");
+  // A whole-vector access touches every block.
+  const auto other = vector.GetBlockRevision(0);
+  (void)vector.Data();
+  ExpectNew(2, "Data");
+  EXPECT_NE(vector.GetBlockRevision(0), other);
+  (void)vector.Blocks();
+  ExpectNew(2, "Blocks");
+  vector.Fill(1.0);
+  ExpectNew(2, "Fill");
+  vector.Scale(2.0);
+  ExpectNew(2, "Scale");
+  vector.Assign(std::vector<double>(vector.Size(), 3.0));
+  ExpectNew(2, "Assign");
+  vector.ReserveTail(4);
+  ExpectNew(2, "ReserveTail");
+  vector.Resize(kBlockSizes);
+  ExpectNew(2, "Resize again");
+
+  // A redirected block has no token; the end of the override gives a new one.
+  std::vector<double> target(5, 0.0);
+  {
+    ScopedBlockOverride override(vector, 2, std::span<const double>(target));
+    EXPECT_EQ(vector.GetBlockRevision(2), 0U);
+  }
+  ExpectNew(2, "override removal");
+}
+
+// CopyBlockFrom copies the values and the token, so a device copy of the source block is valid for
+// the destination. A redirected destination keeps no token.
+TEST(GroupsetBlockedVectorTest, CopyBlockFromKeepsTheToken)
+{
+  GroupsetBlockedVector source(kBlockSizes), destination(kBlockSizes);
+  FillWithIndices(source);
+  destination.CopyBlockFrom(source, 2);
+  EXPECT_EQ(destination.GetBlockRevision(2), source.GetBlockRevision(2));
+  EXPECT_NE(destination.GetBlockRevision(0), source.GetBlockRevision(0));
+  const auto from = std::as_const(source).Block(2);
+  const auto to = std::as_const(destination).Block(2);
+  EXPECT_TRUE(std::ranges::equal(from, to));
+  EXPECT_EQ(std::as_const(destination).Block(0)[0], 0.0);
+
+  std::vector<double> target(5, 0.0);
+  {
+    ScopedBlockOverride override(destination, 2, std::span<double>(target));
+    destination.CopyBlockFrom(source, 2);
+    EXPECT_EQ(destination.GetBlockRevision(2), 0U);
+    EXPECT_TRUE(std::ranges::equal(target, from));
+  }
+  GroupsetBlockedVector other({3, 0, 4});
+  EXPECT_THROW(other.CopyBlockFrom(source, 2), std::invalid_argument);
+}
+
+TEST(GroupsetBlockedVectorTest, CopyBlockFromHandlesShiftedOverrides)
+{
+  GroupsetBlockedVector source({3}), destination({3});
+  std::vector<double> values{1.0, 2.0, 3.0, 4.0};
+  auto span = std::span<double>(values);
+  ScopedBlockOverride read(source, 0, std::span<const double>(span.first(3)));
+  ScopedBlockOverride write(destination, 0, span.last(3));
+  destination.CopyBlockFrom(source, 0);
+  EXPECT_EQ(values, (std::vector<double>{1.0, 1.0, 2.0, 3.0}));
 }

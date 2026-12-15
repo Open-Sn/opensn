@@ -5093,6 +5093,75 @@
     ]
   },
   {
+    "file": "device_source_fixed.py",
+    "comment": "Device AAH with a volumetric source and within- and across-groupset scattering",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": "True",
+    "args": [
+      "use_gpu=True"
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "DEVICE_SOURCE_REFERENCE_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 2e-10
+      }
+    ]
+  },
+  {
+    "file": "device_source_fixed.py",
+    "outfileprefix": "device_source_fixed_fission_cbc",
+    "comment": "GPU CBC with volumetric, scattering and fission sources gives the exact uniform flux",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": ["use_gpu=True", "case=\"fission\"", "sweep=\"CBC\""],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "DEVICE_SOURCE_REFERENCE_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 2e-10
+      }
+    ]
+  },
+  {
+    "file": "device_source_fixed.py",
+    "outfileprefix": "device_source_fixed_point_fused",
+    "comment": "Fused GPU AAH with a point source conserves particles in a cube with one reflecting face",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": ["use_gpu=True", "case=\"point\"", "fused=True"],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "DEVICE_SOURCE_REFERENCE_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 2e-10
+      }
+    ]
+  },
+  {
+    "file": "device_source_fixed.py",
+    "outfileprefix": "device_source_fixed_point_cbc",
+    "comment": "GPU CBC with a point source conserves particles in a cube with one reflecting face",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": ["use_gpu=True", "case=\"point\"", "sweep=\"CBC\""],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "DEVICE_SOURCE_REFERENCE_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 2e-10
+      }
+    ]
+  },
+  {
     "file": "transport_3d_mixed_cell_equilibrium.py",
     "comment": "Nodal absorber equilibrium and particle balance on a mixed 3D mesh, with two threads on each rank. AAH builds its sweep orderings and the mass-weighted source with them.",
     "outfileprefix": "transport_3d_mixed_cell_equilibrium_aah_2_threads2",

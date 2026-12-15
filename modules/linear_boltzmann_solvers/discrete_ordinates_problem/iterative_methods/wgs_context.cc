@@ -113,26 +113,11 @@ WGSContext::MatrixAction(Mat& matrix, Vec& action_vector, Vec& action)
       groupset.angle_agg->SetOldDelayedAngularDOFsFromArray(index, v);
     }
 
-    // Setting the source using updated phi_old. The redirected destination starts at zero, so the
-    // GPU, if it builds the sources, does not need its host values.
-    {
-      CALI_CXX_MARK_SCOPE("Source");
-      SourceFlags scope = lhs_src_scope_;
-      if (const auto device_flags = gs_context_ptr->DeviceSourceFlags(); not device_flags.Empty())
-        scope |= device_flags | ZERO_SOURCE_DESTINATION;
-      set_source_function(groupset,
-                          do_problem.GetQMomentsLocal().Blocks(),
-                          do_problem.GetPhiOldLocal().ConstBlocks(),
-                          scope);
-    }
-
-    // Disable RHS time term in Krylov operator
-    if (auto* sweep_ctx = dynamic_cast<SweepWGSContext*>(gs_context_ptr);
-        sweep_ctx and sweep_ctx->sweep_chunk->IsTimeDependent())
-      sweep_ctx->sweep_chunk->IncludeRHSTimeTerm(false);
-
-    // Apply transport operator
-    gs_context_ptr->ApplyInverseTransportOperator(lhs_src_scope_);
+    const auto* sweep_ctx = dynamic_cast<const SweepWGSContext*>(gs_context_ptr);
+    const auto rhs_time_term = sweep_ctx and sweep_ctx->sweep_chunk->IsTimeDependent()
+                                 ? std::optional<bool>{false}
+                                 : std::nullopt;
+    gs_context_ptr->AssembleAndSweep(lhs_src_scope_, false, rhs_time_term, true);
 
     if (groupset.angle_agg)
     {

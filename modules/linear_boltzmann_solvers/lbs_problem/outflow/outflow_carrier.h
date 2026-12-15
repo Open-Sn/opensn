@@ -3,8 +3,11 @@
 
 #pragma once
 
+#include "modules/linear_boltzmann_solvers/lbs_problem/outflow/outflow_bank.h"
 #include "caribou/main.hpp"
 #include <cstdint>
+#include <memory>
+#include <vector>
 
 namespace crb = caribou;
 
@@ -12,7 +15,6 @@ namespace opensn
 {
 
 class LBSProblem;
-class OutflowBank;
 
 /**
  * GPU-side carrier for face outflow tally storage.
@@ -29,11 +31,31 @@ public:
    * \note The referenced outflow bank must outlive this carrier.
    */
   OutflowCarrier(LBSProblem& lbs_problem);
+  ~OutflowCarrier();
+  OutflowCarrier(const OutflowCarrier&) = delete;
+  OutflowCarrier& operator=(const OutflowCarrier&) = delete;
 
-  /// Copy host outflow values to device storage.
+  /**
+   * Make inactive groups current on the device, mark the active groups incomplete, and clear them.
+   * The clear runs on the null stream without a wait of the host.
+   * \param first_group First active group.
+   * \param last_group Last active group, inclusive.
+   * \param num_groups Number of groups stored for each face.
+   * \throw std::invalid_argument If the groups do not match the bank.
+   */
+  void BeginSweep(unsigned int first_group, unsigned int last_group, unsigned int num_groups);
+
+  /**
+   * Mark the active groups valid after all device writes for their sweep have completed.
+   * \param first_group First active group.
+   * \param last_group Last active group, inclusive.
+   */
+  void CompleteSweep(unsigned int first_group, unsigned int last_group);
+
+  /// Copy all host outflow values before a legacy CBC sweep.
   void CopyToDevice();
 
-  /// Copy device outflow values to host storage.
+  /// Copy all device outflow values after a legacy CBC sweep.
   void CopyFromDevice();
 
   /**
@@ -55,11 +77,31 @@ public:
   bool HasOffset(const std::uint32_t& cell_local_idx, const std::uint32_t& face_idx);
 
 private:
+  void ObserveHost(OutflowHostAccess access);
+
   /// Host-side owner of outflow values and face offsets.
   OutflowBank& bank_;
 
+  /// Host values of the bank, borrowed before the hook is set so that copies do not call it.
+  std::vector<double>& host_outflows_;
+  /// Hook shared with the bank and its views. The destructor clears it.
+  std::shared_ptr<OutflowHostObserver> host_access_;
+
+  enum class Authority
+  {
+    HOST,
+    BOTH,
+    DEVICE
+  };
+  Authority authority_ = Authority::HOST;
+
+  /// Whether each group was cleared for a sweep that has not completed.
+  std::vector<bool> incomplete_groups_;
+
   /// Device mirror of the host outflow value array.
   crb::DeviceMemory<double> device_outflows_;
+  /// Largest block count of one launch.
+  unsigned int max_grid_blocks_ = 0;
 };
 
 } // namespace opensn

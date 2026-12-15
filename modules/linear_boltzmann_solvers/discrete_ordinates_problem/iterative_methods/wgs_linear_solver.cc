@@ -97,7 +97,21 @@ WGSLinearSolver::Solve()
         do_problem.GetPhiNewLocal().GetGeneration() != phi_new_generation_)
       ReleaseWorkspace();
   }
-  PETScLinearSolver::Solve();
+  try
+  {
+    PETScLinearSolver::Solve();
+  }
+  catch (...)
+  {
+    // A failed solve may already have written to the owned flux through x_.
+    if (aliases_flux_)
+    {
+      auto& context = *std::static_pointer_cast<WGSContext>(context_ptr_);
+      auto& problem = context.do_problem;
+      problem.GetPhiOldLocal().OwnedBlock(problem.GetFluxBlock(context.groupset));
+    }
+    throw;
+  }
 }
 
 void
@@ -354,35 +368,41 @@ WGSLinearSolver::SetRHS()
   const auto block_size = phi_new.GetBlockSize(block);
   {
     // Sources go to scratch, so q is left unchanged, and the sweep writes the flux part of the
-    // right-hand side directly. The sources do not use the right-hand side, so its array is checked
-    // out only for the sweep.
+    // right-hand side directly.
     const auto q_override = gs_context_ptr->RedirectSourceMoments(false);
+    if (device_krylov_)
     {
-      CALI_CXX_MARK_SCOPE("Source");
-      gs_context_ptr->set_source_function(groupset,
-                                          do_problem.GetQMomentsLocal().Blocks(),
-                                          do_problem.GetPhiOldLocal().ConstBlocks(),
-                                          scope | gs_context_ptr->DeviceSourceFlags());
-    }
+      {
+        CALI_CXX_MARK_SCOPE("Source");
+        gs_context_ptr->set_source_function(groupset,
+                                            do_problem.GetQMomentsLocal().Blocks(),
+                                            do_problem.GetPhiOldLocal().ConstBlocks(),
+                                            scope | gs_context_ptr->DeviceSourceFlags());
+      }
 
-    // Keep the right-hand-side sources for the rebuild after the solve. The single-Richardson
-    // scope also holds the operator sources of the initial guess, so its sources are not kept.
-    rhs_sources_current_ = false;
-    if (rhs_sources_ != nullptr and not single_richardson and
-        do_problem.IsSourceBlockOnDevice(block))
-    {
-      ScopedDeviceVecArray<false> rhs_sources(rhs_sources_);
-      CopyDeviceToDeviceArray(
-        rhs_sources.Get(), do_problem.GetSourceBlockDevicePtr(block), block_size);
-      rhs_sources.Restore();
-      rhs_sources_current_ = true;
+      // Keep the right-hand-side sources for the rebuild after the solve. The single-Richardson
+      // scope also holds the operator sources of the initial guess, so its sources are not kept.
+      rhs_sources_current_ = false;
+      if (rhs_sources_ != nullptr and not single_richardson and
+          do_problem.IsSourceBlockOnDevice(block))
+      {
+        ScopedDeviceVecArray<false> rhs_sources(rhs_sources_);
+        CopyDeviceToDeviceArray(
+          rhs_sources.Get(), do_problem.GetSourceBlockDevicePtr(block), block_size);
+        rhs_sources.Restore();
+        rhs_sources_current_ = true;
+      }
     }
 
     // Enable RHS time (tau*psi^n)
-    auto sweep_ctx = std::dynamic_pointer_cast<SweepWGSContext>(gs_context_ptr);
-    if (not single_richardson and sweep_ctx and sweep_ctx->sweep_chunk->IsTimeDependent())
-      sweep_ctx->sweep_chunk->IncludeRHSTimeTerm(true);
+    const auto* sweep_ctx = dynamic_cast<const SweepWGSContext*>(gs_context_ptr.get());
+    const auto rhs_time_term =
+      not single_richardson and sweep_ctx and sweep_ctx->sweep_chunk->IsTimeDependent()
+        ? std::optional<bool>{true}
+        : std::nullopt;
 
+    if (device_krylov_ and rhs_time_term)
+      sweep_ctx->sweep_chunk->IncludeRHSTimeTerm(*rhs_time_term);
     if (device_krylov_ and gs_context_ptr->KeepsSweepFluxOnDevice())
     {
       // The sweep keeps the flux part of the right-hand side on the device. The owned phi_new
@@ -412,7 +432,7 @@ WGSLinearSolver::SetRHS()
       {
         const GroupsetBlockedVector::ScopedBlockOverride phi_new_override(
           phi_new, block, std::span<double>(rhs_array, block_size));
-        gs_context_ptr->ApplyInverseTransportOperator(scope);
+        gs_context_ptr->AssembleAndSweep(scope, false, rhs_time_term);
       }
 
       if (groupset.angle_agg)
@@ -531,7 +551,9 @@ WGSLinearSolver::PostSolveCallback()
   {
     ScopedVecArray<true> x_checkout(x_);
     const PetscScalar* x = x_checkout.Get();
-    if (not aliases_flux_)
+    if (aliases_flux_)
+      do_problem.GetPhiOldLocal().OwnedBlock(block);
+    else
       std::copy_n(x, block_size, do_problem.GetPhiOldLocal().Block(block).begin());
     if (not gs_context_ptr->RebuildsFluxAfterSolve())
       std::copy_n(x, block_size, do_problem.GetPhiNewLocal().Block(block).begin());

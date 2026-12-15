@@ -21,7 +21,9 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <sstream>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace opensn
@@ -408,6 +410,17 @@ void
 DiscreteOrdinatesProblem::TransferDeviceBoundaryData(int groupset_id,
                                                      bool host_to_device,
                                                      bool force)
+{
+}
+
+void
+DiscreteOrdinatesProblem::UploadDeviceBoundarySources(int groupset_id)
+{
+}
+
+void
+DiscreteOrdinatesProblem::SynchronizeCBCDReflectingFlux(int groupset_id,
+                                                        std::span<const uint64_t> boundary_ids)
 {
 }
 

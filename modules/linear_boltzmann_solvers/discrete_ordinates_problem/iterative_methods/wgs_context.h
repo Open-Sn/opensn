@@ -72,7 +72,7 @@ struct WGSContext : public LinearSystemContext
   int MatrixAction(Mat& matrix, Vec& action_vector, Vec& action) override;
 
   /**
-   * Computes the transport part of the operator action, DL^-1 M S v, entirely on the GPU when the
+   * Compute the transport part of the operator action, DL^-1 M S v, entirely on the GPU when the
    * Krylov vectors live in device memory and the GPU builds the built-in source. The flux part of
    * `v` feeds the source kernel directly, the sweep keeps its flux on the device, and only the
    * delayed angular unknowns pass through the host. Returns false, changing nothing, when that path
@@ -108,6 +108,22 @@ struct WGSContext : public LinearSystemContext
    * vector x's underlying implementing is always LBS's q_moments_local vextor.
    */
   virtual void ApplyInverseTransportOperator(SourceFlags scope) = 0;
+
+  /**
+   * Assemble the source and apply the transport sweep. Collective.
+   *
+   * \param scope Source terms to assemble.
+   * \param require_host_moments Whether to make the resulting source moments current on the host.
+   * \param rhs_time_term Whether to include the right-hand-side time term, or empty to keep the
+   *        current setting.
+   * \param zero_base Whether to start with a zero source base.
+   * \param fission_scale Optional multiplier for fission production.
+   */
+  virtual void AssembleAndSweep(SourceFlags scope,
+                                bool require_host_moments = false,
+                                std::optional<bool> rhs_time_term = std::nullopt,
+                                bool zero_base = false,
+                                std::optional<double> fission_scale = std::nullopt) = 0;
 
   virtual void PostSolveCallback() {};
 

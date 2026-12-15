@@ -70,6 +70,8 @@ public:
            end_time_ != std::numeric_limits<double>::infinity();
   }
   bool IsActive(double time) const;
+  /// Return whether evaluating the strength calls a user-supplied function.
+  bool HasFunction() const { return static_cast<bool>(strength_function_); }
 
 private:
   const Vector3 location_;

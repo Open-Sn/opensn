@@ -4,6 +4,7 @@
 #pragma once
 #include "modules/linear_boltzmann_solvers/lbs_problem/outflow/cell_outflow_view.h"
 #include <map>
+#include <memory>
 #include <utility>
 
 namespace opensn
@@ -21,6 +22,8 @@ class OutflowBank
 {
 public:
   OutflowBank() = default;
+  OutflowBank(OutflowBank&&) noexcept = default;
+  OutflowBank& operator=(OutflowBank&&) noexcept = default;
 
   /**
    * Construct outflow storage and cell-local views for a mesh.
@@ -39,8 +42,43 @@ public:
    */
   std::vector<CellOutflowView> GetCellOutflowViews() { return std::move(views_); }
 
-  /// Return read/write access to the contiguous outflow values.
-  std::vector<double>& GetOutflowData() { return outflows_; }
+  /**
+   * Return a writable borrow of the fixed-size storage, valid until the next solver operation.
+   * \return Current outflow values. The host copy becomes authoritative.
+   */
+  std::vector<double>& GetOutflowData()
+  {
+    if (host_access_ and *host_access_)
+      (*host_access_)(OutflowHostAccess::WRITE);
+    return outflows_;
+  }
+
+  /**
+   * Return a read-only borrow of the published data until the next solver operation.
+   * \return Current outflow values.
+   */
+  const std::vector<double>& ReadOutflowData() const
+  {
+    Publish();
+    return outflows_;
+  }
+
+  /// Publish pending values for a host reader without marking the host copy writable.
+  void Publish() const
+  {
+    if (host_access_ and *host_access_)
+      (*host_access_)(OutflowHostAccess::READ);
+  }
+
+  /**
+   * Replace all values from a snapshot of the same size, discarding pending device values.
+   * \param values New outflow values in the layout of the bank.
+   * \throw std::invalid_argument If the snapshot and the bank differ in size.
+   */
+  void OverwriteOutflowData(std::span<const double> values);
+
+  /// Get the hook shared with a device carrier. Moving the bank preserves view hook addresses.
+  std::shared_ptr<OutflowHostObserver> GetHostAccessCallback() const { return host_access_; }
 
   /**
    * Return the first group offset for a face.
@@ -70,6 +108,9 @@ public:
   std::size_t GetSize() const { return outflows_.size(); }
 
 private:
+  /// Hook called before each host access. The function is empty when no carrier observes the bank.
+  std::shared_ptr<OutflowHostObserver> host_access_ = std::make_shared<OutflowHostObserver>();
+
   /**
    * Group-wise outflow values for all local faces.
    * Energy groups are the most contiguous index.

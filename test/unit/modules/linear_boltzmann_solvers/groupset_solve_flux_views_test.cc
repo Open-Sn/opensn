@@ -71,7 +71,7 @@ constexpr double kSolverTolerance = 1.0e-10;
 constexpr double kAcceptance = 1.0e-8;
 
 std::shared_ptr<MultiGroupXS>
-MakeXS(bool with_velocity = true)
+MakeXS(bool with_velocity = true, double total_scale = 1.0)
 {
   const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
   const auto path = std::filesystem::temp_directory_path() /
@@ -81,7 +81,7 @@ MakeXS(bool with_velocity = true)
     std::ofstream out(path);
     out << "NUM_GROUPS " << kNumGroups << "\nNUM_MOMENTS 1\nSIGMA_T_BEGIN\n";
     for (unsigned int g = 0; g < kNumGroups; ++g)
-      out << g << " " << kSigmaT[g] << "\n";
+      out << g << " " << total_scale * kSigmaT[g] << "\n";
     out << "SIGMA_T_END\nTRANSFER_MOMENTS_BEGIN\n";
     for (const auto& transfer : kTransfers)
       out << "M_GFROM_GTO_VAL 0 " << transfer.from << " " << transfer.to << " " << transfer.value
@@ -98,12 +98,12 @@ MakeXS(bool with_velocity = true)
 /// Exact infinite-medium scalar flux: the solution of the 3x3 balance system, by Gaussian
 /// elimination with partial pivoting.
 std::array<double, kNumGroups>
-ExactFlux()
+ExactFlux(double total_scale = 1.0)
 {
   std::array<std::array<double, kNumGroups + 1>, kNumGroups> a{};
   for (unsigned int g = 0; g < kNumGroups; ++g)
   {
-    a[g][g] = kSigmaT[g];
+    a[g][g] = total_scale * kSigmaT[g];
     a[g][kNumGroups] = kSource[g];
   }
   for (const auto& transfer : kTransfers)
@@ -226,10 +226,12 @@ SolveGroupsets(DiscreteOrdinatesProblem& problem, bool release)
 
 /// Largest relative error of the scalar flux over local nodes and groups on all ranks.
 double
-MaxRelativeFluxError(DiscreteOrdinatesProblem& problem, double xs_scale = 1.0)
+MaxRelativeFluxError(DiscreteOrdinatesProblem& problem,
+                     double xs_scale = 1.0,
+                     double total_scale = 1.0)
 {
   // Scaling every term on the left of the balance by f divides its solution by f.
-  auto exact = ExactFlux();
+  auto exact = ExactFlux(total_scale);
   for (auto& value : exact)
     value /= xs_scale;
   const auto& layout = problem.GetFluxMomentLayout();
@@ -323,10 +325,33 @@ TEST(GroupsetSolveFluxViewsTestGPU, DetectsReplacementAtEqualRevision)
   const auto original = problem->GetBlockID2XSMap().at(0);
   original->Scale(1.0);
   problem->CopyPhiAndSrcToDevice(0);
+  // Only the total cross sections differ. The device sources keep their scattering data until
+  // SetBlockID2XSMap rebuilds them.
+  auto replacement = MakeXS(true, 2.0);
+  replacement->Scale(1.0);
+  ASSERT_EQ(original->GetRevision(), replacement->GetRevision());
+  problem->ReplaceBlockWithoutRebuild(std::move(replacement));
+  SolveGroupsets(*problem, false);
+  EXPECT_LT(MaxRelativeFluxError(*problem, 1.0, 2.0), kAcceptance);
+}
+
+// SetBlockID2XSMap must also replace the scattering data of the device sources when the revisions
+// of the old and new cross sections are equal.
+TEST(GroupsetSolveFluxViewsTestGPU, ReplacesScatteringAtEqualRevision)
+{
+  if (GetVisibleGPUIDs().empty())
+    GTEST_SKIP() << "Requires a GPU";
+  auto problem = MakeProblem({{0, 2}}, "petsc_gmres", true, true);
+  const auto original = problem->GetBlockID2XSMap().at(0);
+  original->Scale(1.0);
+  EXPECT_TRUE(problem->BuildSourceMomentsOnDevice(problem->GetGroupsets().front(),
+                                                  problem->GetPhiOldLocal().ConstBlocks(),
+                                                  APPLY_WGS_SCATTER_SOURCES));
+  EXPECT_TRUE(problem->TakeSourceBlockOnDevice(0));
   auto replacement = MakeXS();
   replacement->Scale(2.0);
   ASSERT_EQ(original->GetRevision(), replacement->GetRevision());
-  problem->ReplaceBlockWithoutRebuild(std::move(replacement));
+  problem->SetBlockID2XSMap({{0, replacement}});
   SolveGroupsets(*problem, false);
   EXPECT_LT(MaxRelativeFluxError(*problem, 2.0), kAcceptance);
 }
