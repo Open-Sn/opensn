@@ -38,3 +38,18 @@
     #define __CRB_DEVICE_FUNC__ inline
     #define __CRB_GLOBAL_FUNC__
 #endif
+
+namespace caribou {
+
+/**
+ * @brief Alignment in bytes of the dynamic shared (local) memory of a kernel launch.
+ * @details A kernel can place scalars and 16-byte vectors such as ``double2`` at the start of the memory.
+ */
+inline constexpr unsigned int shared_mem_alignment = 16;
+
+/** @brief Element type of the dynamic shared (local) memory, so the memory has the alignment of its type.*/
+struct alignas(shared_mem_alignment) SharedMemUnit {
+    char bytes[shared_mem_alignment];
+};
+
+}  // namespace caribou

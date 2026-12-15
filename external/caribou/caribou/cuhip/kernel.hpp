@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstddef>  // std::size_t
+#include <cstdint>  // std::uint32_t
 #include <utility>  // std::move
 
 #include "caribou/backend.hpp"
@@ -15,10 +16,12 @@
 
 namespace caribou::impl {
 
+inline void check_last_launch() { check_error(::GPU_API(GetLastError)()); }
+
 // Kernel launcher implementation
 // ------------------------------
 
-template <auto Kernel>
+template <auto Kernel, std::uint32_t SubGroupSize>
 class KernelLauncher {
   public:
     KernelLauncher(std::size_t dynamic_shared_mem, caribou::Stream stream) :

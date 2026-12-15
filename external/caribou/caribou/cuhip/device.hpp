@@ -14,6 +14,7 @@
 #include "caribou/backend.hpp"
 #include "caribou/cuhip/api.hpp"        // GPU_API, CUDA_OR_HIP
 #include "caribou/cuhip/exception.hpp"  // caribou::impl::check_error
+#include "caribou/device_limits.hpp"
 
 namespace caribou::impl {
 
@@ -86,6 +87,40 @@ inline std::uint32_t get_num_compute_units(std::uint32_t device_id) {
 inline std::uint32_t get_warp_size(std::uint32_t device_id = get_current_device()) {
     return static_cast<std::uint32_t>(
         get_device_attribute(device_id, ::CUDA_OR_HIP(DevAttrWarpSize, DeviceAttributeWarpSize)));
+}
+
+inline std::uint32_t get_grid_stride_blocks(std::uint32_t device_id, std::uint32_t block_threads) {
+    if (block_threads == 0) {
+        throw std::invalid_argument("caribou: grid query requires a positive block-thread count.");
+    }
+    const auto max_grid_x = get_device_attribute(device_id,
+                                                 ::CUDA_OR_HIP(DevAttrMaxGridDimX, DeviceAttributeMaxGridDimX));
+    if (max_grid_x <= 0) {
+        throw std::runtime_error("caribou: device reports no grid blocks.");
+    }
+    return grid_stride_block_limit(static_cast<std::uint32_t>(max_grid_x), block_threads);
+}
+
+inline std::uint32_t get_max_launch_blocks(std::uint32_t block_threads) {
+    return get_grid_stride_blocks(get_current_device(), block_threads);
+}
+
+inline std::size_t get_shared_memory_per_block(std::uint32_t device_id) {
+    const auto bytes = get_device_attribute(
+        device_id, ::CUDA_OR_HIP(DevAttrMaxSharedMemoryPerBlock, DeviceAttributeMaxSharedMemoryPerBlock));
+    if (bytes <= 0) {
+        throw std::runtime_error("caribou: device reports no shared memory per block.");
+    }
+    return static_cast<std::size_t>(bytes);
+}
+
+inline std::size_t get_shared_memory_per_compute_unit(std::uint32_t device_id) {
+    const auto bytes = get_device_attribute(device_id, ::CUDA_OR_HIP(DevAttrMaxSharedMemoryPerMultiprocessor,
+                                                                     DeviceAttributeMaxSharedMemoryPerMultiprocessor));
+    if (bytes <= 0) {
+        throw std::runtime_error("caribou: device reports no shared memory per compute unit.");
+    }
+    return static_cast<std::size_t>(bytes);
 }
 
 inline bool is_integrated(std::uint32_t device_id) {

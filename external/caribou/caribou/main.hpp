@@ -11,6 +11,7 @@
 #include "caribou/device.hpp"
 #include "caribou/device_memory.hpp"
 #include "caribou/dim3.hpp"
+#include "caribou/event.hpp"
 #include "caribou/host_vector.hpp"
 #include "caribou/index.hpp"
 #include "caribou/kernel.hpp"

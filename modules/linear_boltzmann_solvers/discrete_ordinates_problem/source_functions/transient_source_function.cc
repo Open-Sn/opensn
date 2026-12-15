@@ -13,6 +13,15 @@ TransientSourceFunction::TransientSourceFunction(const DiscreteOrdinatesProblem&
 }
 
 double
+TransientSourceFunction::EmissionCoefficient(const MultiGroupXS::Precursor& precursor,
+                                             unsigned int group,
+                                             double effective_dt)
+{
+  return precursor.emission_spectrum[group] * precursor.decay_constant /
+         (1.0 + effective_dt * precursor.decay_constant);
+}
+
+double
 TransientSourceFunction::DelayedFission(const PrecursorList& precursors,
                                         const std::vector<double>& nu_delayed_sigma_f,
                                         const double* phi,
@@ -26,8 +35,7 @@ TransientSourceFunction::DelayedFission(const PrecursorList& precursors,
       if (gp < gs_i_ or gp > gs_f_)
         for (const auto& precursor : precursors)
         {
-          const double coeff = precursor.emission_spectrum[g_] * precursor.decay_constant /
-                               (1.0 + eff_dt * precursor.decay_constant);
+          const double coeff = EmissionCoefficient(precursor, g_, eff_dt);
 
           value += coeff * eff_dt * precursor.fractional_yield * nu_delayed_sigma_f[gp] * phi[gp];
         }
@@ -36,8 +44,7 @@ TransientSourceFunction::DelayedFission(const PrecursorList& precursors,
     for (size_t gp = gs_i_; gp <= gs_f_; ++gp)
       for (const auto& precursor : precursors)
       {
-        const double coeff = precursor.emission_spectrum[g_] * precursor.decay_constant /
-                             (1.0 + eff_dt * precursor.decay_constant);
+        const double coeff = EmissionCoefficient(precursor, g_, eff_dt);
 
         value += coeff * eff_dt * precursor.fractional_yield * nu_delayed_sigma_f[gp] * phi[gp];
       }
@@ -53,8 +60,7 @@ TransientSourceFunction::DelayedFission(const PrecursorList& precursors,
     for (std::size_t j = 0; j < precursors.size(); ++j)
     {
       const auto& precursor = precursors[j];
-      const double coeff = precursor.emission_spectrum[g_] * precursor.decay_constant /
-                           (1.0 + eff_dt * precursor.decay_constant);
+      const double coeff = EmissionCoefficient(precursor, g_, eff_dt);
       value += coeff * precursor_old_local[node_base + j];
     }
   }

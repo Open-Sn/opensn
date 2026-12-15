@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/lbs_problem/outflow/outflow_bank.h"
+#include "framework/utils/error.h"
 #include "framework/mesh/mesh/mesh.h"
+#include <cstring>
 
 namespace opensn
 {
@@ -59,6 +61,17 @@ OutflowBank::OutflowBank(const Mesh& grid, unsigned int num_groups, bool include
       continue;
     views_[cell_local_idx].Assign(outflows_.data() + cell_offset * num_groups);
   }
+}
+
+void
+OutflowBank::OverwriteOutflowData(std::span<const double> values)
+{
+  OpenSnInvalidArgumentIf(values.size() != outflows_.size(),
+                          "Outflow snapshot size does not match the bank.");
+  if (host_access_ and *host_access_)
+    (*host_access_)(OutflowHostAccess::OVERWRITE);
+  if (not values.empty())
+    std::memmove(outflows_.data(), values.data(), values.size_bytes());
 }
 
 std::uint64_t

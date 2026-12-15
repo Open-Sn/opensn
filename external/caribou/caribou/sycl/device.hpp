@@ -12,6 +12,7 @@
 #include <vector>    // std::vector
 
 #include "caribou/backend.hpp"
+#include "caribou/device_limits.hpp"
 
 namespace caribou::impl {
 
@@ -37,10 +38,16 @@ std::uint32_t get_current_device(void);
 /** @brief Largest sub-group size of a GPU. The value is read once for each GPU and kept.*/
 std::uint32_t get_warp_size(std::uint32_t device_id = get_current_device());
 
+std::size_t get_shared_memory_per_block(std::uint32_t device_id);
+
+std::size_t get_shared_memory_per_compute_unit(std::uint32_t device_id);
+
 bool is_integrated(std::uint32_t device_id);
 
 void set_current_device(std::uint32_t device_id);
 
 const ::sycl::device & get_current_gpu_device(void);
+
+std::uint32_t get_max_launch_blocks(std::uint32_t block_threads);
 
 }  // namespace caribou::impl

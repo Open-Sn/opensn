@@ -30,6 +30,10 @@ of walking them through the cells, and method="ray_trace" ray traces every cell 
 source region, on any number of ranks with the material hull.
 """
 
+# The gold is the host AAH result with allow_cycles=True. AAH may lag at rank boundaries and CBC
+# only at face cycles, so differences within the iteration tolerance are expected. Reciprocity
+# gives a zero difference between the two responses.
+
 import importlib
 import os
 import sys

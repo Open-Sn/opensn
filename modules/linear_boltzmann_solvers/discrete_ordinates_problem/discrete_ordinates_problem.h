@@ -11,14 +11,22 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/psi_local_storage.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/parameters/parameter_block.h"
+#include <cstddef>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <tuple>
 #include <utility>
 #include <vector>
+
+namespace caribou
+{
+class Stream;
+} // namespace caribou
 
 namespace opensn
 {
@@ -33,6 +41,8 @@ struct BalanceTable;
 struct WGSContext;
 class AngularFluxFunction;
 class BoundaryCarrier;
+class DeviceSource;
+class SourceFunction;
 
 /**
  * Base class for discrete ordinates solvers.
@@ -249,7 +259,13 @@ public:
 
   void ComputeBalance(double scaling_factor = 1.0);
 
-  /// Returns the sweep boundaries as a read-only reference.
+  /**
+   * Return a read-only reference to the sweep boundaries.
+   * For device CBC, the host owns the source and lagged fields.
+   * After a sweep, call TransferDeviceBoundaryData(groupset_id, false) before you read unlagged
+   * reflecting flux. A host pointer to that flux is current until the next device CBC sweep
+   * of its groupset.
+   */
   const std::map<uint64_t, std::shared_ptr<SweepBoundary>>& GetSweepBoundaries() const;
 
   const std::map<uint64_t, BoundaryDefinition>& GetBoundaryDefinitions() const;
@@ -357,7 +373,6 @@ public:
   /// BuildSourceMomentsOnDevice built them there, and zeroes the device destination flux of that
   /// block.
   void CopyPhiAndSrcToDevice(std::size_t flux_block);
-  /// Copies the scalar flux of block `flux_block`, and the outflows, back to the host.
   void CopyPhiAndOutflowBackToHost(std::size_t flux_block);
 
   /**
@@ -377,13 +392,100 @@ public:
   }
   /// Device address of scalar-flux block `flux_block`, which a sweep writes.
   double* GetPhiBlockDevicePtr(std::size_t flux_block);
+
+  struct DeviceSweepDestination
+  {
+    DeviceOutflowSlice outflow;
+    double* phi_to_clear = nullptr;
+  };
+  using SweepPreparation = std::function<DeviceSweepDestination(bool source_on_device)>;
+
   /**
-   * Transfer data in boundary to device or vice-versa.
+   * Assemble source moments for the immediately following within-groupset sweep.
+   *
+   * The GPU path is collective. Ranks agree on errors from local preparation and source
+   * assembly before sweep communication. OpenSn publishes the device source only to the
+   * immediately following sweep.
+   *
+   * \param groupset Groupset that will consume the source.
+   * \param flags Source terms to assemble.
+   * \param host_source Function for source assembly on the host.
+   * \param has_moment_callbacks Whether moment callbacks require host assembly.
+   * \param require_host_moments Whether the caller requires host source moments.
+   * \param prepare Callback that prepares the device sweep and returns its output destinations.
+   *        Its argument states whether the source is assembled on the device.
+   * \param zero_base Whether to assemble from zero. On host fallback, zero the active source block.
+   * \param fission_scale Optional dimensionless fission multiplier for a zero-base request.
+   */
+  void AssembleSourceForSweep(const LBSGroupset& groupset,
+                              SourceFlags flags,
+                              const SetSourceFunction& host_source,
+                              bool has_moment_callbacks,
+                              bool require_host_moments,
+                              const SweepPreparation& prepare,
+                              bool zero_base,
+                              std::optional<double> fission_scale = std::nullopt);
+
+  /// Build a scaled, lagged PI source. The returned scope keeps the device base active.
+  [[nodiscard]] ScopedRestore BeginPIFissionSource(std::span<const double> phi, double scale);
+
+  /// End device reuse when an acceleration pre-hook has changed host Q.
+  void CheckPIFissionSource();
+
+  /// Reject invalid group endpoints or a mismatch with the cached sweep width.
+  void ValidateDeviceSweepGroupset(const LBSGroupset& groupset) const;
+
+  /// Prepare device sweep inputs locally after validating the groupset inside error agreement.
+  DeviceSweepDestination PrepareDeviceSweep(const LBSGroupset& groupset, bool source_on_device);
+
+  /// Copy the finished flux to the host and mark the device outflow slice complete.
+  void FinishDeviceSweep(const LBSGroupset& groupset);
+
+  /**
+   * Copies the groupset's block of the device source moments to the current storage of that block
+   * of the host source moments. GPU builds only; CPU builds do nothing. Local; for tests and
+   * diagnostics of device source assembly.
+   */
+  void CopyDeviceSourceMomentsToHost(const LBSGroupset& groupset);
+
+  /**
+   * Makes the work that is submitted to `stream` after this call start after the last device
+   * source evaluation, without a wait of the host. `waited` holds the evaluation that `stream`
+   * waited for last, and the call does nothing when it is current, so a sweep stream waits once
+   * for each evaluation. Call it before each sweep launch. GPU builds only; CPU builds do nothing.
+   * Local.
+   */
+  void WaitForDeviceSource(caribou::Stream& stream, std::uint64_t& waited);
+
+  /// Deterministic sweeps reconstruct their tallies in a fixed order on the host.
+  bool TalliesOutflowOnDevice() const override
+  {
+    return sweep_type_ != "AAH" or not options_.deterministic_sweeps;
+  }
+
+  /// Publish local outflow tallies and agree transfer errors before collective host work.
+  void PublishOutflowForHost() const;
+  /**
+   * Copy boundary data between the host and device with no sweep in progress.
+   * For device CBC with reflecting boundaries, a download makes unlagged reflecting flux current.
+   * The host owns the source and lagged fields. Device AAH downloads the full bank.
+   * A host pointer to unlagged reflecting flux is current until the next device CBC sweep
+   * of its groupset.
+   * If any unlagged reflecting range is stale on the host, upload only sources and lagged OLD.
+   * In other cases, upload the full bank.
    * \param groupset_id Groupset ID.
-   * \param host_to_device Flag indicating the direction of transfer.
-   * \param force Force update.
+   * \param host_to_device True to upload. False to download.
+   * \param force Transfer data also when the problem has no reflecting boundaries.
    */
   void TransferDeviceBoundaryData(int groupset_id, bool host_to_device, bool force = false);
+
+  /**
+   * Make requested unlagged reflecting flux current on the host after a device CBC sweep.
+   * Call on all ranks when the problem uses device CBC and has reflecting boundaries.
+   * \param groupset_id Groupset ID.
+   * \param boundary_ids Boundaries to synchronize.
+   */
+  void SynchronizeCBCDReflectingFlux(int groupset_id, std::span<const uint64_t> boundary_ids);
 
   bool HasUncollidedFlux() const { return not uncollided_flux_file_.empty(); }
 
@@ -514,6 +616,8 @@ protected:
   void ReconstructAngularFluxFromSteadyState(double reconstruction_keff);
 
   void InitializeBoundaryCarrier();
+
+  void UploadDeviceBoundarySources(int groupset_id);
 
   /**
    * Sort the angle indices within each angle set so that one set maps exactly to another under all
@@ -681,6 +785,18 @@ private:
                                std::span<const double> uncollided,
                                unsigned int first_group,
                                std::span<double> destination) const;
+
+  DeviceSource& GetOrCreateDeviceSource();
+  bool TryDeviceSource(const LBSGroupset& groupset,
+                       SourceFlags flags,
+                       SourceFunction& source,
+                       const SweepPreparation& prepare,
+                       bool zero_base,
+                       double fission_scale);
+  ScopedRestore BeginDevicePIFissionSource(std::span<const double> phi, double scale);
+  /// Copies the swept flux of the groupset to the device copy of phi_old (see GetDevicePhiOld).
+  void CaptureDeviceSweptFlux(const LBSGroupset& groupset);
+  std::shared_ptr<DeviceSource> device_source_;
 
   /**
    * @name Angular flux field-function helpers

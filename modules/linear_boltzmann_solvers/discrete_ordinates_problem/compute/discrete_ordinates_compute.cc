@@ -144,6 +144,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
                     const std::vector<double>* final_phi)
 {
   opensn::mpi_comm.barrier();
+  do_problem.PublishOutflowForHost();
 
   const auto& grid = do_problem.GetGrid();
   const auto& discretization = do_problem.GetSpatialDiscretization();
@@ -743,10 +744,12 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem,
   OpenSnInvalidArgumentIf(groupset_id >= do_problem.GetNumGroupsets(),
                           "ComputeLeakage: groupset " + std::to_string(groupset_id) +
                             " does not exist.");
+  do_problem.PublishOutflowForHost();
 
   const auto& grid = do_problem.GetGrid();
   const auto& sdm = do_problem.GetSpatialDiscretization();
   const auto& groupset = do_problem.GetGroupset(groupset_id);
+  do_problem.SynchronizeCBCDReflectingFlux(groupset.id, std::span(&boundary_id, 1));
   const auto& cell_transport_views = do_problem.GetCellTransportViews();
   const auto& cell_outflow_views = do_problem.GetCellOutflowViews();
   const auto& sweep_boundaries = do_problem.GetSweepBoundaries();
@@ -807,6 +810,7 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem, const std::vector<uint64_t>
   for (const auto& bid : boundary_ids)
     OpenSnInvalidArgumentIf(std::find(uniq.begin(), uniq.end(), bid) == uniq.end(),
                             "Boundary id " + std::to_string(bid) + " not found on grid.");
+  do_problem.PublishOutflowForHost();
 
   const auto num_groups = do_problem.GetNumGroups();
   const auto& sdm = do_problem.GetSpatialDiscretization();
@@ -823,6 +827,7 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem, const std::vector<uint64_t>
 
   for (const auto& groupset : groupsets)
   {
+    do_problem.SynchronizeCBCDReflectingFlux(groupset.id, boundary_ids);
     const auto& quad = groupset.quadrature;
 
     for (const auto& cell : grid->GetLocalCells())

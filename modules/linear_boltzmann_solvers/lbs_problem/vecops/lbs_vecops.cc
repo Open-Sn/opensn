@@ -212,13 +212,7 @@ LBSVecOps::GSScopedCopyPrimarySTLvectors(LBSProblem& lbs_problem,
     (src == PhiSTLOption::PHI_NEW) ? lbs_problem.GetPhiNewLocal() : lbs_problem.GetPhiOldLocal();
   auto& dest_vector =
     (dest == PhiSTLOption::PHI_NEW) ? lbs_problem.GetPhiNewLocal() : lbs_problem.GetPhiOldLocal();
-  const auto src_phi = std::as_const(src_vector).Block(block);
-  const auto dest_phi = dest_vector.Block(block);
-  GroupsetScopedCopy(lbs_problem,
-                     groupset.first_group,
-                     groupset.GetNumGroups(),
-                     [&](int64_t idx, size_t mapped_idx)
-                     { dest_phi[mapped_idx] = src_phi[mapped_idx]; });
+  dest_vector.CopyBlockFrom(src_vector, block);
   if (groupset.angle_agg)
   {
     if (src == PhiSTLOption::PHI_NEW and dest == PhiSTLOption::PHI_OLD)

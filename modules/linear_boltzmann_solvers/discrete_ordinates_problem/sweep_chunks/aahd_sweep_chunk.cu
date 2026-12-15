@@ -52,6 +52,9 @@ AAHDSweepChunk::AAHDSweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& g
   fused_launch_.linear_block_size = static_cast<unsigned int>(2 * warp_size);
   fused_launch_.min_small_level_stride = static_cast<unsigned int>(warp_size / 4);
   fused_launch_.linear_mapping_min_threads = 4 * warp_size * num_compute_units;
+  // Create every entry before sweep threads update distinct values.
+  for (const auto& angle_set : *groupset.angle_agg)
+    source_waits_[angle_set->GetID()] = 0;
 }
 
 void
@@ -94,6 +97,7 @@ AAHDSweepChunk::SweepAngleSet(AngleSet& angle_set)
   unsigned int block_size_y = gpu_kernel::threshold / block_size_x;
   crb::Dim3 block_size(block_size_x, block_size_y);
   unsigned int grid_size_x = (stride_size + gpu_kernel::threshold - 1) / gpu_kernel::threshold;
+  problem_.WaitForDeviceSource(stream, source_waits_.at(angle_set.GetID()));
   for (std::uint32_t level = 0; level < levelized_spls.size(); ++level)
   {
     // compute grid size
@@ -205,6 +209,7 @@ AAHDSweepChunk::SubmitFusedBatchRun(std::size_t lane, const std::vector<AAHD_Ang
     (min_num_cell_dofs_ == max_num_cell_dofs_) ? max_num_cell_dofs_ : 0;
 
   auto* device_slots_base = run_lane.device_slots.get();
+  problem_.WaitForDeviceSource(run_lane.stream, run_lane.source_wait);
   for (std::size_t level = 0; level < max_depth; ++level)
   {
     // Large levels use the linear (cell, angle-group) mapping, which leaves no idle lanes. Small

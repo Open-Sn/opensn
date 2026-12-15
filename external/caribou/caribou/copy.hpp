@@ -39,6 +39,15 @@ void copy(std::span<std::type_identity_t<T>> dst, const T * src) {
     }
 }
 
+/** @brief Copy between disjoint device ranges on the given stream.*/
+template <typename T>
+requires std::is_trivially_copyable<T>::value
+void copy(T * dst, const T * src, std::size_t n, Stream & stream) {
+    if (n) {
+        impl::copy_d2d(dst, src, n, impl::get_handle(stream));
+    }
+}
+
 /**
  * @brief Copy data from host to device.
  * @details Copy n elements from src+i to dst+j.

@@ -9,6 +9,7 @@
 #include <utility>  // std::forward
 
 #include "caribou/backend.hpp"
+#include "caribou/event.hpp"  // caribou::Event
 #include BACKEND(stream.hpp)  // caribou::impl::Stream
 
 namespace caribou {
@@ -90,6 +91,18 @@ class Stream : public impl::Stream {
     }
 
     /**
+     * @brief Record the current position of this stream in an event.
+     * @param event The event to record.
+     */
+    inline void record_event(Event & event) { impl::record_event(*this, event); }
+
+    /**
+     * @brief Make subsequent work in this stream wait for the work recorded by an event.
+     * @param event The event to wait for.
+     */
+    inline void wait_event(const Event & event) { impl::wait_event(*this, event); }
+
+    /**
      * @brief Synchronize the stream.
      * @details Block the current thread until all works submitted to this stream are completed.
      */
@@ -107,7 +120,7 @@ class Stream : public impl::Stream {
     inline Stream(impl::StreamNativeHandle handle) : impl::Stream(nullptr), is_default_(true) {}
 #elif defined(SYCL_LANGUAGE_VERSION) && defined(__INTEL_LLVM_COMPILER)
     /** @brief Member constructor.*/
-    inline Stream(const impl::StreamNativeHandle & handle) : impl::Stream(handle), is_default_(true) {}
+    inline Stream(const impl::Stream & handle) : impl::Stream(handle), is_default_(true) {}
 #endif
 
     /** @brief Flag indicating if this is a default stream.*/

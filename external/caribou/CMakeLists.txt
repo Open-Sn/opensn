@@ -22,6 +22,7 @@ elseif(OPENSN_WITH_SYCL)
         $<INSTALL_INTERFACE:include>
   )
   target_compile_features(libcaribou PUBLIC cxx_std_20)
+  target_link_libraries(libcaribou PUBLIC ${CMAKE_DL_LIBS})
   target_compile_options(libcaribou PRIVATE ${OPENSN_SYCL_COMPILE_OPTIONS})
   target_link_options(libcaribou PRIVATE ${OPENSN_SYCL_LINK_OPTIONS})
 endif()

@@ -6,9 +6,14 @@
 #include "caribou/sycl/device.hpp"
 
 #include <algorithm>  // std::find, std::max_element, std::min
+#include <limits>     // std::numeric_limits
 #include <sstream>    // std::ostringstream
 #include <stdexcept>  // std::invalid_argument, std::runtime_error
 #include <utility>    // std::move
+
+#if defined(SYCL_EXT_ONEAPI_MAX_WORK_GROUP_QUERY)
+    #include <sycl/ext/oneapi/experimental/max_work_groups.hpp>
+#endif
 
 namespace caribou::impl {
 
@@ -132,6 +137,15 @@ std::uint32_t get_warp_size(std::uint32_t device_id) {
     return warp_sizes[device_id];
 }
 
+std::size_t get_shared_memory_per_block(std::uint32_t device_id) {
+    check_device_id(device_id);
+    return static_cast<std::size_t>(get_gpu_devices()[device_id].get_info<::sycl::info::device::local_mem_size>());
+}
+
+std::size_t get_shared_memory_per_compute_unit(std::uint32_t device_id) {
+    return get_shared_memory_per_block(device_id);
+}
+
 bool is_integrated(std::uint32_t device_id) {
     check_device_id(device_id);
     return false;
@@ -143,6 +157,31 @@ const ::sycl::device & get_current_gpu_device(void) {
         throw ::sycl::exception(::sycl::make_error_code(::sycl::errc::runtime), "No GPU device found.");
     }
     return gpus[current_device];
+}
+
+std::uint32_t get_max_launch_blocks(std::uint32_t block_threads) {
+    if (block_threads == 0) {
+        throw std::invalid_argument("caribou: grid query requires a positive block-thread count.");
+    }
+    constexpr auto index_limit = std::numeric_limits<std::uint32_t>::max();
+#if defined(SYCL_EXT_ONEAPI_MAX_WORK_GROUP_QUERY)
+    static const auto grid_limits = []() {
+        std::vector<std::uint32_t> limits;
+        for (const auto & device : get_gpu_devices()) {
+            const auto groups = device.get_info<::sycl::ext::oneapi::experimental::info::device::max_work_groups<3>>();
+            limits.push_back(static_cast<std::uint32_t>(std::min<std::size_t>(groups[2], index_limit)));
+        }
+        return limits;
+    }();
+    check_device_id(current_device);
+    const auto grid_limit = grid_limits[current_device];
+    if (grid_limit == 0) {
+        throw std::runtime_error("caribou: device reports no launch work groups.");
+    }
+#else
+    constexpr auto grid_limit = index_limit;
+#endif
+    return grid_stride_block_limit(grid_limit, block_threads);
 }
 
 }  // namespace caribou::impl

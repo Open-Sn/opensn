@@ -151,6 +151,7 @@ inline MemoryUsage get_device_memory_usage(void) noexcept {
 
 #if defined(__NVCC__) || defined(__HIPCC__) || (defined(SYCL_LANGUAGE_VERSION) && defined(__INTEL_LLVM_COMPILER))
     #include "caribou/backend.hpp"
+    #include "caribou/stream.hpp"
     #include BACKEND(device_memory.hpp)
 
 namespace caribou::impl {
@@ -295,6 +296,13 @@ class DeviceMemory {
     void swap(DeviceMemory & other) noexcept {
         memory_.swap(other.memory_);
         std::swap(size_, other.size_);
+    }
+
+    /** @brief Zero-fill a device range on the given stream.*/
+    static void zero_fill(T * ptr, std::size_t count, Stream & stream) {
+        if (count) {
+            impl::memset_device(ptr, impl::checked_byte_count<T>(count), impl::get_handle(stream));
+        }
     }
 
     /** @brief Zero-fill device memory with zeros.*/

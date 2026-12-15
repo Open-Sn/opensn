@@ -324,6 +324,7 @@ MultiGroupXS::Combine(
 void
 MultiGroupXS::Reset()
 {
+  ++transfer_revision_.value;
   num_groups_ = 0;
   scattering_order_ = 0;
   num_precursors_ = 0;
@@ -688,7 +689,8 @@ MultiGroupXS::Scale(const double factor)
   OpenSnInvalidArgumentIf(not std::isfinite(factor) or factor < 0.0,
                           "Cross-section scale factor must be finite and non-negative.");
   // The data changes from here on, so the revision changes first.
-  ++revision_;
+  ++revision_.value;
+  ++transfer_revision_.value;
   InitializeBaseXS();
   scaling_factor_ = factor;
 
@@ -749,10 +751,8 @@ MultiGroupXS::ReplaceContents(MultiGroupXS&& other)
 {
   const bool adjoint = adjoint_;
   const bool transposes_initialized = transposes_initialized_;
-  const auto revision = revision_;
   *this = std::move(other);
   adjoint_ = adjoint;
-  revision_ = revision + 1;
   if (transposes_initialized)
     TransposeTransferAndProduction();
 }
@@ -780,6 +780,7 @@ MultiGroupXS::InitializeBaseXS()
 void
 MultiGroupXS::TransposeTransferAndProduction()
 {
+  ++transfer_revision_.value;
   transposed_transfer_matrices_.clear();
   transposed_production_matrix_.clear();
 

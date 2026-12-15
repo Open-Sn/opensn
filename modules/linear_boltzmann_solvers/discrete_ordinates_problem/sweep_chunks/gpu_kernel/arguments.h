@@ -67,7 +67,7 @@ struct Arguments
     // group count of the carrier, not that of the problem.
     const auto* total_xs = problem.GetTotalXSCarrier();
     OpenSnLogicalErrorIf(total_xs == nullptr, "Device sweeps require the total cross sections.");
-    xs_num_groups = total_xs->num_groups;
+    xs_num_groups = total_xs->GetNumGroups();
     // Get mesh and quadrature data
     auto* mesh = problem.GetMeshCarrier();
     mesh_data = mesh->GetDevicePtr();
@@ -107,7 +107,7 @@ struct Arguments
   std::uint32_t groupset_start = 0;
   std::uint32_t groupset_size = 0;
   /**
-   * Groups of each block in a cell's total cross sections (TotalXSCarrier::num_groups). The
+   * Groups of each block in a cell's total cross sections (TotalXSCarrier::GetNumGroups()). The
    * inverse velocity of group g is at xs_num_groups + g. Not for source or moment indexing.
    */
   std::uint64_t xs_num_groups = 0;

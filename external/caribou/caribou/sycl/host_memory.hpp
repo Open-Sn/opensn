@@ -6,7 +6,8 @@
 #pragma once
 
 #include <cstddef>  // std::size_t
-#include <new>      // std::bad_alloc
+#include <limits>   // std::numeric_limits
+#include <new>      // std::bad_alloc, std::bad_array_new_length
 
 #include "caribou/backend.hpp"
 #include "caribou/sycl/stream.hpp"  // caribou::impl::get_null_stream_handle, caribou::impl::get_owner_stream_handle
@@ -25,13 +26,17 @@ class HostAllocator {
     template <class U>
     HostAllocator(const impl::HostAllocator<U> & src) noexcept {}
 
+    /** @brief Allocate USM host memory.*/
     T * allocate(std::size_t n) {
         if (n == 0) {
             return nullptr;
         }
-        StreamNativeHandle & null_stream = get_null_stream_handle();
+        if (n > std::numeric_limits<std::size_t>::max() / sizeof(T)) {
+            throw std::bad_array_new_length();
+        }
+        Stream & null_stream = get_null_stream_handle();
+        synchronize(null_stream);
         T * result = ::sycl::malloc_host<T>(n, null_stream);
-        null_stream.wait_and_throw();
         if (result == nullptr) {
             throw std::bad_alloc();
         }
@@ -39,9 +44,9 @@ class HostAllocator {
     }
     void deallocate(T * ptr, std::size_t n) noexcept {
         if (ptr) {
-            StreamNativeHandle & owner_stream = get_owner_stream_handle(ptr);
+            Stream & owner_stream = get_owner_stream_handle(ptr);
+            owner_stream.wait();
             sycl::free(ptr, owner_stream);
-            owner_stream.wait_and_throw();
         }
     }
 

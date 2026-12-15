@@ -12,6 +12,10 @@
 
 namespace caribou::impl {
 
+inline void memset_device(void * ptr, std::size_t bytes, StreamNativeHandle stream) {
+    check_error(::GPU_API(MemsetAsync)(ptr, 0, bytes, stream));
+}
+
 template <typename T>
 T * malloc_device(std::size_t count) {
     T * result;

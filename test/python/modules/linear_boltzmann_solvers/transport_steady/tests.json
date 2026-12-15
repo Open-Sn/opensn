@@ -2447,6 +2447,7 @@
     "comment": "Full-vector CPU/GPU parity for AAH, CBC, and fused AAO AAH sweeps",
     "requires_gpu": true,
     "num_procs": 1,
+    "weight_class": "short",
     "checks": [
       {
         "type": "KeyValuePair",
@@ -5111,6 +5112,24 @@
         "key": "MIXED_CELL_EQUILIBRIUM_BALANCE=",
         "goldvalue": 0,
         "abs_tol": 1e-11
+      }
+    ]
+  },
+  {
+    "file": "device_source_fixed.py",
+    "comment": "Device AAH with a volumetric source and within- and across-groupset scattering",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": "True",
+    "args": [
+      "use_gpu=True"
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "DEVICE_SOURCE_REFERENCE_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 2e-10
       }
     ]
   }

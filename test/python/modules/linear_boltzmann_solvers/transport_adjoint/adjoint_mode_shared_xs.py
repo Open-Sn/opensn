@@ -96,6 +96,10 @@ Checks of the scenarios:
   SHARED_XS_TGDSA_ADJ_ERR, SHARED_XS_TGDSA_AF_<ADJ|FWD>_ERR: max |phi / phi_exact - 1| of tgdsa.
 """
 
+# The gold is the host AAH result with allow_cycles=True. AAH may lag at rank boundaries and CBC
+# only at face cycles, so differences within the iteration tolerance are expected. Sharing cross
+# sections leaves the infinite-medium solution unchanged.
+
 import os
 import struct
 import sys
@@ -248,6 +252,8 @@ def build_problem(grid, xs, q, adjoint):
         volumetric_sources=[source(q)],
         boundary_conditions=BOUNDARIES,
         options=options(adjoint),
+        use_gpus=globals().get("use_gpu", False),
+        sweep_type=globals().get("sweep", "AAH"),
     )
 
 
@@ -306,6 +312,8 @@ def build_keigen(grid, xs, adjoint, cmfd=False, group_aggregation_size=1):
         xs_map=[{"block_ids": [0], "xs": xs}],
         boundary_conditions=BOUNDARIES,
         options=options(adjoint),
+        use_gpus=globals().get("use_gpu", False),
+        sweep_type=globals().get("sweep", "AAH"),
     )
     if cmfd:
         # Two-cell aggregates, with group_aggregation_size transport groups per coarse group.

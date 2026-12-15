@@ -677,6 +677,7 @@
     "file": "adjoint_keigen_delayed_infinite_medium.py",
     "comment": "Mixed-material CMFD with energy collapse preserves delayed production in forward and adjoint infinite-medium problems",
     "num_procs": 2,
+    "weight_class": "short",
     "args": [
       "scenario=\"two_materials_cmfd\""
     ],
@@ -736,6 +737,7 @@
     "file": "adjoint_keigen_delayed_infinite_medium.py",
     "comment": "Adjoint k-eigenvalue with delayed precursors equals the forward one and the infinite-medium k_inf",
     "num_procs": 2,
+    "weight_class": "short",
     "checks": [
       {
         "type": "KeyValuePair",
@@ -755,6 +757,7 @@
     "file": "adjoint_keigen_delayed_infinite_medium.py",
     "comment": "Adjoint k-eigenvalue with delayed precursors and one groupset per group equals k_inf",
     "num_procs": 2,
+    "weight_class": "short",
     "args": [
       "scenario=\"two_groupsets\""
     ],
@@ -778,6 +781,7 @@
     "file": "adjoint_keigen_delayed_infinite_medium.py",
     "comment": "CMFD-accelerated adjoint k-eigenvalue with delayed precursors equals k_inf within CMFD's accuracy",
     "num_procs": 2,
+    "weight_class": "short",
     "args": [
       "scenario=\"cmfd\""
     ],
@@ -813,6 +817,7 @@
     "file": "adjoint_keigen_delayed_infinite_medium.py",
     "comment": "CMFD-accelerated forward and adjoint k-eigenvalue with use_precursors=False equal the prompt-only k_inf within CMFD's accuracy",
     "num_procs": 2,
+    "weight_class": "short",
     "args": [
       "scenario=\"cmfd_no_precursors\""
     ],
@@ -848,6 +853,7 @@
     "file": "adjoint_keigen_delayed_infinite_medium.py",
     "comment": "Fission production of the adjoint flux with delayed precursors uses the transposed delayed term",
     "num_procs": 2,
+    "weight_class": "short",
     "args": [
       "scenario=\"production\""
     ],
@@ -883,6 +889,7 @@
     "file": "adjoint_keigen_delayed_infinite_medium.py",
     "comment": "use_precursors=False on delayed data: forward and adjoint k and P/R equal the prompt-only references",
     "num_procs": 2,
+    "weight_class": "short",
     "args": [
       "scenario=\"no_precursors\""
     ],
@@ -918,6 +925,7 @@
     "file": "adjoint_keigen_delayed_infinite_medium.py",
     "comment": "Two materials with the same production but different delayed data: k, P/R and a flat flux, forward and adjoint",
     "num_procs": 2,
+    "weight_class": "short",
     "args": [
       "scenario=\"two_materials\""
     ],
@@ -965,6 +973,7 @@
     "file": "adjoint_keigen_delayed_infinite_medium.py",
     "comment": "Fixed sources in two materials with different delayed data and two groupsets: flux and P/R, forward and adjoint",
     "num_procs": 2,
+    "weight_class": "short",
     "args": [
       "scenario=\"two_materials_source\""
     ],
@@ -1000,6 +1009,7 @@
     "file": "adjoint_mode_shared_xs.py",
     "comment": "Forward and adjoint problems sharing one cross-section object, and cross sections scaled between adjoint mode switches or under a live adjoint problem (infinite-medium exact fluxes)",
     "num_procs": 2,
+    "weight_class": "short",
     "checks": [
       {
         "type": "KeyValuePair",
@@ -1049,6 +1059,7 @@
     "file": "adjoint_mode_shared_xs.py",
     "comment": "Forward and adjoint k-eigenvalue problems sharing one fissionable cross-section object, built in either order: k_inf and the production-to-fission ratio of each mode",
     "num_procs": 2,
+    "weight_class": "short",
     "args": [
       "scenario=\"keigen\""
     ],
@@ -1108,6 +1119,7 @@
     "file": "adjoint_mode_shared_xs.py",
     "comment": "CMFD-accelerated forward k-eigenvalue problem sharing its cross sections with an adjoint problem: k_inf and the production-to-fission ratio within CMFD's accuracy",
     "num_procs": 2,
+    "weight_class": "short",
     "args": [
       "scenario=\"keigen_cmfd\""
     ],
@@ -1149,6 +1161,7 @@
     "file": "adjoint_mode_shared_xs.py",
     "comment": "A forward problem with a first-collision source and an adjoint problem sharing one cross-section object match the same problems on unshared cross sections",
     "num_procs": 1,
+    "weight_class": "short",
     "args": [
       "scenario=\"first_collision\""
     ],
@@ -1172,6 +1185,7 @@
     "file": "adjoint_mode_shared_xs.py",
     "comment": "Cross sections repopulated in place after an adjoint problem was built on them, solved again without a rebuild: the exact fluxes of the new data for a forward and an adjoint problem sharing one object (LoadFromOpenSn) and an adjoint problem (CreateSimpleOneGroup), and for adjoint problems whose cross sections are reloaded from the same file (LoadFromOpenMC, LoadFromCEPXS) the fluxes of the same problem on a newly loaded object",
     "num_procs": 2,
+    "weight_class": "short",
     "args": [
       "scenario=\"reload\""
     ],
@@ -1225,6 +1239,7 @@
     "file": "adjoint_mode_shared_xs.py",
     "comment": "CMFD-accelerated forward k-eigenvalue problem with group aggregation 2 sharing its cross sections with an adjoint problem: k_inf and the production-to-fission ratio within CMFD's accuracy",
     "num_procs": 2,
+    "weight_class": "short",
     "args": [
       "scenario=\"keigen_cmfd_groups\""
     ],
@@ -1266,6 +1281,7 @@
     "file": "adjoint_mode_shared_xs.py",
     "comment": "Forward k-eigenvalue problem with delayed-neutron precursors sharing its cross sections with an adjoint problem, built in either order: k_inf and the production-to-fission ratio",
     "num_procs": 2,
+    "weight_class": "short",
     "args": [
       "scenario=\"keigen_delayed\""
     ],
@@ -1301,6 +1317,7 @@
     "file": "adjoint_mode_shared_xs.py",
     "comment": "A forward problem with a first-collision source and an adjoint problem sharing one fissionable cross-section object match the same problems on unshared cross sections",
     "num_procs": 1,
+    "weight_class": "short",
     "args": [
       "scenario=\"first_collision_fission\""
     ],
@@ -1324,6 +1341,7 @@
     "file": "adjoint_mode_shared_xs.py",
     "comment": "Adjoint TGDSA (classic Richardson, TGDSA alone) on the two-group medium of transport_tgdsa_two_group_infinite_medium.py, alone and on cross sections shared with a forward problem: exact infinite-medium fluxes",
     "num_procs": 2,
+    "weight_class": "short",
     "args": [
       "scenario=\"tgdsa\""
     ],
@@ -1353,6 +1371,7 @@
     "file": "adjoint_mode_shared_xs.py",
     "comment": "CMFD-accelerated adjoint k-eigenvalue problem, alone and sharing its cross sections with a forward problem built later, group aggregation 1 and 2: k_inf and the adjoint production-to-fission ratio within CMFD's accuracy",
     "num_procs": 2,
+    "weight_class": "short",
     "args": [
       "scenario=\"keigen_cmfd_adjoint\""
     ],
@@ -1882,5 +1901,269 @@
         "abs_tol": 1e-09
       }
     ]
+  },
+  {
+    "file": "adjoint_mode_shared_xs.py",
+    "comment": "Device AAH uses updated cross sections in the forward and adjoint fixed-source solves.",
+    "num_procs": 2,
+    "args": [
+      "scenario=\"reload\"",
+      "use_gpu=True",
+      "sweep=\"AAH\""
+    ],
+    "outfileprefix": "adjoint_mode_shared_xs_reload_gpu",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_RELOAD_ADJ_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_RELOAD_FWD_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_RELOAD_FISSION_ADJ_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_RELOAD_FISSION_FWD_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_RELOAD_ONE_GROUP_ADJ_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_RELOAD_OPENMC_ADJ_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_RELOAD_CEPXS_ADJ_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      }
+    ],
+    "weight_class": "short",
+    "requires_gpu": true
+  },
+  {
+    "file": "adjoint_mode_shared_xs.py",
+    "comment": "Device CBC matches the infinite-medium eigenvalue and production-to-fission ratios with shared cross sections.",
+    "num_procs": 2,
+    "args": [
+      "scenario=\"keigen\"",
+      "use_gpu=True",
+      "sweep=\"CBC\""
+    ],
+    "outfileprefix": "adjoint_mode_shared_xs_keigen_gpu",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_KEIGEN_FA_K_FWD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_KEIGEN_FA_RATIO_FWD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_KEIGEN_FA_K_ADJ_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_KEIGEN_FA_RATIO_ADJ_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_KEIGEN_AF_K_FWD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_KEIGEN_AF_RATIO_FWD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_KEIGEN_AF_K_ADJ_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SHARED_XS_KEIGEN_AF_RATIO_ADJ_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      }
+    ],
+    "weight_class": "short",
+    "requires_gpu": true
+  },
+  {
+    "file": "adjoint_keigen_delayed_infinite_medium.py",
+    "comment": "Device AAH uses transposed delayed production in adjoint mode.",
+    "num_procs": 2,
+    "args": [
+      "scenario=\"production\"",
+      "use_gpu=True",
+      "sweep=\"AAH\""
+    ],
+    "outfileprefix": "adjoint_keigen_delayed_production_gpu",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_PRODUCTION_K_FWD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_PRODUCTION_K_ADJ_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_PRODUCTION_RATIO_FWD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_PRODUCTION_RATIO_ADJ_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      }
+    ],
+    "weight_class": "short",
+    "requires_gpu": true
+  },
+  {
+    "file": "adjoint_keigen_delayed_infinite_medium.py",
+    "comment": "Device CBC matches the prompt-only references when precursor production is disabled.",
+    "num_procs": 2,
+    "args": [
+      "scenario=\"no_precursors\"",
+      "use_gpu=True",
+      "sweep=\"CBC\""
+    ],
+    "outfileprefix": "adjoint_keigen_delayed_no_precursors_gpu",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_NO_PRECURSORS_K_FWD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_NO_PRECURSORS_K_ADJ_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_NO_PRECURSORS_RATIO_FWD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_NO_PRECURSORS_RATIO_ADJ_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      }
+    ],
+    "weight_class": "short",
+    "requires_gpu": true
+  },
+  {
+    "file": "adjoint_keigen_delayed_infinite_medium.py",
+    "comment": "Device CBC matches the infinite-medium eigenvalue with delayed production and two groupsets.",
+    "num_procs": 2,
+    "args": [
+      "scenario=\"two_groupsets\"",
+      "use_gpu=True",
+      "sweep=\"CBC\""
+    ],
+    "outfileprefix": "adjoint_keigen_delayed_two_groupsets_gpu",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_TWO_GROUPSETS_K_FWD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_TWO_GROUPSETS_K_ADJ_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      }
+    ],
+    "weight_class": "short",
+    "requires_gpu": true
+  },
+  {
+    "file": "adjoint_keigen_delayed_infinite_medium.py",
+    "comment": "Device AAH matches the fixed-source references with two materials and different delayed data.",
+    "num_procs": 2,
+    "args": [
+      "scenario=\"two_materials_source\"",
+      "use_gpu=True",
+      "sweep=\"AAH\""
+    ],
+    "outfileprefix": "adjoint_keigen_delayed_two_materials_source_gpu",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_TWO_MATERIALS_SOURCE_PHI_FWD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_TWO_MATERIALS_SOURCE_PHI_ADJ_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_TWO_MATERIALS_SOURCE_RATIO_FWD_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_DELAYED_TWO_MATERIALS_SOURCE_RATIO_ADJ_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      }
+    ],
+    "weight_class": "short",
+    "requires_gpu": true
   }
 ]

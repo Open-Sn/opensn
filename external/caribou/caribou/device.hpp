@@ -11,6 +11,7 @@
 #include <string>    // std::string
 
 #include "caribou/backend.hpp"
+#include "caribou/device_limits.hpp"
 #include BACKEND(device.hpp)
 
 namespace caribou {
@@ -92,11 +93,42 @@ inline std::optional<std::string> try_get_uuid(std::uint32_t device_id) { return
 inline std::uint32_t get_warp_size(void) { return impl::get_warp_size(); }
 
 /**
+ * @brief Get the maximum shared (local) memory of one block on GPU @p device_id, in bytes.
+ * @details CUDA and HIP return the device attribute ``MaxSharedMemoryPerBlock`` (the limit without opt-in). SYCL
+ * returns ``sycl::info::device::local_mem_size``. Call it at setup, not for each launch.
+ * @param device_id Index of the device, in ``[0, caribou::get_num_gpus())``.
+ */
+inline std::size_t get_shared_memory_per_block(std::uint32_t device_id) {
+    return impl::get_shared_memory_per_block(device_id);
+}
+
+/**
+ * @brief Get the shared (local) memory of one compute unit (CUDA SM, AMD CU) of GPU @p device_id, in bytes. The
+ * blocks that are resident on the compute unit share it.
+ * @details CUDA and HIP return the device attribute ``MaxSharedMemoryPerMultiprocessor``. SYCL has no query for one
+ * compute unit and returns ``sycl::info::device::local_mem_size``, the limit of one work-group. Call it at setup, not
+ * for each launch.
+ * @param device_id Index of the device, in ``[0, caribou::get_num_gpus())``.
+ */
+inline std::size_t get_shared_memory_per_compute_unit(std::uint32_t device_id) {
+    return impl::get_shared_memory_per_compute_unit(device_id);
+}
+/**
  * @brief Check if GPU @p device_id is an integrated GPU that shares physical memory with the host.
  * @details CUDA and HIP return the device attribute ``Integrated``.
  * @note The SYCL backend returns false for every valid device ID.
  * @param device_id Index of the device, in ``[0, caribou::get_num_gpus())``.
  */
 inline bool is_integrated(std::uint32_t device_id) { return impl::is_integrated(device_id); }
+
+/**
+ * @brief Get the maximum logical grid length in blocks for the calling thread's current device.
+ * @details Every backend bounds the grid by the device's grid limit and keeps the grid-times-block product in the
+ * 32-bit index range. SYCL uses the device's work-group limit when the runtime reports it.
+ * @param block_threads Positive number of threads in a block.
+ */
+inline std::uint32_t get_max_launch_blocks(std::uint32_t block_threads) {
+    return impl::get_max_launch_blocks(block_threads);
+}
 
 }  // namespace caribou

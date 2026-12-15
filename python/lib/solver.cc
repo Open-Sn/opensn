@@ -1619,11 +1619,8 @@ WrapLBS(py::module& slv)
     options : Dict, default={}
         A block of optional configuration parameters, including:
           - max_mpi_message_size: int, default=4194304
-              The minimum is 1024 bytes, including the OpenSn message header where present.
-              Maximum size in bytes of one sweep MPI message. Larger angular-flux transfers
-              are split into messages of at most this size.
-              Applies to CPU and GPU AAH sweeps and CPU CBC sweeps.
-              Communicating AAH ranks must use the same limit.
+              Maximum size in bytes of one sweep MPI message. The sweep splits larger angular
+              flux transfers into messages that meet the limit.
               Ordinary host CBC messages use the limit of the sending rank.
               Delayed host CBC chunks use the minimum limit across all ranks.
           - max_mpi_outstanding_sends: int, default=0
@@ -1810,7 +1807,8 @@ WrapLBS(py::module& slv)
     Notes
     -----
     Construction validates and builds the runtime problem. It is collective. Use equivalent input
-    on every MPI rank.
+    on every MPI rank. OpenSn automatically assembles source moments on the device for eligible
+    steady problems. Source and moment callbacks use host assembly when the sweep needs them.
     )"
   );
   do_problem.def(
@@ -2239,8 +2237,7 @@ WrapLBS(py::module& slv)
           - gmres_restart_interval: int, default=30
               GMRES restart interval, if GMRES is used.
           - allow_cycles: bool, default=True
-              Whether cyclic dependencies are allowed in sweeps. Groupsets that share a
-              quadrature object must use the same value.
+              Enable cycle breaking when the selected sweep type permits it.
           - apply_wgdsa: bool, default=False
               Enable within-group DSA for this groupset. After each groupset iteration, one
               diffusion solve corrects the scalar flux of every group of the groupset. The
@@ -2368,12 +2365,8 @@ WrapLBS(py::module& slv)
     options : dict, optional
         A block of optional configuration parameters applied at problem creation, including:
           - max_mpi_message_size: int, default=4194304
-              The minimum is 1024 bytes, including the OpenSn message header where present.
               Maximum size in bytes of one sweep MPI message. Larger angular-flux transfers
               are split into messages of at most this size.
-              Communicating AAH ranks must use the same limit.
-              Ordinary host CBC messages use the limit of the sending rank.
-              Delayed host CBC chunks use the minimum limit across all ranks.
           - max_mpi_outstanding_sends: int, default=0
               Maximum number of sweep MPI sends that each rank may have posted and not yet
               completed. Further messages wait until earlier ones complete, and an angle set
@@ -2480,11 +2473,6 @@ WrapLBS(py::module& slv)
           - power_default_kappa: float, default=3.20435e-11
           - field_function_prefix_option: {'prefix', 'solver_name'}, default='prefix'
           - field_function_prefix: str, default=''
-          - sweep_setup_threads: int, default=0
-              Maximum host threads per rank for sweep ordering and FLUDS setup, including
-              rebuilds. Independent work limits the thread count.
-              Zero uses the OpenSn thread count (OPENSN_NUM_THREADS, default one).
-              Positive values are capped at that count.
     sweep_type : str, optional
         The sweep type to use: ``AAH`` (the default) or ``CBC`` in RZ and 1D spherical
         geometry on the CPU. Both break spatial sweep cycles with ``allow_cycles=True``.

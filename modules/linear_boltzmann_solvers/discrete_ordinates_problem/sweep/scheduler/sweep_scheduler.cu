@@ -7,6 +7,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/cbc.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/cbcd_async_comm.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/cbcd_sweep_chunk.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/boundary_carrier.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "caribou/main.hpp"
 #include <algorithm>
@@ -18,14 +19,30 @@
 namespace opensn
 {
 
+namespace
+{
+void
+FinishAAHSweep(AngleAggregation& angle_agg, AAHDSweepChunk& sweep_chunk)
+{
+  const auto groupset_id = angle_agg.GetGroupsetID();
+  for (auto& angle_set : angle_agg)
+  {
+    auto* aahd_angle_set = dynamic_cast<AAHD_AngleSet*>(angle_set.get());
+    aahd_angle_set->WaitForDownstreamAndDelayed();
+  }
+
+  sweep_chunk.GetProblem().TransferDeviceBoundaryData(groupset_id, false);
+
+  for (auto& angle_set : angle_agg)
+    angle_set->ResetSweepBuffers();
+  sweep_chunk.GetProblem().FinishDeviceSweep(sweep_chunk.GetGroupset());
+}
+} // namespace
+
 void
 SweepScheduler::ScheduleAlgoAAO(SweepChunk& sweep_chunk)
 {
-  // copy phi and src moments to device
   auto& aah_sweep_chunk = dynamic_cast<AAHDSweepChunk&>(sweep_chunk);
-  int groupset_id = angle_agg_.GetGroupsetID();
-  aah_sweep_chunk.GetProblem().CopyPhiAndSrcToDevice(aah_sweep_chunk.GetFluxBlock());
-  aah_sweep_chunk.GetProblem().TransferDeviceBoundaryData(groupset_id, true);
 
   // reset dependency counters and pre-post receives for all anglesets
   std::size_t num_anglesets = angle_agg_.GetNumAngleSets();
@@ -100,29 +117,13 @@ SweepScheduler::ScheduleAlgoAAO(SweepChunk& sweep_chunk)
   work_cv.notify_all();
   pool_.WaitAll();
 
-  // wait for sends and receive of delayed data
-  for (auto& angle_set : angle_agg_)
-  {
-    auto* aahd_angle_set = dynamic_cast<AAHD_AngleSet*>(angle_set.get());
-    aahd_angle_set->WaitForDownstreamAndDelayed();
-  }
-
-  // copy boundary, phi and outflow data back to host
-  aah_sweep_chunk.GetProblem().TransferDeviceBoundaryData(groupset_id, false);
-  aah_sweep_chunk.GetProblem().CopyPhiAndOutflowBackToHost(aah_sweep_chunk.GetFluxBlock());
-
-  // reset all anglesets
-  for (auto& angle_set : angle_agg_)
-    angle_set->ResetSweepBuffers();
+  FinishAAHSweep(angle_agg_, aah_sweep_chunk);
 }
 
 void
 SweepScheduler::ScheduleAlgoAAOFused(SweepChunk& sweep_chunk)
 {
   auto& aah_sweep_chunk = dynamic_cast<AAHDSweepChunk&>(sweep_chunk);
-  int groupset_id = angle_agg_.GetGroupsetID();
-  aah_sweep_chunk.GetProblem().CopyPhiAndSrcToDevice(aah_sweep_chunk.GetFluxBlock());
-  aah_sweep_chunk.GetProblem().TransferDeviceBoundaryData(groupset_id, true);
 
   // Every lane's stream is idle here. The delayed-psi uploads in PrepostReceives go on lane 0. A
   // run may use another lane, so lane 0 is synchronized before any run starts.
@@ -193,20 +194,7 @@ SweepScheduler::ScheduleAlgoAAOFused(SweepChunk& sweep_chunk)
     }
   }
 
-  // Wait for sends and receive of delayed data
-  for (auto& angle_set : angle_agg_)
-  {
-    auto* aahd_angle_set = dynamic_cast<AAHD_AngleSet*>(angle_set.get());
-    aahd_angle_set->WaitForDownstreamAndDelayed();
-  }
-
-  // Copy boundary, phi and outflow data back to host
-  aah_sweep_chunk.GetProblem().TransferDeviceBoundaryData(groupset_id, false);
-  aah_sweep_chunk.GetProblem().CopyPhiAndOutflowBackToHost(aah_sweep_chunk.GetFluxBlock());
-
-  // Reset all angle sets
-  for (auto& angle_set : angle_agg_)
-    angle_set->ResetSweepBuffers();
+  FinishAAHSweep(angle_agg_, aah_sweep_chunk);
 }
 
 void

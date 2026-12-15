@@ -16,9 +16,10 @@ namespace caribou::impl {
 
 /** @brief CUDA/HIP execution index (empty, indices are read from the built-in variables).*/
 struct Index {
+    /** @brief Dynamic shared memory, aligned to caribou::shared_mem_alignment bytes.*/
     __device__ inline char * get_shared_mem(void) const {
-        extern __shared__ char crb_shared_mem[];
-        return crb_shared_mem;
+        extern __shared__ SharedMemUnit crb_shared_mem[];
+        return reinterpret_cast<char *>(crb_shared_mem);
     }
 };
 
