@@ -63,6 +63,7 @@ public:
                  SweepChunk& sweep_chunk,
                  bool deterministic_sweeps);
 
+  /// Runs a sweep. A failure to prepare it on any rank aborts a parallel run.
   void Sweep();
 
   /// Prepares the next sweep. `zero_destination_phi` false leaves the host destination flux as is,

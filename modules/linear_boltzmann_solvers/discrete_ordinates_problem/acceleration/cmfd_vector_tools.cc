@@ -170,7 +170,7 @@ CMFDRestrictScalarFlux(const DiscreteOrdinatesProblem& do_problem,
   const auto& transport_views = do_problem.GetCellTransportViews();
   const auto& unit_cell_matrices = do_problem.GetUnitCellMatrices();
 
-  OpenSnInvalidArgumentIf(phi.size() != do_problem.GetFluxMomentLayout().GetNumLocalDOFs(),
+  OpenSnInvalidArgumentIf(phi.size() != do_problem.GetFluxMomentLayout().GetStorageSize(),
                           "Input scalar flux vector size does not match the transport problem.");
 
   OpenSnInvalidArgumentIf(group_aggregation_size == 0,
@@ -351,7 +351,7 @@ CMFDApplyFineCellRatios(const DiscreteOrdinatesProblem& do_problem,
   const auto& transport_views = do_problem.GetCellTransportViews();
   OpenSnInvalidArgumentIf(fine_cell_ratios.size() != grid.GetLocalCellCount() * num_coarse_groups,
                           "CMFD fine-cell ratio vector size mismatch.");
-  OpenSnInvalidArgumentIf(phi.size() != do_problem.GetFluxMomentLayout().GetNumLocalDOFs(),
+  OpenSnInvalidArgumentIf(phi.size() != do_problem.GetFluxMomentLayout().GetStorageSize(),
                           "Output scalar flux vector size does not match the transport problem.");
   const unsigned int num_moments = all_moments ? do_problem.GetNumMoments() : 1;
 

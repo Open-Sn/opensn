@@ -144,12 +144,20 @@ ExpectLegacyOrder(const DiscreteOrdinatesProblem& problem,
                   const std::vector<double>& legacy)
 {
   const auto& layout = problem.GetFluxMomentLayout();
-  ASSERT_EQ(stored.size(), legacy.size());
+  ASSERT_EQ(legacy.size(), layout.GetNumLocalDOFs());
+  ASSERT_EQ(stored.size(), layout.GetStorageSize());
+  std::vector<bool> is_mapped(stored.size(), false);
   for (std::uint64_t node = 0; node < layout.GetNumLocalNodes(); ++node)
     for (unsigned int m = 0; m < layout.GetNumMoments(); ++m)
       for (unsigned int g = 0; g < kGroups; ++g)
+      {
         EXPECT_EQ(stored[layout.MapDOF(node, m, g)],
                   legacy[(node * layout.GetNumMoments() + m) * kGroups + g]);
+        is_mapped[layout.MapDOF(node, m, g)] = true;
+      }
+  for (std::size_t i = 0; i < stored.size(); ++i)
+    if (not is_mapped[i])
+      EXPECT_EQ(stored[i], 0.0) << "pad entry " << i;
 }
 
 } // namespace

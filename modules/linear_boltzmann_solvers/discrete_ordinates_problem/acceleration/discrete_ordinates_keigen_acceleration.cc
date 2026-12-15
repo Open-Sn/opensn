@@ -317,7 +317,7 @@ DiscreteOrdinatesKEigenAcceleration::ProjectBackPhi0(const std::vector<double>& 
                                                      std::vector<double>& output) const
 {
   if (output.empty())
-    output.resize(do_problem_.GetFluxMomentLayout().GetNumLocalDOFs(), 0.0);
+    output.resize(do_problem_.GetFluxMomentLayout().GetStorageSize(), 0.0);
   ProjectBackPhi0(input, std::span<double>(output));
 }
 
@@ -337,7 +337,7 @@ DiscreteOrdinatesKEigenAcceleration::ProjectBackPhi0(const std::vector<double>& 
   OpenSnLogicalErrorIf(input.size() != diff_num_local_dofs,
                        "k-eigenvalue acceleration: the input vector has the wrong size.");
 
-  const auto output_size = do_problem_.GetFluxMomentLayout().GetNumLocalDOFs();
+  const auto output_size = do_problem_.GetFluxMomentLayout().GetStorageSize();
   OpenSnLogicalErrorIf(output.size() != output_size,
                        "k-eigenvalue acceleration: the output vector has the wrong size.");
 

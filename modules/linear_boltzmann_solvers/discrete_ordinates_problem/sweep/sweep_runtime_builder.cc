@@ -14,6 +14,7 @@
 #include "framework/runtime.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep_parallel_for.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep_setup_error.h"
 #include "framework/utils/error.h"
 #include <algorithm>
 #include <array>
@@ -23,7 +24,6 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
-#include <string_view>
 #include <utility>
 
 namespace opensn
@@ -121,72 +121,7 @@ SweepOrderingOmega(const AngularQuadrature& quadrature,
 namespace
 {
 
-// Pass any exception message to `on_failure` from within its catch block. The fallback message is
-// a fixed literal. This function does not allocate memory, thus every rank reaches the collective
-// operation that follows.
-template <typename Function, typename OnFailure>
-void
-RunSweepSetupStep(const Function& function, const OnFailure& on_failure)
-{
-  constexpr std::string_view unknown_error = "Unknown exception during sweep setup.";
-  try
-  {
-    function();
-  }
-  catch (const std::exception& error)
-  {
-    const std::string_view message = error.what();
-    on_failure(message.empty() ? unknown_error : message);
-  }
-  catch (...)
-  {
-    on_failure(unknown_error);
-  }
-}
-
-// Propagate failures collectively from work that does not call MPI.
-template <typename Function>
-void
-RunSweepSetupCollectively(const Function& function, const std::string& sweep_type)
-{
-  bool local_failed = false;
-  std::array<char, 2048> error_buffer{};
-  RunSweepSetupStep(function,
-                    [&](std::string_view message)
-                    {
-                      local_failed = true;
-                      std::copy_n(message.begin(),
-                                  std::min(message.size(), error_buffer.size() - 1),
-                                  error_buffer.begin());
-                    });
-
-  const int comm_size = opensn::mpi_comm.size();
-  const int local_failure_rank = local_failed ? opensn::mpi_comm.rank() : comm_size;
-  int failure_rank = comm_size;
-  opensn::mpi_comm.all_reduce(local_failure_rank, failure_rank, mpi::op::min<int>());
-  if (failure_rank == comm_size)
-    return;
-
-  opensn::mpi_comm.broadcast(
-    error_buffer.data(), static_cast<int>(error_buffer.size()), failure_rank);
-  throw std::logic_error(sweep_type + " sweep setup failed on rank " +
-                         std::to_string(failure_rank) + ": " + error_buffer.data());
-}
-
-// Abort if work containing collectives fails because peers may already be blocked.
-template <typename Function>
-void
-RunSweepCollectiveSequence(const Function& function, const std::string& sweep_type)
-{
-  RunSweepSetupStep(function,
-                    [&](std::string_view message)
-                    {
-                      log.LogAllError()
-                        << sweep_type << " setup failed during MPI exchange: " << message;
-                      opensn::mpi_comm.abort(1);
-                      throw;
-                    });
-}
+using detail::RunSweepCollectiveSequence;
 
 void
 AppendNonEmptyGrouping(UniqueSOGroupings& unique_so_groupings, DirIDs dir_ids)
@@ -801,22 +736,17 @@ BuildAAHGlobalSweepGraph(SweepRuntime& runtime)
   {
     const size_t batch_end = std::min(batch_begin + batch_size, spds_list.size());
     RunSweepCollectiveSequence(
-      [&] { GatherAAHGlobalEdgeWeights(spds_list, batch_begin, batch_end); }, "AAH");
+      [&] { GatherAAHGlobalEdgeWeights(spds_list, batch_begin, batch_end); }, "AAH setup");
 
     std::vector<std::optional<AAH_SPDS::GlobalSweepMetadata>> metadata;
-    RunSweepSetupCollectively(
-      [&]
-      {
-        metadata.resize(batch_end - batch_begin);
-        for (size_t i = batch_begin; i < batch_end; ++i)
-          if (opensn::mpi_comm.rank() == GetSweepGraphOwner(i, spds_list.size()))
-            metadata[i - batch_begin] = spds_list[i]->BuildGlobalSweepMetadata();
-      },
-      "AAH");
+    metadata.resize(batch_end - batch_begin);
+    for (size_t i = batch_begin; i < batch_end; ++i)
+      if (opensn::mpi_comm.rank() == GetSweepGraphOwner(i, spds_list.size()))
+        metadata[i - batch_begin] = spds_list[i]->BuildGlobalSweepMetadata();
 
     RunSweepCollectiveSequence(
       [&] { DistributeAAHGlobalSweepMetadata(spds_list, batch_begin, batch_end, metadata); },
-      "AAH");
+      "AAH setup");
   }
 }
 
@@ -920,30 +850,17 @@ BuildSweepRuntime(const std::string& problem_name,
 
   if (sweep_type == "AAH")
   {
-    RunSweepSetupCollectively(
-      [&]
-      {
-        BuildAAHSPDS(runtime,
-                     grid,
-                     face_neighbor_info,
-                     quadrature_allow_cycles_map,
-                     quadrature_aggregation_map,
-                     use_gpus);
-      },
-      "AAH");
+    BuildAAHSPDS(runtime,
+                 grid,
+                 face_neighbor_info,
+                 quadrature_allow_cycles_map,
+                 quadrature_aggregation_map,
+                 use_gpus);
     BuildAAHGlobalSweepGraph(runtime);
   }
   else if (sweep_type == "CBC")
-    RunSweepSetupCollectively(
-      [&]
-      {
-        BuildCBCSPDS(runtime,
-                     grid,
-                     face_neighbor_info,
-                     quadrature_allow_cycles_map,
-                     quadrature_aggregation_map);
-      },
-      "CBC");
+    BuildCBCSPDS(
+      runtime, grid, face_neighbor_info, quadrature_allow_cycles_map, quadrature_aggregation_map);
   else
     OpenSnInvalidArgument("Unsupported sweep type \"" + sweep_type + "\"");
 
