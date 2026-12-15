@@ -604,6 +604,7 @@ TransientSolver::AdvanceSolver()
 
   auto ags_solver = do_problem_->GetAGSSolver();
   OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
+  const auto sweep_buffers = PrepareSweepBuffers();
   const auto ags_settings = ApplyAGSSettings();
 
   // Everything up to the commit of the new time and step runs here, so that a failure anywhere in

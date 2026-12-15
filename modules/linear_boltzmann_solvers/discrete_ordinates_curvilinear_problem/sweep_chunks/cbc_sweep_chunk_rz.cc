@@ -268,8 +268,18 @@ CBCSweepChunkRZ::Sweep_Generic(AngleSet& angle_set)
         is_boundary_face
           ? nullptr
           : &common_data.GetFaceNodalMapping(cell_local_id, static_cast<unsigned int>(f));
+      const bool is_delayed_local_face =
+        is_local_face and
+        common_data.IsDelayedLocalIncomingFace(cell_local_id, static_cast<unsigned int>(f));
+      const bool is_delayed_nonlocal_face =
+        (not is_boundary_face) and (not is_local_face) and
+        common_data.IsDelayedNonlocalIncomingFace(cell_local_id, static_cast<unsigned int>(f));
+      const auto delayed_nonlocal_face_info = is_delayed_nonlocal_face
+                                                ? common_data.GetDelayedNonlocalFaceByLocalFace(
+                                                    cell_local_id, static_cast<unsigned int>(f))
+                                                : CBC_FLUDSCommonData::DelayedNonlocalFaceInfo{};
       const auto incoming_nonlocal_slot =
-        (is_boundary_face or is_local_face)
+        (is_boundary_face or is_local_face or is_delayed_nonlocal_face)
           ? CBC_FLUDSCommonData::INVALID_FACE_SLOT
           : common_data.IncomingFaceSlot(cell_local_id, static_cast<unsigned int>(f));
       // A face on the axis has no inflow. An inner annulus boundary at r > 0 receives its
@@ -285,7 +295,14 @@ CBCSweepChunkRZ::Sweep_Generic(AngleSet& angle_set)
       for (std::size_t fj = 0; fj < num_face_nodes; ++fj)
       {
         const double* psi = nullptr;
-        if (is_local_face)
+        if (is_delayed_local_face)
+          psi = fluds.DelayedUpwindPsi(cell_local_id,
+                                       static_cast<unsigned int>(f),
+                                       face_nodal_mapping->face_node_mapping_[fj],
+                                       as_ss_idx);
+        else if (is_delayed_nonlocal_face)
+          psi = fluds.DelayedNLUpwindPsi(delayed_nonlocal_face_info, fj, as_ss_idx);
+        else if (is_local_face)
         {
           psi = fluds.UpwindPsi(*cell_transport_view.FaceNeighbor(f),
                                 face_nodal_mapping->cell_node_mapping_[fj],
@@ -398,11 +415,23 @@ CBCSweepChunkRZ::Sweep_Generic(AngleSet& angle_set)
       const bool is_boundary_face = not face.has_neighbor;
       const bool is_reflecting_boundary_face =
         (is_boundary_face and angle_set.GetBoundaries()[face.neighbor_id]->IsReflecting());
+      const bool is_delayed_local_outgoing =
+        is_local_face and
+        common_data.IsDelayedLocalOutgoingFace(cell_local_id, static_cast<unsigned int>(f));
+      std::uint32_t delayed_local_cell_local_id = 0;
+      unsigned int delayed_local_face_id = 0;
+      if (is_delayed_local_outgoing)
+      {
+        const auto& face_nodal_mapping =
+          common_data.GetFaceNodalMapping(cell_local_id, static_cast<unsigned int>(f));
+        delayed_local_cell_local_id = face.GetNeighborLocalID(fluds.GetSPDS().GetGrid().get());
+        delayed_local_face_id = static_cast<unsigned int>(face_nodal_mapping.associated_face_);
+      }
       const auto& IntF_shapeI = IntS_shapeI[f];
 
-      std::vector<double>* psi_nonlocal_outgoing = nullptr;
+      double* psi_nonlocal_outgoing = nullptr;
       if (not is_boundary_face and not is_local_face)
-        psi_nonlocal_outgoing = &workspace_.outgoing_psi_by_face[f]->data;
+        psi_nonlocal_outgoing = workspace_.outgoing_psi_by_face[f];
 
       const double mu_wt_f = wt * face_mu_values[f];
       const std::size_t num_face_nodes = cell_mapping.GetNumFaceNodes(f);
@@ -415,7 +444,12 @@ CBCSweepChunkRZ::Sweep_Generic(AngleSet& angle_set)
           cell_outflow_view.Add(f, gs_gi + gsg, flux_i * b[gsg](i));
 
         double* psi = nullptr;
-        if (is_local_face)
+        if (is_delayed_local_outgoing)
+          psi = fluds.DelayedLocalOutgoingPsi(delayed_local_cell_local_id,
+                                              delayed_local_face_id,
+                                              static_cast<unsigned int>(fi),
+                                              as_ss_idx);
+        else if (is_local_face)
           psi = fluds.OutgoingPsi(cell, i, as_ss_idx);
         else if (not is_boundary_face)
           psi = fluds.NLOutgoingPsi(psi_nonlocal_outgoing, fi, as_ss_idx);
@@ -581,8 +615,18 @@ CBCSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
         is_boundary_face
           ? nullptr
           : &common_data.GetFaceNodalMapping(cell_local_id, static_cast<unsigned int>(f));
+      const bool is_delayed_local_face =
+        is_local_face and
+        common_data.IsDelayedLocalIncomingFace(cell_local_id, static_cast<unsigned int>(f));
+      const bool is_delayed_nonlocal_face =
+        (not is_boundary_face) and (not is_local_face) and
+        common_data.IsDelayedNonlocalIncomingFace(cell_local_id, static_cast<unsigned int>(f));
+      const auto delayed_nonlocal_face_info = is_delayed_nonlocal_face
+                                                ? common_data.GetDelayedNonlocalFaceByLocalFace(
+                                                    cell_local_id, static_cast<unsigned int>(f))
+                                                : CBC_FLUDSCommonData::DelayedNonlocalFaceInfo{};
       const auto incoming_nonlocal_slot =
-        (is_boundary_face or is_local_face)
+        (is_boundary_face or is_local_face or is_delayed_nonlocal_face)
           ? CBC_FLUDSCommonData::INVALID_FACE_SLOT
           : common_data.IncomingFaceSlot(cell_local_id, static_cast<unsigned int>(f));
       // A face on the axis has no inflow. An inner annulus boundary at r > 0 receives its
@@ -598,7 +642,14 @@ CBCSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
       for (std::size_t fj = 0; fj < num_face_nodes; ++fj)
       {
         const double* psi = nullptr;
-        if (is_local_face)
+        if (is_delayed_local_face)
+          psi = fluds.DelayedUpwindPsi(cell_local_id,
+                                       static_cast<unsigned int>(f),
+                                       face_nodal_mapping->face_node_mapping_[fj],
+                                       as_ss_idx);
+        else if (is_delayed_nonlocal_face)
+          psi = fluds.DelayedNLUpwindPsi(delayed_nonlocal_face_info, fj, as_ss_idx);
+        else if (is_local_face)
         {
           psi = fluds.UpwindPsi(*cell_transport_view.FaceNeighbor(f),
                                 face_nodal_mapping->cell_node_mapping_[fj],
@@ -730,11 +781,23 @@ CBCSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
       const bool is_boundary_face = not face.has_neighbor;
       const bool is_reflecting_boundary_face =
         (is_boundary_face and angle_set.GetBoundaries()[face.neighbor_id]->IsReflecting());
+      const bool is_delayed_local_outgoing =
+        is_local_face and
+        common_data.IsDelayedLocalOutgoingFace(cell_local_id, static_cast<unsigned int>(f));
+      std::uint32_t delayed_local_cell_local_id = 0;
+      unsigned int delayed_local_face_id = 0;
+      if (is_delayed_local_outgoing)
+      {
+        const auto& face_nodal_mapping =
+          common_data.GetFaceNodalMapping(cell_local_id, static_cast<unsigned int>(f));
+        delayed_local_cell_local_id = face.GetNeighborLocalID(fluds.GetSPDS().GetGrid().get());
+        delayed_local_face_id = static_cast<unsigned int>(face_nodal_mapping.associated_face_);
+      }
       const auto& IntF_shapeI = IntS_shapeI[f];
 
-      std::vector<double>* psi_nonlocal_outgoing = nullptr;
+      double* psi_nonlocal_outgoing = nullptr;
       if (not is_boundary_face and not is_local_face)
-        psi_nonlocal_outgoing = &workspace_.outgoing_psi_by_face[f]->data;
+        psi_nonlocal_outgoing = workspace_.outgoing_psi_by_face[f];
 
       const double mu_wt_f = wt * face_mu_values[f];
       const std::size_t num_face_nodes = cell_mapping.GetNumFaceNodes(f);
@@ -747,7 +810,12 @@ CBCSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
           cell_outflow_view.Add(f, gs_gi + gsg, flux_i * b[gsg * NumNodes + i]);
 
         double* psi = nullptr;
-        if (is_local_face)
+        if (is_delayed_local_outgoing)
+          psi = fluds.DelayedLocalOutgoingPsi(delayed_local_cell_local_id,
+                                              delayed_local_face_id,
+                                              static_cast<unsigned int>(fi),
+                                              as_ss_idx);
+        else if (is_local_face)
           psi = fluds.OutgoingPsi(cell, i, as_ss_idx);
         else if (not is_boundary_face)
           psi = fluds.NLOutgoingPsi(psi_nonlocal_outgoing, fi, as_ss_idx);

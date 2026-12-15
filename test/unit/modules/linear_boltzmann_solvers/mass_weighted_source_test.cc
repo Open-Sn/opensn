@@ -169,7 +169,10 @@ TEST(MassWeightedSource, StorageHasOneHolderAtATime)
   EXPECT_THROW(storage.Acquire(&second, 4), std::logic_error);
   storage.Release(&second);
   EXPECT_THROW(storage.Acquire(&second, 4), std::logic_error);
+  EXPECT_EQ(storage.FreeUnused(), 0U);
   storage.Release(&first);
+  EXPECT_GE(storage.FreeUnused(), 10U);
+  EXPECT_EQ(storage.FreeUnused(), 0U);
   EXPECT_EQ(storage.Acquire(&second, 20).size(), 20U);
   storage.Release(&second);
   EXPECT_THROW(storage.Acquire(nullptr, 1), std::logic_error);

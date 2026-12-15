@@ -207,19 +207,29 @@ SweepScheduler::ScheduleAlgoFIFO(SweepChunk& sweep_chunk)
   for (auto& angle_set : angle_agg_)
     angle_set->ResetDependencyCounter();
 
-  // Loop over AngleSetGroups
-  bool finished = false;
-  while (not finished)
+  // A stalled set may depend on a set still waiting for admission.
+  auto& active = fifo_active_angle_sets_;
+  active.clear();
+  auto next = angle_agg_.begin();
+  while (not active.empty() or next != angle_agg_.end())
   {
-    finished = true;
-
-    for (auto& angle_set : angle_agg_)
+    bool progressed = false;
+    const auto advance = [&](AngleSet* angle_set)
     {
-      AngleSetStatus status = angle_set->AngleSetAdvance(sweep_chunk, AngleSetStatus::EXECUTE);
-      if (status != AngleSetStatus::FINISHED)
-        finished = false;
-    } // for angleset
-  } // while not finished
+      const auto status = angle_set->AngleSetAdvance(sweep_chunk, AngleSetStatus::EXECUTE);
+      const bool finished = status == AngleSetStatus::FINISHED;
+      if (finished or status == AngleSetStatus::EXECUTED_CELLS)
+        progressed = true;
+      return finished;
+    };
+    std::erase_if(active, advance);
+    while (not progressed and next != angle_agg_.end())
+    {
+      auto* angle_set = (next++)->get();
+      if (not advance(angle_set))
+        active.push_back(angle_set);
+    }
+  }
 
   // Receive delayed data
   opensn::mpi_comm.barrier();
@@ -269,21 +279,33 @@ SweepScheduler::ScheduleAlgoAAOFused(SweepChunk& sweep_chunk)
 #endif // __OPENSN_WITH_GPU__
 
 void
+SweepScheduler::PrepareForSolve()
+{
+  detail::RunSweepSetupCollectively(
+    [&]
+    {
+      if (scheduler_type_ == SchedulingAlgorithm::FIRST_IN_FIRST_OUT)
+        fifo_active_angle_sets_.reserve(angle_agg_.GetNumAngleSets());
+      sweep_chunk_.FetchFluxBlocks();
+      sweep_chunk_.ReserveSweepBuffers();
+    },
+    [] { return std::string("Sweep preparation failed"); });
+}
+
+void
 SweepScheduler::Sweep()
 {
-  // Fetch the flux blocks on this thread before any kernel runs, and before BeginSweep reads
-  // them; a solver may have redirected them.
   try
   {
     const auto prepare = [&]
     {
+      // A solver can redirect the flux blocks between sweeps.
       sweep_chunk_.FetchFluxBlocks();
       sweep_chunk_.BeginSweep();
     };
-    // Finish local preparation on every rank before any scheduler can communicate.
+    // Other ranks can already be communicating if preparation fails here.
     if (mpi_comm.size() > 1)
-      detail::RunSweepSetupCollectively(prepare,
-                                        [] { return std::string("Sweep preparation failed"); });
+      detail::RunSweepStepOrAbort(prepare, "Sweep preparation");
     else
       prepare();
 

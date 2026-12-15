@@ -51,7 +51,7 @@ void
 SCDSAAcceleration::CheckRequirements(std::vector<std::string>& errors) const
 {
   RequireSingleGroupset(errors);
-  RequireMultipleAAHSweeps(errors);
+  RequireMultipleSweeps(errors);
   // The PWLC correction diverges in 1D spherical geometry; the PWLD (MIP) correction converges.
   if (sdm_ == "pwlc" and do_problem_.GetGeometryType() == GeometryType::ONED_SPHERICAL)
     errors.emplace_back(GetName() + ": sdm=\"pwlc\" is not supported in 1D spherical geometry; "
@@ -149,7 +149,7 @@ SCDSAAcceleration::PreExecute()
   // If using multiple sweeps, the algorithm requires a delta-phi between two
   // successive iterations. This is not possible to obtain with the standard solve
   // routine.  Instead, a follow-up sweep is performed after the groupset solve, so each
-  // outer iteration does one sweep more than the groupset's l_max_its.
+  // outer iteration does one sweep more than the groupset solve.
   extra_sweep_ = front_gs_.max_iterations > 1;
 }
 

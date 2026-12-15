@@ -61,8 +61,9 @@ TEST(SweepPreparationTest, ReportsFailureOnEveryRank)
       std::optional<GroupsetBlockedVector::ScopedBlockOverride> redirect;
       if (all_fail or mpi_comm.rank() == mpi_comm.size() - 1)
         redirect.emplace(destination_phi, 0, std::span<const double>(read_only));
-      EXPECT_THROW(scheduler.Sweep(), std::logic_error);
+      EXPECT_THROW(scheduler.PrepareForSolve(), std::logic_error);
       redirect.reset();
+      EXPECT_NO_THROW(scheduler.PrepareForSolve());
       EXPECT_NO_THROW(scheduler.Sweep());
     }
   }

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "framework/runtime.h"
+#include "framework/utils/collective_error.h"
 #include "framework/logging/log.h"
 #include <concepts>
 #include <exception>
@@ -75,11 +75,8 @@ RunSweepSetupCollectively(const Function& function,
                       }
                     });
 
-  const int comm_size = comm.size();
-  const int local_failure_rank = local_failed ? comm.rank() : comm_size;
-  int failure_rank = comm_size;
-  comm.all_reduce(local_failure_rank, failure_rank, mpi::op::min<int>());
-  if (failure_rank == comm_size)
+  const int failure_rank = FindFirstFailingRank(local_failed, comm);
+  if (failure_rank == comm.size())
     return;
 
   int length = static_cast<int>(message.size());
@@ -100,10 +97,7 @@ RunSweepSetupCollectively(const Function& function,
   {
     preparation_failed = true;
   }
-  const int local_preparation_failure_rank = preparation_failed ? comm.rank() : comm_size;
-  int preparation_failure_rank = comm_size;
-  comm.all_reduce(local_preparation_failure_rank, preparation_failure_rank, mpi::op::min<int>());
-  if (preparation_failure_rank != comm_size)
+  if (FindFirstFailingRank(preparation_failed, comm) != comm.size())
     throw SweepSetupError(sweep_setup_report_error);
 
   comm.broadcast(message.data(), length, failure_rank);
