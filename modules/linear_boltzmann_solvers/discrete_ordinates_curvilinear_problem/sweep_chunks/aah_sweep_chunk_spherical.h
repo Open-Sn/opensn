@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "framework/simd/simd_allocator.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h"
 #include <vector>
 
@@ -12,6 +13,7 @@ namespace opensn
 class LBSGroupset;
 class DiscreteOrdinatesProblem;
 class CurvilinearProductQuadrature;
+class OutflowBank;
 
 /**
  * AAH sweep chunk for 1D spherical geometry.
@@ -45,6 +47,8 @@ private:
   template <unsigned int NumNodes>
   void Sweep_FixedN(AngleSet& angle_set);
 
+  /// Outflow bank of the problem. The problem keeps this object when it rebuilds the storage.
+  const OutflowBank& outflow_bank_;
   /// Validated spherical quadrature, owned by the groupset.
   const CurvilinearProductQuadrature& curvilinear_quadrature_;
   /// Number of groups solved in one block.
@@ -54,7 +58,7 @@ private:
   /// Unknown manager for the angular-edge flux (one vector of groupset groups per node).
   UnknownManager unknown_manager_;
   /// Angular-edge flux psi_{n+1/2} of the most recently swept direction at each node.
-  std::vector<double> psi_edge_;
+  SimdVector<double> psi_edge_;
   /// Flags for local cell boundary faces that have all vertices at r = 0.
   std::vector<std::vector<bool>> zero_radius_boundary_faces_;
   /// Upwind psi pointers of the face nodes of the active incoming face for generic sweeps.

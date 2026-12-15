@@ -54,6 +54,48 @@ namespace detail
 {
 
 /**
+ * Invoke the fixed host sweep specialization for a cell node count.
+ *
+ * Uniform meshes select once during setup. Mixed meshes select for each cell.
+ *
+ * \param num_nodes Number of cell nodes.
+ * \param scalar Callable for other node counts.
+ * \param fixed Callable with a specialization for each supported fixed node count.
+ * \return The result from the selected callable.
+ */
+template <class ScalarKernel, class FixedKernel>
+decltype(auto)
+DispatchFixedNodeSweepKernel(std::size_t num_nodes, ScalarKernel scalar, FixedKernel fixed)
+{
+  switch (num_nodes)
+  {
+    case 2:
+      return fixed.template operator()<2>();
+    case 3:
+      return fixed.template operator()<3>();
+    case 4:
+      return fixed.template operator()<4>();
+    case 5:
+      return fixed.template operator()<5>();
+    case 6:
+      return fixed.template operator()<6>();
+    case 7:
+      return fixed.template operator()<7>();
+    case 8:
+      return fixed.template operator()<8>();
+    default:
+      return scalar();
+  }
+}
+
+template <class Kernel, class FixedKernel>
+Kernel
+SelectFixedNodeSweepKernel(std::size_t num_nodes, Kernel scalar, FixedKernel fixed)
+{
+  return DispatchFixedNodeSweepKernel(num_nodes, [scalar] { return scalar; }, fixed);
+}
+
+/**
  * Solve one group's cell system with scalar Gaussian elimination without pivoting.
  *
  * Eliminate in natural row order, as CBCSimdBatchSolve<N> does. Use this solver for a partial SIMD
@@ -394,6 +436,39 @@ AddNodeMajorMassSource(std::size_t n,
   }
 }
 
+/// Write the solved angular flux in group-major order, possibly over psi_old.
+template <bool time_dependent, class GetSolution>
+__attribute__((always_inline)) inline void
+StoreAngularFlux(double* psi_new,
+                 std::size_t num_groups,
+                 std::size_t num_nodes,
+                 const double* psi_old,
+                 double theta,
+                 const GetSolution& solution)
+{
+  const double inv_theta = 1.0 / theta;
+  for (std::size_t g = 0; g < num_groups; ++g)
+    for (std::size_t i = 0; i < num_nodes; ++i)
+    {
+      const auto k = g * num_nodes + i;
+      const double psi_sol = solution(g, i);
+      if constexpr (time_dependent)
+      {
+        const double psi_old_val = psi_old ? psi_old[k] : 0.0;
+        psi_new[k] = inv_theta * (psi_sol + (theta - 1.0) * psi_old_val);
+      }
+      else
+        psi_new[k] = psi_sol;
+    }
+}
+
+/// Advance one angular-edge value using the scalar diamond-difference recurrence.
+inline double
+DiamondDifferenceEdge(double f0, double f1, double center, double edge)
+{
+  return f0 * center - f1 * edge;
+}
+
 /**
  * Advance the angular-edge flux of one node to the next direction.
  * The update is psi[g] = ScalarMultiplyAdd(f0, b[g], -f1 * psi[g]) for g in [0, n).
@@ -522,37 +597,10 @@ DispatchSimdGroupBlock(size_t N,
                        double* __restrict A_scratch,
                        double* __restrict rhs_scratch)
 {
-  switch (N)
-  {
-    case 2:
-      for (; k + Simd::size <= block_len; k += Simd::size)
-        CBCSimdBatchSolve<2>(Am, Mm, sigma_block + k, b_block + k, node_stride);
-      break;
-    case 3:
-      for (; k + Simd::size <= block_len; k += Simd::size)
-        CBCSimdBatchSolve<3>(Am, Mm, sigma_block + k, b_block + k, node_stride);
-      break;
-    case 4:
-      for (; k + Simd::size <= block_len; k += Simd::size)
-        CBCSimdBatchSolve<4>(Am, Mm, sigma_block + k, b_block + k, node_stride);
-      break;
-    case 5:
-      for (; k + Simd::size <= block_len; k += Simd::size)
-        CBCSimdBatchSolve<5>(Am, Mm, sigma_block + k, b_block + k, node_stride);
-      break;
-    case 6:
-      for (; k + Simd::size <= block_len; k += Simd::size)
-        CBCSimdBatchSolve<6>(Am, Mm, sigma_block + k, b_block + k, node_stride);
-      break;
-    case 7:
-      for (; k + Simd::size <= block_len; k += Simd::size)
-        CBCSimdBatchSolve<7>(Am, Mm, sigma_block + k, b_block + k, node_stride);
-      break;
-    case 8:
-      for (; k + Simd::size <= block_len; k += Simd::size)
-        CBCSimdBatchSolve<8>(Am, Mm, sigma_block + k, b_block + k, node_stride);
-      break;
-    default:
+  DispatchFixedNodeSweepKernel(
+    N,
+    [&]
+    {
       for (; k + Simd::size <= block_len; k += Simd::size)
         SimdBatchSolveDynamic(static_cast<int>(N),
                               Am,
@@ -562,8 +610,12 @@ DispatchSimdGroupBlock(size_t N,
                               node_stride,
                               A_scratch,
                               rhs_scratch);
-      break;
-  }
+    },
+    [&]<unsigned int NumNodes>()
+    {
+      for (; k + Simd::size <= block_len; k += Simd::size)
+        CBCSimdBatchSolve<NumNodes>(Am, Mm, sigma_block + k, b_block + k, node_stride);
+    });
 }
 
 template <int N>
