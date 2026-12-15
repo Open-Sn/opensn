@@ -41,8 +41,9 @@ ParseSweepKind(const std::string& sweep_type, const std::string& problem_name)
 unsigned int
 DiscreteOrdinatesProblem::GetSweepSetupThreads() const
 {
-  return options_.sweep_setup_threads > 0 ? options_.sweep_setup_threads
-                                          : std::max(1U, opensn_num_threads);
+  const auto budget = std::max(1U, opensn_num_threads);
+  const auto requested = options_.sweep_setup_threads;
+  return requested == 0 ? budget : std::min(requested, budget);
 }
 
 void
@@ -168,21 +169,21 @@ DiscreteOrdinatesProblem::InitFluxDataStructures(LBSGroupset& groupset)
     mpi_comm.all_reduce(message_size, delayed_message_size, mpi::op::min<int>());
   }
   std::shared_ptr<SweepSendWindow> send_window;
-  const auto build_aggregation = [&]
+  const auto BuildAggregation = [&]
   {
     groupset.angle_agg = std::make_shared<AngleAggregation>(
       groupset, sweep_boundaries_, groupset.quadrature, grid_, options_.csda_enabled);
     send_window = std::make_shared<SweepSendWindow>(options_.max_mpi_outstanding_sends);
   };
   if (host_cbc)
-    detail::RunSweepSetupCollectively(build_aggregation, "CBC");
+    detail::RunSweepSetupCollectively(BuildAggregation, "CBC");
   else
-    build_aggregation();
+    BuildAggregation();
 
   size_t angle_set_id = 0;
-  const auto build_angle_sets = [&]
+  const auto BuildAngleSets = [&]
   {
-    const auto build_angle_set = [&](std::vector<std::size_t> angle_indices)
+    const auto BuildAngleSet = [&](std::vector<std::size_t> angle_indices)
     {
       const size_t so_id = dir_id_to_so_map.at(angle_indices.front());
 
@@ -277,7 +278,8 @@ DiscreteOrdinatesProblem::InitFluxDataStructures(LBSGroupset& groupset)
               sweep_boundaries_,
               CBCMessageLimits{.ordinary_bytes = message_size,
                                .delayed_bytes = delayed_message_size},
-              *sweep_communicator_);
+              *sweep_communicator_,
+              options_.max_mpi_outstanding_sends > 0 ? send_window : nullptr);
           }
 
           groupset.angle_agg->GetAngleSetGroups().push_back(angle_set);
@@ -290,18 +292,18 @@ DiscreteOrdinatesProblem::InitFluxDataStructures(LBSGroupset& groupset)
         unique_so_groupings.size() < groupset.quadrature->GetNumAngles())
     {
       for (std::size_t direction = 0; direction < groupset.quadrature->GetNumAngles(); ++direction)
-        build_angle_set({direction});
+        BuildAngleSet({direction});
     }
     else
       for (const auto& so_grouping : unique_so_groupings)
-        build_angle_set(so_grouping);
+        BuildAngleSet(so_grouping);
 
     groupset.angle_agg->BuildDirnumToAnglesetMap();
   };
   if (host_cbc)
-    detail::RunSweepSetupCollectively(build_angle_sets, "CBC");
+    detail::RunSweepSetupCollectively(BuildAngleSets, "CBC");
   else
-    build_angle_sets();
+    BuildAngleSets();
 
   opensn::mpi_comm.barrier();
 }

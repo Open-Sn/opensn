@@ -11,6 +11,9 @@
 namespace opensn::detail
 {
 
+/// Group indices in input order. Each representative is the first index of its group.
+UniqueSOGroupings GroupByRepresentative(std::span<const std::size_t> representatives);
+
 /**
  * Group CBC directions with the same face orientations on every rank.
  *

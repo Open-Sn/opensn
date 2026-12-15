@@ -7,6 +7,9 @@
 #include <cstdint>
 #include <vector>
 
+#include <array>
+#include <utility>
+
 namespace opensn
 {
 
@@ -15,45 +18,26 @@ TEST(CBCCycleGatherTest, GathersInRankOrderOnOwnerOnly)
   const auto rank = mpi_comm.rank();
   const auto size = mpi_comm.size();
   const auto owner = size - 1;
-  const auto words_from = [](int source)
+  for (const bool all_empty : {false, true})
   {
-    return (source % 2 == 0) ? std::vector<std::uint64_t>{static_cast<std::uint64_t>(source), 42}
-                             : std::vector<std::uint64_t>{};
-  };
-  const auto gathered = detail::GatherCBCCycleWords(mpi_comm, words_from(rank), owner);
-  if (rank != owner)
-  {
-    EXPECT_TRUE(gathered.values.empty());
-    EXPECT_TRUE(gathered.counts.empty());
-    EXPECT_TRUE(gathered.offsets.empty());
-    return;
-  }
-
-  ASSERT_EQ(gathered.counts.size(), size);
-  ASSERT_EQ(gathered.offsets.size(), size);
-  for (int source = 0; source < size; ++source)
-  {
-    const auto words = gathered.From(source);
-    EXPECT_EQ((std::vector<std::uint64_t>{words.begin(), words.end()}), words_from(source));
-  }
-  EXPECT_EQ(gathered.values.size(), 2 * ((size + 1) / 2));
-}
-
-TEST(CBCCycleGatherTest, GathersEmptyInput)
-{
-  const auto size = mpi_comm.size();
-  const auto owner = size - 1;
-  const auto gathered = detail::GatherCBCCycleWords(mpi_comm, {}, owner);
-  EXPECT_TRUE(gathered.values.empty());
-  if (mpi_comm.rank() == owner)
-  {
-    EXPECT_EQ(gathered.counts, std::vector<std::uint64_t>(size));
-    EXPECT_EQ(gathered.offsets, std::vector<std::size_t>(size));
-  }
-  else
-  {
-    EXPECT_TRUE(gathered.counts.empty());
-    EXPECT_TRUE(gathered.offsets.empty());
+    SCOPED_TRACE(all_empty);
+    const auto words_from = [all_empty](int source)
+    {
+      return (not all_empty and source % 2 == 0)
+               ? std::vector<std::uint64_t>{static_cast<std::uint64_t>(source), 42}
+               : std::vector<std::uint64_t>{};
+    };
+    detail::CBCPackets packets;
+    if (auto words = words_from(rank); not words.empty())
+      packets.emplace(owner, std::move(words));
+    const std::array owners{owner, owner};
+    const auto gathered = detail::GatherCBCCycleWords(mpi_comm, packets, owners);
+    detail::CBCPackets expected;
+    if (rank == owner)
+      for (int source = 0; source < size; ++source)
+        if (auto words = words_from(source); not words.empty())
+          expected.emplace(source, std::move(words));
+    EXPECT_EQ(gathered, expected);
   }
 }
 

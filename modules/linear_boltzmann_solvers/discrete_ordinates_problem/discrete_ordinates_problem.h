@@ -122,8 +122,7 @@ public:
   /**
    * Return the maximum number of host threads for sweep setup on this rank.
    *
-   * \return The `sweep_setup_threads` option, or the OpenSn thread count (`OPENSN_NUM_THREADS`,
-   * at least 1) when the option is 0.
+   * \return The OpenSn thread count (at least 1), capped by `sweep_setup_threads` when positive.
    */
   unsigned int GetSweepSetupThreads() const;
 

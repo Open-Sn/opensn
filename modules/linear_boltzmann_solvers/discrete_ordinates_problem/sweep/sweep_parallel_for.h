@@ -129,7 +129,7 @@ ParallelFor(size_t count, size_t num_threads, Function function, SPMD_ThreadPool
   std::vector<Failure> failures(num_threads);
   std::atomic<size_t> next_claim = 0;
   std::atomic<size_t> stop = count;
-  const auto lower_stop = [&stop](size_t item)
+  const auto LowerStop = [&stop](size_t item)
   {
     size_t current = stop.load(std::memory_order_relaxed);
     while (item < current and
@@ -137,7 +137,7 @@ ParallelFor(size_t count, size_t num_threads, Function function, SPMD_ThreadPool
     {
     }
   };
-  const auto claim = [&](size_t& first, size_t& last)
+  const auto Claim = [&](size_t& first, size_t& last)
   {
     if (stop.load(std::memory_order_relaxed) != count)
       return false;
@@ -157,7 +157,7 @@ ParallelFor(size_t count, size_t num_threads, Function function, SPMD_ThreadPool
     catch (...)
     {
       start_failures[thread_id] = std::current_exception();
-      lower_stop(0);
+      LowerStop(0);
       return;
     }
     size_t i = 0;
@@ -165,14 +165,14 @@ ParallelFor(size_t count, size_t num_threads, Function function, SPMD_ThreadPool
     {
       size_t first = 0;
       size_t last = 0;
-      while (claim(first, last))
+      while (Claim(first, last))
         for (i = first; i < last and i < stop.load(std::memory_order_relaxed); ++i)
           function(i);
     }
     catch (...)
     {
       failures[thread_id] = {i, std::current_exception()};
-      lower_stop(i);
+      LowerStop(i);
     }
   };
   if (pool != nullptr)

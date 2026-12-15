@@ -46,6 +46,23 @@ AllSweepNormals(const Mesh& mesh, const SPDSFaceNeighborInfoVec& neighbors, cons
 } // namespace
 
 UniqueSOGroupings
+GroupByRepresentative(std::span<const std::size_t> representatives)
+{
+  UniqueSOGroupings groups;
+  std::vector<std::size_t> group_of(representatives.size());
+  for (std::size_t i = 0; i < representatives.size(); ++i)
+  {
+    if (representatives[i] == i)
+    {
+      group_of[i] = groups.size();
+      groups.emplace_back();
+    }
+    groups[group_of[representatives[i]]].push_back(i);
+  }
+  return groups;
+}
+
+UniqueSOGroupings
 GroupCBCDirectionsByFaceOrientations(const Mesh& mesh,
                                      const SPDSFaceNeighborInfoVec& neighbors,
                                      std::span<const Vector3> directions,
@@ -56,14 +73,14 @@ GroupCBCDirectionsByFaceOrientations(const Mesh& mesh,
 
   std::array<const Vector3*, 6> axis_normals{};
   bool only_axis_normals = false;
-  const auto check_normals = [&](const auto& check)
+  const auto CheckNormals = [&](const auto& check)
   {
     if (only_axis_normals)
       return std::ranges::all_of(
         axis_normals, [&](const Vector3* normal) { return normal == nullptr or check(*normal); });
     return AllSweepNormals(mesh, neighbors, check);
   };
-  const auto for_each_direction = [&](std::size_t count, const auto& apply)
+  const auto ForEachDirection = [&](std::size_t count, const auto& apply)
   {
     const auto workers = SetupThreadCount(num_setup_threads, count);
     if (only_axis_normals or workers == 1)
@@ -91,27 +108,27 @@ GroupCBCDirectionsByFaceOrientations(const Mesh& mesh,
                         [&](const Vector3& normal)
                         {
                           const std::array components{normal.x, normal.y, normal.z};
-                          const auto nonzero = [](double value) { return value != 0.0; };
-                          const auto* const axis = std::ranges::find_if(components, nonzero);
+                          const auto Nonzero = [](double value) { return value != 0.0; };
+                          const auto* const axis = std::ranges::find_if(components, Nonzero);
                           if (axis == components.end() or std::abs(*axis) != 1.0 or
-                              std::any_of(axis + 1, components.end(), nonzero))
+                              std::any_of(axis + 1, components.end(), Nonzero))
                             return false;
                           axis_normals[2 * (axis - components.begin()) + (*axis > 0.0)] = &normal;
                           return true;
                         });
-      for_each_direction(directions.size(),
-                         [&](std::size_t direction)
-                         {
-                           std::size_t hash = 0;
-                           check_normals(
-                             [&](const Vector3& normal)
-                             {
-                               boost::hash_combine(
-                                 hash, ClassifyFaceOrientation(directions[direction].Dot(normal)));
-                               return true;
-                             });
-                           hashes[direction] = hash;
-                         });
+      ForEachDirection(directions.size(),
+                       [&](std::size_t direction)
+                       {
+                         std::size_t hash = 0;
+                         CheckNormals(
+                           [&](const Vector3& normal)
+                           {
+                             boost::hash_combine(
+                               hash, ClassifyFaceOrientation(directions[direction].Dot(normal)));
+                             return true;
+                           });
+                         hashes[direction] = hash;
+                       });
     },
     "CBC");
 
@@ -137,21 +154,21 @@ GroupCBCDirectionsByFaceOrientations(const Mesh& mesh,
     RunSweepSetupCollectively(
       [&]
       {
-        for_each_direction(
-          pending.size(),
-          [&](std::size_t i)
-          {
-            const auto direction = pending[i];
-            const auto reference = representatives[direction];
-            mismatches[direction] =
-              direction != reference and
-              not check_normals(
-                [&](const Vector3& normal)
-                {
-                  return ClassifyFaceOrientation(directions[direction].Dot(normal)) ==
-                         ClassifyFaceOrientation(directions[reference].Dot(normal));
-                });
-          });
+        ForEachDirection(pending.size(),
+                         [&](std::size_t i)
+                         {
+                           const auto direction = pending[i];
+                           const auto reference = representatives[direction];
+                           mismatches[direction] =
+                             direction != reference and
+                             not CheckNormals(
+                               [&](const Vector3& normal)
+                               {
+                                 return ClassifyFaceOrientation(
+                                          directions[direction].Dot(normal)) ==
+                                        ClassifyFaceOrientation(directions[reference].Dot(normal));
+                               });
+                         });
       },
       "CBC");
     mpi_comm.all_reduce(count, mismatches.data(), mpi::op::max<int>());
@@ -159,22 +176,7 @@ GroupCBCDirectionsByFaceOrientations(const Mesh& mesh,
   }
 
   UniqueSOGroupings groupings;
-  RunSweepSetupCollectively(
-    [&]
-    {
-      std::vector<std::size_t> group_of(directions.size());
-      for (std::size_t direction = 0; direction < directions.size(); ++direction)
-      {
-        const auto representative = representatives[direction];
-        if (direction == representative)
-        {
-          group_of[direction] = groupings.size();
-          groupings.emplace_back();
-        }
-        groupings[group_of[representative]].push_back(direction);
-      }
-    },
-    "CBC");
+  RunSweepSetupCollectively([&] { groupings = GroupByRepresentative(representatives); }, "CBC");
   return groupings;
 }
 

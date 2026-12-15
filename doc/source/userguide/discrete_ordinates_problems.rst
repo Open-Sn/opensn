@@ -395,7 +395,9 @@ and FLUDS setup, including rebuilds. GPU CBC FLUDS setup is serial. The
 number of independent setup tasks also limits the thread count.
 
 The default, ``0``, uses the OpenSn thread count set by ``OPENSN_NUM_THREADS``
-(default ``1``). The calling thread handles MPI. The option preserves the sweep
+(default ``1``). Positive values are capped at that count. To use two setup
+threads, set ``OPENSN_NUM_THREADS=2`` and leave the option at zero.
+The calling thread handles MPI. The option preserves the sweep
 orderings and FLUDS data.
 
 Setting options after construction

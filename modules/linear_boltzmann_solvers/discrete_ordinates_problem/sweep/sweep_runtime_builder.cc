@@ -25,8 +25,6 @@
 #include <limits>
 #include <optional>
 #include <ranges>
-#include <set>
-#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -326,7 +324,8 @@ AssociateSOsAndDirections(const std::string& problem_name,
       throw std::invalid_argument(problem_name + ": Called with UNDEFINED angle aggregation type");
   }
 
-  return {unique_so_groupings, BuildDirectionToSweepOrderingMap(unique_so_groupings)};
+  auto dir_id_to_so_map = BuildDirectionToSweepOrderingMap(unique_so_groupings);
+  return {std::move(unique_so_groupings), std::move(dir_id_to_so_map)};
 }
 
 void
@@ -906,7 +905,9 @@ CheckCBCNoLagCellGraphs(const SweepRuntime& runtime, std::size_t max_threads, bo
 }
 
 void
-BuildCBCGlobalSweepGraph(const SweepRuntime& runtime, const SPDSFaceNeighborInfoVec& neighbors)
+BuildCBCGlobalSweepGraph(const SweepRuntime& runtime,
+                         const SPDSFaceNeighborInfoVec& neighbors,
+                         std::size_t num_setup_threads)
 {
   std::vector<std::shared_ptr<CBC_SPDS>> orderings;
   std::vector<int> owners;
@@ -917,7 +918,7 @@ BuildCBCGlobalSweepGraph(const SweepRuntime& runtime, const SPDSFaceNeighborInfo
       owners = GetCBCGraphOwners(orderings.size());
     },
     "CBC");
-  CBC_SPDS::BreakCycles(orderings, neighbors, owners);
+  CBC_SPDS::BreakCycles(orderings, neighbors, owners, num_setup_threads);
 }
 
 void
@@ -976,15 +977,26 @@ BuildCBCCPUFludsCommonData(SweepRuntime& runtime,
         return;
 
       std::ranges::sort(work, {}, [](const WorkItem& item) { return item.spds->GetId(); });
-      const auto nthreads = SetupThreadCount(max_threads, work.size());
+      result.resize(work.size());
+      std::vector<const CBC_SPDS*> orderings;
+      orderings.reserve(work.size());
+      for (const auto& item : work)
+        orderings.push_back(item.spds.get());
+      const auto leaders = detail::FindCBCReversedOrderings(orderings);
+      const auto groups = detail::GroupByRepresentative(leaders);
+      const auto nthreads = SetupThreadCount(max_threads, groups.size());
       log.Log() << "FLUDS construction: " << work.size() << " angles (" << nthreads
                 << " thread(s))";
-      result.resize(work.size());
       ParallelFor(
-        work.size(),
+        groups.size(),
         nthreads,
-        [&](size_t i)
-        { result[i] = CBC_FLUDSCommonData::MakeAlpha(*work[i].spds, grid_nodal_mappings); });
+        [&](size_t j)
+        {
+          const auto leader = groups[j].front();
+          for (const auto i : groups[j])
+            result[i] = CBC_FLUDSCommonData::MakeAlpha(
+              *work[i].spds, grid_nodal_mappings, i == leader ? nullptr : result[leader].get());
+        });
     },
     "CBC");
   for (auto& fluds : result)
@@ -1014,7 +1026,7 @@ BuildCBCOrderingDescriptor(
     descriptor.push_back(groupset.last_group);
     descriptor.push_back(std::distance(runtime.quadrature_order.begin(), quadrature));
   }
-  const auto append_omega = [&](const Vector3& omega)
+  const auto AppendOmega = [&](const Vector3& omega)
   {
     descriptor.push_back(std::bit_cast<std::uint64_t>(omega.x));
     descriptor.push_back(std::bit_cast<std::uint64_t>(omega.y));
@@ -1031,12 +1043,12 @@ BuildCBCOrderingDescriptor(
     for (const auto& grouping : groupings)
     {
       if (agg_type != AngleAggregationType::SINGLE)
-        append_omega(detail::SweepOrderingOmega(*quadrature, grouping, agg_type));
+        AppendOmega(detail::SweepOrderingOmega(*quadrature, grouping, agg_type));
       descriptor.push_back(grouping.size());
       for (const auto direction : grouping)
       {
         descriptor.push_back(direction);
-        append_omega(quadrature->GetOmega(direction));
+        AppendOmega(quadrature->GetOmega(direction));
       }
     }
   }
@@ -1061,7 +1073,7 @@ BuildSweepRuntime(const std::string& problem_name,
 
   const auto geometry_type = grid->GetGeometryType();
   std::shared_ptr<const SPDSFaceNeighborInfoVec> face_neighbor_info;
-  const auto build_ordering_groups_and_neighbors = [&]
+  const auto BuildOrderingGroupsAndNeighbors = [&]
   {
     BuildSweepOrderingGroups(runtime,
                              problem_name,
@@ -1074,9 +1086,9 @@ BuildSweepRuntime(const std::string& problem_name,
       std::make_shared<const SPDSFaceNeighborInfoVec>(BuildSPDSFaceNeighborInfo(*grid));
   };
   if (sweep_type == "CBC")
-    RunSweepSetupCollectively(build_ordering_groups_and_neighbors, "CBC");
+    RunSweepSetupCollectively(BuildOrderingGroupsAndNeighbors, "CBC");
   else
-    build_ordering_groups_and_neighbors();
+    BuildOrderingGroupsAndNeighbors();
 
   if (sweep_type == "AAH")
   {
@@ -1143,7 +1155,7 @@ BuildSweepRuntime(const std::string& problem_name,
       "CBC");
     CheckCBCNoLagCellGraphs(runtime, num_setup_threads, use_gpus);
     if (not use_gpus)
-      BuildCBCGlobalSweepGraph(runtime, *face_neighbor_info);
+      BuildCBCGlobalSweepGraph(runtime, *face_neighbor_info, num_setup_threads);
   }
   else
     OpenSnInvalidArgument("Unsupported sweep type \"" + sweep_type + "\"");

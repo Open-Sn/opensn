@@ -19,6 +19,7 @@ namespace opensn
 namespace mpi = mpicpp_lite;
 
 class SweepCommunicator;
+class SweepSendWindow;
 class CBC_FLUDS;
 
 /// Byte limits for the host CBC message streams.
@@ -42,13 +43,15 @@ public:
    * \param fluds Finalized host CBC FLUDS, which must outlive this communicator.
    * \param limits Byte limits for the ordinary and delayed streams, raised to fit one value.
    * \param sweep_communicator Communication context, which must outlive this object.
+   * \param send_window Limit for the groupset's angle sets, or null for unlimited sends.
    * \throw std::invalid_argument If a message size limit is negative.
    */
   explicit CBC_AsynchronousCommunicator(std::size_t groupset_id,
                                         std::size_t angle_set_id,
                                         FLUDS& fluds,
                                         CBCMessageLimits limits,
-                                        const SweepCommunicator& sweep_communicator);
+                                        const SweepCommunicator& sweep_communicator,
+                                        std::shared_ptr<SweepSendWindow> send_window = nullptr);
 
   /**
    * Queue downwind nonlocal face psi for asynchronous send.
@@ -92,10 +95,18 @@ public:
    */
   bool ReceiveDelayedData();
 
-  /// Return whether any ordinary send is in the queue or in progress.
+  /**
+   * Check for outstanding ordinary sends.
+   *
+   * \return True if the stream has a queued or in-flight ordinary send.
+   */
   bool HasPendingCommunication() const noexcept { return not normal_sends_.Empty(); }
 
-  /// Check whether a closed ordinary send buffer waits in the queue for a send.
+  /**
+   * Check whether a closed ordinary send buffer awaits posting.
+   *
+   * \return True if the queue holds a closed ordinary send buffer.
+   */
   bool HasClosedNormalSendBuffer() const noexcept { return normal_sends_.closed_pending != 0; }
 
   /**
@@ -133,11 +144,16 @@ protected:
 private:
   using MessageKind = CBC_MessageKind;
 
+  /// Progress of delayed sends to one successor rank.
   struct DelayedPeer
   {
+    /// Destination MPI rank.
     int rank = -1;
+    /// Number of angular flux values sent to this rank.
     std::size_t offset = 0;
+    /// Number of angular flux values in the outstanding request.
     std::size_t posted_count = 0;
+    /// MPI request for the current delayed send.
     mpi::Request request;
   };
 
@@ -156,10 +172,13 @@ private:
    */
   struct PostedSend
   {
+    /// Packed bytes retained until the request completes.
     std::vector<char> data;
+    /// MPI request for the packed bytes.
     mpi::Request request;
   };
 
+  /// Queue and in-flight requests for a stream of ordinary sends.
   struct SendStream
   {
     /**
@@ -167,9 +186,11 @@ private:
      * The communicator moved entries before first_pending to posted.
      */
     std::vector<BufferItem> pending;
+    /// Index of the next buffer to post.
     std::size_t first_pending = 0;
     /// Buffers closed by the packer and still waiting to be posted.
     std::size_t closed_pending = 0;
+    /// Requests and buffers for sends in progress.
     std::vector<PostedSend> posted;
     /// Index of the writable buffer in pending, by successor peer.
     std::vector<std::size_t> open_buffer_indices;
@@ -245,6 +266,8 @@ private:
   const mpi::Communicator& delayed_comm_;
   /// CBC FLUDS.
   CBC_FLUDS& cbc_fluds_;
+  /// Optional rank-local send limit for all angle sets and both message streams.
+  std::shared_ptr<SweepSendWindow> send_window_;
   SendStream normal_sends_;
   std::vector<DelayedPeer> delayed_sends_;
   std::vector<DelayedPeer> delayed_receives_;

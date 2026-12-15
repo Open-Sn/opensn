@@ -27,6 +27,7 @@
 
 namespace opensn
 {
+using detail::CBCPackets;
 using detail::GatherCBCCycleWords;
 using detail::RunSweepCollectiveSequence;
 using detail::RunSweepSetupCollectively;
@@ -129,9 +130,9 @@ CBC_SPDS::SelectRemoteCycleFaces(const std::unordered_map<std::uint64_t, int>& o
 
   using RankPair = std::pair<int, int>;
   using RankWeights = std::map<RankPair, std::uint64_t>;
-  const auto get_rank_pair = [&](const CellEdge& edge)
+  const auto GetRankPair = [&](const CellEdge& edge)
   { return RankPair{owners.at(edge.upwind), owners.at(edge.downwind)}; };
-  const auto find_rank_cuts = [](const RankWeights& weights)
+  const auto FindRankCuts = [](const RankWeights& weights)
   {
     std::map<int, std::size_t> index;
     for (const auto& [pair, weight] : weights)
@@ -165,8 +166,8 @@ CBC_SPDS::SelectRemoteCycleFaces(const std::unordered_map<std::uint64_t, int>& o
       continue;
     RankWeights weights;
     for (const auto* edge : faces)
-      weights[get_rank_pair(*edge)] += edge->face_nodes;
-    auto [cuts, rank_count] = find_rank_cuts(weights);
+      weights[GetRankPair(*edge)] += edge->face_nodes;
+    auto [cuts, rank_count] = FindRankCuts(weights);
     const auto* chosen = &cuts;
     if (rank_count > MAX_EXACT_FAS_SCC_SIZE)
     {
@@ -175,8 +176,8 @@ CBC_SPDS::SelectRemoteCycleFaces(const std::unordered_map<std::uint64_t, int>& o
         RankWeights pooled;
         for (const auto& component_faces : candidates)
           for (const auto* edge : component_faces)
-            pooled[get_rank_pair(*edge)] += edge->face_nodes;
-        pooled_cuts = find_rank_cuts(pooled).first;
+            pooled[GetRankPair(*edge)] += edge->face_nodes;
+        pooled_cuts = FindRankCuts(pooled).first;
         pooled_ready = true;
       }
       std::uint64_t component_cost = 0, pooled_cost = 0;
@@ -191,7 +192,7 @@ CBC_SPDS::SelectRemoteCycleFaces(const std::unordered_map<std::uint64_t, int>& o
         chosen = &pooled_cuts;
     }
     for (const auto* edge : faces)
-      if (chosen->contains(get_rank_pair(*edge)))
+      if (chosen->contains(GetRankPair(*edge)))
         selected.push_back(*edge);
   }
   // Both peel passes preserve all cycles.
@@ -217,156 +218,71 @@ MessageCount(std::size_t size)
   return static_cast<int>(size);
 }
 
+// The sender count is known before any sends are posted. A distinct tag separates replies.
+// Posting every send before probing permits self messages and rendezvous protocols.
+CBCPackets
+ExchangePackets(const mpi::Communicator& comm, const CBCPackets& packets, int count, mpi::Tag tag)
+{
+  CBCPackets incoming;
+  RunSweepCollectiveSequence(
+    [&]
+    {
+      std::vector<mpi::Request> sends;
+      sends.reserve(packets.size());
+      for (const auto& [rank, words] : packets)
+        sends.push_back(comm.isend(rank, tag, words.data(), MessageCount(words.size())));
+      for (int i = 0; i < count; ++i)
+      {
+        const auto status = comm.probe(mpi::ANY_SOURCE, tag);
+        auto& words = incoming[status.source()];
+        const int length = status.count<std::uint64_t>();
+        if (length < 0)
+          throw std::logic_error("Invalid CBC packet length.");
+        words.resize(length);
+        comm.recv(status.source(), tag, words.data(), length);
+      }
+      mpi::wait_all(sends);
+    },
+    "CBC owner exchange",
+    comm);
+  return incoming;
+}
+
 } // namespace
 
-detail::GatheredCBCCycleWords
-detail::GatherCBCCycleWords(const mpi::Communicator& comm, Words local, int owner)
+CBCPackets
+detail::GatherCBCCycleWords(const mpi::Communicator& comm,
+                            const CBCPackets& packets,
+                            std::span<const int> owners)
 {
-  GatheredCBCCycleWords result;
+  // One counter per distinct owner in this batch, including owners with no local data.
+  std::vector<int> targets, senders;
   RunSweepSetupCollectively(
     [&]
     {
-      if (comm.rank() == owner)
+      targets.assign(owners.begin(), owners.end());
+      std::ranges::sort(targets);
+      targets.erase(std::unique(targets.begin(), targets.end()), targets.end());
+      senders.resize(targets.size());
+      for (const auto& [rank, words] : packets)
       {
-        result.counts.resize(comm.size());
-        result.offsets.resize(comm.size());
+        MessageCount(words.size());
+        const auto it = std::ranges::lower_bound(targets, rank);
+        if (it == targets.end() or *it != rank or rank < 0 or rank >= comm.size())
+          throw std::logic_error("Invalid CBC packet owner.");
+        senders[it - targets.begin()] = 1;
       }
     },
     "CBC",
     comm);
-  comm.gather(static_cast<std::uint64_t>(local.size()), result.counts, owner);
-  std::vector<int> narrow_counts, narrow_offsets;
-  RunSweepSetupCollectively(
-    [&]
-    {
-      // mpicpp-lite requires counts and offsets on every rank.
-      narrow_counts.resize(comm.size());
-      narrow_offsets.resize(comm.size());
-      if (comm.rank() != owner)
-        return;
-      std::size_t total = 0;
-      for (int rank = 0; rank < comm.size(); ++rank)
-      {
-        result.offsets[rank] = total;
-        narrow_offsets[rank] = MessageCount(total);
-        narrow_counts[rank] = MessageCount(result.counts[rank]);
-        if (result.counts[rank] > result.values.max_size() - total)
-          throw std::length_error("CBC cycle gather exceeds the allocation limit.");
-        total += narrow_counts[rank];
-      }
-      MessageCount(total);
-      result.values.resize(total);
-    },
-    "CBC",
-    comm);
-  comm.gather(local, result.values, narrow_counts, narrow_offsets, owner);
-  return result;
+  comm.all_reduce(senders, mpi::op::sum<int>());
+  const auto self = std::ranges::find(targets, comm.rank());
+  return ExchangePackets(
+    comm, packets, self == targets.end() ? 0 : senders[self - targets.begin()], mpi::Tag{2});
 }
 
 namespace
 {
-
-Words
-DistributeRankRecords(const mpi::Communicator& comm, std::vector<Words>& by_rank, int owner)
-{
-  std::vector<int> sizes;
-  RunSweepSetupCollectively(
-    [&]
-    {
-      if (comm.rank() == owner)
-      {
-        sizes.reserve(comm.size());
-        for (const auto& records : by_rank)
-          sizes.push_back(MessageCount(records.size()));
-      }
-    },
-    "CBC",
-    comm);
-  int count = 0;
-  comm.scatter(sizes, count, owner);
-
-  constexpr mpi::Tag tag{2};
-  Words local;
-  std::vector<mpi::Request> sends;
-  RunSweepSetupCollectively(
-    [&]
-    {
-      if (comm.rank() == owner)
-        sends.reserve(std::ranges::count_if(sizes, [](int size) { return size != 0; }));
-      else
-        local.resize(count);
-    },
-    "CBC",
-    comm);
-  RunSweepCollectiveSequence(
-    [&]
-    {
-      if (comm.rank() == owner)
-      {
-        for (int rank = 0; rank < comm.size(); ++rank)
-          if (rank != owner and sizes[rank] != 0)
-            sends.push_back(comm.isend(rank, tag, by_rank[rank].data(), sizes[rank]));
-        mpi::wait_all(sends);
-        local = std::move(by_rank[owner]);
-      }
-      else if (count != 0)
-      {
-        auto receive = comm.irecv(owner, tag, local.data(), count);
-        mpi::wait(receive);
-      }
-    },
-    "CBC setup reply",
-    comm);
-  return local;
-}
-
-// Both totals must fit the int counts used by mpicpp-lite all_to_all.
-detail::GatheredCBCCycleWords
-ExchangeRankRecords(const mpi::Communicator& comm, const std::vector<Words>& records)
-{
-  const int size = comm.size();
-  std::vector<int> send_counts, send_offsets, receive_counts, receive_offsets;
-  Words send;
-  detail::GatheredCBCCycleWords result;
-  RunSweepSetupCollectively(
-    [&]
-    {
-      send.reserve(1);
-      result.values.reserve(1);
-      receive_counts.resize(size);
-      for (const auto& row : records)
-      {
-        send_offsets.push_back(MessageCount(send.size()));
-        const auto count = MessageCount(row.size());
-        if (count > std::numeric_limits<int>::max() - send_offsets.back())
-          throw std::length_error("CBC rank graph send buffer exceeds the MPI count limit.");
-        send_counts.push_back(count);
-        send.insert(send.end(), row.begin(), row.end());
-      }
-    },
-    "CBC",
-    comm);
-  comm.all_to_all(send_counts, receive_counts);
-  RunSweepSetupCollectively(
-    [&]
-    {
-      int total = 0;
-      for (const int count : receive_counts)
-      {
-        if (count < 0 or count > std::numeric_limits<int>::max() - total)
-          throw std::length_error("CBC rank graph receive buffer exceeds the MPI count limit.");
-        receive_offsets.push_back(total);
-        total += count;
-      }
-      result.offsets.assign(receive_offsets.begin(), receive_offsets.end());
-      result.counts.assign(receive_counts.begin(), receive_counts.end());
-      result.values.resize(total);
-    },
-    "CBC",
-    comm);
-  comm.all_to_all(send, send_counts, send_offsets, result.values, receive_counts, receive_offsets);
-  return result;
-}
 
 // A packed face pair stores two 32-bit indices in one uint64_t.
 constexpr auto cycle_core_face_index_bits = std::numeric_limits<std::uint32_t>::digits;
@@ -411,41 +327,16 @@ RankComponentNeighbors(const mpi::Communicator& comm,
                        std::span<const int> owners)
 {
   const int size = comm.size(), owner = comm.rank();
-  // Basis: three words per endpoint record for ordering, direction and peer.
-  constexpr std::size_t endpoint_record_words = 3;
-  constexpr auto limit =
-    static_cast<std::size_t>(std::numeric_limits<int>::max()) / endpoint_record_words;
-  auto width = orderings.size();
-  for (const auto& ordering : orderings)
-  {
-    const auto endpoints =
-      ordering->GetLocationDependencies().size() + ordering->GetLocationSuccessors().size();
-    if (endpoints != 0)
-      width = std::min(width, limit / size / endpoints);
-  }
-  width = std::max<std::size_t>(width, 1);
-  comm.all_reduce(width, mpi::op::min<std::size_t>());
-  if (width < orderings.size())
-  {
-    std::vector<Words> neighbors;
-    for (std::size_t first = 0; first < orderings.size(); first += width)
-    {
-      const auto count = std::min(width, orderings.size() - first);
-      auto batch =
-        RankComponentNeighbors(comm, orderings.subspan(first, count), owners.subspan(first, count));
-      RunSweepSetupCollectively(
-        [&] { std::ranges::move(batch, std::back_inserter(neighbors)); }, "CBC", comm);
-    }
-    return neighbors;
-  }
-  std::vector<Words> records;
+  CBCPackets records;
   RunSweepSetupCollectively(
     [&]
     {
-      records.resize(size);
       for (std::size_t g = 0; g < orderings.size(); ++g)
       {
-        auto& row = records.at(owners[g]);
+        if (orderings[g]->GetLocationSuccessors().empty() and
+            orderings[g]->GetLocationDependencies().empty())
+          continue;
+        auto& row = records[owners[g]];
         for (const auto peer : orderings[g]->GetLocationSuccessors())
           row.insert(row.end(), {g, static_cast<std::uint64_t>(peer), 1});
         for (const auto peer : orderings[g]->GetLocationDependencies())
@@ -454,20 +345,20 @@ RankComponentNeighbors(const mpi::Communicator& comm,
     },
     "CBC",
     comm);
-  const auto gathered = ExchangeRankRecords(comm, records);
+  const auto reply_count = MessageCount(records.size());
+  const auto gathered = GatherCBCCycleWords(comm, records, owners);
   RunSweepSetupCollectively(
     [&]
     {
-      for (auto& row : records)
-        row.clear();
+      records.clear();
       struct Edges
       {
         RankEdges outgoing, incoming;
       };
       std::map<std::size_t, Edges> graphs;
-      for (int rank = 0; rank < size; ++rank)
+      for (const auto& [rank, words] : gathered)
       {
-        const auto words = gathered.From(rank);
+        records.try_emplace(rank);
         if (words.size() % 3 != 0)
           throw std::logic_error("The CBC rank graph record is incomplete.");
         for (std::size_t i = 0; i < words.size(); i += 3)
@@ -494,15 +385,14 @@ RankComponentNeighbors(const mpi::Communicator& comm,
     },
     "CBC",
     comm);
-  const auto replies = ExchangeRankRecords(comm, records);
+  const auto replies = ExchangePackets(comm, records, reply_count, mpi::Tag{3});
   std::vector<Words> neighbors;
   RunSweepSetupCollectively(
     [&]
     {
       neighbors.resize(orderings.size());
-      for (int rank = 0; rank < size; ++rank)
+      for (const auto& [rank, words] : replies)
       {
-        const auto words = replies.From(rank);
         if (words.size() % 2 != 0)
           throw std::logic_error("The CBC rank graph reply is incomplete.");
         for (std::size_t i = 0; i < words.size(); i += 2)
@@ -584,7 +474,7 @@ BuildOrderings(std::span<const std::shared_ptr<CBC_SPDS>> orderings,
                       });
 
   std::vector<Ordering> result(orderings.size());
-  const auto build = [&](std::size_t g)
+  const auto Build = [&](std::size_t g)
   {
     const auto& peers = component_neighbors[g];
     if (peers.empty())
@@ -608,7 +498,7 @@ BuildOrderings(std::span<const std::shared_ptr<CBC_SPDS>> orderings,
       faces.push_back(face);
     }
   };
-  ForEachOrdering(orderings.size(), max_threads, build);
+  ForEachOrdering(orderings.size(), max_threads, Build);
   return result;
 }
 
@@ -809,12 +699,12 @@ Peel(const mpi::Communicator& comm,
   std::map<int, Peer> peers;
   std::vector<PeelState> states;
   std::vector<mpi::Request> sends;
-  const auto face_cell = [](const Face* face) { return face->cell; };
+  const auto FaceCell = [](const Face* face) { return face->cell; };
   RunSweepSetupCollectively(
     [&]
     {
       states.resize(orderings.size());
-      const auto initialize = [&](std::size_t g)
+      const auto Initialize = [&](std::size_t g)
       {
         const auto& graph = orderings[g];
         if (graph.spds == nullptr or (not active.empty() and active[g] == 0))
@@ -861,14 +751,14 @@ Peel(const mpi::Communicator& comm,
           state.has_remote[face.cell] = true;
           state.faces.push_back(&face);
         }
-        std::ranges::stable_sort(state.faces, {}, face_cell);
+        std::ranges::stable_sort(state.faces, {}, FaceCell);
         for (const auto& face : reverse ? graph.outgoing : graph.incoming)
           ++state.degree[face.cell];
         for (std::uint32_t c = 0; c < count; ++c)
           if (state.degree[c] == 0)
             state.ready.push_back(c);
       };
-      ForEachOrdering(orderings.size(), max_threads, initialize);
+      ForEachOrdering(orderings.size(), max_threads, Initialize);
       for (std::size_t g = 0; g < states.size(); ++g)
       {
         if (states[g].degree.empty())
@@ -895,7 +785,7 @@ Peel(const mpi::Communicator& comm,
     "CBC",
     comm);
 
-  const auto release = [](PeelState& state, std::uint32_t cell)
+  const auto Release = [](PeelState& state, std::uint32_t cell)
   {
     if (state.degree[cell] == 0)
       throw std::logic_error("CBC released a cell dependency twice.");
@@ -906,7 +796,7 @@ Peel(const mpi::Communicator& comm,
   PeelResult result;
   // No releases imply quiescence only after all peer requests have completed.
   std::vector<std::size_t> work;
-  const auto peel_local = [&]()
+  const auto PeelLocal = [&]()
   {
     work.clear();
     for (std::size_t g = 0; g < states.size(); ++g)
@@ -930,14 +820,14 @@ Peel(const mpi::Communicator& comm,
                                  state.predecessor_offsets[c + 1] - state.predecessor_offsets[c])
                     : orderings[g].spds->GetLocalSuccessors(c);
           for (const auto d : adjacent)
-            release(state, d);
+            Release(state, d);
           if (state.has_remote[c])
-            for (const auto* face : std::ranges::equal_range(state.faces, c, {}, face_cell))
+            for (const auto* face : std::ranges::equal_range(state.faces, c, {}, FaceCell))
               state.released.push_back(face);
         }
       });
   };
-  const auto pack_releases = [&]()
+  const auto PackReleases = [&]()
   {
     for (auto& [rank, peer] : peers)
       peer.outbox.clear();
@@ -949,7 +839,7 @@ Peel(const mpi::Communicator& comm,
         words.push_back(face->other_cell);
       }
   };
-  const auto apply_releases = [&](Peer& peer, int n)
+  const auto ApplyReleases = [&](Peer& peer, int n)
   {
     if (n < 0 or n % release_record_words != 0 or
         std::cmp_greater(n / release_record_words, peer.remaining_in))
@@ -961,11 +851,11 @@ Peel(const mpi::Communicator& comm,
       if (g >= states.size() or cell == local_ids.end() or
           cell->second >= states[g].degree.size() or states[g].degree[cell->second] == 0)
         throw SweepSetupError("CBC peel received an invalid face release.");
-      release(states[g], cell->second);
+      Release(states[g], cell->second);
     }
     peer.remaining_in -= n / release_record_words;
   };
-  const auto exchange_releases = [&]()
+  const auto ExchangeReleases = [&]()
   {
     bool released_remote_face = false;
     std::size_t pending_receives = 0;
@@ -995,7 +885,7 @@ Peel(const mpi::Communicator& comm,
         mpi::Status status;
         if (not peer.posted or not mpi::test(peer.receive, status))
           continue;
-        apply_releases(peer, status.count<std::uint64_t>());
+        ApplyReleases(peer, status.count<std::uint64_t>());
         peer.posted = false;
         --pending_receives;
       }
@@ -1003,7 +893,7 @@ Peel(const mpi::Communicator& comm,
     sends.clear();
     return released_remote_face;
   };
-  const auto should_continue = [&](bool released_remote_face)
+  const auto ShouldContinue = [&](bool released_remote_face)
   {
     comm.all_reduce(released_remote_face, mpi::op::logical_or<bool>());
     return released_remote_face;
@@ -1015,9 +905,9 @@ Peel(const mpi::Communicator& comm,
     {
       while (true)
       {
-        peel_local();
-        pack_releases();
-        if (not should_continue(exchange_releases()))
+        PeelLocal();
+        PackReleases();
+        if (not ShouldContinue(ExchangeReleases()))
           break;
       }
     },
@@ -1086,22 +976,22 @@ PackCore(const Ordering& ordering,
   if (ordering.spds == nullptr)
     return result;
   const auto& grid = *ordering.spds->GetGrid();
-  const auto in_core = [&](const std::size_t cell) { return forward[cell] and reverse[cell]; };
+  const auto InCore = [&](const std::size_t cell) { return forward[cell] and reverse[cell]; };
   const auto count = grid.GetLocalCellCount();
 
   for (std::size_t c = 0; c < count; ++c)
-    if (in_core(c))
+    if (InCore(c))
       result.push_back(grid.GetLocalCell(c).global_id);
   result[0] = result.size() - 1;
   for (std::size_t c = 0; c < count; ++c)
-    if (in_core(c))
+    if (InCore(c))
       for (const auto target : ordering.spds->GetLocalSuccessors(c))
-        if (in_core(target))
+        if (InCore(target))
           result.insert(
             result.end(),
             {grid.GetLocalCell(c).global_id, grid.GetLocalCell(target).global_id, 0, 0});
   for (const auto& face : ordering.outgoing)
-    if (in_core(face.cell))
+    if (InCore(face.cell))
       result.insert(result.end(),
                     {grid.GetLocalCell(face.cell).global_id,
                      face.other_cell,
@@ -1110,14 +1000,15 @@ PackCore(const Ordering& ordering,
   return result;
 }
 
-std::vector<Words>
-FindCoreCuts(const detail::GatheredCBCCycleWords& gathered, int ranks)
+using CoreRecords = std::map<int, std::span<const std::uint64_t>>;
+
+void
+FindCoreCuts(const CoreRecords& gathered, int ranks, std::size_t g, CBCPackets& by_rank)
 {
   std::unordered_map<std::uint64_t, int> owners;
   std::vector<CellEdge> edges;
-  for (int peer = 0; peer < ranks; ++peer)
+  for (const auto& [peer, words] : gathered)
   {
-    const auto words = gathered.From(peer);
     if (words.empty() or words.front() >= words.size() or
         (words.size() - words.front() - 1) % 4 != 0)
       throw std::logic_error("The CBC cycle core record is invalid.");
@@ -1131,15 +1022,68 @@ FindCoreCuts(const detail::GatheredCBCCycleWords& gathered, int ranks)
                        static_cast<unsigned int>(words[i + 2]),
                        static_cast<unsigned int>(words[i + 3])});
   }
-  std::vector<Words> by_rank(ranks);
   for (const auto& edge : CBC_SPDS::SelectRemoteCycleFaces(owners, edges, ranks))
   {
     auto& from = by_rank[owners.at(edge.upwind)];
     auto& to = by_rank[owners.at(edge.downwind)];
-    from.insert(from.end(), {edge.upwind, edge.upwind_face});
-    to.insert(to.end(), {edge.downwind, edge.downwind_face});
+    from.insert(from.end(), {g, edge.upwind, edge.upwind_face});
+    to.insert(to.end(), {g, edge.downwind, edge.downwind_face});
   }
-  return by_rank;
+}
+
+CBCPackets
+ExchangeCoreCuts(const mpi::Communicator& comm,
+                 std::span<const Ordering> inputs,
+                 const PeelResult& forward,
+                 const PeelResult& reverse,
+                 std::span<const int> owners)
+{
+  CBCPackets packets;
+  RunSweepSetupCollectively(
+    [&]
+    {
+      for (std::size_t g = 0; g < inputs.size(); ++g)
+      {
+        if (forward.unpeeled[g] == 0)
+          continue;
+        const auto core = PackCore(inputs[g], forward.unpeeled_cells[g], reverse.unpeeled_cells[g]);
+        if (core.front() == 0)
+          continue;
+        auto& packet = packets[owners[g]];
+        packet.insert(packet.end(), {g, core.size()});
+        packet.insert(packet.end(), core.begin(), core.end());
+      }
+    },
+    "CBC",
+    comm);
+  const auto reply_count = MessageCount(packets.size());
+  const auto gathered = GatherCBCCycleWords(comm, packets, owners);
+  RunSweepSetupCollectively(
+    [&]
+    {
+      packets.clear();
+      std::map<std::size_t, CoreRecords> cores;
+      for (const auto& [rank, words] : gathered)
+      {
+        // Every participant receives a reply, even if no incident edge was cut.
+        packets.try_emplace(rank);
+        std::span<const std::uint64_t> rest(words);
+        while (not rest.empty())
+        {
+          if (rest.size() < 2 or rest[0] >= inputs.size() or owners[rest[0]] != comm.rank() or
+              rest[1] > rest.size() - 2)
+            throw std::logic_error("Invalid CBC core packet.");
+          if (not cores[rest[0]].emplace(rank, rest.subspan(2, rest[1])).second)
+            throw std::logic_error("Duplicate CBC core record.");
+          rest = rest.subspan(2 + rest[1]);
+        }
+      }
+      for (const auto& [g, core] : cores)
+        FindCoreCuts(core, comm.size(), g, packets);
+    },
+    "CBC",
+    comm);
+  return ExchangePackets(comm, packets, reply_count, mpi::Tag{3});
 }
 
 } // namespace
@@ -1147,9 +1091,10 @@ FindCoreCuts(const detail::GatheredCBCCycleWords& gathered, int ranks)
 void
 CBC_SPDS::BreakCycles(const std::vector<std::shared_ptr<CBC_SPDS>>& orderings,
                       const SPDSFaceNeighborInfoVec& neighbors,
-                      std::span<const int> owners)
+                      std::span<const int> owners,
+                      std::size_t max_threads)
 {
-  ProcessCellGraphs(orderings, neighbors, owners, 1, false);
+  ProcessCellGraphs(orderings, &neighbors, owners, max_threads, false);
 }
 
 std::optional<CBC_SPDS::CyclicOrdering>
@@ -1157,29 +1102,49 @@ CBC_SPDS::FindFirstCyclicOrdering(std::span<const std::shared_ptr<CBC_SPDS>> ord
                                   std::span<const int> owners,
                                   std::size_t max_threads)
 {
+  return ProcessCellGraphs(orderings, nullptr, owners, max_threads, true);
+}
+
+std::optional<CBC_SPDS::CyclicOrdering>
+CBC_SPDS::ProcessCellGraphs(std::span<const std::shared_ptr<CBC_SPDS>> orderings,
+                            const SPDSFaceNeighborInfoVec* neighbors,
+                            std::span<const int> owners,
+                            std::size_t max_threads,
+                            bool check_only)
+{
   if (orderings.empty() or mpi_comm.size() == 1)
     return std::nullopt;
 
-  // Each rank must use the same batch size within the MPI count limit.
-  // Basis: three words per pair record for ordering and two endpoint cell IDs.
-  constexpr std::size_t boundary_pair_words = 3;
-  constexpr auto limit =
-    static_cast<std::size_t>(std::numeric_limits<int>::max()) / boundary_pair_words;
+  // Bound every peer packet, including the case where one rank owns all the orderings.
+  // A core uses two header words, a cell count, one ID per cell and four words per edge.
+  // An endpoint, release or cut uses at most three words per face.
+  const auto limit = static_cast<std::size_t>(std::numeric_limits<int>::max());
   std::size_t width = orderings.size();
   RunSweepSetupCollectively(
     [&]
     {
       if (owners.size() != orderings.size())
         throw std::invalid_argument("CBC requires one owner for each sweep ordering.");
+      for (const int owner : owners)
+        if (owner < 0 or owner >= mpi_comm.size())
+          throw std::invalid_argument("A CBC sweep ordering owner is outside the communicator.");
       const auto grid = orderings.front() ? orderings.front()->GetGrid() : nullptr;
+      if (not grid)
+        throw std::invalid_argument("CBC orderings require a grid.");
+      if (not neighbors)
+        neighbors = &orderings.front()->GetFaceNeighborInfo();
       for (const auto& ordering : orderings)
       {
-        if (not ordering or ordering->AllowCycles() or
-            not ordering->GetRemoteCycleFaces().empty() or ordering->GetGrid() != grid)
+        if (not ordering or ordering->GetGrid() != grid or
+            &ordering->GetFaceNeighborInfo() != neighbors)
+          throw std::invalid_argument(
+            "CBC orderings must share one grid and its face-neighbor cache.");
+        if (check_only and (ordering->AllowCycles() or not ordering->GetRemoteCycleFaces().empty()))
           throw std::invalid_argument("CBC no-lag validation requires one grid and no cuts.");
-        const auto faces = ordering->GetCellFaceOffsets().back();
-        if (faces != 0)
-          width = std::min(width, limit / faces);
+        const std::size_t faces = ordering->GetCellFaceOffsets().back();
+        const auto words = check_only ? 3 * faces : 3 + grid->GetLocalCellCount() + 4 * faces;
+        if (words != 0)
+          width = std::min(width, limit / words);
       }
     },
     "CBC");
@@ -1188,11 +1153,8 @@ CBC_SPDS::FindFirstCyclicOrdering(std::span<const std::shared_ptr<CBC_SPDS>> ord
   for (std::size_t first = 0; first < orderings.size();)
   {
     const auto n = std::min(width, orderings.size() - first);
-    auto failed = ProcessCellGraphs(orderings.subspan(first, n),
-                                    orderings.front()->GetFaceNeighborInfo(),
-                                    owners.subspan(first, n),
-                                    max_threads,
-                                    true);
+    auto failed = ProcessCellGraphBatch(
+      orderings.subspan(first, n), *neighbors, owners.subspan(first, n), max_threads, check_only);
     if (failed)
     {
       failed->index += first;
@@ -1204,39 +1166,17 @@ CBC_SPDS::FindFirstCyclicOrdering(std::span<const std::shared_ptr<CBC_SPDS>> ord
 }
 
 std::optional<CBC_SPDS::CyclicOrdering>
-CBC_SPDS::ProcessCellGraphs(std::span<const std::shared_ptr<CBC_SPDS>> orderings,
-                            const SPDSFaceNeighborInfoVec& neighbors,
-                            std::span<const int> owners,
-                            std::size_t max_threads,
-                            bool check_only)
+CBC_SPDS::ProcessCellGraphBatch(std::span<const std::shared_ptr<CBC_SPDS>> orderings,
+                                const SPDSFaceNeighborInfoVec& neighbors,
+                                std::span<const int> owners,
+                                std::size_t max_threads,
+                                bool check_only)
 {
   std::optional<CyclicOrdering> first_cycle;
-  if (orderings.empty() or mpi_comm.size() == 1)
-    return first_cycle;
-
   mpi::Communicator comm;
   RunSweepCollectiveSequence([&] { comm = mpi_comm.duplicate(); }, "CBC graph setup");
-  const auto comm_size = comm.size();
   try
   {
-    RunSweepSetupCollectively(
-      [&]
-      {
-        MessageCount(orderings.size());
-        const auto grid = orderings.front() ? orderings.front()->GetGrid() : nullptr;
-        for (const auto& ordering : orderings)
-          if (not ordering or ordering->GetGrid() != grid or
-              &ordering->GetFaceNeighborInfo() != &neighbors)
-            throw std::invalid_argument(
-              "CBC orderings must share one grid and its face-neighbor cache.");
-        if (owners.size() != orderings.size())
-          throw std::invalid_argument("CBC requires one owner for each sweep ordering.");
-        if (std::ranges::any_of(owners,
-                                [comm_size](int owner) { return owner < 0 or owner >= comm_size; }))
-          throw std::invalid_argument("A CBC sweep ordering owner is outside the communicator.");
-      },
-      "CBC",
-      comm);
     const auto component_neighbors = RankComponentNeighbors(comm, orderings, owners);
     const bool local_cycle = std::ranges::any_of(
       component_neighbors, [](const Words& peers) { return not peers.empty(); });
@@ -1271,58 +1211,40 @@ CBC_SPDS::ProcessCellGraphs(std::span<const std::shared_ptr<CBC_SPDS>> orderings
           std::ranges::any_of(forward.unpeeled, [](auto cells) { return cells != 0; }))
       {
         auto reverse = Peel(comm, inputs, forward.unpeeled, local_ids, true, max_threads, false);
-        for (std::size_t g = 0; g < inputs.size(); ++g)
-        {
-          if (forward.unpeeled[g] == 0)
-            continue;
-          const int owner = owners[g];
-          Words core;
-          RunSweepSetupCollectively(
-            [&]
-            { core = PackCore(inputs[g], forward.unpeeled_cells[g], reverse.unpeeled_cells[g]); },
-            "CBC",
-            comm);
-          const auto gathered = GatherCBCCycleWords(comm, std::move(core), owner);
-          std::vector<Words> cuts;
-          RunSweepSetupCollectively(
-            [&]
+        const auto replies = ExchangeCoreCuts(comm, inputs, forward, reverse, owners);
+        std::map<std::size_t, PendingCuts> pending;
+        RunSweepSetupCollectively(
+          [&]
+          {
+            std::map<std::size_t, std::vector<std::uint32_t>> cuts;
+            for (const auto& [owner, words] : replies)
             {
-              if (comm.rank() == owner)
-                cuts = FindCoreCuts(gathered, comm.size());
-            },
-            "CBC",
-            comm);
-          const auto local_cuts = DistributeRankRecords(comm, cuts, owner);
-          PendingCuts pending;
-          const bool update = not local_cuts.empty();
-          RunSweepSetupCollectively(
-            [&]
-            {
-              if (not update)
-                return;
-              // Basis: two words per cut record for its cell ID and cell-local face index.
-              constexpr std::size_t cut_record_words = 2;
-              if (local_cuts.size() % cut_record_words != 0)
+              // Each record identifies the ordering, global cell and cell-local face.
+              if (words.size() % 3 != 0)
                 throw std::logic_error("CBC received an incomplete cut face key.");
-              std::vector<std::uint32_t> face_offsets;
-              const auto& cells = orderings[g]->GetCellFaceOffsets();
-              for (std::size_t i = 0; i < local_cuts.size(); i += cut_record_words)
+              for (std::size_t i = 0; i < words.size(); i += 3)
               {
-                const auto cell = local_ids.at(local_cuts[i]);
-                if (local_cuts[i + 1] >= cells[cell + 1] - cells[cell])
+                const auto g = words[i];
+                if (g >= orderings.size() or owners[g] != owner)
+                  throw std::logic_error("CBC cut has an invalid ordering.");
+                const auto& cells = orderings[g]->GetCellFaceOffsets();
+                const auto cell = local_ids.at(words[i + 1]);
+                if (words[i + 2] >= cells[cell + 1] - cells[cell])
                   throw std::logic_error("CBC cut has an invalid face index.");
-                face_offsets.push_back(cells[cell] + static_cast<unsigned int>(local_cuts[i + 1]));
+                cuts[g].push_back(cells[cell] + static_cast<unsigned int>(words[i + 2]));
               }
-              // BuildOrderings excludes earlier cuts, which still belong to the final cut set.
-              const auto earlier_cuts = orderings[g]->GetRemoteCycleFaces();
-              face_offsets.insert(face_offsets.end(), earlier_cuts.begin(), earlier_cuts.end());
-              pending = orderings[g]->StageRemoteCycleFaces(std::move(face_offsets));
-            },
-            "CBC",
-            comm);
-          if (update)
-            orderings[g]->PublishRemoteCycleFaces(std::move(pending));
-        }
+            }
+            for (auto& [g, offsets] : cuts)
+            {
+              const auto earlier = orderings[g]->GetRemoteCycleFaces();
+              offsets.insert(offsets.end(), earlier.begin(), earlier.end());
+              pending.emplace(g, orderings[g]->StageRemoteCycleFaces(std::move(offsets)));
+            }
+          },
+          "CBC",
+          comm);
+        for (auto& [g, update] : pending)
+          orderings[g]->PublishRemoteCycleFaces(std::move(update));
       }
     }
   }

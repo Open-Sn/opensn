@@ -78,16 +78,16 @@ DiscreteOrdinatesSolver::DiscreteOrdinatesSolver(const InputParameters& params)
 ScopedRestore
 DiscreteOrdinatesSolver::PrepareSweepBuffers() const
 {
-  const auto context = [this](int id) -> SweepWGSContext&
+  const auto Context = [this](int id) -> SweepWGSContext&
   { return dynamic_cast<SweepWGSContext&>(do_problem_->GetWGSContext(id)); };
   ScopedRestore release(
-    [this, context]
+    [this, Context]
     {
       for (const auto& groupset : do_problem_->GetGroupsets())
-        context(groupset.id).sweep_chunk->FreeSweepBuffers();
+        Context(groupset.id).sweep_chunk->FreeSweepBuffers();
     });
   for (const auto& groupset : do_problem_->GetGroupsets())
-    context(groupset.id).sweep_scheduler.PrepareForSolve();
+    Context(groupset.id).sweep_scheduler.PrepareForSolve();
   return release;
 }
 

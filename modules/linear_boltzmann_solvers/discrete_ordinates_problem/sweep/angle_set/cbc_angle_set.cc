@@ -16,11 +16,12 @@ CBC_AngleSet::CBC_AngleSet(std::size_t id,
                            const std::vector<std::size_t>& angle_indices,
                            std::map<std::uint64_t, std::shared_ptr<SweepBoundary>>& boundaries,
                            CBCMessageLimits limits,
-                           const SweepCommunicator& sweep_communicator)
+                           const SweepCommunicator& sweep_communicator,
+                           std::shared_ptr<SweepSendWindow> send_window)
   : AngleSet(id, groupset, spds, fluds, angle_indices, boundaries),
     cbc_spds_(dynamic_cast<const CBC_SPDS&>(spds_)),
     task_graph_(&cbc_spds_.PrepareHostTaskGraph()),
-    async_comm_(groupset.id, id, *fluds, limits, sweep_communicator)
+    async_comm_(groupset.id, id, *fluds, limits, sweep_communicator, std::move(send_window))
 {
 }
 

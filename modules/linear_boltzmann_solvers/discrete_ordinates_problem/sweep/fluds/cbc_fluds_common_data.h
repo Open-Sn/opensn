@@ -3,12 +3,15 @@
 
 #pragma once
 
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbc_lagged_layout.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/fluds_common_data.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep.h"
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <map>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <vector>
 
@@ -25,57 +28,29 @@ class CBC_SPDS;
 class CBC_FLUDSCommonData : public FLUDSCommonData
 {
 public:
-  struct LaggedFace
-  {
-    std::uint64_t producer = 0;
-    std::uint64_t consumer = 0;
-    unsigned int producer_face = 0;
-    unsigned int consumer_face = 0;
-    std::uint32_t cell = 0;
-    unsigned int face = 0;
-    int peer = -1;
-    std::size_t nodes = 0;
-    std::size_t peer_index = 0;
-    std::size_t node_offset = 0;
-  };
+  using LaggedFace = detail::CBCLaggedFace;
+  using LaggedLayout = detail::CBCLaggedLayout;
 
-  struct LaggedPeer
-  {
-    int rank;
-    std::size_t nodes;
-  };
-
-  struct LaggedLayout
-  {
-    std::vector<LaggedFace> local;
-    std::vector<LaggedFace> incoming;
-    std::vector<LaggedFace> outgoing;
-    std::vector<LaggedPeer> sources;
-    std::vector<LaggedPeer> destinations;
-    std::size_t local_nodes = 0;
-  };
-
-  /// Hash the old angular flux layout in its restart order.
+  /**
+   * Hash the old angular flux layout in its restart order.
+   *
+   * \param angles Number of angles in the angle set.
+   * \param groups Number of groups in the groupset.
+   * \return Identifier of the lagged flux layout on this rank.
+   */
   std::uint64_t GetDelayedLayoutIdentifier(std::size_t angles, std::size_t groups) const;
 
-  /// Slot metadata for a delayed local incoming face.
-  struct DelayedLocalFaceInfo
+  /// A delayed incoming face of a local cell, with the place of its values in the delayed banks.
+  struct DelayedIncomingFace
   {
-    /// Offset in face nodes in the delayed local bank.
-    std::size_t slot_address = 0;
-    /// Number of nodes on the delayed local face.
-    std::size_t num_face_nodes = 0;
-  };
-
-  /// Slot metadata for a delayed nonlocal incoming face.
-  struct DelayedNonlocalFaceInfo
-  {
-    /// Index in the list of delayed source ranks.
-    std::size_t prelocI = 0;
-    /// Offset in face nodes in the delayed receive bank for prelocI.
-    std::size_t slot_address = 0;
-    /// Number of nodes on the delayed nonlocal face.
-    std::size_t num_face_nodes = 0;
+    /// Offset in face nodes in the delayed bank.
+    std::uint64_t slot_address = 0;
+    /// Local ID of the reading (downwind) cell.
+    std::uint32_t cell_local_id = 0;
+    /// Incoming face index in that cell.
+    std::uint32_t face = 0;
+    /// Index in the list of delayed source ranks, or -1 for the delayed local bank.
+    std::int32_t prelocI = -1;
   };
 
   /**
@@ -97,14 +72,16 @@ public:
    * - Delayed flag (0 or 1).
    *
    * Include each outgoing nonlocal face once with the delayed flag from the SPDS.
-   * If a check fails, the metadata stays unfinalized.
+   * If a setup check fails, the metadata stays unfinalized.
    *
    * \param downstream_slot_records Complete incoming face records from all destination ranks.
+   * \param downstream_slot_limits Total ordinary receive slots on each destination rank.
    * \throw std::logic_error If setup is complete or a record count, endpoint, slot, flag, or
    * delayed classification is invalid, missing, or repeated.
    */
   void
-  InitializeBetaElements(const std::map<int, std::vector<std::uint64_t>>& downstream_slot_records);
+  InitializeBetaElements(const std::map<int, std::vector<std::uint64_t>>& downstream_slot_records,
+                         const std::map<int, std::uint64_t>& downstream_slot_limits);
 
   /**
    * Require finalized face metadata before allocating angular values.
@@ -131,14 +108,48 @@ public:
    */
   const LaggedFace& GetDelayedNonlocalOutgoingFace(std::uint32_t cell, unsigned int face) const;
 
-  /// Return the number of ordinary incoming nonlocal faces.
+  /**
+   * Count the ordinary incoming nonlocal faces.
+   *
+   * \return Number of such faces in this ordering on this rank.
+   */
   std::size_t NumIncomingFaces() const { return num_incoming_faces_; }
 
-  /// Return the number of delayed incoming nonlocal face slots.
-  std::size_t GetNumDelayedIncomingFaces() const { return lagged_layout_.incoming.size(); }
+  /**
+   * Return the delayed incoming faces of local cells, local and nonlocal, in local cell order and
+   * then face order.
+   *
+   * \return Faces that this common-data object owns, final after construction.
+   */
+  const std::vector<DelayedIncomingFace>& GetDelayedIncomingFaces() const
+  {
+    return delayed_incoming_faces_;
+  }
 
   /// Return the total number of delayed local face nodes.
   std::size_t GetNumDelayedLocalFaceNodes() const { return lagged_layout_.local_nodes; }
+
+  /// Return the number of nodes in the ordinary slot bank.
+  std::size_t GetTotalOrdinaryFaceSlotNodes() const noexcept
+  {
+    return total_ordinary_face_slot_nodes_;
+  }
+
+  /**
+   * Return the planned slot offset for a face.
+   * The common plan covers ordinary local and received faces.
+   *
+   * \param cell_local_id Local cell ID.
+   * \param face_id Face index in that cell.
+   * \return Offset in face nodes in the ordinary bank, or INVALID_FACE_SLOT for faces outside
+   * the plan.
+   */
+  std::size_t GetFaceSlotNodeOffset(std::uint32_t cell_local_id,
+                                    unsigned int face_id) const noexcept
+  {
+    const auto offset = face_slot_node_offsets_[face_offsets_[cell_local_id] + face_id];
+    return offset == std::numeric_limits<std::uint32_t>::max() ? INVALID_FACE_SLOT : offset;
+  }
 
   /**
    * Check whether a cell face reads lagged local incoming angular flux.
@@ -183,8 +194,7 @@ public:
    * \param face_id Incoming face index in that cell.
    * \return Metadata valid for the lifetime of this common-data object.
    */
-  const DelayedLocalFaceInfo& GetDelayedLocalFace(std::uint32_t cell_local_id,
-                                                  unsigned int face_id) const;
+  const LaggedFace& GetDelayedLocalFace(std::uint32_t cell_local_id, unsigned int face_id) const;
 
   /**
    * Return metadata for a delayed nonlocal incoming face.
@@ -193,16 +203,8 @@ public:
    * \param face_id Incoming face index in that cell.
    * \return Metadata valid for the lifetime of this common-data object.
    */
-  const DelayedNonlocalFaceInfo& GetDelayedNonlocalFaceByLocalFace(std::uint32_t cell_local_id,
-                                                                   unsigned int face_id) const;
-
-  /**
-   * Return metadata for a delayed nonlocal receive slot.
-   *
-   * \param delayed_face_slot Valid delayed receive slot.
-   * \return Metadata valid for the lifetime of this common-data object.
-   */
-  const DelayedNonlocalFaceInfo& GetDelayedNonlocalFaceBySlot(std::size_t delayed_face_slot) const;
+  const LaggedFace& GetDelayedNonlocalFaceByLocalFace(std::uint32_t cell_local_id,
+                                                      unsigned int face_id) const;
 
   /**
    * Return the incoming nonlocal face slot for a local face.
@@ -241,6 +243,9 @@ public:
 
 private:
   // A rank has at most UINT32_MAX local faces. Valid slots and peer indices are smaller.
+  static constexpr std::uint32_t INVALID_COMPACT_FACE_INDEX =
+    std::numeric_limits<std::uint32_t>::max();
+
   /// Independent delayed-flux classifications for a local cell face.
   enum DelayedFaceFlag : std::uint8_t
   {
@@ -251,9 +256,12 @@ private:
   };
 
   CBC_FLUDSCommonData(const SPDS& spds,
-                      const std::vector<CellFaceNodalMapping>& grid_nodal_mappings);
-
-  LaggedLayout BuildLaggedLayout(const CBC_SPDS& spds) const;
+                      const std::vector<CellFaceNodalMapping>& grid_nodal_mappings,
+                      const CBC_FLUDSCommonData* reversed);
+  void BuildOrdinaryFaceSlotPlan(const CBC_SPDS& spds,
+                                 std::size_t num_ordinary_local_faces,
+                                 const CBC_FLUDSCommonData* reversed);
+  void SetTotalOrdinaryFaceSlotNodes(const CBC_SPDS& spds, std::uint64_t total);
 
   /// Number of ordinary incoming nonlocal faces.
   std::size_t num_incoming_faces_;
@@ -265,15 +273,16 @@ private:
   /// Borrowed SPDS offsets into arrays indexed by local face.
   const std::vector<std::uint32_t>& face_offsets_;
   /// Local-face-indexed incoming slots.
-  std::vector<std::size_t> incoming_face_slots_;
+  std::vector<std::uint32_t> incoming_face_slots_;
   /// Slot-indexed local cells associated with received face psi.
   std::vector<std::uint32_t> incoming_face_cells_;
   /// Local-face-indexed downstream incoming slots.
-  std::vector<std::size_t> outgoing_face_slots_;
+  std::vector<std::uint32_t> outgoing_face_slots_;
   /// Ordinary successor peer indices by local face.
-  std::vector<std::size_t> outgoing_peer_indices_;
+  std::vector<std::uint32_t> outgoing_peer_indices_;
   /// Incoming face-slot records grouped by upstream location.
   std::map<int, std::vector<std::uint64_t>> incoming_slot_records_by_upstream_location_;
+
   /**
    * Outgoing face counts by destination rank.
    * These counts set the size of the setup exchange.
@@ -284,25 +293,51 @@ private:
    * The face classification selects the record. The face count bounds the index.
    */
   std::vector<std::uint32_t> delayed_incoming_indices_;
-  /// Metadata for delayed local incoming faces.
-  std::vector<DelayedLocalFaceInfo> delayed_local_faces_;
-  /// Metadata for delayed nonlocal incoming faces, by receiving slot.
-  std::vector<DelayedNonlocalFaceInfo> delayed_nonlocal_face_info_by_slot_;
   std::vector<std::uint32_t> delayed_outgoing_indices_;
   std::vector<std::vector<std::pair<std::size_t, std::size_t>>> delayed_send_swaps_;
   /// Flags for delayed-face classification, by local face.
   std::vector<std::uint8_t> delayed_face_flags_;
+  /// Delayed incoming faces of local cells.
+  std::vector<DelayedIncomingFace> delayed_incoming_faces_;
+  /// Total number of nodes in the ordinary face slot bank.
+  std::uint32_t total_ordinary_face_slot_nodes_ = 0;
+  /// Slot offsets in face nodes, by cell face.
+  std::unique_ptr<std::uint32_t[]> face_slot_node_offsets_;
 
 public:
   /**
    * Construct local face metadata without MPI calls.
    *
+   * If `reversed` has the opposite orientation on every ordinary local face, and neither ordering
+   * has ordinary received faces, the result uses the ordinary slots of `reversed`. Each chain of
+   * `reversed` is a valid chain in the opposite order, so the slot count and the bank size stay
+   * the same. Otherwise the result solves its own plan.
+   *
    * \param spds CBC sweep ordering that the result borrows.
    * \param grid_nodal_mappings Face-node mappings, which must outlive the result.
+   * \param reversed Completed alpha metadata of a candidate opposite ordering, or nullptr.
    * \return Owned local metadata. Complete beta setup before you construct FLUDS.
    */
   static std::unique_ptr<CBC_FLUDSCommonData>
-  MakeAlpha(const SPDS& spds, const std::vector<CellFaceNodalMapping>& grid_nodal_mappings);
+  MakeAlpha(const SPDS& spds,
+            const std::vector<CellFaceNodalMapping>& grid_nodal_mappings,
+            const CBC_FLUDSCommonData* reversed = nullptr);
+
+  /**
+   * Take the ordinary local slots of the opposite ordering.
+   *
+   * \param offsets Face ID or slot offset by cell face, or the maximum value for a face outside
+   * the bank. On success, the slot offset of each ordinary local face of the opposite ordering.
+   * \param orientations Face orientations of this ordering, by cell face.
+   * \param reversed_offsets Slot offsets of the opposite ordering, by cell face.
+   * \param reversed_orientations Face orientations of the opposite ordering, by cell face.
+   * \return True if each ordering has the same ordinary local faces in opposite directions.
+   * Otherwise false, with `offsets` unchanged.
+   */
+  static bool CopyReversedLocalFaceSlots(std::span<std::uint32_t> offsets,
+                                         std::span<const FaceOrientation> orientations,
+                                         std::span<const std::uint32_t> reversed_offsets,
+                                         std::span<const FaceOrientation> reversed_orientations);
 
   /// Marker for cell faces without a nonlocal slot.
   static constexpr std::size_t INVALID_FACE_SLOT = std::numeric_limits<std::size_t>::max();
@@ -310,5 +345,80 @@ public:
   /// Marker for cell faces without an outgoing nonlocal peer.
   static constexpr std::size_t INVALID_PEER_INDEX = std::numeric_limits<std::size_t>::max();
 };
+
+inline bool
+CBC_FLUDSCommonData::IsDelayedLocalIncomingFace(std::uint32_t cell_local_id,
+                                                unsigned int face_id) const
+{
+  return not delayed_face_flags_.empty() and
+         (delayed_face_flags_[face_offsets_[cell_local_id] + face_id] & LOCAL_INCOMING);
+}
+
+inline bool
+CBC_FLUDSCommonData::IsDelayedLocalOutgoingFace(std::uint32_t cell_local_id,
+                                                unsigned int face_id) const
+{
+  return not delayed_face_flags_.empty() and
+         (delayed_face_flags_[face_offsets_[cell_local_id] + face_id] & LOCAL_OUTGOING);
+}
+
+inline bool
+CBC_FLUDSCommonData::IsDelayedNonlocalIncomingFace(std::uint32_t cell_local_id,
+                                                   unsigned int face_id) const
+{
+  return not delayed_face_flags_.empty() and
+         (delayed_face_flags_[face_offsets_[cell_local_id] + face_id] & NONLOCAL_INCOMING);
+}
+
+inline bool
+CBC_FLUDSCommonData::IsDelayedNonlocalOutgoingFace(std::uint32_t cell_local_id,
+                                                   unsigned int face_id) const
+{
+  return not delayed_face_flags_.empty() and
+         (delayed_face_flags_[face_offsets_[cell_local_id] + face_id] & NONLOCAL_OUTGOING);
+}
+
+inline const CBC_FLUDSCommonData::LaggedFace&
+CBC_FLUDSCommonData::GetDelayedLocalFace(std::uint32_t cell_local_id, unsigned int face_id) const
+{
+  return lagged_layout_.local[delayed_incoming_indices_[face_offsets_[cell_local_id] + face_id]];
+}
+
+inline const CBC_FLUDSCommonData::LaggedFace&
+CBC_FLUDSCommonData::GetDelayedNonlocalFaceByLocalFace(std::uint32_t cell_local_id,
+                                                       unsigned int face_id) const
+{
+  return lagged_layout_.incoming[delayed_incoming_indices_[face_offsets_[cell_local_id] + face_id]];
+}
+
+inline std::size_t
+CBC_FLUDSCommonData::IncomingFaceSlot(std::uint32_t cell_local_id, unsigned int face_id) const
+{
+  CheckFinalized();
+  if (incoming_face_slots_.empty())
+    return INVALID_FACE_SLOT;
+  const auto index = incoming_face_slots_[face_offsets_[cell_local_id] + face_id];
+  return index == INVALID_COMPACT_FACE_INDEX ? INVALID_FACE_SLOT : index;
+}
+
+inline std::size_t
+CBC_FLUDSCommonData::OutgoingFaceSlot(std::uint32_t cell_local_id, unsigned int face_id) const
+{
+  CheckFinalized();
+  if (outgoing_face_slots_.empty())
+    return INVALID_FACE_SLOT;
+  const auto index = outgoing_face_slots_[face_offsets_[cell_local_id] + face_id];
+  return index == INVALID_COMPACT_FACE_INDEX ? INVALID_FACE_SLOT : index;
+}
+
+inline std::size_t
+CBC_FLUDSCommonData::OutgoingPeerIndex(std::uint32_t cell_local_id, unsigned int face_id) const
+{
+  CheckFinalized();
+  if (outgoing_peer_indices_.empty())
+    return INVALID_PEER_INDEX;
+  const auto index = outgoing_peer_indices_[face_offsets_[cell_local_id] + face_id];
+  return index == INVALID_COMPACT_FACE_INDEX ? INVALID_PEER_INDEX : index;
+}
 
 } // namespace opensn
