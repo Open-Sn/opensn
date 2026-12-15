@@ -6,11 +6,10 @@
 #include <condition_variable>
 #include <cstddef>
 #include <functional>
-#include <memory>
 #include <mutex>
 #include <new>
-#include <semaphore>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace opensn
@@ -28,22 +27,22 @@ struct alignas(HardwareInterferenceSize) EpochState
 {
   /// Number of epochs requested for this worker.
   std::size_t request;
-  /// Number of epochs completed by this worker.
+  /// Number of invocations claimed by this worker.
   std::size_t done;
 
   bool IsIncomplete() const noexcept { return request > done; }
 };
 
 /**
- * Single-Program Multiple-Data (SPMD) thread pool.
- * A fixed set of worker threads repeatedly executes the same callable in "epochs".
- * Each epoch publishes one task and wakes all workers. Each worker calls the task with its own rank
- * (thread index). The caller thread waits until all workers finish the current epoch.
+ * Persistent workers invoke one stored callable with their worker indices.
+ * Run queues one invocation. ExecuteBatch queues one per worker and waits.
  *
- * This design avoids repeated thread creation/join overhead when the number of workers is stable.
- *
- * \note Unless otherwise stated, public member functions are not thread-safe with respect to
- * concurrent calls from multiple external threads.
+ * \note One controller serializes all public calls, including destruction. Worker callbacks
+ * cannot call pool members. AssignTask and ExecuteBatch require a quiescent pool.
+ * The callable must support concurrent invocation and handle its exceptions internally.
+ * Keep borrowed task data alive until all invocations complete or Stop returns. A later
+ * Run can access the callable again. Request, completion and outstanding counts must
+ * fit in std::size_t between Stop calls or resizes that change the pool size.
  */
 class SPMD_ThreadPool
 {
@@ -58,33 +57,68 @@ public:
 
   ~SPMD_ThreadPool();
 
+  /// Return the number of persistent workers; does not synchronize concurrent Resize or Stop.
   std::size_t GetSize() const noexcept { return worker_threads_.size(); }
 
-  /// Resize the number of worker threads.
+  /**
+   * Resize the pool to a specified number of workers.
+   *
+   * An equal size preserves the pool. A different size stops the pool before it starts the new
+   * workers.
+   * A failure to allocate or create the workers leaves no live workers. Resize can be called again.
+   *
+   * \param n Number of workers. Zero is valid.
+   */
   void Resize(std::size_t n);
 
   /**
-   * Stop workers and join threads.
-   * \note This method is safe to call multiple times.
+   * Cancel requests not yet taken by workers and join all workers.
+   * Running invocations must return cooperatively; Stop does not interrupt them.
+   * Call WaitAll first if every queued invocation must execute.
+   * \note Serial repeated calls are safe. Concurrent Stop and WaitAll are not supported.
    */
   void Stop();
 
   /**
-   * Assign task to be run by all worker threads in the next epoch.
-   * \warning Do not call this method while another thread is running. This method does not
-   * guarantee thread safety.
+   * Replace the stored callable without scheduling work.
+   *
+   * Callable construction failure leaves the stored task unchanged.
+   * \pre No queued or running invocations.
+   *
+   * \tparam F Callable type.
+   * \param task Callable that takes a worker index.
    */
   template <class F>
   void AssignTask(F&& task)
   {
     task_ = std::function<void(std::size_t)>(std::forward<F>(task));
   }
-  /// Run the currently assigned task for the worker with the given index.
+  /**
+   * Queue one invocation of the stored callable for a worker.
+   *
+   * Repeated calls queue distinct invocations. The worker runs them serially.
+   * \pre The callable is nonempty and thread_idx is less than GetSize(). Debug builds assert the
+   * index bound.
+   *
+   * \param thread_idx Zero-based worker index.
+   */
   void Run(std::size_t thread_idx);
-  /// Wait until all workers have completed the current epoch.
+  /**
+   * Wait for all queued and running invocations.
+   *
+   * Return immediately if the pool has no outstanding invocations.
+   * The callable remains stored. An uncaught worker exception ends the process.
+   */
   void WaitAll();
 
-  /// Execute the currently assigned task in a new epoch.
+  /**
+   * Run a new callable once on each worker and wait for completion.
+   *
+   * \pre No queued or running invocations. An empty pool executes zero invocations.
+   *
+   * \tparam F Callable type.
+   * \param task Callable that takes a worker index.
+   */
   template <class F>
   void ExecuteBatch(F&& task)
   {
@@ -109,7 +143,7 @@ private:
 
   /// Persistent worker threads owned by the pool.
   std::vector<std::thread> worker_threads_;
-  /// Mutex protecting shared state for task publication and epoch completion.
+  /// Protects request/completion state; task publication also requires controller quiescence.
   std::mutex mutex_;
   /// Notifier that a new epoch has started or that shutdown is requested.
   std::condition_variable cv_start_;
@@ -117,16 +151,17 @@ private:
   std::condition_variable cv_done_;
   /// Per-worker state for the current epoch.
   std::vector<EpochState> epoch_states_;
-  /// Number of workers that have not yet completed the current epoch.
+  /// Number of queued plus running invocations, including repeated requests for one worker.
   std::size_t outstanding_ = 0;
-  /// Flag indicating whether workers have been started at least once.
+  /// Controller-owned flag indicating that workers are started or being created.
   bool workers_initialized_ = false;
   /// Flag indicating whether workers should stop.
   bool stop_workers_ = false;
 
   /**
-   * Published per-epoch task.
-   * \note This callable is valid only while an epoch is in progress.
+   * Callable retained after WaitAll and after Stop on a never-started empty pool.
+   * Replacement, destruction, or Stop on a started pool destroys the stored callable.
+   * Published by the controller before request release under mutex_.
    */
   std::function<void(std::size_t)> task_;
 };
