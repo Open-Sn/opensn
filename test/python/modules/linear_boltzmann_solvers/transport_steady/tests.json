@@ -3013,17 +3013,23 @@
   },
   {
     "file": "iteration_tolerance_verification.py",
-    "comment": "Classic Richardson (l_abs_tol=1e-12), the pointwise across-groupset iteration (ags_tolerance=1e-12), and the l2 across-groupset iteration (ags_tolerance=1e-8, rho 0.95) in infinite media must reach their tolerances against the exact solution",
+    "comment": "Classic Richardson (l_abs_tol=1e-12), the pointwise across-groupset iteration (ags_tolerance=1e-12), the l2 across-groupset iteration (ags_tolerance=1e-8, rho 0.95), and the default residual across-groupset iteration (ags_tolerance=l_abs_tol=1e-6, rho 0.99) with GMRES, classic Richardson, and mixed inner solves in infinite media must reach their tolerances against the exact solution",
     "num_procs": 2,
     "checks": [
       {"type": "KeyValuePair", "key": "ITER_RICHARDSON_MAX_ERR", "goldvalue": 0, "abs_tol": 1e-11},
       {"type": "KeyValuePair", "key": "ITER_AGS_POINTWISE_MAX_ERR", "goldvalue": 0, "abs_tol": 1e-11},
-      {"type": "KeyValuePair", "key": "ITER_AGS_L2_ERR_OVER_TOL", "goldvalue": 0, "abs_tol": 1.0}
+      {"type": "KeyValuePair", "key": "ITER_AGS_L2_ERR_OVER_TOL", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_CONVERGED", "goldvalue": 1, "abs_tol": 0.5},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_ERR_OVER_BOUND", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_RICHARDSON_CONVERGED", "goldvalue": 1, "abs_tol": 0.5},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_RICHARDSON_ERR_OVER_BOUND", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_MIXED_CONVERGED", "goldvalue": 1, "abs_tol": 0.5},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_MIXED_ERR_OVER_BOUND", "goldvalue": 0, "abs_tol": 1.0}
     ]
   },
   {
     "file": "iteration_tolerance_verification.py",
-    "comment": "Classic Richardson (l_abs_tol=1e-12), the pointwise across-groupset iteration (ags_tolerance=1e-12), and the l2 across-groupset iteration (ags_tolerance=1e-8, rho 0.95) in infinite media must reach their tolerances against the exact solution (CBC sweeps)",
+    "comment": "Classic Richardson (l_abs_tol=1e-12), the pointwise across-groupset iteration (ags_tolerance=1e-12), the l2 across-groupset iteration (ags_tolerance=1e-8, rho 0.95), and the default residual across-groupset iteration (ags_tolerance=l_abs_tol=1e-6, rho 0.99) with GMRES, classic Richardson, and mixed inner solves in infinite media must reach their tolerances against the exact solution (CBC sweeps)",
     "outfileprefix": "iteration_tolerance_verification_cbc",
     "num_procs": 2,
     "args": [
@@ -3032,7 +3038,13 @@
     "checks": [
       {"type": "KeyValuePair", "key": "ITER_RICHARDSON_MAX_ERR", "goldvalue": 0, "abs_tol": 1e-11},
       {"type": "KeyValuePair", "key": "ITER_AGS_POINTWISE_MAX_ERR", "goldvalue": 0, "abs_tol": 1e-11},
-      {"type": "KeyValuePair", "key": "ITER_AGS_L2_ERR_OVER_TOL", "goldvalue": 0, "abs_tol": 1.0}
+      {"type": "KeyValuePair", "key": "ITER_AGS_L2_ERR_OVER_TOL", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_CONVERGED", "goldvalue": 1, "abs_tol": 0.5},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_ERR_OVER_BOUND", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_RICHARDSON_CONVERGED", "goldvalue": 1, "abs_tol": 0.5},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_RICHARDSON_ERR_OVER_BOUND", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_MIXED_CONVERGED", "goldvalue": 1, "abs_tol": 0.5},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_MIXED_ERR_OVER_BOUND", "goldvalue": 0, "abs_tol": 1.0}
     ]
   },
   {

@@ -41,6 +41,13 @@ private:
   std::vector<double> phi_change_;
   /// The groupset's block of the scalar flux before acceleration, then the DSA correction.
   std::vector<double> phi_unaccelerated_;
+  /**
+   * Latest convergence-rate estimate measured from a change above round-off, in this solve or an
+   * earlier one, or 0 when none has been. Each solve tests its changes at this rate until it
+   * measures its own, and it scales the first change of each solve into the measure of the
+   * convergence test.
+   */
+  double last_rate_ = 0.0;
 
   void SyncLaggedStateToLatestIterate(WGSContext& gs_context);
 };

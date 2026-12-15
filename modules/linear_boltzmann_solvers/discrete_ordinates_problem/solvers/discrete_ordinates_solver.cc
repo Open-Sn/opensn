@@ -30,14 +30,16 @@ DiscreteOrdinatesSolver::GetInputParameters()
   params.AddOptionalParameter(
     "ags_tolerance",
     1.0e-6,
-    "Across-groupset convergence tolerance. It bounds the relative change with the pointwise "
-    "check, and the change in the units of the flux with the l2 check.");
-  params.AddOptionalParameter("ags_convergence_check",
-                              "pointwise",
-                              "Convergence check of the across-groupset iteration: "
-                              "`\"pointwise\"`, the largest change of any flux moment relative to "
-                              "the local flux, or `\"l2\"`, the absolute L2 norm of the change of "
-                              "all flux moments.");
+    "Across-groupset convergence tolerance. It bounds the residual of the coupled system with the "
+    "residual check, the relative change with the pointwise check, and the change in the units "
+    "of the flux with the l2 check.");
+  params.AddOptionalParameter(
+    "ags_convergence_check",
+    "residual",
+    "Convergence check of the across-groupset iteration: `\"residual\"`, the largest residual "
+    "of the iterate that a groupset solve starts from, in the measure of its own convergence "
+    "test, `\"pointwise\"`, the largest change of any flux moment relative to the local flux, "
+    "or `\"l2\"`, the absolute L2 norm of the change of all flux moments.");
   params.AddOptionalParameter(
     "ags_groupset_order",
     "ascending",
@@ -47,7 +49,7 @@ DiscreteOrdinatesSolver::GetInputParameters()
   params.ConstrainParameterRange("max_ags_iterations", AllowableRangeLowLimit::New(1));
   params.ConstrainParameterRange("ags_tolerance", AllowableRangeLowLimit::New(1.0e-18));
   params.ConstrainParameterRange("ags_convergence_check",
-                                 AllowableRangeList::New({"pointwise", "l2"}));
+                                 AllowableRangeList::New({"residual", "pointwise", "l2"}));
   params.ConstrainParameterRange("ags_groupset_order",
                                  AllowableRangeList::New({"ascending", "descending", "auto"}));
 
@@ -58,10 +60,12 @@ DiscreteOrdinatesSolver::DiscreteOrdinatesSolver(const InputParameters& params)
   : Solver(params),
     do_problem_(params.GetSharedPtrParam<Problem, DiscreteOrdinatesProblem>("problem")),
     max_ags_iterations_(params.GetParamValue<unsigned int>("max_ags_iterations")),
-    ags_tolerance_(params.GetParamValue<double>("ags_tolerance")),
-    ags_pointwise_convergence_(params.GetParamValue<std::string>("ags_convergence_check") ==
-                               "pointwise")
+    ags_tolerance_(params.GetParamValue<double>("ags_tolerance"))
 {
+  const auto check = params.GetParamValue<std::string>("ags_convergence_check");
+  ags_convergence_check_ = check == "pointwise" ? AGSConvergenceCheck::POINTWISE
+                           : check == "l2"      ? AGSConvergenceCheck::L2
+                                                : AGSConvergenceCheck::RESIDUAL;
   const auto order = params.GetParamValue<std::string>("ags_groupset_order");
   ags_groupset_order_ = order == "descending" ? AGSGroupsetOrder::DESCENDING
                         : order == "auto"     ? AGSGroupsetOrder::AUTO
@@ -75,19 +79,19 @@ DiscreteOrdinatesSolver::ApplyAGSSettings() const
   OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
   const unsigned int max_iterations = ags_solver->GetMaxIterations();
   const double tolerance = ags_solver->GetTolerance();
-  const bool pointwise = ags_solver->IsPointwiseConvergence();
+  const AGSConvergenceCheck check = ags_solver->GetConvergenceCheck();
   const AGSGroupsetOrder order = ags_solver->GetGroupsetOrder();
   if (do_problem_->GetNumGroupsets() > 1)
     ags_solver->SetMaxIterations(max_ags_iterations_);
   ags_solver->SetTolerance(ags_tolerance_);
-  ags_solver->SetPointwiseConvergence(ags_pointwise_convergence_);
+  ags_solver->SetConvergenceCheck(ags_convergence_check_);
   ags_solver->SetGroupsetOrder(ags_groupset_order_);
   return ScopedRestore(
-    [ags_solver, max_iterations, tolerance, pointwise, order]
+    [ags_solver, max_iterations, tolerance, check, order]
     {
       ags_solver->SetMaxIterations(max_iterations);
       ags_solver->SetTolerance(tolerance);
-      ags_solver->SetPointwiseConvergence(pointwise);
+      ags_solver->SetConvergenceCheck(check);
       ags_solver->SetGroupsetOrder(order);
     });
 }
@@ -195,6 +199,13 @@ DiscreteOrdinatesSolver::CheckTransportSolveConverged(const std::string& what) c
     log.Log0Warning() << GetName() << ": " << what
                       << " applied no convergence test (a single sweep), so it is not reported "
                          "as converged";
+  else if (label == "AGS" and ags_convergence_check_ == AGSConvergenceCheck::RESIDUAL)
+    // Each pass in which a groupset starts within l_abs_tol only sweeps it once, so a residual
+    // below l_abs_tol falls at the rate of source iteration.
+    log.Log0Warning() << GetName() << ": " << what << " did not converge ("
+                      << FormatIterationSummary(label, summary)
+                      << "). Increase max_ags_iterations or loosen ags_tolerance, and keep "
+                         "ags_tolerance at or above l_abs_tol of the groupsets.";
   else if (label == "AGS")
     // The change between across-groupset iterates includes the error of the within-group solves,
     // so it stalls above ags_tolerance when they are not tight enough.
@@ -202,7 +213,8 @@ DiscreteOrdinatesSolver::CheckTransportSolveConverged(const std::string& what) c
                       << FormatIterationSummary(label, summary)
                       << "). Increase max_ags_iterations or loosen ags_tolerance, or tighten "
                          "l_abs_tol of the groupsets: the across-groupset change cannot fall "
-                         "below the error of the within-group solves.";
+                         "below the error of the within-group solves. The residual check does "
+                         "not stall this way.";
   else
     log.Log0Warning() << GetName() << ": " << what << " did not converge ("
                       << FormatIterationSummary(label, summary)

@@ -2562,13 +2562,16 @@ WrapSteadyState(py::module& slv)
         Maximum number of across-groupset (AGS) iterations per transport solve. Used only when the
         problem has more than one groupset. Must be at least 1.
     ags_tolerance : float, optional, default=1.0e-6
-        AGS convergence tolerance. It bounds the relative change with the ``'pointwise'``
-        check and the change in the units of the flux with the ``'l2'`` check. Must be at
-        least ``1.0e-18``.
-    ags_convergence_check : {'pointwise', 'l2'}, optional, default='pointwise'
-        AGS convergence check. ``'pointwise'`` measures the largest change of any flux moment
-        relative to the local flux, and ``'l2'`` the absolute L2 norm of the change of all flux
-        moments.
+        AGS convergence tolerance. It bounds the residual of the coupled system, in the
+        measure of the groupset solves, with the ``'residual'`` check, the relative change with
+        the ``'pointwise'`` check, and the change in the units of the flux with the ``'l2'``
+        check. Must be at least ``1.0e-18``.
+    ags_convergence_check : {'residual', 'pointwise', 'l2'}, optional, default='residual'
+        AGS convergence check. ``'residual'`` measures the largest residual of the iterate that
+        a groupset solve starts from, in the measure of its own convergence test, the same
+        measure that the groupset ``l_abs_tol`` bounds for the PETSc inner methods.
+        ``'pointwise'`` measures the largest change between passes of any flux moment relative
+        to the local flux, and ``'l2'`` the absolute L2 norm of the change of all flux moments.
     ags_groupset_order : {'ascending', 'descending', 'auto'}, optional, default='ascending'
         Order in which the AGS iteration solves the groupsets. ``'ascending'`` solves groupset
         0 first, from high to low energy, ``'descending'`` the last groupset first, and
@@ -2758,13 +2761,16 @@ WrapTransient(py::module& slv)
         Maximum number of across-groupset (AGS) iterations per time step. Used only when the
         problem has more than one groupset. Must be at least 1.
     ags_tolerance : float, optional, default=1.0e-6
-        AGS convergence tolerance. It bounds the relative change with the ``'pointwise'``
-        check and the change in the units of the flux with the ``'l2'`` check. Must be at
-        least ``1.0e-18``.
-    ags_convergence_check : {'pointwise', 'l2'}, optional, default='pointwise'
-        AGS convergence check. ``'pointwise'`` measures the largest change of any flux moment
-        relative to the local flux, and ``'l2'`` the absolute L2 norm of the change of all flux
-        moments.
+        AGS convergence tolerance. It bounds the residual of the coupled system, in the
+        measure of the groupset solves, with the ``'residual'`` check, the relative change with
+        the ``'pointwise'`` check, and the change in the units of the flux with the ``'l2'``
+        check. Must be at least ``1.0e-18``.
+    ags_convergence_check : {'residual', 'pointwise', 'l2'}, optional, default='residual'
+        AGS convergence check. ``'residual'`` measures the largest residual of the iterate that
+        a groupset solve starts from, in the measure of its own convergence test, the same
+        measure that the groupset ``l_abs_tol`` bounds for the PETSc inner methods.
+        ``'pointwise'`` measures the largest change between passes of any flux moment relative
+        to the local flux, and ``'l2'`` the absolute L2 norm of the change of all flux moments.
     ags_groupset_order : {'ascending', 'descending', 'auto'}, optional, default='ascending'
         Order in which the AGS iteration solves the groupsets. ``'ascending'`` solves groupset
         0 first, from high to low energy, ``'descending'`` the last groupset first, and
@@ -3068,13 +3074,16 @@ WrapNLKEigen(py::module& slv)
         Maximum number of across-groupset (AGS) iterations per initial power iteration. Used
         only when the problem has more than one groupset. Must be at least 1.
     ags_tolerance: float, default=1.0e-6
-        AGS convergence tolerance. It bounds the relative change with the ``'pointwise'``
-        check and the change in the units of the flux with the ``'l2'`` check. Must be at
-        least ``1.0e-18``.
-    ags_convergence_check: {'pointwise', 'l2'}, default='pointwise'
-        AGS convergence check. ``'pointwise'`` measures the largest change of any flux moment
-        relative to the local flux, and ``'l2'`` the absolute L2 norm of the change of all flux
-        moments.
+        AGS convergence tolerance. It bounds the residual of the coupled system, in the
+        measure of the groupset solves, with the ``'residual'`` check, the relative change with
+        the ``'pointwise'`` check, and the change in the units of the flux with the ``'l2'``
+        check. Must be at least ``1.0e-18``.
+    ags_convergence_check: {'residual', 'pointwise', 'l2'}, default='residual'
+        AGS convergence check. ``'residual'`` measures the largest residual of the iterate that
+        a groupset solve starts from, in the measure of its own convergence test, the same
+        measure that the groupset ``l_abs_tol`` bounds for the PETSc inner methods.
+        ``'pointwise'`` measures the largest change between passes of any flux moment relative
+        to the local flux, and ``'l2'`` the absolute L2 norm of the change of all flux moments.
     ags_groupset_order: {'ascending', 'descending', 'auto'}, default='ascending'
         Order in which the AGS iteration solves the groupsets. ``'ascending'`` solves groupset
         0 first, from high to low energy, ``'descending'`` the last groupset first, and
@@ -3270,13 +3279,16 @@ WrapPIteration(py::module& slv)
         Maximum number of across-groupset (AGS) iterations per power iteration. Used only when
         the problem has more than one groupset. Must be at least 1.
     ags_tolerance: float, default=1.0e-6
-        AGS convergence tolerance. It bounds the relative change with the ``'pointwise'``
-        check and the change in the units of the flux with the ``'l2'`` check. Must be at
-        least ``1.0e-18``.
-    ags_convergence_check: {'pointwise', 'l2'}, default='pointwise'
-        AGS convergence check. ``'pointwise'`` measures the largest change of any flux moment
-        relative to the local flux, and ``'l2'`` the absolute L2 norm of the change of all flux
-        moments.
+        AGS convergence tolerance. It bounds the residual of the coupled system, in the
+        measure of the groupset solves, with the ``'residual'`` check, the relative change with
+        the ``'pointwise'`` check, and the change in the units of the flux with the ``'l2'``
+        check. Must be at least ``1.0e-18``.
+    ags_convergence_check: {'residual', 'pointwise', 'l2'}, default='residual'
+        AGS convergence check. ``'residual'`` measures the largest residual of the iterate that
+        a groupset solve starts from, in the measure of its own convergence test, the same
+        measure that the groupset ``l_abs_tol`` bounds for the PETSc inner methods.
+        ``'pointwise'`` measures the largest change between passes of any flux moment relative
+        to the local flux, and ``'l2'`` the absolute L2 norm of the change of all flux moments.
     ags_groupset_order: {'ascending', 'descending', 'auto'}, default='ascending'
         Order in which the AGS iteration solves the groupsets. ``'ascending'`` solves groupset
         0 first, from high to low energy, ``'descending'`` the last groupset first, and

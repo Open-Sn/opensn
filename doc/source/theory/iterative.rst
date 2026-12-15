@@ -94,16 +94,110 @@ negligible next to the scalar flux, such as an anisotropic moment of an
 isotropic solution, holds only round-off; relative to its own magnitude, its
 change would not settle until the iterate is stationary to machine precision.
 These changes are not squared, so no square root is taken. The estimate is
-zero on the first iteration and is otherwise the larger of the last two
-ratios, so that one unusually small ratio of an irregularly converging
-(for example, DSA-accelerated) iteration does not end it early. For the same
+the single ratio on the second iteration and is otherwise the larger of the
+last two ratios, clamped to :math:`[0, 1]`, so that one unusually small ratio
+of an irregularly converging (for example, DSA-accelerated) iteration does not
+end it early. One change does not measure a rate. On the first iteration the
+estimate is zero, except that a classic Richardson solve that follows an
+earlier solve of the same groupset, in a later AGS pass, power iteration or
+time step, continues that iteration and starts from its rate. Its first change
+is then also tested against :math:`(1-\varrho)\,` ``tol``. For the same
 reason the change tested is the larger of the latest change and the change
 expected from the previous one, :math:`\varrho` times the previous change.
 No fixed floor is applied to the tolerance; only changes below the round-off
 level of a relative change (:math:`100\,\epsilon_{\text{machine}}`) pass
 regardless of :math:`\varrho`.
 
-The default AGS check is the pointwise one above. The optional ``l2`` AGS check
+The default AGS check tests a residual instead of a change. With the flux of
+the other groupsets held at their latest values, the system of groupset
+:math:`g` is :math:`(I - T_g)\,\Phi_g = b_g`, where :math:`T_g` applies the
+within-groupset sources and a sweep, and :math:`b_g` is the sweep of every
+other source, including the scattering and fission from the other groupsets.
+:math:`\Phi_g` holds the unknowns of the groupset solve: the flux moments of the
+groupset and, when the sweep lags angular fluxes at reflecting boundaries or in
+sweep cycles, those angular fluxes. The norms below are taken over all of them.
+Each groupset solve starts from the current :math:`\Phi_g` and measures the
+residual of that iterate before it iterates,
+
+.. math:: r_g = b_g - (I - T_g)\,\Phi_g \,,
+
+which is the change that one sweep would make. The PETSc inner methods measure
+:math:`\|r_g\|_2 / \|b_g\|_2`, or with a left preconditioner :math:`P` the
+ratio :math:`\|P r_g\|_2 / \|P b_g\|_2`, which is the quantity that their own
+tolerance bounds. When the norm in the denominator is at most :math:`10^{-25}`,
+the residual is not divided by it. A single PETSc Richardson iteration
+(``l_max_its = 1``) only sweeps, :math:`\Phi_g' = T_g\,\Phi_g + b_g`, and
+measures :math:`\|\Phi_g' - \Phi_g\|_2 / \|\Phi_g'\|_2`: the same residual,
+divided by the norm of the swept flux rather than of :math:`b_g`. When the swept
+flux is zero, the residual is 0 if the iterate is also zero and 1 otherwise.
+
+Classic Richardson measures the maximum pointwise relative change of the flux
+moments in its first iteration, each relative to the larger of its own
+magnitude and the scalar flux at the same node, divided by
+:math:`1-\varrho_g`, where
+:math:`\varrho_g` is the rate estimate of its iterations, from the same solve
+or, when that solve is too short to estimate it, from an earlier solve of the
+groupset. With WGDSA or TGDSA, that change includes the correction of the
+accelerator, so it is the residual :math:`r_g` preconditioned by the
+accelerated iteration rather than the change of one sweep. Its own test
+compares the same change with :math:`(1-\varrho_g)\,` ``tol``, so the residual
+is in the measure of that test. A change below the round-off level is not
+scaled. A groupset that has never measured a rate reports the unscaled change,
+and a latest rate estimate of 1 gives an infinite residual. The estimate is the
+larger of the last two ratios, clamped to 1, so a rate of 1 does not prove that
+the iteration does not contract, but with it the change bounds no error, and
+the infinite residual is the conservative result. The rate kept is the latest
+one measured from a change above round-off, since changes at round-off give no
+rate. The reported residual is the larger of this scaled change and the
+unscaled pointwise change of the lagged angular fluxes in the first iteration,
+which its own test also requires to be below ``tol``. A solve that makes no
+iteration (``l_max_its = 0``) measures nothing and reports an infinite
+residual.
+
+When the groupsets use different inner methods, each residual is in the
+measure of its own groupset, and the AGS test requires each to meet ``tol``.
+The groupsets are solved in turn, so the residual of groupset :math:`g` uses
+the new flux of the groupsets solved before it in the same pass. The AGS
+iteration stops after a pass in which the largest residual is below ``tol``,
+or below the round-off level :math:`100\,\epsilon_{\text{machine}}`. When no
+groupset receives a source from one solved after it, one pass is exact, and the
+iteration also stops after a pass in which every groupset solve converged,
+whatever the residuals. The accuracy is then that of the groupset solves.
+
+The within-groupset test and the AGS test then measure the same quantity, so the
+AGS test cannot stall above ``tol`` on the error that the within-groupset solves
+leave. A change test can: the change between passes contains that error, and
+the pointwise change measures it relative to the local flux rather than to the
+whole groupset. The residual test bounds residuals, not the error, and only the
+residuals of the iterates that the groupset solves start from. A later groupset
+update in the same pass changes the residual of an earlier groupset, so the
+coupled residual of the returned iterate can differ from the tested residuals
+by that coupling. The error is :math:`A^{-1}` applied to the residual of the
+coupled system :math:`A`, and when the across-groupset iteration contracts at
+rate :math:`\varrho`, the relative error can exceed the relative residual by a
+factor of order :math:`1/(1-\varrho)`, and by more when several groupsets feed
+the same group.
+
+The AGS iteration estimates :math:`\varrho` from ratios of successive
+residuals in the same way as from successive changes, and logs it as
+``rho_est``. With the residual test the estimate is a diagnostic: the test does
+not use it. With exact groupset solves, a pass is one block Gauss-Seidel
+iteration on the coupled system. Its residual then contracts asymptotically by
+the spectral radius :math:`\varrho` of that iteration per pass, as the change
+does, so the ratio of successive residuals estimates :math:`\varrho`. Inexact
+groupset solves leave residuals of about ``l_abs_tol``, which perturb the ratio
+by an amount of order ``l_abs_tol`` divided by the residual of the pass. When
+the residual of a groupset falls below its own tolerance, a PETSc solve stops
+after one sweep. A classic Richardson solve does when its first change passes
+its test at the rate kept from earlier solves. Its recorded residual uses the
+latest rate, so a recorded residual below the tolerance does not by itself
+mean one sweep. A pass then advances such a groupset by one source iteration,
+and the ratio rises toward the rate of source iteration. For
+classic Richardson the residual is scaled by :math:`1/(1-\varrho_g)` with the
+latest :math:`\varrho_g`, so the ratio also follows changes of
+:math:`\varrho_g` between passes.
+
+The pointwise AGS check uses the change test above. The optional ``l2`` AGS check
 estimates :math:`\varrho` from ratios of the L2 norm of the change of all flux
 moments and stops when that norm is below :math:`(1-\varrho)\,` ``tol``. The
 norm is not divided by :math:`\|\Phi^{(i+1)}\|`, so the test depends on the
