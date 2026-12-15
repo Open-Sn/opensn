@@ -927,7 +927,8 @@ DiscreteOrdinatesProblem::InitializeFCS()
           double rhs = 0.0;
           if (ell < transfer_matrices.size())
             for (const auto& [_, gp, sigma_sm] : transfer_matrices[ell].Row(g))
-              rhs += sigma_sm * phi_unc[transport_view.MapDOF(i, m, gp)];
+              if (gp < num_groups_)
+                rhs += sigma_sm * phi_unc[transport_view.MapDOF(i, m, gp)];
 
           if (ell == 0 and xs.IsFissionable())
           {
@@ -1853,8 +1854,11 @@ DiscreteOrdinatesProblem::RecordBoundaryInflow()
           continue;
         const auto bid = face.neighbor_id;
         auto& boundary = *sweep_boundaries_.at(bid);
+        // After a time step with theta < 1, psi holds psi^{n+1}, while the sweeps used the
+        // reflection of psi^{n+theta}. The reflecting boundary still holds that, as it does a
+        // boundary source, so it is read like one.
         const std::vector<std::uint32_t>* reflected = nullptr;
-        if (boundary.IsReflecting())
+        if (boundary.IsReflecting() and boundary_inflow_at_solution_time_)
         {
           auto [it, inserted] = reflected_maps.try_emplace(bid);
           if (inserted)
@@ -1885,7 +1889,7 @@ DiscreteOrdinatesProblem::RecordBoundaryInflow()
                 inflow[base + g] = psi.Get(cell->local_id, (*reflected)[d], gs, g, i);
               // With source moments the sweep does not apply the incoming flux of the other
               // boundaries, so the solve used zero.
-              else if (options_.use_src_moments)
+              else if (options_.use_src_moments and not boundary.IsReflecting())
                 inflow[base + g] = 0.0;
               else
               {

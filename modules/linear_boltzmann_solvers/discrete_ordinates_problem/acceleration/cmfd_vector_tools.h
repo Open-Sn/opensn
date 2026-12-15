@@ -4,12 +4,24 @@
 #pragma once
 
 #include <cstddef>
+#include <map>
 #include <span>
+#include <string>
 #include <utility>
 #include <vector>
 
 namespace opensn
 {
+/**
+ * Check the send and receive totals of a CMFD record exchange before packing any data.
+ * records maps destination rank to record count. width is the largest number of values
+ * sent together per record in either direction. Collective. Throws std::logic_error on
+ * every rank for invalid destinations, zero width or counts beyond the MPI int limit.
+ */
+void CMFDCheckExchangeSize(const std::map<int, std::size_t>& records,
+                           std::size_t width,
+                           const std::string& operation);
+
 /// Global relative L2 balance residual, scaled before squaring to avoid underflow/overflow.
 /// An absent source or nonfinite balance is not converged and returns infinity.
 double CMFDRelativeBalanceResidual(const std::vector<std::pair<double, double>>& residual_rhs);

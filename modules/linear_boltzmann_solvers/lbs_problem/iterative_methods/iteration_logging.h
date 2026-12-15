@@ -239,12 +239,13 @@ FormatKEigenFinalSummary(const std::string& phase_name,
                          const double change,
                          const std::size_t count,
                          const std::string& count_label,
-                         const IterationStatus status = IterationStatus::NONE)
+                         const IterationStatus status = IterationStatus::NONE,
+                         const std::string& status_label = "status")
 {
   std::ostringstream out;
   out << phase_name << " final";
   if (status != IterationStatus::NONE)
-    out << ", status = " << IterationStatusName(status);
+    out << ", " << status_label << " = " << IterationStatusName(status);
   AppendNumericField(out, "k_eff", k_eff, Fixed(7));
   if (change >= 0.0)
     AppendNumericField(out, "k_eff_change", change, Scientific(6));

@@ -581,7 +581,9 @@ TEST(MeshTest, SetOrthogonalBoundariesRejectsFacesInsideTheBox)
   for (const auto& cell : square->GetLocalCells())
     for (const auto& face : cell->faces)
       if (not face.has_neighbor)
+      {
         EXPECT_TRUE(names.contains(face.neighbor_id));
+      }
 }
 
 TEST(MeshTest, OrthogonalMeshRejectsNonFiniteCoordinates)

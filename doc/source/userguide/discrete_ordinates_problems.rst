@@ -382,6 +382,10 @@ time-dependent problems require.
 Results still depend on the MPI rank count and partition, and they differ from
 those of the default mode by round-off.
 
+The option covers the sweeps only. With CMFD acceleration on several MPI ranks,
+a SuperLU_DIST coarse solve can still change the last bits from run to run. See
+:ref:`cmfd-coarse-linear-solver` for a coarse solver that does not.
+
 Setting options after construction
 ----------------------------------
 
@@ -488,6 +492,15 @@ Current restrictions:
 * curvilinear problems do not support GPU acceleration,
 * time-dependent problems support GPU acceleration only with ``sweep_type="AAH"``,
 * ``options.fused_aao_sweep=True`` requires ``sweep_type="AAH"``.
+
+With ``sweep_type="AAH"`` and the default all-at-once GPU scheduler
+(``fused_aao_sweep=False``), each rank sweeps its ready angle sets on a pool of
+host threads. Each thread launches one angle set on the GPU at a time and waits
+for it to finish. If ``OPENSN_NUM_THREADS`` is unset, the pool has one thread
+per angle set. If it is set, the pool has at most that many threads. A value
+that is not a positive decimal integer, such as ``0``, ``-1``, or ``8abc``,
+counts as ``1``. A pool smaller than the number of angle sets limits how many
+angle sets run on the GPU at once. The fused scheduler does not use this pool.
 
 Most users should treat this as a deployment choice after the base problem is
 already running correctly on the CPU.
@@ -1354,8 +1367,27 @@ On a vacuum boundary the net leakage equals the outgoing current. On a boundary
 with an incident flux (isotropic or arbitrary) it is reduced by the inflow and
 can be negative, and on a reflecting boundary it vanishes at convergence. The
 balance table's ``outflow_rate`` instead sums only the outgoing partial currents.
-Leakage is computed from the face outflow tallies and the stored incident
-boundary fluxes, so it does not require ``save_angular_flux=True``.
+Leakage is computed from the face outflow tallies of the last sweeps and the
+incident boundary fluxes, so it does not require ``save_angular_flux=True``.
+If the last solve stored the angular flux (``save_angular_flux=True``,
+``deterministic_sweeps=True``, or time-dependent mode) and nothing has replaced
+it since, the incident fluxes are those the sweeps used, as the solve recorded
+them.
+Otherwise, they are read from the boundaries as they are when
+``ComputeLeakage()`` is called, so boundary options changed after the solve
+change the result. With ``use_source_moments`` the sweeps apply no boundary
+source, so a boundary that is not reflecting then contributes no inflow.
+``ZeroPsi()``, ``ReadAngularFluxes()``, and restart data replace the stored
+angular flux and discard the record, but the outflow tallies keep the values of
+the last sweep.
+
+After a time step with ``theta < 1``, the sweeps solve for the angular flux at
+:math:`t^{n+\theta}`, so the leakage is at that time, not at the end of the
+step. Time-dependent mode stores the angular flux, so every completed time step
+records the incident fluxes its sweeps used, including those of time-dependent
+boundary sources and reflecting boundaries. ``ComputeLeakage()`` rejects an
+angular flux left mixed by a time step that failed after its sweeps began to
+overwrite it, until a solve completes.
 
 Writing and Reading Transport State
 ===================================

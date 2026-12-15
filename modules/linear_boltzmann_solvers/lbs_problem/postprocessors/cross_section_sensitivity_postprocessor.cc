@@ -18,22 +18,6 @@
 namespace opensn
 {
 
-namespace
-{
-
-/// The problem's angular flux in nodal order, one vector per groupset.
-std::vector<std::vector<double>>
-CopyNodalAngularFlux(const DiscreteOrdinatesProblem& problem)
-{
-  const auto& psi = problem.GetPsiNewLocal();
-  std::vector<std::vector<double>> values(psi.GetNumGroupsets());
-  for (std::size_t gs = 0; gs < values.size(); ++gs)
-    values[gs] = psi.GetNodalVector(gs);
-  return values;
-}
-
-} // namespace
-
 InputParameters
 CrossSectionSensitivityPostprocessor::GetInputParameters()
 {
@@ -254,9 +238,55 @@ CrossSectionSensitivityPostprocessor::ValidateSelectedCoefficient() const
                               std::to_string(do_problem_->GetScatteringOrder()) + ").");
 }
 
+std::size_t
+CrossSectionSensitivityPostprocessor::AngularFluxTerm::GetNumGroupsets() const
+{
+  return resident ? resident->GetNumGroupsets() : file_values.size();
+}
+
+std::size_t
+CrossSectionSensitivityPostprocessor::AngularFluxTerm::GetGroupsetSize(
+  const std::size_t groupset_id) const
+{
+  return resident ? resident->Size(groupset_id) : file_values.at(groupset_id).size();
+}
+
 void
-CrossSectionSensitivityPostprocessor::LoadAngularFluxes(
-  std::vector<std::vector<double>>& forward_psi, std::vector<std::vector<double>>& adjoint_psi)
+CrossSectionSensitivityPostprocessor::AngularFluxTerm::GatherCell(
+  const Cell& cell,
+  const SpatialDiscretization& discretization,
+  const LBSGroupset& groupset,
+  std::vector<double>& values) const
+{
+  const auto gs = groupset.id;
+  const auto num_nodes = discretization.GetCellNumNodes(cell);
+  const auto num_angles = groupset.quadrature->GetOmegas().size();
+  const auto num_groups = groupset.GetNumGroups();
+  values.resize(num_nodes * num_angles * num_groups);
+
+  // The problem's storage is addressed by element, as its layout is not the nodal order. A file
+  // term is in nodal order, where the groups of a node and direction are contiguous.
+  std::size_t k = 0;
+  for (uint64_t i = 0; i < num_nodes; ++i)
+    for (uint64_t n = 0; n < num_angles; ++n)
+    {
+      if (resident)
+        for (unsigned int gsg = 0; gsg < num_groups; ++gsg)
+          values[k++] = resident->Get(
+            cell.local_id, static_cast<std::uint32_t>(n), gs, gsg, static_cast<std::uint32_t>(i));
+      else
+      {
+        const auto& gs_values = file_values[gs];
+        const auto dof = discretization.MapDOFLocal(cell, i, groupset.psi_uk_man_, n, 0);
+        for (unsigned int gsg = 0; gsg < num_groups; ++gsg)
+          values[k++] = gs_values[dof + gsg];
+      }
+    }
+}
+
+void
+CrossSectionSensitivityPostprocessor::LoadAngularFluxes(AngularFluxTerm& forward,
+                                                        AngularFluxTerm& adjoint)
 {
   // The angular flux of a problem with an uncollided flux, forward or adjoint, holds only the
   // collided part.
@@ -266,17 +296,31 @@ CrossSectionSensitivityPostprocessor::LoadAngularFluxes(
     "sigma_t sensitivities are not available with an uncollided flux: the angular flux holds only "
     "the collided part.");
 
+  // A term from the current state reads the problem's angular flux in place, so the problem must
+  // store every groupset. A partition that holds no values of a groupset needs no storage for it.
+  const auto& problem_psi = std::as_const(*do_problem_).GetPsiNewLocal();
+  const auto borrow_problem_psi = [&problem_psi](AngularFluxTerm& term)
+  {
+    for (std::size_t gs = 0; gs < problem_psi.GetNumGroupsets(); ++gs)
+      OpenSnInvalidArgumentIf(problem_psi.Size(gs) != 0 and not problem_psi.IsAllocated(gs),
+                              "sigma_t sensitivities from the problem's current state require its "
+                              "angular flux, which is not stored for groupset " +
+                                std::to_string(gs) +
+                                ". Set `options.save_angular_flux=true` and solve again.");
+    term.resident = &problem_psi;
+  };
+
   if (forward_angular_fluxes_prefix_.empty())
   {
     OpenSnInvalidArgumentIf(do_problem_->IsAdjoint(),
                             "A forward angular-flux file is required when the problem's current "
                             "solution is adjoint.");
-    forward_psi = CopyNodalAngularFlux(*do_problem_);
+    borrow_problem_psi(forward);
   }
   else
     DiscreteOrdinatesProblemIO::ReadAngularFluxes(*do_problem_,
                                                   forward_angular_fluxes_prefix_,
-                                                  forward_psi,
+                                                  forward.file_values,
                                                   FluxSolutionRole::FORWARD,
                                                   AdjointFluxOrientation::UNSPECIFIED);
 
@@ -288,45 +332,53 @@ CrossSectionSensitivityPostprocessor::LoadAngularFluxes(
     OpenSnInvalidArgumentIf(not do_problem_->IsAdjointSolutionReoriented(),
                             "The current adjoint angular flux is still in solver orientation; "
                             "solve the adjoint problem first.");
-    adjoint_psi = CopyNodalAngularFlux(*do_problem_);
+    borrow_problem_psi(adjoint);
   }
   else
     DiscreteOrdinatesProblemIO::ReadAngularFluxes(*do_problem_,
                                                   adjoint_angular_fluxes_prefix_,
-                                                  adjoint_psi,
+                                                  adjoint.file_values,
                                                   FluxSolutionRole::ADJOINT,
                                                   AdjointFluxOrientation::PHYSICAL);
 
-  OpenSnInvalidArgumentIf(forward_psi.empty() or adjoint_psi.empty(),
+  const auto num_groupsets = forward.GetNumGroupsets();
+  OpenSnInvalidArgumentIf(num_groupsets == 0 or adjoint.GetNumGroupsets() == 0,
                           "sigma_t sensitivities require forward and adjoint angular fluxes.");
-  OpenSnInvalidArgumentIf(forward_psi.size() != adjoint_psi.size(),
+  OpenSnInvalidArgumentIf(num_groupsets != adjoint.GetNumGroupsets(),
                           "Forward and adjoint angular fluxes have different groupset counts.");
-  for (size_t gs = 0; gs < forward_psi.size(); ++gs)
-    OpenSnInvalidArgumentIf(forward_psi[gs].size() != adjoint_psi[gs].size(),
+  for (size_t gs = 0; gs < num_groupsets; ++gs)
+    OpenSnInvalidArgumentIf(forward.GetGroupsetSize(gs) != adjoint.GetGroupsetSize(gs),
                             "Forward and adjoint angular flux groupset " + std::to_string(gs) +
                               " have different sizes.");
 }
 
-void
-CrossSectionSensitivityPostprocessor::LoadFluxMoments(std::vector<double>& forward_phi,
-                                                      std::vector<double>& adjoint_phi)
+std::pair<std::span<const double>, std::span<const double>>
+CrossSectionSensitivityPostprocessor::LoadFluxMoments(std::vector<double>& forward_storage,
+                                                      std::vector<double>& adjoint_storage)
 {
+  // A term from the current state is a view of the problem's flux moments, read in place. Reading
+  // a file into the other storage leaves the problem's flux moments unchanged, so the view stays
+  // valid.
+  std::span<const double> forward_phi;
   if (forward_flux_moments_prefix_.empty())
   {
     OpenSnInvalidArgumentIf(do_problem_->IsAdjoint(),
                             "A forward flux-moment file is required when the problem's current "
                             "solution is adjoint.");
-    const auto phi_new = std::as_const(do_problem_->GetPhiNewLocal()).Data();
-    forward_phi.assign(phi_new.begin(), phi_new.end());
+    forward_phi = std::as_const(do_problem_->GetPhiNewLocal()).Data();
   }
   else
+  {
     LBSSolverIO::ReadFluxMoments(*do_problem_,
                                  forward_flux_moments_prefix_,
                                  flux_moments_single_file_,
-                                 forward_phi,
+                                 forward_storage,
                                  FluxSolutionRole::FORWARD,
                                  AdjointFluxOrientation::UNSPECIFIED);
+    forward_phi = forward_storage;
+  }
 
+  std::span<const double> adjoint_phi;
   if (adjoint_flux_moments_prefix_.empty())
   {
     OpenSnInvalidArgumentIf(not do_problem_->IsAdjoint(),
@@ -335,22 +387,25 @@ CrossSectionSensitivityPostprocessor::LoadFluxMoments(std::vector<double>& forwa
     OpenSnInvalidArgumentIf(not do_problem_->IsAdjointSolutionReoriented(),
                             "The current adjoint flux moments are still in solver orientation; "
                             "solve the adjoint problem first.");
-    const auto phi_new = std::as_const(do_problem_->GetPhiNewLocal()).Data();
-    adjoint_phi.assign(phi_new.begin(), phi_new.end());
+    adjoint_phi = std::as_const(do_problem_->GetPhiNewLocal()).Data();
   }
   else
+  {
     LBSSolverIO::ReadFluxMoments(*do_problem_,
                                  adjoint_flux_moments_prefix_,
                                  flux_moments_single_file_,
-                                 adjoint_phi,
+                                 adjoint_storage,
                                  FluxSolutionRole::ADJOINT,
                                  AdjointFluxOrientation::PHYSICAL);
+    adjoint_phi = adjoint_storage;
+  }
 
   OpenSnInvalidArgumentIf(forward_phi.empty() or adjoint_phi.empty(),
                           "scatter and production sensitivities require forward and adjoint flux "
                           "moments.");
   OpenSnInvalidArgumentIf(forward_phi.size() != adjoint_phi.size(),
                           "Forward and adjoint flux moments have different sizes.");
+  return {forward_phi, adjoint_phi};
 }
 
 void
@@ -358,8 +413,8 @@ CrossSectionSensitivityPostprocessor::Execute()
 {
   if (sensitivity_type_ == SensitivityType::SIGMA_T)
   {
-    std::vector<std::vector<double>> forward_psi;
-    std::vector<std::vector<double>> adjoint_psi;
+    AngularFluxTerm forward_psi;
+    AngularFluxTerm adjoint_psi;
     LoadAngularFluxes(forward_psi, adjoint_psi);
 
     for (size_t i = 0; i < cell_local_ids_.size(); ++i)
@@ -372,9 +427,9 @@ CrossSectionSensitivityPostprocessor::Execute()
   }
   else
   {
-    std::vector<double> forward_phi;
-    std::vector<double> adjoint_phi;
-    LoadFluxMoments(forward_phi, adjoint_phi);
+    std::vector<double> forward_storage;
+    std::vector<double> adjoint_storage;
+    const auto [forward_phi, adjoint_phi] = LoadFluxMoments(forward_storage, adjoint_storage);
 
     for (size_t i = 0; i < cell_local_ids_.size(); ++i)
     {
@@ -401,9 +456,9 @@ CrossSectionSensitivityPostprocessor::ApplyKEigenvalueScaling(const double k_eff
                        "The sensitivities are already k-eigenvalue scaled. Call Execute to "
                        "recompute them before scaling again.");
 
-  std::vector<double> forward_phi;
-  std::vector<double> adjoint_phi;
-  LoadFluxMoments(forward_phi, adjoint_phi);
+  std::vector<double> forward_storage;
+  std::vector<double> adjoint_storage;
+  const auto [forward_phi, adjoint_phi] = LoadFluxMoments(forward_storage, adjoint_storage);
 
   ScaleForKEigenvalueSensitivity(k_eff, ComputeFissionDenominator(forward_phi, adjoint_phi));
   k_eigenvalue_scaled_ = true;
@@ -412,18 +467,30 @@ CrossSectionSensitivityPostprocessor::ApplyKEigenvalueScaling(const double k_eff
 std::vector<double>
 CrossSectionSensitivityPostprocessor::ComputeTotalSensitivity(
   const std::vector<std::uint32_t>& cell_local_ids,
-  const std::vector<std::vector<double>>& forward_psi,
-  const std::vector<std::vector<double>>& adjoint_psi) const
+  const AngularFluxTerm& forward_psi,
+  const AngularFluxTerm& adjoint_psi) const
 {
   const auto& grid = do_problem_->GetGrid();
   const auto& discretization = do_problem_->GetSpatialDiscretization();
   const auto& unit_cell_matrices = do_problem_->GetUnitCellMatrices();
-  const auto& groupsets = do_problem_->GetGroupsets();
 
   std::vector<int> group_to_column(do_problem_->GetNumGroups(), -1);
   for (size_t k = 0; k < groups_.size(); ++k)
     group_to_column[groups_[k]] = static_cast<int>(k);
 
+  // A groupset without a selected group contributes nothing, so its values are not read.
+  std::vector<const LBSGroupset*> groupsets;
+  for (const auto& groupset : do_problem_->GetGroupsets())
+    for (unsigned int gsg = 0; gsg < groupset.GetNumGroups(); ++gsg)
+      if (group_to_column[groupset.first_group + gsg] >= 0)
+      {
+        groupsets.push_back(&groupset);
+        break;
+      }
+
+  // The values of one cell and groupset, node > direction > group, reused for every cell.
+  std::vector<double> forward_values;
+  std::vector<double> adjoint_values;
   std::vector<double> local(groups_.size(), 0.0);
   for (const auto cell_id : cell_local_ids)
   {
@@ -432,13 +499,14 @@ CrossSectionSensitivityPostprocessor::ComputeTotalSensitivity(
     const auto& xs = do_problem_->GetBlockID2XSMap().at(cell.block_id);
     const auto& sigma_t = xs->GetSigmaTotal();
 
-    for (const auto& groupset : groupsets)
+    for (const auto* groupset_ptr : groupsets)
     {
-      const auto gs = groupset.id;
-      const auto& uk_man = groupset.psi_uk_man_;
+      const auto& groupset = *groupset_ptr;
       const auto& quadrature = groupset.quadrature;
       const auto num_gs_groups = groupset.GetNumGroups();
       const auto num_gs_angles = quadrature->GetOmegas().size();
+      forward_psi.GatherCell(cell, discretization, groupset, forward_values);
+      adjoint_psi.GatherCell(cell, discretization, groupset, adjoint_values);
 
       // The collision term enters the discrete transport equations through the consistent mass
       // matrix, so the sensitivity is W sum_ij psi^dagger_i M_ij psi_j for each direction and
@@ -452,8 +520,8 @@ CrossSectionSensitivityPostprocessor::ComputeTotalSensitivity(
           const auto M_ij = fe_values.intV_shapeI_shapeJ(i, j);
           for (size_t n = 0; n < num_gs_angles; ++n)
           {
-            const auto dof_i = discretization.MapDOFLocal(cell, i, uk_man, n, 0);
-            const auto dof_j = discretization.MapDOFLocal(cell, j, uk_man, n, 0);
+            const auto offset_i = (i * num_gs_angles + n) * num_gs_groups;
+            const auto offset_j = (j * num_gs_angles + n) * num_gs_groups;
             const auto weight = weight_sum * quadrature->GetWeight(n) * M_ij;
             for (unsigned int gsg = 0; gsg < num_gs_groups; ++gsg)
             {
@@ -462,7 +530,7 @@ CrossSectionSensitivityPostprocessor::ComputeTotalSensitivity(
               if (column < 0)
                 continue;
               double contribution =
-                -weight * adjoint_psi[gs][dof_i + gsg] * forward_psi[gs][dof_j + gsg];
+                -weight * adjoint_values[offset_i + gsg] * forward_values[offset_j + gsg];
               if (relative_)
                 contribution *= sigma_t[g];
               local[column] += contribution;
@@ -481,8 +549,8 @@ CrossSectionSensitivityPostprocessor::ComputeTotalSensitivity(
 std::vector<double>
 CrossSectionSensitivityPostprocessor::ComputeScatterSensitivity(
   const std::vector<std::uint32_t>& cell_local_ids,
-  const std::vector<double>& forward_phi,
-  const std::vector<double>& adjoint_phi) const
+  const std::span<const double> forward_phi,
+  const std::span<const double> adjoint_phi) const
 {
   const auto& grid = do_problem_->GetGrid();
   const auto& unit_cell_matrices = do_problem_->GetUnitCellMatrices();
@@ -588,8 +656,8 @@ CrossSectionSensitivityPostprocessor::GetFissionProductionMatrix(const MultiGrou
 std::vector<double>
 CrossSectionSensitivityPostprocessor::ComputeProductionSensitivity(
   const std::vector<std::uint32_t>& cell_local_ids,
-  const std::vector<double>& forward_phi,
-  const std::vector<double>& adjoint_phi) const
+  const std::span<const double> forward_phi,
+  const std::span<const double> adjoint_phi) const
 {
   const auto& grid = do_problem_->GetGrid();
   const auto& unit_cell_matrices = do_problem_->GetUnitCellMatrices();
@@ -665,7 +733,7 @@ CrossSectionSensitivityPostprocessor::ComputeProductionSensitivity(
 
 double
 CrossSectionSensitivityPostprocessor::ComputeFissionDenominator(
-  const std::vector<double>& forward_phi, const std::vector<double>& adjoint_phi) const
+  const std::span<const double> forward_phi, const std::span<const double> adjoint_phi) const
 {
   const auto& grid = do_problem_->GetGrid();
   const auto& unit_cell_matrices = do_problem_->GetUnitCellMatrices();

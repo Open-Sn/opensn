@@ -36,6 +36,14 @@ A description of the files or sub-directory is given in the table below.
 | ----------------- | ----------- |
 | [XS README](./xs/MGXS_README.md) | Description of the contents of the `xs` directory |
 
+### Numerical Analysis
+
+Files are located in `analysis`.
+
+| File or Directory | Description |
+| ----------------- | ----------- |
+| `cmfd_fourier_analysis.py` | Fourier analysis of CMFD with one sweep per update: convergence rate against coarse-cell thickness (see its docstring) |
+
 ### Angular Quadrature Plotting
 
 Files are located in `ang_quad_plotting`

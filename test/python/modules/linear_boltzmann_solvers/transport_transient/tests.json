@@ -2135,6 +2135,49 @@
     ]
   },
   {
+    "file": "transient_leakage_theta.py",
+    "comment": "ComputeLeakage after a Crank-Nicolson step uses the boundary inflow of its sweeps at t^(n+theta) and rejects a mixed angular flux",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "LEAK_TD_CN_XMIN_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LEAK_TD_CN_OPEN_BALANCE_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LEAK_TD_CN_REFLECTING_OVER_INFLOW=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LEAK_TD_BE_OPEN_BALANCE_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LEAK_TD_BE_REFLECTING_OVER_INFLOW=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LEAK_TD_MIXED_REJECTED=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
     "file": "transient_end_of_step_failure.py",
     "comment": "A step that fails in its final sweeps stops the solver until Initialize replaces the state; a failure in the solve does not",
     "num_procs": 2,

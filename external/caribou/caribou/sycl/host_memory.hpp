@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstddef>  // std::size_t
+#include <new>      // std::bad_alloc
 
 #include "caribou/backend.hpp"
 #include "caribou/sycl/stream.hpp"  // caribou::impl::get_null_stream_handle, caribou::impl::get_owner_stream_handle
@@ -31,6 +32,9 @@ class HostAllocator {
         StreamNativeHandle & null_stream = get_null_stream_handle();
         T * result = ::sycl::malloc_host<T>(n, null_stream);
         null_stream.wait_and_throw();
+        if (result == nullptr) {
+            throw std::bad_alloc();
+        }
         return result;
     }
     void deallocate(T * ptr, std::size_t n) noexcept {

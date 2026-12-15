@@ -88,6 +88,13 @@ public:
   virtual bool AllowsPowerIterationConvergence() const { return true; }
 
   /**
+   * Called by the owning solver when it continues from an iterate that it computed without this
+   * acceleration, such as the update of a failed check without acceleration. A method whose
+   * convergence gate counts its recent updates starts that count again.
+   */
+  virtual void ResetConvergenceHistory() {}
+
+  /**
    * Optional compact convergence information appended to the owning power iteration
    * status line. Acceleration schemes that gate convergence should expose the active
    * gate here so users can tell why PI is still iterating.

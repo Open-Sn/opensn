@@ -1276,6 +1276,28 @@
   },
   {
     "file": "transport_3d_4_cycles_1_gpu.py",
+    "outfileprefix": "transport_3d_4_cycles_1_gpu_threads1",
+    "comment": "3D LinearBSolver Test Extruded-Unstructured Mesh with cycles - PWLD (all-at-once GPU thread pool capped at 1 thread per rank)",
+    "requires_gpu": "True",
+    "num_procs": 4,
+    "env": {"OPENSN_NUM_THREADS": 1},
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Max-value1=",
+        "goldvalue": 5.55349e-01,
+        "abs_tol": 0.0001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Max-value2=",
+        "goldvalue": 4.08422e-10,
+        "abs_tol": 0.0001
+      }
+    ]
+  },
+  {
+    "file": "transport_3d_4_cycles_1_gpu.py",
     "outfileprefix": "transport_3d_4_cycles_1_fused_gpu",
     "comment": "3D LinearBSolver Test Extruded-Unstructured Mesh with cycles - PWLD (fused AAO GPU scheduler)",
     "requires_gpu": "True",
@@ -2781,6 +2803,31 @@
   },
   {
     "file": "transport_fixed_source_verification.py",
+    "comment": "Fixed-source verification: isotropic slab inflow/absorption/outflow vs discrete-ordinates exponentials with PWLD order, 1D/2D/3D two-group infinite medium, arbitrary vs isotropic boundary, and point-source balance (GPU AAH sweeps, all-at-once thread pool capped at 2 threads per rank)",
+    "outfileprefix": "transport_fixed_source_verification_gpu_threads2",
+    "num_procs": 2,
+    "requires_gpu": true,
+    "env": {"OPENSN_NUM_THREADS": 2},
+    "args": [
+      "use_gpus=True"
+    ],
+    "checks": [
+      {"type": "KeyValuePair", "key": "FSV_SLAB_IN_ERR", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "FSV_SLAB_ABS_ERR", "goldvalue": 0, "abs_tol": 5e-06},
+      {"type": "KeyValuePair", "key": "FSV_SLAB_OUT_ERR", "goldvalue": 0, "abs_tol": 5e-05},
+      {"type": "KeyValuePair", "key": "FSV_SLAB_ABS_ORDER", "goldvalue": 2.95, "abs_tol": 0.25},
+      {"type": "KeyValuePair", "key": "FSV_SLAB_OUT_ORDER", "goldvalue": 2.95, "abs_tol": 0.25},
+      {"type": "KeyValuePair", "key": "FSV_ARBITRARY_DIFF", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "FSV_INF_MAX_ERR_1D", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "FSV_INF_MAX_ERR_2D", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "FSV_INF_MAX_ERR_3D", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "FSV_INF_MAX_ERR_2D_AGS", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "FSV_POINT_PROD_ERR", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "FSV_POINT_BALANCE", "goldvalue": 0, "abs_tol": 1e-08}
+    ]
+  },
+  {
+    "file": "transport_fixed_source_verification.py",
     "comment": "Fixed-source verification: isotropic slab inflow/absorption/outflow vs discrete-ordinates exponentials with PWLD order, 1D/2D/3D two-group infinite medium, arbitrary vs isotropic boundary, and point-source balance (GPU CBC sweeps)",
     "outfileprefix": "transport_fixed_source_verification_cbc_gpu",
     "num_procs": 2,
@@ -3246,6 +3293,27 @@
     "args": [
       "case=\"keigen\"",
       "sweep_type=\"AAH\"",
+      "use_gpus=True"
+    ],
+    "checks": [
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_PHI_REPEAT_MATCH=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_LEAKAGE_REPEAT_MATCH=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_VS_DEFAULT_PHI_REL_DIFF=", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_VS_DEFAULT_LEAKAGE_REL_DIFF=", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_RELATIVE_BALANCE=", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_K_REPEAT_MATCH=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_VS_DEFAULT_K_REL_DIFF=", "goldvalue": 0, "abs_tol": 1e-08}
+    ]
+  },
+  {
+    "file": "deterministic_sweeps.py",
+    "comment": "deterministic_sweeps: repeated 2-rank GPU CBC power iterations with CMFD agree bitwise, match the default mode to the k tolerance, and conserve particles",
+    "outfileprefix": "deterministic_sweeps_keigen_cmfd_cbc_gpu",
+    "num_procs": 2,
+    "requires_gpu": true,
+    "args": [
+      "case=\"keigen\"",
+      "sweep_type=\"CBC\"",
       "use_gpus=True"
     ],
     "checks": [
@@ -4077,6 +4145,31 @@
       {"type": "KeyValuePair", "key": "PTYPES_RL_TYPED_ON_UNTYPED_REFUSED=", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "PTYPES_RL_UNTYPED_SAME_BITWISE=", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "PTYPES_RL_SETXSMAP_SPECIES=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "balance_recorded_inflow.py",
+    "comment": "The balance table uses the recorded boundary inflow and boundary types of the solve after the boundary options change",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "BAL_REC_SOURCE_INFLOW_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BAL_REC_INFLOW_AFTER_CHANGE_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BAL_REC_CLOSURE_AFTER_CHANGE=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-9
+      }
     ]
   }
 ]

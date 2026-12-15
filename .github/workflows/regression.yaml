@@ -1,11 +1,17 @@
 name: Regression Tests
 
+# Pull requests and pushes to main start this workflow. The CI machine also starts a nightly run
+# from cron with `gh workflow run regression.yaml -f test_weights=2`, not with GitHub's scheduler.
 on:
-  schedule:
-    - cron: "0 0 * * *"
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      test_weights:
+        description: "run_tests weight classes for the CPU tests: 1 short, 2 intermediate, 3 both"
+        type: choice
+        options: ["1", "2", "3"]
+        default: "1"
   pull_request:
     branches:
       - main
@@ -16,9 +22,9 @@ jobs:
     timeout-minutes: 120
     env:
       # Pull requests, pushes to main, and manual runs run the short CPU tests. The nightly run
-      # runs the intermediate tests. Nightly builds run the short and intermediate tests on every
-      # compiler, and the weekly workflow runs the long tests.
-      TEST_WEIGHTS: ${{ github.event_name == 'schedule' && '2' || '1' }}
+      # passes test_weights=2 to run the intermediate tests. Nightly builds run the short and
+      # intermediate tests on every compiler, and the weekly workflow runs the long tests.
+      TEST_WEIGHTS: ${{ inputs.test_weights || '1' }}
     steps:
       - uses: actions/checkout@v7
       - name: build
@@ -143,6 +149,43 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: regression-failed-test-files-hip
+          path: |
+            test/**/out/*.files
+            doc/source/tutorials/**/out/*.files
+          if-no-files-found: ignore
+          retention-days: 7
+  sycl:
+    runs-on: [self-hosted, cuda]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: build
+        shell: bash
+        run: |
+          module load cuda/13.4.2 opensn/oneapi/2026.2.0
+          arch=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader | head -1 | tr -d .)
+          mkdir build && cd build && cmake -DOPENSN_WITH_SYCL=ON -DSYCL_ARCHITECTURE="nvptx64-nvidia-cuda" \
+            -DSYCL_TARGET_BACKEND="--cuda-gpu-arch=sm_${arch}" -DOPENSN_WITH_PYTHON_MODULE=ON .. && make -j && cd ..
+      - name: test
+        shell: bash
+        run: |
+          module load cuda/13.4.2 opensn/oneapi/2026.2.0
+          mkdir -p "$RUNNER_TEMP/logs"
+          test/run_tests --gpu -d test/python -j 16 -v 1 \
+            --run-log "$RUNNER_TEMP/logs/regression_sycl_log.txt"
+      - name: upload test logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: regression-logs-sycl
+          path: ${{ runner.temp }}/logs/*_log.txt
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: upload failed test files
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: regression-failed-test-files-sycl
           path: |
             test/**/out/*.files
             doc/source/tutorials/**/out/*.files

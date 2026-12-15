@@ -147,9 +147,6 @@ endif()
 if(OPENSN_WITH_HIP AND NOT HIP_ON_NVIDIA)
   message(WARNING "Native AMD HIP builds are not covered by the OpenSn regression CI.")
 endif()
-if(OPENSN_WITH_SYCL)
-  message(WARNING "SYCL builds are not covered by the OpenSn regression CI.")
-endif()
 
 # Python interface
 option(OPENSN_WITH_PYTHON "Build with python support" ON)
@@ -358,12 +355,14 @@ add_library(libopensn SHARED ${LIBOPENSN_SRCS})
 # code paths, one for method = "sweep" and one for method = "ray_trace". They give the same flux,
 # bit for bit, only when the compiler fuses no multiply-add, which it fuses differently in each.
 # The classic Intel compiler keeps contraction under -fp-model=precise; -no-fma turns it off.
+# For the oneAPI compiler, -ffp-contract=off overrides the contraction that -fp-model=precise
+# allows. The override is intended, so its warning is turned off for these files.
 set_source_files_properties(
   framework/mesh/raytrace/hull_segment_tracer.cc
   framework/mesh/raytrace/material_hull.cc
   modules/linear_boltzmann_solvers/uncollided_problem/uncollided_problem.cc
   PROPERTIES
-  COMPILE_OPTIONS "$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang,IntelLLVM>:-ffp-contract=off>;$<$<COMPILE_LANG_AND_ID:CXX,Intel>:-no-fma>")
+  COMPILE_OPTIONS "$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang,IntelLLVM>:-ffp-contract=off>;$<$<COMPILE_LANG_AND_ID:CXX,IntelLLVM>:-Wno-overriding-option>;$<$<COMPILE_LANG_AND_ID:CXX,Intel>:-no-fma>")
 
 if (OPENSN_WITH_GPU)
   if (OPENSN_WITH_CUDA)

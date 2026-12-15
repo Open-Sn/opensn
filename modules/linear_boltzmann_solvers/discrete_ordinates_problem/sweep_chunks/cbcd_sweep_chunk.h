@@ -41,7 +41,7 @@ public:
   using SweepChunk::Sweep;
   void Sweep(const std::vector<std::uint32_t>& cell_local_ids, std::size_t angle_set_id);
 
-  /// Point the kernel arguments at the current angular-flux storage.
+  /// Bind the current mesh, outflow and angular-flux storage for this sweep.
   void BeginSweep() override;
 
   /**

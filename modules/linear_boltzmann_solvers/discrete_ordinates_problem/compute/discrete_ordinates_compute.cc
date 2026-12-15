@@ -32,8 +32,16 @@ ComputeSignedRelativeBalance(const double gain, const double balance)
   return balance == 0.0 ? 0.0 : std::copysign(std::numeric_limits<double>::infinity(), balance);
 }
 
+/**
+ * Integral over boundary face `f` of the incoming angular flux of groupset-local group `g`. The
+ * incoming angular flux is the one the last solve recorded (RecordBoundaryInflow()), which is what
+ * its sweeps used and so matches their outflow tallies. Without a record, it is read from the
+ * boundary as it is now, except that with source moments the sweeps apply no boundary source, so
+ * a boundary that is not reflecting contributes zero.
+ */
 double
-GetInflow(const Cell& cell,
+GetInflow(const DiscreteOrdinatesProblem& do_problem,
+          const Cell& cell,
           const CellMapping& cell_mapping,
           const std::vector<UnitCellMatrices>& unit_cell_matrices,
           const CellFace& face,
@@ -47,6 +55,14 @@ GetInflow(const Cell& cell,
   const auto& int_f_shape_i = fe_vals.intS_shapeI[f];
   const unsigned int num_face_nodes = cell_mapping.GetNumFaceNodes(f);
   const size_t num_angles = quadrature->GetNumAngles();
+  const bool has_record = do_problem.HasBoundaryInflow();
+
+  // A mixed angular flux makes the caller throw after its reduction, so the inflow is not needed.
+  // A step that failed while recording may also have left the record incomplete.
+  if (do_problem.IsAngularFluxMixed())
+    return 0.0;
+  if (not has_record and do_problem.GetOptions().use_src_moments and not boundary.IsReflecting())
+    return 0.0;
 
   double inflow = 0.0;
   for (size_t n = 0; n < num_angles; ++n)
@@ -61,13 +77,33 @@ GetInflow(const Cell& cell,
     for (unsigned int fi = 0; fi < num_face_nodes; ++fi)
     {
       const unsigned int i = cell_mapping.MapFaceNode(f, fi);
-      const double* psi_ptr = boundary.PsiIncoming(cell.local_id, f, fi, n, gs_id, g);
-      const double psi_inc = (psi_ptr != nullptr) ? *psi_ptr : 0.0;
+      double psi_inc = 0.0;
+      if (has_record)
+        psi_inc = do_problem.GetBoundaryInflow(
+          static_cast<unsigned int>(gs_id), cell.local_id, f, fi, static_cast<unsigned int>(n), g);
+      else
+      {
+        const double* psi_ptr = boundary.PsiIncoming(cell.local_id, f, fi, n, gs_id, g);
+        psi_inc = (psi_ptr != nullptr) ? *psi_ptr : 0.0;
+      }
       inflow += mu * weight * int_f_shape_i(i) * psi_inc;
     }
   }
 
   return inflow;
+}
+
+/**
+ * Throws on every rank if the flag that ends `global` after a sum reduction shows that the stored
+ * angular flux mixes two time levels on any rank (IsAngularFluxMixed()).
+ */
+void
+CheckLeakageAngularFluxNotMixed(const std::vector<double>& global)
+{
+  OpenSnInvalidArgumentIf(
+    global.back() > 0.0,
+    "ComputeLeakage: a time step failed after its sweeps began to overwrite the angular flux, so "
+    "the stored solution mixes two time levels. Complete a solve before computing the leakage.");
 }
 
 /**
@@ -171,6 +207,19 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
                          phi_new_vector.ConstBlocks(),
                          APPLY_FIXED_SOURCES | APPLY_AGS_FISSION_SOURCES |
                            APPLY_WGS_FISSION_SOURCES | APPLY_PREVIOUS_PRECURSOR_SOURCES);
+
+  // The boundary inflow is the one the last solve recorded, which is what its sweeps used and so
+  // matches their outflow tallies, with the boundary types of that solve. Without a record, the
+  // boundaries are read as they are now, and with source moments the sweeps applied no boundary
+  // source. A rank with a mixed angular flux skips the record, which a step that failed while
+  // recording may have left incomplete.
+  const bool use_record = do_problem.HasBoundaryInflow() and not do_problem.IsAngularFluxMixed();
+  const auto IsReflecting = [&](const uint64_t bid)
+  {
+    return use_record ? do_problem.GetBoundaryInflowType(bid) == LBSBoundaryType::REFLECTING
+                      : sweep_boundaries.at(bid)->IsReflecting();
+  };
+  const bool boundary_sources_suppressed = not use_record and options.use_src_moments;
 
   // Adjoint absorption per cross-section object, built on first use.
   const bool adjoint = do_problem.IsAdjoint();
@@ -293,7 +342,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
       {
         const auto& bndry = sweep_boundaries.at(face.neighbor_id);
 
-        if (bndry->IsReflecting())
+        if (IsReflecting(face.neighbor_id))
         {
           for (unsigned int g = 0; g < num_groups; ++g)
           {
@@ -309,7 +358,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
             }
           }
         }
-        else
+        else if (not boundary_sources_suppressed)
         {
           for (const auto& groupset : groupsets)
           {
@@ -329,8 +378,20 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
                   for (unsigned int gsg = 0; gsg < groupset.GetNumGroups(); ++gsg)
                   {
                     const auto g = groupset.first_group + gsg;
-                    const double psi =
-                      *bndry->PsiIncoming(cell->local_id, f, fi, n, groupset.id, gsg);
+                    double psi = 0.0;
+                    if (use_record)
+                      psi = do_problem.GetBoundaryInflow(groupset.id,
+                                                         cell->local_id,
+                                                         static_cast<unsigned int>(f),
+                                                         static_cast<unsigned int>(fi),
+                                                         static_cast<unsigned int>(n),
+                                                         gsg);
+                    else
+                    {
+                      const double* incoming =
+                        bndry->PsiIncoming(cell->local_id, f, fi, n, groupset.id, gsg);
+                      psi = incoming != nullptr ? *incoming : 0.0;
+                    }
                     const double inflow = -mu * wt * psi * IntFi_shapeI;
                     local_in_flow += inflow;
                     local_net_in_flow += inflow;
@@ -365,7 +426,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
     for (size_t f = 0; f < cell->faces.size(); ++f)
       if (not cell->faces[f].has_neighbor)
       {
-        const bool reflecting = sweep_boundaries.at(cell->faces[f].neighbor_id)->IsReflecting();
+        const bool reflecting = IsReflecting(cell->faces[f].neighbor_id);
         for (unsigned int g = 0; g < num_groups; ++g)
         {
           const double outflow = outflow_view.Get(f, g);
@@ -1005,8 +1066,16 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem,
         {
           auto g = gsi + gsg;
           local_leakage[gsg] += outflow_view.Get(f, g);
-          local_leakage[gsg] += GetInflow(
-            *cell, cell_mapping, unit_cell_matrices, face, quad, bndry, f, groupset.id, gsg);
+          local_leakage[gsg] += GetInflow(do_problem,
+                                          *cell,
+                                          cell_mapping,
+                                          unit_cell_matrices,
+                                          face,
+                                          quad,
+                                          bndry,
+                                          f,
+                                          groupset.id,
+                                          gsg);
         }
       }
     }
@@ -1017,12 +1086,16 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem,
   for (auto& value : local_leakage)
     value *= measure_scale;
 
-  // Reduce
-  std::vector<double> global_leakage(num_gs_groups, 0.0);
+  // Reduce. The last entry flags a mixed angular flux, which is local, so that every rank learns
+  // from the same reduction whether any rank has it.
+  local_leakage.push_back(do_problem.IsAngularFluxMixed() ? 1.0 : 0.0);
+  std::vector<double> global_leakage(local_leakage.size(), 0.0);
   mpi_comm.all_reduce(local_leakage.data(),
-                      static_cast<int>(num_gs_groups),
+                      static_cast<int>(local_leakage.size()),
                       global_leakage.data(),
                       mpi::op::sum<double>());
+  CheckLeakageAngularFluxNotMixed(global_leakage);
+  global_leakage.pop_back();
 
   return global_leakage;
 }
@@ -1072,8 +1145,16 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem, const std::vector<uint64_t>
           {
             auto group_num = groupset.first_group + g;
             local_leakage[face.neighbor_id][group_num] += outflow_view.Get(f, group_num);
-            local_leakage[face.neighbor_id][group_num] += GetInflow(
-              *cell, cell_mapping, unit_cell_matrices, face, quad, bndry, f, groupset.id, g);
+            local_leakage[face.neighbor_id][group_num] += GetInflow(do_problem,
+                                                                    *cell,
+                                                                    cell_mapping,
+                                                                    unit_cell_matrices,
+                                                                    face,
+                                                                    quad,
+                                                                    bndry,
+                                                                    f,
+                                                                    groupset.id,
+                                                                    g);
           }
         }
       }
@@ -1082,7 +1163,7 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem, const std::vector<uint64_t>
 
   // Serialize in user-requested order
   std::vector<double> local_data;
-  local_data.reserve(boundary_ids.size() * num_groups);
+  local_data.reserve(boundary_ids.size() * num_groups + 1);
   for (const auto& bid : boundary_ids)
   {
     const auto& vec = local_leakage.at(bid);
@@ -1094,10 +1175,13 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem, const std::vector<uint64_t>
   for (auto& value : local_data)
     value *= measure_scale;
 
-  // Reduce
+  // Reduce. The last entry flags a mixed angular flux, which is local, so that every rank learns
+  // from the same reduction whether any rank has it.
+  local_data.push_back(do_problem.IsAngularFluxMixed() ? 1.0 : 0.0);
   auto count = static_cast<const int>(local_data.size());
   std::vector<double> global_data(count, 0.0);
   mpi_comm.all_reduce(local_data.data(), count, global_data.data(), mpi::op::sum<double>());
+  CheckLeakageAngularFluxNotMixed(global_data);
 
   // Unpack in user-requested order
   std::map<uint64_t, std::vector<double>> global_leakage;
