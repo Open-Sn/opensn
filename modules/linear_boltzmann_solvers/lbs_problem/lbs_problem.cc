@@ -1324,6 +1324,13 @@ LBSProblem::CheckParticleTypesCurrent() const
       const std::string hint = " Re-initialize the problem (for example by setting its "
                                "cross-section map again) after changing a material's particle "
                                "types.";
+      // The map is built with the materials (see InitializeMaterials); a problem whose materials
+      // are not initialized yet has none.
+      if (particle_types_.size() != num_groups_)
+        throw std::invalid_argument(GetName() + ": the particle species map has " +
+                                    std::to_string(particle_types_.size()) + " entries for " +
+                                    std::to_string(num_groups_) +
+                                    " groups; the problem's materials are not initialized.");
       std::vector<ParticleType> current;
       try
       {
