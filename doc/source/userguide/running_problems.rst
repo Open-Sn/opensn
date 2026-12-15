@@ -128,16 +128,15 @@ Important restrictions:
 
 * OpenSn must be built with GPU support.
 * Curvilinear discrete ordinates problems do not support GPU acceleration.
-* Time-dependent problems support GPU acceleration only with ``sweep_type="AAH"``.
 * OpenSn uses one GPU per MPI rank.
+* Time-dependent Cartesian problems support GPU acceleration with either sweep type.
 
 Practical guidance:
 
 * First make the problem work on the CPU path.
 * Then enable ``use_gpus=True`` and keep the rest of the input as unchanged as
   possible.
-* If a GPU run fails immediately, check the build configuration, and whether the
-  problem is steady-state or transient.
+* If a GPU run fails immediately, check the build configuration.
 * See :doc:`discrete_ordinates_problems` for GPU AAH and CBC scheduling options.
   See :ref:`gpu-aware-mpi` for MPI buffer support.
 

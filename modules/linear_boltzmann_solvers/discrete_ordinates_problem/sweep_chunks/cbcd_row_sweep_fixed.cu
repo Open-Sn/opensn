@@ -12,7 +12,7 @@ namespace opensn::gpu_kernel
 namespace
 {
 
-template <std::size_t... launch_class>
+template <bool time_dependent, std::size_t... launch_class>
 auto
 RowSweepLaunches(CellType shape, bool packed, std::index_sequence<launch_class...> /*indices*/)
 {
@@ -24,7 +24,9 @@ RowSweepLaunches(CellType shape, bool packed, std::index_sequence<launch_class..
                                &LaunchCBCDFusedSweepAs<launch_class,
                                                        GetRowShapeTraits<type>().nodes,
                                                        type,
-                                                       packed_rows>...};
+                                                       packed_rows,
+                                                       LBSProblem::max_dofs_gpu,
+                                                       time_dependent>...};
                            });
 }
 
@@ -62,7 +64,7 @@ FixedResidentBlocks(std::uint32_t ndofs)
                            { return FixedResidentBlocks<dofs, time_dependent>(indices); });
 }
 
-template <std::size_t... launch_class>
+template <bool time_dependent, std::size_t... launch_class>
 std::array<unsigned int, sizeof...(launch_class)>
 RowResidentBlocks(CellType shape,
                   unsigned int tile_width,
@@ -76,7 +78,7 @@ RowResidentBlocks(CellType shape,
                               GetCBCDResidentBlocksAs<launch_class,
                                                       GetRowShapeTraits<type>().nodes,
                                                       LBSProblem::max_dofs_gpu,
-                                                      false,
+                                                      time_dependent,
                                                       type>(bytes)...};
                           });
 }
@@ -93,10 +95,11 @@ CBCDFixedSweepLaunches(std::uint32_t ndofs, bool time_dependent)
 }
 
 std::array<CBCD_LaunchFunction, CBCD_NUM_LAUNCH_CLASSES>
-CBCDRowSweepLaunches(CellType shape, bool packed)
+CBCDRowSweepLaunches(CellType shape, bool packed, bool time_dependent)
 {
   constexpr auto indices = std::make_index_sequence<CBCD_NUM_LAUNCH_CLASSES>{};
-  return RowSweepLaunches(shape, packed, indices);
+  return time_dependent ? RowSweepLaunches<true>(shape, packed, indices)
+                        : RowSweepLaunches<false>(shape, packed, indices);
 }
 
 std::array<unsigned int, CBCD_NUM_LAUNCH_CLASSES>
@@ -106,9 +109,11 @@ CBCDFixedResidentBlocks(std::uint32_t ndofs, bool time_dependent)
 }
 
 std::array<unsigned int, CBCD_NUM_LAUNCH_CLASSES>
-CBCDRowResidentBlocks(CellType shape, unsigned int tile_width)
+CBCDRowResidentBlocks(CellType shape, unsigned int tile_width, bool time_dependent)
 {
-  return RowResidentBlocks(shape, tile_width, std::make_index_sequence<CBCD_NUM_LAUNCH_CLASSES>{});
+  constexpr auto indices = std::make_index_sequence<CBCD_NUM_LAUNCH_CLASSES>{};
+  return time_dependent ? RowResidentBlocks<true>(shape, tile_width, indices)
+                        : RowResidentBlocks<false>(shape, tile_width, indices);
 }
 
 } // namespace opensn::gpu_kernel

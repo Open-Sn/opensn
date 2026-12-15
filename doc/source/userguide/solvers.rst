@@ -608,13 +608,15 @@ Use it when:
 Supported problems
 ------------------
 
-Transient solves do not currently support curvilinear (RZ or 1D spherical) geometry, adjoint
-mode, or GPU acceleration with ``sweep_type="CBC"``. A problem with any of these is rejected when
-it is created with ``time_dependent=True`` or switched with ``SetTimeDependentMode()``.
+Transient solves do not currently support curvilinear (RZ or 1D spherical) geometry or adjoint
+mode. A problem with either is rejected when it is created with ``time_dependent=True``
+or switched with ``SetTimeDependentMode()``.
 
 With ``use_gpus=True`` and ``sweep_type="AAH"``, the transient sweeps run on the GPU with either
 the all-at-once scheduler or ``options.fused_aao_sweep=True``. They solve the same theta-scheme
-equations as the CPU sweeps, so the two agree to floating-point rounding and iteration tolerance.
+and BDF2 equations as the CPU sweeps, so the two agree to floating-point rounding and iteration
+tolerance.
+The same holds for ``sweep_type="CBC"``, which uses the workers and MPI settings of steady sweeps.
 
 Constructor
 -----------

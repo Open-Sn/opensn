@@ -146,6 +146,53 @@ DirectionCosine(const DirectionView& direction, const FaceView& face)
 }
 
 /**
+ * Get the time absorption for a theta stage. Inverse velocities follow the total cross sections.
+ *
+ * \tparam k Sweep kind.
+ * \param cell Cell view.
+ * \param group_idx Group index in the groupset.
+ * \param args Sweep arguments.
+ * \return Inverse velocity divided by theta and the time step.
+ */
+template <SweepKind k>
+__CRB_DEVICE_FUNC__ double
+TimeAbsorption(const CellView& cell, unsigned int group_idx, const Arguments<k>& args)
+{
+  return cell.total_xs[args.xs_num_groups + args.groupset_start + group_idx] * args.inv_theta_dt;
+}
+
+/**
+ * Add the previous endpoint to the nodal source before applying the mass matrix.
+ * Do nothing if the time term is off or there is no previous angular flux.
+ *
+ * \tparam ndofs Cell DOF count.
+ * \tparam k Sweep kind.
+ * \param s Source of each cell node, updated in place.
+ * \param cell Cell view.
+ * \param angle_group_idx Index of the direction and group pair in the angle set.
+ * \param tau Time absorption from TimeAbsorption.
+ * \param args Sweep arguments.
+ */
+template <std::size_t ndofs, SweepKind k>
+__CRB_DEVICE_FUNC__ void
+AddTimeSource(std::array<double, ndofs>& s,
+              const CellView& cell,
+              unsigned int angle_group_idx,
+              double tau,
+              const Arguments<k>& args)
+{
+  if (args.include_rhs_time_term and args.psi_old != nullptr)
+  {
+    const double* psi_old = args.psi_old + AngularFluxOffset<ndofs, k>(cell, angle_group_idx, args);
+    _Pragma("unroll") for (std::uint32_t i = 0; i < ndofs; ++i)
+    {
+      s[i] += tau * (*psi_old);
+      psi_old += args.flud_data.stride_size;
+    }
+  }
+}
+
+/**
  * Compute the sweep matrix from gradient, mass, and the source term.
  *
  * \tparam ndofs Cell DOF count.
@@ -171,31 +218,16 @@ ComputeGMS(double* sweep_matrix,
            std::uint32_t num_moments,
            const Arguments<k>& args)
 {
-  // get sigmaT
   double sigma_t = cell.total_xs[args.groupset_start + group_idx];
   double tau = 0.0;
   if constexpr (time_dependent)
   {
-    // The inverse velocities follow the total cross sections of the block, which has the carrier's
-    // group count.
-    tau = cell.total_xs[args.xs_num_groups + args.groupset_start + group_idx] * args.inv_theta_dt;
+    tau = TimeAbsorption(cell, group_idx, args);
     sigma_t += tau;
   }
-  // compute source term
   auto s = LoadCellSource<ndofs>(args, cell, direction, group_idx, num_moments);
   if constexpr (time_dependent)
-  {
-    if (args.include_rhs_time_term and args.psi_old != nullptr)
-    {
-      const double* psi_old =
-        args.psi_old + AngularFluxOffset<ndofs, k>(cell, angle_group_idx, args);
-      _Pragma("unroll") for (std::uint32_t i = 0; i < ndofs; ++i)
-      {
-        s[i] += tau * (*psi_old);
-        psi_old += args.flud_data.stride_size;
-      }
-    }
-  }
+    AddTimeSource(s, cell, angle_group_idx, tau, args);
   // add source, transfer and mass contribution
   double* A = sweep_matrix;
   const std::array<double, 4>* GM_data =
@@ -899,8 +931,8 @@ ComputePhi(const double* psi,
 template <std::size_t ndofs, SweepKind k, bool time_dependent = false>
 __CRB_DEVICE_FUNC__ void
 SaveAngularFlux(const double* psi,
-                CellView& cell,
-                const unsigned int& angle_group_idx,
+                const CellView& cell,
+                unsigned int angle_group_idx,
                 const Arguments<k>& args)
 {
   const std::uint64_t offset = AngularFluxOffset<ndofs, k>(cell, angle_group_idx, args);

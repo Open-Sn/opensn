@@ -386,11 +386,10 @@ reproducible. After each sweep, OpenSn recomputes the flux moments and outflows
 on the host from the stored angular flux, in a fixed order: angle sets in
 aggregation order, then their directions. The option applies to every solver and
 to AAH and CBC sweeps. On CPUs this includes time-dependent, CSDA, and
-curvilinear problems. On GPUs it covers the configurations that GPU sweeps
-support: time-dependent problems with ``sweep_type="AAH"``, and neither CSDA nor
-curvilinear problems. It is meant for debugging and for
-comparisons that need identical iteration histories, not as a production
-setting.
+curvilinear problems. On GPUs it covers steady and time-dependent Cartesian
+problems with either sweep type. GPU sweeps do not support CSDA. It is meant for
+debugging and for comparisons that need identical iteration histories, not as a
+production setting.
 
 The option stores the angular flux in host memory, as ``save_angular_flux``
 does, but it does not enable ``save_angular_flux``. Steady-state restart files
@@ -501,10 +500,9 @@ Practical recommendation:
 
 * ``AAH`` remains the default production choice and is the safer option for
   most users.
-* Both ``AAH`` and ``CBC`` support time-dependent (transient) mode on the CPU.
+* Both ``AAH`` and ``CBC`` support time-dependent (transient) mode.
 * Both ``AAH`` and ``CBC`` are available for CPU curvilinear
   :py:class:`pyopensn.solver.DiscreteOrdinatesCurvilinearProblem` solves.
-* GPU transient mode requires ``AAH``.
 
 Problem Modes
 =============
@@ -543,8 +541,8 @@ later.
 Current restrictions:
 
 * both ``"AAH"`` and ``"CBC"`` sweep types support GPU acceleration,
+* both sweep types support time-dependent GPU sweeps,
 * curvilinear problems do not support GPU acceleration,
-* time-dependent problems support GPU acceleration only with ``sweep_type="AAH"``,
 * ``options.fused_aao_sweep=True`` requires ``sweep_type="AAH"``,
 * ``"CBC"`` requires a GPU with double-precision atomic addition and with the
   block size and kernel-argument size of the build. Construction reports an

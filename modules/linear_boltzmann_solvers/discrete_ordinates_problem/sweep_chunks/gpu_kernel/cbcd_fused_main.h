@@ -151,7 +151,6 @@ CBCDSweepBlock(const crb::Index& index,
                const unsigned int thread_idx)
 {
   constexpr bool row_streamed = row_shape != CellType::GHOST;
-  static_assert(not time_dependent or not row_streamed);
   const auto [slot_idx, block] = GetCBCDSlotBlock(launch, block_idx);
   const auto slot = launch.GetSlot(slot_idx);
   auto args = arguments[slot.angle_set_id];
@@ -228,15 +227,15 @@ CBCDSweepBlock(const crb::Index& index,
   }
   else if constexpr (row_streamed)
   {
-    SweepRows<row_shape, SweepKind::CBC, packed_rows>(index,
-                                                      args,
-                                                      cell,
-                                                      direction,
-                                                      cell_edge_data,
-                                                      angle_group_idx,
-                                                      lane.group,
-                                                      num_moments,
-                                                      slot.tile_width);
+    SweepRows<row_shape, SweepKind::CBC, packed_rows, time_dependent>(index,
+                                                                      args,
+                                                                      cell,
+                                                                      direction,
+                                                                      cell_edge_data,
+                                                                      angle_group_idx,
+                                                                      lane.group,
+                                                                      num_moments,
+                                                                      slot.tile_width);
   }
   else
     Sweep<fixed_ndofs, SweepKind::CBC, time_dependent, true>(

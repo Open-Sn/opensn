@@ -125,7 +125,7 @@ GetRowTileWidths(const RowKernelSelection& rows, const GetResidentBlocks& get_re
 }
 
 /**
- * Select the CBC row kernel for one groupset on this rank in steady mode. A row
+ * Select the CBC row kernel for one groupset on this rank in steady or transient mode. A row
  * kernel needs a group of ROW_WAVE_SIZE lanes that execute together, and more than one energy
  * group. Each rank needs a uniform mesh of triangles, quadrilaterals, tetrahedra, pyramids,
  * wedges, or hexahedra. Deterministic sweeps use the same kernels. They sum the flux moments and

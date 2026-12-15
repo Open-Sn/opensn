@@ -213,8 +213,7 @@ CBCDSweepChunk::SelectKernels(const LBSGroupset& groupset)
   const bool uniform = min_num_cell_dofs_ == max_num_cell_dofs_;
   const auto ndofs = uniform ? max_num_cell_dofs_ : CBCD_ALL_CELL_DOFS;
   const auto groups = groupset.GetNumGroups();
-  const auto rows =
-    time_dependent_ ? RowKernelSelection{} : SelectRowKernel(problem_, groups, ndofs);
+  const auto rows = SelectRowKernel(problem_, groups, ndofs);
   const bool row_streamed = rows.tile_width != 0;
   for (auto& plan : angle_set_launches_)
   {
@@ -235,10 +234,12 @@ CBCDSweepChunk::SelectKernels(const LBSGroupset& groupset)
   if (row_streamed)
   {
     name = rows.name;
-    launch_functions_ = CBCDRowSweepLaunches(rows.shape, rows.packed);
+    launch_functions_ = CBCDRowSweepLaunches(rows.shape, rows.packed, time_dependent_);
     for (std::size_t i = 0; i < CBCD_NUM_LAUNCH_CLASSES; ++i)
-      tile_widths_[i] = GetRowTileWidths(
-        rows, [&](unsigned int lanes) { return CBCDRowResidentBlocks(rows.shape, lanes)[i]; });
+      tile_widths_[i] =
+        GetRowTileWidths(rows,
+                         [&](unsigned int lanes)
+                         { return CBCDRowResidentBlocks(rows.shape, lanes, time_dependent_)[i]; });
   }
   else
   {

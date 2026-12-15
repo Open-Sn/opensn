@@ -106,8 +106,8 @@ CBCDFixedSweepLaunches(std::uint32_t ndofs, bool time_dependent);
  * \return Launch function of each size class.
  * \throw std::logic_error If the shape has no row kernel.
  */
-std::array<CBCD_LaunchFunction, CBCD_NUM_LAUNCH_CLASSES> CBCDRowSweepLaunches(CellType shape,
-                                                                              bool packed);
+std::array<CBCD_LaunchFunction, CBCD_NUM_LAUNCH_CLASSES>
+CBCDRowSweepLaunches(CellType shape, bool packed, bool time_dependent);
 
 /**
  * Get the fixed kernel's resident blocks per compute unit by size class (zero on SYCL).
@@ -124,11 +124,12 @@ std::array<unsigned int, CBCD_NUM_LAUNCH_CLASSES> CBCDFixedResidentBlocks(std::u
  *
  * \param shape Cell type with a row kernel.
  * \param tile_width Lanes in one tile.
+ * \param time_dependent Select the transient kernel.
  * \return Resident blocks. Zero for an unused size class, if the kernel cannot run with this tile
  *         width, and on SYCL, which has no query for them.
  * \throw std::logic_error If the shape has no row kernel.
  */
-std::array<unsigned int, CBCD_NUM_LAUNCH_CLASSES> CBCDRowResidentBlocks(CellType shape,
-                                                                        unsigned int tile_width);
+std::array<unsigned int, CBCD_NUM_LAUNCH_CLASSES>
+CBCDRowResidentBlocks(CellType shape, unsigned int tile_width, bool time_dependent);
 
 } // namespace opensn::gpu_kernel
