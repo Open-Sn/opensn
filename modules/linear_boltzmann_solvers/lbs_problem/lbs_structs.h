@@ -105,7 +105,7 @@ struct LBSOptions
   bool fused_aao_sweep = false;
   /// Number of fused runs that may be in flight at once on each rank with fused_aao_sweep.
   unsigned int fused_aao_lanes = 8;
-  /// Number of host threads on each rank for sweep setup, or 0 for the OpenSn thread count.
+  /// Additional cap on the thread budget for sweep setup. Zero uses the full budget.
   unsigned int sweep_setup_threads = 0;
 
   std::string field_function_prefix_option = "prefix";

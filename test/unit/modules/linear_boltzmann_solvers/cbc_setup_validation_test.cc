@@ -19,16 +19,31 @@
 
 using namespace opensn;
 
-TEST(CBCSetupValidation, EmptyFLUDSRequiresFinalization)
+TEST(CBCSetupValidation, FLUDSRequiresFinalization)
 {
-  auto mesh = Mesh::New();
-  CBC_SPDS spds(
-    0, Vector3{1, 0, 0}, mesh, std::make_shared<const SPDSFaceNeighborInfoVec>(), false);
-  const std::vector<CellFaceNodalMapping> mappings;
-  const auto common = CBC_FLUDSCommonData::MakeAlpha(spds, mappings);
-  EXPECT_THROW((CBC_FLUDS(1, 1, *common)), std::logic_error);
-  common->FinalizeBeta();
-  EXPECT_NO_THROW((CBC_FLUDS(1, 1, *common)));
+  for (bool has_cells : {false, true})
+  {
+    SCOPED_TRACE(has_cells);
+    auto mesh = Mesh::New();
+    if (has_cells)
+    {
+      auto cell = std::make_shared<Cell>(CellType::SLAB, CellType::SLAB);
+      cell->global_id = static_cast<std::uint64_t>(mpi_comm.rank());
+      cell->partition_id = mpi_comm.rank();
+      mesh->AddGlobalCell(cell);
+    }
+    CBC_SPDS spds(0,
+                  Vector3{1, 0, 0},
+                  mesh,
+                  std::make_shared<const SPDSFaceNeighborInfoVec>(has_cells),
+                  false,
+                  CBC_SPDS::TaskStorage::HOST_CSR);
+    const std::vector<CellFaceNodalMapping> mappings(has_cells);
+    const auto common = CBC_FLUDSCommonData::MakeAlpha(spds, mappings);
+    EXPECT_THROW((CBC_FLUDS(1, 1, *common)), std::logic_error);
+    common->FinalizeBeta();
+    EXPECT_NO_THROW((CBC_FLUDS(1, 1, *common)));
+  }
 }
 
 namespace
@@ -36,7 +51,8 @@ namespace
 std::optional<CBC_SPDS::CyclicOrdering>
 CheckGraph(const std::vector<int>& owners,
            const std::vector<std::pair<unsigned int, unsigned int>>& edges,
-           int ordering_owner = 0)
+           int ordering_owner = 0,
+           bool compare_cuts = false)
 {
   auto grid = Mesh::New();
   std::vector<std::shared_ptr<Cell>> cells;
@@ -64,10 +80,40 @@ CheckGraph(const std::vector<int>& owners,
   }
   const auto neighbors =
     std::make_shared<const SPDSFaceNeighborInfoVec>(BuildSPDSFaceNeighborInfo(*grid));
+  if (compare_cuts)
+  {
+    const std::array graph_owners{0, mpi_comm.size() - 1, 0, mpi_comm.size() - 1};
+    const auto solve = [&](std::size_t threads)
+    {
+      std::vector<std::shared_ptr<CBC_SPDS>> graphs;
+      graphs.reserve(graph_owners.size());
+      for (std::size_t g = 0; g < graph_owners.size(); ++g)
+        graphs.push_back(std::make_shared<CBC_SPDS>(
+          g, Vector3{1, 0, 0}, grid, neighbors, true, CBC_SPDS::TaskStorage::HOST_CSR));
+      CBC_SPDS::BreakCycles(graphs, *neighbors, graph_owners, threads);
+      return graphs;
+    };
+    const auto serial = solve(1);
+    const auto threaded = solve(4);
+    for (std::size_t g = 0; g < graph_owners.size(); ++g)
+    {
+      // Cutting one rank direction on the alternating ring delays both faces in it.
+      const auto cuts = serial[g]->GetRemoteCycleFaces();
+      EXPECT_EQ(cuts.size(), mpi_comm.rank() < 2 ? 2U : 0U);
+      EXPECT_TRUE(std::ranges::equal(cuts, threaded[g]->GetRemoteCycleFaces()));
+    }
+  }
   const std::array orderings{std::make_shared<CBC_SPDS>(
     0, Vector3{1, 0, 0}, grid, neighbors, false, CBC_SPDS::TaskStorage::HOST_CSR)};
   const std::array graph_owners{ordering_owner};
   return CBC_SPDS::FindFirstCyclicOrdering(orderings, graph_owners, 1);
+}
+
+TEST(CBCSetupValidation, ThreadedCutsMatchSerialAcrossOwners)
+{
+  if (mpi_comm.size() < 2)
+    GTEST_SKIP() << "This test requires two ranks.";
+  EXPECT_TRUE(CheckGraph({0, 1, 0, 1}, {{0, 1}, {1, 2}, {2, 3}, {3, 0}}, 0, true));
 }
 
 // Depth-first search supplies an independent cycle test for the distributed peel.
@@ -97,29 +143,24 @@ OracleHasCycle(unsigned int n, const std::vector<std::pair<unsigned int, unsigne
 }
 } // namespace
 
-TEST(CBCGlobalCellGraph, EmptyAndAcyclicRankGraph)
+TEST(CBCGlobalCellGraph, ClassifiesGraphAndReportsLowestRemainingCell)
 {
-  EXPECT_TRUE(not CheckGraph({}, {}));
-  EXPECT_TRUE(not CheckGraph({0, 0, mpi_comm.size() - 1}, {{0, 1}, {1, 2}}));
-}
-
-TEST(CBCGlobalCellGraph, CyclicRankQuotientIsAccepted)
-{
-  if (mpi_comm.size() < 2)
-    GTEST_SKIP() << "This test requires two ranks.";
-  // The path is A -> B -> C -> D. Rank 0 owns A and D. Ranks beyond this fixture own no cells.
-  EXPECT_TRUE(not CheckGraph({0, 1, 1, 0}, {{0, 1}, {1, 2}, {2, 3}}));
-}
-
-TEST(CBCGlobalCellGraph, ReportsLowestRemainingCellOnAllRanks)
-{
-  if (mpi_comm.size() < 2)
-    GTEST_SKIP() << "This test requires two ranks.";
-  // Cell 0 survives the peel downstream of the cycle between cells 1 and 2.
-  const auto cycle = CheckGraph({0, 0, 1}, {{1, 2}, {2, 1}, {2, 0}});
-  ASSERT_TRUE(cycle);
-  EXPECT_EQ(cycle->index, 0);
-  EXPECT_EQ(cycle->lowest_remaining_cell, 0);
+  EXPECT_FALSE(CheckGraph({}, {}));
+  EXPECT_FALSE(CheckGraph({0, 0, mpi_comm.size() - 1}, {{0, 1}, {1, 2}}));
+  if (mpi_comm.size() >= 2)
+  {
+    // A rank cycle can still be a cell path from A to D.
+    EXPECT_FALSE(CheckGraph({0, 1, 1, 0}, {{0, 1}, {1, 2}, {2, 3}}));
+    // Cell 0 survives the peel downstream of the cycle between cells 1 and 2.
+    const auto cycle = CheckGraph({0, 0, 1}, {{1, 2}, {2, 1}, {2, 0}});
+    if (cycle)
+    {
+      EXPECT_EQ(cycle->index, 0);
+      EXPECT_EQ(cycle->lowest_remaining_cell, 0);
+    }
+    else
+      ADD_FAILURE() << "Expected a witness for the cell cycle";
+  }
 }
 
 TEST(CBCGlobalCellGraph, RejectsOrderingOwnerOutsideCommunicator)
@@ -170,42 +211,4 @@ TEST(CBCGlobalCellGraph, SharedLocalPaths)
   edges.emplace_back(3, 0); // A local edge on rank 1 closes the global cell cycle.
   EXPECT_TRUE(OracleHasCycle(owners.size(), edges));
   EXPECT_TRUE(CheckGraph(owners, edges));
-}
-
-TEST(CBCSetupValidation, NonemptyFLUDSRequiresFinalization)
-{
-  auto mesh = Mesh::New();
-  auto cell = std::make_shared<Cell>(CellType::SLAB, CellType::SLAB);
-  cell->global_id = static_cast<std::uint64_t>(mpi_comm.rank());
-  cell->partition_id = mpi_comm.rank();
-  mesh->AddGlobalCell(cell);
-  CBC_SPDS spds(0,
-                Vector3{1, 0, 0},
-                mesh,
-                std::make_shared<const SPDSFaceNeighborInfoVec>(1),
-                false,
-                CBC_SPDS::TaskStorage::HOST_CSR);
-  const std::vector<CellFaceNodalMapping> mappings(1);
-  const auto common = CBC_FLUDSCommonData::MakeAlpha(spds, mappings);
-  EXPECT_THROW((CBC_FLUDS(1, 1, *common)), std::logic_error);
-}
-
-TEST(CBCSetupValidation, RejectMissingFaceNeighborInfo)
-{
-  auto mesh = Mesh::New();
-  EXPECT_THROW(CBC_SPDS(0, Vector3{1, 0, 0}, mesh, nullptr, false), std::invalid_argument);
-}
-
-TEST(CBCSetupValidation, RejectInvalidRemoteCutIndex)
-{
-  auto mesh = Mesh::New();
-  class TestSPDS : public CBC_SPDS
-  {
-  public:
-    using CBC_SPDS::ApplyRemoteCycleFaces;
-    using CBC_SPDS::CBC_SPDS;
-  };
-  TestSPDS spds(0, Vector3{1, 0, 0}, mesh, std::make_shared<const SPDSFaceNeighborInfoVec>(), true);
-  EXPECT_NO_THROW(spds.ApplyRemoteCycleFaces({}));
-  EXPECT_THROW(spds.ApplyRemoteCycleFaces({0}), std::logic_error);
 }

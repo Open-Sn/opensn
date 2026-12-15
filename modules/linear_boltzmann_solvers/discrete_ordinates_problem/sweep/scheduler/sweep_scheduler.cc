@@ -214,7 +214,7 @@ SweepScheduler::ScheduleAlgoFIFO(SweepChunk& sweep_chunk)
   while (not active.empty() or next != angle_agg_.end())
   {
     bool progressed = false;
-    const auto advance = [&](AngleSet* angle_set)
+    const auto Advance = [&](AngleSet* angle_set)
     {
       const auto status = angle_set->AngleSetAdvance(sweep_chunk, AngleSetStatus::EXECUTE);
       const bool finished = status == AngleSetStatus::FINISHED;
@@ -222,17 +222,21 @@ SweepScheduler::ScheduleAlgoFIFO(SweepChunk& sweep_chunk)
         progressed = true;
       return finished;
     };
-    std::erase_if(active, advance);
+    std::erase_if(active, Advance);
     while (not progressed and next != angle_agg_.end())
     {
       auto* angle_set = (next++)->get();
-      if (not advance(angle_set))
+      if (not Advance(angle_set))
         active.push_back(angle_set);
     }
   }
 
-  // Receive delayed data
+  // Host CBC requires this barrier, because its ordinary messages reuse their tags every sweep. No
+  // rank may start the next sweep while another rank can still receive ordinary messages from this
+  // one.
   opensn::mpi_comm.barrier();
+
+  // Receive delayed data
   bool received_delayed_data = false;
   while (not received_delayed_data)
   {

@@ -29,6 +29,7 @@ public:
    * \param boundaries Sweep boundaries, which must outlive the angle set.
    * \param limits Byte limits for the ordinary and delayed message streams.
    * \param sweep_communicator Sweep communication context, which must outlive the angle set.
+   * \param send_window Rank-local send limit for the groupset's angle sets, or null.
    */
   CBC_AngleSet(std::size_t id,
                const LBSGroupset& groupset,
@@ -37,7 +38,8 @@ public:
                const std::vector<std::size_t>& angle_indices,
                std::map<std::uint64_t, std::shared_ptr<SweepBoundary>>& boundaries,
                CBCMessageLimits limits,
-               const SweepCommunicator& sweep_communicator);
+               const SweepCommunicator& sweep_communicator,
+               std::shared_ptr<SweepSendWindow> send_window = nullptr);
 
   /// Return the CBC asynchronous communicator.
   AsynchronousCommunicator* GetCommunicator() override;

@@ -427,7 +427,10 @@ Reasonable values:
   structure, or acceleration setup needs attention
 
 For ``AAH``, SMM and SCDSA k-eigenvalue acceleration reject ``l_max_its=1``.
-For ``CBC``, they reject ``l_max_its=1`` if delayed angular degrees of freedom exist on any rank.
+For ``CBC``, the restriction applies when the global count of delayed angular
+degrees of freedom is nonzero. This includes both local and remote cycle cuts
+and lagged reflecting boundaries. A rank with no delayed fluxes must use the
+same setting as the other ranks.
 
 What tolerance to choose
 ------------------------

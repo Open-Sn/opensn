@@ -10,7 +10,7 @@ namespace opensn::detail
 {
 
 /// Hash 64-bit words in restart byte order, starting with the least significant byte.
-class CBCLayoutHash
+class LayoutHash
 {
 public:
   void Add(std::uint64_t word) noexcept

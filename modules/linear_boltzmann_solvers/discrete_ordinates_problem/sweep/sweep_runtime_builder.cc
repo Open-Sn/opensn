@@ -24,8 +24,6 @@
 #include <limits>
 #include <optional>
 #include <ranges>
-#include <set>
-#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -323,7 +321,8 @@ AssociateSOsAndDirections(const std::string& problem_name,
       throw std::invalid_argument(problem_name + ": Called with UNDEFINED angle aggregation type");
   }
 
-  return {unique_so_groupings, BuildDirectionToSweepOrderingMap(unique_so_groupings)};
+  auto dir_id_to_so_map = BuildDirectionToSweepOrderingMap(unique_so_groupings);
+  return {std::move(unique_so_groupings), std::move(dir_id_to_so_map)};
 }
 
 void
@@ -877,13 +876,15 @@ CheckCBCNoLagCellGraphs(const SweepRuntime& runtime, std::size_t max_threads, bo
 }
 
 void
-BuildCBCGlobalSweepGraph(const SweepRuntime& runtime, const SPDSFaceNeighborInfoVec& neighbors)
+BuildCBCGlobalSweepGraph(const SweepRuntime& runtime,
+                         const SPDSFaceNeighborInfoVec& neighbors,
+                         std::size_t num_setup_threads)
 {
   std::vector<std::shared_ptr<CBC_SPDS>> orderings;
   std::vector<int> owners;
   orderings = GetCBCSPDSList(runtime, true);
   owners = GetCBCGraphOwners(orderings.size());
-  CBC_SPDS::BreakCycles(orderings, neighbors, owners);
+  CBC_SPDS::BreakCycles(orderings, neighbors, owners, num_setup_threads);
 }
 
 void
@@ -939,13 +940,26 @@ BuildCBCCPUFludsCommonData(SweepRuntime& runtime,
     return;
 
   std::ranges::sort(work, {}, [](const WorkItem& item) { return item.spds->GetId(); });
-  const auto nthreads = SetupThreadCount(max_threads, work.size());
-  log.Log() << "FLUDS construction: " << work.size() << " angles (" << nthreads << " thread(s))";
   result.resize(work.size());
-  ParallelFor(work.size(),
+  std::vector<const CBC_SPDS*> orderings;
+  orderings.reserve(work.size());
+  for (const auto& item : work)
+    orderings.push_back(item.spds.get());
+  const auto leaders = detail::FindCBCReversedOrderings(orderings);
+  const auto groups = detail::GroupByRepresentative(leaders);
+  const auto nthreads = SetupThreadCount(max_threads, groups.size());
+  log.Log() << "FLUDS construction: " << work.size() << " angles (" << nthreads << " thread(s))";
+  ParallelFor(groups.size(),
               nthreads,
-              [&](size_t i)
-              { result[i] = CBC_FLUDSCommonData::MakeAlpha(*work[i].spds, grid_nodal_mappings); });
+              [&](size_t j)
+              {
+                const auto leader = groups[j].front();
+                for (const auto i : groups[j])
+                  result[i] =
+                    CBC_FLUDSCommonData::MakeAlpha(*work[i].spds,
+                                                   grid_nodal_mappings,
+                                                   i == leader ? nullptr : result[leader].get());
+              });
   for (auto& fluds : result)
     fluds->FinalizeBeta();
   for (size_t i = 0; i < work.size(); ++i)
@@ -1017,7 +1031,7 @@ BuildSweepRuntime(const std::string& problem_name,
                  num_setup_threads);
     CheckCBCNoLagCellGraphs(runtime, num_setup_threads, use_gpus);
     if (not use_gpus)
-      BuildCBCGlobalSweepGraph(runtime, *face_neighbor_info);
+      BuildCBCGlobalSweepGraph(runtime, *face_neighbor_info, num_setup_threads);
   }
   else
     OpenSnInvalidArgument("Unsupported sweep type \"" + sweep_type + "\"");

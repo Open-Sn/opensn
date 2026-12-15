@@ -16,7 +16,6 @@
 #include <boost/property_map/property_map.hpp>
 #include <algorithm>
 #include <cassert>
-#include <cmath>
 #include <cstdint>
 #include <iterator>
 #include <limits>
@@ -231,7 +230,7 @@ CBC_SPDS::CBC_SPDS(int id,
   const auto reversed = faces | std::views::transform(ReverseFace);
   orientation_hash_ = boost::hash_range(faces.begin(), faces.end());
   reverse_orientation_hash_ = boost::hash_range(reversed.begin(), reversed.end());
-  BuildTaskList();
+  PublishTasks(MakeTaskList(remote_cycle_faces_));
 }
 
 std::vector<std::pair<std::uint32_t, std::uint32_t>>
@@ -274,12 +273,6 @@ CBC_SPDS::PublishTasks(PendingTasks pending) noexcept
   host_task_graph_ = std::move(pending.host_graph);
   initial_task_dependency_counts_ = std::move(pending.dependency_counts);
   initial_ready_tasks_ = std::move(pending.ready_tasks);
-}
-
-void
-CBC_SPDS::BuildTaskList()
-{
-  PublishTasks(MakeTaskList(remote_cycle_faces_));
 }
 
 CBC_SPDS::PendingTasks
@@ -356,12 +349,6 @@ CBC_SPDS::MakeTaskList(std::span<const std::uint32_t> remote_cuts) const
   if (not host_task_graph_.successor_offsets.empty())
     pending.host_graph = MakeHostTaskGraphFromTasks(pending.tasks);
   return pending;
-}
-
-void
-CBC_SPDS::BuildHostTaskGraph()
-{
-  PublishTasks(MakeHostTaskGraph(remote_cycle_faces_));
 }
 
 CBC_SPDS::PendingTasks

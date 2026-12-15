@@ -5,6 +5,7 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbc_fluds_common_data.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/fluds.h"
+#include "framework/simd/simd_allocator.h"
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -38,17 +39,24 @@ public:
             std::size_t num_angles,
             const CBC_FLUDSCommonData& common_data);
 
+  CBC_FLUDS(const CBC_FLUDS&) = delete;
+
   const CBC_FLUDSCommonData& GetCommonData() const;
 
   /**
-   * Return local upwind cell psi for a mapped face node.
+   * Return a pointer to the first group at an ordinary local incoming face node.
+   * Wait for the upwind cell to finish. Read the values before another face reuses the slot.
    *
-   * \param face_neighbor Local upwind neighbor cell.
-   * \param adj_cell_node Mapped node in the upwind cell.
-   * \param as_ss_idx Angle-set subset index.
-   * \return Local upwind cell psi for the specified node and angle subset.
+   * \param cell_local_id Local downwind cell ID.
+   * \param face_id Incoming face index in the downwind cell.
+   * \param face_node_mapped Face-node index in the upwind cell's node order.
+   * \param as_ss_idx Direction index in the angle set.
+   * \return Pointer to num_groups contiguous values that this FLUDS owns.
    */
-  double* UpwindPsi(const Cell& face_neighbor, unsigned int adj_cell_node, std::size_t as_ss_idx);
+  double* UpwindPsi(std::uint32_t cell_local_id,
+                    unsigned int face_id,
+                    unsigned int face_node_mapped,
+                    std::size_t as_ss_idx) noexcept;
 
   /**
    * Return the old lagged angular flux at a delayed local face node.
@@ -65,14 +73,20 @@ public:
                            std::size_t as_ss_idx);
 
   /**
-   * Return writable outgoing cell psi for a cell node.
+   * Return a pointer to the first group at an ordinary local outgoing face node.
+   * If a slot permits same-cell reuse, obey this rule for each direction and group. Read all
+   * ordinary incoming values before the first outgoing write.
    *
-   * \param cell Local cell.
-   * \param cell_node Local cell node.
-   * \param as_ss_idx Angle-set subset index.
-   * \return Local outgoing cell psi for the specified node and angle subset.
+   * \param cell_local_id Local upwind cell ID.
+   * \param face_id Outgoing face index in the upwind cell.
+   * \param face_node Face-node index in the upwind cell's node order.
+   * \param as_ss_idx Direction index in the angle set.
+   * \return Pointer to num_groups contiguous writable values that this FLUDS owns.
    */
-  double* OutgoingPsi(const Cell& cell, unsigned int cell_node, std::size_t as_ss_idx);
+  double* OutgoingPsi(std::uint32_t cell_local_id,
+                      unsigned int face_id,
+                      unsigned int face_node,
+                      std::size_t as_ss_idx) noexcept;
 
   /**
    * Return writable storage for new lagged angular flux at a delayed local face node.
@@ -109,7 +123,7 @@ public:
    * \param as_ss_idx Direction index in the angle set.
    * \return Pointer to the first group at this node and direction.
    */
-  double* DelayedNLUpwindPsi(const CBC_FLUDSCommonData::DelayedNonlocalFaceInfo& info,
+  double* DelayedNLUpwindPsi(const CBC_FLUDSCommonData::LaggedFace& info,
                              unsigned int face_node_mapped,
                              std::size_t as_ss_idx);
 
@@ -213,38 +227,129 @@ public:
   /**
    * Return the number of angular flux values for an ordinary incoming nonlocal face.
    *
-   * \param incoming_face_slot Valid receiving face slot in finalized common data.
+   * \param cell_local_id Local downwind cell ID.
+   * \param face_id Incoming face index in that cell.
    * \return Face-node count times the group count times the direction count in the angle set.
    */
-  std::size_t GetIncomingNonlocalPsiSize(std::size_t incoming_face_slot) const noexcept;
+  std::size_t GetIncomingNonlocalPsiSize(std::uint32_t cell_local_id, unsigned int face_id) const;
+
+private:
+  /**
+   * Compute the angular flux offset for a face node and angle.
+   *
+   * \param node Face node index.
+   * \param as_ss_idx Angle index in the angle set.
+   * \return Offset of the first group for this node and angle.
+   */
+  std::size_t AngularFluxOffset(std::size_t node, std::size_t as_ss_idx) const noexcept
+  {
+    return node * num_groups_and_angles_ + as_ss_idx * num_groups_;
+  }
 
 protected:
-  std::vector<std::vector<double>> delayed_remote_sends_;
+  std::vector<SimdVector<double>> delayed_remote_sends_;
   /**
    * Shared face metadata from the problem.
    * The problem keeps this metadata valid for the lifetime of this FLUDS.
    */
   const CBC_FLUDSCommonData& common_data_;
-  /// Ordinary local angular flux by cell node.
-  std::vector<double> local_psi_data_;
-  /// Angular flux offsets by local cell.
-  std::vector<std::size_t> cell_psi_start_;
-  /// Contiguous storage for received nonlocal face psi.
-  std::vector<double> incoming_nonlocal_psi_;
-  /// Offsets into received nonlocal face-psi storage.
+  /// Slot bank for ordinary local faces and ordinary incoming nonlocal faces.
+  SimdVector<double> ordinary_psi_data_;
+  /// Ordinary bank offsets in doubles, indexed by logical receive ID.
   std::vector<std::size_t> incoming_nonlocal_psi_offsets_;
   /// Receive epoch for each nonlocal face slot.
   std::vector<std::uint32_t> incoming_psi_epoch_;
   /// Current receive epoch.
   std::uint32_t current_psi_epoch_ = 1;
   /// New bank for lagged angular flux on local faces.
-  std::vector<double> delayed_local_psi_;
+  SimdVector<double> delayed_local_psi_;
   /// Old bank for lagged angular flux on local faces.
-  std::vector<double> delayed_local_psi_old_;
+  SimdVector<double> delayed_local_psi_old_;
   /// New bank for lagged angular flux on incoming nonlocal faces, by delayed source rank.
-  std::vector<std::vector<double>> delayed_prelocI_outgoing_psi_;
+  std::vector<SimdVector<double>> delayed_prelocI_outgoing_psi_;
   /// Old bank for lagged angular flux on incoming nonlocal faces, by delayed source rank.
-  std::vector<std::vector<double>> delayed_prelocI_outgoing_psi_old_;
+  std::vector<SimdVector<double>> delayed_prelocI_outgoing_psi_old_;
 };
+
+inline const CBC_FLUDSCommonData&
+CBC_FLUDS::GetCommonData() const
+{
+  return common_data_;
+}
+
+inline double*
+CBC_FLUDS::UpwindPsi(std::uint32_t cell_local_id,
+                     unsigned int face_id,
+                     unsigned int face_node_mapped,
+                     std::size_t as_ss_idx) noexcept
+{
+  const auto slot_node_offset = common_data_.GetFaceSlotNodeOffset(cell_local_id, face_id);
+  const auto index = AngularFluxOffset(slot_node_offset + face_node_mapped, as_ss_idx);
+  return &ordinary_psi_data_[index];
+}
+
+inline double*
+CBC_FLUDS::DelayedUpwindPsi(std::uint32_t cell_local_id,
+                            unsigned int face_id,
+                            unsigned int face_node_mapped,
+                            std::size_t as_ss_idx)
+{
+  const auto& info = common_data_.GetDelayedLocalFace(cell_local_id, face_id);
+  const auto index = AngularFluxOffset(info.node_offset + face_node_mapped, as_ss_idx);
+  return &delayed_local_psi_old_[index];
+}
+
+inline double*
+CBC_FLUDS::OutgoingPsi(std::uint32_t cell_local_id,
+                       unsigned int face_id,
+                       unsigned int face_node,
+                       std::size_t as_ss_idx) noexcept
+{
+  const auto slot_node_offset = common_data_.GetFaceSlotNodeOffset(cell_local_id, face_id);
+  const auto index = AngularFluxOffset(slot_node_offset + face_node, as_ss_idx);
+  return &ordinary_psi_data_[index];
+}
+
+inline double*
+CBC_FLUDS::DelayedLocalOutgoingPsi(std::uint32_t cell_local_id,
+                                   unsigned int face_id,
+                                   unsigned int face_node,
+                                   std::size_t as_ss_idx)
+{
+  const auto& info = common_data_.GetDelayedLocalFace(cell_local_id, face_id);
+  const auto index = AngularFluxOffset(info.node_offset + face_node, as_ss_idx);
+  return &delayed_local_psi_[index];
+}
+
+inline double*
+CBC_FLUDS::NLUpwindPsi(std::size_t incoming_face_slot,
+                       unsigned int face_node_mapped,
+                       std::size_t as_ss_idx)
+{
+  if (incoming_face_slot == CBC_FLUDSCommonData::INVALID_FACE_SLOT or
+      incoming_psi_epoch_[incoming_face_slot] != current_psi_epoch_)
+    return nullptr;
+
+  const auto slot_offset = incoming_nonlocal_psi_offsets_[incoming_face_slot];
+  return &ordinary_psi_data_[slot_offset + AngularFluxOffset(face_node_mapped, as_ss_idx)];
+}
+
+inline double*
+CBC_FLUDS::DelayedNLUpwindPsi(const CBC_FLUDSCommonData::LaggedFace& info,
+                              unsigned int face_node_mapped,
+                              std::size_t as_ss_idx)
+{
+  auto& psi = delayed_prelocI_outgoing_psi_old_[info.peer_index];
+  const auto index = AngularFluxOffset(info.node_offset + face_node_mapped, as_ss_idx);
+  return &psi[index];
+}
+
+inline double*
+CBC_FLUDS::NLOutgoingPsi(double* psi_nonlocal_outgoing,
+                         std::size_t face_node,
+                         std::size_t as_ss_idx)
+{
+  return psi_nonlocal_outgoing + AngularFluxOffset(face_node, as_ss_idx);
+}
 
 } // namespace opensn

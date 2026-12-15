@@ -3,6 +3,7 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep_parallel_for.h"
 #include <gtest/gtest.h>
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cstddef>
@@ -45,31 +46,22 @@ RunWithFailures(std::size_t count,
   return {};
 }
 
-// Run items 0 to 15. Items 6 and 9 throw. Return the message that ParallelFor reports.
-std::string
-FailedItemMessage(std::size_t num_threads)
-{
-  std::vector<std::atomic<int>> calls(16);
-  return RunWithFailures(16, num_threads, {6, 9}, calls);
-}
 } // namespace
 
-TEST(SweepParallelFor, ReportsTheLowestFailedItemForEachThreadCount)
+TEST(SweepParallelFor, OneWorkerRunsOnCaller)
 {
-  // Item 6 waits before it fails, so item 9 can fail first in time. A report by thread order
-  // or by time gives item 9 in some runs.
-  for (int trial = 0; trial < 20; ++trial)
-  {
-    EXPECT_EQ(FailedItemMessage(1), "item 6");
-    EXPECT_EQ(FailedItemMessage(4), "item 6");
-  }
+  const auto caller = std::this_thread::get_id();
+  ParallelFor(3, 1, [&](std::size_t) { EXPECT_EQ(std::this_thread::get_id(), caller); });
 }
 
 TEST(SweepParallelFor, RunsEachItemOnce)
 {
-  for (std::size_t num_threads = 1; num_threads <= 8; ++num_threads)
+  for (const auto num_threads :
+       std::array<std::size_t, 9>{1, 2, 3, 4, 5, 6, 7, 8, max_test_threads})
     for (const std::size_t count : {std::size_t{0},
                                     std::size_t{1},
+                                    std::size_t{3},
+                                    std::size_t{5},
                                     num_threads - 1,
                                     num_threads,
                                     num_threads + 1,
@@ -80,24 +72,15 @@ TEST(SweepParallelFor, RunsEachItemOnce)
       for (std::size_t item = 0; item < count; ++item)
         EXPECT_EQ(calls[item].load(), 1) << "item " << item << ", " << num_threads << " threads";
     }
-}
 
-TEST(SweepParallelFor, RunsEachItemOnceWithMoreThreadsThanItems)
-{
-  for (const std::size_t count : {1U, 3U, 5U})
-  {
-    std::vector<std::atomic<int>> calls(count);
-    ParallelFor(count, max_test_threads, [&](std::size_t item) { ++calls[item]; });
-    for (const auto& item_calls : calls)
-      EXPECT_EQ(item_calls.load(), 1);
-  }
-}
-
-TEST(SweepParallelFor, ZeroThreadsRunNoItems)
-{
   int calls = 0;
   ParallelFor(5, 0, [&](std::size_t) { ++calls; });
   EXPECT_EQ(calls, 0);
+
+  EXPECT_EQ(SetupThreadCount(0, 5), 1U);
+  EXPECT_EQ(SetupThreadCount(4, 5), 4U);
+  EXPECT_EQ(SetupThreadCount(8, 5), 5U);
+  EXPECT_EQ(SetupThreadCount(4, 0), 0U);
 }
 
 TEST(SweepParallelFor, ClaimsFollowFactoringWithHalfBatches)
@@ -148,30 +131,19 @@ TEST(SweepParallelFor, ReportsTheLowestFailedItemAndRunsTheItemsBelowIt)
             EXPECT_LE(calls[item].load(), 1)
               << "item " << item << ", " << num_threads << " threads";
       }
-}
 
-TEST(SweepParallelFor, RepeatedCallsRunEachItemOnce)
-{
-  const std::size_t count = 97;
+  const std::size_t repeated_items = 97;
   for (int call = 0; call < 50; ++call)
   {
     const std::size_t num_threads = 1 + call % 8;
-    std::vector<std::atomic<int>> calls(count);
+    std::vector<std::atomic<int>> calls(repeated_items);
     if (call % 2 == 0)
     {
-      ParallelFor(count, num_threads, [&](std::size_t item) { ++calls[item]; });
+      ParallelFor(repeated_items, num_threads, [&](std::size_t item) { ++calls[item]; });
       for (const auto& item_calls : calls)
         EXPECT_EQ(item_calls.load(), 1);
     }
     else
-      EXPECT_EQ(RunWithFailures(count, num_threads, {13, 50}, calls), "item 13");
+      EXPECT_EQ(RunWithFailures(repeated_items, num_threads, {13, 50}, calls), "item 13");
   }
-}
-
-TEST(SweepParallelFor, SetupThreadCountStaysInRange)
-{
-  EXPECT_EQ(SetupThreadCount(0, 5), 1U);
-  EXPECT_EQ(SetupThreadCount(4, 5), 4U);
-  EXPECT_EQ(SetupThreadCount(8, 5), 5U);
-  EXPECT_EQ(SetupThreadCount(4, 0), 0U);
 }

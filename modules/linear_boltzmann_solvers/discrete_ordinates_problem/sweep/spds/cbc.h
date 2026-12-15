@@ -7,7 +7,6 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep.h"
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <memory>
 #include <optional>
 #include <set>
@@ -111,10 +110,12 @@ public:
    * \param orderings Sweep orderings to process.
    * \param neighbors Shared face-neighbor cache used to construct every ordering.
    * \param owners Rank assigned to each rank graph, identical on all ranks.
+   * \param max_threads Maximum host setup threads for independent orderings.
    */
   static void BreakCycles(const std::vector<std::shared_ptr<CBC_SPDS>>& orderings,
                           const SPDSFaceNeighborInfoVec& neighbors,
-                          std::span<const int> owners);
+                          std::span<const int> owners,
+                          std::size_t max_threads = 1);
 
   /// First cyclic ordering and one global cell that remains in its unresolved graph.
   struct CyclicOrdering
@@ -264,12 +265,6 @@ protected:
    */
   void ApplyRemoteCycleFaces(std::vector<std::uint32_t> faces);
 
-  /// Build local sweep tasks. Exclude delayed faces from the initial dependency counts.
-  void BuildTaskList();
-
-  /// Build the host CSR without per-cell successor vectors. Check counts against index limits.
-  void BuildHostTaskGraph();
-
   /// Cached neighbor information for every local cell face. All orderings share one copy.
   std::shared_ptr<const SPDSFaceNeighborInfoVec> face_neighbor_info_;
   /// Ordinal that orders CBC collectives and has the same value on all ranks.
@@ -343,10 +338,16 @@ private:
 
   static std::optional<CyclicOrdering>
   ProcessCellGraphs(std::span<const std::shared_ptr<CBC_SPDS>> orderings,
-                    const SPDSFaceNeighborInfoVec& neighbors,
+                    const SPDSFaceNeighborInfoVec* neighbors,
                     std::span<const int> owners,
                     std::size_t max_threads,
                     bool check_only);
+  static std::optional<CyclicOrdering>
+  ProcessCellGraphBatch(std::span<const std::shared_ptr<CBC_SPDS>> orderings,
+                        const SPDSFaceNeighborInfoVec& neighbors,
+                        std::span<const int> owners,
+                        std::size_t max_threads,
+                        bool check_only);
 };
 
 } // namespace opensn
