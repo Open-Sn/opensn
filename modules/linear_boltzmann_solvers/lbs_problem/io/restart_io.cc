@@ -21,6 +21,7 @@
 #include <limits>
 #include <numeric>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 
@@ -682,7 +683,8 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
         SetTimeStep(dt);
         SetTheta(theta);
       });
-    ReadProblemRestartData(file.Id(), allow_transient_initialization_from_steady, false);
+    ReadProblemRestartData(
+      file.Id(), allow_transient_initialization_from_steady, false, std::nullopt);
   }
   else
   {
@@ -711,6 +713,16 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
       same_partition = false;
     // A rank beyond the writers reads the solver's restart data from rank zero's file.
     std::filesystem::path local_writer_path;
+    // After the two common flags come one flag per groupset for a match, for a mismatch, and for
+    // angular data without a stored layout. A writer with no angular data for a groupset, or a
+    // reader with no assigned file, sets none of them.
+    const size_t num_gs = groupsets_.size();
+    OpenSnInvalidArgumentIf(num_gs > (std::numeric_limits<int>::max() - 2) / 3,
+                            GetName() + ": too many groupsets for the restart layout reduction.");
+    const size_t matched_flags = 2;
+    const size_t differed_flags = matched_flags + num_gs;
+    const size_t unverified_flags = differed_flags + num_gs;
+    std::vector<int> local_flags(unverified_flags + num_gs);
     const auto validation_error = CaptureLocalError(
       [&]()
       {
@@ -724,6 +736,11 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
           ThrowInvalidArgumentIf(writer_file.Id() < 0,
                                  GetName() + ": failed to open restart file `" +
                                    writer_path.string() + "`.");
+          unsigned int writer_version = 0;
+          ThrowInvalidArgumentIf(
+            not H5ReadAttribute(writer_file.Id(), "restart_format_version", writer_version) or
+              writer_version != restart_format_version,
+            GetName() + ": format version differs in restart file `" + writer_path.string() + "`.");
           for (size_t i = 0; i < time_attribute_names.size(); ++i)
           {
             const auto* attribute = time_attribute_names[i];
@@ -752,6 +769,16 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
                 generation != header.generation)),
             GetName() + ": restart file `" + writer_path.string() +
               "` is from a different restart than rank zero's restart file.");
+          for (size_t gs = 0; gs < num_gs; ++gs)
+          {
+            const auto status = CheckRestartLayout(writer_file.Id(), groupsets_[gs]);
+            if (status == RestartLayoutStatus::MATCHES)
+              local_flags[matched_flags + gs] = 1;
+            else if (status == RestartLayoutStatus::DIFFERS)
+              local_flags[differed_flags + gs] = 1;
+            else if (status == RestartLayoutStatus::UNVERIFIED)
+              local_flags[unverified_flags + gs] = 1;
+          }
           if (writer_rank == opensn::mpi_comm.rank())
           {
             RestartMeshData local_data;
@@ -763,12 +790,29 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
         }
       });
     // The failure of the checks is carried in the reduction that decides the partition.
-    int local_flags[2] = {validation_error ? 1 : 0, same_partition ? 0 : 1};
-    int global_flags[2] = {0, 0};
-    opensn::mpi_comm.all_reduce(local_flags, 2, global_flags, mpi::op::max<int>());
+    local_flags[0] = validation_error ? 1 : 0;
+    local_flags[1] = same_partition ? 0 : 1;
+    std::vector<int> global_flags(local_flags.size());
+    opensn::mpi_comm.all_reduce(local_flags.data(),
+                                static_cast<int>(local_flags.size()),
+                                global_flags.data(),
+                                mpi::op::max<int>());
     if (global_flags[0] != 0)
       ThrowLocalErrorOnEveryRank<std::invalid_argument>(validation_error);
     same_partition = global_flags[1] == 0;
+    bool layout_matches = true;
+    for (size_t gs = 0; gs < num_gs; ++gs)
+    {
+      const bool matched = global_flags[matched_flags + gs];
+      const bool differed = global_flags[differed_flags + gs];
+      OpenSnInvalidArgumentIf(
+        matched and differed,
+        GetName() + ": inconsistent restart angular quadrature across writer files for groupset " +
+          std::to_string(gs) + ".");
+      if (differed)
+        layout_matches = false;
+    }
+    LBSSolverIO::WarnUnverifiedRestartLayouts(std::span(global_flags).subspan(unverified_flags));
 
     // Every rank wrote the solver's restart data, such as k, to its own file. A rank beyond the
     // writers reads rank zero's.
@@ -840,8 +884,10 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
         SetTheta(theta);
       });
 
-    ReadProblemRestartData(
-      local_writer_file.Id(), allow_transient_initialization_from_steady, not same_partition);
+    ReadProblemRestartData(local_writer_file.Id(),
+                           allow_transient_initialization_from_steady,
+                           not same_partition,
+                           layout_matches);
   }
 
   // Every failure above is raised on every rank, so the ranks agree that the read succeeded. A
@@ -998,6 +1044,15 @@ LBSProblem::WriteRestartData(const RestartDataHook& extra_writer)
   UpdateRestartWriteTime();
   log.Log() << "Wrote restart data. A rank whose rename failed reported it.";
   return true;
+}
+
+void
+LBSSolverIO::WarnUnverifiedRestartLayouts(std::span<const int> unverified)
+{
+  for (size_t gs = 0; gs < unverified.size(); ++gs)
+    if (unverified[gs] != 0)
+      log.Log0Warning() << "Restart has no angular quadrature for groupset " << gs
+                        << ". Verify that directions and groups match.";
 }
 
 bool

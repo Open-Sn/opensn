@@ -906,10 +906,17 @@ LBSProblem::BuildRestartPath(const std::string& path_stem)
   return path;
 }
 
+RestartLayoutStatus
+LBSProblem::CheckRestartLayout(hid_t /*file_id*/, const LBSGroupset& /*gs*/) const
+{
+  return RestartLayoutStatus::NO_DATA;
+}
+
 bool
 LBSProblem::ReadProblemRestartData(hid_t /*file_id*/,
                                    bool /*allow_transient_initialization_from_steady*/,
-                                   bool /*repartitioned*/)
+                                   bool /*repartitioned*/,
+                                   std::optional<bool> /*layout*/)
 {
   return true;
 }

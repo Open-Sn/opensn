@@ -534,9 +534,11 @@ protected:
    * @{
    */
 
+  RestartLayoutStatus CheckRestartLayout(hid_t file_id, const LBSGroupset& gs) const override;
   bool ReadProblemRestartData(hid_t file_id,
                               bool allow_transient_initialization_from_steady,
-                              bool repartitioned) override;
+                              bool repartitioned,
+                              std::optional<bool> layout) override;
   bool WriteProblemRestartData(hid_t file_id) const override;
   /// The CSDA energy slope of each cell and group, and the annihilation source of each coupling.
   std::vector<RestartCellwiseVector> GetRestartCellwiseVectors() override;

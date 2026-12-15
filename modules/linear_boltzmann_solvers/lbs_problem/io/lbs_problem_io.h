@@ -6,6 +6,7 @@
 #include "hdf5.h"
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <optional>
 #include <vector>
@@ -36,6 +37,13 @@ enum class AdjointFluxOrientation : unsigned int
 class LBSSolverIO
 {
 public:
+  /**
+   * Warns once for each groupset whose angular data in the restart files has no stored layout.
+   *
+   * \param unverified One flag per groupset, already reduced over all ranks.
+   */
+  static void WarnUnverifiedRestartLayouts(std::span<const int> unverified);
+
   static bool ReadRestartData(LBSProblem& lbs_problem,
                               const std::function<bool(hid_t)>& extra_reader = {},
                               const std::filesystem::path& read_path = {},

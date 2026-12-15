@@ -33,6 +33,7 @@
 #include <array>
 #include <cassert>
 #include <cmath>
+#include <cstdint>
 #include <iomanip>
 #include <numeric>
 #include <limits>
@@ -45,6 +46,52 @@
 
 namespace opensn
 {
+
+namespace
+{
+
+/// Lagged angular flux of one groupset and the layout fingerprint of its slots.
+struct SavedDelayedPsi
+{
+  std::vector<double> values;
+  std::uint64_t layout = 0;
+};
+
+std::vector<SavedDelayedPsi>
+SaveOldDelayedPsi(std::vector<LBSGroupset>& groupsets)
+{
+  std::vector<SavedDelayedPsi> saved(groupsets.size());
+  for (size_t gs = 0; gs < groupsets.size(); ++gs)
+    if (groupsets[gs].angle_agg)
+    {
+      saved[gs].values = groupsets[gs].angle_agg->GetOldDelayedAngularDOFsAsSTLVector();
+      saved[gs].layout = groupsets[gs].angle_agg->GetDelayedAngularDOFLayoutFingerprint();
+    }
+  return saved;
+}
+
+/**
+ * Restores the lagged angular flux of each groupset whose layout is unchanged on all ranks. A new
+ * layout of the same size can put the values in other slots, so a size check is not sufficient.
+ * Collective, with one reduction for all groupsets.
+ */
+void
+RestoreOldDelayedPsi(std::vector<LBSGroupset>& groupsets, const std::vector<SavedDelayedPsi>& saved)
+{
+  std::vector<int> same_layout(groupsets.size());
+  for (size_t gs = 0; gs < groupsets.size(); ++gs)
+    if (const auto& angle_agg = groupsets[gs].angle_agg)
+      same_layout[gs] =
+        static_cast<int>(saved[gs].values.size() == angle_agg->GetNumDelayedAngularDOFs().first and
+                         saved[gs].layout == angle_agg->GetDelayedAngularDOFLayoutFingerprint());
+  mpi_comm.all_reduce(
+    static_cast<int>(same_layout.size()), same_layout.data(), mpi::op::min<int>());
+  for (size_t gs = 0; gs < groupsets.size(); ++gs)
+    if (same_layout[gs] != 0 and not saved[gs].values.empty())
+      groupsets[gs].angle_agg->SetOldDelayedAngularDOFsFromSTLVector(saved[gs].values);
+}
+
+} // namespace
 
 InputParameters
 DiscreteOrdinatesProblem::GetInputParameters()
@@ -772,7 +819,7 @@ DiscreteOrdinatesProblem::RebuildRuntimeObjects()
 {
   // Rebuilding the boundaries and sweep schedulers zeroes the lagged angular fluxes of reflecting
   // boundaries and sweep cycles. They are solution state (e.g. the steady state a transient starts
-  // from), so restore them when the boundary types, and therefore their layout, are unchanged.
+  // from). Restore them when the boundary types and the slot layouts are unchanged.
   const auto get_boundary_types = [this]
   {
     std::map<uint64_t, LBSBoundaryType> types;
@@ -781,11 +828,7 @@ DiscreteOrdinatesProblem::RebuildRuntimeObjects()
     return types;
   };
   const auto old_boundary_types = get_boundary_types();
-  std::vector<std::vector<double>> saved_delayed_psi_old(groupsets_.size());
-  for (auto& groupset : groupsets_)
-    if (groupset.angle_agg)
-      saved_delayed_psi_old[groupset.id] =
-        groupset.angle_agg->GetOldDelayedAngularDOFsAsSTLVector();
+  const auto saved_delayed_psi_old = SaveOldDelayedPsi(groupsets_);
 
   LBSProblem::RebuildRuntimeObjects();
   InitializeSourceFunction();
@@ -808,18 +851,8 @@ DiscreteOrdinatesProblem::RebuildRuntimeObjects()
   // New time-dependent boundaries are evaluated at time zero; evaluate them at the problem time.
   SetTime(time_);
 
-  if (get_boundary_types() != old_boundary_types)
-    return;
-  for (auto& groupset : groupsets_)
-  {
-    if (not groupset.angle_agg)
-      continue;
-    // Collective on first use; every rank calls it.
-    const auto num_delayed_psi = groupset.angle_agg->GetNumDelayedAngularDOFs().first;
-    const auto& saved = saved_delayed_psi_old[groupset.id];
-    if (not saved.empty() and saved.size() == num_delayed_psi)
-      groupset.angle_agg->SetOldDelayedAngularDOFsFromSTLVector(saved);
-  }
+  if (get_boundary_types() == old_boundary_types)
+    RestoreOldDelayedPsi(groupsets_, saved_delayed_psi_old);
 }
 
 void
@@ -1154,10 +1187,7 @@ DiscreteOrdinatesProblem::ReconstructAngularFluxFromSteadyState(double reconstru
   const auto phi_old_ref = CopyOf(phi_old_local_.Data());
 
   // Rebuilding the solver schemes resets the lagged angular fluxes. Keep the converged ones.
-  std::vector<std::vector<double>> saved_delayed_psi_old(groupsets_.size());
-  for (size_t gs = 0; gs < groupsets_.size(); ++gs)
-    if (groupsets_[gs].angle_agg)
-      saved_delayed_psi_old[gs] = groupsets_[gs].angle_agg->GetOldDelayedAngularDOFsAsSTLVector();
+  const auto saved_delayed_psi_old = SaveOldDelayedPsi(groupsets_);
 
   // A stored psi is the initial transient state. Rebuilding it from phi with the current operator
   // would not reproduce it (e.g. after an XS change or a 1/k-scaled solve). Reconstruct only if
@@ -1175,13 +1205,7 @@ DiscreteOrdinatesProblem::ReconstructAngularFluxFromSteadyState(double reconstru
   const bool have_stored_psi = psi_sum_sq > 0.0;
 
   ReinitializeSolverSchemes();
-  for (size_t gs = 0; gs < groupsets_.size(); ++gs)
-  {
-    auto& angle_agg = groupsets_[gs].angle_agg;
-    if (angle_agg and not saved_delayed_psi_old[gs].empty() and
-        angle_agg->GetOldDelayedAngularDOFsAsSTLVector().size() == saved_delayed_psi_old[gs].size())
-      angle_agg->SetOldDelayedAngularDOFsFromSTLVector(saved_delayed_psi_old[gs]);
-  }
+  RestoreOldDelayedPsi(groupsets_, saved_delayed_psi_old);
 
   if (have_stored_psi)
   {
@@ -2053,7 +2077,8 @@ DiscreteOrdinatesProblem::ResetDerivedSolutionVectors()
 bool
 DiscreteOrdinatesProblem::ReadProblemRestartData(hid_t file_id,
                                                  bool allow_transient_initialization_from_steady,
-                                                 bool repartitioned)
+                                                 bool repartitioned,
+                                                 std::optional<bool> layout)
 {
   // The loaded angular flux has no record of the boundary inflow of the solve that produced it.
   ClearBoundaryInflow();
@@ -2064,7 +2089,8 @@ DiscreteOrdinatesProblem::ReadProblemRestartData(hid_t file_id,
                                                 file_id,
                                                 allow_transient_initialization_from_steady,
                                                 repartitioned,
-                                                angular_flux_replaced);
+                                                angular_flux_replaced,
+                                                layout);
   // The ranks agree on it in the reader. RestartDataRead() acts on it once the rest of the restart,
   // the solver's restart data included, has been read on every rank.
   restart_replaced_angular_flux_ = angular_flux_replaced;
