@@ -99,6 +99,10 @@ inline std::uint32_t get_stream_device(const Stream & stream) {
 
 inline void synchronize(Stream & stream) { check_error(::GPU_API(StreamSynchronize)(stream.get())); }
 
+inline bool try_synchronize(Stream & stream) noexcept {
+    return ::GPU_API(StreamSynchronize)(stream.get()) == ::GPU_API(Success);
+}
+
 inline bool query(Stream & stream) {
     ::GPU_API(Error_t) status = ::GPU_API(StreamQuery)(stream.get());
     if (status == ::GPU_API(Success)) {

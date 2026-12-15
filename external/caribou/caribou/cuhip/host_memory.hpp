@@ -6,6 +6,8 @@
 #pragma once
 
 #include <cstddef>  // std::size_t
+#include <limits>   // std::numeric_limits
+#include <new>      // std::bad_array_new_length
 
 #include "caribou/backend.hpp"
 #include "caribou/cuhip/api.hpp"        // GPU_API
@@ -25,9 +27,13 @@ class HostAllocator {
     template <class U, typename F>
     HostAllocator(const impl::HostAllocator<U, F> & src) noexcept {}
 
+    /** @brief Allocate page-locked memory.*/
     T * allocate(std::size_t n) {
         if (n == 0) {
             return nullptr;
+        }
+        if (n > std::numeric_limits<std::size_t>::max() / sizeof(T)) {
+            throw std::bad_array_new_length();
         }
         T * result = nullptr;
         check_error(::GPU_API(HostAlloc)(reinterpret_cast<void **>(&result), n * sizeof(T), Flag::value));
