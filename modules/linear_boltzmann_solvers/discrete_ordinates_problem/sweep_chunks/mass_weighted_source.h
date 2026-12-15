@@ -99,6 +99,18 @@ public:
   /// Return the workers that compute the source. The holder of the storage uses them.
   SPMD_ThreadPool& GetWorkers() noexcept { return workers_; }
 
+  /// Free unused storage and stop the workers between solves. Return the number of value slots
+  /// freed.
+  std::size_t FreeUnused()
+  {
+    if (holder_)
+      return 0;
+    workers_.Stop();
+    const auto capacity = values_.capacity();
+    SimdVector<double>().swap(values_);
+    return capacity;
+  }
+
 private:
   SimdVector<double> values_;
   SPMD_ThreadPool workers_;
