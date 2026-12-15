@@ -33,7 +33,7 @@ ElseRunsForInvalidArgument(bool select, bool fail)
 
 } // namespace
 
-TEST(ErrorMacrosTest, ElseAfterConditionalErrorBelongsToEnclosingIf)
+TEST(ErrorMacrosTest, ConditionalErrorBehavesAsOneLazyStatement)
 {
   EXPECT_TRUE(ElseRunsForLogicalError(false, false));
   EXPECT_TRUE(ElseRunsForLogicalError(false, true));
@@ -44,10 +44,7 @@ TEST(ErrorMacrosTest, ElseAfterConditionalErrorBelongsToEnclosingIf)
   EXPECT_TRUE(ElseRunsForInvalidArgument(false, true));
   EXPECT_FALSE(ElseRunsForInvalidArgument(true, false));
   EXPECT_THROW(ElseRunsForInvalidArgument(true, true), std::invalid_argument);
-}
 
-TEST(ErrorMacrosTest, MessageIsBuiltOnlyWhenConditionHolds)
-{
   int messages = 0;
   const auto message = [&messages]
   {

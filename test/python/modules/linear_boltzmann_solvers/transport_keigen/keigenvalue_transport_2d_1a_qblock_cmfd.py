@@ -7,6 +7,9 @@
 Test: Final k-eigenvalue: 0.5969127
 """
 
+# Power iteration and CMFD target the same k = 0.5969127. The host AAH regression allows 1e-06
+# absolute error for iteration and rounding differences.
+
 import os
 import sys
 

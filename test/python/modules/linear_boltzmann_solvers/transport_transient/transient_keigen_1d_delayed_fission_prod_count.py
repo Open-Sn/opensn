@@ -7,7 +7,10 @@
 Same physics (prompt + delayed) but with 1 vs 2 precursors should
 yield the same steady-state total fission production. This test
 fails if delayed production is over-counted per precursor.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The precursor production invariant determines the pass flag. The flag must match exactly.
 
 import os
 import sys
@@ -59,6 +62,7 @@ def solve_and_get_fission_prod(xs_path):
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     ksolver = PowerIterationKEigenSolver(problem=phys, max_iters=200, k_tol=1.0e-12)

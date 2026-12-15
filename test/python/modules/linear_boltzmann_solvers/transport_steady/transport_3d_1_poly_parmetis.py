@@ -4,8 +4,12 @@
 """
 3D Transport test with Vacuum and Incident-isotropic BC.
 SDM: PWLD
-Test: Max-value=0.49903 and 7.18243e-4
+Test: Max-value=0.52745 and 3.76339e-4
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The two flux maxima are 0.52745 and 3.76339e-4. The host AAH regression allows 0.0001 absolute
+# error for iteration and rounding differences.
 
 import os
 import sys
@@ -89,6 +93,7 @@ if __name__ == "__main__":
              "type": "isotropic",
              "group_strength": bsrc},
         ],
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
     ss_solver = SteadyStateSourceSolver(problem=phys)
     ss_solver.Initialize()

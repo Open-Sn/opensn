@@ -33,7 +33,11 @@ moments read again, the one-group adjoint is the forward flux.
     of phi from 2 before the switch and after reading the moments again (0 to the solver tolerance).
   MODE_SWITCH_SRC_MOMENTS_CLEARED: 1 when the adjoint solve without new moments raises ValueError.
 With use_gpus=True the sweeps run on the GPU, so the mode switches also rebuild the device data.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The reflecting limit checks the flux independently of the boundary switch. The 1e-10 limit
+# allows for iteration and roundoff errors.
 
 import os
 import sys
@@ -107,6 +111,7 @@ if __name__ == "__main__":
                 "verbose_outer_iterations": False,
             },
             **({"use_gpus": True} if USE_GPUS else {}),
+            sweep_type=globals().get("sweep_type", "AAH"),
         )
 
     def solve(problem):

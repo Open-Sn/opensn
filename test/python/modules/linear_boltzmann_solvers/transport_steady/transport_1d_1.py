@@ -4,7 +4,12 @@
 """
 1D PWLD transport test with vacuum and incident-isotropic boundary conditions
 Test: Max-value=0.49903 and 7.18243e-4
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The PWLD slab regression maxima are 0.49903 and 7.18243e-4. Use the original CBC absolute limits
+# of 1e-5 and 1e-8 on both sweep types. They allow for rounding and iteration error at the scale
+# of each maximum.
 
 import math
 import os
@@ -90,6 +95,7 @@ if __name__ == "__main__":
         boundary_conditions=[
             {"name": "zmin", "type": "isotropic", "group_strength": bsrc},
         ],
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
     ss_solver = SteadyStateSourceSolver(problem=phys, max_ags_iterations=1)
     ss_solver.Initialize()
