@@ -24,7 +24,6 @@ using ScopedBlockOverride = GroupsetBlockedVector::ScopedBlockOverride;
 /// Three blocks, the middle one empty, as on a groupset whose block a rank does not hold.
 const std::vector<std::size_t> kBlockSizes = {3, 0, 5};
 
-/// Fills the blocks of `vector` with 1, 2, 3, ... in storage order. The pad entries stay zero.
 void
 FillWithIndices(GroupsetBlockedVector& vector)
 {
@@ -34,7 +33,6 @@ FillWithIndices(GroupsetBlockedVector& vector)
       entry = value++;
 }
 
-/// `index` rounded up to a multiple of the block alignment, computed here independently.
 std::size_t
 Aligned(std::size_t index)
 {
@@ -42,7 +40,6 @@ Aligned(std::size_t index)
   return (index + alignment - 1) / alignment * alignment;
 }
 
-/// True when whole-vector index `index` of `vector` is in no block.
 bool
 IsPad(const GroupsetBlockedVector& vector, std::size_t index)
 {
@@ -439,19 +436,9 @@ TEST(GroupsetBlockedVectorTest, BlocksStartOnSimdBoundariesAndPadsStayZero)
   check(4.0);
   vector.ReserveTail(5);
   check(4.0);
-  vector.Resize(block_sizes);
-  check(0.0);
-}
-
-TEST(GroupsetBlockedVectorTest, BlockViewsHaveTheExactBlockSize)
-{
-  // A solver aliases one block as a vector of its groupset's unknowns, so a block view must not
-  // include pad entries.
-  const std::vector<std::size_t> block_sizes = {3, 5, 1};
-  GroupsetBlockedVector vector(block_sizes);
-  vector.ReserveTail(2);
   for (std::size_t b = 0; b < block_sizes.size(); ++b)
   {
+    // A solver aliases one block, including neither pad entries nor reserved tail.
     EXPECT_EQ(vector.Block(b).size(), block_sizes[b]);
     EXPECT_EQ(vector.OwnedBlock(b).size(), block_sizes[b]);
     EXPECT_EQ(vector.ConstBlocks().Block(b).size(), block_sizes[b]);
@@ -461,8 +448,10 @@ TEST(GroupsetBlockedVectorTest, BlockViewsHaveTheExactBlockSize)
     EXPECT_THROW(ScopedBlockOverride(vector, b, std::span<double>(with_pad)),
                  std::invalid_argument);
   }
-  // The tail follows the last block directly.
-  const auto with_tail = vector.OwnedBlockWithTail(2, 2);
-  EXPECT_EQ(with_tail.data(), vector.OwnedBlock(2).data());
-  EXPECT_EQ(with_tail.size(), block_sizes[2] + 2);
+  const auto last = block_sizes.size() - 1;
+  const auto with_tail = vector.OwnedBlockWithTail(last, 2);
+  EXPECT_EQ(with_tail.data(), vector.OwnedBlock(last).data());
+  EXPECT_EQ(with_tail.size(), block_sizes[last] + 2);
+  vector.Resize(block_sizes);
+  check(0.0);
 }
