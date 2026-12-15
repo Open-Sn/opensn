@@ -24,7 +24,7 @@ public:
       wgs_solvers_(std::move(wgs_solvers)),
       max_iterations_(100),
       tolerance_(1.0e-6),
-      pointwise_convergence_(true),
+      convergence_check_(AGSConvergenceCheck::RESIDUAL),
       groupset_order_(AGSGroupsetOrder::ASCENDING),
       verbose_(true)
   {
@@ -52,10 +52,9 @@ public:
 
   void SetMaxIterations(unsigned int max_iterations) { max_iterations_ = max_iterations; }
 
-  /// True when the convergence test uses the pointwise relative change, false for the L2 change.
-  bool IsPointwiseConvergence() const { return pointwise_convergence_; }
+  AGSConvergenceCheck GetConvergenceCheck() const { return convergence_check_; }
 
-  void SetPointwiseConvergence(bool pointwise) { pointwise_convergence_ = pointwise; }
+  void SetConvergenceCheck(AGSConvergenceCheck check) { convergence_check_ = check; }
 
   AGSGroupsetOrder GetGroupsetOrder() const { return groupset_order_; }
 
@@ -68,7 +67,7 @@ private:
   std::vector<std::shared_ptr<LinearSolver>> wgs_solvers_;
   unsigned int max_iterations_;
   double tolerance_;
-  bool pointwise_convergence_;
+  AGSConvergenceCheck convergence_check_;
   AGSGroupsetOrder groupset_order_;
   bool verbose_;
   IterationSummary last_solve_;

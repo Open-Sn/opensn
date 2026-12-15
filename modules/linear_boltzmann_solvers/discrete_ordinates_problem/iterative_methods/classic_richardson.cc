@@ -16,7 +16,10 @@
 #include "framework/utils/caliper_scopes.h"
 #include "framework/runtime.h"
 #include "caliper/cali.h"
+#include <algorithm>
+#include <limits>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -65,6 +68,7 @@ ClassicRichardson::Solve()
   auto& groupset = gs_context_ptr->groupset;
   auto& do_problem = gs_context_ptr->do_problem;
   gs_context_ptr->last_solve = {};
+  gs_context_ptr->initial_residual = -1.0;
   const auto scope = gs_context_ptr->GetLHSSourceScope() | gs_context_ptr->GetRHSSourceScope();
   psi_old_ = groupset.angle_agg->GetOldDelayedAngularDOFsAsSTLVector();
   const auto block = do_problem.GetFluxBlock(groupset);
@@ -79,7 +83,14 @@ ClassicRichardson::Solve()
     return phi_change_;
   };
 
-  ConvergenceRateEstimator rate_estimator;
+  // A solve continues the iteration of the earlier solves of the groupset, so it tests its first
+  // change at their rate. Without that rate, a first change below the tolerance would pass
+  // although the error is that change divided by 1 - rho.
+  ConvergenceRateEstimator rate_estimator(last_rate_);
+  // Latest rate measured from a change above round-off. Changes at round-off give no rate.
+  std::optional<double> measured_rate;
+  double first_pw_phi_change = 0.0;
+  double first_pw_psi_change = 0.0;
   double last_pw_phi_change = 0.0;
   bool converged = false;
   unsigned int num_iterations = 0;
@@ -145,9 +156,17 @@ ClassicRichardson::Solve()
     double pw_phi_change = ComputePointwisePhiChange(do_problem, groupset.id);
     last_pw_phi_change = pw_phi_change;
     const double rho = rate_estimator.Update(pw_phi_change);
+    if (rate_estimator.HasRate() and
+        pw_phi_change >= ConvergenceRateEstimator::kRoundoffRelativeChange)
+      measured_rate = rho;
 
     psi_new_ = groupset.angle_agg->GetNewDelayedAngularDOFsAsSTLVector();
     double pw_psi_change = ComputePointwisePsiChange(do_problem, groupset, psi_new_, psi_old_);
+    if (k == 0)
+    {
+      first_pw_phi_change = pw_phi_change;
+      first_pw_psi_change = pw_psi_change;
+    }
 
     if (rate_estimator.Converged(groupset.residual_tolerance) and
         (pw_psi_change <
@@ -181,11 +200,36 @@ ClassicRichardson::Solve()
   }
   CALI_CXX_MARK_LOOP_END(wgs_iteration);
 
+  // The change of the first iteration is the residual of the initial iterate. The test above
+  // compares the scalar-flux change with the tolerance times 1 - rho, so the change is divided by
+  // 1 - rho to put it in the measure of the tolerance. A solve too short to measure the rate uses
+  // the rate of an earlier solve, as its test did, and a groupset that has never measured one uses
+  // the unscaled change. A rate estimate of 1 shows no contraction in the last two ratios. It does
+  // not prove that the iteration does not contract, but the change then bounds no error, so the
+  // residual is infinite. The rate kept is the latest one measured from a
+  // change above round-off, since changes at round-off give no rate. A solve that stalled above
+  // round-off therefore keeps its rate of 1 even if a later change falls to round-off. A change at
+  // round-off passes the test regardless of the rate and is not scaled. The lagged angular flux
+  // change is tested without the rate. A solve that made no iteration measured nothing, so its
+  // residual is infinite.
+  constexpr double roundoff = ConvergenceRateEstimator::kRoundoffRelativeChange;
+  if (measured_rate)
+    last_rate_ = *measured_rate;
+  double scaled_phi_change = first_pw_phi_change;
+  if (first_pw_phi_change >= roundoff)
+    scaled_phi_change = last_rate_ < 1.0 ? first_pw_phi_change / (1.0 - last_rate_)
+                                         : std::numeric_limits<double>::infinity();
+  gs_context_ptr->initial_residual = num_iterations > 0
+                                       ? std::max(scaled_phi_change, first_pw_psi_change)
+                                       : std::numeric_limits<double>::infinity();
+
   gs_context_ptr->last_solve.num_iterations = num_iterations;
   gs_context_ptr->last_solve.status = IterationStatusFromSolve(converged, true);
   gs_context_ptr->last_solve.detail = converged ? "pointwise_converged" : "iteration_limit";
   gs_context_ptr->last_solve.metric_name = "phi_change";
   gs_context_ptr->last_solve.metric_value = last_pw_phi_change;
+  if (rate_estimator.HasRate())
+    gs_context_ptr->last_solve.rate = rate_estimator.GetRate();
 
   if (verbose_ and (gs_context_ptr->last_solve.status == IterationStatus::FAILED or
                     gs_context_ptr->last_solve.status == IterationStatus::LIMIT))

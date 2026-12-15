@@ -14,10 +14,12 @@
 #include <petscksp.h>
 #include "caliper/cali.h"
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace opensn
 {
@@ -218,6 +220,7 @@ WGSLinearSolver::PreSolveCallback()
 {
   auto gs_context_ptr = std::dynamic_pointer_cast<WGSContext>(context_ptr_);
   gs_context_ptr->last_solve = {};
+  gs_context_ptr->initial_residual = -1.0;
   gs_context_ptr->PreSolveCallback();
 }
 
@@ -279,6 +282,18 @@ WGSLinearSolver::SetRHS()
                        ? gs_context_ptr->GetRHSSourceScope() | gs_context_ptr->GetLHSSourceScope()
                        : gs_context_ptr->GetRHSSourceScope() | ZERO_INCOMING_DELAYED_PSI;
   Vec rhs = single_richardson ? x_ : b_;
+  // A single Richardson iteration sweeps the initial iterate in place, so it is kept to measure the
+  // change of the sweep, which is the residual of the initial iterate. It needs its own storage:
+  // the work vector views the source scratch, which the sources overwrite.
+  std::vector<double> initial_iterate;
+  if (single_richardson)
+  {
+    ScopedVecArray<true> x_checkout(x_);
+    PetscInt local_size = 0;
+    OpenSnPETScCall(VecGetLocalSize(x_, &local_size));
+    initial_iterate.assign(x_checkout.Get(), x_checkout.Get() + local_size);
+    x_checkout.Restore();
+  }
 
   auto& phi_new = do_problem.GetPhiNewLocal();
   const auto block = do_problem.GetFluxBlock(groupset);
@@ -321,6 +336,32 @@ WGSLinearSolver::SetRHS()
 
   // Compute RHS norm
   OpenSnPETScCall(VecNorm(rhs, NORM_2, &gs_context_ptr->rhs_norm));
+  if (not single_richardson)
+  {
+    // With a zero initial guess the residual is the right-hand side. PETSc solves a zero
+    // right-hand side without calling the convergence test, so this value then stands.
+    PetscBool nonzero_guess = PETSC_FALSE;
+    OpenSnPETScCall(KSPGetInitialGuessNonzero(ksp_, &nonzero_guess));
+    if (not nonzero_guess)
+      gs_context_ptr->initial_residual = gs_context_ptr->rhs_norm > 0.0 ? 1.0 : 0.0;
+  }
+  else
+  {
+    double local_sum = 0.0;
+    {
+      ScopedVecArray<true> x_checkout(x_);
+      const PetscScalar* x = x_checkout.Get();
+      for (std::size_t i = 0; i < initial_iterate.size(); ++i)
+        local_sum += (x[i] - initial_iterate[i]) * (x[i] - initial_iterate[i]);
+      x_checkout.Restore();
+    }
+    double global_sum = 0.0;
+    mpi_comm.all_reduce(local_sum, global_sum, mpi::op::sum<double>());
+    const double change_norm = std::sqrt(global_sum);
+    gs_context_ptr->initial_residual = gs_context_ptr->rhs_norm > 0.0
+                                         ? change_norm / gs_context_ptr->rhs_norm
+                                         : (change_norm > 0.0 ? 1.0 : 0.0);
+  }
 
   // Compute precondition RHS norm
   PC pc = nullptr;
@@ -351,6 +392,10 @@ WGSLinearSolver::PostSolveCallback()
     gs_context_ptr->last_solve.num_iterations = static_cast<unsigned int>(its);
     gs_context_ptr->last_solve.status = KSPReasonToIterationStatus(reason);
     gs_context_ptr->last_solve.detail = GetPETScConvergedReasonstring(reason);
+    // PETSc ends a solve whose initial residual is exactly zero before it calls the convergence
+    // test, so the test did not record that residual.
+    if (gs_context_ptr->initial_residual < 0.0 and its == 0 and reason == KSP_CONVERGED_ATOL)
+      gs_context_ptr->initial_residual = 0.0;
     if (report_nonfatal and (gs_context_ptr->last_solve.status == IterationStatus::FAILED or
                              gs_context_ptr->last_solve.status == IterationStatus::LIMIT))
     {

@@ -97,7 +97,7 @@ protected:
 private:
   unsigned int max_ags_iterations_;
   double ags_tolerance_;
-  bool ags_pointwise_convergence_;
+  AGSConvergenceCheck ags_convergence_check_;
   AGSGroupsetOrder ags_groupset_order_;
 
 public:

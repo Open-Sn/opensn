@@ -31,6 +31,14 @@ enum class AGSGroupsetOrder
   AUTO = 2        ///< Ascending in forward mode and descending in adjoint mode.
 };
 
+/// Convergence check of the across-groupset iteration.
+enum class AGSConvergenceCheck
+{
+  RESIDUAL = 0,  ///< Largest residual of the iterate that a groupset solve starts from.
+  POINTWISE = 1, ///< Largest change of any flux moment relative to the local flux.
+  L2 = 2         ///< Absolute L2 norm of the change of all flux moments.
+};
+
 enum class PhiSTLOption
 {
   PHI_OLD = 1,
