@@ -244,8 +244,7 @@ ApplyEnergyOrdered(DiscreteOrdinatesProblem& do_problem,
       {
         const auto& xs = *block_id_to_xs_map.at(cell->block_id);
         const auto csda_data = MakeCSDAMaterialData(xs, energy);
-        const bool slows_down =
-          IsCSDAActive(csda_data, gsi + g) and IsCSDAActive(csda_data, gsi + g - 1);
+        const bool slows_down = HasCSDAInflow(csda_data, gsi + g);
         const double feed =
           slows_down ? (*csda_data.stopping_power)[gsi + g - 1] / (*csda_data.delta_e)[gsi + g - 1]
                      : 0.0;

@@ -1,5 +1,35 @@
 [
   {
+    "file": "csda_adjacent_species.py",
+    "comment": "Slowing current terminates at the electron cutoff before adjacent positrons",
+    "num_procs": 1,
+    "weight_class": "short",
+    "outfileprefix": "csda_adjacent_species_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CSDA_ADJACENT_MAX_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      }
+    ]
+  },
+  {
+    "file": "csda_adjacent_species.py",
+    "comment": "Slowing current terminates at the electron cutoff before adjacent positrons",
+    "num_procs": 2,
+    "weight_class": "short",
+    "outfileprefix": "csda_adjacent_species_np2",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CSDA_ADJACENT_MAX_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      }
+    ]
+  },
+  {
     "file": "csda_void.py",
     "num_procs": 1,
     "outfileprefix": "csda_void_np1",

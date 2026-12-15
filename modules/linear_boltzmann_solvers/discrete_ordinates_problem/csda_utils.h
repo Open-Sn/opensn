@@ -17,16 +17,24 @@ namespace opensn
 
 /**
  * Returns contiguous ranges of groups whose stopping power is nonzero in at least one material,
- * as half-open [begin, end) ranges ordered from high to low energy.
+ * as half-open [begin, end) ranges ordered from high to low energy within each species.
  */
 inline std::vector<std::pair<unsigned int, unsigned int>>
 FindCSDAProblemChargedGroupRanges(const BlockID2XSMap& xs_map, const unsigned int num_groups)
 {
   std::vector<bool> active(num_groups, false);
+  std::vector<ParticleType> species(num_groups, ParticleType::UNKNOWN);
   for (const auto& [_, xs] : xs_map)
+  {
+    const auto& types = xs->GetParticleTypes();
     for (const auto& [begin, end] : xs->GetStoppingPowerGroupRanges())
       for (auto g = begin; g < std::min(end, num_groups); ++g)
+      {
         active[g] = true;
+        if (g < types.size() and types[g] != ParticleType::UNKNOWN)
+          species[g] = types[g];
+      }
+  }
 
   std::vector<std::pair<unsigned int, unsigned int>> ranges;
   unsigned int g = 0;
@@ -38,7 +46,7 @@ FindCSDAProblemChargedGroupRanges(const BlockID2XSMap& xs_map, const unsigned in
       break;
 
     const unsigned int begin = g;
-    while (g < active.size() and active[g])
+    while (g < active.size() and active[g] and species[g] == species[begin])
       ++g;
     ranges.emplace_back(begin, g);
   }

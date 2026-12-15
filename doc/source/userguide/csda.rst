@@ -239,14 +239,15 @@ Current restrictions are:
   supported; see `Within-Group DSA`_.
 * It is not supported by
   :py:class:`pyopensn.solver.DiscreteOrdinatesCurvilinearProblem`.
-* Each contiguous charged-particle group range, identified by nonzero stopping
-  power, must be wholly contained in one groupset.
-* A charged-particle group range must hold one species. Electron and positron
-  groups must be separated by the groups of another particle, such as photons.
+* Each contiguous range of active groups of one charged species must be wholly
+  contained in one groupset. A group is active if any material has nonzero
+  stopping power in that group.
 
-The last restriction is important. For example, if nonzero stopping power occurs
-in groups 20 through 90, a groupset boundary may not split that range. Neutral
-or photon groups outside the charged range may be placed in separate groupsets.
+For example, in a photon-source library with photons in groups 0 through 29,
+electrons in 30 through 79 and positrons in 80 through 129, the two charged
+blocks may share a groupset or use separate groupsets. The electron current
+at cutoff contributes to deposition in either case. It never enters the
+first positron group. Photon groups may be placed in a separate groupset.
 
 Derived Field Functions
 =======================

@@ -440,8 +440,10 @@ MultiGroupXS::GetStoppingPowerGroupRanges() const
     if (g >= stopping_power_.size())
       break;
 
-    const unsigned int g_begin = g;
-    while (g < stopping_power_.size() and std::abs(stopping_power_[g]) > STOPPING_POWER_TOLERANCE)
+    const unsigned int g_begin = g++;
+    while (g < stopping_power_.size() and
+           std::abs(stopping_power_[g]) > STOPPING_POWER_TOLERANCE and
+           (particle_types_.empty() or particle_types_[g] == particle_types_[g_begin]))
       ++g;
     ranges.emplace_back(g_begin, g);
   }

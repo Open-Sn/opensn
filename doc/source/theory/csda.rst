@@ -23,11 +23,13 @@ All materials use the same problem-level energy-group structure. A material may
 omit energy bounds; every supplied structure must agree on each group's upper
 and lower bounds. At least one material must supply the structure.
 
-Energy groups are ordered from high to low energy. For group :math:`g`, let
-:math:`\Delta E_g>0` be its width and :math:`E_g` its midpoint. The stopping
-power :math:`S_g` is nonnegative, so energy advection proceeds from group
-:math:`g` into the next lower-energy group :math:`g+1`. A contiguous range of
-groups with nonzero stopping power is called a *charged-particle block*.
+Each species has its own groups ordered from high to low energy. For group
+:math:`g`, let :math:`\Delta E_g>0` be its width and :math:`E_g` its midpoint.
+The stopping power :math:`S_g` is nonnegative, so energy advection proceeds
+from group :math:`g` into the next lower-energy group :math:`g+1`. A
+contiguous range of groups of one species with nonzero stopping power is
+called a *charged-particle block*. Advection stops at the cutoff even when the
+next group has nonzero stopping power for another species.
 
 The symbols used below are:
 
@@ -254,7 +256,8 @@ transport and removal cross sections of the standard WGDSA operator, and
 :math:`\delta\Phi` is the change of the scalar flux over the sweep (the
 preconditioned vector when WGDSA preconditions a Krylov solve). All sums run
 over groupset groups. The feed :math:`R_{g-1}f_{g-1}` is present only when the
-material has nonzero stopping power in both groups, as in the sweep.
+two groups belong to the same charged-particle block in the material, as in the
+sweep.
 
 Without the CSDA terms this is the operator of the groupset option
 ``wgdsa_energy_coupling`` (see :ref:`theory_wgdsa_energy_coupling`). The
