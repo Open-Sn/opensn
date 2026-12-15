@@ -288,7 +288,7 @@ problem is initialized, for example by an in-place reload of their cross
 sections, creating this field function (or the two below) resolves the species
 again and raises an error, on every rank, when the resolved map differs from
 the one the problem fixed, or when the materials no longer resolve to a map; in
-the second case the error is the material's own. Re-initialize the problem, for
+the second case the error reports the problem found in the materials. Re-initialize the problem, for
 example by setting its cross-section map again. A reload that leaves the
 resolved map unchanged is accepted.
 

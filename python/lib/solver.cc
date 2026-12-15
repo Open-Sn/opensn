@@ -348,7 +348,8 @@ WrapLBS(py::module& slv)
     fixed when it is initialized. If the materials changed afterwards (for example by an
     in-place reload of their cross sections), creating one resolves the species again and
     raises ``ValueError`` when the resolved map differs from the fixed one, or when the
-    materials no longer resolve to a map (the error is then the material's own), until the
+    materials no longer resolve to a map (the error then reports the problem found in the
+    materials), until the
     problem is re-initialized, for example by setting its cross-section map again. A reload
     that leaves the resolved map unchanged is accepted.
 
@@ -2650,9 +2651,10 @@ WrapSteadyState(py::module& slv)
     The species of the problem's groups are fixed when it is initialized. If the materials
     changed afterwards (for example by an in-place reload of their cross sections), this
     resolves the species again and raises ``ValueError`` when the resolved map differs from
-    the fixed one, or when the materials no longer resolve to a map (the error is then the
-    material's own), until the problem is re-initialized, for example by setting its
-    cross-section map again. A reload that leaves the resolved map unchanged is accepted.
+    the fixed one, or when the materials no longer resolve to a map (the error then reports
+    the problem found in the materials), until the problem is re-initialized, for example by
+    setting its cross-section map again. A reload that leaves the resolved map unchanged is
+    accepted.
 
     Returns
     -------
@@ -2982,9 +2984,10 @@ WrapTransient(py::module& slv)
     The species of the problem's groups are fixed when it is initialized. If the materials
     changed afterwards (for example by an in-place reload of their cross sections), this
     resolves the species again and raises ``ValueError`` when the resolved map differs from
-    the fixed one, or when the materials no longer resolve to a map (the error is then the
-    material's own), until the problem is re-initialized, for example by setting its
-    cross-section map again. A reload that leaves the resolved map unchanged is accepted.
+    the fixed one, or when the materials no longer resolve to a map (the error then reports
+    the problem found in the materials), until the problem is re-initialized, for example by
+    setting its cross-section map again. A reload that leaves the resolved map unchanged is
+    accepted.
 
     Returns
     -------
@@ -3210,9 +3213,10 @@ WrapNLKEigen(py::module& slv)
     The species of the problem's groups are fixed when it is initialized. If the materials
     changed afterwards (for example by an in-place reload of their cross sections), this
     resolves the species again and raises ``ValueError`` when the resolved map differs from
-    the fixed one, or when the materials no longer resolve to a map (the error is then the
-    material's own), until the problem is re-initialized, for example by setting its
-    cross-section map again. A reload that leaves the resolved map unchanged is accepted.
+    the fixed one, or when the materials no longer resolve to a map (the error then reports
+    the problem found in the materials), until the problem is re-initialized, for example by
+    setting its cross-section map again. A reload that leaves the resolved map unchanged is
+    accepted.
 
     Returns
     -------
@@ -3419,9 +3423,10 @@ WrapPIteration(py::module& slv)
     The species of the problem's groups are fixed when it is initialized. If the materials
     changed afterwards (for example by an in-place reload of their cross sections), this
     resolves the species again and raises ``ValueError`` when the resolved map differs from
-    the fixed one, or when the materials no longer resolve to a map (the error is then the
-    material's own), until the problem is re-initialized, for example by setting its
-    cross-section map again. A reload that leaves the resolved map unchanged is accepted.
+    the fixed one, or when the materials no longer resolve to a map (the error then reports
+    the problem found in the materials), until the problem is re-initialized, for example by
+    setting its cross-section map again. A reload that leaves the resolved map unchanged is
+    accepted.
 
     Returns
     -------

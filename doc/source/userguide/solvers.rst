@@ -946,7 +946,7 @@ If the materials change afterwards, for example by reloading cross sections in
 place, :py:meth:`ComputeBalanceTable` resolves the species again and raises an
 error (on every rank) when the resolved map differs from the one the problem
 fixed, or when the materials no longer resolve to a map; in the second case the
-error is the material's own. Re-initialize the problem, for example by calling
+error reports the problem found in the materials. Re-initialize the problem, for example by calling
 :py:meth:`SetXSMap` again. A reload that leaves the resolved map unchanged is
 accepted.
 
