@@ -154,3 +154,40 @@ jobs:
             doc/source/tutorials/**/out/*.files
           if-no-files-found: ignore
           retention-days: 7
+  sycl:
+    runs-on: [self-hosted, cuda]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: build
+        shell: bash
+        run: |
+          module load cuda/13.4.2 opensn/oneapi/2026.2.0
+          arch=$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader | head -1 | tr -d .)
+          mkdir build && cd build && cmake -DOPENSN_WITH_SYCL=ON -DSYCL_ARCHITECTURE="nvptx64-nvidia-cuda" \
+            -DSYCL_TARGET_BACKEND="--cuda-gpu-arch=sm_${arch}" -DOPENSN_WITH_PYTHON_MODULE=ON .. && make -j && cd ..
+      - name: test
+        shell: bash
+        run: |
+          module load cuda/13.4.2 opensn/oneapi/2026.2.0
+          mkdir -p "$RUNNER_TEMP/logs"
+          test/run_tests --gpu -d test/python -j 16 -v 1 \
+            --run-log "$RUNNER_TEMP/logs/regression_sycl_log.txt"
+      - name: upload test logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: regression-logs-sycl
+          path: ${{ runner.temp }}/logs/*_log.txt
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: upload failed test files
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: regression-failed-test-files-sycl
+          path: |
+            test/**/out/*.files
+            doc/source/tutorials/**/out/*.files
+          if-no-files-found: ignore
+          retention-days: 7
