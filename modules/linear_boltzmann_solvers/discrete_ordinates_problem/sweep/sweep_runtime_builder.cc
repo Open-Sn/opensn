@@ -36,11 +36,13 @@ namespace detail
 void
 BuildAAHGPUFludsCommonData(SweepRuntime& runtime,
                            const SpatialDiscretization& discretization,
-                           const std::vector<CellFaceNodalMapping>& grid_nodal_mappings)
+                           const std::vector<CellFaceNodalMapping>& grid_nodal_mappings,
+                           std::size_t num_setup_threads)
 {
   static_cast<void>(runtime);
   static_cast<void>(discretization);
   static_cast<void>(grid_nodal_mappings);
+  static_cast<void>(num_setup_threads);
   throw std::runtime_error(
     "GPU sweeps require OpenSn built with a GPU backend (OPENSN_WITH_CUDA, OPENSN_WITH_HIP, or "
     "OPENSN_WITH_SYCL).");
@@ -64,6 +66,16 @@ BuildCBCGPUFludsCommonData(SweepRuntime& runtime,
 
 namespace detail
 {
+
+std::vector<FludsWorkItem>
+CollectFludsWork(const SweepRuntime& runtime)
+{
+  std::vector<FludsWorkItem> work;
+  for (const auto& quadrature : runtime.quadrature_order)
+    for (const auto& spds : runtime.quadrature_spds_map.at(quadrature))
+      work.push_back({quadrature, spds});
+  return work;
+}
 
 UniqueSOGroupings
 GroupDirectionsByOrthant(const std::string& problem_name,
@@ -350,6 +362,7 @@ void
 BuildSPDSForSweepOrderings(
   SweepRuntime& runtime,
   const std::map<std::shared_ptr<AngularQuadrature>, AngleAggregationType>& aggregation_map,
+  std::size_t max_threads,
   CreateSPDS create_spds)
 {
   struct WorkItem
@@ -376,8 +389,8 @@ BuildSPDSForSweepOrderings(
   if (work.empty())
     return;
   std::vector<std::shared_ptr<SPDS>> result(work.size());
-  const size_t nthreads = std::min<size_t>(std::max(1U, opensn_num_threads), work.size());
-  log.Log() << "SPDS construction: " << work.size() << " angles (" << nthreads << " threads(s))";
+  const auto nthreads = SetupThreadCount(max_threads, work.size());
+  log.Log() << "SPDS construction: " << work.size() << " angles (" << nthreads << " thread(s))";
   ParallelFor(
     work.size(),
     nthreads,
@@ -397,10 +410,12 @@ BuildAAHSPDS(
   const SPDSFaceNeighborInfoVec& face_neighbor_info,
   const std::map<std::shared_ptr<AngularQuadrature>, bool>& allow_cycles_map,
   const std::map<std::shared_ptr<AngularQuadrature>, AngleAggregationType>& aggregation_map,
-  bool use_gpus)
+  bool use_gpus,
+  std::size_t max_threads)
 {
   BuildSPDSForSweepOrderings(runtime,
                              aggregation_map,
+                             max_threads,
                              [&grid, &face_neighbor_info, &allow_cycles_map](
                                const std::shared_ptr<AngularQuadrature>& quadrature,
                                size_t sweep_ordering_id,
@@ -427,10 +442,12 @@ BuildCBCSPDS(
   const std::shared_ptr<Mesh>& grid,
   const SPDSFaceNeighborInfoVec& face_neighbor_info,
   const std::map<std::shared_ptr<AngularQuadrature>, bool>& allow_cycles_map,
-  const std::map<std::shared_ptr<AngularQuadrature>, AngleAggregationType>& aggregation_map)
+  const std::map<std::shared_ptr<AngularQuadrature>, AngleAggregationType>& aggregation_map,
+  std::size_t max_threads)
 {
   BuildSPDSForSweepOrderings(runtime,
                              aggregation_map,
+                             max_threads,
                              [&grid, &face_neighbor_info, &allow_cycles_map](
                                const std::shared_ptr<AngularQuadrature>& quadrature,
                                size_t,
@@ -753,26 +770,16 @@ BuildAAHGlobalSweepGraph(SweepRuntime& runtime)
 void
 BuildAAHCPUFludsCommonData(SweepRuntime& runtime,
                            const std::shared_ptr<Mesh>& grid,
-                           const std::vector<CellFaceNodalMapping>& grid_nodal_mappings)
+                           const std::vector<CellFaceNodalMapping>& grid_nodal_mappings,
+                           std::size_t max_threads)
 {
-  struct WorkItem
-  {
-    std::shared_ptr<AngularQuadrature> quadrature;
-    std::shared_ptr<SPDS> spds;
-  };
-  std::vector<WorkItem> work;
-  for (const auto& quadrature : runtime.quadrature_order)
-  {
-    const auto& spds_list = runtime.quadrature_spds_map.at(quadrature);
-    for (const auto& spds : spds_list)
-      work.push_back({quadrature, spds});
-  }
+  const auto work = detail::CollectFludsWork(runtime);
   if (work.empty())
     return;
 
   const auto grid_face_histogram = grid->MakeGridFaceHistogram();
-  const size_t nthreads = std::min<size_t>(std::max(1U, opensn_num_threads), work.size());
-  log.Log() << "FLUDS construction: " << work.size() << " angles (" << nthreads << " threads(s))";
+  const auto nthreads = SetupThreadCount(max_threads, work.size());
+  log.Log() << "FLUDS construction: " << work.size() << " angles (" << nthreads << " thread(s))";
   std::vector<std::unique_ptr<AAH_FLUDSCommonData>> result(work.size());
   ParallelFor(work.size(),
               nthreads,
@@ -832,7 +839,8 @@ BuildSweepRuntime(const std::string& problem_name,
                   const std::string& sweep_type,
                   bool use_gpus,
                   const SpatialDiscretization& discretization,
-                  const std::vector<CellFaceNodalMapping>& grid_nodal_mappings)
+                  const std::vector<CellFaceNodalMapping>& grid_nodal_mappings,
+                  std::size_t num_setup_threads)
 {
   SweepRuntime runtime;
   std::map<std::shared_ptr<AngularQuadrature>, bool> quadrature_allow_cycles_map;
@@ -855,12 +863,17 @@ BuildSweepRuntime(const std::string& problem_name,
                  face_neighbor_info,
                  quadrature_allow_cycles_map,
                  quadrature_aggregation_map,
-                 use_gpus);
+                 use_gpus,
+                 num_setup_threads);
     BuildAAHGlobalSweepGraph(runtime);
   }
   else if (sweep_type == "CBC")
-    BuildCBCSPDS(
-      runtime, grid, face_neighbor_info, quadrature_allow_cycles_map, quadrature_aggregation_map);
+    BuildCBCSPDS(runtime,
+                 grid,
+                 face_neighbor_info,
+                 quadrature_allow_cycles_map,
+                 quadrature_aggregation_map,
+                 num_setup_threads);
   else
     OpenSnInvalidArgument("Unsupported sweep type \"" + sweep_type + "\"");
 
@@ -869,14 +882,15 @@ BuildSweepRuntime(const std::string& problem_name,
   if (not use_gpus)
   {
     if (sweep_type == "AAH")
-      BuildAAHCPUFludsCommonData(runtime, grid, grid_nodal_mappings);
+      BuildAAHCPUFludsCommonData(runtime, grid, grid_nodal_mappings, num_setup_threads);
     else if (sweep_type == "CBC")
       BuildCBCCPUFludsCommonData(runtime, grid_nodal_mappings);
   }
   else
   {
     if (sweep_type == "AAH")
-      detail::BuildAAHGPUFludsCommonData(runtime, discretization, grid_nodal_mappings);
+      detail::BuildAAHGPUFludsCommonData(
+        runtime, discretization, grid_nodal_mappings, num_setup_threads);
     else if (sweep_type == "CBC")
       detail::BuildCBCGPUFludsCommonData(runtime, discretization, grid_nodal_mappings);
   }

@@ -386,6 +386,17 @@ The option covers the sweeps only. With CMFD acceleration on several MPI ranks,
 a SuperLU_DIST coarse solve can still change the last bits from run to run. See
 :ref:`cmfd-coarse-linear-solver` for a coarse solver that does not.
 
+Sweep setup threads
+-------------------
+
+Set ``sweep_setup_threads`` to limit host threads per rank for sweep ordering
+and FLUDS setup, including rebuilds. GPU CBC FLUDS setup is serial. The
+number of independent setup tasks also limits the thread count.
+
+The default, ``0``, uses the OpenSn thread count set by ``OPENSN_NUM_THREADS``
+(default ``1``). The calling thread handles MPI. The option preserves the sweep
+orderings and FLUDS data.
+
 Setting options after construction
 ----------------------------------
 
